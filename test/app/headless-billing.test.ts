@@ -5,7 +5,7 @@ import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { billingRead, planRead, pricingRead } from '../helpers/billing-reads'
+import { billingRead } from '../helpers/billing-reads'
 import { useBillingCheckoutLink, useBillingPortalLink } from '../../src/runtime/billing/composables/use-billing-links'
 import { useUpgradePrompt } from '../../src/runtime/billing/composables/use-upgrade-prompt'
 import { useCancelFlow } from '../../src/runtime/billing/components/cancel-flow'
@@ -47,10 +47,8 @@ afterEach(() => resetBackendMock())
 
 describe('useBillingCheckoutLink', () => {
   it('rejects when the session cannot be created, with the failure in error, and pends while it runs', async () => {
-    // The catalog names the plan the product sells, which the checkout asks for.
-    backend.state.queries['billing:getPricing'] = pricingRead([planRead('pro', { month: 'prod_pro' })])
     backend.fail('billing:createCheckout', unavailable())
-    const link = await setup(() => useBillingCheckoutLink('prod_pro'))
+    const link = await setup(() => useBillingCheckoutLink({ plan: 'pro' }))
     expect(link.canManage.value).toBe(true)
     expect(link.error.value).toBeNull()
     const opening = link.open()
@@ -64,7 +62,7 @@ describe('useBillingCheckoutLink', () => {
 describe('the billing links', () => {
   it('load the person\'s billing access, then are ready', async () => {
     delete backend.state.queries['billing:getBilling']
-    const link = await setup(() => useBillingCheckoutLink('prod_pro'))
+    const link = await setup(() => useBillingCheckoutLink({ plan: 'pro' }))
     const portal = await setup(() => useBillingPortalLink())
     expect([link.isLoading.value, link.isReady.value, portal.isLoading.value, portal.isReady.value]).toEqual([true, false, true, false])
     backend.state.queries['billing:getBilling'] = billingRead({ canManage: false })

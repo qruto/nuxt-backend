@@ -3,6 +3,7 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { toMajorUnits } from '../../../convex/core/money.js'
 import { busyAttributes } from '../../core/a11y'
 import { type BillingApi, type CancellationReason, type SaveOffer, useBilling } from '../composables/use-billing'
+import { usePricing } from '../composables/use-pricing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { formatDate, formatNumber } from '../../core/utils/format'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -146,7 +147,9 @@ export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlow
   const failure = shallowRef<unknown>(null)
 
   const date = (value: number | null) => value === null ? '' : formatDate(value, { dateStyle: 'long' }, locale.value)
-  const planName = (key: string | null) => (key ? billing.products.value?.[key]?.name : undefined) ?? key ?? ''
+  // The plan an offer names, as the catalog names it: read in the browser, once an offer names one.
+  const pricing = usePricing({ server: false, enabled: () => offer.value !== null && 'plan' in offer.value && offer.value.plan != null })
+  const planName = (key: string | null) => (key ? pricing.plans.value?.find(plan => plan.key === key)?.name : undefined) ?? key ?? ''
 
   /** Run one action of the flow: one at a time, its failure in `error`. */
   const run = async (action: CancelFlowAction, work: () => Promise<void>) => {

@@ -86,6 +86,7 @@ export const views: readonly Composable[] = [
   { name: 'useAcceptInvitation', from: './runtime/auth/composables/use-accept-invitation' },
   { name: 'useProfileSettings', from: './runtime/auth/composables/use-profile-settings' },
   { name: 'useSecuritySettings', from: './runtime/auth/composables/use-security-settings' },
+  { name: 'useWorkspaceSettings', from: './runtime/auth/composables/use-workspace-settings' },
   { name: 'useAdminUsers', from: './runtime/auth/composables/use-admin-lists' },
   { name: 'useAdminWorkspaces', from: './runtime/auth/composables/use-admin-lists' },
 ]

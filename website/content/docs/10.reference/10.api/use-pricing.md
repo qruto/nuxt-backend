@@ -151,20 +151,7 @@ What `getPricing` answers: the plans and packs on sale, in catalog order.
 | <a id="currencies"></a> `currencies?` | `string`[] | Every currency the catalog prices its products in, its own first: what a currency switch offers. |
 | <a id="promotion-2"></a> `promotion?` | [`PricedPromotion`](#pricedpromotion) | The public promotion `getPricing` was asked for (`discount`: its key or its code), when the catalog has one by that name; each price and pack it applies to carries its [PricedOffer](#pricedoffer). Shown only between its `startsAt` and `endsAt`, which the page compares with its own clock. |
 | <a id="launched"></a> `launched?` | `boolean` | Whether billing sells on this deployment yet: `false` on a production deployment with no provider token or no production catalog, where a pricing page reads "Plans open soon" and every checkout is refused (`unavailable`, reason `not_launched`). `getPricing` always answers it; a backend older than 0.3 leaves it out, which reads as launched. |
-| <a id="capabilities"></a> `capabilities?` | [`BillingCapabilities`](/docs/reference/api/billing#billingcapabilities) | What the provider can do, as `getBilling` returns it: a pricing page read without a session hides what the provider cannot do, a pause say. `getPricing` always answers it. |
-
-***
-
-### PricingSuccessUrls
-
-Where each kind of checkout returns to ([UsePricingOptions.successUrl](#successurl)).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="plan"></a> `plan?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`PricedPlan`](#pricedplan)\> | A plan's checkout. Default: back to the page it started on. |
-| <a id="pack"></a> `pack?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`PricedPack`](#pricedpack)\> | A credit pack's checkout. Default: back to the page it started on. |
+| <a id="capabilities"></a> `capabilities?` | [`BillingCapabilities`](/docs/reference/api/use-billing#billingcapabilities) | What the provider can do, as `getBilling` returns it: a pricing page read without a session hides what the provider cannot do, a pause say. `getPricing` always answers it. |
 
 ***
 
@@ -182,7 +169,6 @@ Options for [usePricing](#usepricing).
 | <a id="discount"></a> `discount?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | A public promotion to show (`'launch'`): its key, or its code as a campaign link carries it. Its terms come back as `promotion`, and each price and pack it applies to carries its `promotion` offer. A name that is no public promotion of the catalog shows none. |
 | <a id="server"></a> `server?` | `boolean` | Read the pricing on the server too, so the page's HTML carries it (default `true`). `false` reads it in the browser only, without holding up the page: for something that only sometimes needs it, like a banner that sits in a layout — and for a pricing page served from a cache or prerendered, whose HTML would carry the currency guessed for the request that rendered it to every visitor. |
 | <a id="enabled"></a> `enabled?` | `MaybeRefOrGetter`\<`boolean`\> | While this is `false` the pricing is not read, nor kept live (default `true`): for something that needs it only some of the time, like a banner that shows only while the balance is low. |
-| <a id="successurl"></a> `successUrl?` | [`PricingSuccessUrls`](#pricingsuccessurls) | Where a checkout returns once paid, per kind: a plan's to a welcome page, a pack's to the credits, say. A path is on the site. Read by `bind.planAction`'s checkout and answered by `successUrlFor` for a checkout of your own. Default: back to the page it started on. |
 
 ***
 
@@ -202,36 +188,18 @@ What [usePricing](#usepricing) returns.
 | <a id="promotion-3"></a> `promotion` | `ComputedRef`\<[`PricedPromotion`](#pricedpromotion) \| `undefined`\> | The promotion asked for (`discount`) with its real terms and dates; `undefined` without one, whether it runs now or not: `activePromotion` is the one that does. |
 | <a id="activepromotion"></a> `activePromotion` | `ComputedRef`\<[`PricedPromotion`](#pricedpromotion) \| `undefined`\> | The promotion asked for, while it runs: from its `startsAt` to its `endsAt`, by the page's clock — the moment the page rendered on the server while the browser hydrates it, so the server's HTML and the hydration agree on it, then the browser's own time once the page is on screen, and the time a client-side visit enters the page at. `undefined` before it starts, after it ends, and without one. |
 | <a id="requested"></a> `requested` | `ComputedRef`\<`string` \| `undefined`\> | The plan the address asks for (`?plan=<key>`, as `<UpgradePrompt>` links to it), when the pricing has a plan by that key: the card to mark and bring into view. `undefined` without one. |
-| <a id="successurlfor"></a> `successUrlFor` | (`kind`, `key`) => `string` \| `undefined` | Where a checkout of this kind returns, as an absolute URL on the site: the `successUrl` option's for it, else `undefined` (the checkout's own default, the current page). Pass it as `checkout`'s `successUrl`. |
 | <a id="launched-1"></a> `launched` | `ComputedRef`\<`boolean` \| `undefined`\> | Whether billing sells on this deployment yet: `false` on a production deployment whose billing is not launched (no provider token, or no production catalog), where `<PricingTable>` reads "Plans open soon" and every checkout is refused (`unavailable`, reason `not_launched`). Hide your own pricing and gift links on it. `undefined` until the pricing loads; a backend older than 0.3 reads as launched. |
 | <a id="welcome-1"></a> `welcome` | `ComputedRef`\<`Omit`\<[`PricedCredits`](#pricedcredits), `"rollover"`\> \| `undefined`\> | The free plan's welcome credits: what each person gets once (`credits: { once: true }` in the catalog), with the meter's unit. `undefined` while the pricing loads, or when the catalog grants none. |
+| <a id="capabilities-1"></a> `capabilities` | `ComputedRef`\<[`BillingCapabilities`](/docs/reference/api/use-billing#billingcapabilities) \| `undefined`\> | What the provider can do, for anyone, signed in or not: a pricing page hides what it cannot (`pause`, `trials`). `undefined` until the pricing loads. |
 | <a id="setcurrency"></a> `setCurrency` | (`currency`) => `void` | Show the prices in another currency, for this visit; a checkout from the pricing table pays in it. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the pricing has loaded (`false` once the read failed, and while it is not enabled). |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the pricing could not be read, else `null`. The read never throws. |
 | <a id="packfor"></a> `packFor` | (`units`, `meter?`) => [`PricedPack`](#pricedpack) \| `undefined` | The pack to offer someone short of `units` credits: the smallest that covers them, else the largest there is — on `meter` when one is named. `undefined` while the pricing loads, or with no pack on that meter. What an `insufficient_credits` refusal's call to action preselects (`need - balance`), and the low-credits notice too. |
 | <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Read the pricing again. It is live already; this is for a retry after a failure. |
-| <a id="checkout"></a> `checkout` | (`kind`, `key`, `options?`) => `Promise`\<`string`\> | Check a plan out, at the price its card shows (the `interval` shown, else the one it sells at), or a credit pack, the way `<PricingTable>` does: with the address's campaign (`useCampaign`), the promotion this pricing shows (`discount`) in the place of the campaign link's code on a price it is offered on, one discount per checkout, and, when the server refuses that discount, once more without it, so a dead code never blocks the purchase; in the currency the price shows in where the catalog prices more than one; back where `successUrl` says. A plan's promotion is not offered to a paying subscriber, whose plan changes rather than checks out (`usePlanChange`). `options` go with it, over what it picks; a discount of their own goes in the campaign's place. Resolves the checkout's URL, opened in this tab unless `options` say `redirect: false`. Rejects with what the call threw, and as `invalid_input` (`field` `plan` or `pack`) for a key nothing on sale has. A visitor signs in first: `bind.planAction` takes them there. |
 | <a id="structureddata"></a> `structuredData` | `ComputedRef`\<`Record`\<`string`, `unknown`\> \| `undefined`\> | The plans and packs on sale as schema.org `Product`s with an `Offer` per price, for a `<script type="application/ld+json">` of a pricing page of your own: each price in the currency's main unit with its own digits (19.99 USD, 1999 JPY), a plan's with its billing period. A retired plan and an archived price are left out, since nobody new can buy them. What the packaged `/pricing` page carries with an SEO module installed. `undefined` until the pricing loads. |
 | <a id="interval-1"></a> `interval` | `Ref`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval)\> | The interval the plans show: the address's `?interval=` when a plan sells at it, else monthly when a plan is priced by the month, until `setInterval` picks another. |
 | <a id="setinterval"></a> `setInterval` | (`interval`) => `void` | Show the plans at another interval. |
-| <a id="pending"></a> `pending` | `Ref`\<`string` \| `null`\> | The key of the plan whose action runs (checkout or a plan change), else `null`. |
-| <a id="bind"></a> `bind` | [`PricingBindings`](#pricingbindings) | Attribute and handler bags for markup of your own: `periodSwitch`, `planCard(plan)`, `planAction(plan)` and `packCard(pack)`. Spread each with `v-bind`; they carry the accessibility attributes and the actions the packaged table has. `planAction` asks nothing first: a subscriber's press switches at once with `proration: 'invoice'`, the switch `useBilling().changeOf` describes and the packaged confirmations make, so a step of your own before it can say what it does; a gifted plan's holder checks the plan out, which ends the gift. |
-
-***
-
-### PricingBindings
-
-The attribute and handler bags `usePricing().bind` holds.
-
-#### Properties
-
-| Property | Modifier | Type | Description |
-| ------ | ------ | ------ | ------ |
-| <a id="periodswitch"></a> `periodSwitch` | `readonly` | `Record`\<`string`, `unknown`\> | A monthly / yearly toggle: `role="switch"`, `aria-checked` on yearly, and the click that flips it. |
-| <a id="plancard"></a> `planCard` | `public` | (`plan`) => `Record`\<`string`, `unknown`\> | One plan's container: `role="group"`, named by the plan, so a row of the same buttons reads apart. |
-| <a id="planaction"></a> `planAction` | `public` | (`plan`) => `Record`\<`string`, `unknown`\> | The plan's button: checkout, or a plan change for a subscriber, or the sign-in page for a visitor; `aria-disabled` while it opens, and hidden from a member who manages no billing. |
-| <a id="packcard"></a> `packCard` | `public` | (`pack`) => `Record`\<`string`, `unknown`\> | One credit pack's container: `role="group"`, named by the pack. |
 
 ## Type Aliases
 
@@ -242,24 +210,6 @@ type PricingInterval = CatalogInterval;
 ```
 
 A billing interval a plan is priced at.
-
-***
-
-### PricingSuccessUrl
-
-```ts
-type PricingSuccessUrl<Item> = string | ((item) => string);
-```
-
-Where a checkout returns once paid: a path on the site (`/settings`) or a
-full URL on its own origin, or a function of what was bought that answers
-one (`plan => '/welcome?plan=' + plan.key`).
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-item"></a> `Item` |
 
 ## Functions
 
@@ -275,6 +225,8 @@ the credits it grants per cycle; every pack with its price per credit and
 which is the best value — read through the scaffolded `getPricing`, in
 the visitor's currency where the catalog prices it. The figures are the
 live products' (`billing sync` loads them), never a copy in the page.
+It reads and sells nothing: `useBilling().checkout` sells, and
+`usePricingTable` is the table that does both.
 
 Rendered on the server: the first read rides in the page's payload, so
 `/pricing` arrives with its prices for a visitor and a crawler alike, and

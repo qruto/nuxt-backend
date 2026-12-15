@@ -3,10 +3,9 @@ import { computed, resolveComponent, type Ref } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { valueLabel } from '../../core/composables/use-labels'
 import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
-import type { BillingSectionAction } from '../composables/use-billing-section'
 import type { WorkspaceBillingProps } from '../../parts'
 import CancelConfirmGroup from './CancelConfirmGroup.vue'
-import type { PlanState } from './workspace-billing'
+import type { PlanState, WorkspaceBillingAction } from './workspace-billing'
 import WorkspaceBillingPause from './WorkspaceBillingPause.vue'
 import WorkspaceBillingSwitch from './WorkspaceBillingSwitch.vue'
 import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces/workspace-settings'
@@ -26,7 +25,7 @@ const view = injectWorkspaceSettingsContext('WorkspaceBilling')
 const { labels, section } = view
 const { t } = labels
 const { stateLine } = section
-const subscriptionField = (field: string): unknown => props.billing.subscription.value?.[field]
+const periodEnd = () => props.billing.subscription.value?.currentPeriodEnd
 
 /** A date phrase, when there is a date to put in it. */
 const when = (key: 'resumes' | 'ends' | 'trialEnds' | 'renews' | 'giftedUntil', value: unknown): string | null => {
@@ -35,7 +34,7 @@ const when = (key: 'resumes' | 'ends' | 'trialEnds' | 'renews' | 'giftedUntil', 
 }
 /** When a plan set to cancel ends, whatever state it reads as. */
 const ending = (): string | null => props.billing.cancelAtPeriodEnd.value
-  ? when('ends', subscriptionField('endsAt') ?? subscriptionField('currentPeriodEnd'))
+  ? when('ends', periodEnd())
   : null
 /** The state line's words, by state: what the plan is, then when that changes. */
 const STATE_WORDS: Record<PlanState, () => [string, string | null]> = {
@@ -47,10 +46,10 @@ const STATE_WORDS: Record<PlanState, () => [string, string | null]> = {
   canceling: () => [t('cancels'), ending()],
   changing: () => {
     const change = props.billing.pendingChange.value!
-    return [t('changing'), t('changesTo', { plan: view.productName(change.productId) ?? t('unknownPlan'), date: section.date(change.appliesAt) ?? '' })]
+    return [t('changing'), t('changesTo', { plan: view.planName(change.plan) ?? t('unknownPlan'), date: section.date(change.appliesAt) ?? '' })]
   },
   trialing: () => [t('onTrial'), when('trialEnds', props.billing.trialEnd.value)],
-  active: () => [t('planActive'), when('renews', subscriptionField('currentPeriodEnd'))],
+  active: () => [t('planActive'), when('renews', periodEnd())],
 }
 const TONES: Record<PlanState, 'ok' | 'warn' | 'error'> = { gifted: 'ok', past_due: 'error', paused: 'warn', canceling: 'warn', changing: 'warn', trialing: 'ok', active: 'ok' }
 
@@ -93,7 +92,7 @@ const runs = (hook: string, key: string, idle: string, busy: string, action: () 
   text: pending(key) ? busy : idle,
 })
 /** Each button of the plan's row, by what it offers; keeping a gifted plan has a row of its own. */
-const BUTTONS: Record<Exclude<BillingSectionAction, 'keep-gifted'>, () => PlanButton> = {
+const BUTTONS: Record<Exclude<WorkspaceBillingAction, 'keep-gifted'>, () => PlanButton> = {
   // A failed payment's portal button says what it is for.
   'portal': () => runs('portal', 'portal', section.state.value === 'past_due' ? t('updatePayment') : t('portal'), t('openingPortal'), section.openPortal),
   'resume': () => runs('resume', 'resume', t('resume'), t('resuming'), section.resumePlan),
@@ -104,7 +103,7 @@ const BUTTONS: Record<Exclude<BillingSectionAction, 'keep-gifted'>, () => PlanBu
   'cancel': () => opens('cancel', t('cancel'), section.confirm.toggleProps()),
 }
 /**
- * The plan's buttons, in the order `useBillingSection().actions` offers
+ * The plan's buttons, in the order `useWorkspaceBilling().actions` offers
  * them. What they offer follows the subscription, not only the state its
  * line reads as: a plan set to cancel offers Keep plan, and one with a
  * change scheduled offers to cancel the change, whatever else holds.

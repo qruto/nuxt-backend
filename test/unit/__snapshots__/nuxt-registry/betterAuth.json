@@ -805,14 +805,14 @@
   },
   {
     "addImports": {
-      "name": "usePlanChange",
-      "from": "<src>/runtime/billing/composables/use-plan-change"
+      "name": "usePricingTable",
+      "from": "<src>/runtime/billing/composables/use-pricing-table"
     }
   },
   {
     "addImports": {
-      "name": "useBillingSection",
-      "from": "<src>/runtime/billing/composables/use-billing-section"
+      "name": "useWorkspaceBilling",
+      "from": "<src>/runtime/billing/components/workspace-billing"
     }
   },
   {
@@ -1275,6 +1275,12 @@
     "addImports": {
       "name": "useSecuritySettings",
       "from": "<src>/runtime/auth/composables/use-security-settings"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWorkspaceSettings",
+      "from": "<src>/runtime/auth/composables/use-workspace-settings"
     }
   },
   {

@@ -14,8 +14,7 @@ import * as ui from '../../src/nuxt/registry/ui'
 
 // One registered headless composable per public component: `use<ComponentName>`,
 // or the public domain composable its logic already is, as the registry
-// names it (`headless`). A component still without one says which PR
-// brings it (`pending`).
+// names it (`headless`).
 
 const registered = new Set([analytics, auth, billing, data, email, ai, flags, jobs, notifications, protection, ui]
   .flatMap(module => Object.values(module))
@@ -25,24 +24,11 @@ const registered = new Set([analytics, auth, billing, data, email, ai, flags, jo
 const components = UI_ENTRIES.filter(entry => entry.kind === 'component')
 
 describe('headless composables', () => {
-  it.each(components.filter(entry => !entry.pending).map(entry => [entry.name, entry] as const))('<%s> has one, registered', (_name, entry) => {
+  it.each(components.map(entry => [entry.name, entry] as const))('<%s> has one, registered', (_name, entry) => {
     expect(registered.has(entry.headless ?? `use${entry.name}`)).toBe(true)
   })
 
   it('names a mapping only where `use<ComponentName>` is not the composable', () => {
     expect(components.filter(entry => entry.headless === `use${entry.name}`).map(entry => entry.name)).toEqual([])
-  })
-
-  it('keeps no pending mark for a component whose composable is registered', () => {
-    expect(components.filter(entry => entry.pending && registered.has(`use${entry.name}`)).map(entry => entry.name)).toEqual([])
-  })
-
-  it('leaves only the components whose composable another PR brings', () => {
-    expect(Object.fromEntries(components.filter(entry => entry.pending).map(entry => [entry.name, entry.pending]))).toMatchInlineSnapshot(`
-      {
-        "PricingTable": "billing shapes",
-        "WorkspaceSettings": "billing shapes",
-      }
-    `)
   })
 })

@@ -36,7 +36,7 @@ export const WRONG_NAMES: readonly WrongName[] = [
   { wrong: 'useInvitations()', right: 'useWorkspace().invitations', kind: 'composable' },
   { wrong: 'useSubscription()', right: 'useBilling().subscription', kind: 'composable' },
   { wrong: 'useCheckout()', right: 'useBilling().checkout', kind: 'composable' },
-  { wrong: 'usePlans()', right: 'useBilling().products', kind: 'composable' },
+  { wrong: 'usePlans()', right: 'usePricing().plans', kind: 'composable' },
   { wrong: 'useCreditBalance()', right: 'useCredits().balance', kind: 'composable' },
   { wrong: 'useEntitlements()', right: 'useFeatures()', kind: 'composable' },
   { wrong: 'useBackendError()', right: 'getBackendError(error)', kind: 'composable' },

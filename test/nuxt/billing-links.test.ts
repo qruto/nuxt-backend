@@ -3,14 +3,14 @@ import { ConvexError } from 'convex/values'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { computed, defineComponent, h, provide } from 'vue'
-import { makeFunctionReference } from 'convex/server'
+import { makeFunctionReference, type FunctionReference } from 'convex/server'
 import { ConvexClientKey, ConvexVueClient } from 'nuxt-convex-module/client'
 import { silentConnectLogger } from '../helpers/silent-logger'
 import { openUrl } from '../../src/runtime/core/utils/open-url'
 import type { BillingApi } from '../../src/runtime/billing/composables/use-billing'
 import { registerComponents } from '../helpers/register-components'
 import { createGiftCheckout } from '../../src/runtime/billing/composables/billing-provider'
-import { billingRead, planRead, pricingRead } from '../helpers/billing-reads'
+import { billingRead } from '../helpers/billing-reads'
 
 // The page's address, read on the server or in the browser (see the helper).
 const { requestURL, serverRequest } = await vi.hoisted(() => import('../helpers/request-url'))
@@ -33,22 +33,19 @@ vi.mock('nuxt-convex-module/better-auth/client', async () => ({
   useBetterAuth: () => ({ session: computed(() => ({ data: null })) }),
 }))
 
-const pricingRef = makeFunctionReference<'query'>('billing:getPricing')
 const checkoutRef = makeFunctionReference<'action'>('billing:createCheckout')
 const portalRef = makeFunctionReference<'action'>('billing:createPortal')
-const api = { getPricing: pricingRef, createCheckout: checkoutRef, createPortal: portalRef } as unknown as BillingApi
+const api = { createCheckout: checkoutRef, createPortal: portalRef } as unknown as BillingApi
 
 let client: ConvexVueClient
 
 /** Answer `query` with `value` on this test's client, as the deployment would. */
-function answer(query: typeof pricingRef, value: unknown) {
+function answer(query: FunctionReference<'query'>, value: unknown) {
   void client.mutation(makeFunctionReference<'mutation'>('seed:default'), {}, { optimisticUpdate: store => store.setQuery(query, {}, value) })
 }
 
 beforeEach(() => {
   client = new ConvexVueClient('https://127.0.0.1:3001', { logger: silentConnectLogger })
-  // The catalog, which names the plan a product sells: the checkout asks for the plan.
-  answer(pricingRef, pricingRead([planRead('pro', { month: 'prod_pro', year: 'prod_pro_year' })]))
 })
 
 afterEach(() => {
@@ -70,7 +67,7 @@ function render(component: typeof BillingCheckoutLink | typeof BillingPortalLink
 describe('<BillingCheckoutLink>', () => {
   it('creates the checkout on click only, with the page to return to, and opens it', async () => {
     const action = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/1' })
-    const wrapper = render(BillingCheckoutLink, { productIds: ['prod_pro'], utm: { source: 'newsletter' } })
+    const wrapper = render(BillingCheckoutLink, { plan: 'pro', interval: 'month', utm: { source: 'newsletter' } })
     await flushPromises()
     expect(action).not.toHaveBeenCalled()
     expect(wrapper.text()).toBe('Open')
@@ -91,7 +88,7 @@ describe('<BillingCheckoutLink>', () => {
 
   it('opens a new tab only when asked', async () => {
     vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/1' })
-    const wrapper = render(BillingCheckoutLink, { productIds: ['prod_pro'], redirect: false })
+    const wrapper = render(BillingCheckoutLink, { plan: 'pro', redirect: false })
     await wrapper.find('a').trigger('click')
     await flushPromises()
     expect(openUrl).toHaveBeenCalledWith('https://checkout.test/1', { redirect: false })
@@ -102,14 +99,12 @@ describe('<BillingCheckoutLink>', () => {
     const action = vi.spyOn(client, 'action').mockReturnValue(new Promise((resolve) => {
       finish = resolve
     }) as never)
-    const wrapper = render(BillingCheckoutLink, { productIds: 'prod_pro' })
+    const wrapper = render(BillingCheckoutLink, { plan: 'pro' })
 
     await wrapper.find('a').trigger('click')
     await wrapper.find('a').trigger('click')
     expect(wrapper.find('a').attributes('aria-busy')).toBe('true')
     expect(wrapper.text()).toBe('Opening…')
-    // The catalog is read first, which names the plan the product sells.
-    await vi.waitFor(() => expect(action).toHaveBeenCalled())
     expect(action).toHaveBeenCalledTimes(1)
 
     finish({ url: 'https://checkout.test/1' })
@@ -125,7 +120,7 @@ describe('<BillingCheckoutLink>', () => {
         provide(ConvexClientKey, client)
         const errors: unknown[] = []
         expose({ errors })
-        return () => h(BillingCheckoutLink, { api, productIds: ['prod_pro'], onError: (error: unknown) => errors.push(error) })
+        return () => h(BillingCheckoutLink, { api, plan: 'pro', onError: (error: unknown) => errors.push(error) })
       },
     }))
 
@@ -138,26 +133,15 @@ describe('<BillingCheckoutLink>', () => {
   })
 })
 
-describe('<BillingCheckoutLink> and the catalog', () => {
-  it('checks a yearly price out as its plan at the year, and refuses a product the catalog does not sell', async () => {
+describe('<BillingCheckoutLink> and what it sells', () => {
+  it('sends the plan at the interval it names, else the plan alone, or a pack by its key', async () => {
     const action = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/1' })
-    const yearly = render(BillingCheckoutLink, { productIds: ['prod_pro_year'] })
-    await yearly.find('a').trigger('click')
-    await flushPromises()
-    expect(action.mock.calls.at(-1)![1]).toMatchObject({ plan: 'pro', interval: 'year' })
-    expect(action.mock.calls.at(-1)![1]).not.toHaveProperty('productIds')
-
-    const errors: unknown[] = []
-    const elsewhere = mount(defineComponent({
-      setup() {
-        provide(ConvexClientKey, client)
-        return () => h(BillingCheckoutLink, { api, productIds: ['prod_elsewhere'], onError: (error: unknown) => errors.push(error) })
-      },
-    }))
-    await elsewhere.find('a').trigger('click')
-    await flushPromises()
-    expect(action).toHaveBeenCalledTimes(1)
-    expect(errors).toEqual([expect.objectContaining({ cause: expect.objectContaining({ message: expect.stringMatching(/`prod_elsewhere` is no product of the catalog/) }) })])
+    for (const props of [{ plan: 'pro', interval: 'year' }, { plan: 'pro' }, { pack: 'credits500' }]) {
+      await render(BillingCheckoutLink, props).find('a').trigger('click')
+      await flushPromises()
+    }
+    const sent = action.mock.calls.map(call => call[1] as Record<string, unknown>).map(({ plan, interval, pack }) => ({ plan, interval, pack }))
+    expect(sent).toEqual([{ plan: 'pro', interval: 'year' }, { plan: 'pro' }, { pack: 'credits500' }])
   })
 })
 
@@ -166,7 +150,7 @@ describe('the origin a checkout returns to', () => {
   async function checkoutOrigin(request: typeof serverRequest.current): Promise<unknown> {
     const action = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/1' })
     serverRequest.current = request
-    const wrapper = render(BillingCheckoutLink, { productIds: ['prod_pro'] })
+    const wrapper = render(BillingCheckoutLink, { plan: 'pro' })
     serverRequest.current = null
     await wrapper.find('a').trigger('click')
     await flushPromises()
@@ -229,7 +213,7 @@ describe('a caller the server says manages no billing', () => {
     // What `getBilling` answers a workspace member who is neither its owner nor an admin.
     answer(billingRef, billingRead({ canManage: false }))
     for (const component of [BillingCheckoutLink, BillingPortalLink]) {
-      const wrapper = render(component, { productIds: ['prod_pro'], api: { ...api, getBilling: billingRef } })
+      const wrapper = render(component, { plan: 'pro', api: { ...api, getBilling: billingRef } })
       await flushPromises()
       expect(wrapper.find('a').exists()).toBe(false)
     }

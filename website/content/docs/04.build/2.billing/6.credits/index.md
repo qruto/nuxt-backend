@@ -26,13 +26,12 @@ A **credit pack** is a one-time product whose paid order the credit ledger tops 
 
 ```vue [app/pages/credits.vue]
 <script setup lang="ts">
-const { products } = useBilling()
 const credits = useCredits({ meter: 'credits' })   // a catalog meter key (or a raw meter id); default: the entity's first meter
 </script>
 
 <template>
   <p>{{ credits.balance.value ?? '…' }} left · {{ credits.credited.value }} credited · {{ credits.consumed.value }} used</p>
-  <button v-if="products?.credits500" type="button" @click="credits.topUp(products.credits500.id)">Buy 500 credits</button>
+  <button type="button" @click="credits.topUp('credits500')">Buy 500 credits</button>
   <button type="button" @click="credits.refresh()">Refresh</button>
 </template>
 ```
@@ -70,8 +69,8 @@ const credits = useCredits({ meter: 'credits' })   // a catalog meter key (or a 
   Why the last action failed, else why the balances could not be read, else `null`, as [Composable conventions](/docs/reference/nuxt/conventions) describes. The balance read never throws; the actions reject with the failure and keep it here.
   :::
 
-  :::field{name="topUp(productIds, options?)"}
-  A checkout for the pack or packs, with the same `CheckoutOptions` as `useBilling().checkout`. Opens in a new tab unless `redirect: true`.
+  :::field{name="topUp(pack, options?)"}
+  A checkout for the pack, by its catalog key, with the same `CheckoutOptions` as `useBilling().checkout`. Opens in a new tab unless `redirect: true`.
   :::
 
   :::field{name="refresh()"}
@@ -137,7 +136,7 @@ const pack = computed(() => packFor(props.need - props.balance, 'credits'))
 
 <template>
   <p role="alert">This generation needs {{ need }} credits, and {{ balance }} are left.</p>
-  <button v-if="canManage && pack" type="button" @click="topUp(pack.productId)">Buy {{ pack.name }}</button>
+  <button v-if="canManage && pack" type="button" @click="topUp(pack.key)">Buy {{ pack.name }}</button>
   <NuxtLink v-else to="/pricing">See plans and credit packs</NuxtLink>
 </template>
 ```

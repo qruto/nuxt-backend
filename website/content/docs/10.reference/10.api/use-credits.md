@@ -54,7 +54,7 @@ The billing period a meter's credited units belong to.
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `topUp` or `refresh` runs. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last action failed, else why the balances could not be read, else `null`. |
-| <a id="topup"></a> `topUp` | (`productIds`, `options?`) => `Promise`\<`string`\> | Buy a credit pack (a one-time product) via checkout — returns the URL. Rejects on failure, which `error` also holds. |
+| <a id="topup"></a> `topUp` | (`pack`, `options?`) => `Promise`\<`string`\> | Buy a credit pack, by its catalog key (`'credits500'`), via checkout — returns the URL. Rejects on failure, which `error` also holds. |
 | <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Refresh the cached balance from the provider (e.g. right after a top-up completes). Rejects on failure, and when the backend does not export `syncEntitlements`. |
 
 ## Functions
@@ -97,6 +97,6 @@ const { balance, topUp, isPending, error } = useCredits({ meter: 'credits' })
 <template>
   <p>{{ balance ?? '—' }} credits</p>
   <p v-if="error">{{ error.message }}</p>
-  <button :aria-disabled="isPending || undefined" @click="isPending || topUp(creditPackId)">Buy 100 credits</button>
+  <button :aria-disabled="isPending || undefined" @click="isPending || topUp('credits100')">Buy 100 credits</button>
 </template>
 ```

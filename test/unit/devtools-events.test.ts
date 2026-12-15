@@ -54,7 +54,7 @@ describe('activity: workspace', () => {
 })
 
 describe('activity: billing and features', () => {
-  const active = snapshot({ billing: { isLoading: false, status: 'active', productId: 'p1', productName: 'Pro', cancelAtPeriodEnd: false, isPaused: false } })
+  const active = snapshot({ billing: { isLoading: false, status: 'active', plan: 'pro', interval: 'month', cancelAtPeriodEnd: false, isPaused: false } })
 
   it('flags a subscription that needs attention', () => {
     const pastDue = snapshot({ billing: { ...active.billing, status: 'past_due' } })
@@ -62,7 +62,7 @@ describe('activity: billing and features', () => {
   })
 
   it('records a plan change, a scheduled cancellation and a pause', () => {
-    const changed = snapshot({ billing: { ...active.billing, productId: 'p2', productName: 'Team', cancelAtPeriodEnd: true, isPaused: true } })
+    const changed = snapshot({ billing: { ...active.billing, plan: 'team', cancelAtPeriodEnd: true, isPaused: true } })
     expect(diffSection('billing', active, changed).map(event => event.title)).toEqual([
       'Plan changed',
       'Set to cancel at period end',
@@ -72,19 +72,19 @@ describe('activity: billing and features', () => {
 
   it('records a subscription ending, a cancellation withdrawn, a resume and a scheduled plan change', () => {
     const scheduled = snapshot({ billing: { ...active.billing, cancelAtPeriodEnd: true, isPaused: true } })
-    const after = snapshot({ billing: { ...active.billing, status: undefined, productId: undefined, productName: undefined, pendingProductId: 'p3' } })
+    const after = snapshot({ billing: { ...active.billing, status: undefined, plan: undefined, interval: undefined, pendingPlan: 'team' } })
     expect(diffSection('billing', scheduled, after)).toEqual([
       { kind: 'billing', level: 'info', title: 'Subscription ended', detail: 'active → —' },
       { kind: 'billing', level: 'info', title: 'Cancellation withdrawn' },
       { kind: 'billing', level: 'info', title: 'Subscription resumed' },
-      { kind: 'billing', level: 'info', title: 'Plan change scheduled', detail: 'p3' },
+      { kind: 'billing', level: 'info', title: 'Plan change scheduled', detail: 'team' },
     ])
   })
 
-  it('names plans by id when they have no name, and stays quiet while loading', () => {
-    const p1 = snapshot({ billing: { isLoading: false, status: 'trialing', productId: 'p1', cancelAtPeriodEnd: false, isPaused: false } })
-    const p2 = snapshot({ billing: { ...p1.billing, productId: 'p2' } })
-    expect(diffSection('billing', p1, p2)).toEqual([{ kind: 'billing', level: 'info', title: 'Plan changed', detail: 'p1 → p2' }])
+  it('names plans by their key, and stays quiet while loading', () => {
+    const p1 = snapshot({ billing: { isLoading: false, status: 'trialing', plan: 'pro', cancelAtPeriodEnd: false, isPaused: false } })
+    const p2 = snapshot({ billing: { ...p1.billing, plan: 'team' } })
+    expect(diffSection('billing', p1, p2)).toEqual([{ kind: 'billing', level: 'info', title: 'Plan changed', detail: 'pro → team' }])
     expect(diffSection('billing', p1, snapshot({ billing: { ...p2.billing, isLoading: true } }))).toEqual([])
     expect(diffSection('entitlements', snapshot({ entitlements: { isLoading: true, features: [], plans: [] } }), snapshot({ entitlements: { isLoading: false, features: ['x'], plans: [] } }))).toEqual([])
   })

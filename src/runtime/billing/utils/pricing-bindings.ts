@@ -11,16 +11,24 @@ type Interval = 'month' | 'year'
 /** A plan or pack as the bindings read it: its key and name. */
 interface Item { key: string, name: string }
 
-/** The attribute and handler bags `usePricing().bind` holds. */
+/** The attribute and handler bags `usePricingTable().bind` holds. */
 export interface PricingBindings {
   /** A monthly / yearly toggle: `role="switch"`, `aria-checked` on yearly, and the click that flips it. */
   readonly periodSwitch: Record<string, unknown>
   /** One plan's container: `role="group"`, named by the plan, so a row of the same buttons reads apart. */
   planCard: (plan: Item) => Record<string, unknown>
   /**
-   * The plan's button: checkout, or a plan change for a subscriber, or the
-   * sign-in page for a visitor; `aria-disabled` while it opens, and hidden
-   * from a member who manages no billing.
+   * The plan's button, which does what the card's own button offers
+   * (`usePricingTable().planAction(plan)`): checkout, the sign-in page for a
+   * visitor, a plan change for a subscriber, or keeping a plan set to
+   * cancel. The plan change goes at once, settled now, with no question
+   * asked: to ask first, open `usePricingTable().change` instead.
+   * `aria-disabled` while the action runs, and, doing nothing, where the
+   * card offers no such button: the current price (cancel with `confirm` or
+   * `cancelPlan`), the free plan, the price a scheduled change moves to, a
+   * plan with no price in the subscription's currency, and any plan while
+   * the current one is not known. Hidden from a member who manages no
+   * billing.
    */
   planAction: (plan: Item) => Record<string, unknown>
   /** One credit pack's container: `role="group"`, named by the pack. */
@@ -35,8 +43,8 @@ export interface PricingBindingsContext {
   pending: Ref<string | null>
   /** Whether the caller may use billing actions: a visitor (who signs in first) or a member who manages billing. */
   manages: () => boolean
-  /** Run the plan's action: checkout, a plan change, or the sign-in page. */
-  act: (plan: Item) => unknown
+  /** What a press of the plan's button does now, `null` for nothing. */
+  press: (plan: Item) => (() => unknown) | null
   /** The plan's container, as the caller describes it: the plan's name and its price. */
   planLabel?: (plan: Item) => string
   /** The pack's container, as the caller describes it. */
@@ -45,22 +53,22 @@ export interface PricingBindingsContext {
 
 /**
  * The interval a plan is shown and sold at: the chosen one, else the plan's
- * own — among its prices that sell, or the one `subscribed` to (an archived
- * price, a retired plan's), which only its subscriber sees. `undefined`
+ * own — among its prices that sell, or the one at the interval `held` by
+ * the plan's subscriber (an archived price, a retired plan's), which only
+ * they see. `undefined`
  * when no price of the plan is left to show: an archived price is sold to
- * nobody new. `<PricingTable>`'s cards and `usePricing`'s plan actions
- * both go by it.
+ * nobody new. `usePricingTable`'s cards go by it.
  */
-export function shownInterval(plan: Pick<PricedPlan, 'prices'>, chosen: Interval, subscribed: string | undefined): Interval | undefined {
+export function shownInterval(plan: Pick<PricedPlan, 'prices'>, chosen: Interval, held: Interval | undefined): Interval | undefined {
   const shows = (at: Interval) => {
     const price = plan.prices[at]
-    return price !== undefined && (!price.archived || price.productId === subscribed)
+    return price !== undefined && (!price.archived || at === held)
   }
   if (shows(chosen)) return chosen
   return shows('month') ? 'month' : shows('year') ? 'year' : undefined
 }
 
-/** The bindings of a pricing view: what `usePricing().bind` and the packaged pricing parts spread. */
+/** The bindings of a pricing view: what `usePricingTable().bind` and the packaged pricing parts spread. */
 export function pricingBindings(context: PricingBindingsContext): PricingBindings {
   return {
     get periodSwitch() {
@@ -82,7 +90,9 @@ export function pricingBindings(context: PricingBindingsContext): PricingBinding
       return {
         type: 'button',
         ...busyAttributes(context.pending.value === plan.key),
-        onClick: () => (context.pending.value === null ? context.act(plan) : undefined),
+        ...(context.press(plan) === null ? { 'aria-disabled': 'true', 'data-disabled': '' } : {}),
+        // Decided again at the press: what the button may do can have changed since it rendered.
+        onClick: () => (context.pending.value === null ? context.press(plan)?.() : undefined),
       }
     },
     packCard: pack => ({

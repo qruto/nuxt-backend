@@ -1107,18 +1107,17 @@
       "api": "/docs/reference/api/use-pricing",
       "url": "/docs/reference/nuxt/composables"
     },
-    "usePlanChange": {
+    "usePricingTable": {
       "tab": "Billing",
       "tier": "stable",
-      "summary": "A subscriber's switch to another plan or billing period, without its markup: the prices it can move to, in the subscription's own currency, and one confirmation that says what the switch does before it does it — the price, when it happens (a yearly price left for a monthly one waits for the paid year's end) and how the period's difference is settled, or, in a trial, what becomes of it — then the switch itself, settling that difference at once (`proration: 'invoice'`), so the words stay true whatever the organization's default.",
-      "api": "/docs/reference/api/use-plan-change",
+      "summary": "`<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown.",
+      "api": "/docs/reference/api/use-pricing-table",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useBillingSection": {
+    "useWorkspaceBilling": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months.",
-      "api": "/docs/reference/api/use-billing-section",
       "url": "/docs/reference/nuxt/composables"
     },
     "useCampaign": {
@@ -1188,7 +1187,7 @@
     "useBillingCheckoutLink": {
       "tab": "Billing",
       "tier": "stable",
-      "summary": "`<BillingCheckoutLink>` without its markup: create a checkout session for the products when the person asks, and open it.",
+      "summary": "`<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it.",
       "url": "/docs/reference/nuxt/composables"
     },
     "useBillingPortalLink": {
@@ -1604,6 +1603,12 @@
       "summary": "`<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did.",
       "url": "/docs/reference/nuxt/composables"
     },
+    "useWorkspaceSettings": {
+      "tab": "Auth",
+      "tier": "stable",
+      "summary": "`<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown.",
+      "url": "/docs/reference/nuxt/composables"
+    },
     "useAdminUsers": {
       "tab": "Auth",
       "tier": "stable",
@@ -1775,7 +1780,7 @@
       "tier": "stable",
       "summary": "A link that opens a checkout for the caller's billing entity.",
       "url": "/docs/reference/components/billing#billingcheckoutlink",
-      "entry": "## `<BillingCheckoutLink>`\n\nA link that opens a checkout for the caller's billing entity. The session is created on click, through the app's `createCheckout`, so the server checks every input then — never on render, where each page view would open a checkout nobody uses. It returns to the current page unless `success-url` says otherwise, and opens in the same tab unless `redirect` is `false`. A refusal (an off-catalog product, a signed-out visitor) is emitted as `error`, the `BackendError`. It renders nothing for a caller the server says manages none of the billing (`useBilling().canManage`). While a topic of the app's takes the EU soft opt-in (`useBilling().softOptIn`), the soft opt-in's notice and its \"Don't email me\" box (`PricingEmailOptOut`) follow the link, and its checkout says whether the box was ticked. The logic is `useBillingCheckoutLink`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/billing/components/BillingCheckoutLink.vue` |\n| Rendered by | no ready-made page: place it yourself |\n| Family | `data-billing` |\n| Labels | none: the link's words are the app's default slot, which receives `pending`. |\n| Slots | `default` |\n| Events | `error` |\n| States | ready, pending, refused |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `productIds` | `string \\| string[]` | required | The catalog product ids to sell. |\n| `subscriptionId` | `string` | none | Upgrade this subscription of the entity instead of starting a new one. |\n| `metadata` | `Record<string, string>` | none | Your own metadata keys; the server refuses the ones the package reads back. |\n| `locale` | `string` | none |  |\n| `discountCode` | `string` | none | A campaign's discount code, checked by the provider. |\n| `discount` | `string` | none | A public promotion of the catalog, by its key. |\n| `utm` | `CampaignAttribution` | none | Campaign attribution, stored as `utm_*` metadata. |\n| `successUrl` | `string` | none | Where the buyer lands afterwards, on the site's own origin. Defaults to the current page. |\n| `redirect` | `boolean` | `true` | Open in the same tab (the default). `false` opens a new tab, which a browser may block: the tab opens only once the session exists. |\n| `api` | `BillingApi` | none | Override the injected `api.billing` namespace. |\n\n**Accessibility:** A real link, named by your slot; `aria-busy` and `aria-disabled` while the checkout is being created, keeping focus; nothing at all for a caller who manages no billing."
+      "entry": "## `<BillingCheckoutLink>`\n\nA link that opens a checkout for the caller's billing entity. The session is created on click, through the app's `createCheckout`, so the server checks every input then — never on render, where each page view would open a checkout nobody uses. It returns to the current page unless `success-url` says otherwise, and opens in the same tab unless `redirect` is `false`. A refusal (a key the catalog does not name, a signed-out visitor) is emitted as `error`, the `BackendError`. It renders nothing for a caller the server says manages none of the billing (`useBilling().canManage`). While a topic of the app's takes the EU soft opt-in (`useBilling().softOptIn`), the soft opt-in's notice and its \"Don't email me\" box (`PricingEmailOptOut`) follow the link, and its checkout says whether the box was ticked. The logic is `useBillingCheckoutLink`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/billing/components/BillingCheckoutLink.vue` |\n| Rendered by | no ready-made page: place it yourself |\n| Family | `data-billing` |\n| Labels | none: the link's words are the app's default slot, which receives `pending`. |\n| Slots | `default` |\n| Events | `error` |\n| States | ready, pending, refused |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `plan` | `string` | none | The plan to sell, by its catalog key (`'pro'`). Give it or `pack`. |\n| `interval` | `CatalogInterval` | none | The plan's interval; its monthly price, or its only one, when left out. |\n| `pack` | `string` | none | The credit pack to sell instead, by its catalog key (`'credits500'`). |\n| `subscriptionId` | `string` | none | Upgrade this subscription of the entity instead of starting a new one. |\n| `metadata` | `Record<string, string>` | none | Your own metadata keys; the server refuses the ones the package reads back. |\n| `locale` | `string` | none |  |\n| `discountCode` | `string` | none | A campaign's discount code, checked by the provider. |\n| `discount` | `string` | none | A public promotion of the catalog, by its key. |\n| `utm` | `CampaignAttribution` | none | Campaign attribution, stored as `utm_*` metadata. |\n| `successUrl` | `string` | none | Where the buyer lands afterwards, on the site's own origin. Defaults to the current page. |\n| `redirect` | `boolean` | `true` | Open in the same tab (the default). `false` opens a new tab, which a browser may block: the tab opens only once the session exists. |\n| `api` | `BillingApi` | none | Override the injected `api.billing` namespace. |\n\n**Accessibility:** A real link, named by your slot; `aria-busy` and `aria-disabled` while the checkout is being created, keeping focus; nothing at all for a caller who manages no billing."
     },
     "BillingPortalLink": {
       "tab": "Billing",

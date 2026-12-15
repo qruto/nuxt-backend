@@ -311,8 +311,8 @@ describe('queries, mutations and actions', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const backend = createBackendMock({ user: {}, queries: { 'billing:getBilling': billingRead(), 'billing:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) } })
     const billing = inSetup(() => useBilling())
-    await billing.changePlan('prod_pro')
-    await billing.changePlan('prod_team')
+    await billing.changePlan({ plan: 'pro', interval: 'month' })
+    await billing.changePlan({ plan: 'team', interval: 'month' })
     expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'pro', interval: 'month' }, { plan: 'team', interval: 'month' }])
     expect(warn.mock.calls.filter(([message]) => String(message).includes('no stub for the action billing:changePlan'))).toHaveLength(1)
 
@@ -323,7 +323,7 @@ describe('queries, mutations and actions', () => {
     open.mockRestore()
 
     backend.fail('billing:changePlan', new ConvexError({ code: 'forbidden', reason: 'billing_managed_by_owner' }))
-    await expect(billing.changePlan('prod_pro')).rejects.toThrow()
+    await expect(billing.changePlan({ plan: 'pro', interval: 'month' })).rejects.toThrow()
     expect(billing.error.value).toMatchObject({ code: 'forbidden' })
     warn.mockRestore()
   })

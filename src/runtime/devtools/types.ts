@@ -19,17 +19,17 @@ export interface DevtoolsBillingSnapshot {
   isLoading: boolean
   /** Provider status (`active`, `trialing`, `past_due`, `paused`, …); absent on the free plan. */
   status?: string
-  /** The active subscription's product id. */
-  productId?: string
-  /** That product's name, from the configured products. */
-  productName?: string
+  /** The active subscription's plan, by its catalog key. */
+  plan?: string
+  /** The interval its price bills at; `null` for the free plan and a gifted one. */
+  interval?: string | null
   /** The subscription ends when the paid period does. */
   cancelAtPeriodEnd: boolean
   isPaused: boolean
   /** End of the trial, ms since epoch. */
   trialEnd?: number
-  /** The product a plan change scheduled for the next period switches to. */
-  pendingProductId?: string
+  /** The plan a change scheduled for the next period switches to, by its catalog key. */
+  pendingPlan?: string
   /** Every subscription on record, ended ones included. */
   subscriptions?: number
 }

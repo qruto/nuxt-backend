@@ -86,7 +86,6 @@ const isShort = (balance: number) => balance < threshold.value || (props.need !=
 // on the server, nor holds it while the balance is fine.
 const pricing = usePricing({
   server: false,
-  actions: false,
   enabled: () => {
     const balance = credits.balance.value
     return !props.pack && !dismissed.value && billing.canManage.value && balance !== undefined && isShort(balance)
@@ -110,13 +109,13 @@ const preselected = computed(() => {
   return pricing.packFor(Math.max(1, (props.need ?? threshold.value) - balance), props.meter)
 })
 async function topUp(): Promise<void> {
-  const productId = props.pack ? billing.products.value?.[props.pack]?.id : preselected.value?.productId
+  const pack = props.pack ?? preselected.value?.key
   // A second press of the busy button does nothing; it keeps focus (`aria-disabled`).
-  if (!productId || pending.value) return
+  if (!pack || pending.value) return
   pending.value = true
   failed.value = null
   try {
-    const url = await credits.topUp(productId, { redirect: props.redirect })
+    const url = await credits.topUp(pack, { redirect: props.redirect })
     if (url) emit('topped-up', url)
   }
   catch (failure) {

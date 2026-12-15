@@ -27,7 +27,7 @@ The ready-made `/settings` page shows the plan in its current state, with the on
 | Payment failed (`past_due`) | Payment failed, and asks for a new payment method | Update payment method, in the portal |
 | Paused (`paused`) | Paused · resumes on the date, when one is set | Resume plan |
 | Set to cancel (`canceling`) | Cancels at period end · ends on the date | Keep plan (`uncancel`) |
-| Plan change scheduled (`changing`) | Plan change scheduled · switches to the plan on the date | Cancel the change (`cancelPendingChange`) |
+| Plan change scheduled (`changing`) | Plan change scheduled · switches to the plan on the date | Cancel the change (`cancelPlanChange`) |
 | Trial (`trialing`) | On trial · trial ends on the date | Cancel plan |
 | Active (`active`) | Active · renews on the date | Cancel plan |
 
@@ -46,11 +46,11 @@ A member who manages none of the workspace's billing reads the same state, with 
 
 ### A billing page of your own
 
-`useBillingSection()` is the section without its markup, so a billing page of your own keeps its rules. `state` is `loading` until the plan is known and `error` when its read failed, never a plan it might not be, then `free` or the first state of the table above that holds. `isLoading` stays `true` while a return from checkout is being finished. `actions` lists what the state offers a billing manager, in the section's order (`keep-gifted`, `portal`, `resume`, `uncancel`, `cancel-change`, `change-plan`, `pause`, `cancel`), and nothing to anyone else. `switchable`, `pausable` and `cancellable` say the same per offer: no pause while one is scheduled, no switch while a change is. `resumesAfter(months)` counts a pause's end the way Polar counts months, and `pause(months)` pauses from the period's end:
+`useWorkspaceBilling()` is the section without its markup, so a billing page of your own keeps its rules. (`useWorkspaceSettings()` is the whole of `<WorkspaceSettings>`, workspaces and credits too, with its messages.) `state` is `loading` until the plan is known and `error` when its read failed, never a plan it might not be, then `free` or the first state of the table above that holds. `isLoading` stays `true` while a return from checkout is being finished. `actions` lists what the state offers a billing manager, in the section's order (`keep-gifted`, `portal`, `resume`, `uncancel`, `cancel-change`, `change-plan`, `pause`, `cancel`), and nothing to anyone else. `switchable`, `pausable` and `cancellable` say the same per offer: no pause while one is scheduled, no switch while a change is. `resumesAfter(months)` counts a pause's end the way Polar counts months, and `pause(months)` pauses from the period's end:
 
 ```vue [app/pages/account/billing.vue]
 <script setup lang="ts">
-const section = useBillingSection()
+const section = useWorkspaceBilling()
 // The app's language, not the visitor's, so the server's HTML and the browser's agree.
 const { locale } = useLabels('settings')
 const day = (date: Date | null) => (date ? new Intl.DateTimeFormat(locale.value ?? 'en', { dateStyle: 'medium' }).format(date) : 'the end of the period')
@@ -68,7 +68,7 @@ const day = (date: Date | null) => (date ? new Intl.DateTimeFormat(locale.value 
 </template>
 ```
 
-`keepGifted()` checks a gifted plan out, and `change` is the section's switch, [`usePlanChange`](#preview-a-change), with its prices in the subscription's currency.
+`keepGifted()` checks a gifted plan out, and `change` is the section's switch, [with its confirmation](#preview-a-change), its prices in the subscription's currency.
 
 ### Cancelling takes one step
 
@@ -87,7 +87,7 @@ The panel asks for no reason. The provider keeps a cancellation's reason (`too_e
 - A gifted [plan pass](/docs/build/growth/offers/plan-passes) is no subscription Polar switches: its holder's switch on a card of `<PricingTable>` is a checkout of the new plan, which replaces the pass in place. The group reads "$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it does not carry over.", and **Confirm switch** opens the checkout.
 - During a trial nothing is prorated. A switch to a plan with a trial of its own reads "$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends." Polar counts the new plan's trial from the start of the current one, so a plan with no trial, or one already over, ends the trial instead: "$29/mo from now on. The switch happens at once and ends your trial, so the first payment is charged now." A switch from a yearly price to a monthly one reads "$29/mo once your trial ends: the switch happens then."
 
-Escape or **Not now** closes the group and gives focus back to the button that opened it. Once the switch goes through, focus moves to the plan's state, a status says what changed, and `<WorkspaceSettings>` emits `plan-changed` with the product. A pause emits `plan-paused` with the time it resumes. The `billing` slot gets both as `switchPlan(productId)` and `pausePlan(months)`, past their confirmation, for a section of your own.
+Escape or **Not now** closes the group and gives focus back to the button that opened it. Once the switch goes through, focus moves to the plan's state, a status says what changed, and `<WorkspaceSettings>` emits `plan-changed` with the plan's key and its interval. A pause emits `plan-paused` with the time it resumes. The `billing` slot gets both as `switchPlan({ plan, interval })` and `pausePlan(months)`, past their confirmation, for a section of your own.
 
 ### What the plan includes
 
@@ -114,14 +114,16 @@ Only `credits` and `feature` are listed. The other kinds stay in the type, which
 ```vue [app/pages/plan.vue]
 <script setup lang="ts">
 const billing = useBilling()
-// subscription: the active one (the free plan's too, marked free: true), null without one, undefined while loading
+// subscription: the active one, by its plan's key and its interval, times in epoch ms
+//   (the free plan's too, marked free: true), null without one, undefined while loading
 // subscriptions: every one, ended and expired trials and the free plan's included
 // plan: the catalog key of the plan it is on
 // isSubscribed, isFree, isLoading
-// status: the provider status (active, trialing, past_due, paused, …)
+// status: active, trialing, past_due, paused or ended
 // cancelAtPeriodEnd, trialEnd, isTrialing, isPaused, isPastDue
 // resumesAt: when a paused subscription resumes by itself, else null
-// pendingChange: { productId, appliesAt } of the change set for the next period, else null
+// pendingChange: { plan, interval, appliesAt } of the change set for the next period, else null
+// capabilities: what the provider can do (pause, trials, …), null until read
 // canManage: whether the caller may buy and manage (the workspace's owner and admins)
 // isFinishingCheckout: true while a return from checkout refreshes the entitlements
 // isPending, error: an action on its way, and why the last read or action failed
@@ -136,40 +138,40 @@ A signed-out visitor reads as on the free plan: the queries are skipped and `sub
 
 ## Change the plan
 
-`changePlan(productId, { proration })` switches the subscription to another plan of the catalog:
+`changePlan({ plan, interval }, { proration })` switches the subscription to another plan of the catalog:
 
 ```ts
-const { products, changePlan, cancelPendingChange } = useBilling()
+const { changePlan, cancelPlanChange } = useBilling()
 
 // Upgrade or downgrade the active subscription, now
-await changePlan(products.value!.studio!.id, { proration: 'invoice' })
+await changePlan({ plan: 'studio', interval: 'month' }, { proration: 'invoice' })
 
 // Undo a change the provider scheduled for the next period
-await cancelPendingChange()
+await cancelPlanChange()
 ```
 
 From the browser, `proration` is `invoice` (charge the difference now) or `prorate` (carry it to the next invoice). Without it, the provider organization's setting decides. The server refuses these as `invalid_input`:
 
-- a product outside the catalog, or a credit pack;
+- a plan the catalog does not have, or does not sell at that interval;
 - a [retired plan](/docs/build/billing/catalog#retire-a-plan) (reason `retired`);
 - the free plan (reason `free_plan`).
 
 While the [`pause_checkout`](/docs/ship/operate/flags#kill-switches) kill switch is on, every purchase is refused too.
 
-A switch from a yearly price to a monthly one never happens mid-year, since the year's credits were granted at its start. It waits for the paid year's end, whatever `proration` says, and reads back as `pendingChange` (`{ productId, appliesAt }`). So does a change the provider schedules for any other reason. `cancelPendingChange()` undoes it, and is refused as `invalid_input` (reason `no_change_scheduled`) when nothing is scheduled.
+A switch from a yearly price to a monthly one never happens mid-year, since the year's credits were granted at its start. It waits for the paid year's end, whatever `proration` says, and reads back as `pendingChange` (`{ plan, interval, appliesAt }`). So does a change the provider schedules for any other reason. `cancelPlanChange()` undoes it, and is refused as `invalid_input` (reason `no_change_scheduled`) when nothing is scheduled.
 
 ### Preview a change
 
-`usePlanChange()` is the confirmation the packaged pages ask, without its markup. `targets` lists every price the subscription can switch to, in its own currency, never one with no price in it nor the one a scheduled change moves to (`scheduledFor(productId)` says when that one starts); `targetFor(key, interval)` answers one card's. `open(target)` asks, `title` and `when` say what the switch does in the reader's words, `confirm()` makes it with `proration: 'invoice'`, or checks a gifted plan out, and `close()` leaves it:
+The `change` of `useWorkspaceBilling()` is the confirmation the packaged pages ask, without its markup. `targets` lists every price the subscription can switch to, in its own currency, never one with no price in it nor the one a scheduled change moves to (`scheduledFor(plan, interval)` says when that one starts); `targetFor(plan, interval)` answers one card's. `open(target)` asks, `title` and `when` say what the switch does in the reader's words, `confirm()` makes it with `proration: 'invoice'`, or checks a gifted plan out, and `close()` leaves it:
 
 ```vue [app/components/ChangePlan.vue]
 <script setup lang="ts">
-const change = usePlanChange()
+const { change } = useWorkspaceBilling()
 </script>
 
 <template>
-  <button v-for="target in change.targets.value" :key="target.productId" type="button" @click="change.open(target)">
-    {{ target.plan }} · {{ target.price }}
+  <button v-for="target in change.targets.value" :key="`${target.plan} ${target.interval}`" type="button" @click="change.open(target)">
+    {{ target.name }} · {{ target.price }}
   </button>
   <div v-if="change.target.value" role="group" :aria-label="change.title.value">
     <p>{{ change.when.value }}</p>
@@ -179,15 +181,17 @@ const change = usePlanChange()
 </template>
 ```
 
-Its words are the `pricing` labels. A pricing page that reads its own `usePricing()` passes it as `usePlanChange({ pricing })`, so no second pricing is read while the page is in the subscription's currency.
+Its words are the `pricing` labels. A pricing page's is the `change` of [`usePricingTable()`](/docs/build/billing/pricing-page#a-page-of-your-own), which reads no second pricing while the page is in the subscription's currency.
 
-For words of your own, `changeOf(productId)` says what `changePlan(productId, { proration: 'invoice' })` would do, by the same rule the server applies, so a confirmation of your own that switches the same way says it before it happens. Without `proration` the organization's default settles the switch, which may carry the difference to the next invoice or schedule the switch for the period's end, so pass it:
+For words of your own, `changeOf({ plan, interval, trial })` says what `changePlan({ plan, interval }, { proration: 'invoice' })` would do, by the same rule the server applies, so a confirmation of your own that switches the same way says it before it happens. Without `proration` the organization's default settles the switch, which may carry the difference to the next invoice or schedule the switch for the period's end, so pass it. `changeOf` always needs the `interval`, since it reads no catalog. Give it the price's `trial` as `usePricing()` lists it, `null` for none, so a trial carried over is told from one that ends:
 
 ```vue [app/components/SwitchPlan.vue]
 <script setup lang="ts">
-const props = defineProps<{ productId: string, price: string }>()
+const props = defineProps<{ plan: string, interval: 'month' | 'year', price: string }>()
 const billing = useBilling()
-const change = computed(() => billing.changeOf(props.productId))
+const { plans } = usePricing()
+const trial = computed(() => plans.value?.find(entry => entry.key === props.plan)?.prices[props.interval]?.trial ?? null)
+const change = computed(() => billing.changeOf({ plan: props.plan, interval: props.interval, trial: trial.value }))
 // The app's language, not the visitor's, so the server's HTML and the browser's agree.
 const { locale } = useLabels('settings')
 const day = (date: Date) => new Intl.DateTimeFormat(locale.value ?? 'en', { dateStyle: 'medium' }).format(date)
@@ -203,7 +207,7 @@ const day = (date: Date) => new Intl.DateTimeFormat(locale.value ?? 'en', { date
   <p v-else-if="change">
     {{ price }} from now on. The difference for this period is settled now.
   </p>
-  <button v-if="change" type="button" @click="billing.changePlan(productId, { proration: 'invoice' })">Confirm switch</button>
+  <button v-if="change" type="button" @click="billing.changePlan({ plan, interval }, { proration: 'invoice' })">Confirm switch</button>
 </template>
 ```
 
@@ -229,11 +233,11 @@ const day = (date: Date) => new Intl.DateTimeFormat(locale.value ?? 'en', { date
   :::
 
   :::field{name="plan / interval / fromInterval" type="string / 'month' | 'year'"}
-  The target's plan key and billing period, and the subscription's period now, when the catalog names them.
+  The target's plan key and billing period, and the subscription's period now (`null` where its price has none).
   :::
 ::
 
-`changeOf` answers `null` without a paid subscription to change: none, the free plan, a gifted [plan pass](/docs/build/growth/offers/plan-passes), still loading, and for the product the subscription is already on. It reads reactive state, so call it in a `computed` or the template.
+`changeOf` answers `null` without a paid subscription to change: none, the free plan, a gifted [plan pass](/docs/build/growth/offers/plan-passes), still loading, and for the price the subscription is already on. It reads reactive state, so call it in a `computed` or the template.
 
 ## Cancel and keep
 
@@ -300,7 +304,7 @@ Each action takes an optional `subscriptionId`. You need it only with `setupBill
 | Call | Refused as | When |
 |---|---|---|
 | `changePlan` | `invalid_input` (`retired`, `free_plan`) | The plan is retired, is the free plan, or is no plan of the catalog |
-| `cancelPendingChange` | `invalid_input` (`no_change_scheduled`) | Nothing is scheduled |
+| `cancelPlanChange` | `invalid_input` (`no_change_scheduled`) | Nothing is scheduled |
 | `cancel` | `invalid_input` (`cancel_scheduled`) | The plan is already set to end |
 | `uncancel` | `invalid_input` (`no_cancel_scheduled`) | Nothing is set to end |
 | any change of the free subscription | `invalid_input` (`free_plan`) | The free plan is never changed, cancelled or paused |

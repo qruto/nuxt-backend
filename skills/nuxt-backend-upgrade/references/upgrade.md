@@ -34,6 +34,7 @@ agent files and skills.
 | `BillingConsole` | `AdminBilling` |
 | `RevenueReport` | `AdminRevenue` |
 | `formatBillingAmount()` | `formatMoney` |
+| `cancelPendingChange()` | `cancelPlanChange` |
 | `useBackendPagePath()` | `usePagePath` |
 | `useAdmin()` | `useAdminDirectory()` |
 | `useAccessAdmin()` | `useAdminAccess` |
@@ -216,6 +217,21 @@ agent files and skills.
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `formatBillingAmount()` | `formatMoney` | renamed |  |
+| `useBilling()` | `useBilling()` | reshaped | one live query, `api.backend.getBilling`, in catalog keys, never provider ids: `subscription` is a `Subscription`, `status` says `ended` where it said `canceled`, `products` and `productsError` are gone, and `capabilities` is new |
+| `useBilling().products` | `usePricing().plans` | removed | the catalog is `usePricing`'s `plans` and `packs`, each with its key, name and prices; `productsError` is its `error` |
+| `checkout(productIds)` | `checkout({ plan, interval })` | reshaped | `useBilling().checkout` sells one catalog item: a plan at an interval (its monthly price, or its only one, when left out), or `{ pack }` |
+| `changePlan(productId)` | `changePlan({ plan, interval })` | reshaped | the options stay the second argument |
+| `changeOf(productId)` | `changeOf({ plan, interval })` | reshaped | `interval` is required, the price's `trial` goes in the same object, and the preview names the `plan`, not a `productId` |
+| `cancelPendingChange()` | `cancelPlanChange` | renamed |  |
+| `BillingSubscription` | `Subscription` | reshaped | the type of `useBilling().subscription`: `plan` and `interval` in place of `productId` and `product`, times in epoch ms in place of ISO strings, and `ended` in place of `canceled` |
+| `BillingProduct` | `PricedPlan` | removed | a plan is a `PricedPlan` and a pack a `PricedPack`, as `usePricing` returns them |
+| `usePricing().checkout` | `usePricingTable().subscribe` | removed | `usePricing` reads and sells nothing: `usePricingTable` has `subscribe(plan)` and `buyPack(pack)`, with the address's campaign, and `useBilling().checkout` sells one item with none |
+| `usePricing().bind` | `usePricingTable().bind` | removed | with `pending`; `successUrlFor` is gone, since `usePricingTable` applies its `successUrl` itself |
+| `usePricing({ successUrl })` | `usePricingTable({ successUrl })` | removed |  |
+| `topUp(productId)` | `topUp(pack)` | reshaped | `useCredits().topUp` takes the pack's catalog key |
+| `useBillingCheckoutLink(productIds)` | `useBillingCheckoutLink({ plan, interval })` | reshaped | or `{ pack }`; a ref or a getter of one too |
+| `useBillingSection()` | `useWorkspaceBilling` | renamed | its types are `UseWorkspaceBillingOptions`, `UseWorkspaceBillingReturn`, `WorkspaceBillingState` and `WorkspaceBillingAction`, and a price in its `change` is a `plan` and an `interval`, its display name `name` |
+| `usePlanChange()` | `usePricingTable` | removed | the switch is `useBilling().changePlan`, and its one-step confirmation the `change` of `usePricingTable` and `useWorkspaceBilling` |
 | `toBillingDate()` | — | removed | the billing module's timestamp parser is internal now: read a provider timestamp with `new Date(value)` |
 | `useBackendConfig()` | `useBackendConfig()` | reshaped | read-only all the way down, with every section the defaults name (`billing.contact` and `monitoring` were missing): a section cannot be replaced, so change the config with `updateAppConfig`, and read a section where you use it, in a `computed` or a template, to follow it |
 | `useActionState()` | `useActionState()` | reshaped | `pending` is `isPending`, `error` is read-only, and a failure reaches the `backend:error` hook |
@@ -311,6 +327,8 @@ agent files and skills.
 | `provideAuditLabels(labels)` | `provideAuditLogContext` | renamed | the same argument |
 | `InvitationView` | `AcceptInvitationActionsContext` | renamed | the type of `AcceptInvitationActions`'s `invitation` prop |
 | `AdminListView` | `AdminListContext` | renamed | what `<AdminUsers>` and `<AdminWorkspaces>` hand their parts |
+| `<BillingCheckoutLink :product-ids>` | `<BillingCheckoutLink plan>` | reshaped | with `interval`, or `pack` for a credit pack: catalog keys, never provider ids |
+| `<WorkspaceSettings @plan-changed>` | `<WorkspaceSettings @plan-changed>` | reshaped | carries the plan's key and its interval, not a product id; the slots' `switchPlan` takes `{ plan, interval }` |
 
 ## [The CLI prints one envelope, and `doctor` absorbs `status`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status)
 

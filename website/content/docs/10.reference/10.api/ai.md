@@ -702,7 +702,7 @@ A job as `jobs.get` reads it for your own functions: `getJob`'s view, with who o
 | <a id="id-4"></a> `id` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`id`](/docs/reference/api/use-job#id) |
 | <a id="kind-1"></a> `kind` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`kind`](/docs/reference/api/use-job#kind) |
 | <a id="status-2"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`status`](/docs/reference/api/use-job#status) |
-| <a id="waitingon"></a> `waitingOn?` | `"owner"` \| `"paused"` \| `"line"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`waitingOn`](/docs/reference/api/use-job#waitingon) |
+| <a id="waitingon"></a> `waitingOn?` | `"paused"` \| `"owner"` \| `"line"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`waitingOn`](/docs/reference/api/use-job#waitingon) |
 | <a id="position"></a> `position?` | `number` \| `null` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`position`](/docs/reference/api/use-job#position) |
 | <a id="estimatedwait"></a> `estimatedWait?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`estimatedWait`](/docs/reference/api/use-job#estimatedwait) |
 | <a id="progress-1"></a> `progress?` | [`JobProgress`](/docs/reference/api/use-job#jobprogress) | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`progress`](/docs/reference/api/use-job#progress) |

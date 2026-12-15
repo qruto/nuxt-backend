@@ -42,13 +42,6 @@ const forbidden: Failure = { code: 'forbidden', data: { reason: 'admin_only' }, 
 /** An action that never settles: the component stays in its pending state. */
 const never = () => new Promise<never>(() => {})
 
-const PRODUCTS = {
-  starter: { id: 'prod_starter', name: 'Starter', prices: [{ priceAmount: 500, priceCurrency: 'EUR' }] },
-  pro: { id: 'prod_pro', name: 'Pro', prices: [{ priceAmount: 900, priceCurrency: 'EUR' }] },
-  credits100: { id: 'prod_pack', name: '100 credits', prices: [{ priceAmount: 500, priceCurrency: 'EUR' }] },
-  credits500: { id: 'prod_pack_500', name: '500 credits', prices: [{ priceAmount: 2000, priceCurrency: 'EUR' }] },
-}
-/** The live pricing, as getPricing reads it: Starter by the month, Pro at both intervals. */
 const price = (productId: string, amount: number, interval: 'month' | 'year') => ({ productId, amount, currency: 'eur', monthly: interval === 'year' ? amount / 12 : amount })
 const PLANS: PricedPlan[] = [
   { key: 'starter', name: 'Starter', description: null, retired: false, features: [], featureKeys: [], quotas: { projects: 3 }, prices: { month: price('prod_starter', 500, 'month') } },
@@ -69,7 +62,6 @@ const world = {
   authed: ref(true),
   authLoading: ref(false),
   role: ref('admin'),
-  products: ref<Record<string, unknown> | undefined>(PRODUCTS),
   plans: ref<PricedPlan[] | undefined>(PLANS),
   packs: ref<PricedPack[] | undefined>(PACKS),
   pricingError: ref<Failure | null>(null),
@@ -80,7 +72,7 @@ const world = {
   // Whether billing sells on the deployment: `false` makes the table read "Plans open soon".
   launched: ref(true),
   subscription: ref<Record<string, unknown> | null | undefined>(null),
-  pendingChange: ref<{ productId: string, appliesAt: Date } | null>(null),
+  pendingChange: ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null),
   benefits: ref<Array<Record<string, unknown>>>([]),
   billingLoading: ref(false),
   billingError: ref<Failure | null>(null),
@@ -183,7 +175,6 @@ const world = {
 }
 
 const billing = {
-  products: computed(() => world.products.value),
   subscription: computed(() => world.subscription.value),
   subscriptions: computed(() => []),
   isSubscribed: computed(() => world.subscription.value != null),
@@ -192,7 +183,6 @@ const billing = {
   isPending: computed(() => false),
   canManage: computed(() => world.canManage.value),
   error: computed(() => world.billingError.value),
-  productsError: computed(() => (world.products.value === undefined ? world.billingError.value : null)),
   status: computed(() => (world.subscription.value?.status as string | undefined) ?? null),
   cancelAtPeriodEnd: computed(() => world.subscription.value?.cancelAtPeriodEnd === true),
   resumesAt: computed(() => (world.subscription.value?.resumesAt ? new Date(world.subscription.value.resumesAt as string) : null)),
@@ -213,7 +203,7 @@ const billing = {
   saveOffers: computed(() => false),
   canPause: computed(() => true),
   uncancel: vi.fn(never),
-  cancelPendingChange: vi.fn(never),
+  cancelPlanChange: vi.fn(never),
   pause: vi.fn(never),
   resume: vi.fn(never),
 }
@@ -888,7 +878,6 @@ function reset(): void {
   world.authLoading.value = false
   world.referral.value = 'ready'
   world.role.value = 'admin'
-  world.products.value = PRODUCTS
   world.plans.value = PLANS
   world.packs.value = PACKS
   world.pricingError.value = null
@@ -1034,7 +1023,7 @@ const skipSteps = (count: number) => async (wrapper: VueWrapper) => {
 /** The checklist with every task done, which it congratulates once. */
 const finished = () => ({ ...ACTIVATION, tasks: ACTIVATION.tasks.map(task => ({ ...task, done: true, doneAt: 1 })), done: 3, progress: 1, isComplete: true })
 const subscribed = (fields: Record<string, unknown> = {}) => {
-  world.subscription.value = { id: 'sub_1', status: 'active', productId: 'prod_pro', currentPeriodEnd: '2026-09-01T00:00:00.000Z', ...fields }
+  world.subscription.value = { id: 'sub_1', status: 'active', plan: 'pro', interval: 'month', currentPeriodEnd: Date.parse('2026-09-01T00:00:00.000Z'), ...fields }
 }
 // What a plan grants, in neutral words: two with the same kind tell apart by their names.
 const BENEFITS = [
@@ -1167,7 +1156,7 @@ const STAGING: Record<ContractedComponent, Staging> = {
     },
   },
   BillingCheckoutLink: {
-    props: { productIds: ['prod_pro'] },
+    props: { plan: 'pro', interval: 'month' },
     slots: { default: ({ pending }) => (pending ? 'Opening checkout…' : 'Upgrade') },
     states: {
       ready: { shows: 'a[data-billing="checkout-link"]' },
@@ -1584,7 +1573,7 @@ const STAGING: Record<ContractedComponent, Staging> = {
       'changing': {
         before: () => {
           subscribed()
-          world.pendingChange.value = { productId: 'prod_starter', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
+          world.pendingChange.value = { plan: 'starter', interval: 'month', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
         },
         busy: '[data-settings="cancel-change"]',
         shows: '[data-settings="plan-status"][data-state="changing"]',

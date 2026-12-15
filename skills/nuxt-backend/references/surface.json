@@ -999,7 +999,6 @@
       "useBilling",
       "useBillingCheckoutLink",
       "useBillingPortalLink",
-      "useBillingSection",
       "useCampaign",
       "useCancelFlow",
       "useChat",
@@ -1040,8 +1039,8 @@
       "useOrders",
       "usePagePath",
       "usePasskeys",
-      "usePlanChange",
       "usePricing",
+      "usePricingTable",
       "useProfileSettings",
       "usePushSubscription",
       "useReauthenticateDialog",
@@ -1066,7 +1065,9 @@
       "useWithdrawal",
       "useWithdrawalButton",
       "useWorkflowStatus",
-      "useWorkspace"
+      "useWorkspace",
+      "useWorkspaceBilling",
+      "useWorkspaceSettings"
     ],
     "components": [
       "AcceptInvitation",

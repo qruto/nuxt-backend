@@ -63,7 +63,7 @@ describe('the soft opt-in box', () => {
 
   it('follows a checkout link, and its checkout carries the box', async () => {
     const backend = mockBackend(true)
-    const link = await mountSuspended(BillingCheckoutLink, { props: { productIds: ['prod_pro'] }, slots: { default: () => h('span', 'Upgrade') } })
+    const link = await mountSuspended(BillingCheckoutLink, { props: { plan: 'pro', interval: 'month' }, slots: { default: () => h('span', 'Upgrade') } })
     await flushPromises()
     await link.find('[data-pricing="email-opt-out-box"]').setValue(true)
     await link.find('a').trigger('click')
@@ -74,7 +74,7 @@ describe('the soft opt-in box', () => {
   it('shows nowhere, and a checkout says nothing of it, while no topic takes it', async () => {
     const backend = mockBackend(false)
     const table = await mountSuspended(PricingTable, { props: { plans: [{ key: 'pro' }] } })
-    const link = await mountSuspended(BillingCheckoutLink, { props: { productIds: ['prod_pro'] }, slots: { default: () => h('span', 'Upgrade') } })
+    const link = await mountSuspended(BillingCheckoutLink, { props: { plan: 'pro', interval: 'month' }, slots: { default: () => h('span', 'Upgrade') } })
     await flushPromises()
     expect(table.find('[data-pricing="email-opt-out"]').exists()).toBe(false)
     expect(link.find('[data-pricing="email-opt-out"]').exists()).toBe(false)

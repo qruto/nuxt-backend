@@ -100,10 +100,11 @@ export function subscriptionOf(ids: BillingCatalogIds | undefined, row: HeldSubs
   return {
     id: row.id,
     plan: key?.plan ?? row.pass?.plan ?? row.productId,
-    interval: row.free ? null : key?.interval ?? null,
+    // A pass bills at no interval, and starts when it was gifted, whatever the product it rides on.
+    interval: row.free || row.pass ? null : key?.interval ?? null,
     status: row.status,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
-    startedAt: row.createdAt,
+    startedAt: row.pass ? row.pass.startedAt : row.createdAt,
     currentPeriodStart: row.currentPeriodStart,
     currentPeriodEnd: row.currentPeriodEnd,
     trialEnd: row.trialEnd,

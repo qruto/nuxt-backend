@@ -136,7 +136,7 @@ describe('the pricing bindings', () => {
 
   it('switches the interval as a switch, and names each card by its plan', () => {
     const interval = ref<'month' | 'year'>('month')
-    const bind = pricingBindings({ interval, setInterval: next => (interval.value = next), pending: ref(null), manages: () => true, act: vi.fn() })
+    const bind = pricingBindings({ interval, setInterval: next => (interval.value = next), pending: ref(null), manages: () => true, press: () => null })
     expect(bind.periodSwitch).toMatchObject({ 'role': 'switch', 'aria-checked': 'false', 'data-state': 'unchecked' })
     ;(bind.periodSwitch.onClick as () => void)()
     expect(interval.value).toBe('year')
@@ -145,17 +145,25 @@ describe('the pricing bindings', () => {
     expect(bind.packCard({ key: 'credits100', name: '100 credits' })).toEqual({ 'role': 'group', 'aria-label': '100 credits' })
   })
 
-  it('runs the plan\'s action once, keeps its button focusable while it runs, and hides it from who manages no billing', () => {
+  it('runs the plan\'s action once, keeps its button focusable while it runs or with nothing to press, and hides it from who manages no billing', () => {
     const act = vi.fn()
+    const press = vi.fn((): (() => unknown) | null => act)
     const pending = ref<string | null>(null)
-    const bind = pricingBindings({ interval: ref('month'), setInterval: vi.fn(), pending, manages: () => true, act })
+    const bind = pricingBindings({ interval: ref('month'), setInterval: vi.fn(), pending, manages: () => true, press })
     ;(bind.planAction(plan).onClick as () => void)()
-    expect(act).toHaveBeenCalledWith(plan)
+    expect(press).toHaveBeenCalledWith(plan)
+    expect(act).toHaveBeenCalledTimes(1)
+    expect(bind.planAction(plan)['aria-disabled']).toBeUndefined()
     pending.value = 'pro'
     expect(bind.planAction(plan)).toMatchObject({ 'aria-disabled': 'true' })
     ;(bind.planAction(plan).onClick as () => void)()
     expect(act).toHaveBeenCalledTimes(1)
-    const managed = pricingBindings({ interval: ref('month'), setInterval: vi.fn(), pending: ref(null), manages: () => false, act })
+    pending.value = null
+    press.mockReturnValue(null)
+    expect(bind.planAction(plan)).toMatchObject({ 'aria-disabled': 'true', 'data-state': 'idle' })
+    ;(bind.planAction(plan).onClick as () => void)()
+    expect(act).toHaveBeenCalledTimes(1)
+    const managed = pricingBindings({ interval: ref('month'), setInterval: vi.fn(), pending: ref(null), manages: () => false, press })
     expect(managed.planAction(plan)).toEqual({ hidden: true })
   })
 })

@@ -45,7 +45,7 @@ credits and gifts.
   `maxRedemptions`, `perCustomer`, `startsAt`, `endsAt`), applied by key, never by id in code.
   A `code` makes one public. Sync patches one in place; publish changed terms under a new key and
   `retired: true` the old one. A client names only a public one
-  (`checkout(id, { discount: 'launch' })`), server code any (`billing.checkout(ctx, { discount })`),
+  (`checkout({ plan: 'pro' }, { discount: 'launch' })`), server code any (`billing.checkout(ctx, { discount })`),
   `setupBilling({ checkoutDiscount })` picks one per plan checkout, and
   `billing.applyDiscount(ctx, { entityId, discount })` puts one on a subscription (guard it
   yourself: the provider skips the per-customer limit there). Show one with
@@ -81,7 +81,7 @@ credits and gifts.
   consent record and the annual reminder run on Polar's deliveries alone: elsewhere they are skipped, with no error. Pause is until `resume()` on Dodo and Creem and absent on Stripe, so
   `useBilling().canPause` is `false` and `/settings` hides it, as `<UsageHistory>` hides itself. Creem refunds a whole order through its
   API, a part only in its dashboard, and lists no invoice. See https://nuxt-backend.dev/docs/services/merchants.
-- A change for the next period, and `cancelPendingChange()`, work on Stripe and Dodo; Creem
+- A change for the next period, and `cancelPlanChange()`, work on Stripe and Dodo; Creem
   switches at once. A plan's `usage` (overage) is billed nowhere there (doctor
   `billing-adapter-usage`). A refund the provider declines refuses `unavailable`, reason `refund_refused`.
 
@@ -91,7 +91,7 @@ credits and gifts.
   with `<Gate feature="key">`, and render plans with `<PricingTable>`.
 - The billing composables follow the data conventions: `isPending`, `error` as
   `{ code, data, message } | null`, actions that reject. `useBilling().pendingChange` is the plan
-  change scheduled for the next period (`cancelPendingChange()` undoes it), `isPastDue` a failed
+  change scheduled for the next period (`cancelPlanChange()` undoes it), `isPastDue` a failed
   payment to update in the portal.
 - Enforce a feature in the function, never only in the UI: `billing.requireFeature(ctx, 'key')`
   (or `billing.hasFeature` for a yes or no), or a `user` or `member` function that declares
@@ -128,11 +128,11 @@ credits and gifts.
   Nothing is stored on the device.
 - Out of credits: `usePricing().packFor(refusal.data.need)` is the smallest pack that covers an
   `insufficient_credits` refusal; `<BackendNotices />` shows the low-credits notice on its own.
-- A pricing page of your own checks out with `usePricing().checkout('plan' | 'pack', key)`, the
-  table's rules: the campaign's code or the page's promotion, one discount, retried without a
-  refused one, the price's currency. A subscriber switches through `usePlanChange({ pricing })`
-  (prices in the subscription's currency, words from `changeOf`, `confirm()` with
-  `proration: 'invoice'`), never a `changePlan` without it behind words that say "settled now".
+- A pricing page of your own is `usePricingTable()`, the table without its markup:
+  `subscribe(key)` and `buyPack(key)` check out by the table's rules (the campaign's code or the
+  page's promotion, one discount, retried without a refused one, the price's currency). A
+  subscriber's `switchTo(key)` settles now (`proration: 'invoice'`); ask first with `change`,
+  whose `when` says so, never a `changePlan` without it behind words that say "settled now".
   `usePricing().structuredData` is the schema.org data.
 
 ## The billing section of /settings
@@ -140,7 +140,7 @@ credits and gifts.
 - `<WorkspaceSettings>` (its `billing` section, on the ready-made `/settings`) follows the
   subscription's state: past due, paused, set to cancel, change scheduled, trial, active (the
   first that holds), with the actions the subscription allows, plus the benefits and the history.
-  A billing page of your own reads `useBillingSection()`: `state` (`error` for a failed read,
+  A billing page of your own reads `useWorkspaceBilling()`: `state` (`error` for a failed read,
   never active), `actions` in order, `pausable` (none while one is scheduled), `switchable`,
   `resumesAfter(months)` and `pause(months)`. Never re-derive them from `useBilling()`.
 - Cancelling is one step there and on `<PricingTable>`'s current plan: what ends when and one
@@ -161,7 +161,9 @@ credits and gifts.
 - A campaign passes `discountCode` and `utm`. A different trial (1 to 30 days, in days or weeks)
   or a discount by id goes through `billing.checkout(ctx, …)` in your own action, and the portal
   through `billing.portal(ctx, { returnUrl })`.
-- `<BillingCheckoutLink :product-ids>` and `<BillingPortalLink>` create their session on click.
+- Plans and packs go by catalog key, never a product id: `checkout({ plan: 'pro', interval: 'year' })`,
+  `checkout({ pack: 'credits500' })`, `topUp('credits500')`, `changePlan({ plan, interval })`.
+- `<BillingCheckoutLink plan="pro" interval="year">` (or `pack`) and `<BillingPortalLink>` create their session on click.
 - A checkout for a second plan is `forbidden` (reason `already_subscribed`): switch with
   `changePlan`. Trials run once per owner.
 

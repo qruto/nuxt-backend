@@ -233,7 +233,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('data-pricing="interval"')
     expect(html).toContain('500 credits / month')
     // The sign-in link returns to this very address, campaign included.
-    expect(html).toContain('href="/login?redirect=%2Fpricing%3Futm_source%3Dnewsletter"')
+    expect(html).toContain('href="/login?redirect=%2Fpricing%3Futm_source%3Dnewsletter%26plan%3Dpro%26interval%3Dmonth"')
     expect(html).toContain('<meta name="description" content="Plans and prices.">')
     // No SEO module in the starter: no Open Graph tags, no structured data.
     expect(html).not.toContain('application/ld+json')
@@ -458,9 +458,9 @@ describe('templates/starter in a browser', { timeout: 90_000 }, () => {
     expect(await page.textContent('[data-pricing="plan-name"]')).toContain('Pro plan')
     expect(await page.textContent('[data-pricing="plan-price"]')).toContain('29')
     expect(await page.textContent('[data-pricing="pack-name"]')).toContain('500 credits')
-    // Signed out: the plan action is a sign-in link that returns here.
+    // Signed out: the plan action is a sign-in link that returns here, to the plan and interval picked.
     const signIn = await page.getAttribute('[data-pricing="plan-action"][data-intent="sign-in"]', 'href')
-    expect(signIn).toBe('/login?redirect=%2Fpricing')
+    expect(signIn).toBe('/login?redirect=%2Fpricing%3Fplan%3Dpro%26interval%3Dmonth')
 
     // The server's read rides in the payload; the page then stays live over the socket.
     const pricingCalls = stub.calls.filter(c => c.path === 'backend:getPricing' && c.transport === 'ws')

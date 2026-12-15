@@ -20,7 +20,7 @@ import type { UseNotificationInboxReturn } from './email/composables/use-notific
 import type { UseLoginFlowReturn } from './auth/composables/use-login-flow'
 import type { UseOnboardingReturn } from './auth/composables/use-onboarding'
 import type { UsePasskeysReturn } from './auth/composables/use-passkeys'
-import type { UsePricingReturn } from './billing/composables/use-pricing'
+import type { UsePricingTableReturn } from './billing/composables/use-pricing-table'
 import type { UseReauthenticationReturn } from './auth/composables/use-reauthentication'
 import type { UseSessionsReturn } from './auth/composables/use-sessions'
 import type { UseWaitlistReturn } from './access/composables/use-waitlist'
@@ -99,8 +99,8 @@ export type ReauthenticateCodeProps = ReauthenticatePartProps
 
 /** The pricing parts that render the whole table's state. */
 export interface PricingPartProps {
-  /** The pricing the table runs: `usePricing()`, with its `bind`. */
-  pricing: UsePricingReturn
+  /** The pricing the table runs: `usePricingTable()`, with its `bind`. */
+  pricing: UsePricingTableReturn
 }
 export type PricingPeriodSwitchProps = PricingPartProps
 export type PricingCurrencySelectProps = PricingPartProps

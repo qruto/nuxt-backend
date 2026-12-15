@@ -1,21 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch, type Ref } from 'vue'
-import { useBackendConfig } from '../../../core/composables/use-backend-config'
-import { asWritten } from '../../../core/utils/as-written'
-import { usePagePath } from '../../../core/composables/use-page-path'
-import { formatDate, formatMoney } from '../../../core/utils/format'
-import { useBilling } from '../../../billing/composables/use-billing'
-import { useBillingSection } from '../../../billing/composables/use-billing-section'
-import { useCredits } from '../../../billing/composables/use-credits'
-import { useFeatures } from '../../../billing/composables/use-features'
-import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../../core/composables/use-labels'
-import { useWorkspace, type Workspace } from '../../composables/use-workspace'
-import { useSettingsMessage } from '../../utils/settings-message'
-import { workspaceSlug } from '../../utils/slug'
-import type { CreditPack } from '../../../config'
-import { createBillingSection, type PlanSwitchOption } from '../../../billing/components/workspace-billing'
-import { provideWorkspaceSettingsContext, type WorkspaceSettingsSection, type WorkspaceSettingsSlotContext, type WorkspaceSettingsSlots } from './workspace-settings'
-import { type BackendError, failureOf } from '../../../core/utils/backend-error'
+import { onBeforeUnmount, ref, useId, watch } from 'vue'
+import type { BackendLabels, LabelOverrides } from '../../../core/composables/use-labels'
+import type { PricingInterval } from '../../../billing/composables/use-pricing'
+import { useWorkspaceSettings } from '../../composables/use-workspace-settings'
+import type { Workspace } from '../../composables/use-workspace'
+import { provideWorkspaceSettingsContext, type WorkspaceSettingsSection, type WorkspaceSettingsSlots } from './workspace-settings'
+import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
  * Workspace, plan, and credits management — the billing entity is the
@@ -30,7 +20,8 @@ import { type BackendError, failureOf } from '../../../core/utils/backend-error'
  * (`WorkspaceCredits`).
  *
  * Markup on `data-settings` hooks; replace any region via its slot — each
- * slot receives {@link WorkspaceSettingsSlotContext}.
+ * slot receives {@link WorkspaceSettingsSlotContext}. The logic is
+ * `useWorkspaceSettings`, so markup of your own can do the same.
  */
 defineOptions({ name: 'WorkspaceSettings' })
 
@@ -49,8 +40,8 @@ const emit = defineEmits({
   'plan-uncanceled': () => true,
   'plan-resumed': () => true,
   'change-canceled': () => true,
-  /** The plan switched, or was set to switch at the period's end, to this product. */
-  'plan-changed': (_productId: string) => true,
+  /** The plan switched, or was set to switch at the period's end, to this plan at this interval. */
+  'plan-changed': (_plan: string, _interval: PricingInterval) => true,
   /** The plan was set to pause at the period's end, resuming then (epoch ms; `null` when not known). */
   'plan-paused': (_resumesAt: number | null) => true,
   'topped-up': (_key: string) => true,
@@ -58,55 +49,8 @@ const emit = defineEmits({
 })
 const slots = defineSlots<WorkspaceSettingsSlots>()
 
-const workspace = useWorkspace()
-const billing = useBilling()
-const credits = useCredits()
-const features = useFeatures()
-// The plan's state and its rules. The prices it can switch to are read in the
-// browser only, only when the plan section shows, and in the subscription's own
-// currency: the provider keeps it on a plan change, so a subscriber who pays in
-// dollars is shown dollars wherever they are.
-const plan = useBillingSection({ enabled: () => props.sections.includes('billing') })
-const config = useBackendConfig()
-const labels = useLabels('settings', () => props.labels)
-const { t, locale } = labels
-const pricingPage = usePagePath('pricing')
-const pricingPath = computed(() => props.pricingPath || pricingPage.value || '')
-const { note, message } = useSettingsMessage()
-const pending: Ref<string | null> = ref(null)
-const newName = ref('')
 const root = ref<HTMLElement | null>(null)
 const uid = useId()
-const partId = (key: string, part: string) => `${uid}-${key}-${part}`
-// What the running action waits for, announced by the status region.
-const progress: Ref<(() => string) | null> = ref(null)
-
-/**
- * Run one action, one at a time. A second press of a busy button does
- * nothing: the button stays focusable (`aria-disabled`) rather than
- * `disabled`, which would drop focus to the page. Nor does any other press
- * while an action runs: `pending` holds one key, so a second action would
- * take its place, and the first one's end would clear the second's, letting
- * a cancellation on its way be closed and sent again.
- */
-async function run(key: string, busy: () => string, action: () => Promise<unknown>, okText?: () => string) {
-  if (pending.value !== null) return
-  note.value = null
-  pending.value = key
-  progress.value = busy
-  try {
-    await action()
-    if (okText) note.value = { ok: true, text: okText }
-  }
-  catch (e) {
-    note.value = { ok: false, text: () => labels.errorMessage(e) }
-    emit('error', failureOf(e))
-  }
-  finally {
-    pending.value = null
-    progress.value = null
-  }
-}
 
 // After a switch the person made, focus goes to the row of the workspace
 // they switched to, not back to the top of the page: once the session says
@@ -118,6 +62,30 @@ const settleFocus = () => {
   focusTarget.value = null
   clearTimeout(expiry)
 }
+
+const settings = useWorkspaceSettings({
+  sections: () => props.sections,
+  pricingPath: () => props.pricingPath,
+  labels: () => props.labels,
+  id: uid,
+  onWorkspaceCreated: created => emit('workspace-created', created),
+  onWorkspaceSwitched: (id) => {
+    emit('workspace-switched', id)
+    clearTimeout(expiry)
+    focusTarget.value = id
+    expiry = setTimeout(settleFocus, 5000)
+  },
+  onPlanCanceled: () => emit('plan-canceled'),
+  onPlanUncanceled: () => emit('plan-uncanceled'),
+  onPlanResumed: () => emit('plan-resumed'),
+  onChangeCanceled: () => emit('change-canceled'),
+  onPlanChanged: (plan, interval) => emit('plan-changed', plan, interval),
+  onPlanPaused: resumesAt => emit('plan-paused', resumesAt),
+  onToppedUp: key => emit('topped-up', key),
+  onError: error => emit('error', error),
+})
+const { workspace, billing, credits, context, message, pending, statusText } = settings
+
 watch([() => workspace.current.value?.id, focusTarget], ([current, target]) => {
   if (!target || current !== target) return
   const rows = root.value?.querySelectorAll<HTMLElement>('[data-workspace-id]') ?? []
@@ -126,120 +94,15 @@ watch([() => workspace.current.value?.id, focusTarget], ([current, target]) => {
 }, { flush: 'post' })
 onBeforeUnmount(settleFocus)
 
-const createWorkspace = async (name: string) => {
-  const trimmed = name.trim()
-  if (!trimmed) return
-  await run('create', () => t('creating'), async () => {
-    const created = await workspace.create({ name: trimmed, slug: workspaceSlug(trimmed) })
-    newName.value = ''
-    emit('workspace-created', created)
-  }, () => t('created', { name: trimmed }))
-}
-const switchWorkspace = (id: string) => run(`switch:${id}`, () => t('switching'), async () => {
-  await workspace.setActive(id)
-  emit('workspace-switched', id)
-  clearTimeout(expiry)
-  focusTarget.value = id
-  expiry = setTimeout(settleFocus, 5000)
-})
-const buyPack = (key: string) => run(`pack:${key}`, () => t('toppingUp'), async () => {
-  const id = (billing.products.value ?? {})[key]?.id
-  if (!id) return
-  await credits.topUp(id, { redirect: true })
-  emit('topped-up', key)
-})
-const refreshCredits = () => run('refresh', () => t('refreshing'), () => credits.refresh())
-
-const products = computed(() => billing.products.value ?? {})
-const productName = (productId: string) => Object.values(products.value).find(product => product?.id === productId)?.name
-// The app's packs, in its order; without any, every pack on sale — the
-// catalog's one-time products, as `<PricingTable>` shows them.
-const packs = computed<CreditPack[]>(() => config.billing.packs.length > 0
-  ? asWritten<CreditPack[]>(config.billing.packs)
-  : Object.entries(products.value).flatMap(([key, product]) => product?.isRecurring === false && product.isArchived !== true ? [{ key }] : []))
-
-/**
- * Every price on sale the plan can switch to (`useBillingSection().change.targets`),
- * in the section's words: each named with its period, priced in the
- * subscription's currency.
- */
-function switchOptions(): PlanSwitchOption[] {
-  return (plan.change.targets.value ?? []).map(target => ({
-    key: target.productId,
-    productId: target.productId,
-    plan: t(`billedAt.${target.interval}` as LabelKey<BackendLabels['settings']>, { plan: target.name }),
-    price: `${formatMoney(target.amount, target.currency, locale.value)}${t(`period.${target.interval}` as LabelKey<BackendLabels['settings']>)}`,
-  }))
-}
-
-const section = createBillingSection({
-  billing,
-  plan,
-  features,
-  labels,
-  pending,
-  run,
-  partId,
-  productName,
-  switchOptions,
-  // One event per outcome; the union reads as each of them.
-  notify: (event, argument) => (emit as (event: string, ...args: unknown[]) => void)(event, ...(argument === undefined ? [] : [argument])),
-  announce: (text) => {
-    note.value = { ok: true, text }
-  },
-})
-
-const planName = computed(() => {
-  // Not known yet, or not readable: never claim the free plan.
-  if (billing.subscription.value === undefined) return '—'
-  const productId = billing.subscription.value?.productId
-  if (!productId) return t('free')
-  // A gifted plan is named by its plan: the pass product behind it is no plan on sale.
-  const gifted = billing.pass.value ? products.value[billing.pass.value.plan]?.id : undefined
-  return productName(gifted ?? productId) ?? t('unknownPlan')
-})
-// The subscription payload is loosely typed on the client.
-const periodEnd = computed(() => {
-  const raw = billing.subscription.value?.currentPeriodEnd
-  return typeof raw === 'string' || typeof raw === 'number' ? formatDate(raw, undefined, locale.value) : null
-})
-
-const context = computed<WorkspaceSettingsSlotContext>(() => ({
-  workspace,
-  billing,
-  credits,
-  packs: packs.value,
-  planName: planName.value,
-  periodEnd: periodEnd.value,
-  cancelAtPeriodEnd: billing.subscription.value?.cancelAtPeriodEnd === true,
-  planState: section.state.value,
-  benefits: section.benefits.value,
-  pricingPath: pricingPath.value,
-  message: message.value,
-  pending: pending.value,
-  createWorkspace,
-  switchWorkspace,
-  cancelPlan: section.cancelPlan,
-  keepPlan: section.keepPlan,
-  resumePlan: section.resumePlan,
-  cancelChange: section.cancelChange,
-  openPortal: section.openPortal,
-  keepGifted: section.keepGifted,
-  switchPlan: section.switchPlan,
-  pausePlan: section.pausePlan,
-  buyPack,
-  refreshCredits,
-}))
-
-provideWorkspaceSettingsContext({ labels, context, slots, newName, partId, section, products, productName })
-
-const loading = computed(() => (billing.subscription.value === undefined && !billing.error.value) || credits.isLoading.value)
-/** What the status announces: what an action waits for, then how it went, and that the plan or the credits are loading. */
-const statusText = computed(() => {
-  if (progress.value) return progress.value()
-  if (billing.isFinishingCheckout.value) return t('finishingPurchase')
-  if (message.value?.ok) return message.value.text
-  return loading.value ? t('loading') : ''
+provideWorkspaceSettingsContext({
+  labels: settings.labels,
+  context,
+  slots,
+  newName: settings.newName,
+  partId: settings.partId,
+  section: settings.section,
+  packName: settings.packName,
+  planName: settings.planName,
 })
 </script>
 

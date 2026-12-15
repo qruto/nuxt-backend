@@ -14,12 +14,11 @@ const subscription = ref<Record<string, unknown> | null | undefined>(undefined)
 const billing = {
   subscription,
   subscriptions: ref<unknown[] | undefined>(undefined),
-  products: ref<Record<string, { id: string, name: string } | undefined> | undefined>(undefined),
   isLoading: computed(() => subscription.value === undefined),
   cancelAtPeriodEnd: ref(false),
   isPaused: ref(false),
   trialEnd: ref<Date | null>(null),
-  pendingChange: ref<{ productId: string, appliesAt: Date } | null>(null),
+  pendingChange: ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null),
 }
 const features = {
   isLoading: ref(false),
@@ -147,8 +146,7 @@ beforeEach(() => {
     getWebhookDeliveries: { rows: [{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 5 }] },
   })
   appConfig.backend = { brand: { name: 'Acme' }, billing: { plans: [{ key: 'pro' }], packs: [{ key: 'credits500' }] } }
-  subscription.value = { status: 'active', productId: 'prod_pro' }
-  billing.products.value = { pro: { id: 'prod_pro', name: 'Pro' } }
+  subscription.value = { status: 'active', plan: 'pro', interval: 'month' }
   billing.subscriptions.value = [{}, {}]
 })
 
@@ -175,7 +173,7 @@ describe('the DevTools bridge plugin', () => {
     bridge.activate()
     const snapshot = bridge.getSnapshot()
     expect(snapshot.active).toBe(true)
-    expect(snapshot.billing).toMatchObject({ isLoading: false, status: 'active', productId: 'prod_pro', productName: 'Pro', cancelAtPeriodEnd: false, isPaused: false, subscriptions: 2 })
+    expect(snapshot.billing).toMatchObject({ isLoading: false, status: 'active', plan: 'pro', interval: 'month', cancelAtPeriodEnd: false, isPaused: false, subscriptions: 2 })
     expect(snapshot.entitlements).toEqual({ isLoading: false, features: ['priority_support'], plans: ['prod_pro'], quotas: [{ key: 'projects', limit: 10, used: 4 }, { key: 'exports', limit: 'unlimited', used: 2 }] })
     expect(snapshot.credits).toEqual([{ meterId: 'm1', name: 'credits', balance: 7, credited: 10, consumed: 3 }])
     expect(snapshot.workspace).toEqual({ available: true, id: 'w1', name: 'Acme', role: 'owner', workspaces: 2, members: 3, pendingInvitations: 1 })

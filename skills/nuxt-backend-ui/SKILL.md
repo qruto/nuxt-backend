@@ -46,8 +46,8 @@ bridge: put any kit's components in slots, parts or your own markup.
    `definePageMeta({ auth: true })`, a public one (`/pricing`) none. Without one, a page at a private
    path is public: indexable, still uncached.
 6. **Headless**: build your own markup on the composables the parts use (`useLoginFlow`,
-   `usePricing`, …), spreading their `bind` (`flow.bind.codeInput`,
-   `pricing.bind.planAction(plan)`). `#backend/a11y` exports `useActionState`,
+   `usePricingTable`, …), spreading their `bind` (`flow.bind.codeInput`,
+   `table.bind.planAction(plan)`). `#backend/a11y` exports `useActionState`,
    `useFocusReturn` and `useLiveRegion` for controls of your own.
 7. **Eject**: `npx nuxt-backend eject <Part>`, `page:<key>` or `email:<name>` copies the
    source in, stamped with the version; `npx nuxt-backend upgrade --diff <name>` shows what

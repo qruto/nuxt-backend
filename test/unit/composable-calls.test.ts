@@ -17,17 +17,9 @@ import { describe, expect, it } from 'vitest'
 // for whoever calls it). A function of the same file is part of its caller.
 
 /**
- * The one composable two levels deep, until the billing shapes change:
- * `useBillingSection` composes `usePlanChange`, which composes `useBilling`,
- * `usePricing` and `useCampaign`. `usePlanChange` folds into
- * `useBilling().changePlan` and `usePricingTable` then, and leaves this list.
- */
-const PENDING = new Set(['usePlanChange'])
-
-/**
  * Every function that composes a domain composable, directly or through a
  * helper one level down: the 27 headless composables of `composables/`,
- * and the 17 component states and helpers of `components/` and `utils/`. A
+ * and the 19 component states and helpers of `components/` and `utils/`. A
  * new one joins the list on purpose.
  */
 const COMPOSERS = [
@@ -40,7 +32,6 @@ const COMPOSERS = [
   'useAnnouncementsTab',
   'useAppShell',
   'useAuthForm',
-  'useBillingSection',
   'useCancelFlow',
   'useConnectionStatus',
   'useConsentPrompt',
@@ -57,7 +48,8 @@ const COMPOSERS = [
   'useNotificationInbox',
   'useOnboardingFlow',
   'useOpenedConnection',
-  'usePlanChange',
+  'usePlanSwitch',
+  'usePricingTable',
   'useProfileSettings',
   'useReauthenticateDialog',
   'useReferralInvite',
@@ -74,6 +66,8 @@ const COMPOSERS = [
   'useWaitlistTab',
   'useWebhooksTab',
   'useWithdrawalButton',
+  'useWorkspaceBilling',
+  'useWorkspaceSettings',
   'useWorkspaceSwitcher',
 ]
 
@@ -174,14 +168,8 @@ describe('composable calls', () => {
 
   it('stay one level deep: a composable another one reaches reaches none itself', () => {
     const deeper = composers.flatMap(caller => reach(caller)
-      .filter(target => inComposables(target.file) && !PENDING.has(target.name) && composed(id(target)).length > 0)
+      .filter(target => inComposables(target.file) && composed(id(target)).length > 0)
       .map(target => `${nameOf(caller)} reaches ${target.name}, which composes ${composed(id(target)).map(next => next.name).join(', ')}`))
     expect(deeper).toEqual([])
-  })
-
-  it('keeps no exception that no longer applies', () => {
-    const reached = new Set(composers.flatMap(caller => reach(caller).map(target => target.name)))
-    const stale = [...PENDING].filter(name => !reached.has(name) || !composers.some(key => nameOf(key) === name))
-    expect(stale).toEqual([])
   })
 })

@@ -3,7 +3,7 @@ import { computed, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } 
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexError } from 'convex/values'
-import type { PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial } from '#hub/billing-records'
+import type { PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, Subscription } from '#hub/billing-records'
 import type { MeterUnit } from '#hub/catalog'
 
 // ── Controllable composable state ───────────────────────────────────────────
@@ -11,20 +11,14 @@ import type { MeterUnit } from '#hub/catalog'
 const authed = ref(true)
 const user = ref<Record<string, unknown> | null>({ name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: false })
 
-const products = ref<Record<string, { id: string, name: string, prices?: unknown[], trialInterval?: string, trialIntervalCount?: number } | undefined>>({
-  pro: { id: 'prod_pro', name: 'Pro', prices: [{ priceAmount: 900, priceCurrency: 'EUR' }] },
-  starter: { id: 'prod_starter', name: 'Starter', prices: [{ priceAmount: 0 }] },
-  credits100: { id: 'prod_pack', name: '100 credits', prices: [{ priceAmount: 500, priceCurrency: 'EUR' }] },
-})
-const subscription = ref<{ id: string, status: string, productId: string, currentPeriodEnd?: string, cancelAtPeriodEnd?: boolean, endsAt?: string, free?: true } | null | undefined>(null)
+const subscription = ref<(Pick<Subscription, 'id' | 'status' | 'plan' | 'interval'> & Partial<Subscription>) | null | undefined>(null)
 /** What useBilling().error holds: here, a failed getBilling read. */
 const billingError = ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null)
-const productsFailure = ref<{ code: string, data: Record<string, unknown>, message: string } | null | undefined>(undefined)
 // Whether the caller manages the workspace's billing (its owner or an admin).
 const canManage = ref(true)
 // A return from checkout being finished, and a plan change scheduled for the period's end.
 const finishingCheckout = ref(false)
-const pendingChange = ref<{ productId: string, appliesAt: Date } | null>(null)
+const pendingChange = ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null)
 // What the plan grants, as useFeatures reads it.
 const grantedBenefits = ref<Array<Record<string, unknown>>>([])
 const features = {
@@ -37,7 +31,6 @@ const features = {
 }
 
 const billing = {
-  products: computed(() => products.value),
   subscription: computed(() => subscription.value),
   subscriptions: computed(() => []),
   plan: computed(() => null),
@@ -59,15 +52,13 @@ const billing = {
   canManage: computed(() => canManage.value),
   canPause: computed(() => true),
   error: computed(() => billingError.value),
-  // The products read's own failure: the failure while there are no products, unless a test says otherwise.
-  productsError: computed(() => (productsFailure.value !== undefined ? productsFailure.value : products.value === undefined ? billingError.value : null)),
   checkout: vi.fn(async () => 'https://billing.example/checkout'),
   pass: computed(() => null),
   portal: vi.fn(async () => ''),
   changePlan: vi.fn(async () => {}),
   cancel: vi.fn(async () => {}),
   uncancel: vi.fn(async () => {}),
-  cancelPendingChange: vi.fn(async () => {}),
+  cancelPlanChange: vi.fn(async () => {}),
   pause: vi.fn(async () => {}),
   resume: vi.fn(async () => {}),
 }
@@ -146,7 +137,6 @@ const pricing = {
     return offer && !(offer.startsAt && Date.parse(offer.startsAt) > now) && !(offer.endsAt && Date.parse(offer.endsAt) <= now) ? offer : undefined
   }),
   requested: computed(() => (typeof route.query.plan === 'string' ? route.query.plan : undefined)),
-  successUrlFor: () => undefined,
   // The interval shown: the address's when a plan sells at it, else monthly when one does.
   interval: computed(() => {
     const sold = (['month', 'year'] as const).filter(at => (pricingPlans.value ?? []).some(plan => !plan.retired && plan.prices[at]))
@@ -168,7 +158,7 @@ const pricing = {
 }
 
 // The address the page was opened at, as useRoute() reads it.
-const route = reactive<{ fullPath: string, query: Record<string, string> }>({ fullPath: '/pricing', query: {} })
+const route = reactive<{ path: string, fullPath: string, query: Record<string, string> }>({ path: '/pricing', fullPath: '/pricing', query: {} })
 
 const workspaces = ref([
   { id: 'ws1', name: 'Personal', slug: 'personal', createdAt: 1 },
@@ -404,7 +394,6 @@ beforeEach(() => {
   authed.value = true
   subscription.value = null
   billingError.value = null
-  productsFailure.value = undefined
   activeWorkspace.value = { id: 'ws1', name: 'Personal', slug: 'personal' }
   canManage.value = true
   user.value = { name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: false }
@@ -451,7 +440,7 @@ describe('PricingTable', () => {
   })
 
   it('marks the current plan and offers cancel', () => {
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
     const wrapper = mount(PricingTable)
     const current = wrapper.find('[data-pricing="plan"][data-current]')
     expect(current.exists()).toBe(true)
@@ -463,21 +452,21 @@ describe('PricingTable', () => {
     const wrapper = mount(PricingTable)
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledWith('prod_starter', { redirect: true })
+    expect(billing.checkout).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { redirect: true })
 
     // On Pro (€9), the free Starter plan is a downgrade — and says so.
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
     const switching = mount(PricingTable)
     const down = switching.find('[data-pricing="plan-action"][data-intent="downgrade"]')
     expect(down.text()).toContain('Downgrade to Starter')
     await down.trigger('click')
     await flushPromises()
-    expect(billing.changePlan).toHaveBeenCalledWith('prod_starter', { proration: 'invoice' })
+    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { proration: 'invoice' })
     expect(switching.emitted('plan-changed')).toBeTruthy()
   })
 
   it('calls the other direction an upgrade', () => {
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_starter' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'starter', interval: 'month' }
     const wrapper = mount(PricingTable)
     const up = wrapper.find('[data-pricing="plan-action"][data-intent="upgrade"]')
     expect(up.text()).toContain('Upgrade to Pro')
@@ -512,7 +501,7 @@ describe('PricingTable', () => {
   })
 
   it('offers the way back on a plan set to cancel', async () => {
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro', cancelAtPeriodEnd: true }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month', cancelAtPeriodEnd: true }
     const wrapper = mount(PricingTable)
     const current = wrapper.find('[data-pricing="plan"][data-current]')
     expect(current.attributes('data-canceling')).toBeDefined()
@@ -526,7 +515,7 @@ describe('PricingTable', () => {
   })
 
   it('cancels the current plan in one step, from the keyboard', async () => {
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro', currentPeriodEnd: '2026-09-01T00:00:00.000Z' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month', currentPeriodEnd: Date.parse('2026-09-01T00:00:00.000Z') }
     const wrapper = mount(PricingTable, { attachTo: document.body })
     const toggle = wrapper.find<HTMLButtonElement>('[data-pricing="plan"][data-current] [data-intent="cancel"]')
     toggle.element.focus()
@@ -560,7 +549,7 @@ describe('PricingTable', () => {
   })
 
   it('keeps a cancellation on its way open and deaf to a second press', async () => {
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
     billing.cancel.mockImplementationOnce(() => new Promise(() => {}))
     const wrapper = mount(PricingTable, { attachTo: document.body })
     const toggle = wrapper.find('[data-pricing="plan"][data-current] [data-intent="cancel"]')
@@ -656,7 +645,7 @@ describe('PricingTable', () => {
 
   it('offers a member who manages no billing no button the server would refuse, and says who does', () => {
     canManage.value = false
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
     const wrapper = mount(PricingTable, { props: { showPortal: true } })
     expect(wrapper.findAll('[data-pricing="plan"]')).toHaveLength(2)
     expect(wrapper.find('[data-pricing="plan-action"]').exists()).toBe(false)
@@ -759,7 +748,7 @@ describe('PricingTable: the free plan and the currency', () => {
   })
 
   it('marks the free plan current with no button while the workspace is on it, and checks out a plan instead', async () => {
-    subscription.value = { id: 'sub_free', status: 'active', productId: 'prod_free', free: true }
+    subscription.value = { id: 'sub_free', status: 'active', plan: 'free', interval: null, free: true }
     const wrapper = mount(PricingTable)
     const [free, pro] = wrapper.findAll('[data-pricing="plan"]')
     expect(free!.attributes('data-free')).toBeDefined()
@@ -773,13 +762,13 @@ describe('PricingTable: the free plan and the currency', () => {
     expect(subscribe.attributes('data-intent')).toBe('subscribe')
     await subscribe.trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledWith('prod_pro', { redirect: true })
+    expect(billing.checkout).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { redirect: true })
     // No portal for the free plan: there is nothing to manage there.
     expect(wrapper.find('[data-pricing="portal"]').exists()).toBe(false)
   })
 
   it('tells a paid subscriber the free plan is theirs again when the plan ends, and a visitor to sign up for it', () => {
-    subscription.value = { id: 'sub_pro', status: 'active', productId: 'prod_pro' }
+    subscription.value = { id: 'sub_pro', status: 'active', plan: 'pro', interval: 'month' }
     const free = mount(PricingTable).find('[data-pricing="plan"][data-free]')
     expect(free.find('[data-pricing="plan-action"]').exists()).toBe(false)
     expect(free.find('[data-pricing="plan-returns"]').text()).toBe('Yours again when your plan ends')
@@ -817,10 +806,10 @@ describe('PricingTable: the free plan and the currency', () => {
     expect(pricing.setCurrency).toHaveBeenCalledWith('usd')
     await wrapper.findAll('[data-pricing="plan-action"][data-intent="subscribe"]')[0]!.trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledWith('prod_pro', { redirect: true, currency: 'usd' })
+    expect(billing.checkout).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { redirect: true, currency: 'usd' })
     await wrapper.find('[data-pricing="pack-action"]').trigger('click')
     await flushPromises()
-    expect(credits.topUp).toHaveBeenCalledWith('prod_pack', { redirect: true, currency: 'usd' })
+    expect(credits.topUp).toHaveBeenCalledWith('credits100', { redirect: true, currency: 'usd' })
   })
 
   it('checks out each card in the currency its price shows: one priced in a single currency pays in it', async () => {
@@ -833,10 +822,10 @@ describe('PricingTable: the free plan and the currency', () => {
     expect(pro.find('[data-pricing="plan-price"]').text()).toBe('€9/mo')
     await pro.find('[data-pricing="plan-action"]').trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledWith('prod_pro', { redirect: true, currency: 'eur' })
+    expect(billing.checkout).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { redirect: true, currency: 'eur' })
     await wrapper.find('[data-pricing="pack-action"]').trigger('click')
     await flushPromises()
-    expect(credits.topUp).toHaveBeenCalledWith('prod_pack', { redirect: true, currency: 'eur' })
+    expect(credits.topUp).toHaveBeenCalledWith('credits100', { redirect: true, currency: 'eur' })
   })
 
   it('names no currency for a catalog priced in one: the provider\'s own stands', async () => {
@@ -845,7 +834,7 @@ describe('PricingTable: the free plan and the currency', () => {
     const wrapper = mount(PricingTable)
     await wrapper.findAll('[data-pricing="plan-action"][data-intent="subscribe"]')[0]!.trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledWith('prod_pro', { redirect: true })
+    expect(billing.checkout).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { redirect: true })
   })
 })
 
@@ -887,7 +876,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     await flushPromises()
     await pro().find('[data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledWith('prod_pro_year', { redirect: true })
+    expect(billing.checkout).toHaveBeenCalledWith({ plan: 'pro', interval: 'year' }, { redirect: true })
     wrapper.unmount()
   })
 
@@ -903,7 +892,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
   it('names the direction by the price per month, and offers a subscriber their own plan at the other interval', async () => {
     pricingPlans.value = yearly()
     // On Pro yearly: €7.50 a month, against Starter's €5 and Ultra's €19.
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro_year' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'year' }
     const wrapper = mount(PricingTable)
     const [starter, pro, ultra] = wrapper.findAll('[data-pricing="plan"]')
     expect(starter!.find('[data-pricing="plan-action"]').attributes('data-intent')).toBe('downgrade')
@@ -914,7 +903,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(own.text()).toBe('Switch to monthly billing')
     await own.trigger('click')
     await flushPromises()
-    expect(billing.changePlan).toHaveBeenCalledWith('prod_pro', { proration: 'invoice' })
+    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { proration: 'invoice' })
   })
 
   it('shows a retired plan to its subscribers alone, and switches nobody to it', () => {
@@ -922,7 +911,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     backendConfig.billing.plans = [{ key: 'starter' }, { key: 'pro' }, { key: 'legacy' }]
     expect(mount(PricingTable).findAll('[data-pricing="plan"]').map(card => card.find('[data-pricing="plan-name"]').text())).toEqual(['Starter', 'Pro'])
     // Its monthly subscriber sees it, marked, and can cancel it — at the other interval, no switch to it.
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_legacy' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'legacy', interval: 'month' }
     const subscriber = mount(PricingTable)
     const card = subscriber.find('[data-pricing="plan"][data-retired]')
     expect(card.find('[data-pricing="retired-badge"]').text()).toBe('No longer offered')
@@ -946,7 +935,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(pro.attributes('data-interval')).toBe('month')
     expect(pro.find('[data-pricing="plan-action"]').attributes('data-intent')).toBe('subscribe')
     // Its subscriber still sees the yearly price as theirs.
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro_year' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'year' }
     const own = mount(PricingTable, { props: { interval: 'year' } }).findAll('[data-pricing="plan"]')[1]!
     expect(own.attributes('data-interval')).toBe('year')
     expect(own.find('[data-pricing="plan-action"]').attributes('data-intent')).toBe('cancel')
@@ -954,8 +943,8 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
 
   it('says when a scheduled switch starts, on the price it moves to, instead of offering it again', () => {
     pricingPlans.value = yearly()
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro_year' }
-    pendingChange.value = { productId: 'prod_pro', appliesAt: new Date('2027-10-19T12:00:00Z') }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'year' }
+    pendingChange.value = { plan: 'pro', interval: 'month', appliesAt: new Date('2027-10-19T12:00:00Z') }
     const pro = mount(PricingTable).findAll('[data-pricing="plan"]')[1]!
     expect(pro.find('[data-pricing="plan-action"]').exists()).toBe(false)
     expect(pro.find('[data-pricing="plan-scheduled"]').text()).toBe('Starts on Oct 19, 2027')
@@ -967,8 +956,8 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     const wrapper = mount(PricingTable)
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenNthCalledWith(1, 'prod_starter', { redirect: true, discountCode: 'EXPIRED1', utm: { source: 'newsletter' } })
-    expect(billing.checkout).toHaveBeenNthCalledWith(2, 'prod_starter', { redirect: true, utm: { source: 'newsletter' } })
+    expect(billing.checkout).toHaveBeenNthCalledWith(1, { plan: 'starter', interval: 'month' }, { redirect: true, discountCode: 'EXPIRED1', utm: { source: 'newsletter' } })
+    expect(billing.checkout).toHaveBeenNthCalledWith(2, { plan: 'starter', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })
     expect(wrapper.find('[data-pricing="error"]').exists()).toBe(false)
     // Any other refusal is still the table's to show, and opens nothing again.
     billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'plan', message: 'Not in the catalog.' }))
@@ -986,11 +975,12 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(mount(PricingTable).find('[data-pricing="plan"][data-requested]').exists()).toBe(false)
   })
 
-  it('signs a visitor in back to this very address, campaign and all', () => {
+  it('signs a visitor in back to this very address, campaign and all, with the plan picked', () => {
     authed.value = false
     route.fullPath = '/pricing?discount=LAUNCH20&utm_source=newsletter'
+    route.query = { discount: 'LAUNCH20', utm_source: 'newsletter' }
     const action = mount(PricingTable).find('[data-pricing="plan-action"][data-intent="sign-in"]')
-    expect(action.attributes('href')).toBe('/login?redirect=%2Fpricing%3Fdiscount%3DLAUNCH20%26utm_source%3Dnewsletter')
+    expect(action.attributes('href')).toBe(`/login?redirect=${encodeURIComponent('/pricing?discount=LAUNCH20&utm_source=newsletter&plan=starter&interval=month')}`)
   })
 
   it('carries a campaign link\'s discount code and attribution into checkout and top-up', async () => {
@@ -998,16 +988,16 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     const wrapper = mount(PricingTable)
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledWith('prod_starter', { redirect: true, discountCode: 'LAUNCH20', utm: { source: 'newsletter', campaign: 'autumn' } })
+    expect(billing.checkout).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { redirect: true, discountCode: 'LAUNCH20', utm: { source: 'newsletter', campaign: 'autumn' } })
     await wrapper.find('[data-pricing="pack-action"]').trigger('click')
     await flushPromises()
-    expect(credits.topUp).toHaveBeenCalledWith('prod_pack', { redirect: true, discountCode: 'LAUNCH20', utm: { source: 'newsletter', campaign: 'autumn' } })
+    expect(credits.topUp).toHaveBeenCalledWith('credits100', { redirect: true, discountCode: 'LAUNCH20', utm: { source: 'newsletter', campaign: 'autumn' } })
     // The code itself is never shown, and one no provider could issue never travels.
     expect(wrapper.text()).not.toContain('LAUNCH20')
     route.query = { discount: 'not-a-code!' }
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenLastCalledWith('prod_starter', { redirect: true })
+    expect(billing.checkout).toHaveBeenLastCalledWith({ plan: 'starter', interval: 'month' }, { redirect: true })
   })
 
   /** Pro's monthly price and the pack carrying a promotion's offer, as getPricing answers when asked for one. */
@@ -1054,12 +1044,12 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     // Starter carries no offer: its checkout names no promotion.
     await starter!.trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenLastCalledWith('prod_starter', { redirect: true, utm: { source: 'newsletter' } })
+    expect(billing.checkout).toHaveBeenLastCalledWith({ plan: 'starter', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })
     billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'discount', message: 'The provider refused it.' }))
     await pro!.trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenNthCalledWith(2, 'prod_pro', { redirect: true, discount: 'launch', utm: { source: 'newsletter' } })
-    expect(billing.checkout).toHaveBeenNthCalledWith(3, 'prod_pro', { redirect: true, utm: { source: 'newsletter' } })
+    expect(billing.checkout).toHaveBeenNthCalledWith(2, { plan: 'pro', interval: 'month' }, { redirect: true, discount: 'launch', utm: { source: 'newsletter' } })
+    expect(billing.checkout).toHaveBeenNthCalledWith(3, { plan: 'pro', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })
     expect(wrapper.find('[data-pricing="error"]').exists()).toBe(false)
   })
 
@@ -1072,10 +1062,10 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     const [starter, pro] = wrapper.findAll('[data-pricing="plan"] [data-intent="subscribe"]')
     await starter!.trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenLastCalledWith('prod_starter', { redirect: true, discountCode: 'PARTNER5' })
+    expect(billing.checkout).toHaveBeenLastCalledWith({ plan: 'starter', interval: 'month' }, { redirect: true, discountCode: 'PARTNER5' })
     await pro!.trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenLastCalledWith('prod_pro', { redirect: true, discount: 'launch' })
+    expect(billing.checkout).toHaveBeenLastCalledWith({ plan: 'pro', interval: 'month' }, { redirect: true, discount: 'launch' })
   })
 
   it('reads a campaign link\'s code as the promotion to show, and offers none to a paying subscriber', () => {
@@ -1084,10 +1074,10 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     const wrapper = mount(PricingTable)
     expect(toValue(tableRead()?.discount)).toBe('LAUNCH20')
     expect(wrapper.find('[data-pricing="plan-promotion"]').exists()).toBe(true)
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
     expect(mount(PricingTable).find('[data-pricing="plan"][data-current] [data-pricing="plan-promotion"]').exists()).toBe(false)
     // A plan change takes no discount: a Starter subscriber's Pro card says none.
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_starter' }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'starter', interval: 'month' }
     const switching = mount(PricingTable)
     expect(switching.find('[data-intent="upgrade"]').exists()).toBe(true)
     expect(switching.find('[data-pricing="plan-promotion"]').exists()).toBe(false)
@@ -1151,7 +1141,7 @@ describe('CreditsLowBanner: the pack that covers the shortfall', () => {
     expect(action.text()).toBe('Buy 500 credits')
     await action.trigger('click')
     await flushPromises()
-    expect(credits.topUp).toHaveBeenCalledWith('prod_500', { redirect: true })
+    expect(credits.topUp).toHaveBeenCalledWith('credits500', { redirect: true })
     // Needing less, the small pack covers it.
     expect(mount(CreditsLowBanner, { props: { need: 50 } }).find('[data-credits="action"]').attributes('data-pack')).toBe('credits100')
   })
@@ -1483,7 +1473,7 @@ describe('CreditsLowBanner', () => {
     const wrapper = mount(CreditsLowBanner, { props: { threshold: 10, pack: 'credits100' } })
     await wrapper.find('[data-credits="action"]').trigger('click')
     await flushPromises()
-    expect(credits.topUp).toHaveBeenCalledWith('prod_pack', { redirect: true })
+    expect(credits.topUp).toHaveBeenCalledWith('credits100', { redirect: true })
     expect(wrapper.emitted('topped-up')).toBeTruthy()
   })
 
@@ -1612,7 +1602,7 @@ describe('WorkspaceSettings', () => {
   })
 
   it('summarizes plan and credits, linking to pricing', () => {
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro', currentPeriodEnd: '2026-09-01', cancelAtPeriodEnd: false }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month', currentPeriodEnd: Date.parse('2026-09-01'), cancelAtPeriodEnd: false }
     const wrapper = mount(WorkspaceSettings)
     expect(wrapper.find('[data-settings="plan-name"]').text()).toBe('Pro')
     expect(wrapper.find('[data-settings="plan-status"]').attributes('data-tone')).toBe('ok')
@@ -1638,26 +1628,19 @@ describe('WorkspaceSettings', () => {
   })
 
   it('offers every pack on sale when the app names none', async () => {
-    const before = products.value
-    products.value = {
-      pro: { id: 'prod_pro', name: 'Pro', isRecurring: true },
-      credits100: { id: 'prod_pack', name: '100 credits', isRecurring: false },
-      credits500: { id: 'prod_500', name: '500 credits', isRecurring: false },
-      old: { id: 'prod_old', name: 'Old pack', isRecurring: false, isArchived: true },
-    } as typeof products.value
+    pricingPacks.value = [...defaultPacks(), { ...defaultPacks()[0]!, key: 'credits500', productId: 'prod_500', name: '500 credits' }]
     backendConfig.billing.packs = []
     const wrapper = mount(WorkspaceSettings)
     expect(wrapper.findAll('[data-settings="topup-pack"]').map(button => button.text())).toEqual(['Buy 100 credits', 'Buy 500 credits'])
     await wrapper.findAll('[data-settings="topup-pack"]')[1]!.trigger('click')
     await flushPromises()
-    expect(credits.topUp).toHaveBeenCalledWith('prod_500', { redirect: true })
+    expect(credits.topUp).toHaveBeenCalledWith('credits500', { redirect: true })
     backendConfig.billing.packs = [{ key: 'credits100' }]
-    products.value = before
   })
 
   it('offers a member who manages no billing neither cancel nor a credit pack', () => {
     canManage.value = false
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro', currentPeriodEnd: '2026-09-01', cancelAtPeriodEnd: false }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month', currentPeriodEnd: Date.parse('2026-09-01'), cancelAtPeriodEnd: false }
     const wrapper = mount(WorkspaceSettings)
     expect(wrapper.find('[data-settings="plan-name"]').text()).toBe('Pro')
     expect(wrapper.find('[data-settings="cancel"]').exists()).toBe(false)
@@ -1831,7 +1814,7 @@ describe('WorkspaceSettings', () => {
 
 describe('WorkspaceSettings billing section', () => {
   const plan = (fields: Partial<NonNullable<typeof subscription.value>> = {}) => {
-    subscription.value = { id: 'sub1', status: 'active', productId: 'prod_pro', currentPeriodEnd: '2026-09-01T00:00:00.000Z', ...fields }
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month', currentPeriodEnd: Date.parse('2026-09-01T00:00:00.000Z'), ...fields }
   }
   const state = (wrapper: ReturnType<typeof mount>) => wrapper.find('[data-settings="plan-status"]')
 
@@ -1840,7 +1823,7 @@ describe('WorkspaceSettings billing section', () => {
     ['trialing', { status: 'trialing' }, 'On trial', 'ok', 'cancel'],
     ['past_due', { status: 'past_due' }, 'Payment failed', 'error', 'portal'],
     ['paused', { status: 'paused' }, 'Paused', 'warn', 'resume'],
-    ['canceling', { cancelAtPeriodEnd: true, endsAt: '2026-09-01T00:00:00.000Z' }, 'Cancels at period end · ends', 'warn', 'uncancel'],
+    ['canceling', { cancelAtPeriodEnd: true }, 'Cancels at period end · ends', 'warn', 'uncancel'],
   ] as const)('reads the %s state in words, with the action it calls for', (key, fields, words, tone, action) => {
     plan(fields)
     const wrapper = mount(WorkspaceSettings)
@@ -1879,12 +1862,12 @@ describe('WorkspaceSettings billing section', () => {
     expect(canceling.emitted('plan-uncanceled')).toHaveLength(1)
 
     plan()
-    pendingChange.value = { productId: 'prod_starter', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
+    pendingChange.value = { plan: 'starter', interval: 'month', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
     const changing = mount(WorkspaceSettings)
     expect(state(changing).text()).toMatch(/Plan change scheduled · switches to Starter on/)
     await changing.find('[data-settings="cancel-change"]').trigger('click')
     await flushPromises()
-    expect(billing.cancelPendingChange).toHaveBeenCalled()
+    expect(billing.cancelPlanChange).toHaveBeenCalled()
     expect(changing.emitted('change-canceled')).toHaveLength(1)
     expect(changing.find('[data-settings="status"]').text()).toBe('The plan change is canceled.')
   })
@@ -1977,7 +1960,7 @@ describe('WorkspaceSettings billing section', () => {
   })
 
   it('offers the way back on a failed payment set to end, and no second cancellation', () => {
-    plan({ status: 'past_due', cancelAtPeriodEnd: true, endsAt: '2026-09-01T00:00:00.000Z' })
+    plan({ status: 'past_due', cancelAtPeriodEnd: true })
     const wrapper = mount(WorkspaceSettings)
     // It reads as the failed payment it is, and says when it ends.
     expect(state(wrapper).attributes('data-state')).toBe('past_due')
@@ -1987,7 +1970,7 @@ describe('WorkspaceSettings billing section', () => {
     expect(buttons).toEqual(['portal', 'uncancel'])
 
     plan({ status: 'past_due' })
-    pendingChange.value = { productId: 'prod_starter', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
+    pendingChange.value = { plan: 'starter', interval: 'month', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
     const changing = mount(WorkspaceSettings)
     expect(changing.findAll('[data-settings="plan-actions"] button').map(button => button.attributes('data-settings'))).toEqual(['portal', 'cancel-change', 'cancel'])
   })

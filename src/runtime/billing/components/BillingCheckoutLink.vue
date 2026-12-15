@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { BillingApi, CampaignAttribution } from '../composables/use-billing'
+import type { CatalogInterval } from '../../../convex/billing/catalog.js'
 import { useBillingCheckoutLink } from '../composables/use-billing-links'
 import type { BackendError } from '../../core/utils/backend-error'
 import type { BillingLinkSlots } from './billing-links'
@@ -11,7 +12,7 @@ import type { BillingLinkSlots } from './billing-links'
  * server checks every input then — never on render, where each page view
  * would open a checkout nobody uses. It returns to the current page unless
  * `success-url` says otherwise, and opens in the same tab unless `redirect`
- * is `false`. A refusal (an off-catalog product, a signed-out visitor) is
+ * is `false`. A refusal (a key the catalog does not name, a signed-out visitor) is
  * emitted as `error`, the `BackendError`. It renders nothing for
  * a caller the server says manages none of the billing (`useBilling().canManage`).
  * While a topic of the app's takes the EU soft opt-in
@@ -22,7 +23,7 @@ import type { BillingLinkSlots } from './billing-links'
  *
  * @example
  * ```vue
- * <BillingCheckoutLink :product-ids="[plan.id]" @error="error = $event">
+ * <BillingCheckoutLink plan="pro" interval="year" @error="error = $event">
  *   Upgrade
  * </BillingCheckoutLink>
  * ```
@@ -30,8 +31,12 @@ import type { BillingLinkSlots } from './billing-links'
 defineOptions({ name: 'BillingCheckoutLink', inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
-  /** The catalog product ids to sell. */
-  productIds: string | string[]
+  /** The plan to sell, by its catalog key (`'pro'`). Give it or `pack`. */
+  plan?: string
+  /** The plan's interval; its monthly price, or its only one, when left out. */
+  interval?: CatalogInterval
+  /** The credit pack to sell instead, by its catalog key (`'credits500'`). */
+  pack?: string
   /** Upgrade this subscription of the entity instead of starting a new one. */
   subscriptionId?: string
   /** Your own metadata keys; the server refuses the ones the package reads back. */
@@ -52,12 +57,12 @@ const props = withDefaults(defineProps<{
   redirect?: boolean
   /** Override the injected `api.billing` namespace. */
   api?: BillingApi
-}>(), { subscriptionId: undefined, metadata: undefined, locale: undefined, discountCode: undefined, discount: undefined, utm: undefined, successUrl: undefined, redirect: true, api: undefined })
+}>(), { plan: undefined, interval: undefined, pack: undefined, subscriptionId: undefined, metadata: undefined, locale: undefined, discountCode: undefined, discount: undefined, utm: undefined, successUrl: undefined, redirect: true, api: undefined })
 
 const emit = defineEmits({ error: (_error: BackendError) => true })
 defineSlots<BillingLinkSlots>()
 
-const session = useBillingCheckoutLink(() => props.productIds, {
+const session = useBillingCheckoutLink(() => (props.pack === undefined ? { plan: props.plan ?? '', interval: props.interval } : { pack: props.pack }), {
   checkout: () => ({
     subscriptionId: props.subscriptionId,
     metadata: props.metadata,

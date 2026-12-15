@@ -35,7 +35,7 @@ const { hook, busy, keydown } = confirmGroup(() => options.value, () => props.co
       :id="options.partId('title')"
       v-bind="hook('change-title')"
     >
-      {{ options.t('changeTitle', { plan: confirm.target.value.plan }) }}
+      {{ options.t('changeTitle', { plan: confirm.target.value.name }) }}
     </component>
     <p v-bind="hook('change-when')">
       {{ confirm.when.value }}

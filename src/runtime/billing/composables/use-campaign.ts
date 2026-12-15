@@ -60,7 +60,7 @@ export function attributionOf(query: Record<string, unknown>): CampaignAttributi
  * const { checkout } = useBilling()
  * </script>
  * <template>
- *   <button @click="checkout(productId, checkoutOptions)">Subscribe</button>
+ *   <button @click="checkout({ plan: 'pro' }, checkoutOptions)">Subscribe</button>
  * </template>
  * ```
  */

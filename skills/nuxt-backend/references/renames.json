@@ -1985,6 +1985,275 @@
     },
     {
       "release": "0.7.0",
+      "kind": "composable",
+      "from": "useBilling()",
+      "to": "useBilling()",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "one live query, `api.backend.getBilling`, in catalog keys, never provider ids: `subscription` is a `Subscription`, `status` says `ended` where it said `canceled`, `products` and `productsError` are gone, and `capabilities` is new",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseBilling\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useBilling().products",
+      "to": "usePricing().plans",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the catalog is `usePricing`'s `plans` and `packs`, each with its key, name and prices; `productsError` is its `error`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bbilling\\.products(?:Error)?\\b|\\{[^}]*\\bproducts(?:Error)?\\b[^}]*\\}\\s*=\\s*useBilling\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "checkout(productIds)",
+      "to": "checkout({ plan, interval })",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "`useBilling().checkout` sells one catalog item: a plan at an interval (its monthly price, or its only one, when left out), or `{ pack }`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bcheckout\\(\\s*['\"`\\[]",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "changePlan(productId)",
+      "to": "changePlan({ plan, interval })",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the options stay the second argument",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bchangePlan\\(\\s*(?![\\s{])",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "changeOf(productId)",
+      "to": "changeOf({ plan, interval })",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "`interval` is required, the price's `trial` goes in the same object, and the preview names the `plan`, not a `productId`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bchangeOf\\(\\s*(?![\\s{])",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "cancelPendingChange()",
+      "to": "cancelPlanChange",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bcancelPendingChange\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "BillingSubscription",
+      "to": "Subscription",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the type of `useBilling().subscription`: `plan` and `interval` in place of `productId` and `product`, times in epoch ms in place of ISO strings, and `ended` in place of `canceled`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bBillingSubscription\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "BillingProduct",
+      "to": "PricedPlan",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "a plan is a `PricedPlan` and a pack a `PricedPack`, as `usePricing` returns them",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bBillingProduct\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "usePricing().checkout",
+      "to": "usePricingTable().subscribe",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "`usePricing` reads and sells nothing: `usePricingTable` has `subscribe(plan)` and `buyPack(pack)`, with the address's campaign, and `useBilling().checkout` sells one item with none",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bpricing\\.checkout\\b|\\{[^}]*\\bcheckout\\b[^}]*\\}\\s*=\\s*(?:await\\s+)?usePricing\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "usePricing().bind",
+      "to": "usePricingTable().bind",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "with `pending`; `successUrlFor` is gone, since `usePricingTable` applies its `successUrl` itself",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bpricing\\.(?:bind|pending|successUrlFor)\\b|\\{[^}]*\\b(?:bind|pending|successUrlFor)\\b[^}]*\\}\\s*=\\s*(?:await\\s+)?usePricing\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "usePricing({ successUrl })",
+      "to": "usePricingTable({ successUrl })",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\busePricing\\(\\s*\\{[^}]*\\bsuccessUrl\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "topUp(productId)",
+      "to": "topUp(pack)",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "`useCredits().topUp` takes the pack's catalog key",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\btopUp\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useBillingCheckoutLink(productIds)",
+      "to": "useBillingCheckoutLink({ plan, interval })",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "or `{ pack }`; a ref or a getter of one too",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseBillingCheckoutLink\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useBillingSection()",
+      "to": "useWorkspaceBilling",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "its types are `UseWorkspaceBillingOptions`, `UseWorkspaceBillingReturn`, `WorkspaceBillingState` and `WorkspaceBillingAction`, and a price in its `change` is a `plan` and an `interval`, its display name `name`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseBillingSection\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "usePlanChange()",
+      "to": "usePricingTable",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the switch is `useBilling().changePlan`, and its one-step confirmation the `change` of `usePricingTable` and `useWorkspaceBilling`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\busePlanChange\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
       "kind": "function",
       "from": "toBillingDate()",
       "to": null,
@@ -3559,6 +3828,42 @@
       ],
       "match": "\\bAdminListView\\b",
       "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<BillingCheckoutLink :product-ids>",
+      "to": "<BillingCheckoutLink plan>",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "with `interval`, or `pack` for a credit pack: catalog keys, never provider ids",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<BillingCheckoutLink\\b[^>]*\\bproduct-?[iI]ds\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<WorkspaceSettings @plan-changed>",
+      "to": "<WorkspaceSettings @plan-changed>",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "carries the plan's key and its interval, not a product id; the slots' `switchPlan` takes `{ plan, interval }`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<WorkspaceSettings\\b[^>]*@plan-changed",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {

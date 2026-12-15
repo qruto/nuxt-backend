@@ -4,8 +4,8 @@ import type { UseCampaignReturn } from '../composables/use-campaign'
 import { getBackendError } from '../../core/utils/backend-error'
 
 // A checkout from a pricing view carries the address's campaign the same
-// way wherever it starts — `<PricingTable>`'s plan and pack buttons and
-// `usePricing().checkout`: the view's promotion on a price it is offered on,
+// way wherever it starts — `usePricingTable`'s plan and pack buttons and a
+// gifted plan's switch: the view's promotion on a price it is offered on,
 // else the campaign link's own code, one discount per checkout, and a
 // discount the server refuses never blocks the purchase.
 
@@ -13,7 +13,7 @@ import { getBackendError } from '../../core/utils/backend-error'
 export interface PricingCheckoutContext {
   /** The address's campaign: its discount code and UTM attribution. */
   campaign: Pick<UseCampaignReturn, 'checkoutOptions'>
-  /** The promotion the view asked the pricing for (`usePricing({ discount })`): a key, a code, or the campaign link's own code. */
+  /** The promotion the view asked the pricing for (`usePricingTable({ discount })`): a key, a code, or the campaign link's own code. */
   asked: () => string | undefined
   /** The promotion that runs now (`usePricing().activePromotion`). */
   active: () => PricedPromotion | undefined
