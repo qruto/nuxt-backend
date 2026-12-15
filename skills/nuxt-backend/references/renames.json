@@ -1357,7 +1357,7 @@
       "release": "0.7.0",
       "kind": "function",
       "from": "api.billing.getConfiguredProducts",
-      "to": "api.backend.getBilling",
+      "to": "api.backend.getPricing",
       "change": "removed",
       "section": "Every function is `api.backend.<name>`, named for what it does",
       "note": "the catalog is `getPricing`'s, by key; `getBilling` names the plan held by its key, never a provider id",

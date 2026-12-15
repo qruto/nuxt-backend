@@ -322,7 +322,7 @@ export function createSubscriptions(
       // The plan to switch to is one the app sells as a plan, whoever asks.
       const target = await requirePlan(ctx, options.productId)
       if (options.productId === subscription.productId) {
-        throw backendError('invalid_input', { field: 'productId' }, `[nuxt-backend] updateSubscription: the subscription is already on ${options.productId}.`)
+        throw backendError('invalid_input', { field: 'productId', reason: 'current_plan' }, `[nuxt-backend] updateSubscription: the subscription is already on ${options.productId}.`)
       }
       atPeriodEnd = await leavesPaidYear(ctx, subscription.productId, target)
     }, Boolean(options.productId))

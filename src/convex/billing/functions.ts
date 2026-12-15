@@ -40,14 +40,28 @@ const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'p
 /** A catalog interval on the wire. */
 const vInterval = v.union(v.literal('month'), v.literal('year'))
 
-/** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
-/** A refusal on `productId` from the domain's plan change, renamed to the `plan` its caller sent; any other error as it is. */
-function planRefusal(error: unknown, plan: string): unknown {
-  const data = error instanceof ConvexError ? error.data as { code?: unknown, field?: unknown } : null
-  if (data?.code !== 'invalid_input' || data.field !== 'productId') return error
-  return backendError('invalid_input', { field: 'plan' }, `[nuxt-backend] changePlan: the plan \`${plan.slice(0, 100)}\` is no plan to switch to here (${error instanceof Error ? error.message : 'refused'}).`)
+/** Why a plan change to a catalog plan was refused, by the reason the domain gave: in the caller's words, the plan's key. */
+const PLAN_REFUSALS: Record<string, string> = {
+  current_plan: 'the subscription is on it already',
+  free_plan: 'it is the free plan, which a paid plan returns to when it ends',
+  retired: 'it is retired: its subscribers keep it, but nobody switches to it',
 }
 
+/**
+ * A refusal on `productId` from the domain's plan change, as the caller
+ * sent it: on `plan`, with the domain's `reason`, naming the plan by its
+ * key and never the provider's product id. Any other error as it is.
+ */
+function planRefusal(error: unknown, plan: string, interval: string | undefined): unknown {
+  const data = error instanceof ConvexError ? error.data as { code?: unknown, field?: unknown, reason?: unknown } : null
+  if (data?.code !== 'invalid_input' || data.field !== 'productId') return error
+  const reason = typeof data.reason === 'string' ? data.reason : undefined
+  const why = (reason && PLAN_REFUSALS[reason]) ?? 'it is no recurring plan of the catalog that `billing sync` has loaded'
+  const named = `\`${plan.slice(0, 100)}\`${interval ? ` (${interval})` : ''}`
+  return backendError('invalid_input', { field: 'plan', ...(reason ? { reason } : {}) }, `[nuxt-backend] changePlan: no switch to the plan ${named}: ${why}.`)
+}
+
+/** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
 export function createBillingFunctions(
   { components, config, adapter, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
@@ -166,9 +180,9 @@ export function createBillingFunctions(
     }]
   })
 
-  /** The entity's newest open checkout, by catalog key. */
-  const openCheckout = async (ctx: GenericQueryCtx<GenericDataModel>, userId: string): Promise<OpenCheckout | null> => {
-    const open = await ctx.runQuery(components.backend.records.openCheckoutOf, { entityId: userId, provider: adapter.name })
+  /** The newest checkout `openedBy` opened for the entity and could still pay through, by catalog key. */
+  const openCheckout = async (ctx: GenericQueryCtx<GenericDataModel>, userId: string, openedBy: string): Promise<OpenCheckout | null> => {
+    const open = await ctx.runQuery(components.backend.records.openCheckoutOf, { entityId: userId, provider: adapter.name, openedBy })
     if (!open) return null
     const plan = planOfProduct(catalogIds, open.productId)
     const pack = plan ? undefined : Object.entries(products ?? {}).find(([key, id]) => id === open.productId && catalogIds?.packs?.includes(key))?.[0]
@@ -190,6 +204,10 @@ export function createBillingFunctions(
       const subscriptions = (await liveSubscriptions(ctx, userId)).map(row => subscriptionOf(catalogIds, row))
       const subscription = subscriptions[0] ?? null
       const row = await ctx.runQuery(cache.getByUser, { userId })
+      // The open checkout's link is a way to pay: only for a manager in
+      // person (as `createCheckout` requires), and only the one they opened.
+      const buyer = await allowedEntity(ctx, BILLING_ACCESS.checkout)
+      const caller = buyer ? (await ctx.auth.getUserIdentity())?.subject : undefined
       return {
         provider: adapter.name,
         capabilities,
@@ -201,7 +219,7 @@ export function createBillingFunctions(
         subscriptions,
         pass: subscription?.pass ?? null,
         credits: creditBalances(row?.meters ?? []),
-        checkout: await openCheckout(ctx, userId),
+        checkout: caller ? await openCheckout(ctx, userId, caller) : null,
       }
     },
   })
@@ -362,9 +380,11 @@ export function createBillingFunctions(
       proration: v.optional(v.union(v.literal('invoice'), v.literal('prorate'))),
     },
     handler: async (ctx, { plan, interval, ...args }) => {
+      // Who is asking first: a caller who may not change the plan learns nothing of the catalog's keys.
+      await requireEntity(ctx, BILLING_ACCESS.change)
       // The domain method names the product id it was given; the caller sent a plan, so a refusal names `plan`.
       await updateSubscription(ctx, { ...args, productId: productOfItem(catalogIds, { plan, interval }) }).catch((error: unknown) => {
-        throw planRefusal(error, plan)
+        throw planRefusal(error, plan, interval)
       })
       return null
     },

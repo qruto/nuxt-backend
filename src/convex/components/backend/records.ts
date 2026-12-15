@@ -211,16 +211,28 @@ export const checkoutOf = query({
   },
 })
 
-/** The entity's newest checkout at `provider` still open, with its link: what `getBilling` reads as the open checkout; `null` for none. */
+/**
+ * The newest checkout `openedBy` opened for the entity at `provider`
+ * that a second `createCheckout` would still return: open, with its link,
+ * not lapsed, and more than the reuse margin from its expiry. What
+ * `getBilling` reads as the open checkout; `null` for none.
+ */
 export const openCheckoutOf = query({
-  args: { entityId: v.string(), provider: vBillingProvider },
+  args: { entityId: v.string(), provider: vBillingProvider, openedBy: v.string() },
   returns: v.union(v.null(), v.object({ productId: v.string(), url: v.string(), expiresAt: v.number() })),
-  handler: async (ctx, { entityId, provider }) => {
+  handler: async (ctx, { entityId, provider, openedBy }) => {
     const now = Date.now()
-    const rows = await ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(50)
-    const open = rows.filter(row => row.provider === provider && row.status === 'open' && row.url !== undefined && row.expiresAt > now)
-    const newest = open.reduce<typeof open[number] | undefined>((found, row) => (found && found.createdAt >= row.createdAt ? found : row), undefined)
-    return newest?.url ? { productId: newest.productId, url: newest.url, expiresAt: newest.expiresAt } : null
+    // One person's open checkouts of one entity: a few rows, whatever the
+    // entity's history, newest first.
+    const rows = ctx.db.query('billingCheckouts')
+      .withIndex('entityId_status_openedBy', q => q.eq('entityId', entityId).eq('status', 'open').eq('openedBy', openedBy))
+      .order('desc')
+    for await (const row of rows) {
+      if (row.provider === provider && row.url !== undefined && row.lapsedAt === undefined && row.expiresAt > now + CHECKOUT_REUSE_MARGIN_MS) {
+        return { productId: row.productId, url: row.url, expiresAt: row.expiresAt }
+      }
+    }
+    return null
   },
 })
 

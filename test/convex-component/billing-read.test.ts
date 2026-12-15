@@ -204,6 +204,32 @@ describe('getBilling', () => {
   })
 })
 
+// A3d review: the open checkout's link is a way to pay, so getBilling named it to anyone who could read the billing.
+describe('getBilling\'s open checkout', () => {
+  test('is named only to the manager who opened it, in person', async () => {
+    const ada = await onFree()
+    const { url } = await checkout(ada, { plan: 'pro' })
+    const member = await asUser(t, { email: 'member@example.com', workspace: ada.workspaceId!, workspaceRole: 'member' })
+    const manager = await asUser(t, { email: 'manager@example.com', workspace: ada.workspaceId!, workspaceRole: 'admin' })
+    expect((await billing(ada))!.checkout).toMatchObject({ plan: 'pro', url })
+    // A member reads the billing, never the link; a second manager has a checkout of their own to open.
+    expect(await billing(member)).toMatchObject({ canManage: false, checkout: null })
+    expect(await billing(manager)).toMatchObject({ canManage: true, checkout: null })
+  })
+
+  test('is named to no administrator visiting the account', async () => {
+    const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+    const visited = await asUser(t, { email: 'visited@example.com', impersonatedBy: admin.userId })
+    const opened = { provider: 'polar' as const, entityId: visited.workspaceId!, productId: ids.products!.pro!, checkoutId: 'chk_visit', url: `${FAKE}/checkout/chk_visit`, expiresAt: Date.now() + 3_600_000 }
+    await t.mutation(components.backend.records.recordCheckout, { ...opened, key: 'key_visit', openedBy: visited.userId })
+    expect(await billing(visited)).toMatchObject({ canManage: false, checkout: null })
+    // The same row, for an owner in person, is named: the visit is what hides it.
+    const owner = await asUser(t, { email: 'owner@example.com' })
+    await t.mutation(components.backend.records.recordCheckout, { ...opened, entityId: owner.workspaceId!, key: 'key_owner', checkoutId: 'chk_owner', openedBy: owner.userId })
+    expect((await billing(owner))!.checkout).toMatchObject({ plan: 'pro', interval: 'month' })
+  })
+})
+
 describe('createCheckout, by catalog key', () => {
   test('opens a plan\'s monthly price when no interval is named, the other price by its interval, and a pack by its key', async () => {
     const ada = await onFree()
@@ -261,6 +287,25 @@ describe('changePlan, by catalog key', () => {
     expect(await change({ plan: 'credits500' })).toMatchObject({ code: 'invalid_input', data: { field: 'plan' } })
     await drain()
     expect(fake.state.subscriptions[subscription!.id]!.productId).toBe(ids.products!.pro)
+  })
+
+  // A3d review: the key was resolved before the caller was checked, so anyone could probe the catalog's keys.
+  test('asks who is calling before it reads the key: signed out, or a member who may not change the plan, learns nothing of the catalog', async () => {
+    const ada = await subscribedPro()
+    const member = await asUser(t, { email: 'member@example.com', workspace: ada.workspaceId!, workspaceRole: 'member' })
+    for (const plan of ['basic', 'enterprise']) {
+      expect(await refusal(t.action(fn<'action'>('backend:changePlan'), { plan }))).toMatchObject({ code: 'unauthenticated' })
+      expect(await refusal(member.action(fn<'action'>('backend:changePlan'), { plan }))).toMatchObject({ code: 'forbidden' })
+    }
+  })
+
+  // A3d review: the refusal named the provider's product id, and dropped the reason.
+  test('refuses the plan the subscription is on already in the plan\'s key, with its reason', async () => {
+    const ada = await subscribedPro()
+    const thrown = await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' }).then(() => null, (error: unknown) => error as Error)
+    expect(getBackendError(thrown)).toMatchObject({ code: 'invalid_input', data: { field: 'plan', reason: 'current_plan' } })
+    expect(thrown!.message).toContain('`pro`')
+    expect(thrown!.message).not.toContain(ids.products!.pro)
   })
 })
 

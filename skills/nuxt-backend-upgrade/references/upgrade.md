@@ -181,7 +181,7 @@ agent files and skills.
 | `api.billing.getBillingAccess` | `api.backend.getBilling` | removed | folded into `getBilling`, the one live query `useBilling` runs; its `capabilities`, the provider's column of `BILLING_CAPABILITIES`, replace 0.6's `pause` (read `capabilities.pause === 'until-date'`) and `usageHistory` (the usage history is kept on every provider) |
 | `api.billing.getCurrentSubscription` | `api.backend.getBilling` | removed | folded into `getBilling` |
 | `api.billing.listAllSubscriptions` | `api.backend.getBilling` | removed | folded into `getBilling` |
-| `api.billing.getConfiguredProducts` | `api.backend.getBilling` | removed | the catalog is `getPricing`'s, by key; `getBilling` names the plan held by its key, never a provider id |
+| `api.billing.getConfiguredProducts` | `api.backend.getPricing` | removed | the catalog is `getPricing`'s, by key; `getBilling` names the plan held by its key, never a provider id |
 | `api.billing.generateCheckoutLink` | `api.backend.createCheckout` | renamed | takes one catalog item, `{ plan, interval }` or `{ pack }`, in place of `productIds`; a second call returns the open checkout |
 | `api.billing.giftCheckout` | `api.backend.createGiftCheckout` | renamed |  |
 | `api.billing.generateCustomerPortalUrl` | `api.backend.createPortal` | renamed |  |

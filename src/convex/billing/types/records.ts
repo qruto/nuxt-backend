@@ -708,6 +708,11 @@ export interface Billing {
   /** The plan pass the entity holds, `null` for none. */
   pass: PlanPass | null
   credits: CreditBalance[]
-  /** The newest checkout still open, `null` for none. */
+  /**
+   * The newest checkout the caller opened and can still pay through, as a
+   * second `createCheckout` would return it. `null` for none, and always for
+   * a member who does not manage the billing, another manager, or an
+   * administrator visiting the account: its link is a way to pay.
+   */
   checkout: OpenCheckout | null
 }
