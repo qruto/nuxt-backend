@@ -91,7 +91,7 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 | `npx nuxt-backend env push` | Syncs `.env` and `.env.local` to the deployment |
 | `npx nuxt-backend billing sync` | Turns `backend/billing.catalog.ts` into products and `backend/billing.generated.ts` |
 | `npx nuxt-backend email inbox [address]` | Prints the codes a dev deployment sent to a test address |
-| `npx nuxt-backend mcp` | The MCP server `.mcp.json` runs: project state, docs, provider consoles; writes ask first |
+| `npx nuxt-backend mcp` | The MCP server `.mcp.json` runs: doctor, capabilities, upgrade plan, billing check, dev inbox, docs; writes plan first |
 
 No command prompts. `--json` prints one JSON document (progress on stderr), exit code `1`
 means refused or failed, `--help` ends with what the command may change. Run a command that

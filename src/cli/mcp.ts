@@ -28,7 +28,7 @@ export function mcpStartRefusal(rootDir: string, prod: boolean): string | null {
 }
 
 export const mcp = withContract('mcp', {
-  sideEffects: ['writes the dev deployment', 'writes provider accounts'],
+  sideEffects: ['writes the dev deployment', 'writes project files', 'writes provider accounts'],
   byFlag: { '--prod': ['reads only'] },
   json: 'none: it speaks MCP on stdin and stdout until the client closes it',
   exitCodes: {
@@ -36,10 +36,10 @@ export const mcp = withContract('mcp', {
     1: 'it could not start: no such project directory, @modelcontextprotocol/sdk not installed, or --prod refused for a deploy key of another deployment',
   },
 }, defineCommand({
-  meta: { name: 'mcp', description: 'Run the developer MCP server for your coding agent over stdio: the project\'s state, the docs, and the Convex, billing, email and hosting consoles on your own logins; every tool that writes asks you first' },
+  meta: { name: 'mcp', description: 'Run the developer MCP server for your coding agent over stdio: doctor, the capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each as its command\'s --json; fix, upgrade and env_push plan by default and write only with dry_run: false and confirm: true' },
   args: {
     cwd: { type: 'string', description: 'Project directory', default: '.' },
-    prod: { type: 'boolean', description: 'Read production: the project, billing, email and hosting tools read it, the data tools read only its logs and insights, and every write is refused', default: false },
+    prod: { type: 'boolean', description: 'Read production: the tools that read answer for it, and no tool that writes is listed', default: false },
   },
   async run({ args }) {
     const rootDir = resolve(process.cwd(), args.cwd)

@@ -25,7 +25,7 @@ A coding agent such as Claude Code, Codex, Cursor or Copilot builds a `nuxt-back
 | Agent files | An `AGENTS.md` section, an MCP server in `.mcp.json`, and the skill copies | `npx nuxt-backend init` | [Agent files](/docs/develop/agents/agent-files) |
 | Docs as Markdown | Every page as a Markdown twin, `/llms.txt`, `/sitemap.md`, the public names and the rename map | This site | [Docs for agents](/docs/develop/agents/docs-for-agents) |
 | Docs MCP | Search, every page, and lookups of findings, env names, composables and components | `https://mcp.nuxt-backend.dev/mcp`, with no sign-in | [Docs MCP](/docs/develop/agents/docs-mcp) |
-| Developer MCP server | `doctor`, the capabilities, the env, the catalog and the functions, the docs, and the Convex, Polar, Resend and Vercel consoles | A command of the CLI, which `init` wires into `.mcp.json` | [Developer MCP server](/docs/develop/agents/developer-mcp) |
+| Developer MCP server | `doctor`, the capabilities, the upgrade plan, the billing check, the dev inbox and the docs, and `doctor --fix`, `upgrade` and `env push`, each as its command's JSON | A command of the CLI, which `init` wires into `.mcp.json` | [Developer MCP server](/docs/develop/agents/developer-mcp) |
 | Agent plugin | The skills and both MCP servers in one install | Claude Code's plugin manager | [Agent plugin](/docs/develop/agents/plugin) |
 
 The [Feature map](/docs/start/feature-map#developer-tools) lists each piece with its status.
@@ -59,7 +59,7 @@ An app's skills should describe the version it runs, not the newest one:
 - **`npx nuxt-backend doctor --json`** prints every finding with its fix, as one JSON document ([its schema](/schemas/doctor.json)). Each finding's short link, `/d/<id>`, opens its entry on [Diagnostics](/docs/reference/cli/diagnostics).
 - **Sign in without a mailbox.** On a dev deployment, an agent requests a code for `delivered+agent@resend.dev` and reads it with `npx nuxt-backend email inbox delivered+agent@resend.dev --json` ([Read test mail in the dev inbox](/docs/develop/dev-inbox)).
 - **Run the tests.** The function and page tests need no deployment, so an agent runs them after every change ([Test your app](/docs/develop/testing)).
-- **Read the deployment, not a guess.** The [developer MCP server](/docs/develop/agents/developer-mcp) `init` adds to `.mcp.json` answers `doctor`, each capability's state and the env names, reads the tables, functions and logs through Convex's own tools, and reads your billing, email and hosting accounts.
+- **Read the deployment, not a guess.** The [developer MCP server](/docs/develop/agents/developer-mcp) `init` adds to `.mcp.json` answers `doctor`, each capability's state, what an upgrade would do and where billing differs from the catalog, from the same engine as `npx nuxt-backend doctor`.
 - **Read the docs as Markdown**: [`/llms.txt`](/llms.txt), a twin of every page, or the [docs MCP](/docs/develop/agents/docs-mcp).
 
 The [agent plugin](/docs/develop/agents/plugin) installs the developer MCP server, the docs MCP and the skills in Claude Code in one step.

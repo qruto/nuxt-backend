@@ -80,7 +80,7 @@ purpose, they warn), and production reports its sending domain, bounces and quot
 probes the live site `SITE_URL` names: HTTPS and HSTS, the CSP, the deployment the page talks to,
 a gated page, the docs for agents and the health endpoint. It refuses a dev
 or preview deploy key. For an agent, `npx nuxt-backend mcp --prod`
-serves the same reads as MCP tools, with production's logs and insights and every write refused
+serves the same reads as MCP tools, `doctor` among them, and lists no tool that writes
 (https://nuxt-backend.dev/docs/develop/agents/developer-mcp). Fix each failure with its fix line, then walk
 the launch list: https://nuxt-backend.dev/docs/ship/checklist. Every printed message has its fix in
 https://nuxt-backend.dev/docs/ship/operate/troubleshooting.

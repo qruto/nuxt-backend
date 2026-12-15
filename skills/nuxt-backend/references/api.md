@@ -771,10 +771,10 @@ Measure the backend's Convex bundle and the Nuxt app's client and server bundles
 
 ### `npx nuxt-backend mcp`
 
-Run the developer MCP server for your coding agent over stdio: the project's state, the docs, and the Convex, billing, email and hosting consoles on your own logins; every tool that writes asks you first.
+Run the developer MCP server for your coding agent over stdio: doctor, the capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each as its command's --json; fix, upgrade and env_push plan by default and write only with dry_run: false and confirm: true.
 
 - `--cwd`: Project directory
-- `--prod`: Read production: the project, billing, email and hosting tools read it, the data tools read only its logs and insights, and every write is refused
+- `--prod`: Read production: the tools that read answer for it, and no tool that writes is listed
 
 `--json`: none: it speaks MCP on stdin and stdout until the client closes it.
 

@@ -192,11 +192,10 @@ describe('the fake provider through the fetch client', () => {
     expect((await polarCall('POST', 'customers/', { type: 'team', externalId: 'org_1', name: 'Again' })).ok).toBe(false)
     expect(ok('customer read', await polarCall<Row>('GET', 'customers/external/org_1')).id).toBe(team.id)
     expect((await polarCall('GET', 'customers/external/nobody')).ok).toBe(false)
-    // The CLI's own reads of it: by id (doctor's mappings), and listed (the MCP server).
+    // The CLI's own read of it: by id (doctor's mappings).
     expect(ok('customer get', await polarApi.customersGet(cli, { id: team.id }))).toMatchObject({ id: team.id, externalId: 'org_1', createdAt: expect.any(String) })
     ok('customer create', await polarCall('POST', 'customers/', { email: 'solo@example.com', metadata: {} }))
     expect(ok('customer list', await polarCall<Page>('GET', 'customers/', undefined, { email: 'SOLO@example.com', limit: 1 })).items).toHaveLength(1)
-    expect(ok('customer list', await polarApi.customersList(cli, { query: 'solo', limit: 20 })).result.items.map(customer => customer.email)).toEqual(['solo@example.com'])
     ok('customer update', await polarCall('PATCH', `customers/${team.id}`, { metadata: { userId: 'org_1', tier: 'gold' } }))
     const [owner] = ok('member list', await polarCall<Page>('GET', 'members/', undefined, { customer_id: team.id, limit: 100 })).items
     expect(owner).toMatchObject({ role: 'owner', externalId: 'user_1' })
@@ -215,9 +214,6 @@ describe('the fake provider through the fetch client', () => {
     expect(state.grantedBenefits.map(grant => grant.benefitType).sort()).toEqual(['feature_flag', 'feature_flag'])
     const keys = await Promise.all(state.grantedBenefits.map(async grant => ok('benefit read', await polarCall<{ metadata: { key: string } }>('GET', `benefits/${grant.benefitId}`)).metadata.key))
     expect(keys.sort()).toEqual(['priority', 'pro-quotas'])
-    // The MCP server's subscriptions, live ones by customer.
-    expect(ok('subscription list', await polarApi.subscriptionsList(cli, { customerId: team.id, active: true, limit: 20 })).result.items).toMatchObject([{ productId: synced.ids.products.pro, status: 'active', cancelAtPeriodEnd: false }])
-    expect(ok('subscription list', await polarApi.subscriptionsList(cli, { customerId: team.id, active: false, limit: 20 })).result.items).toEqual([])
 
     // Usage: ingested once per external id, counted against the meter.
     const usage = { name: 'credits', externalCustomerId: 'org_1', metadata: { amount: 3 }, externalId: 'spend-1' }
@@ -226,8 +222,6 @@ describe('the fake provider through the fetch client', () => {
     expect(ok('customer state', await polarCall<State>('GET', 'customers/external/org_1/state')).activeMeters[0]).toMatchObject({ meterId: synced.ids.meters.credits!.meterId, creditedUnits: 0, consumedUnits: 3 })
     const events = ok('event list', await polarCall<Page>('GET', 'events/', undefined, { external_customer_id: 'org_1', meter_id: synced.ids.meters.credits!.meterId, page: 1, limit: 10, sorting: '-timestamp' }))
     expect(events.items).toHaveLength(1)
-    // The MCP server's events, by name, their metadata as sent.
-    expect(ok('event list', await polarApi.eventsList(cli, { name: 'credits', limit: 20 })).result.items).toMatchObject([{ name: 'credits', externalCustomerId: 'org_1', metadata: { amount: 3 } }])
     // The admin console's Revenue view: the meter's quantities, and the metrics over a window.
     const today = new Date().toISOString().slice(0, 10)
     const quantities = ok('meter quantities', await polarApi.metersQuantities(cli, { id: synced.ids.meters.credits!.meterId, startTimestamp: new Date(Date.now() - 86_400_000), endTimestamp: new Date(Date.now() + 1000), interval: 'day' }))
@@ -338,8 +332,6 @@ describe('the fake provider through the fetch client', () => {
     await fake.idle()
     expect(deliveries.map(delivery => [delivery.headers.get('webhook-id'), delivery.body])).toEqual([[first.headers.get('webhook-id'), first.body]])
     expect((await polarCall('POST', 'webhooks/events/msg_never_sent/redeliver')).ok).toBe(false)
-    // The MCP server's delivery log: newest first, the event each carried and how it was answered.
-    expect(ok('delivery list', await polarApi.webhooksListWebhookDeliveries(cli, { limit: 1 })).result.items).toMatchObject([{ succeeded: true, httpCode: 202, createdAt: expect.any(String), webhookEvent: { type: JSON.parse(first.body).type } }])
 
     // A customer no external id keys (an earlier release's) is deleted by its own id.
     const unkeyed = ok('customer create', await polarCall<Row>('POST', 'customers/', { email: 'legacy@example.com', name: 'Legacy' }))
@@ -347,12 +339,12 @@ describe('the fake provider through the fetch client', () => {
     expect(fake.state.customers[unkeyed.id]).toMatchObject({ name: null, deletedAt: expect.any(Number) })
     expect((await polarCall('DELETE', `customers/${unkeyed.id}`)).ok).toBe(false)
 
-    // The MCP server's product list, archived ones left out.
+    // The product list doctor reads, archived ones left out.
     expect(ok('product list', await polarApi.productsList(cli, { isArchived: false, limit: 100 })).result.items.map(product => product.id)).toEqual(expect.arrayContaining([synced.ids.products.pro, pack]))
 
     // Every provider call the CLI imports was made, and answered.
     expect([...called].sort()).toEqual(expect.arrayContaining(providerCalls()))
-    expect(providerCalls().length).toBeGreaterThanOrEqual(25)
+    expect(providerCalls().length).toBeGreaterThanOrEqual(23)
   })
 
   it('posts every event signed for the endpoint, in the shape the deployment\'s webhook route verifies and parses', async () => {

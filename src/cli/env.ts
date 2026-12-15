@@ -7,6 +7,16 @@ import { forceRefusal, parseEnvPushArgs, parseForce } from './env-push-args'
 import { envRotate } from './rotate'
 import { refuseNonProductionKey } from './target'
 
+/** A run as `env push --json` prints it, and the MCP server's `env_push` tool answers it as `data`: names and outcomes, never a value. */
+export function envPushData(run: EnvPushRunResult) {
+  return {
+    deployment: run.deployment,
+    dev: run.dev,
+    results: run.results.map(({ action, outcome, error }) => ({ name: action.name, action: action.action, detail: action.detail, outcome, error })),
+    missingRequired: run.missingRequired,
+  }
+}
+
 /**
  * Print an env-push run as a summary table (values never printed), or JSON.
  * Returns whether anything failed / was missing.
@@ -14,12 +24,7 @@ import { refuseNonProductionKey } from './target'
 function reportEnvPush(run: EnvPushRunResult, { json, dryRun, print = console.log }: { json: boolean, dryRun: boolean, print?: (line: string) => void }): boolean {
   const failed = run.results.filter(result => result.outcome === 'failed')
   if (json) {
-    console.log(JSON.stringify({
-      deployment: run.deployment,
-      dev: run.dev,
-      results: run.results.map(({ action, outcome, error }) => ({ name: action.name, action: action.action, detail: action.detail, outcome, error })),
-      missingRequired: run.missingRequired,
-    }, null, 2))
+    console.log(JSON.stringify(envPushData(run), null, 2))
   }
   else {
     for (const line of envPushLines(run, { dryRun })) print(line)
