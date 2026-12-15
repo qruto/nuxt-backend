@@ -141,21 +141,18 @@ describe('billing sync, with plan quotas', () => {
     expect(again.log.filter(entry => entry.action !== 'exists')).toEqual([])
   })
 
-  it('pushes a changed quota to the benefit, keeping its other metadata, and says what moved', async () => {
+  it('copies a changed quota to the benefit, keeping its other metadata, and says what changed and when it counts', async () => {
     await sync(CATALOG)
     const changed: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, quotas: { projects: 20 } } } }
     const preview = await sync(changed, { dryRun: true })
     expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'feature', key: 'pro-quotas', note: 'exports unlimited → none, projects 10 → 20' }))
     expect(benefitOf('pro-quotas')!.metadata.quota_projects).toBe(10)
     const { log } = await sync(changed)
-    expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'feature', key: 'pro-quotas', note: expect.stringContaining('projects 10 → 20') }))
+    expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'feature', key: 'pro-quotas', note: 'exports unlimited → none, projects 10 → 20: counts for every subscriber from your next deploy' }))
     expect(benefitOf('pro-quotas')!.metadata).toEqual({ managedBy: 'nuxt-backend', key: 'pro-quotas', quota_projects: 20 })
-    // The provider tells the deployment, which patches the benefit's snapshot at once.
-    await fake.idle()
-    expect(delivered).toContain('benefit.updated')
   })
 
-  it('attaches quotas a plan gains later to the products that exist, and the provider grants them to the people subscribed then', async () => {
+  it('attaches quotas a plan gains later to the products that exist, and the provider lists them to the people subscribed then', async () => {
     const before: Catalog = { plans: { pro: { name: 'Pro', prices: { month: 2900 } } } }
     const { ids } = await sync(before)
     const checkout = await polarCall<{ url: string }>('POST', 'checkouts/', { products: [ids.products.pro!], externalCustomerId: 'org_1' })
@@ -163,7 +160,7 @@ describe('billing sync, with plan quotas', () => {
     await fake.handle(new Request(`${checkout.value.url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': BASE } }))
 
     const preview = await sync(CATALOG, { dryRun: true })
-    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'product', key: 'pro', note: expect.stringContaining('grants its current subscribers too') }))
+    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'product', key: 'pro', note: 'attached its plan\'s quotas, which the provider lists to its current subscribers too: they count from your next deploy' }))
     const { log } = await sync({ ...CATALOG, plans: { pro: { ...CATALOG.plans!.pro!, prices: { month: 2900 } } } })
     expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'product', key: 'pro', id: ids.products.pro }))
     const state = await polarCall<{ grantedBenefits: Array<{ benefitId: string }> }>('GET', 'customers/external/org_1/state')
@@ -182,7 +179,7 @@ describe('billing sync, with plan quotas', () => {
   it('leaves an adopted product\'s benefits as they are, and says where to attach the quotas', async () => {
     const { ids } = await sync({ plans: { pro: { name: 'Pro', prices: { month: 2900 } } } })
     const { log } = await sync({ ...CATALOG, plans: { pro: { ...CATALOG.plans!.pro!, prices: { month: 2900 } } } }, { adopt: { pro: ids.products.pro! } })
-    expect(log).toContainEqual(expect.objectContaining({ action: 'warn', kind: 'product', key: 'pro', note: expect.stringContaining('attach pro-quotas in the provider dashboard') }))
+    expect(log).toContainEqual(expect.objectContaining({ action: 'warn', kind: 'product', key: 'pro', note: expect.stringMatching(/attach pro-quotas in the provider dashboard .*: they count without it$/) }))
     expect(productOf('pro').benefitIds).toEqual([])
   })
 

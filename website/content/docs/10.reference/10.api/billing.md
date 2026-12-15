@@ -162,7 +162,7 @@ A subscription plan: one recurring product per priced interval.
 | <a id="taxbehavior"></a> `taxBehavior?` | `CatalogTaxBehavior` | Tax treatment of the price. Defaults to the organization's setting. |
 | <a id="customfields"></a> `customFields?` | `string`[] | Checkout field keys (from [Catalog.customFields](#customfields-2)) to collect. |
 | <a id="retired"></a> `retired?` | `boolean` | Retire the plan: `billing sync` archives its products, so nobody new can check out or switch to it, while everyone subscribed keeps it, renews on it and can switch away. Keep a retired plan in the catalog — its ids stay in the generated map, so a subscriber's plan still reads back by its key. |
-| <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota (keys from [Catalog.quotas](#quotas-1)) the plan allows: a whole number, or `'unlimited'`. A quota the plan leaves out allows none. `billing sync` pushes them as one feature-flag benefit on the plan's products, `<plan>-quotas`, and pushes a change to them; a plan that drops them all keeps the benefit, its limits cleared. |
+| <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota (keys from [Catalog.quotas](#quotas-1)) the plan allows: a whole number, or `'unlimited'`. A quota the plan leaves out allows none. The app reads them here, so a change counts from its next deploy. `billing sync` copies them to one feature-flag benefit on the plan's products, `<plan>-quotas`; a plan that drops them all keeps the benefit, its limits cleared. |
 
 ***
 

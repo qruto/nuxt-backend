@@ -1,5 +1,5 @@
-import { type BillingAdapter, benefitsOf, type ProductBenefit } from './adapter.js'
 import type { BillingContext } from './context.js'
+import { currentGrants } from './grants.js'
 import { heldPass } from './passes.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { Entitlements } from './types/records.js'
@@ -10,13 +10,15 @@ import type { BillingDomain } from './types/surface.js'
 // `billingSubscriptions`, else a plan pass it holds, else the free plan; the benefits are what the
 // catalog in code says those products carry; the meters are the credit
 // ledger's, which the billing pipeline and the credit cycle move. Nothing
-// here reads the provider.
+// here reads the provider. What a gate reads of a plan it takes from the
+// catalog again (grants.ts), so the benefits written here serve only once
+// the plan is gone from the catalog.
 
 /** The statuses a subscription grants its plan in. */
 const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
-export function createLedgerEntitlements(context: BillingContext, adapter: BillingAdapter) {
-  const { cache, freePlan, reads, components } = context
+export function createLedgerEntitlements(context: BillingContext) {
+  const { cache, freePlan, reads, components, sold } = context
   const ledger = components.backend.ledger
 
   /**
@@ -41,14 +43,7 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
   }
 
   /** The benefits the catalog's products carry, each once. */
-  const grantedBy = (productIds: string[]): ProductBenefit[] => {
-    const seen = new Map<string, ProductBenefit>()
-    for (const productId of productIds) {
-      const product = adapter.products.find(row => row.id === productId)
-      for (const benefit of product ? benefitsOf(product) : []) if (!seen.has(benefit.id)) seen.set(benefit.id, benefit)
-    }
-    return [...seen.values()]
-  }
+  const grantedBy = (activeProductIds: string[]) => currentGrants({ activeProductIds, benefits: [] }, sold)
 
   const getCustomerState: BillingDomain['getCustomerState'] = async (ctx, { userId }): Promise<Entitlements> => {
     const customerId = await reads.customerId(ctx, userId)
@@ -57,15 +52,8 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
     return {
       customerId,
       activeProductIds,
-      benefits: grantedBy(activeProductIds).map(benefit => ({
-        id: benefit.id,
-        benefitId: benefit.id,
-        type: benefit.type,
-        // The catalog's benefits are features and credit grants only.
-        kind: benefit.type === 'meter_credit' ? 'credits' as const : 'feature' as const,
-        name: benefit.name,
-        metadata: benefit.metadata,
-      })),
+      // The catalog's benefits are features and credit grants only.
+      benefits: grantedBy(activeProductIds).map(benefit => ({ ...benefit, kind: benefit.type === 'meter_credit' ? 'credits' as const : 'feature' as const })),
       meters,
     }
   }
@@ -78,7 +66,7 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
       userId,
       ...(customerId ? { customerId } : {}),
       activeProductIds,
-      benefits: grantedBy(activeProductIds).map(benefit => ({ id: benefit.id, benefitId: benefit.id, type: benefit.type, metadata: benefit.metadata })),
+      benefits: grantedBy(activeProductIds),
     })
   }
 

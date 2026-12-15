@@ -26,7 +26,7 @@ const components = {
     flags: { get: 'ref:flags.get' },
     quotas: { usage: 'ref:quotas.usage', claim: 'ref:quotas.claim', release: 'ref:quotas.release' },
     referrals: { offerFor: 'ref:referrals.offerFor', orderPaid: 'ref:referrals.orderPaid', orderRefunded: 'ref:referrals.orderRefunded' },
-    billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'getBenefitMetadata', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
+    billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
     gifts: Object.fromEntries(['create', 'activePass', 'get'].map(name => [name, `ref:gifts.${name}`])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
     subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),

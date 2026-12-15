@@ -44,6 +44,8 @@ export interface QueuePolicy {
   perOwner: number
   stallAfter: number
   tiers: Array<{ name: string } & JobTier>
+  /** Which of the tiers' features each of the catalog's products grants now: what an owner's plan is read by. Absent where no tier names a feature. */
+  plans?: Array<{ productId: string, features: string[] }>
 }
 
 export const DEFAULT_CONCURRENCY = 3

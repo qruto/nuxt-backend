@@ -1,6 +1,7 @@
 import { type FunctionHandle, paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import { featureKeyOf } from '../../billing/catalog.js'
+import { currentGrants } from '../../billing/grants.js'
 import {
   DEFAULT_MODEL_LIMIT,
   dedicatedInEffect,
@@ -50,6 +51,8 @@ const vPolicy = v.object({
     dedicated: v.optional(v.number()),
     budget: v.optional(v.object({ units: v.number(), period: v.number() })),
   })),
+  /** Which of the tiers' features each product grants, from the app's catalog: the component has none. */
+  plans: v.optional(v.array(v.object({ productId: v.string(), features: v.array(v.string()) }))),
 })
 
 /** How many waiting jobs a pick or a place in line reads, from the front of the line. */
@@ -80,20 +83,20 @@ async function writableQueue(ctx: MutationCtx): Promise<Doc<'jobQueue'>> {
 /** The concurrency in effect: the administrator's, else the code's. */
 const concurrencyOf = (policy: QueuePolicy, row: Doc<'jobQueue'> | null): number => row?.concurrency ?? policy.concurrency
 
-/** The features an owner's plan grants now, read from the entitlement cache with each benefit's metadata live. */
-async function featuresOf(ctx: QueryCtx, owner: string): Promise<Set<string>> {
+/**
+ * The features an owner's plan grants now: the plan from the entitlement
+ * cache, its features from `plans`, the catalog's as the app passes them
+ * with its policy. Without them, the features the cache holds.
+ */
+async function featuresOf(ctx: QueryCtx, owner: string, plans: QueuePolicy['plans'] = []): Promise<Set<string>> {
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', owner)).unique()
-  const features = new Set<string>()
-  for (const benefit of row?.benefits ?? []) {
-    const live = await ctx.db.query('billingBenefitMetadata').withIndex('benefitId', q => q.eq('benefitId', benefit.benefitId)).unique()
-    features.add(featureKeyOf({ benefitId: benefit.benefitId, metadata: live?.metadata ?? benefit.metadata }))
-  }
-  return features
+  const sold = new Map(plans.map(({ productId, features }) => [productId, features.map(benefitId => ({ benefitId }))]))
+  return new Set(currentGrants(row, sold).map(featureKeyOf))
 }
 
 /** The tier an owner's plan puts a job in now, and its rank. */
-async function ownerTier(ctx: QueryCtx, tiers: readonly { name: string, feature?: string }[], owner: string): Promise<{ tier?: string, rank: number }> {
-  const features = await featuresOf(ctx, owner)
+async function ownerTier(ctx: QueryCtx, tiers: readonly { name: string, feature?: string }[], owner: string, plans?: QueuePolicy['plans']): Promise<{ tier?: string, rank: number }> {
+  const features = await featuresOf(ctx, owner, plans)
   const tier = tierFor(tiers, feature => features.has(feature))
   return { ...(tier === undefined ? {} : { tier }), rank: rankOf(tiers, tier) }
 }
@@ -302,7 +305,7 @@ export const ownerState = query({
     const tiers = resolveTiers(policy, (await queueRow(ctx))?.tiers)
     return {
       used: window?.used ?? 0,
-      ...await ownerTier(ctx, tiers, owner),
+      ...await ownerTier(ctx, tiers, owner, policy.plans),
       tiers: tiers.map(tier => ({ name: tier.name, ...(tier.feature ? { feature: tier.feature } : {}), ...(tier.budget ? { units: tier.budget.units } : {}) })),
     }
   },
@@ -333,7 +336,7 @@ export const join = mutation({
     const row = wake ? await writableQueue(ctx) : await queueRow(ctx)
     if (row && wake && wake !== row.wake) await ctx.db.patch('jobQueue', row._id, { wake })
     const tiers = resolveTiers(policy, row?.tiers)
-    const placed = job.visitor !== undefined ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner)
+    const placed = job.visitor !== undefined ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner, policy.plans)
     const joinedAt = Date.now()
     const tier = tiers.find(entry => entry.name === (placed as { tier?: string }).tier)
     await armSweep(ctx)
@@ -474,7 +477,7 @@ export const pick = mutation({
     const waiting = await waitingJobs(ctx, pickWindow(policy, tiers))
     for (const job of waiting) {
       if (isGuest(job) || job.tier === undefined || tiers.some(tier => tier.name === job.tier)) continue
-      const placed = await ownerTier(ctx, tiers, job.owner)
+      const placed = await ownerTier(ctx, tiers, job.owner, policy.plans)
       const tier = tiers.find(entry => entry.name === placed.tier)
       await ctx.db.patch('jobs', job._id, { tier: placed.tier, rank: placed.rank, score: scoreOf(job.joinedAt, tier) })
       Object.assign(job, { tier: placed.tier, rank: placed.rank })
@@ -970,7 +973,7 @@ export const requeue = mutation({
     const carried = carry === true && job.charged && !job.refunded
     const row = await queueRow(ctx)
     const tiers = resolveTiers(policy, row?.tiers)
-    const placed = isGuest(job) ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner)
+    const placed = isGuest(job) ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner, policy.plans)
     const tier = tiers.find(entry => entry.name === (placed as { tier?: string }).tier)
     const now = Date.now()
     await ctx.db.patch('jobs', job._id, {
@@ -1032,7 +1035,8 @@ export const stalled = query({
 })
 
 /**
- * After an owner's plan changed (the entitlement cache's refresh): the
+ * After an owner's plan changed (the entitlement cache's refresh, which has
+ * just written the plan's features from the catalog): the
  * better of each waiting job's tier and the owner's tier now, with the score
  * it gives. Upgrades help waiting jobs at the next pick; a downgrade never
  * worsens one. Guest jobs keep their rank.

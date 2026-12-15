@@ -301,6 +301,7 @@
             "adapterOrders",
             "adapterReversals",
             "adapterSubscriptionStates",
+            "benefitMetadata",
             "creditHolds",
             "experimentExposures",
             "experimentKinds",

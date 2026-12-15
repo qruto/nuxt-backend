@@ -1,22 +1,19 @@
 import { grantsFeature } from './catalog.js'
 import { backendError } from '../core/errors.js'
+import { currentGrants } from './grants.js'
 import type { BillingContext } from './context.js'
 import type { BillingPricing } from './pricing.js'
 import type { BillingDomain } from './types/surface.js'
 import type { RunQueryCtx } from './types/base.js'
+import type { EntitlementBenefit } from './types/records.js'
 
 /**
- * An entity's cached grants, each with its benefit's metadata read live:
- * a key or a quota changed in the dashboard (the `benefit.updated`
- * webhook) counts at once, as `getFeatures` reads it. Empty for an entity
- * with none.
+ * What an entity is granted now ({@link currentGrants}): the plan is the
+ * entitlement cache's, what it gives the catalog's. Empty for an entity with
+ * no plan.
  */
-export async function liveGrants(ctx: RunQueryCtx, cache: BillingContext['cache'], entityId: string): Promise<Array<{ benefitId: string, metadata: Readonly<Record<string, unknown>> | undefined }>> {
-  const benefits = (await ctx.runQuery(cache.getByUser, { userId: entityId }))?.benefits ?? []
-  if (benefits.length === 0) return []
-  const snapshots = await ctx.runQuery(cache.getBenefitMetadata, { benefitIds: [...new Set(benefits.map(benefit => benefit.benefitId))] })
-  const live = new Map(snapshots.map(snapshot => [snapshot.benefitId, snapshot.metadata]))
-  return benefits.map(benefit => ({ benefitId: benefit.benefitId, metadata: live.get(benefit.benefitId) ?? benefit.metadata }))
+export async function grantsOf(ctx: RunQueryCtx, { cache, sold }: Pick<BillingContext, 'cache' | 'sold'>, entityId: string): Promise<EntitlementBenefit[]> {
+  return currentGrants(await ctx.runQuery(cache.getByUser, { userId: entityId }), sold)
 }
 
 /**
@@ -32,13 +29,14 @@ function checkedFeature(feature: unknown, what: string): string {
 
 /**
  * Feature gates on the server: whether the billing entity's plan grants a
- * feature, read from the entitlement cache the billing webhooks keep fresh
- * (never a live provider read), and the refusal when it does not. The
+ * feature (the plan from the entitlement cache the billing webhooks keep
+ * fresh, its features from the catalog, never a live provider read), and the
+ * refusal when it does not. The
  * match is the one `useFeatures().has()` makes in the browser
  * (`grantsFeature`), so the two gates agree on every benefit.
  */
 export function createFeatures(
-  { cache, billTo, allowedEntity, requireEntity, products, catalogIds }: BillingContext,
+  { cache, sold, billTo, allowedEntity, requireEntity, products, catalogIds }: BillingContext,
   { readPricing }: Pick<BillingPricing, 'readPricing'>,
 ) {
   /** Each plan product's catalog key: a plan's monthly and yearly products are both the plan. Packs are no plan. */
@@ -58,9 +56,9 @@ export function createFeatures(
     return [...new Set(productIds.flatMap(productId => planKeyOf.get(productId) ?? []))]
   }
 
-  /** Whether the entity's cached entitlements, their metadata read live, grant `feature`. */
+  /** Whether the entity's plan grants `feature` now. */
   const granted = async (ctx: RunQueryCtx, entityId: string, feature: string): Promise<boolean> =>
-    (await liveGrants(ctx, cache, entityId)).some(grant => grantsFeature(grant, feature))
+    (await grantsOf(ctx, { cache, sold }, entityId)).some(grant => grantsFeature(grant, feature))
 
   /** The plans on sale that include `feature`, by catalog key, in pricing order. */
   const plansWith = async (ctx: RunQueryCtx, feature: string): Promise<string[]> =>

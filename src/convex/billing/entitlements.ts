@@ -21,7 +21,7 @@ export function benefitKindOf(type: string): BenefitKind {
 
 /** The entitlement state: the records the billing pipeline keeps, read and forgotten on erasure. */
 export function createEntitlements(context: BillingContext) {
-  return createLedgerEntitlements(context, context.adapter)
+  return createLedgerEntitlements(context)
 }
 
 export type BillingEntitlements = ReturnType<typeof createEntitlements>

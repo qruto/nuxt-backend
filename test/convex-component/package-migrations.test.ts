@@ -252,6 +252,26 @@ describe('the package migrations', () => {
     expect(second!.holdsLapseAt).toBeUndefined()
   })
 
+  test('remove the note 0.6 kept of credits added ahead of the provider, and leave the balance they are on', async () => {
+    const noted = { meterId: 'mtr_credits', amount: 8, externalId: 'welcome:org_1', at: Date.now() }
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingEntitlements', { userId: 'org_1', activeProductIds: [], benefits: [], meters: [{ meterId: 'mtr_credits', consumedUnits: 0, creditedUnits: 0, balance: 8 }], updatedAt: 0, pendingCredits: [noted] })
+      await ctx.db.insert('billingEntitlements', { userId: 'org_2', activeProductIds: [], benefits: [], meters: [], updatedAt: 0, pendingCredits: [] })
+    })
+
+    await runAll()
+
+    const after = await t.run(ctx => ctx.db.query('billingEntitlements').collect())
+    expect(after.map(row => 'pendingCredits' in row)).toEqual([false, false])
+    expect(after[0]).toMatchObject({ meters: [{ balance: 8, creditedUnits: 0 }] })
+  })
+
+  test('delete 0.6\'s copy of each benefit\'s metadata, which the catalog in code replaced', async () => {
+    await t.run(ctx => ctx.db.insert('billingBenefitMetadata', { benefitId: 'ben_1', metadata: { key: 'pro-quotas', quota_projects: 25 }, description: 'Pro limits', updatedAt: 0 }))
+    await runAll()
+    expect(await t.run(ctx => ctx.db.query('billingBenefitMetadata').collect())).toEqual([])
+  })
+
   test('move the quota keys 0.6 registered for storage into the plan quotas\' table, keeping a newer registration of the same key', async () => {
     await t.run(async (ctx) => {
       await ctx.db.insert('quotaCounters', { key: 'files', source: 'files' })

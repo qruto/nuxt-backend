@@ -61,15 +61,6 @@ describe('gift lifecycle (component)', () => {
     expect(gift).toMatchObject({ billingOrderId: 'order_1', amount: 2000 })
   })
 
-  test('setDiscount stores the claim discount once, and only on a paid gift', async () => {
-    const giftId = await createGift()
-    expect(await t.mutation(api.gifts.setDiscount, { giftId, discountId: 'disc_early' })).toBe(false)
-    await t.mutation(api.gifts.markPaid, { giftId })
-    expect(await t.mutation(api.gifts.setDiscount, { giftId, discountId: 'disc_1' })).toBe(true)
-    expect(await t.mutation(api.gifts.setDiscount, { giftId, discountId: 'disc_2' })).toBe(false)
-    expect((await t.query(api.gifts.get, { giftId }))?.discountId).toBe('disc_1')
-  })
-
   test('getByOrder finds the gift its paid purchase order bought, and none for another order', async () => {
     const giftId = await createGift()
     expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_1' })).toBeNull()

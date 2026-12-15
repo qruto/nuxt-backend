@@ -175,13 +175,6 @@ export const VISITOR_IP_ROUTE = '/api/backend/visitor-ip'
 /** The Nuxt dev server's local error log: a dev-only route, never in a build. */
 export const LOCAL_LOG_ROUTE = '/api/backend/_monitoring'
 
-/**
- * How long a credit the entitlement cache added ahead of the provider (a
- * refund, welcome credits) is kept from a provider read that may not count
- * its event yet: five minutes, well past the provider's own lag.
- */
-export const PENDING_CREDIT_TTL_MS = 5 * 60 * 1000
-
 // The packaged functions the package calls by name follow the app's layout: see function-names.ts.
 export {
   ERASE_ACCOUNT_FUNCTION,

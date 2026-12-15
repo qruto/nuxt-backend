@@ -22,8 +22,10 @@ export const vEntitlementBenefit = v.object({
   id: v.string(),
   benefitId: v.string(),
   type: v.string(),
-  // The benefit's live Polar metadata — lets consumers feature-gate by a friendly
-  // key (`has('premium')`) instead of a UUID. Optional so pre-metadata rows validate.
+  // The benefit's name and its metadata as the plan gave them when the row was
+  // written: what a gate reads once the plan is gone from the catalog. Optional
+  // so rows written before each was kept validate.
+  name: v.optional(v.string()),
   metadata: v.optional(v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))),
   // When the provider granted it (epoch ms), and what the customer state says
   // the grant holds: a license key's masked display key, how many files a
@@ -33,19 +35,6 @@ export const vEntitlementBenefit = v.object({
   licenseKey: v.optional(v.string()),
   files: v.optional(v.number()),
   repository: v.optional(v.string()),
-})
-
-/**
- * A credit the cache added before the provider applied its event (a refund,
- * welcome credits), kept for a few minutes (`PENDING_CREDIT_TTL_MS`): a
- * provider read in that time, which may not count the event yet, never takes
- * the meter below what the cache holds. See `credit` and `upsert`.
- */
-export const vPendingCredit = v.object({
-  meterId: v.string(),
-  amount: v.number(),
-  externalId: v.string(),
-  at: v.number(),
 })
 
 export const vEntitlementMeter = v.object({
@@ -147,7 +136,7 @@ const vGiftRow = v.object({
   // What the purchase order charged, in the currency's smallest unit.
   amount: v.optional(v.number()),
   currency: v.optional(v.string()),
-  // The single-use 100% discount the recipient claims the pack with.
+  // The single-use discount a 0.6 gift was claimed with. Written by nothing since 0.7, whose claim grants the pack itself.
   discountId: v.optional(v.string()),
   // The claim checkout in flight: who opened it, for which entity. A plan
   // pass's claim holds the gift until `claimingUntil`, while it switches the
@@ -364,8 +353,12 @@ export const billingTables = {
     pendingSpends: v.optional(v.array(vPendingSpend)),
     /** When the first of `pendingSpends` lapses, epoch ms: what the hourly sweep reads. Absent without one. */
     holdsLapseAt: v.optional(v.number()),
-    // Credits added ahead of the provider; see vPendingCredit.
-    pendingCredits: v.optional(v.array(vPendingCredit)),
+    /**
+     * @deprecated Read by nothing since 0.7; a 0.7.0 package migration clears it. It stays in the
+     * schema because a row 0.6 wrote still has it when 0.7 is pushed, before any migration runs, and
+     * Convex refuses a push whose schema an existing row does not match. Removed in 0.8.
+     */
+    pendingCredits: v.optional(v.array(v.object({ meterId: v.string(), amount: v.number(), externalId: v.string(), at: v.number() }))),
     updatedAt: v.number(),
   })
     .index('userId', ['userId'])
@@ -383,15 +376,10 @@ export const billingTables = {
   })
     .index('address', ['address'])
     .index('entityId', ['entityId']),
-  // Live benefit metadata, snapshotted per benefit (not per grant): feature
-  // gating joins this at read time, so a `benefit.updated` webhook patches
-  // one row here and every `useFeatures()` subscriber updates reactively —
-  // no per-sync provider fan-out, no per-row staleness.
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
   billingBenefitMetadata: defineTable({
     benefitId: v.string(),
     metadata: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
-    // The benefit's name at the provider (its description), joined onto
-    // each granted benefit the same way. Optional so earlier rows validate.
     description: v.optional(v.string()),
     updatedAt: v.number(),
   })

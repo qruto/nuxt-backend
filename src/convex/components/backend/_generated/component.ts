@@ -3753,18 +3753,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
       clear: FunctionReference<"mutation", "internal", {}, null, Name>;
-      credit: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount: number;
-          externalId?: string;
-          meterId: string;
-          userId: string;
-        },
-        null,
-        Name
-      >;
       debit: FunctionReference<
         "mutation",
         "internal",
@@ -3833,18 +3821,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
-      getBenefitMetadata: FunctionReference<
-        "query",
-        "internal",
-        { benefitIds: Array<string> },
-        Array<{
-          benefitId: string;
-          description?: string;
-          metadata: Record<string, string | number | boolean>;
-          updatedAt: number;
-        }>,
-        Name
-      >;
       getByUser: FunctionReference<
         "query",
         "internal",
@@ -3858,6 +3834,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             licenseKey?: string;
             metadata?: Record<string, string | number | boolean>;
+            name?: string;
             repository?: string;
             type: string;
           }>;
@@ -3940,6 +3917,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             licenseKey?: string;
             metadata?: Record<string, string | number | boolean>;
+            name?: string;
             repository?: string;
             type: string;
           }>;
@@ -3954,19 +3932,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             rollover?: boolean;
           }>;
           userId: string;
-        },
-        null,
-        Name
-      >;
-      upsertBenefitMetadata: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          entries: Array<{
-            benefitId: string;
-            description?: string;
-            metadata: Record<string, string | number | boolean>;
-          }>;
         },
         null,
         Name
@@ -4976,13 +4941,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
-      setDiscount: FunctionReference<
-        "mutation",
-        "internal",
-        { discountId: string; giftId: string },
-        boolean,
-        Name
-      >;
       setRecipient: FunctionReference<
         "mutation",
         "internal",
@@ -5269,6 +5227,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5340,6 +5299,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5369,6 +5329,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5397,6 +5358,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5463,6 +5425,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5516,6 +5479,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5637,6 +5601,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             licenseKey?: string;
             metadata?: Record<string, string | number | boolean>;
+            name?: string;
             repository?: string;
             type: string;
           }>;
@@ -7841,13 +7806,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           reason: string;
           subscriptionId: string;
         } | null,
-        Name
-      >;
-      unmark: FunctionReference<
-        "mutation",
-        "internal",
-        { key: string },
-        null,
         Name
       >;
       withdrawalOf: FunctionReference<

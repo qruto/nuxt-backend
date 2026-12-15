@@ -14,10 +14,9 @@ import { keepWake } from './wake.js'
  *
  * Lifecycle: `create` (the purchaser's checkout started, `pending`) →
  * `markPaid` (the purchase order is paid on the purchaser's own customer) →
- * `setDiscount` (the single-use claim discount is minted) → `startClaim`
- * (the recipient opened the $0 claim checkout) → `markClaimed` (that order is
- * paid, so the provider granted the pack to the recipient's customer). A
- * refund of the purchase before the claim ends it `refunded` instead.
+ * `startClaim` (the recipient claims it for a workspace) → `markClaimed` (the
+ * pack's credits are in that workspace's ledger). A refund of the purchase
+ * before the claim ends it `refunded` instead.
  *
  * A gift is delivered when its notice goes out: at once, or on the date the
  * purchaser chose (`deliverAt`). Until `deliveredAt` is stamped the
@@ -167,18 +166,6 @@ export const markPaid = mutation({
     // The date the purchaser chose, else now: delivered by the paying webhook or the sweep, never by a read.
     await ctx.db.patch('billingGifts', giftId, { status: 'paid', paidAt: now, deliverAt: gift.deliverAt ?? now, ...paid })
     return null
-  },
-})
-
-/** Store the claim discount minted for a paid gift, once. Returns whether this call stored it. */
-export const setDiscount = mutation({
-  args: { giftId: v.id('billingGifts'), discountId: v.string() },
-  returns: v.boolean(),
-  handler: async (ctx, { giftId, discountId }) => {
-    const gift = await ctx.db.get('billingGifts', giftId)
-    if (!gift || gift.status !== 'paid' || gift.discountId !== undefined) return false
-    await ctx.db.patch('billingGifts', giftId, { discountId })
-    return true
   },
 })
 

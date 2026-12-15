@@ -481,7 +481,7 @@ export type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES
  */
 export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   jwks: 'The keys the session tokens are signed with.',
-  billingBenefitMetadata: 'A benefit\'s metadata and name, the same for every customer.',
+  billingBenefitMetadata: '0.6\'s copy of a benefit\'s metadata and name, the same for every customer; a 0.7.0 data migration deletes them.',
   webhookDeliveries: 'Delivery ids, event types and outcomes: the payload is never kept.',
   webhookTallies: 'Counts of refused deliveries, by service and outcome.',
   webhookTrims: 'When the delivery log is next trimmed.',
