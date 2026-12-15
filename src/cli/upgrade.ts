@@ -120,7 +120,7 @@ export async function runUpgrade(rootDir: string, options: UpgradeOptions): Prom
  * Why the flags may not run: `--prod` without its confirmation, or a deploy key the Convex CLI would follow to
  * another deployment than the one the flags name. Undefined when they may.
  */
-function refusal(rootDir: string, args: { 'prod': boolean, 'yes': boolean, 'dry-run': boolean }): string | undefined {
+export function upgradeRefusal(rootDir: string, args: { 'prod': boolean, 'yes': boolean, 'dry-run': boolean }): string | undefined {
   if (args.prod && !args.yes && !args['dry-run']) return '--prod migrates the production data: add --yes to confirm, or --dry-run to see where it stands.'
   const env = { ...readEnvFiles(rootDir), ...process.env }
   const foreign = args.prod ? nonProductionDeployKey(env) : deployKeyType(env)
@@ -186,7 +186,7 @@ export const upgrade = withContract('upgrade', {
       console.log(args.json ? JSON.stringify(envelope('upgrade', { dryRun: true, deployment: null, data: { ejected } }), null, 2) : (ejected.length ? formatEjected(ejected) : ['No ejected file names an older version.']).join('\n'))
       return
     }
-    const refused = refusal(rootDir, args)
+    const refused = upgradeRefusal(rootDir, args)
     if (refused) {
       console.error(`[nuxt-backend] upgrade refused: ${refused}`)
       process.exitCode = 1

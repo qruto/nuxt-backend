@@ -3126,7 +3126,7 @@
       "to": "fix",
       "change": "reshaped",
       "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
-      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability's `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: one command to run, or `null`",
+      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability's `top` finding (`doctor --json` and the MCP server's `capabilities` tool), and on an entry of the envelope's `errors`: one command to run, or `null`",
       "scope": [
         "package.json",
         ".github/workflows/*.yml",
@@ -3143,7 +3143,7 @@
       "to": "docs",
       "change": "reshaped",
       "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
-      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability and its `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: the page that explains it",
+      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability and its `top` finding (`doctor --json` and the MCP server's `capabilities` tool), and on an entry of the envelope's `errors`: the page that explains it",
       "scope": [
         "package.json",
         ".github/workflows/*.yml",
@@ -3199,6 +3199,582 @@
         "scripts/**"
       ],
       "match": "nuxt-backend upgrade[^\\n]*--json",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "status",
+      "to": "capabilities",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "answers `{ deployment, project, status, capabilities }`, as `doctor --json` reports them",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__status\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "search-docs",
+      "to": "docs",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "one tool for the docs: `query` searches them",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__search-docs\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "get-page",
+      "to": "docs",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "one tool for the docs: `path` reads a page",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__get-page\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "email-inbox",
+      "to": "inbox",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "answers the envelope `email inbox --json` prints, the messages and the newest code as `data`",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__email-inbox\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "catalog",
+      "to": "billing_check",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "answers the envelope of `billing check`, on every provider: doctor's billing findings, and what `billing sync` would change as `data.differences`",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__catalog\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "env",
+      "to": "doctor",
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "doctor's env findings name each required name that is unset, and `env_push` with `dry_run` what a push would set; no tool lists the names",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__env\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "functions",
+      "to": "doctor",
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "doctor's `function-contract` finding checks the deployment against the function contract",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__functions\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-tables",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-tables\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-documents",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-documents\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-functions",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-functions\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-query",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-query\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-run",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-run\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-logs",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-logs\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-insights",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-insights\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-env",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-env\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-env-set",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-env-set\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "data-env-remove",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__data-env-remove\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "billing-products",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__billing-products\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "billing-customers",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__billing-customers\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "billing-subscriptions",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__billing-subscriptions\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "billing-events",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__billing-events\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "billing-webhook-deliveries",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__billing-webhook-deliveries\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "email-sent",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "Resend's dashboard, or its own MCP server or CLI, reads the account",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__email-sent\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "email-get",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "Resend's dashboard, or its own MCP server or CLI, reads the account",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__email-get\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "email-domains",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "Resend's dashboard, or its own MCP server or CLI, reads the account",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__email-domains\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "email-contacts",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "Resend's dashboard, or its own MCP server or CLI, reads the account",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__email-contacts\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "email-segments",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "Resend's dashboard, or its own MCP server or CLI, reads the account",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__email-segments\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "email-send-test",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "Resend's dashboard, or its own MCP server or CLI, reads the account",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__email-send-test\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "hosting-deployments",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__hosting-deployments\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "hosting-logs",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__hosting-logs\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "hosting-env",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__hosting-env\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "tool",
+      "from": "hosting-firewall",
+      "to": null,
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall",
+      "scope": [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".cursor/**"
+      ],
+      "match": "mcp__nuxt-backend__hosting-firewall\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
     },
     {

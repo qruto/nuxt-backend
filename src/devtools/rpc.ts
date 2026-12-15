@@ -1,5 +1,6 @@
 import { configuredDeployment, deploymentEnvNames, isDevDeployment } from '../env-push'
 import { CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
+import type { Diagnosis } from '../diagnostics/engine'
 import type { PreflightFinding } from '../diagnostics/preflight'
 import { envTier, resolveBackendSource, type DevtoolsLastDoctorRun } from './info'
 import type { AnalyzeReport } from '../analyze/types'
@@ -19,8 +20,8 @@ export interface DevtoolsRpcContext {
   onDoctorRun?(): void
   /** The Convex CLI's env name listing; injectable for tests. */
   listDeploymentEnvNames?(rootDir: string): Promise<string[] | null>
-  /** The doctor checks and the catalog reader; injectable for tests. */
-  runDoctorChecks?(rootDir: string, only?: string[]): Promise<DevtoolsDoctorRun['findings']>
+  /** The diagnostics engine's run, as `doctor` and the MCP server's `doctor` tool make it, and the catalog reader; injectable for tests. */
+  diagnose?(rootDir: string, only?: string[]): Promise<Diagnosis>
   readCatalogSummary?(rootDir: string): Promise<DevtoolsCatalogSummary>
   /** The mounts and maintenance reader; injectable for tests. */
   readBackendHealth?(rootDir: string): Promise<DevtoolsBackendHealth>
@@ -56,10 +57,10 @@ export function createDevtoolsRpc(context: DevtoolsRpcContext): DevtoolsRpc {
   // reports goes too. An env change drops them all.
   const doctorFindings = new Map<string, PreflightFinding>()
   let doctorRanAt: number | null = null
-  // Loaded on first use: the checks pull in the billing SDK, and the catalog
+  // Loaded on first use: the checks pull in every capability's readers, and the catalog
   // reader imports the app's own modules.
-  const runChecks = context.runDoctorChecks
-    ?? (async (rootDir: string, only?: string[]) => (await import('../diagnostics/engine')).runDoctorChecks(rootDir, { prod: false, ...(only ? { only: only as CapabilityName[] } : {}) }))
+  const runDiagnosis = context.diagnose
+    ?? (async (rootDir: string, only?: string[]) => (await import('../diagnostics/engine')).diagnose(rootDir, { prod: false, ...(only ? { only: only as CapabilityName[] } : {}) }))
   const readCatalog = context.readCatalogSummary
     ?? (async (rootDir: string) => (await import('./catalog')).readCatalogSummary(rootDir))
   // Loaded on first use too: it parses the app's files and spawns the CLI.
@@ -121,14 +122,17 @@ export function createDevtoolsRpc(context: DevtoolsRpcContext): DevtoolsRpc {
       const key = only?.join(',') ?? ''
       const running = doctorRuns.get(key)
       if (running) return running
-      const run = runChecks(context.rootDir, only)
-        .then(async (findings) => {
+      const run = runDiagnosis(context.rootDir, only)
+        .then(async (diagnosis) => {
+          const { findings } = diagnosis
           const covered = new Set<string>(only?.length ? only : CAPABILITY_NAMES)
           for (const [id, finding] of doctorFindings) if (covered.has(finding.capability)) doctorFindings.delete(id)
-          for (const finding of findings) doctorFindings.set(finding.id, finding as PreflightFinding)
+          for (const finding of findings) doctorFindings.set(finding.id, finding)
           doctorRanAt = now()
           context.onDoctorRun?.()
-          return { ranAt: doctorRanAt, findings, report: JSON.stringify((await import('../diagnostics/engine')).findingsReport(findings as PreflightFinding[]), null, 2) }
+          // The copy is what `doctor --json` prints, and the MCP server's `doctor` tool answers.
+          const report = (await import('../diagnostics/engine')).doctorEnvelope(diagnosis, { prod: false, dryRun: false })
+          return { ranAt: doctorRanAt, findings, report: JSON.stringify(report, null, 2) }
         })
         .catch((error: unknown) => ({ ranAt: now(), findings: [], error: error instanceof Error ? error.message : String(error) }))
         .finally(() => {

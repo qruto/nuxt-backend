@@ -1,5 +1,5 @@
 /**
- * The docs tools: `search-docs` and `get-page`, answered by the docs MCP
+ * The `docs` tool: a search, or a page, answered by the docs MCP
  * (https://mcp.nuxt-backend.dev/mcp), so an agent with the developer server
  * needs no second one. The docs MCP is stateless and answers each JSON-RPC
  * POST with JSON, so a plain `fetch` is the whole client. Its index
@@ -82,21 +82,19 @@ async function answer(client: DocsClient, rootDir: string, name: string, args: R
 export function docsTools(client: DocsClient = docsClient()): DevTool[] {
   return [
     defineTool({
-      name: 'search-docs',
-      title: 'Search the docs',
-      description: 'Search every section of the nuxt-backend docs for a question in words, such as "credits on a workspace" or "sign in without a mailbox". Sections written by hand rank first; each comes with its page path for get-page.',
+      name: 'docs',
+      title: 'Search and read the docs',
+      description: 'The nuxt-backend docs. With `query`, the sections that match a question in words, such as "credits on a workspace" or "sign in without a mailbox", written-by-hand sections first, each with its page path. With `path`, such as `/docs/build/billing/catalog`, that page as Markdown.',
       input: z.object({
-        query: z.string().min(1).max(200).describe('What to look for'),
-        limit: z.number().int().min(1).max(20).default(8).describe('How many sections to answer with'),
+        query: z.string().min(1).max(200).optional().describe('What to look for'),
+        path: z.string().min(1).max(200).optional().describe('A page to read, starting with /docs/'),
+        limit: z.number().int().min(1).max(20).default(8).describe('With query: how many sections to answer with'),
       }),
-      run: async (args, { rootDir }) => answer(client, rootDir, 'search', args),
-    }),
-    defineTool({
-      name: 'get-page',
-      title: 'Read a docs page',
-      description: 'A nuxt-backend docs page as Markdown, by its path, such as `/docs/build/billing/catalog` (search-docs answers each section with its path).',
-      input: z.object({ path: z.string().min(1).max(200).describe('The page path, starting with /docs/') }),
-      run: async (args, { rootDir }) => answer(client, rootDir, 'get-page', args),
+      provider: true,
+      run: async ({ query, path, limit }, { rootDir }) => {
+        if ((query === undefined) === (path === undefined)) throw new ToolRefusal('Pass query to search the docs, or path to read a page: one of the two.')
+        return path === undefined ? answer(client, rootDir, 'search', { query, limit }) : answer(client, rootDir, 'get-page', { path })
+      },
     }),
   ]
 }

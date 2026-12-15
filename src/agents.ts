@@ -87,9 +87,10 @@ ${wrapItem(`Each task has a task skill beside the core in \`${INSTALLED_SKILLS}/
   the domains \`backend.ts\` turns on are optional. \`CONVEX_DEPLOYMENT\` belongs to the Convex CLI:
   read it, never rename it.
 - Docs for agents: https://nuxt-backend.dev/llms.txt.
-- The \`nuxt-backend\` server in \`.mcp.json\` (\`npx nuxt-backend mcp\`) answers \`doctor\`, \`status\`, the
-  env names, the docs, and the Convex, billing, email and hosting consoles. A tool that writes asks
-  first.
+- The \`nuxt-backend\` server in \`.mcp.json\` (\`npx nuxt-backend mcp\`) answers \`doctor\`, the
+  capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each as its
+  command's \`--json\`. \`fix\`, \`upgrade\` and \`env_push\` plan first, and write only with
+  \`dry_run: false\` and \`confirm: true\`.
 - For Convex itself, \`npx convex ai-files install\` writes its guidelines.
 ${AGENTS_END}
 `
@@ -173,8 +174,8 @@ export const MCP_SDK = '@modelcontextprotocol/sdk'
 
 /**
  * The developer MCP server (`nuxt-backend mcp`): the project's state, the
- * docs and the providers' consoles, Convex's tools passed through, run by
- * the app's own copy of the package.
+ * upgrade plan, the billing check, the dev inbox and the docs, run by the
+ * app's own copy of the package.
  */
 export const DEVELOPER_MCP_SERVER = { command: 'npx', args: ['nuxt-backend', 'mcp'] } as const
 

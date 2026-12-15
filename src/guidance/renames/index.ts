@@ -9,7 +9,7 @@
  * new one in the installed package.
  *
  * The entries live in fragments, a folder per release and a file per domain
- * (`0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`,
+ * (`0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`, `0.7/mcp.ts`,
  * `0.7/config.ts`, `0.7/env.ts`, `0.7/data.ts`, `0.7/labels.ts`), each a `readonly Rename[]`,
  * with the release's section headings in its `sections.ts`. This file
  * composes them into {@link RENAMES}.
@@ -36,6 +36,7 @@ import { CONFIG_DRAFT, CONFIG_RENAMES, MODULE_RENAMES } from './0.7/config'
 import { DATA_DRAFT, DATA_RENAMES } from './0.7/data'
 import { ENV_DRAFT, ENV_RENAMES } from './0.7/env'
 import { LABEL_RENAMES } from './0.7/labels'
+import { MCP_RENAMES } from './0.7/mcp'
 
 /**
  * What happened to a name: `renamed`, the same thing under a new name;
@@ -51,10 +52,11 @@ export type RenameChange = 'renamed' | 'reshaped' | 'removed'
  * `component`, a backend `function`, an `option` (of the module, a setup
  * factory or a call), an `env` variable, a `cli` command or flag, a `file`
  * of the scaffold, a `table` of the backend's schema, a `dependency`'s
- * version range, or a `label` key of the packaged copy (app config's
- * `backend.labels`, a locale's `backend.*` messages).
+ * version range, a `label` key of the packaged copy (app config's
+ * `backend.labels`, a locale's `backend.*` messages), or a `tool` of the
+ * developer MCP server, as an agent's permission list names it.
  */
-export type RenameKind = 'import' | 'export' | 'composable' | 'component' | 'function' | 'option' | 'env' | 'cli' | 'file' | 'table' | 'dependency' | 'label'
+export type RenameKind = 'import' | 'export' | 'composable' | 'component' | 'function' | 'option' | 'env' | 'cli' | 'file' | 'table' | 'dependency' | 'label' | 'tool'
 
 /**
  * One entry of the rename map. `release`, `kind`, `scope`, `match` and
@@ -131,6 +133,7 @@ export const RENAMES: readonly Rename[] = [
   ...AUTH_RENAMES,
   ...CLIENT_RENAMES,
   ...CLI_RENAMES,
+  ...MCP_RENAMES,
   ...MODULE_RENAMES,
   ...ENV_RENAMES,
   ...LABEL_RENAMES,

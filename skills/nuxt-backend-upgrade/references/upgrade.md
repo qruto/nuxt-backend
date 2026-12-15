@@ -291,11 +291,43 @@ agent files and skills.
 | `npx nuxt-backend inbox` | `npx nuxt-backend email inbox` | renamed |  |
 | `npx nuxt-backend doctor --json` | `npx nuxt-backend doctor --json` | reshaped | the report is the envelope's `data`, which gains `project` (the versions), `status` and `capabilities` beside `findings` and `summary`; each finding gains `fixable`, a failing one is in `errors` too, and `$schema` becomes the envelope's `schema` |
 | `npx nuxt-backend doctor --fix` | `npx nuxt-backend doctor --fix` | reshaped | without a TTY, in CI or under a coding agent `--yes` is implied on the dev deployment, so the provider changes and `email sync` are applied where 0.6 listed and skipped them; `--json` does not imply it, so at a terminal `doctor --fix --json` without `--yes` lists those changes and makes none, as 0.6 did; production still takes them only with `--yes`, and `--only` makes only the repairs of the capabilities it names |
-| `fixHint` | `fix` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability's `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: one command to run, or `null` |
-| `docsUrl` | `docs` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability and its `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: the page that explains it |
+| `fixHint` | `fix` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability's `top` finding (`doctor --json` and the MCP server's `capabilities` tool), and on an entry of the envelope's `errors`: one command to run, or `null` |
+| `docsUrl` | `docs` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability and its `top` finding (`doctor --json` and the MCP server's `capabilities` tool), and on an entry of the envelope's `errors`: the page that explains it |
 | `npx nuxt-backend upgrade --json` | `npx nuxt-backend upgrade --json` | reshaped | the report is the envelope's `data`, which gains `from`, the version the app's AGENTS.md section names; `next` and `dryRun` sit beside `data`, a failed migration or backfill is in `errors`, and `ok` is false exactly when the command exits 1; `upgrade --diff --json` prints `data.ejected` alone, and `--dry-run` reads the same way |
 | `data` | `data.migrations` | reshaped | in `upgrade --json`: the envelope's `data` holds the whole report, so 0.6's `data`, the data migrations with their `state` and `migrations`, is `data.migrations` |
 | `lock` | `data.api` | reshaped | in `upgrade --json`: the functions `backend/api.lock.json` gained, lost and saw change, `{ added: [{ name, kind, domain }], removed, changed }`, are `data.api` |
+| `status` | `capabilities` | reshaped | answers `{ deployment, project, status, capabilities }`, as `doctor --json` reports them |
+| `search-docs` | `docs` | reshaped | one tool for the docs: `query` searches them |
+| `get-page` | `docs` | reshaped | one tool for the docs: `path` reads a page |
+| `email-inbox` | `inbox` | reshaped | answers the envelope `email inbox --json` prints, the messages and the newest code as `data` |
+| `catalog` | `billing_check` | reshaped | answers the envelope of `billing check`, on every provider: doctor's billing findings, and what `billing sync` would change as `data.differences` |
+| `env` | `doctor` | removed | doctor's env findings name each required name that is unset, and `env_push` with `dry_run` what a push would set; no tool lists the names |
+| `functions` | `doctor` | removed | doctor's `function-contract` finding checks the deployment against the function contract |
+| `data-tables` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-documents` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-functions` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-query` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-run` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-logs` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-insights` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-env` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-env-set` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-env-remove` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `billing-products` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `billing-customers` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `billing-subscriptions` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `billing-events` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `billing-webhook-deliveries` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `email-sent` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-get` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-domains` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-contacts` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-segments` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-send-test` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `hosting-deployments` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
+| `hosting-logs` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
+| `hosting-env` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
+| `hosting-firewall` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
 
 ## [The module drops `auth`, and `authRoute` moves into `pages`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)
 

@@ -223,33 +223,6 @@ export interface Customer {
   createdAt: string
 }
 
-export interface Subscription {
-  id: string
-  customerId: string
-  productId: string
-  product?: { name: string } | null
-  status: string
-  currentPeriodEnd?: string | null
-  cancelAtPeriodEnd: boolean
-}
-
-export interface UsageEvent {
-  id: string
-  name: string
-  timestamp: string
-  customerId?: string | null
-  externalCustomerId?: string | null
-  metadata?: Record<string, unknown>
-}
-
-export interface PolarWebhookDelivery {
-  id: string
-  createdAt: string
-  succeeded: boolean
-  httpCode?: number | null
-  webhookEvent?: { type: string } | null
-}
-
 /** A discount as the provider lists it. */
 export interface Discount {
   id: string
@@ -333,15 +306,12 @@ export const checkoutLinksList = lister<CheckoutLink>('checkout link list', 'che
 export const customFieldsList = lister<CustomField>('custom field list', 'custom-fields/')
 export const customFieldsCreate = (client: PolarClient, body: CustomFieldCreate) => polarRequest<CustomField>(client, 'custom field create', { method: 'POST', path: 'custom-fields/', body })
 
-export const customersList = lister<Customer, ListRequest & { query?: string }>('customer list', 'customers/')
 export const customersGet = (client: PolarClient, { id: customerId }: { id: string }) => polarRequest<Customer>(client, 'customer read', { method: 'GET', path: `customers/${id(customerId)}` })
 
 export const discountsList = lister<Discount>('discount list', 'discounts/')
 export const discountsCreate = (client: PolarClient, body: DiscountWrite) => polarRequest<Discount>(client, 'discount create', { method: 'POST', path: 'discounts/', body })
 export const discountsUpdate = (client: PolarClient, { id: discountId, discountUpdate }: { id: string, discountUpdate: DiscountWrite }) =>
   polarRequest<Discount>(client, 'discount update', { method: 'PATCH', path: `discounts/${id(discountId)}`, body: discountUpdate })
-
-export const eventsList = lister<UsageEvent, ListRequest & { customerId?: string, name?: string }>('event list', 'events/')
 
 export const metersList = lister<Meter>('meter list', 'meters/')
 export const metersCreate = (client: PolarClient, body: MeterCreate) => polarRequest<Meter>(client, 'meter create', { method: 'POST', path: 'meters/', body })
@@ -360,10 +330,7 @@ export const productsUpdate = (client: PolarClient, { id: productId, productUpda
 export const productsUpdateBenefits = (client: PolarClient, { id: productId, productBenefitsUpdate }: { id: string, productBenefitsUpdate: { benefits: string[] } }) =>
   polarRequest<Product>(client, 'product benefits update', { method: 'POST', path: `products/${id(productId)}/benefits`, body: productBenefitsUpdate })
 
-export const subscriptionsList = lister<Subscription, ListRequest & { customerId?: string, active?: boolean }>('subscription list', 'subscriptions/')
-
 export const webhooksListWebhookEndpoints = lister<WebhookEndpoint>('webhook endpoint list', 'webhooks/endpoints')
-export const webhooksListWebhookDeliveries = lister<PolarWebhookDelivery>('webhook delivery list', 'webhooks/deliveries')
 export const webhooksCreateWebhookEndpoint = (client: PolarClient, body: { url: string, format: 'raw', events: string[] }) =>
   polarRequest<WebhookEndpoint>(client, 'webhook endpoint create', { method: 'POST', path: 'webhooks/endpoints', body })
 export const webhooksUpdateWebhookEndpoint = (client: PolarClient, { id: endpointId, webhookEndpointUpdate }: { id: string, webhookEndpointUpdate: Record<string, unknown> }) =>

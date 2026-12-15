@@ -1,157 +1,85 @@
 /**
- * The project-state tools: what `doctor` (its findings and each capability's
- * state), the env registry, `billing sync --dry-run` and the function
- * contract say, as data. Each runs the same code as its command, against
- * the dev deployment, or production's with `--prod`, and none of them
- * writes anything.
+ * The tools that read: what `doctor`, `upgrade --dry-run`, `billing check`
+ * and `email inbox` print under `--json`, each from the code that command
+ * runs. `doctor`, `capabilities` and `billing_check` are the diagnostics
+ * engine's results (src/diagnostics/engine.ts), and `billing_check` reads
+ * the provider through the provider interface, so they answer as `doctor`,
+ * `deploy` and the DevTools tab do. None of them writes anything.
  */
 import { z } from 'zod'
-import { capabilityOfEnv, CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
-import { runBillingSync } from '../cli/billing'
-import { lockOf, packagedFunctions, readLock } from '../api-lock'
-import { BACKEND_MODULE } from '../backend-file'
-import { SENSITIVE_ACTIONS } from '../convex/core/sensitive-actions'
+import { CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
+import { billingCheck } from '../cli/billing/check'
+import { envelope } from '../cli/contract'
+import { DEFAULT_INBOX_ADDRESS, inboxRefusal, readInbox } from '../cli/inbox'
+import { runUpgrade, upgradeEnvelope } from '../cli/upgrade'
+import { computeDeployment, readEnvFiles } from '../deployment'
 import { diagnose, doctorEnvelope, reportedCapabilities } from '../diagnostics/engine'
-import { BACKEND_ENV, REMOVED_DEPLOYMENT_ENV } from '../env-registry'
-import { deploymentEnvNames, deploymentFunctionSpec } from '../env-push'
-import { readEnvFiles } from '../deployment'
-import { defineTool, ToolRefusal, type DevTool } from './tools'
+import { deploymentBackendEnvironment } from '../env-push'
+import { defineTool, messageOf, ToolRefusal, type DevTool } from './tools'
 
-/** One env name as the `env` tool answers it: never a value. */
-export interface EnvNameReport {
-  name: string
-  /** The capability it belongs to. */
-  capability: string | null
-  /** Where it is read: the deployment, the app, or both. */
-  side: 'deployment' | 'app' | 'both'
-  /** A deploy fails without it. */
-  required: boolean
-  /** Set in the process env, `.env` or `.env.local`. */
-  local: boolean
-  /** Set on the deployment; null when the deployment's names could not be read, or the app alone reads it. */
-  deployment: boolean | null
-  /** What happens without it. */
-  without: string
+/** A capability's name, as `--only` takes it. */
+export const capabilityArg = z.enum(CAPABILITY_NAMES as [CapabilityName, ...CapabilityName[]])
+
+/** The deployment `.env.local` names, as an envelope's `deployment`. */
+export function localDeployment(rootDir: string): { kind: string, id?: string } {
+  const local = computeDeployment(rootDir, { ...readEnvFiles(rootDir), ...process.env })
+  return { kind: local.kind, ...(local.id ? { id: local.id } : {}) }
 }
 
-/** What the `env` tool answers. */
-export interface EnvReport {
-  /** The deployment read: `dev` (the one `.env.local` names) or `production`. */
-  deployment: 'dev' | 'production'
-  /** Whether the deployment's names could be read. */
-  deploymentReadable: boolean
-  names: EnvNameReport[]
-  /** Names 0.2.0 removed that the deployment still holds. */
-  removed: string[]
-}
-
-/** The env registry against the names set locally and on the deployment. */
-export async function envReport(rootDir: string, prod: boolean): Promise<EnvReport> {
-  const local = new Set(Object.keys({ ...readEnvFiles(rootDir), ...process.env }))
-  const deployed = await deploymentEnvNames(rootDir, { prod })
-  const onDeployment = deployed ? new Set(deployed) : null
-  const names = Object.entries(BACKEND_ENV).map(([name, entry]): EnvNameReport => ({
-    name,
-    capability: capabilityOfEnv(name) ?? null,
-    side: entry.side,
-    required: 'required' in entry && entry.required === true,
-    local: local.has(name),
-    deployment: entry.side === 'app' || !onDeployment ? null : onDeployment.has(name),
-    without: entry.without,
-  }))
-  return {
-    deployment: prod ? 'production' : 'dev',
-    deploymentReadable: onDeployment !== null,
-    names,
-    removed: onDeployment ? REMOVED_DEPLOYMENT_ENV.filter(name => onDeployment.has(name)) : [],
-  }
-}
-
-/** One packaged function as the `functions` tool answers it. */
-export interface FunctionReport {
-  /** Its path on the deployment: `backend:getPricing`. */
-  name: string
-  /** Whether the deployment has it; null when its functions could not be read. */
-  deployed: boolean | null
-  /**
-   * What a call takes, for a write the sensitive-action table lists: how
-   * recent a sign-in (seconds, or null), whether an administrator acting as
-   * the account may make it, and the limits it spends. Null for a read the
-   * table leaves out: any signed-in account, under the function's own check.
-   */
-  takes: { recentSignIn: number | null, impersonation: 'allowed' | 'refused', limit: unknown } | null
-}
-
-/**
- * The contract's paths, each with its row of the sensitive-action table:
- * the public functions `api.lock.json` lists (the package's, without a
- * lock) under the one module. The table keys a function by its domain; a packaged
- * name is unique across them.
- */
-function contractPaths(rootDir: string): Array<{ name: string, row: (typeof SENSITIVE_ACTIONS)[string] | undefined }> {
-  const held = readLock(rootDir)
-  const lock = held && !('unreadable' in held) ? held : lockOf(packagedFunctions())
-  const rows = new Map(Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')).map(([key, row]) => [key.slice(key.indexOf(':') + 1), row]))
-  return Object.keys(lock.functions).map(name => ({ name: `${BACKEND_MODULE}:${name}`, row: rows.get(name) }))
-}
-
-/** The function contract against the deployment's functions. */
-export async function functionsReport(rootDir: string, prod: boolean): Promise<{ deployment: string | null, functions: FunctionReport[] }> {
-  const spec = await deploymentFunctionSpec(rootDir, { prod })
-  const functions = contractPaths(rootDir).map(({ name, row }): FunctionReport => ({
-    name,
-    deployed: spec ? spec.identifiers.has(name) : null,
-    takes: row ? { recentSignIn: row.recentSignIn, impersonation: row.impersonation, limit: row.limit } : null,
-  }))
-  return { deployment: spec?.url ?? null, functions }
-}
-
-const capability = z.enum(CAPABILITY_NAMES as [string, ...string[]])
+/** Progress lines a command prints while it runs: on stderr, where they stay out of the protocol. */
+export const toStderr = (line: string): void => console.error(line)
 
 export function projectTools(): DevTool[] {
   return [
     defineTool({
       name: 'doctor',
-      title: 'Doctor findings',
-      description: 'Every `doctor` finding with its status and its fix, for the capabilities named or all of them: what `npx nuxt-backend doctor --json` prints, the envelope with the run as `data`. Read it before changing setup, and again after, to see what the change fixed. Production\'s findings when the server runs with --prod.',
-      input: z.object({ only: z.array(capability).optional().describe('Check only these capabilities') }),
-      run: async ({ only }, { rootDir, prod }) => doctorEnvelope(await diagnose(rootDir, { prod, ...(only?.length ? { only: only as CapabilityName[] } : {}) }), { prod, dryRun: false }),
+      title: 'Doctor',
+      description: 'Every `doctor` finding with its status and its fix, and each capability\'s state, for the capabilities named or all of them: what `npx nuxt-backend doctor --json` prints, the envelope with the run as `data`. Read it before changing setup, and again after, to see what the change fixed. Production\'s when the server runs with --prod.',
+      input: z.object({ only: z.array(capabilityArg).optional().describe('Check only these capabilities') }),
+      run: async ({ only }, { rootDir, prod }) => doctorEnvelope(await diagnose(rootDir, { prod, ...(only?.length ? { only } : {}) }), { prod, dryRun: false }),
     }),
     defineTool({
-      name: 'status',
-      title: 'Capability status',
-      description: 'Each capability\'s state, `live`, `test`, `missing` or `failing`, with its providers, its unset env and its most pressing finding: the lines `npx nuxt-backend doctor` opens with, as JSON.',
+      name: 'capabilities',
+      title: 'Capabilities',
+      description: 'Each capability\'s state, `live`, `test`, `missing` or `failing`, with its providers, its unset env and its most pressing finding: `data.status` and `data.capabilities` of `npx nuxt-backend doctor --json`, with the deployment read, and without the findings.',
       input: z.object({}),
       run: async (_args, { rootDir, prod }) => {
-        const { report } = await diagnose(rootDir, { prod })
-        return { ...report, capabilities: reportedCapabilities(report.capabilities) }
+        const { report, project } = await diagnose(rootDir, { prod })
+        return { deployment: report.deployment, project, status: report.status, capabilities: reportedCapabilities(report.capabilities) }
       },
     }),
     defineTool({
-      name: 'env',
-      title: 'Environment names',
-      description: 'Every env name the app and its deployment read: which capability it belongs to, whether a deploy needs it, whether it is set locally (.env, .env.local) and on the deployment, and what a missing one turns off. Names only: no value is ever read or answered. Lists the removed names the deployment still holds too.',
+      name: 'upgrade_plan',
+      title: 'Upgrade plan',
+      description: 'What `npx nuxt-backend upgrade` would do, as `upgrade --dry-run --json` prints it: the scaffold files it would write, with their diffs, the layout move, the functions the lock gains and loses, the ejected files an older version wrote, and where the package\'s data migrations stand. Writes nothing.',
       input: z.object({}),
-      run: async (_args, { rootDir, prod }) => envReport(rootDir, prod),
+      run: async (_args, { rootDir, prod }) => upgradeEnvelope(rootDir, await runUpgrade(rootDir, { dryRun: true, prod, print: toStderr }), prod),
     }),
     defineTool({
-      name: 'catalog',
-      title: 'Billing catalog plan',
-      description: 'What `npx nuxt-backend billing sync --dry-run` would do with backend/billing.catalog.ts: each product, meter, benefit and discount it would create, change, leave or report as drift, and the webhook step. Creates nothing. Reads the sandbox, or production with --prod.',
+      name: 'billing_check',
+      title: 'Billing check',
+      description: 'The billing provider against backend/billing.catalog.ts and billing.generated.ts, on any of the four providers: doctor\'s billing findings, and each product, meter, discount or webhook `billing sync` would create, change or archive, and the drift it leaves. Reads the sandbox, or production with --prod, and writes nothing.',
       input: z.object({}),
-      run: async (_args, { rootDir, prod }) => {
-        const lines: string[] = []
-        const { report, refusal } = await runBillingSync(rootDir, { dryRun: true, ...(prod ? { environment: 'production' } : {}) }, { print: line => lines.push(line) })
-        if (!report) throw new ToolRefusal(refusal ?? (lines.join('\n') || 'billing sync --dry-run could not run.'))
-        return report
+      provider: true,
+      run: async (_args, { rootDir, prod }) => billingCheck(rootDir, { prod }),
+    }),
+    defineTool({
+      name: 'inbox',
+      title: 'Dev inbox',
+      description: `The messages the dev deployment sent to one of the email provider's test addresses (${DEFAULT_INBOX_ADDRESS} by default, or delivered+<label>@resend.dev), newest first, with the newest sign-in code: how an agent finishes an email-code sign-in with no mailbox. As \`npx nuxt-backend email inbox --json\` reads it; refused on any deployment whose BACKEND_ENVIRONMENT is not \`development\`.`,
+      input: z.object({ address: z.string().max(200).default(DEFAULT_INBOX_ADDRESS).describe('The test address the code was sent to') }),
+      run: async ({ address }, { rootDir, prod }) => {
+        const refusal = inboxRefusal(rootDir, { prod, address })
+        if (refusal) throw new ToolRefusal(refusal)
+        const environment = await deploymentBackendEnvironment(rootDir)
+        if (environment !== 'development') {
+          throw new ToolRefusal(`inbox reads codes on a development deployment only, and this one's BACKEND_ENVIRONMENT is ${environment ?? 'not set'}. Run \`npx nuxt-backend env push\` on a dev deployment to set it.`)
+        }
+        const report = await readInbox(rootDir, address).catch((error: unknown) => {
+          throw new ToolRefusal(`Could not read the inbox: ${messageOf(error)}. Is \`npx nuxt-backend dev\` running, and has the backend been pushed?`)
+        })
+        return envelope('email inbox', { dryRun: false, deployment: localDeployment(rootDir), data: { address: report.address, messages: report.messages, code: report.code } })
       },
-    }),
-    defineTool({
-      name: 'functions',
-      title: 'Function contract',
-      description: 'Every public function the package serves (`backend:getPricing`, `backend:listSessions`, …): whether the deployment has it, and what a call takes: a recent sign-in, no administrator acting as the account, the limits it spends. The contract `doctor`\'s function-contract finding checks.',
-      input: z.object({}),
-      run: async (_args, { rootDir, prod }) => functionsReport(rootDir, prod),
     }),
   ]
 }

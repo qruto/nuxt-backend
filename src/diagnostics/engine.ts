@@ -224,7 +224,7 @@ export interface DoctorData {
   summary: string
 }
 
-/** Each capability as it is reported, by `doctor --json` and the MCP server's `status` tool alike. */
+/** Each capability as it is reported, by `doctor --json` and the MCP server's `doctor` and `capabilities` tools alike. */
 export function reportedCapabilities(capabilities: readonly CapabilityStatus[]): ReportedCapability[] {
   return capabilities.map(({ docsUrl, top, ...capability }) => ({
     ...capability,
@@ -280,9 +280,4 @@ export function doctorEnvelope(diagnosis: Diagnosis, { prod, dryRun, repairs, fa
     errors,
     next: nextCommands(failing, prod),
   })
-}
-
-/** Findings as the DevTools tab copies them: `doctor --json`'s findings and summary. */
-export function findingsReport(findings: readonly PreflightFinding[]): { findings: Finding[], summary: string } {
-  return { findings: findings.map(reportedFinding), summary: formatPreflightSummary(findings) }
 }

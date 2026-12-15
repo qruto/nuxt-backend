@@ -1,10 +1,10 @@
 /**
  * The developer MCP server's tools, as one shape: a name, what it answers,
  * the JSON Schema of its input, whether it only reads, and how it runs.
- * Every group (`./project.ts`, `./docs.ts`, `./data.ts`, `./billing.ts`,
- * `./email.ts`, `./hosting.ts`) builds its tools in this shape, and
- * `./server.ts` serves them: one list, one call handler, and one place that
- * asks before a write.
+ * `./project.ts` (the reads), `./writes.ts` and `./docs.ts` build their
+ * tools in this shape, and `./server.ts` serves them: one list and one call
+ * handler. A write runs only when its call says `dry_run: false` and
+ * `confirm: true` ({@link writes}).
  */
 import { z } from 'zod'
 
@@ -16,28 +16,15 @@ export interface InputSchema {
   [key: string]: unknown
 }
 
-/**
- * A change a tool is about to make, said to the person who confirms it:
- * what it does, in words that finish "Allow your coding agent to …", and
- * the command that does the same by hand, for a client that cannot ask and
- * for `--prod`, which changes nothing.
- */
-export interface WriteRequest {
-  action: string
-  command: string
-}
-
-/** What every tool gets: the project, the mode, and the way to ask before a write. */
+/** What every tool gets: the project and the mode. */
 export interface ToolContext {
   /** The project directory the server runs in. */
   rootDir: string
-  /** `--prod`: read production, refuse every write. */
+  /** `--prod`: read production, and list no tool that writes. */
   prod: boolean
-  /** Ask the person before a write; throws a {@link ToolRefusal} unless they accept. */
-  confirm: (request: WriteRequest) => Promise<void>
 }
 
-/** A tool's answer as MCP content, for the pass-through tools that answer in the provider's own words. */
+/** A tool's answer as MCP content, for the docs tool, which answers in the docs MCP's own words. */
 export interface ToolContent {
   content: Array<{ type: 'text', text: string }>
   isError?: boolean
@@ -48,15 +35,15 @@ export interface DevTool {
   title: string
   description: string
   inputSchema: InputSchema
-  /** False for a tool that may change something: it asks first, and `--prod` never lists it. */
+  /** False for a tool that may change something: it writes only when asked to ({@link writes}), and `--prod` never lists it. */
   readOnly: boolean
-  /** True for a tool that reaches a provider's account rather than the project. */
+  /** True for a tool that reaches beyond the project: a provider's account, or the docs. */
   provider: boolean
   run: (args: Record<string, unknown>, context: ToolContext) => Promise<unknown>
 }
 
 /**
- * Why a tool answered with no data: not signed in, refused, declined. Its
+ * Why a tool answered with no data: not signed in, refused. Its
  * message is what the agent reads, and says what to do next.
  */
 export class ToolRefusal extends Error {
@@ -101,8 +88,22 @@ export function defineTool<S extends z.ZodObject>(definition: {
   }
 }
 
-/** A list's `limit`: how many items to answer with, 20 unless asked. */
-export const limit = z.number().int().min(1).max(100).default(20).describe('How many to answer with, 20 by default and 100 at most')
+/** The two arguments every write tool takes: it plans, and writes nothing, unless both say otherwise. */
+export const writeArgs = {
+  dry_run: z.boolean().default(true).describe('Plan the change and make none: true by default. The answer is the same envelope, with the plan as `data`'),
+  confirm: z.boolean().default(false).describe('With dry_run: false, make the change. Pass it once the person has seen the dry run and agreed'),
+}
+
+/**
+ * Whether a write tool's call writes: only with `dry_run: false` and
+ * `confirm: true`. `dry_run: false` alone is refused, so an agent that
+ * drops the dry run still changes nothing it did not mean to.
+ */
+export function writes({ dry_run, confirm }: { dry_run: boolean, confirm: boolean }): boolean {
+  if (dry_run) return false
+  if (!confirm) throw new ToolRefusal('Refused: nothing changed. A write runs with dry_run: false and confirm: true; call it with dry_run: true first, show the person the plan, and confirm once they agree.')
+  return true
+}
 
 /** The message of anything thrown, without a stack. */
 export function messageOf(error: unknown): string {

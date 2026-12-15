@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDevtoolsRpc, DEPLOYMENT_ENV_TTL_MS } from '../../src/devtools/rpc'
 import type { AnalyzeReport } from '../../src/analyze/types'
 import type { DevtoolsBackendHealth, DevtoolsServerInfo } from '../../src/devtools/rpc-types'
+import { doctorEnvelope, type Diagnosis } from '../../src/diagnostics/engine'
 import { finding } from '../../src/diagnostics/findings'
+import type { PreflightFinding } from '../../src/diagnostics/preflight'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { readBackendHealth } from '../../src/devtools/health'
 import { readEmailPreviews, sendEmailPreview } from '../../src/devtools/email-previews'
@@ -28,6 +30,16 @@ afterEach(() => {
   rmSync(rootDir, { recursive: true, force: true })
   vi.unstubAllEnvs()
 })
+
+/** A run of the diagnostics engine with these findings, as `diagnose` answers it. */
+const diagnosisOf = (findings: PreflightFinding[]): Diagnosis => ({
+  findings,
+  report: { deployment: { kind: 'cloud-dev', id: 'dev:brave-fox-123' }, status: 'ok', capabilities: [], summary: '' },
+  project: { package: null, installed: '0.7.0', backend: null },
+})
+
+/** The engine, for the panel: `checks` answers each run's findings. */
+const engineOf = (checks: (rootDir: string, only?: string[]) => Promise<PreflightFinding[]>) => async (root: string, only?: string[]) => diagnosisOf(await checks(root, only))
 
 function rpcWith(list: (rootDir: string) => Promise<string[] | null>) {
   const onRead = vi.fn()
@@ -118,7 +130,7 @@ describe('getInfo', () => {
     const buildInfo = vi.fn(() => ({}) as DevtoolsServerInfo)
     const onDoctorRun = vi.fn()
     let clock = 1
-    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo, onDoctorRun, runDoctorChecks: checks, now: () => clock })
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo, onDoctorRun, diagnose: engineOf(checks), now: () => clock })
 
     await rpc.functions.runDoctor()
     expect(onDoctorRun).toHaveBeenCalledOnce()
@@ -153,13 +165,14 @@ describe('runDoctor', () => {
     const checks = vi.fn(() => new Promise<never[]>((resolve) => {
       finish = resolve
     }))
-    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, runDoctorChecks: checks, now: () => clock })
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, diagnose: engineOf(checks), now: () => clock })
 
     const first = rpc.functions.runDoctor()
     const second = rpc.functions.runDoctor()
     finish([])
-    // The report is `doctor --json`'s findings and summary, for the panel's copy button.
-    expect(await first).toEqual({ ranAt: 1_000, findings: [], report: JSON.stringify({ findings: [], summary: 'no checks ran' }, null, 2) })
+    // The panel's copy button copies what `doctor --json` prints: the envelope, as the MCP server's `doctor` tool answers it.
+    expect(await first).toEqual({ ranAt: 1_000, findings: [], report: JSON.stringify(doctorEnvelope(diagnosisOf([]), { prod: false, dryRun: false }), null, 2) })
+    expect(JSON.parse((await first).report!)).toMatchObject({ schema: 'https://nuxt-backend.dev/schemas/doctor.json', command: 'doctor', data: { findings: [], summary: 'no checks ran' } })
     expect(await second).toBe(await first)
     expect(checks).toHaveBeenCalledOnce()
 
@@ -170,7 +183,7 @@ describe('runDoctor', () => {
   it('runs only the layers asked for, one run per selection', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
     const checks = vi.fn(async () => [])
-    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, runDoctorChecks: checks })
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, diagnose: engineOf(checks) })
     const billing = rpc.functions.runDoctor({ only: ['billing'] })
     const all = rpc.functions.runDoctor()
     await Promise.all([billing, all])
@@ -182,7 +195,7 @@ describe('runDoctor', () => {
   it('refuses a deployment that is not a dev one', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=prod:steady-owl-456\n')
     const checks = vi.fn(async () => [])
-    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, runDoctorChecks: checks })
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, diagnose: engineOf(checks) })
     expect(await rpc.functions.runDoctor()).toMatchObject({ error: expect.stringContaining('doctor --prod') })
     expect(checks).not.toHaveBeenCalled()
   })
