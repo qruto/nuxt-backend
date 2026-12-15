@@ -195,6 +195,7 @@ const billing = {
   pendingChange: computed(() => world.pendingChange.value),
   // A switch the preview cannot describe goes at once: the plan cards keep their one-press buttons here.
   changeOf: () => null,
+  capabilities: computed(() => null),
   checkout: vi.fn(never),
   pass: computed(() => null),
   portal: vi.fn(never),

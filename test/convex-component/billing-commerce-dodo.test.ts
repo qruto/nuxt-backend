@@ -162,7 +162,11 @@ commerceSuite({
   hold: ({ type, object }, api) => {
     if (type.startsWith('subscription.')) api.subscriptions[String(object.subscription_id)] = object
     if (type.startsWith('payment.')) api.objects[String(object.payment_id)] = object
-    if (type.startsWith('refund.')) api.objects[String(object.refund_id)] = object
+    if (type.startsWith('refund.')) {
+      api.objects[String(object.refund_id)] = object
+      // The payment it is of, there whether its own event came or not.
+      api.objects[String(object.payment_id)] ??= payment(String(object.payment_id), fixture.ids.credits100, 500, {})
+    }
     if (type.startsWith('dispute.')) api.objects[String(object.dispute_id)] = object
   },
   delivery: async ({ type, object }: FakeEvent, id: string) => {
@@ -205,6 +209,9 @@ commerceSuite({
     pack: (entityId, orderId, metadata = {}) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.ids.credits100, 500, { metadata: { ...metadata, entity_id: entityId } }) }),
     refund: (orderId, refundId) => ({ type: 'refund.succeeded', object: { refund_id: refundId, payment_id: orderId, amount: 500, currency: 'USD', status: 'succeeded', is_partial: false, created_at: iso(Date.now()) } }),
     dispute: orderId => ({ type: 'dispute.opened', object: { dispute_id: `dsp_${orderId}`, payment_id: orderId, amount: '500', currency: 'USD', dispute_status: 'dispute_opened', created_at: iso(Date.now()) } }),
+    disputeClosed(orderId, outcome) {
+      return { type: `dispute.${outcome}`, object: { ...this.dispute(orderId).object, dispute_status: `dispute_${outcome}` } }
+    },
   },
   // The charge names its checkout session: that completes the checkout.
   checkoutPaid(subscription, orderId) {
@@ -222,7 +229,6 @@ commerceSuite({
     pause: call => call.method === 'PATCH' && call.body.status === 'paused',
     cancelNow: call => call.method === 'PATCH' && call.body.status === 'cancelled',
   },
-  schedulesChanges: true,
   invoices: true,
   refunds: { payment_id: 'order_plan_1' },
   passGift: {

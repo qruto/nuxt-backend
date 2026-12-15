@@ -11,7 +11,7 @@ Checked against the code and the providers' docs on 2026-12-15. No cell has run 
 | 1 Subscription checkout | yes | yes | yes | yes, no return to the site |
 | 2 Credit purchase | yes | yes | yes | yes, no return to the site |
 | 3 Portal | yes | yes | yes | yes |
-| 4 Plan change | yes | yes | yes | **cannot** schedule: yearly to monthly happens at once |
+| 4 Plan change | yes | yes | yes | up only: it schedules no change, so yearly to monthly is **refused** |
 | 5 Cancel and reactivate | yes | yes | yes | yes |
 | 6 Card update in the portal | yes | yes | yes | yes |
 | 7 Failed renewal and recovery | yes, recipe documented | yes, recipe documented | yes, recipe proven | **unknown** how to make it fail |
@@ -61,7 +61,7 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 - **The store:** `node $P creem store` makes one without an account and keeps its key and claim token in `.env.sandbox`. It lives seven days. Until a person claims it at creem.io/claim, it has no dashboard and its buyers get no mail.
 - **Webhook:** `billing sync` does not make it. Without `CREEM_WEBHOOK_SECRET` in `.env.sandbox`, the script's `switch` does, and keeps the secret there.
 - **No return to the site:** Creem refuses a return address with a port on any host but `localhost`, so the buyer stays on its page. Open `/playground/pricing` by hand. To test the signed return, browse the dev server at `http://localhost:<port>`.
-- **Plan change** (proven): Creem refunds the whole month and charges the whole year. Expect both orders, and 4,800 plan credits. Back to monthly switches at once: skip **Cancel the change**.
+- **Plan change** (proven): Creem refunds the whole month and charges the whole year. Expect both orders, and 4,800 plan credits. Back to monthly is not offered, and the call is refused (`provider_unsupported`): skip **Cancel the change**.
 - **Refund:** answers `pending`. The rows move when `refund.created` arrives.
 - **Trial** (proven with the trial on the product; from the app's checkout it never ran): `api POST /v1/subscriptions/<sub>/end-trial`. 403 `trial_early_end_disabled` means that Creem's support must turn it on; 409 `trial_ending_soon` means wait.
 - **Force a renewal:** no call for it. End a one-day trial instead. For flow 7, put the declined card in the portal during a trial, then end the trial: a refusal may leave the trial as it was. If so, the cell is `not run`.

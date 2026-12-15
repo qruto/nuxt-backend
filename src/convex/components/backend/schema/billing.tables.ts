@@ -421,8 +421,10 @@ export const billingTables = {
     source: v.union(v.literal('plan'), v.literal('pack'), v.literal('grant')),
     rollover: v.boolean(),
     consumedAtGrant: v.number(),
-    /** Set once the grant lapsed or was taken back: what of it left the balance. */
+    /** Set once the grant lapsed or was taken back whole: what of it left the balance. */
     closed: v.optional(v.number()),
+    /** What refunds of part of its order took of it: the grant stays open, less that. Absent on one taken back whole, whose `closed` says it all. */
+    takenBack: v.optional(v.number()),
     /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again, unless a lapse it would have met since (a later plan grant, its subscription's end) cleared this. */
     revoked: v.optional(v.boolean()),
     /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */

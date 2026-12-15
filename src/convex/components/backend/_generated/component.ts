@@ -5550,6 +5550,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           orderId?: string;
           paidBy?: { since: number; subscriptionId: string };
           pass?: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
           rollover: boolean;
           source: "plan" | "pack" | "grant";
           userId: string;

@@ -438,7 +438,8 @@
         "pending": "En attente",
         "paid": "Payé",
         "refunded": "Remboursé",
-        "partially_refunded": "Partiellement remboursé"
+        "partially_refunded": "Partiellement remboursé",
+        "disputed": "Contesté"
       },
       "empty": "Aucun paiement pour l’instant.",
       "loading": "Chargement…",

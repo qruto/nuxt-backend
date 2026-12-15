@@ -323,6 +323,7 @@
   "history.statuses.paid": [],
   "history.statuses.refunded": [],
   "history.statuses.partially_refunded": [],
+  "history.statuses.disputed": [],
   "history.empty": [],
   "history.loading": [],
   "history.newer": [],

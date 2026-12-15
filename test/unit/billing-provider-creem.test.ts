@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createCreemProvider, CREEM_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/creem/index'
+import { creemOrder } from '../../src/convex/billing/providers/creem/read'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { ProviderAnswerError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
@@ -355,6 +356,13 @@ async function read(eventType: string, object: Json, options: { secret?: string,
 }
 
 describe('creem, reading what Creem sends', () => {
+  it('counts a recorded refund of the whole as exactly what its transaction was paid, the tax included', () => {
+    for (const [transaction, amount, taxAmount] of [[byId(transactions, 'tran_2eS9d0nMsXhXBp0oeeiPhu'), 1440, 240], [store.packTransaction, 600, 100]] as const) {
+      expect(creemOrder(transaction)).toMatchObject({ amount, taxAmount })
+      expect(transaction.refunded_amount).toBe(amount)
+    }
+  })
+
   it('Creem: subscription.paid carries the whole subscription with its order (Dec 8)', async () => {
     const [paid, ...rest] = await read('subscription.paid', store.plain) ?? []
     expect(rest).toEqual([])

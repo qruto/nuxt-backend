@@ -15,6 +15,7 @@ const HISTORY_LABELS = {
     paid: 'Paid',
     refunded: 'Refunded',
     partially_refunded: 'Partly refunded',
+    disputed: 'Disputed',
   },
   empty: 'No charges yet.',
   loading: 'Loading…',

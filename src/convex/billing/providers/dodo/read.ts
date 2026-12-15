@@ -245,6 +245,20 @@ export function readDodoRefund(value: unknown): Refund | null {
   return data ? reversalOf(data, str(data.refund_id), wordOf(REFUND_STATUSES, data.status), 'refund') : null
 }
 
+/**
+ * A refund of `payment` in the currency the customer paid: one made in the
+ * Dodo dashboard can be in the settlement currency, where its amount says
+ * nothing beside the payment's. It counts for its share of the settlement
+ * amount, to the next minor unit, so refunds of the whole come to the whole.
+ */
+export function inPaidCurrency(refund: Refund, payment: Raw): Refund {
+  const currency = str(payment.currency)?.toLowerCase()
+  const total = num(payment.total_amount)
+  const settled = num(payment.settlement_amount)
+  if (!currency || refund.currency === currency || refund.currency !== str(payment.settlement_currency)?.toLowerCase() || !total || !settled) return refund
+  return { ...refund, currency, amount: Math.min(total, Math.ceil(refund.amount * total / settled)) }
+}
+
 /** A dispute: `GET /disputes/{id}` or a `dispute.*` payload. Never run on the test host: built from the documented schema. */
 export function readDodoDispute(value: unknown): Refund | null {
   const data = raw(value)

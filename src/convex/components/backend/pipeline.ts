@@ -7,7 +7,7 @@ import type { BillingProviderName } from '../../billing/providers/types.js'
 import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { grantCreditsIn, lapseSubscriptionIn, restore, revoke } from './ledger.js'
+import { grantCreditsIn, lapseSubscriptionIn, reversedOf, takeBack } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { claimOf, logDelivery } from './webhooks.js'
 
@@ -273,9 +273,9 @@ const grantKey = (provider: BillingProviderName, orderId: string, meterId: strin
 /**
  * Move the credit ledger as a delivery's changes ask (`LedgerMove`), in the
  * same transaction. A plan's grant replaces the meter's open plan grant; a
- * refund or a dispute takes the order's grants back once the order is
- * refunded in full or disputed (a part refunded keeps them, as on 0.6), and
- * gives them back when it fails or is won.
+ * refund takes back the order's grants in the share of what was paid, a
+ * dispute all of them, and either gives them back when it fails or is won,
+ * down to what the order's other refunds hold.
  */
 async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, { entityId, move }: { entityId: string, move: LedgerMove }): Promise<void> {
   if (move.kind === 'order.grant') return grantOrder(ctx, provider, catalog, entityId, move)
@@ -291,7 +291,7 @@ async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catal
   const gift = order?.metadata.giftId !== undefined
   for (const credit of catalog.credits.filter(entry => entry.productId === move.productId && entry.units > 0 && !(gift && entry.source === 'pack'))) {
     const forSubscription = credit.source === 'plan' && move.subscriptionId ? { subscriptionId: move.subscriptionId } : {}
-    await grantCreditsIn(ctx, { userId: entityId, meterId: credit.meterId, amount: credit.units, externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, orderId: move.orderId, ...forSubscription, ...period })
+    await grantCreditsIn(ctx, { userId: entityId, meterId: credit.meterId, amount: credit.units, externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, provider, orderId: move.orderId, ...forSubscription, ...period })
   }
   if (move.subscriptionId !== null && move.periodStart !== null) await payMonths(ctx, entityId, move.subscriptionId, move.orderId, move.periodStart, move.periodEnd)
 }
@@ -310,13 +310,12 @@ async function payMonths(ctx: MutationCtx, entityId: string, subscriptionId: str
   }
 }
 
-/** Take back, or give back, what an order granted, as its status says once the refund or the dispute is counted. */
+/** Bring what is taken back of each grant of an order to what its refunds and disputes hold now, the one that moved counted. */
 async function moveOrderGrants(ctx: MutationCtx, provider: BillingProviderName, entityId: string, move: Extract<LedgerMove, { kind: 'order.revoke' | 'order.restore' }>): Promise<void> {
   const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
   if (!order) return
-  const takenBack = order.status === 'refunded' || order.status === 'disputed'
-  if (move.kind === 'order.revoke' && takenBack) for (const grant of await orderGrants(ctx, entityId, move.orderId)) await revoke(ctx, grant)
-  if (move.kind === 'order.restore' && !takenBack) for (const grant of await orderGrants(ctx, entityId, move.orderId)) await restore(ctx, grant)
+  const reversed = await reversedOf(ctx, order)
+  for (const grant of await orderGrants(ctx, entityId, move.orderId)) await takeBack(ctx, grant, reversed, move.kind === 'order.restore')
 }
 
 /** Insert the delivery's new effects into the outbox, each once by its id. */

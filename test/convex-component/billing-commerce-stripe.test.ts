@@ -253,6 +253,9 @@ commerceSuite({
     }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, object: 'refund', payment_intent: intentOf(orderId), amount: 500, currency: 'usd', status: 'succeeded', reason: null, created: seconds(Date.now()) } }),
     dispute: orderId => ({ type: 'charge.dispute.created', object: { id: `dp_${orderId}`, object: 'dispute', payment_intent: intentOf(orderId), amount: 500, currency: 'usd', status: 'needs_response', reason: 'fraudulent', created: seconds(Date.now()) } }),
+    disputeClosed(orderId, outcome) {
+      return { type: 'charge.dispute.closed', object: { ...this.dispute(orderId).object, status: outcome } }
+    },
   },
   // The subscription's session completes (it names the subscription, and no order of its own), then its first invoice is paid.
   checkoutPaid(subscription, orderId) {
@@ -277,7 +280,6 @@ commerceSuite({
     pause: () => false,
     cancelNow: call => call.method === 'DELETE' && /^subscriptions\/[^/]+$/.test(call.path),
   },
-  schedulesChanges: true,
   invoices: true,
   refunds: { payment_intent: 'pi_of_order_plan_1' },
 }, fixture)

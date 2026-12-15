@@ -422,6 +422,13 @@ const refused = (status: number, code: string) => new Response(JSON.stringify({ 
 const scheduledState = subscriptionState({ pendingChange: { productId: 'prod_b', appliesAt: P2 } })
 
 describe('stripe, beyond the suite', () => {
+  it('counts a recorded refund of the whole as exactly what its session was paid, the tax included', () => {
+    const order = stripeOrderOfSession(base.session.data.object)!
+    const refund = stripeRefundOf(pick(purchase, 'refund.created', object => object.payment_intent === base.session.data.object.payment_intent).data.object)!
+    expect(order).toMatchObject({ amount: 600, taxAmount: 100 })
+    expect(refund).toMatchObject({ orderId: order.id, amount: order.amount, currency: order.currency })
+  })
+
   describe('reading', () => {
     it('Stripe: customer.subscription.deleted reads as ended whatever the object\'s status says', async () => {
       const endedAt = NOW - DAY
