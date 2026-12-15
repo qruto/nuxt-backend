@@ -493,6 +493,7 @@
       "inWorkspace": "in {workspace}",
       "withMethod": "with {method}",
       "impersonated": "by an administrator acting for the account",
+      "memberLeft": "{actor} left {workspace}",
       "events": {
         "auth": {
           "signed_in": "{actor} signed in",
@@ -1549,6 +1550,7 @@
       "linkLabel": "Your link",
       "copy": "Copy link",
       "copied": "Copied",
+      "copyFailed": "Your browser did not copy the link. Select it above and copy it.",
       "share": "Share",
       "claimed": "{count} friend signed up | {count} friends signed up",
       "held": "{count} friend is waiting for the refund window | {count} friends are waiting for the refund window",
@@ -1662,6 +1664,8 @@
       "cancel": "Cancel and refund",
       "canceling": "Refunding…",
       "canceled": "The gift was canceled and refunded.",
+      "cancelConfirm": "Cancel the gift to {recipient} ({what})? The purchase is refunded in full, and they can no longer receive it.",
+      "cancelKeep": "Keep the gift",
       "cancelHint": "Canceling refunds the purchase in full. A claimed gift cannot be canceled.",
       "actionFailed": "That did not work",
       "received": "{sender} sent you a gift.",

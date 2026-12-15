@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
-import { defineComponent, h, isReadonly, nextTick } from 'vue'
+import { type Component, defineComponent, h, isReadonly, nextTick, provide } from 'vue'
 import { createError } from 'h3'
 import { backendError } from '#hub/errors'
 import { HEALTH_ROUTE } from '#hub/constants'
@@ -10,6 +10,7 @@ import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/te
 import { useAccessDenied } from '../../src/runtime/shell/composables/use-access-denied'
 import { useBackendNotices } from '../../src/runtime/shell/composables/use-backend-notices'
 import { useLegalProcessors, useLegalStorage, useLegalVersion } from '../../src/runtime/shell/composables/use-legal'
+import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { useConnectionStatus } from '../../src/runtime/data/composables/use-connection-status'
 
 // The shell's headless composables, over the backend mock: each one's
@@ -19,12 +20,12 @@ let backend: MockBackend
 let health: () => unknown = () => ({ status: 'ok', capabilities: {} })
 registerEndpoint(HEALTH_ROUTE, () => health())
 
-async function setup<T>(use: () => T): Promise<T> {
+async function setup<T>(use: () => T, child: Component | string = 'p'): Promise<T> {
   let value!: T
   await mountSuspended(defineComponent({
     setup() {
       value = use()
-      return () => h('p')
+      return () => h(child)
     },
   }))
   return value
@@ -126,5 +127,16 @@ describe('useBackendNotices', () => {
     expect(first.isShown.value).toBe(true)
     expect(second.isShown.value).toBe(false)
     expect(first.notices[0]).toBe('impersonation')
+    expect(first.notices).toEqual(['impersonation', 'maintenance', 'past-due', 'deletion', 'low-credits', 'gift', 'announcement'])
+  })
+
+  it('leaves billing\'s notices out of an app without billing', async () => {
+    let notices!: ReturnType<typeof useBackendNotices>['notices']
+    const Region = defineComponent({ setup: () => {
+      notices = useBackendNotices().notices
+      return () => h('p')
+    } })
+    await setup(() => provide(BackendApiKey, { flags: {}, email: {} }), Region)
+    expect(notices).toEqual(['impersonation', 'maintenance', 'deletion', 'announcement'])
   })
 })

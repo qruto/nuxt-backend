@@ -89,7 +89,7 @@ describe('useReferralInvite', () => {
   })
 })
 
-const part = (wrapper: VueWrapper, name: string) => wrapper.find(`[data-referral="${name}"]`)
+const part = (wrapper: VueWrapper, name: string) => wrapper.find<HTMLElement>(`[data-referral="${name}"]`)
 const state = (wrapper: VueWrapper) => part(wrapper, 'landing').attributes('data-state')
 
 describe('the referral link\'s page', () => {
@@ -306,6 +306,17 @@ describe('the referral link\'s page', () => {
     expect(state(wrapper)).toBe('claimed')
     expect(part(wrapper, 'landing-status').text()).toBe('Done. The invitation is yours.')
     expect(part(wrapper, 'landing-continue').attributes('href')).toBe('/settings')
+  })
+
+  it.each([['claimed', { claimed: true }], ['own', { claimed: false, reason: 'own_code' }], ['ignored', { claimed: false, reason: 'already_claimed' }]])('puts focus on how the claim went once its button goes: %s', async (outcome, answer) => {
+    backendWith(PREVIEW, {}).stub('backend:claimReferral', () => answer)
+    const wrapper = await mountSuspended(ReferralLanding, { attachTo: document.body })
+    await flushPromises()
+    part(wrapper, 'landing-claim').element.focus()
+    await part(wrapper, 'landing-claim').trigger('click')
+    await flushPromises()
+    expect(state(wrapper)).toBe(outcome)
+    expect(document.activeElement).toBe(part(wrapper, 'landing-status').element)
   })
 
   it('says a person\'s own link is theirs, and any other refusal that the invitation could not be used', async () => {

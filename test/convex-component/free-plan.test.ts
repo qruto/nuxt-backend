@@ -255,7 +255,7 @@ describe('the free plan, end to end', () => {
     endQuietly(paid.id)
     await fire('subscription.revoked', paid.id)
     await drain()
-    expect(await current(ada)).toBeNull()
+    expect(await ada.query(fn<'query'>('backend:getBilling'), {})).toMatchObject({ plan: 'free', subscription: null, subscriptions: [] })
     expect(await planOf(ada.workspaceId!)).toEqual(['free'])
     // Nothing of the free plan's is made at the provider.
     expect(Object.values(fake.state.subscriptions)).toHaveLength(1)

@@ -15,10 +15,10 @@ lists a local error log. Never invent or print a DSN.
 
 ## Flags and kill switches
 
-Declare feature flags in `backend/flags.ts` with `defineFlags` (a default and a description
-each) and `setupFlags(components, { flags, audit, billing })` from `nuxt-backend/flags`. Guard a
-function with `await flags.requireFlag(ctx, key)` (`forbidden`, reason `flag_off`) or branch on
-`flags.isEnabled(ctx, key)`; in a page, `useFlag(key)`, one `ComputedRef<boolean>`, server-rendered and live. An
+Declare feature flags under the `flags` key of `defineBackend`, a default and a description
+each (`defineFlags` from `nuxt-backend/flags` types them in a file of their own). Guard a
+function with `await backend.flags.requireFlag(ctx, key)` (`forbidden`, reason `flag_off`) or branch on
+`backend.flags.isEnabled(ctx, key)`; in a page, `useFlag(key)`, one `ComputedRef<boolean>`, server-rendered and live. An
 administrator overrides a flag in the admin console's Flags tab: on or off for everyone, or, while
 off, on for account ids, workspace ids, catalog plan keys and a stable rollout percentage. The
 package's own flags `pause_signups`, `pause_checkout` (checkouts, plan switches, gifts) and

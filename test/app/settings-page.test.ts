@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, inject, provide } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
@@ -7,6 +7,30 @@ import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { billingRead, pricingRead } from '../helpers/billing-reads'
 import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
+
+// The namespaces asked for aloud: in development, each one the app lacks warns
+// (the warning is compiled out here), except within `withoutWarning`.
+const missed = vi.hoisted(() => [] as string[])
+vi.mock('../../src/runtime/core/utils/namespace', async (original) => {
+  const actual = await original<typeof import('../../src/runtime/core/utils/namespace')>()
+  const quiet = new Set<string>()
+  return {
+    ...actual,
+    withoutWarning: <T>(name: string, setup: () => T) => {
+      quiet.add(name)
+      try {
+        return setup()
+      }
+      finally {
+        quiet.delete(name)
+      }
+    },
+    useBackendNamespace: (name: string, composable: string, api?: unknown) => {
+      if (api === undefined && !quiet.has(name) && actual.useApiNamespace(name) === undefined) missed.push(name)
+      return actual.useBackendNamespace(name, composable, api)
+    },
+  }
+})
 
 // The `/settings` page by what the app serves and what the person may read:
 // anything else is neither rendered nor asked for.
@@ -61,6 +85,8 @@ describe('/settings', () => {
   it('shows the workspaces and the activity alone in an app without billing, and is done loading', async () => {
     const { asked } = person('owner')
     const wrapper = await page(without('billing'))
+    // Nothing the developer wrote asks for billing: no warning says it is missing.
+    expect(missed).toEqual([])
     expect(wrapper.findAll('section[data-settings]').map(section => section.attributes('data-settings'))).toEqual(['section-workspaces'])
     expect(wrapper.find('[data-settings="root"]').attributes('aria-busy')).toBeUndefined()
     expect(wrapper.find('[data-usage="root"]').exists()).toBe(false)

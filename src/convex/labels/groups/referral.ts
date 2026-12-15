@@ -23,6 +23,7 @@ const REFERRAL_LABELS = {
   linkLabel: 'Your link',
   copy: 'Copy link',
   copied: 'Copied',
+  copyFailed: 'Your browser did not copy the link. Select it above and copy it.',
   share: 'Share',
   claimed: '{count} friend signed up | {count} friends signed up',
   held: '{count} friend is waiting for the refund window | {count} friends are waiting for the refund window',

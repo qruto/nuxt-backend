@@ -57,8 +57,8 @@ export function createBillingFunctions(
 ) {
   /**
    * Subscription rows marked `free: true` when on a free plan's product
-   * (the catalog's, or a retired one at $0): what `useBilling().isFree`
-   * and the pricing table read, since the free plan is a subscription too.
+   * (the catalog's, or a retired one at $0), which 0.6 held at the
+   * provider: one still running reads as free, not as a paid plan.
    */
   const markFree = async <Row extends { id?: string, productId: string }>(ctx: GenericQueryCtx<GenericDataModel>, rows: Row[]): Promise<Array<Row & { free?: true }>> =>
     Promise.all(rows.map(async row => await freePlan.isFreeProduct(ctx, row.productId) ? { ...row, free: true as const } : row))
@@ -297,10 +297,10 @@ export function createBillingFunctions(
   const startFreePlan = fn.action('startFreePlan', {
     policy: { access: 'internal' },
     returns: v.union(v.null(), ...(['started', 'subscribed', 'gone', 'not_billed', 'no_plan', 'granted', 'granted_before', 'none'] as const).map(outcome => v.literal(outcome))),
-    args: { entityId: v.optional(v.string()), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))), cursor: v.optional(v.string()), welcome: v.optional(v.union(v.literal(true), v.literal('check'))) },
+    args: { entityId: v.optional(v.string()), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))), cursor: v.optional(v.string()), welcome: v.optional(v.literal(true)) },
     handler: async (ctx, { entityId, kind, cursor, welcome }) => {
-      // `welcome`: the entity's welcome credits alone (`true`), queued after its first start, or the check that follows them.
-      if (entityId !== undefined) return welcome ? await freePlan.welcome(ctx, entityId, welcome) : await freePlan.start(ctx, entityId, kind)
+      // `welcome`: the entity's welcome credits alone, queued after its first start.
+      if (entityId !== undefined) return welcome ? await freePlan.welcome(ctx, entityId) : await freePlan.start(ctx, entityId, kind)
       await freePlan.backfill(ctx as unknown as QueueCtx, cursor ?? null)
       return null
     },

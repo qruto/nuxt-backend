@@ -157,8 +157,8 @@ export const BACKEND_EVENTS = {
     scope: 'workspace',
     data: {},
     channels: ['in-app'],
-    description: 'The account was taken out of the workspace. `targetId` is the membership.',
-    recordedBy: '`/organization/remove-member`',
+    description: 'The account was taken out of the workspace, or left it: then it is its own actor. `targetId` is the membership.',
+    recordedBy: '`/organization/remove-member` and `/organization/leave`',
   },
   'workspace.member_role_changed': {
     scope: 'workspace',

@@ -29,7 +29,7 @@ export interface ResolvedPlan extends PricingPlan {
   savings?: number
   /** The product's free trial, when it has one (live, not catalog copy). */
   trial?: PlanTrial
-  /** The plan is the subscription's, at any interval. */
+  /** The plan is the one held: the subscription's, at any interval, or the free plan without one. */
   isCurrent: boolean
   /** The subscription is this very price: this plan, at this interval. */
   isCurrentPrice: boolean

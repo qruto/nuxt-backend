@@ -267,7 +267,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     const at = shownInterval(offer, interval.value, held.value?.plan === offer.key ? held.value.interval ?? undefined : undefined)
     if (!at) return null
     const priceAt = offer.prices[at]!
-    const isCurrent = held.value?.plan === offer.key
+    // The free plan is no subscription, and the one held without one.
+    const isCurrent = billing.pass.value === null && billing.plan.value === offer.key
     const comparable = !isCurrent && currentMonthly.value !== undefined
     const scheduledFor = planSwitch.scheduledFor(offer.key, at) ?? undefined
     // The free plan is free in every currency: in the page's, whatever its product's.

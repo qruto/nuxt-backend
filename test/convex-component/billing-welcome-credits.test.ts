@@ -138,7 +138,7 @@ const grantWelcome = (entityId: string) => t.action(internalFn('backend:startFre
 /** Whether the entity's welcome credits were granted on the ledger, under their one key. */
 const welcomed = async (entityId: string) => await t.query(backend.ledger.grantedTo, { externalId: `refund:welcome:${entityId}` }) === entityId
 
-/** Run the queue for a while, short of the check five and a half minutes after a grant, then let the deliveries land. */
+/** Run the queue for a while, then let the deliveries land. */
 async function runQueue(): Promise<void> {
   for (let step = 0; step < 20; step++) {
     vi.advanceTimersByTime(2000)
@@ -260,7 +260,7 @@ describe('welcome credits', () => {
     expect(await welcomed(workspaceId)).toBe(false)
   })
 
-  test('a sync of the entitlements after the grant keeps it, and so does the check that reads the balance back', async () => {
+  test('a sync of the entitlements after the grant keeps it, and nothing more runs for it later', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await start(ada.workspaceId!)
     await runQueue()
@@ -268,9 +268,9 @@ describe('welcome credits', () => {
     expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
     await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
-    // The check, past the cache's window (and well inside the trial), reads the same.
-    for (let step = 0; step < 10; step++) await runQueue()
-    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
+    // The ledger wrote the balance with the grant, so no run is scheduled to read it back.
+    const pending = await t.run(async ctx => await ctx.db.system.query('_scheduled_functions').collect())
+    expect(pending.filter(job => job.state.kind === 'pending' && JSON.stringify(job.args).includes('welcome'))).toEqual([])
   })
 
   test('an entity that no longer exists is not granted', async () => {

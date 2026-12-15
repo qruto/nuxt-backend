@@ -117,8 +117,8 @@ export async function finishCheckoutReturn({ query, strip, sync }: CheckoutRetur
  * for the session to settle (a return is a fresh page load, and the token
  * comes a moment later), then calls `backend:syncEntitlements` for a
  * signed-in person, with the checkout's id: a gift bought in that checkout
- * is settled first. Nothing for a signed-out visitor, nor where the backend
- * exports no `syncEntitlements`. Call it inside the app's injection context.
+ * is settled first. Nothing for a signed-out visitor, nor in an app
+ * without billing. Call it inside the app's injection context.
  */
 export function entitlementSync(): (checkoutId?: string) => Promise<void> {
   const auth = inject(ConvexAuthStateKey, null)

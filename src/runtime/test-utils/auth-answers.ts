@@ -18,7 +18,7 @@ export class Refusal extends Error {
   }
 }
 
-type Args = Record<string, unknown> & { query?: { id?: string } }
+type Args = Record<string, unknown> & { query?: { id?: string, organizationId?: string } }
 
 /** A refusal with Better Auth's code and message: `{ status, statusText, code, message }`. */
 const refused = (status: number, statusText: string, code: string, message: string) => new Refusal({ status, statusText, code, message })
@@ -140,6 +140,11 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     mock.state.workspaces = mock.state.workspaces.filter(candidate => candidate !== workspace)
     if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = null
     return memberOf(mock, workspace)
+  },
+  'organization.getActiveMemberRole': (mock, { query }) => {
+    const workspace = workspaceById(mock, query?.organizationId ?? mock.state.activeWorkspace)
+    if (!workspace) throw refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION', 'You are not a member of this organization')
+    return { role: workspace.role }
   },
   'organization.listUserInvitations': mock => mock.state.invitations.filter(invitation =>
     invitation.status === 'pending' && invitation.email.toLowerCase() === mock.state.user?.email.toLowerCase()).map(upstreamInvitation),

@@ -493,6 +493,7 @@
       "inWorkspace": "dans {workspace}",
       "withMethod": "avec {method}",
       "impersonated": "par un administrateur agissant pour le compte",
+      "memberLeft": "{actor} : départ de {workspace}",
       "events": {
         "auth": {
           "signed_in": "{actor} : connexion",
@@ -1549,6 +1550,7 @@
       "linkLabel": "Votre lien",
       "copy": "Copier le lien",
       "copied": "Copié",
+      "copyFailed": "Votre navigateur n’a pas copié le lien. Sélectionnez-le ci-dessus et copiez-le.",
       "share": "Partager",
       "claimed": "{count} ami inscrit | Amis inscrits : {count}",
       "held": "{count} ami en attente de la fin du délai de remboursement | Amis en attente de la fin du délai de remboursement : {count}",
@@ -1662,6 +1664,8 @@
       "cancel": "Annuler et rembourser",
       "canceling": "Remboursement…",
       "canceled": "Le cadeau a été annulé et remboursé.",
+      "cancelConfirm": "Annuler le cadeau pour {recipient} ({what}) ? L’achat est intégralement remboursé, et le cadeau ne pourra plus être reçu.",
+      "cancelKeep": "Garder le cadeau",
       "cancelHint": "L’annulation rembourse intégralement l’achat. Un cadeau déjà reçu ne peut pas être annulé.",
       "actionFailed": "Cela n’a pas fonctionné",
       "received": "{sender} vous a envoyé un cadeau.",

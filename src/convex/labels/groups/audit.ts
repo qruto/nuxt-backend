@@ -50,6 +50,8 @@ const AUDIT_LABELS = {
   inWorkspace: 'in {workspace}',
   withMethod: 'with {method}',
   impersonated: 'by an administrator acting for the account',
+  // `workspace.member_removed` for someone who left by their own hand.
+  memberLeft: '{actor} left {workspace}',
   events: {
     auth: {
       signed_in: '{actor} signed in',

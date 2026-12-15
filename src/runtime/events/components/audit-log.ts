@@ -50,7 +50,9 @@ export function describeAuditEvent(labels: UseLabelsReturn<'audit'>, event: Audi
     party.kind === 'user' ? party.name ?? t(`${group}.unknown` as AuditKey) : t(`${group}.${party.kind}` as AuditKey)
   /** A role, by its label, or as it came: a role of the app's own. */
   const roleWord = (role: string) => role.split(',').map(part => valueLabel(labels, 'audit', 'roles', part.trim())).join(', ')
-  const typeKey = `events.${event.type}` as AuditKey
+  const aboutSelf = event.subject?.kind === event.actor.kind && event.subject.id === event.actor.id
+  // Nobody removed someone who left by their own hand.
+  const typeKey = (aboutSelf && event.type === 'workspace.member_removed' ? 'memberLeft' : `events.${event.type}`) as AuditKey
   const key: AuditKey = t(typeKey) === `audit.${typeKey}` ? 'other' : typeKey
   const role = typeof event.data.role === 'string' ? roleWord(event.data.role) : ''
   const subject = event.subject ? word(event.subject, 'subjects') : t('subjects.unknown')
@@ -60,8 +62,7 @@ export function describeAuditEvent(labels: UseLabelsReturn<'audit'>, event: Audi
   // Which names the sentence holds, in whatever language it is in.
   const probe = t(key, { actor: `${MARK}a`, subject: `${MARK}s`, workspace: `${MARK}w`, role: `${MARK}r`, flag, type: event.type })
   const details: string[] = []
-  const aboutSomeoneElse = event.subject && (event.subject.kind !== event.actor.kind || event.subject.id !== event.actor.id)
-  if (aboutSomeoneElse && !probe.includes(`${MARK}s`)) details.push(t('forSubject', { subject }))
+  if (event.subject && !aboutSelf && !probe.includes(`${MARK}s`)) details.push(t('forSubject', { subject }))
   if (event.workspace && !probe.includes(`${MARK}w`)) details.push(t('inWorkspace', { workspace }))
   if (typeof event.data.method === 'string') details.push(t('withMethod', { method: valueLabel(labels, 'audit', 'methods', methodKey(event.data.method)) }))
   if (event.impersonated) details.push(t('impersonated'))

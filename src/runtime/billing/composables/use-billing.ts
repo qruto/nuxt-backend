@@ -484,17 +484,17 @@ export interface UseBillingReturn {
   /**
    * The current subscription, as the server holds it (`getBilling`):
    * its plan and interval by catalog key, its status, and its times as
-   * epoch ms. `undefined` while loading. With a free plan in the catalog,
-   * the free plan is a subscription too, marked `free: true`; a gifted
-   * plan pass is one marked `pass`. `null` when there is none at all (no
-   * free plan, or signed out).
+   * epoch ms. `undefined` while loading. A gifted plan pass is one marked
+   * `pass`. `null` without one: on the free plan, which is no subscription
+   * (`plan` names it), with no plan at all, or signed out.
    */
   subscription: ComputedRef<Subscription | null | undefined>
   /** Every subscription for the billing entity (incl. ended ones and expired trials), or `undefined` while loading. */
   subscriptions: ComputedRef<Subscription[] | undefined>
   /**
-   * The catalog key of the current plan (`'free'`, `'pro'`), the free
-   * plan's when free, `null` without one, `undefined` while loading.
+   * The catalog key of the current plan (`'pro'`), the free plan's when
+   * free (`'free'`). `null` without one: the catalog has no free plan,
+   * billing is off, or signed out. `undefined` while loading.
    */
   plan: ComputedRef<string | null | undefined>
   /** `true` once a paid subscription is known: one that is not the free plan. */
@@ -834,8 +834,10 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   return {
     subscription: held,
     subscriptions,
-    plan: computed(() => (held.value === undefined ? undefined : held.value?.plan ?? null)),
-    // The free plan is a subscription too, and still free.
+    // The server's answer: the free plan is no subscription, and has a key.
+    // A test may stub the read with a subscription alone, whose plan it is.
+    plan: computed(() => (billing.getBilling && read.value === undefined ? undefined : read.value?.plan ?? held.value?.plan ?? null)),
+    // A subscription at nothing is still free.
     isSubscribed: computed(() => held.value != null && held.value.free !== true),
     isFree: computed(() => held.value === null || held.value?.free === true),
     pass: computed(() => {

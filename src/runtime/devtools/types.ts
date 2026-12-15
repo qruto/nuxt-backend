@@ -19,7 +19,7 @@ export interface DevtoolsBillingSnapshot {
   isLoading: boolean
   /** Provider status (`active`, `trialing`, `past_due`, `paused`, …); absent on the free plan. */
   status?: string
-  /** The active subscription's plan, by its catalog key. */
+  /** The plan held, by its catalog key: the free plan's without a subscription. */
   plan?: string
   /** The interval its price bills at; `null` for the free plan and a gifted one. */
   interval?: string | null

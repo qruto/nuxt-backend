@@ -493,6 +493,7 @@
       "inWorkspace": "in {workspace}",
       "withMethod": "mit {method}",
       "impersonated": "durch einen Administrator, der für das Konto handelte",
+      "memberLeft": "{actor}: {workspace} verlassen",
       "events": {
         "auth": {
           "signed_in": "{actor}: angemeldet",
@@ -1549,6 +1550,7 @@
       "linkLabel": "Ihr Link",
       "copy": "Link kopieren",
       "copied": "Kopiert",
+      "copyFailed": "Ihr Browser hat den Link nicht kopiert. Markieren Sie ihn oben und kopieren Sie ihn.",
       "share": "Teilen",
       "claimed": "{count} Person hat sich registriert | {count} Personen haben sich registriert",
       "held": "{count} Person wartet auf das Ende der Erstattungsfrist | {count} Personen warten auf das Ende der Erstattungsfrist",
@@ -1662,6 +1664,8 @@
       "cancel": "Stornieren und erstatten",
       "canceling": "Wird erstattet…",
       "canceled": "Das Geschenk wurde storniert und erstattet.",
+      "cancelConfirm": "Geschenk an {recipient} ({what}) stornieren? Der Kauf wird vollständig erstattet, und das Geschenk kann nicht mehr empfangen werden.",
+      "cancelKeep": "Geschenk behalten",
       "cancelHint": "Bei einer Stornierung wird der Kauf vollständig erstattet. Ein bereits empfangenes Geschenk kann nicht storniert werden.",
       "actionFailed": "Das hat nicht funktioniert",
       "received": "{sender} hat Ihnen ein Geschenk gesendet.",

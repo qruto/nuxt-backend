@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-ai
-description: AI features in a Nuxt app on nuxt-backend. Metered AI actions and token streams that reserve prepaid credits, run a model by its provider/model id through the AI Gateway and settle at the cost it reports (setupAi, meteredAction, stream, ctx.model, priceTokens, useAiStream), spend budgets and low-balance hooks. Use when adding a paid AI feature, streaming a model response, pricing tokens, or capping AI spend. Read the nuxt-backend core skill first.
+description: AI features in a Nuxt app on nuxt-backend. Metered AI actions and token streams that reserve prepaid credits, run a model by its provider/model id through the AI Gateway and settle at the cost it reports (the ai key of defineBackend, meteredAction, stream, ctx.model, priceTokens, useAiStream), spend budgets and low-balance hooks. Use when adding a paid AI feature, streaming a model response, pricing tokens, or capping AI spend. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: AI
@@ -11,9 +11,9 @@ rules every change follows.
 
 ## Metered actions
 
-- `setupAi(components, { billing, rateLimiter })` in the scaffolded `backend/ai.ts` hands back
-  `ai.meteredAction`, a drop-in for `action` that names the credit meter and the cost of a call,
-  beside `args`, a required `returns` and `handler`. `ctx.usage` says who is charged.
+- The `ai` key of `defineBackend` turns AI on (it needs `billing` beside it). In a file of your
+  own, `backend.ai.meteredAction` is a drop-in for `action` that names the credit meter and the
+  cost of a call, beside `args`, a required `returns` and `handler`. `ctx.usage` says who is charged.
 - Each call checks sign-in, the rate limit (`ai`, per billing entity) and any budget, reserves the
   cost against the balance, runs the handler, then settles. A handler that throws releases the
   reservation, except under `charge: 'start'`, which spends first and refunds nothing.
@@ -27,10 +27,10 @@ rules every change follows.
 
 ## Models
 
-- Name a model as a `provider/model` id (`model: 'openai/gpt-5-mini'`) on `setupAi` or the
-  action, and call it with the AI SDK: `generateText({ model: ctx.model(), prompt })`. Install
+- Name a model as a `provider/model` id (`model: 'openai/gpt-5-mini'`) on the `ai` key or
+  the action, and call it with the AI SDK: `generateText({ model: ctx.model(), prompt })`. Install
   `ai` first (an optional peer). A model object from any AI SDK provider works too.
-- Ids go through the gateways `setupAi({ gateway })` names, in order. The default is
+- Ids go through the gateways `ai: { gateway }` names, in order. The default is
   `['convex', 'vercel']`: the Convex AI Gateway (a paid Convex plan, `@convex-dev/ai-sdk-provider`,
   no key), then the Vercel AI Gateway with `AI_GATEWAY_API_KEY` on the deployment (its own name;
   Convex actions never get Vercel's keyless sign-in: put it in `.env.local`, run `env push`).
@@ -40,7 +40,7 @@ rules every change follows.
 - `cost: { estimate, creditsPerUsd }` settles at the cost each call reports; `prices` covers a
   call that reports none, else the run settles at the reservation (`ai.cost_unreported`).
 - When no gateway in the order answers, a call is refused with
-  `unavailable` (`not_configured`), in development as in production. `ai.modelStatus()` says
+  `unavailable` (`not_configured`), in development as in production. `backend.ai.modelStatus()` says
   which route answers. Under Vitest, `backendTest` answers every id with the AI SDK's
   mock, which repeats the prompt at a fixed cost.
 - `streamText` never throws on a failed call; a run whose every model call failed is refused
@@ -49,15 +49,15 @@ rules every change follows.
 
 ## Streaming
 
-`ai.stream({ name, meter, cost, args, handler })` puts the same reservation around a token
+`backend.ai.stream({ name, meter, cost, args, handler })` puts the same reservation around a token
 stream that also persists on the server: the handler calls `append(chunk)`. It returns `start`
 and `body` to re-export, and `useAiStream({ start, body })` drives it from Vue; reload mid-stream
 and the text continues. Credits settle when the stream finishes, and an error or a disconnect
-releases them. The endpoint is `/ai/stream`, mounted by `registerBackendRoutes({ ai })`.
+releases them. The endpoint is `/ai/stream`, mounted with the `ai` key on.
 
 ## Budgets and low balances
 
-`setupAi`'s `budget` caps credits per window and entity (`{ units: 500, period: DAY }`). A call
+`ai: { budget }` caps credits per window and entity (`{ units: 500, period: DAY }`). A call
 counts its estimate, and the window gets back what the call did not spend once it closes.
 The `credits:low` (with `ai.credits.lowBalanceThreshold`) and `credits:exhausted` hooks run when
 the balance crosses down. Keep them thin: record or hand off.

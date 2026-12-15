@@ -72,6 +72,9 @@ const GIFT_LABELS = {
   cancel: 'Cancel and refund',
   canceling: 'Refunding…',
   canceled: 'The gift was canceled and refunded.',
+  // Asked before the gift is canceled: the button that goes ahead is `cancel`.
+  cancelConfirm: 'Cancel the gift to {recipient} ({what})? The purchase is refunded in full, and they can no longer receive it.',
+  cancelKeep: 'Keep the gift',
   cancelHint: 'Canceling refunds the purchase in full. A claimed gift cannot be canceled.',
   actionFailed: 'That did not work',
 

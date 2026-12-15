@@ -28,10 +28,7 @@ const START_RETRIES = { maxAttempts: 5, initialBackoffMs: 2000, base: 2 }
 export type QueueCtx = RunWriteCtx & { scheduler: Scheduler }
 
 /** What `backend:startFreePlan` takes: one entity's start (or its welcome credits), or a page of the backfill. */
-type StartArgs = { entityId?: string, kind?: CreatedEntityKind, cursor?: string, welcome?: WelcomeRun }
-
-/** A welcome run: `true` grants them, `'check'` is the follow-up that reads the balance back once the provider applied the grant. */
-export type WelcomeRun = true | 'check'
+type StartArgs = { entityId?: string, kind?: CreatedEntityKind, cursor?: string, welcome?: true }
 
 /**
  * What one welcome grant did: `granted`, `granted_before` (the ledger
@@ -101,7 +98,7 @@ export function createFreePlan(
   /** What the free plan's start runs: the credit cycle, the welcome credits. */
   const hooks: {
     /** The welcome credits' grant, which `backend:startFreePlan` runs for `{ entityId, welcome }`. */
-    welcome?: (ctx: RunWriteCtx, entityId: string, run: WelcomeRun) => Promise<WelcomeGrant>
+    welcome?: (ctx: RunWriteCtx, entityId: string) => Promise<WelcomeGrant>
     /** Queue an entity's welcome credits for its owner, once per person. */
     queueWelcome?: (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string }) => Promise<void>
     /** Start a new entity's reverse trial, when the catalog runs one: once per person, never failing the start. */
@@ -148,20 +145,15 @@ export function createFreePlan(
     else await ctx.scheduler.runAfter(0, welcomeReference, { entityId, welcome: true })
   }
 
-  /** Read an entity's balance back after `delayMs`, once the provider applied its welcome grant: on the scheduler, once. */
-  const checkWelcome = async (ctx: QueueCtx, entityId: string, delayMs: number): Promise<void> => {
-    await ctx.scheduler.runAfter(delayMs, welcomeReference, { entityId, welcome: 'check' })
-  }
-
   /**
-   * Run one entity's welcome grant, or its check, now: what a queued
+   * Run one entity's welcome grant now: what a queued
    * `{ entityId, welcome }` runs. An entity that no longer exists (deleted
    * since its grant was queued) is granted nothing: `gone`.
    */
-  const welcome = async (ctx: RunWriteCtx, entityId: string, run: WelcomeRun): Promise<WelcomeGrant> => {
+  const welcome = async (ctx: RunWriteCtx, entityId: string): Promise<WelcomeGrant> => {
     if (!hooks.welcome) return 'none'
-    if (run === true && !await entityOf(ctx, entityId)) return 'gone'
-    return await hooks.welcome(ctx, entityId, run)
+    if (!await entityOf(ctx, entityId)) return 'gone'
+    return await hooks.welcome(ctx, entityId)
   }
 
   /**
@@ -269,7 +261,7 @@ export function createFreePlan(
     return null
   }
 
-  return { isFreeProduct, queue, enqueue, queueWelcome, checkWelcome, welcome, start, backfill, restartAfterRevoke, entityCreated, deletionRefusal, hooks }
+  return { isFreeProduct, queue, enqueue, queueWelcome, welcome, start, backfill, restartAfterRevoke, entityCreated, deletionRefusal, hooks }
 }
 
 /** The free plan of one billing instance. */

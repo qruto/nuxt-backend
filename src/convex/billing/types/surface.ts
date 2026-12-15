@@ -111,7 +111,7 @@ export interface BillingDomain {
      * bills entities of its own (`billTo: 'user'` and its own
      * `resolveEntity`) has none it can page: the sweep answers
      * `'custom_entities'`, and each is read by its `entityId`. Run by
-     * `npx nuxt-backend billing resync`; exported from `billing.ts`, where
+     * `npx nuxt-backend billing resync`; exported from `backend.ts`, where
      * each page finds it by name.
      */
     resyncEntitlements: ReturnType<typeof internalActionGeneric>
@@ -125,7 +125,7 @@ export interface BillingDomain {
     /**
      * Internal: the gift sweep. The component's cron wakes it to deliver the
      * gifts that are due, send the one reminder and follow the plan passes;
-     * a gift dated for later is scheduled on it. Exported from `billing.ts`,
+     * a gift dated for later is scheduled on it. Exported from `backend.ts`,
      * where both find it by name.
      */
     runGiftSweep: ReturnType<typeof internalActionGeneric>

@@ -24,15 +24,14 @@ credits and gifts.
   `proration` says (it reads back as `useBilling().pendingChange`): the year's credits were granted
   up front.
 - A plan priced `{ month: 0 }` is the free plan (at most one, by the month only, no trial, no
-  `usage`): a real subscription every workspace the auth layer makes starts on (queued by
-  `backend:startFreePlan`; call `billing.startFreePlan(ctx, id)`
-  for one your own code writes), so its credits, features and quotas
-  are granted like any plan's. A checkout of a paid plan upgrades it in place, a paid plan that
-  ends puts the workspace back on it, and it is never checked out, changed or cancelled
-  (`invalid_input`, reason `free_plan`). Existing workspaces join it with
-  `npx convex run backend:startFreePlan '{}'`. Read it with `useBilling().isFree` or `plan`,
-  never as `subscription === null`: the free plan is a subscription marked `free: true`, in
-  `subscriptions` too (filter on `!free` for paid plans).
+  `usage`): the app's own on every provider, with no subscription or customer there. Every
+  workspace the auth layer makes starts on it (queued by `backend:startFreePlan`; call
+  `backend.billing.startFreePlan(ctx, id)` for one your own code writes). Its features and quotas
+  hold like any plan's, and the ledger grants its credits each calendar month, or once per person
+  with `credits: { …, once: true }` (welcome credits). A paid plan that ends puts the workspace
+  back on it, and it is never checked out or switched to (`invalid_input`, reason `free_plan`). Existing
+  workspaces join it with `npx convex run backend:startFreePlan '{}'`. Read it with
+  `useBilling().isFree` or `plan`, its key: `subscription` is `null` on it.
 - Price a plan or pack per currency (`prices: { usd: { month: 2900 }, eur: { month: 2700 } }`,
   `price: { usd: 2000, eur: 1800 }`): native prices on the same product, one of them the
   catalog's `currency`. Never convert at a rate in code: `usePricing()` answers in the visitor's
@@ -45,9 +44,9 @@ credits and gifts.
   `maxRedemptions`, `perCustomer`, `startsAt`, `endsAt`), applied by key, never by id in code.
   A `code` makes one public. Sync patches one in place; publish changed terms under a new key and
   `retired: true` the old one. A client names only a public one
-  (`checkout({ plan: 'pro' }, { discount: 'launch' })`), server code any (`billing.checkout(ctx, { discount })`),
-  `setupBilling({ checkoutDiscount })` picks one per plan checkout, and
-  `billing.applyDiscount(ctx, { entityId, discount })` puts one on a subscription (guard it
+  (`checkout({ plan: 'pro' }, { discount: 'launch' })`), server code any (`backend.billing.checkout(ctx, { discount })`),
+  `billing: { checkoutDiscount }` picks one per plan checkout, and
+  `backend.billing.applyDiscount(ctx, { entityId, discount })` puts one on a subscription (guard it
   yourself: the provider skips the per-customer limit there). Show one with
   `<PricingTable discount="launch">`: real end date, regular price after it, never a countdown.
 - Plan copy comes from `appConfig.backend.billing.plans` and `packs` (copy only: `blurb`,
@@ -68,8 +67,7 @@ credits and gifts.
   per paid plan price and pack (`pro`, `pro:year`, a pack's key) in the catalog's currency, with
   no trial of its own (the checkout carries it), and writes the ids to `billing.generated.ts`.
 - The same composables, credits, quotas, checkout and `/billing/events` route run on it; the
-  component keeps the credit ledger and the orders. The free plan is the app's own there: no
-  subscription row (`subscription` is null, `isFree` true). React to events with
+  component keeps the credit ledger and the orders. React to events with
   the `billing:event` hook, keyed on `event.id`.
 - A gift is a credit pack on every provider but Creem: the purchaser buys the pack itself (codes
   off), and the claim grants it from the ledger, with no checkout. Creem's page always takes a
@@ -93,11 +91,11 @@ credits and gifts.
   `{ code, data, message } | null`, actions that reject. `useBilling().pendingChange` is the plan
   change scheduled for the next period (`cancelPlanChange()` undoes it), `isPastDue` a failed
   payment to update in the portal.
-- Enforce a feature in the function, never only in the UI: `billing.requireFeature(ctx, 'key')`
-  (or `billing.hasFeature` for a yes or no), or a `user` or `member` function that declares
+- Enforce a feature in the function, never only in the UI: `backend.billing.requireFeature(ctx, 'key')`
+  (or `backend.billing.hasFeature` for a yes or no), or a `user` or `member` function that declares
   `feature: 'key'` beside `args`. Both read the entitlement cache, never the
   provider, and refuse with `feature_required`, whose `plans` are the plans on sale that include
-  the feature. With `billTo: 'user'`, or behind another tier, call `billing.requireFeature` in
+  the feature. With `billTo: 'user'`, or behind another tier, call `backend.billing.requireFeature` in
   the handler.
 - Every gate names a benefit by its catalog key (the `key` in its metadata), else its benefit id:
   never a grant id, a type or another metadata value. Offer the upgrade with
@@ -107,8 +105,8 @@ credits and gifts.
 - Quotas (experimental) limit how many of a thing a workspace holds at once, never per period
   (that is credits): `quotas: { projects: { description: 'projects' } }` in the catalog and per
   plan (a whole number or `'unlimited'`; a plan that names none allows none). Count in the
-  mutation that makes the thing, `await billing.requireQuota(ctx, 'projects')` before the insert,
-  and `billing.releaseQuota` where it is removed; never in an action or a query. It refuses with
+  mutation that makes the thing, `await backend.billing.requireQuota(ctx, 'projects')` before the insert,
+  and `backend.billing.releaseQuota` where it is removed; never in an action or a query. It refuses with
   `quota_exceeded` (`limit`, `used`, `amount`, `plans`). Show it with `useFeatures().quota(key)`,
   `remaining(key)` and `<Gate quota="key">`. Never a quota on members, seats, users,
   teammates, collaborators, guests or people (`seat_limit` too): the sync refuses it.
@@ -155,12 +153,12 @@ credits and gifts.
 ## Checkout, the portal and plan changes
 
 - The server decides what is sold: checkout takes only catalog products, returns only to
-  `SITE_URL` (or `setupBilling({ trustedOrigins })`), and refuses the package's metadata keys
+  `SITE_URL` (or `billing: { trustedOrigins }`), and refuses the package's metadata keys
   (`userId`, `gift`, `giftId`, `phase`, `giftRecipient`, `recipientEmail`, `purchaserUserId`,
   `utm_*`) and a browser-chosen `trial`, each as `invalid_input`.
 - A campaign passes `discountCode` and `utm`. A different trial (1 to 30 days, in days or weeks)
-  or a discount without a code goes through `billing.checkout(ctx, { plan, … })` in your own action, and the portal
-  through `billing.portal(ctx, { returnUrl })`.
+  or a discount without a code goes through `backend.billing.checkout(ctx, { plan, … })` in your own action, and the portal
+  through `backend.billing.portal(ctx, { returnUrl })`.
 - Plans and packs go by catalog key, never a product id: `checkout({ plan: 'pro', interval: 'year' })`,
   `checkout({ pack: 'credits500' })`, `topUp('credits500')`, `changePlan({ plan, interval })`.
 - `<BillingCheckoutLink plan="pro" interval="year">` (or `pack`) and `<BillingPortalLink>` create their session on click.
@@ -176,7 +174,7 @@ credits and gifts.
 - An agent reads with `billing:read` and hands out checkout links with `billing:checkout`, but
   never opens the portal or changes the plan.
 - Hide buttons with `useBilling().canManage` (read from `getBilling`), and check a
-  caller in your own function with `billing.requireEntity(ctx, { access: 'manage' })`. Table:
+  caller in your own function with `backend.billing.requireEntity(ctx, { access: 'manage' })`. Table:
   https://nuxt-backend.dev/docs/build/billing/setup#who-may-buy-for-a-workspace.
 
 ## Credits and gifts

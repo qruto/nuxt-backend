@@ -310,8 +310,8 @@ const BACKEND_EVENTS: {
      data: {
      };
      channels: readonly ["in-app"];
-     description: "The account was taken out of the workspace. `targetId` is the membership.";
-     recordedBy: "`/organization/remove-member`";
+     description: "The account was taken out of the workspace, or left it: then it is its own actor. `targetId` is the membership.";
+     recordedBy: "`/organization/remove-member` and `/organization/leave`";
   };
   "workspace.member_role_changed": {
      scope: "workspace";
@@ -1041,12 +1041,12 @@ derives and what records it.
 | `workspace.invitation_accepted.channels` | readonly \[`"in-app"`\] | - |
 | `workspace.invitation_accepted.description` | `` "The account accepted an invitation and joined the workspace with `role`. `targetId` is the invitation." `` | `` 'The account accepted an invitation and joined the workspace with `role`. `targetId` is the invitation.' `` |
 | `workspace.invitation_accepted.recordedBy` | `` "`/organization/accept-invitation`" `` | `` '`/organization/accept-invitation`' `` |
-| <a id="property-workspacemember_removed"></a> `workspace.member_removed` | \{ `scope`: `"workspace"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account was taken out of the workspace. `targetId` is the membership." ``; `recordedBy`: `` "`/organization/remove-member`" ``; \} | - |
+| <a id="property-workspacemember_removed"></a> `workspace.member_removed` | \{ `scope`: `"workspace"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account was taken out of the workspace, or left it: then it is its own actor. `targetId` is the membership." ``; `recordedBy`: `` "`/organization/remove-member` and `/organization/leave`" ``; \} | - |
 | `workspace.member_removed.scope` | `"workspace"` | `'workspace'` |
 | `workspace.member_removed.data` | \{ \} | `{}` |
 | `workspace.member_removed.channels` | readonly \[`"in-app"`\] | - |
-| `workspace.member_removed.description` | `` "The account was taken out of the workspace. `targetId` is the membership." `` | `` 'The account was taken out of the workspace. `targetId` is the membership.' `` |
-| `workspace.member_removed.recordedBy` | `` "`/organization/remove-member`" `` | `` '`/organization/remove-member`' `` |
+| `workspace.member_removed.description` | `` "The account was taken out of the workspace, or left it: then it is its own actor. `targetId` is the membership." `` | `` 'The account was taken out of the workspace, or left it: then it is its own actor. `targetId` is the membership.' `` |
+| `workspace.member_removed.recordedBy` | `` "`/organization/remove-member` and `/organization/leave`" `` | `` '`/organization/remove-member` and `/organization/leave`' `` |
 | <a id="property-workspacemember_role_changed"></a> `workspace.member_role_changed` | \{ `scope`: `"workspace"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account's role in the workspace became `role`. A change to the role it already held records nothing." ``; `recordedBy`: `` "`/organization/update-member-role`" ``; \} | - |
 | `workspace.member_role_changed.scope` | `"workspace"` | `'workspace'` |
 | `workspace.member_role_changed.data` | \{ `role`: `"string"`; \} | - |

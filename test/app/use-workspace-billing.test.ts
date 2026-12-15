@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, provide } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
@@ -8,6 +8,7 @@ import type { Plan, Pricing, Subscription } from '#hub/billing-records'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { PLAN_STATES, useWorkspaceBilling, type UseWorkspaceBillingReturn } from '../../src/runtime/billing/components/workspace-billing'
+import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { finishingCheckout } from '../../src/runtime/billing/utils/checkout-return'
 
 // Where the provider's page opens: nowhere, here.
@@ -107,12 +108,28 @@ describe('useWorkspaceBilling: the plan\'s state', () => {
   })
 
   it('reads the free plan, or none, as free, with nothing to offer', async () => {
-    backendWith(subscriptionRead('free', { interval: null, free: true }))
+    backendWith(null).state.queries['backend:getBilling'] = billingRead({ plan: 'free' })
     const free = await section()
     expect(free.state.value).toBe('free')
     expect(free.actions.value).toEqual([])
     backendWith(null)
     expect((await section()).state.value).toBe('free')
+  })
+
+  it('settles on no plan in an app without billing, rather than loading for ever', async () => {
+    mockBackend({ user: {} })
+    let read!: UseWorkspaceBillingReturn
+    const Section = defineComponent({ setup: () => {
+      read = useWorkspaceBilling()
+      return () => null
+    } })
+    await mountSuspended(defineComponent({ setup: () => {
+      provide(BackendApiKey, {})
+      return () => h(Section)
+    } }))
+    await flushPromises()
+    expect([read.state.value, read.isLoading.value, read.isReady.value, read.error.value]).toEqual(['free', false, true, null])
+    expect(read.actions.value).toEqual([])
   })
 
   it('offers a member who manages no billing nothing, whatever the state', async () => {

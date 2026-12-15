@@ -1,8 +1,12 @@
 import type { ComputedRef } from 'vue'
+import { useApiNamespace } from '../../core/utils/namespace'
 import { useShownFirst } from '../utils/shown-first'
 import { type BackendNotice, NOTICE_ORDER } from '../components/notices'
 
 export type { BackendNotice } from '../components/notices'
+
+/** The notices that read billing: an app without the `billing` key has nothing for them. */
+const BILLING_NOTICES: ReadonlySet<BackendNotice> = new Set(['past-due', 'low-credits', 'gift'])
 
 export interface UseBackendNoticesReturn {
   /**
@@ -12,7 +16,7 @@ export interface UseBackendNoticesReturn {
    * first goes.
    */
   isShown: ComputedRef<boolean>
-  /** The notices, most important first: each shows while its own state says so. */
+  /** The notices the app can show, most important first, without billing's in an app that has none: each shows while its own state says so. */
   notices: readonly BackendNotice[]
 }
 
@@ -31,5 +35,6 @@ export interface UseBackendNoticesReturn {
  * ```
  */
 export function useBackendNotices(): UseBackendNoticesReturn {
-  return { isShown: useShownFirst('notices'), notices: NOTICE_ORDER }
+  const sells = useApiNamespace('billing') !== undefined
+  return { isShown: useShownFirst('notices'), notices: sells ? NOTICE_ORDER : NOTICE_ORDER.filter(notice => !BILLING_NOTICES.has(notice)) }
 }

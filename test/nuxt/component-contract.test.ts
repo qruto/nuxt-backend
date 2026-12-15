@@ -177,6 +177,7 @@ const world = {
 const billing = {
   subscription: computed(() => world.subscription.value),
   subscriptions: computed(() => []),
+  plan: computed(() => (world.subscription.value === undefined ? undefined : world.subscription.value?.plan ?? null)),
   isSubscribed: computed(() => world.subscription.value != null),
   isFree: computed(() => world.subscription.value === null),
   isLoading: computed(() => world.billingLoading.value),
@@ -744,6 +745,8 @@ vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 // The auth client a passkey form loads before the tap: nothing to load here.
 vi.mock('../../src/runtime/auth/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
 vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+// The workspaces a gift may go into: every one here is the person's own.
+vi.mock('../../src/runtime/auth/utils/managed-workspaces', () => ({ useManagedWorkspaces: () => organization.workspaces }))
 vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
 vi.mock('../../src/runtime/billing/composables/use-usage', () => ({ useUsage: () => usage }))
 vi.mock('../../src/runtime/events/composables/use-audit-log', () => ({ useAuditLog: () => auditLog }))
@@ -790,8 +793,9 @@ vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal =>
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
   useBackendNamespace: () => ({ createPortal: {}, generateUploadUrl: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
+  withoutWarning: <T>(_name: string, setup: () => T) => setup(),
   // The shell's seams: finishing the first run, the checklist, and a catalog that sells a plan.
-  useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} } } as Record<string, unknown>)[name],
+  useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} }, referrals: {} } as Record<string, unknown>)[name],
 }))
 // The checklist's live read, and the cancel flow's: what the world says they are.
 vi.mock('../../src/runtime/core/utils/live-query', async importOriginal => ({

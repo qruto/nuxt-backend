@@ -30,10 +30,12 @@ const features = {
   hasPlan: () => false,
 }
 
+/** The catalog's free plan, which the server names as the plan of an entity without a subscription; `null` for a catalog without one. */
+const freePlan = ref<string | null>(null)
 const billing = {
   subscription: computed(() => subscription.value),
   subscriptions: computed(() => []),
-  plan: computed(() => null),
+  plan: computed(() => (subscription.value === undefined ? undefined : subscription.value?.plan ?? freePlan.value)),
   isSubscribed: computed(() => subscription.value != null && subscription.value.free !== true),
   isFree: computed(() => subscription.value === null || subscription.value?.free === true),
   isLoading: computed(() => false),
@@ -749,10 +751,13 @@ describe('PricingTable: the free plan and the currency', () => {
   beforeEach(() => {
     backendConfig.billing.plans = [{ key: 'free' }, { key: 'pro' }]
     pricingPlans.value = withFree()
+    freePlan.value = 'free'
   })
+  afterEach(() => (freePlan.value = null))
 
   it('marks the free plan current with no button while the workspace is on it, and checks out a plan instead', async () => {
-    subscription.value = { id: 'sub_free', status: 'active', plan: 'free', interval: null, free: true }
+    // The free plan is no subscription.
+    subscription.value = null
     const wrapper = mount(PricingTable)
     const [free, pro] = wrapper.findAll('[data-pricing="plan"]')
     expect(free!.attributes('data-free')).toBeDefined()
@@ -761,7 +766,7 @@ describe('PricingTable: the free plan and the currency', () => {
     // Nothing to cancel, change or pause: the free plan stays until a paid one replaces it.
     expect(free!.find('[data-pricing="plan-action"]').exists()).toBe(false)
     expect(free!.find('[data-pricing="plan-price"]').text()).toBe('€0/mo')
-    // A plan is a first checkout, which upgrades the free subscription on the server.
+    // A plan is a first checkout.
     const subscribe = pro!.find('[data-pricing="plan-action"]')
     expect(subscribe.attributes('data-intent')).toBe('subscribe')
     await subscribe.trigger('click')
