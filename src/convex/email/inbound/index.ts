@@ -57,6 +57,13 @@ export interface InboundMessage {
   attachments: Array<{ name: string, size: number | null }>
   /** When the mail arrived, as epoch ms. */
   receivedAt: number
+  /**
+   * What the provider's checks of the sender answered; `null` when it gave
+   * no results. A reply passed DMARC before it got here. Workspace mail only
+   * did not fail it: unless `dmarc` is `'pass'`, `from` is a claim, not a
+   * proof of who wrote.
+   */
+  authentication: InboundAuthentication | null
 }
 
 /** A minimal action context (just the `run*` callers), so any app action or HTTP action ctx fits. */
@@ -490,14 +497,14 @@ export function createInbound(deps: InboundDeps) {
   }
 
   /** What the hooks receive and what is stored, for one recipient of a received email. */
-  function received(emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): { message: InboundMessage, stored: StoredInbound } {
+  function received(emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail, authentication: InboundAuthentication | null | undefined): { message: InboundMessage, stored: StoredInbound } {
     const name = parseAddress(mail.headers?.from)?.name ?? sender.name
     const text = typeof mail.text === 'string' ? mail.text.slice(0, INBOUND_TEXT_MAX) : null
     const attachments = attachmentsOf(mail.attachments)
     const receivedAt = Date.parse(mail.created_at) || Date.now()
     const subject = mail.subject ?? ''
     return {
-      message: { id: emailId, from: sender.address, ...defined({ name }), to: target.recipient, subject, text, html: typeof mail.html === 'string' ? mail.html : null, attachments: attachments.map(item => ({ name: item.name, size: item.size ?? null })), receivedAt },
+      message: { id: emailId, from: sender.address, ...defined({ name }), to: target.recipient, subject, text, html: typeof mail.html === 'string' ? mail.html : null, attachments: attachments.map(item => ({ name: item.name, size: item.size ?? null })), receivedAt, authentication: authentication ?? null },
       stored: {
         emailId,
         route: target.kind,
@@ -530,7 +537,7 @@ export function createInbound(deps: InboundDeps) {
         reject('rate_limited')
         continue
       }
-      const { message, stored } = received(emailId, claimed.sender, target, mail)
+      const { message, stored } = received(emailId, claimed.sender, target, mail, authentication)
       const hook = target.kind === 'reply'
         ? inbound?.onReply && (() => inbound.onReply!(ctx, { userId: target.userId, thread: target.thread, message }))
         : inbound?.onWorkspaceMail && (() => inbound.onWorkspaceMail!(ctx, { workspaceId: target.workspaceId, slug: target.slug, message }))

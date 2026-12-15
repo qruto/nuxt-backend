@@ -106,6 +106,7 @@ export type { EmailAutomations, EmailLifecycle, EmailRunCtx, LifecycleFlow, Life
 export type { Suppression, SuppressionOrigin, SuppressionsApi, SuppressionsPage } from './suppressions.js'
 export type { AnnouncementAudience, AnnouncementBroadcastState, AnnouncementRow, AnnouncementsApi, AnnouncementsConsole, LiveAnnouncement, PublishAnnouncementInput } from './announcements/index.js'
 export type { ContactOptions, InboundMessage, InboundOptions, InboundRateLimiter, InboundSyncReport, InboxConsole, InboxRow } from './inbound/index.js'
+export type { InboundAuthentication } from './inbound/rules.js'
 
 /**
  * The component handle the email domain reads from your generated `components`

@@ -159,6 +159,29 @@ describe('the unsubscribe page', () => {
     expect(empty.get('[data-unsubscribe="message"]').text()).toBe('This link has no code. Open the link in the email again.')
   })
 
+  it('links a dead link, and one with nothing left to confirm, to the profile, where the topics are', async () => {
+    backend.stub('email:getEmailLink', () => null)
+    const manage = (page: { find: (selector: string) => { exists: () => boolean, text: () => string, attributes: (name: string) => string | undefined } }) => {
+      const link = page.find('[data-unsubscribe="manage"]')
+      return link.exists() ? [link.text(), link.attributes('href')] : null
+    }
+    const broken = await mountSuspended(EmailUnsubscribe, { props: { link: { token: 'forged' }, manageTo: '/account' } })
+    await flushPromises()
+    expect(manage(broken)).toEqual(['Manage your emails', '/account'])
+    expect(manage(await mountSuspended(EmailUnsubscribe, { props: { link: {}, manageTo: '/account' } }))).toEqual(['Manage your emails', '/account'])
+    // An app without the profile page has nowhere to send them.
+    expect(manage(await mountSuspended(EmailUnsubscribe, { props: { link: {} } }))).toBeNull()
+
+    backend.stub('email:getEmailLink', () => ({ kind: 'confirm', topic: { key: 'productNews', name: 'Product news', description: 'Monthly.' }, subscribed: false }))
+    backend.stub('email:confirmEmailTopic', () => 'nothing')
+    const lapsed = await mountSuspended(EmailUnsubscribe, { props: { link: { confirm: 'c1.k1.productNews.x.sig' }, manageTo: '/account' } })
+    await flushPromises()
+    expect(manage(lapsed)).toBeNull()
+    await lapsed.get('[data-unsubscribe="confirm"]').trigger('click')
+    await flushPromises()
+    expect(manage(lapsed)).toEqual(['Manage your emails', '/account'])
+  })
+
   it('confirms a double opt-in once', async () => {
     backend.stub('email:getEmailLink', () => ({ kind: 'confirm', topic: { key: 'productNews', name: 'Product news', description: 'Monthly.' }, subscribed: false }))
     backend.stub('email:confirmEmailTopic', () => 'confirmed')

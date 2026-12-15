@@ -546,6 +546,7 @@
         "EmailWebhookEventType",
         "GiftEmailData",
         "GiftPassEndingEmailData",
+        "InboundAuthentication",
         "InboundMessage",
         "InboundOptions",
         "InboundSyncReport",

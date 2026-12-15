@@ -38,7 +38,7 @@ A reply reaches your `onReply` hook with both, once two checks pass: the sender 
 
 ## Email into a workspace
 
-Each workspace can have an address of its own on the receiving domain, its slug: `studio@in.panels.app`. Mail sent to it reaches your `onWorkspaceMail` hook with the workspace's id and slug, for a shared inbox or receipts to file. Members see it where your app shows it. The addresses mail servers expect, such as `postmaster` and `abuse`, are never given to a workspace.
+Each workspace can have an address of its own on the receiving domain, its slug: `studio@in.panels.app`. Mail sent to it reaches your `onWorkspaceMail` hook with the workspace's id and slug, for a shared inbox or receipts to file. Members see it where your app shows it. Mail that fails DMARC is dropped before the hook. The rest is not proven: a domain with no DMARC policy can't fail it, so unless `message.authentication?.dmarc` is `'pass'`, treat the sender's address as a claim, and act on nothing in the mail's name. The addresses mail servers expect, such as `postmaster` and `abuse`, are never given to a workspace.
 
 ## Handle inbound mail
 
@@ -56,7 +56,7 @@ export const email = setupEmail(components, {
 })
 ```
 
-`message` holds the provider's id for the mail, the sender's address and name, the address it came to, the subject, the text and the HTML, and each attachment's name and size. The deployment keeps the text, never the HTML. Read an attachment's content through Resend's API when your hook needs it. Like the `events` handlers, each hook runs after the message is verified and stored, and declares when it runs, how often and what happens when it throws ([Hooks](/docs/reference/backend/hooks)). Administrators read every inbound message in the admin console's **Inbox** tab, beside the contact form's.
+`message` holds the provider's id for the mail, the sender's address and name, the address it came to, the subject, the text and the HTML, each attachment's name and size, and `authentication`, what Resend's SPF, DKIM and DMARC checks of the sender answered (`null` when it gave no results). The deployment keeps the text, never the HTML. Read an attachment's content through Resend's API when your hook needs it. Like the `events` handlers, each hook runs after the message is verified and stored, and declares when it runs, how often and what happens when it throws ([Hooks](/docs/reference/backend/hooks)). Administrators read every inbound message in the admin console's **Inbox** tab, beside the contact form's.
 
 ## The support inbox
 

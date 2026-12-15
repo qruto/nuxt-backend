@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
+import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -34,6 +34,13 @@ const TOPICS = [{ key: 'productNews', subscribedByDefault: false }, { key: 'stri
 const sendUnder = mutationGeneric({
   args: { to: v.string(), topic: v.optional(v.string()) },
   handler: async (ctx, { to, topic }) => email.send(ctx, { to, subject: 'Hello', html: '<p>Hi</p>', text: 'Hi', ...(topic ? { topic } : {}) }),
+})
+const oneClick = actionGeneric({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const response = await email.preferences.unsubscribeHandler(ctx, new Request(`https://example.convex.site/email/unsubscribe?token=${encodeURIComponent(token)}`, { method: 'POST', body: 'List-Unsubscribe=One-Click' }))
+    return { status: response.status, retryAfter: response.headers.get('retry-after') }
+  },
 })
 const softOptIn = mutationGeneric({
   args: { email: v.string(), userId: v.optional(v.string()) },
@@ -85,13 +92,14 @@ const forget = mutationGeneric({
 const testApp = defineBackendTestApp(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
-  './test.js': () => Promise.resolve({ sendUnder, softOptIn, engaged, providerChange, providerContact, saveIds, readAs, changeAddress, signUp, consentsOf, exportOf, forget }),
+  './test.js': () => Promise.resolve({ sendUnder, oneClick, softOptIn, engaged, providerChange, providerContact, saveIds, readAs, changeAddress, signUp, consentsOf, exportOf, forget }),
 })
 type App = ReturnType<typeof testApp>
 
 const setTopic = makeFunctionReference<'mutation', { topic: string, subscribed: boolean }, { state: string }>('email:setEmailTopic')
 const getLink = makeFunctionReference<'query', { token?: string, confirm?: string }, { kind: string, subscribed: boolean } | null>('email:getEmailLink')
 const byLink = makeFunctionReference<'mutation', { token: string, all?: boolean }, boolean>('email:unsubscribeByLink')
+const oneClickRef = makeFunctionReference<'action', { token: string }, { status: number, retryAfter: string | null }>('test:oneClick')
 const confirmRef = makeFunctionReference<'mutation', { confirm: string }, string>('email:confirmEmailTopic')
 const timeZoneRef = makeFunctionReference<'mutation', { timeZone: string }, null>('email:recordTimeZone')
 const ref = {
@@ -334,20 +342,50 @@ describe('an account that moved to a new address', () => {
 })
 
 describe('the one-click limit', () => {
-  test('takes 20 unsubscribes a minute by one contact\'s links, ignores more, and counts again the next minute', async () => {
+  test('takes 20 unsubscribes a minute by one contact\'s links, refuses more with the wait, and counts again the next minute', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const join = () => ada.mutation(setTopic, { topic: 'stripTips', subscribed: true })
+    await join()
+    const { contactId } = await t.mutation(ref.read, { email: 'ada@example.com' })
+    const token = await unsubscribeToken(SECRET, contactId!, 'stripTips')
+    for (let hit = 0; hit < 20; hit++) {
+      expect(await t.mutation(byLink, { token })).toBe(true)
+      await join()
+    }
+    // The 21st is not told it left: it did not.
+    const refused = getBackendError(await t.mutation(byLink, { token }).catch(caught => caught))
+    expect(refused).toMatchObject({ code: 'rate_limited', data: { retryAfter: expect.any(Number) } })
+    expect((refused!.data as { retryAfter: number }).retryAfter).toBeGreaterThan(0)
+    expect((refused!.data as { retryAfter: number }).retryAfter).toBeLessThanOrEqual(60_000)
+    expect(await states({ email: 'ada@example.com' })).toMatchObject({ stripTips: 'subscribed' })
+    // Nor is a mail client: it is asked to try again once the minute is over.
+    const oneClick = await t.action(oneClickRef, { token })
+    expect(oneClick.status).toBe(429)
+    expect(Number(oneClick.retryAfter)).toBeGreaterThan(0)
+    expect(Number(oneClick.retryAfter)).toBeLessThanOrEqual(60)
+    // A minute on (and a second, for the test clock's own millisecond per few commits).
+    vi.setSystemTime(Date.now() + 61_000)
+    expect((await t.action(oneClickRef, { token })).status).toBe(200)
+    expect(await states({ email: 'ada@example.com' })).toMatchObject({ stripTips: 'unsubscribed' })
+  })
+
+  test('counts only the unsubscribes that leave something: a person already out is told so, however often the link is opened', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await ada.mutation(setTopic, { topic: 'stripTips', subscribed: true })
     const { contactId } = await t.mutation(ref.read, { email: 'ada@example.com' })
     const token = await unsubscribeToken(SECRET, contactId!, 'stripTips')
-    for (let hit = 0; hit < 20; hit++) await t.mutation(byLink, { token })
+    for (let hit = 0; hit < 25; hit++) {
+      expect(await t.mutation(byLink, { token })).toBe(true)
+      expect((await t.action(oneClickRef, { token })).status).toBe(200)
+    }
+    // The limit is unspent: the next real one goes through.
     await ada.mutation(setTopic, { topic: 'stripTips', subscribed: true })
-    // The 21st answers as every other, and changes nothing.
     expect(await t.mutation(byLink, { token })).toBe(true)
-    expect(await states({ email: 'ada@example.com' })).toMatchObject({ stripTips: 'subscribed' })
-    // A minute on (and a second, for the test clock's own millisecond per few commits).
-    vi.setSystemTime(Date.now() + 61_000)
-    await t.mutation(byLink, { token })
     expect(await states({ email: 'ada@example.com' })).toMatchObject({ stripTips: 'unsubscribed' })
+    // A contact that is gone reads as a working link, every time.
+    const gone = await unsubscribeToken(SECRET, 'k570000000000000000000000000000a', 'stripTips')
+    for (let hit = 0; hit < 25; hit++) expect(await t.mutation(byLink, { token: gone })).toBe(true)
+    expect((await t.action(oneClickRef, { token: gone })).status).toBe(200)
   })
 
   test('leaving a topic that waited for its confirmation withdraws no consent, since none was given', async () => {

@@ -152,8 +152,14 @@ const checkPoliced = actionGeneric({
 /** The app's providers: Azure for images, OpenAI asked in the gray band, Arachnid Shield before both. */
 const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, images: [azureContentSafety({ region: 'francecentral' })], secondOpinion: openaiModeration(), knownAbuse: arachnidShield(), thresholds: { violence: 0.45 }, policy: { version: '2026-11-08' } } })
 const checkProvided = actionGeneric({
-  args: { images: v.array(v.string()), stage: v.optional(v.string()) },
-  handler: async (ctx, { images, stage }) => provided.moderate(ctx, { images }, { subject: 'upload-1', stage: stage ?? 'upload' }),
+  args: { images: v.array(v.string()), stage: v.optional(v.string()), text: v.optional(v.string()) },
+  handler: async (ctx, { images, stage, text }) => provided.moderate(ctx, { images, text }, { subject: 'upload-1', stage: stage ?? 'upload' }),
+})
+/** A known-abuse provider of the app's own whose answer says neither "matched" nor "not". */
+const unmatched = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, images: [azureContentSafety({ region: 'francecentral' })], knownAbuse: { kind: 'known-abuse', id: 'own-list', env: [], match: async () => ({}) as never } } })
+const checkUnmatched = actionGeneric({
+  args: { images: v.array(v.string()) },
+  handler: async (ctx, { images }) => unmatched.moderate(ctx, { images }, { subject: 'upload-1', stage: 'upload' }),
 })
 /** An upload whose bytes carry a marker the providers' fakes read, after a valid PNG; `wide` declares a width Azure refuses. */
 const uploadMarked = mutationGeneric({
@@ -244,14 +250,15 @@ const savePanel = mutationGeneric({
 const testApp = defineBackendTestApp(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './jobs.js': () => Promise.resolve(jobs.api),
-  './safety.js': () => Promise.resolve({ check, checkTextOnly, checkById, checkAlone, caption, upload, readBytes, checkPoliced, checkUnlogged, checkProvided, uploadMarked }),
+  './safety.js': () => Promise.resolve({ check, checkTextOnly, checkById, checkAlone, caption, upload, readBytes, checkPoliced, checkUnlogged, checkProvided, checkUnmatched, uploadMarked }),
   './ai.js': () => Promise.resolve(policed.api),
   './strips.js': () => Promise.resolve({ render, drawPanel, create, savePanel }),
 })
 type App = ReturnType<typeof testApp>
 
 const ref = {
-  checkProvided: makeFunctionReference<'action', { images: string[], stage?: string }, Record<string, unknown>>('safety:checkProvided'),
+  checkProvided: makeFunctionReference<'action', { images: string[], stage?: string, text?: string }, Record<string, unknown>>('safety:checkProvided'),
+  checkUnmatched: makeFunctionReference<'action', { images: string[] }, Record<string, unknown>>('safety:checkUnmatched'),
   uploadMarked: makeFunctionReference<'mutation', { marker: string, wide?: boolean }, string>('safety:uploadMarked'),
   getModerationStatement: makeFunctionReference<'query', { flagId: string }, Record<string, unknown> | null>('ai:getModerationStatement'),
   check: makeFunctionReference<'action', { text?: string, images?: string[], require?: boolean }, { flagged: boolean, categories: string[] } | null>('safety:check'),
@@ -678,6 +685,41 @@ describe('moderation providers', () => {
     const clean = await ada.mutation(ref.uploadMarked, { marker: '' })
     await ada.action(ref.checkProvided, { images: [clean] })
     expect(asked).not.toContain('openai-moderation')
+  })
+
+  test('never asks the second opinion about an image that is flagged already: it could change nothing, and must not receive suspected abuse material', async () => {
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    // Faint violence alone would ask it; beside suspected abuse material, the image goes nowhere else.
+    const suspected = await ada.mutation(ref.uploadMarked, { marker: TEST_FAINT('violence') })
+    answer = 'unsafe\nS4'
+    expect(await ada.action(ref.checkProvided, { images: [suspected] })).toMatchObject({ flagged: true, blocked: true, categories: ['minors_sexual'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'] })
+    expect(asked).toEqual(['arachnid-shield', 'azure-content-safety'])
+
+    // Nor one flagged for another category, nor one sent with words the classifier refused.
+    answer = null
+    asked.length = 0
+    const hateful = await ada.mutation(ref.uploadMarked, { marker: `${TEST_FAINT('violence')}${TEST_UNSAFE('hate')}` })
+    expect(await ada.action(ref.checkProvided, { images: [hateful] })).toMatchObject({ flagged: true, categories: ['hate'] })
+    expect(await ada.action(ref.checkProvided, { images: [suspected], text: 'HOUSE' })).toMatchObject({ flagged: true, categories: [], codes: ['S7', 'Violence:2'] })
+    expect(asked).toEqual(['arachnid-shield', 'azure-content-safety', 'arachnid-shield', 'azure-content-safety'])
+  })
+
+  test('refuses an image as unchecked when the classifier calls it unsafe and names no category: what it found may be a minor', async () => {
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const photo = await ada.mutation(ref.uploadMarked, { marker: TEST_FAINT('violence') })
+    answer = 'unsafe'
+    expect(await refusal(ada.action(ref.checkProvided, { images: [photo] }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
+    expect(asked).not.toContain('openai-moderation')
+  })
+
+  test('refuses an image as unchecked when the known-abuse match answers neither way, before any other provider sees it', async () => {
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const photo = await ada.mutation(ref.uploadMarked, { marker: '' })
+    expect(await refusal(ada.action(ref.checkUnmatched, { images: [photo] }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
+    expect(asked).toEqual([])
   })
 
   test('flags any sexual signal on a model\'s output that an upload would let through', async () => {

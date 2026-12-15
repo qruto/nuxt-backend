@@ -428,7 +428,9 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const limits = setupRateLimiter(components, checkedLimits(options.limits))
   const limiter = limits as AnyLimiter
   const workflows = setupWorkflows(components)
-  const email = setupEmail(components, { ...options.email, ...administrators, paths, brand, labels, rateLimiter: limiter })
+  // Bound late: the events domain needs the inbox, which needs this one. Read when an event is recorded, long after this call.
+  const audit: NonNullable<SetupEmailOptions['audit']> = { recordBackendEvent: (ctx, event) => events.recordBackendEvent(ctx, event) }
+  const email = setupEmail(components, { ...options.email, ...administrators, paths, brand, labels, rateLimiter: limiter, audit })
   const notifications = setupNotifications(components, { ...options.notifications, email, paths, rateLimiter: limiter })
   const events = setupAudit(components, { ...options.events, ...administrators, notifications, rateLimiter: limiter })
   // An optional domain is built only once its key is here. Building billing

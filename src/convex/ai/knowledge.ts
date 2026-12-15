@@ -94,7 +94,7 @@ export interface Knowledge {
    * billing entity's by its id. Embeds at once, in this action. A `key`
    * replaces the document added under it before.
    */
-  add: (ctx: GenericActionCtx<GenericDataModel>, document: { namespace: string, title: string, text: string, key?: string }) => Promise<{ documentId: string }>
+  add: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery' | 'runMutation' | 'runAction'>, document: { namespace: string, title: string, text: string, key?: string }) => Promise<{ documentId: string }>
   /**
    * The embedding model's id.
    *
@@ -136,6 +136,8 @@ const PENDING_ENTRIES = 100
 type QueryCtx = GenericQueryCtx<GenericDataModel>
 type MutationCtx = GenericMutationCtx<GenericDataModel>
 type ActionCtx = GenericActionCtx<GenericDataModel>
+/** What embedding needs of an action's ctx: only its calls, so an action ctx typed by the app's own schema fits. */
+type EmbedCtx = Parameters<Knowledge['add']>[0]
 
 interface DocumentRow {
   id: string
@@ -280,7 +282,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
      * namespace, still pending with the passages embedded so far, which a
      * search would find and no row reaches.
      */
-    const dropPartial = async (ctx: ActionCtx, rag: Awaited<ReturnType<typeof ragFor>>, row: { documentId: string, owner: string }) => {
+    const dropPartial = async (ctx: EmbedCtx, rag: Awaited<ReturnType<typeof ragFor>>, row: { documentId: string, owner: string }) => {
       try {
         const namespace = await rag.getNamespace(ctx as never, { namespace: row.owner })
         if (!namespace) return
@@ -299,7 +301,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
      * failed). Returns whether it is ready: one removed while it was
      * embedded is not, and its passages go too.
      */
-    const embedDocument = async (ctx: ActionCtx, row: { documentId: string, owner: string, title: string, key?: string }, text: string, calls: ModelCall[]): Promise<boolean> => {
+    const embedDocument = async (ctx: EmbedCtx, row: { documentId: string, owner: string, title: string, key?: string }, text: string, calls: ModelCall[]): Promise<boolean> => {
       let rag: Awaited<ReturnType<typeof ragFor>> | undefined
       try {
         rag = await ragFor(calls)
@@ -323,7 +325,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
     }
 
     /** Record a document's row with the handles an erasure and an export reach its passages and its namespace by. */
-    const createRow = async (ctx: MutationCtx | ActionCtx, document: { owner: string, addedBy: string, title: string, key?: string, characters: number }) => ctx.runMutation(rows.createDocument, {
+    const createRow = async (ctx: Pick<EmbedCtx, 'runMutation'>, document: { owner: string, addedBy: string, title: string, key?: string, characters: number }) => ctx.runMutation(rows.createDocument, {
       store,
       ...document,
       remove: await createFunctionHandle(ragRefs.entries.deleteAsync),

@@ -41,6 +41,12 @@ export const flagTables = {
      * reset clears. An administrator's write clears it.
      */
     setBy: v.optional(v.literal('spend_limit')),
+    /**
+     * When the AI spend limit last turned this `pause_ai` on. An
+     * administrator who turns it off again that UTC day keeps AI on for the
+     * rest of it; from the next day on, the limit works again.
+     */
+    limitReachedAt: v.optional(v.number()),
   })
     .index('key', ['key']),
 }

@@ -51,7 +51,14 @@ export interface UseAiStreamReturn {
    * the failure in `error`, and rejects with the error the call threw.
    */
   start: (args?: Record<string, unknown>) => Promise<string>
-  /** Abort the driving fetch, or a start still waiting for the server (the server releases the unfinished spend). `status` reads `'idle'` at once. */
+  /**
+   * Stop reading: aborts the driving fetch, or a start still waiting for the
+   * server, and `status` reads `'idle'` at once. It stops nothing on the
+   * server: an answer under way there is finished, persisted and charged in
+   * full, and `text` and `status` follow the persisted copy from then on.
+   * Only a stream nothing drove yet gives its credits back, once the
+   * server's `streamTimeout` runs out.
+   */
   stop: () => void
 }
 
@@ -59,7 +66,8 @@ export interface UseAiStreamReturn {
  * Drive a metered, persisted AI text stream (an `ai.stream(...)` definition
  * from `nuxt-backend/ai`). Streams over HTTP while the text also persists
  * server-side — reload mid-stream (or pass `streamId`) and the persisted body
- * continues reactively. A failed or aborted stream releases its credits.
+ * continues reactively. A stream that fails on the server releases its credits;
+ * one you stop reading finishes there and is charged.
  *
  * @example
  * ```vue
