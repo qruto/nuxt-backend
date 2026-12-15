@@ -338,7 +338,7 @@ describe('handleWebhook (component, the one verifier, nested status tracking)', 
     const body = providerEvent('email.delivered', 're_1')
 
     expect(await t.action(api.email.handleWebhook, { body, headers: sign(SECRET, body) }))
-      .toStrictEqual({ status: 202, body: '', type: 'email.delivered' })
+      .toStrictEqual({ status: 202, body: '', type: 'email.delivered', deliveryId: 'msg_1', lease: expect.any(Number) })
     expect(await t.query(api.email.status, { emailId })).toMatchObject({ status: 'delivered' })
   })
 
@@ -381,7 +381,7 @@ describe('handleWebhook (component, the one verifier, nested status tracking)', 
     const body = providerEvent('email.scheduled', 're_1')
 
     expect(await t.action(api.email.handleWebhook, { body, headers: sign(SECRET, body) }))
-      .toStrictEqual({ status: 202, body: '', type: 'email.scheduled' })
+      .toStrictEqual({ status: 202, body: '', type: 'email.scheduled', deliveryId: 'msg_1', lease: expect.any(Number) })
     expect(await t.query(api.email.status, { emailId })).toMatchObject({ status: 'sent' })
   })
 })
@@ -450,7 +450,7 @@ describe('/email/events route: guard → component → delivery log (end to end)
     const headers = sign(SECRET, body, { id: 'msg_once' })
 
     const first = await post(body, headers)
-    expect(first.status).toBe(202)
+    expect(first.status).toBe(200)
     expect(await t.query(api.email.status, { emailId })).toMatchObject({ status: 'delivered' })
     expect(delivered).toHaveBeenCalledTimes(1)
     expect(delivered.mock.calls[0]![1]).toMatchObject({ type: 'email.delivered', data: { email_id: 're_1' } })
@@ -476,6 +476,39 @@ describe('/email/events route: guard → component → delivery log (end to end)
     expect(await outcomes()).toStrictEqual([['unknown_type', 'mystery.event']])
   })
 
+  // Before the A4 review every header went to the component, whose argument
+  // validation refused a name like `_x` or a thousand of them before it
+  // verified anything: each forged request then cost a handler_error row and
+  // an error report.
+  test.each([
+    ['headers named _x and $x', { _x: '1', $x: '1' }],
+    ['1,100 headers', Object.fromEntries(Array.from({ length: 1100 }, (_, index) => [`x-extra-${index}`, 'v']))],
+  ])('a forged request with %s → 403, one tally, no row of its own and no report', async (_, extra) => {
+    process.env.EMAIL_WEBHOOK_SECRET = SECRET
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const body = providerEvent('email.delivered', 're_1')
+
+    const response = await route()(body.replace('re_1', 're_2'), { ...extra, ...sign(SECRET, body, { id: 'msg_real' }) })
+
+    expect(response.status).toBe(403)
+    expect(await outcomes()).toStrictEqual([['invalid_signature', undefined]])
+    expect(await t.run(async ctx => (await ctx.db.query('webhookDeliveries').collect()).length)).toBe(0)
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  test('a signed delivery with headers the component never needs still runs', async () => {
+    process.env.EMAIL_WEBHOOK_SECRET = SECRET
+    const emailId = await sendOne()
+    await markSent(emailId, 're_1')
+    const body = providerEvent('email.delivered', 're_1')
+    const extra = Object.fromEntries(Array.from({ length: 1100 }, (_, index) => [`x-extra-${index}`, 'v']))
+
+    const response = await route()(body, { ...extra, _x: '1', $x: '1', ...sign(SECRET, body) })
+
+    expect(response.status).toBe(200)
+    expect(await outcomes()).toStrictEqual([['ok', 'email.delivered']])
+  })
+
   test('handler throw → propagates (the runtime answers 500), logged as handler_error, and the redelivery is NOT deduped', async () => {
     process.env.EMAIL_WEBHOOK_SECRET = SECRET
     const emailId = await sendOne()
@@ -495,9 +528,9 @@ describe('/email/events route: guard → component → delivery log (end to end)
     await expect(post(body, headers)).rejects.toThrow('boom')
     expect(await outcomes()).toStrictEqual([['handler_error', 'email.delivered']])
 
-    // Only a fully successful (`ok`) outcome short-circuits — the retry runs.
+    // The throw gave the claim up: the retry runs.
     const retry = await post(body, headers)
-    expect(retry.status).toBe(202)
+    expect(retry.status).toBe(200)
     expect(attempts).toBe(2)
     expect(await outcomes()).toStrictEqual([['ok', 'email.delivered'], ['handler_error', 'email.delivered']])
   })

@@ -103,19 +103,21 @@ The headers say `Cross-Origin-Resource-Policy: same-origin` app-wide, which stop
 
 ## Webhooks: fail closed
 
-Both inbound webhooks, `/billing/events` and `/email/events`, share one edge. It verifies the signature once, before any handler runs, with one [Standard Webhooks](https://www.standardwebhooks.com/) verifier: Polar signs to the spec with secrets created on or after 2026-09-08, and Resend signs through Svix, whose scheme the spec adopted. A Polar secret created before that date signs with Polar's older HMAC, which the verifier refuses: rotate it ([Polar](/docs/services/polar#link-it)). One verifier serves both routes, so their policy cannot drift apart:
+Both inbound webhooks, `/billing/events` and `/email/events`, share one fail-closed policy. Each verifies the raw body's signature before it reads anything of it, the event's type and id included. Polar and Resend sign to [Standard Webhooks](https://www.standardwebhooks.com/) (Resend through Svix, whose scheme the spec adopted), and Dodo does too. Stripe signs its own `t=` and `v1=` scheme, and Creem a bare HMAC of the body. Each verifier refuses a secret with under 16 bytes of key, compares in constant time, and takes every secret of a rotation's comma-separated list. A Polar secret created before 2026-09-08 signs with Polar's older HMAC, which the verifier refuses: rotate it ([Polar](/docs/services/polar#link-it)).
 
 | Condition | Status | Logged outcome |
 |---|---|---|
 | Secret env missing or empty | `503` | `missing_secret` |
-| Invalid or stale signature (±5 min replay tolerance) | `403` | `invalid_signature` |
-| Body over 1 MiB | `413` | `oversized` |
+| Body over 1 MiB, declared or read | `413` | `oversized` |
+| Invalid or stale signature (±5 min of the signed time; Creem, which signs no time, 24 hours from the event's) | `403` | `invalid_signature` (`stale` for a signed one out of its window) |
 | Authentic, type unknown to this package | `202` | `unknown_type` |
 | Handler threw | `500`, so the provider retries | `handler_error` |
+| Signature check failed to run | `500`, so the provider retries | `unverified`, counted |
 | Redelivery of a fully processed id | `200` | `duplicate` |
+| Redelivery while the first one runs (email) | `409`, so the provider retries later | `duplicate` |
 | Success | `2xx` | `ok` |
 
-A handler that throws answers `5xx`, and the provider retries against idempotent handlers. Dedupe skips only `ok` outcomes, and nothing is swallowed. The routes have **no rate limit** on purpose: the signature is the gate, and a limiter would drop the provider's retry burst after an incident. A forged request still runs the route up to the signature check, which costs a function call and writes nothing. Every outcome lands in the component's [delivery log](/docs/ship/security/webhooks#the-delivery-log), which `getWebhookDeliveries` serves to administrators only. A verified delivery gets its own row, kept 30 days. A request refused before verification is counted per kind, so a flood of forged requests can't push a real delivery out. `doctor` probes both routes, and fails on `404` (not mounted) and `503` (mounted, but no secret).
+Each delivery is claimed by an id its signature covers, before any of it runs, so a forged request naming a processed id is refused `403` like any other. A handler that throws answers `5xx` and gives the claim up, and the provider retries against idempotent handlers; nothing is swallowed. The routes have **no rate limit** on purpose: the signature is the gate, and a limiter would drop the provider's retry burst after an incident. A forged request still runs the route up to the signature check, which costs a function call and writes only a count. Every outcome lands in the component's [delivery log](/docs/ship/security/webhooks#the-delivery-log), which `getWebhookDeliveries` serves to administrators only. A verified delivery gets its own row, kept as long as its provider redelivers: 90 days for Polar, 30 for the others. A request refused before verification is counted per kind, so a flood of forged requests can't push a real delivery out. `doctor` probes both routes, and fails on `404` (not mounted) and `503` (mounted, but no secret).
 
 ## Passwordless sign-in and its rate limits
 

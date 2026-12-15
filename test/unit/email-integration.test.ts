@@ -28,7 +28,7 @@ const refs = {
   handleWebhook: 'ref:handleWebhook',
 }
 // Every delivery goes through the webhook log, so the component carries it.
-const webhooks = { record: 'ref:webhooks.record', find: 'ref:webhooks.find', listRecent: 'ref:webhooks.listRecent' }
+const webhooks = { record: 'ref:webhooks.record', settle: 'ref:webhooks.settle', listRecent: 'ref:webhooks.listRecent' }
 const component = { backend: { email: refs, webhooks } } as unknown as EmailComponents
 
 // The guarded webhook edge fails closed (503) without a configured secret.
@@ -108,9 +108,9 @@ describe('setupEmail transactional helpers', () => {
     expect(ctx.runMutation).toHaveBeenNthCalledWith(2, 'ref:cleanupAbandoned', {})
   })
 
-  it('webhookHandler forwards body + headers and passes the verified response through', async () => {
+  it('webhookHandler forwards the body and the signature headers, and answers a verified delivery 200', async () => {
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered', deliveryId: 'msg_1', lease: 1 })
     const email = setupEmail(component)
     const request = new Request('https://app.test/resend-webhook', {
       method: 'POST',
@@ -121,14 +121,25 @@ describe('setupEmail transactional helpers', () => {
     const res = await email.webhookHandler(ctx, request)
 
     expect(res).toBeInstanceOf(Response)
-    expect(res.status).toBe(202)
-    expect(ctx.runAction).toHaveBeenCalledWith(
-      refs.handleWebhook,
-      expect.objectContaining({
-        body: '{"type":"email.delivered"}',
-        headers: expect.objectContaining({ 'svix-id': 'msg_1' }),
-      }),
-    )
+    expect(res.status).toBe(200)
+    expect(ctx.runAction).toHaveBeenCalledWith(refs.handleWebhook, { body: '{"type":"email.delivered"}', headers: { 'svix-id': 'msg_1' } })
+    expect(ctx.runMutation).toHaveBeenCalledWith(webhooks.settle, expect.objectContaining({ deliveryId: 'msg_1', lease: 1, outcome: 'ok' }))
+  })
+
+  // A 2xx without the signed id ran nothing the edge could settle: passed on, the provider would never retry the event.
+  it('webhookHandler answers 500 to a component 2xx that names no delivery id', async () => {
+    const ctx = makeCtx()
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered' })
+    const onDelivered = vi.fn()
+
+    const res = await setupEmail(component, { events: { 'email.delivered': onDelivered } }).webhookHandler(ctx, new Request('https://app.test/resend-webhook', {
+      method: 'POST',
+      body: '{"type":"email.delivered"}',
+      headers: { 'svix-id': 'msg_1' },
+    }))
+
+    expect(res.status).toBe(500)
+    expect(onDelivered).not.toHaveBeenCalled()
   })
 
   it('webhookHandler fails closed with 503 while the secret env is unset', async () => {
@@ -321,7 +332,7 @@ describe('email event hooks', () => {
     const onBounced = vi.fn()
     const email = setupEmail(component, { events: { 'email.bounced': onBounced } })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced', deliveryId: 'msg_1', lease: 1 })
 
     await email.webhookHandler(ctx as never, webhookRequest({
       type: 'email.bounced',
@@ -338,7 +349,7 @@ describe('email event hooks', () => {
     const onContact = vi.fn()
     const email = setupEmail(component, { events: { 'contact.created': onContact } })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'contact.created' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'contact.created', deliveryId: 'msg_1', lease: 1 })
 
     await email.webhookHandler(ctx as never, webhookRequest({
       type: 'contact.created',
@@ -352,7 +363,7 @@ describe('email event hooks', () => {
     const onUnknownEvent = vi.fn()
     const email = setupEmail(component, { onUnknownEvent })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.some_future_thing' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.some_future_thing', deliveryId: 'msg_1', lease: 1 })
 
     const res = await email.webhookHandler(ctx as never, webhookRequest({ type: 'email.some_future_thing' }))
 
@@ -374,11 +385,19 @@ describe('email event hooks', () => {
   it('ignores event types without a configured hook and malformed bodies', async () => {
     const onComplained = vi.fn()
     const email = setupEmail(component, { events: { 'email.complained': onComplained } })
-    const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.opened' })
+    const verified = (type?: string) => {
+      const ctx = makeCtx()
+      ctx.runAction.mockResolvedValue({ status: 202, body: '', ...(type === undefined ? {} : { type }), deliveryId: 'msg_1', lease: 1 })
+      return ctx
+    }
 
-    await email.webhookHandler(ctx as never, webhookRequest({ type: 'email.opened', data: {} }))
+    // The hook runs for its own type, so the checks below are not vacuous.
+    expect((await email.webhookHandler(verified('email.complained') as never, webhookRequest({ type: 'email.complained', data: {} }))).status).toBe(200)
+    expect(onComplained).toHaveBeenCalledOnce()
 
-    expect(onComplained).not.toHaveBeenCalled()
+    expect((await email.webhookHandler(verified('email.opened') as never, webhookRequest({ type: 'email.opened', data: {} }))).status).toBe(200)
+    const malformed = new Request('https://x.convex.site/resend-webhook', { method: 'POST', body: 'not json' })
+    expect((await email.webhookHandler(verified() as never, malformed)).status).toBe(202)
+    expect(onComplained).toHaveBeenCalledOnce()
   })
 })

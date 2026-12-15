@@ -10,7 +10,7 @@ import { action, env, internalAction, internalMutation, internalQuery, type Muta
 import { logBackend } from '../../core/log.js'
 import { inTopic } from './preferences.js'
 import { createSandboxInboxCache, readSandboxMail, SandboxInboxError } from '../../email/sandbox-inbox.js'
-import { verifyWebhookSignature } from '../../core/webhook-signatures.js'
+import { verifiedWebhookId } from '../../core/webhook-signatures.js'
 
 /**
  * Email sending, served by the `backend` component itself via the nested Resend
@@ -584,23 +584,35 @@ const TRACKED_EMAIL_EVENTS = new Set([
 ])
 
 /**
- * Verify and process an email-provider event webhook. The mounting app routes
- * its public `/email/events` endpoint here (via `setupEmail().webhookHandler`),
- * passing the raw body + headers.
+ * Verify, claim and track an email-provider event webhook. The mounting app
+ * routes its public `/email/events` endpoint here (via
+ * `setupEmail().webhookHandler`), passing the raw body + headers.
  *
- * Fail-closed: no `EMAIL_WEBHOOK_SECRET` → `503` (never silent acceptance);
- * signature invalid across the rotation accept-list (comma-separated secrets)
- * → `403`; verified → the 8 status-tracked `email.*` types update the email's
- * delivery record (making `useEmailStatus()` reactive) and everything answers
- * `202` with the parsed type so the app layer can dispatch its handlers.
- * The one webhook verifier (`core/webhook-signatures.ts`, Standard Webhooks, which
- * Svix's scheme is) refuses a timestamp more than five minutes off either
- * way, so stale replays fail verification.
+ * In order, nothing of the body read before its signature verifies (S6):
+ *
+ * - No `EMAIL_WEBHOOK_SECRET` → `503` (never silent acceptance).
+ * - A signature that verifies under none of the rotation accept-list's
+ *   secrets → `403`. The one webhook verifier (`core/webhook-signatures.ts`,
+ *   Standard Webhooks, which Svix's scheme is) refuses a timestamp more than
+ *   five minutes off either way, so a stale replay fails here.
+ * - Verified: the delivery is claimed under its signed `svix-id` (S7,
+ *   `webhooks.claim`). Claimed already and settled → `200`; claimed and
+ *   still running → `409`, so the provider tries again later.
+ * - Claimed now: the 8 status-tracked `email.*` types update the email's
+ *   delivery record (making `useEmailStatus()` reactive), and it answers
+ *   `202` with the parsed type, so the app layer dispatches its handlers
+ *   and settles the claim. A tracking update that throws answers `500`
+ *   with the claim still leased, for the app layer to give up.
+ *
+ * Every answer past the signature carries the verified id.
  */
+const vWebhookAnswer = v.object({ status: v.number(), body: v.string(), type: v.optional(v.string()), deliveryId: v.optional(v.string()), lease: v.optional(v.number()) })
+
 export const handleWebhook = action({
   args: { body: v.string(), headers: v.record(v.string(), v.string()) },
-  returns: v.object({ status: v.number(), body: v.string(), type: v.optional(v.string()) }),
-  handler: async (ctx, args) => {
+  returns: vWebhookAnswer,
+  // Annotated: the answer carries the claim's lease, which TypeScript cannot infer through `internal`.
+  handler: async (ctx, args): Promise<Infer<typeof vWebhookAnswer>> => {
     const secrets = (env.EMAIL_WEBHOOK_SECRET ?? '')
       .split(',')
       .map(entry => entry.trim())
@@ -609,13 +621,14 @@ export const handleWebhook = action({
       return { status: 503, body: 'Webhook secret not configured' }
     }
 
-    if (!verifyWebhookSignature(secrets, args.body, args.headers)) {
+    const deliveryId = verifiedWebhookId(secrets, args.body, args.headers)
+    if (deliveryId === null) {
       return { status: 403, body: 'Invalid signature' }
     }
 
     // The verifier parses nothing, so the event is parsed here, from the
     // body it verified. An authentic body that is not JSON carries no event
-    // type and takes the unknown-event path below.
+    // type and takes the unknown-event path in the app layer.
     let payload: unknown
     try {
       payload = JSON.parse(args.body)
@@ -627,12 +640,22 @@ export const handleWebhook = action({
     const type = typeof (payload as { type?: unknown } | null)?.type === 'string'
       ? (payload as { type: string }).type
       : undefined
+    const claimed = await ctx.runMutation(internal.webhooks.claim, { service: 'email', deliveryId, sender: 'resend', ...(type === undefined ? {} : { type }) })
+    if (claimed.status === 'duplicate') return { status: 200, body: 'Already processed', type, deliveryId }
+    if (claimed.status === 'in_flight') return { status: 409, body: 'Delivery in progress', type, deliveryId }
+    const { lease } = claimed
     if (type && TRACKED_EMAIL_EVENTS.has(type)) {
       // The exact call the provider component's own webhook handler makes
       // after ITS verification — forwarding pre-verified events skips the
       // duplicate check (and its missing-secret throw). Pinned by tests.
-      await ctx.runMutation(components.resend.lib.handleEmailEvent, { event: payload })
+      try {
+        await ctx.runMutation(components.resend.lib.handleEmailEvent, { event: payload })
+      }
+      catch (error) {
+        logBackend('error', 'webhook.tracking_failed', 'An email delivery event could not update its email\'s status; the provider will send it again.', error)
+        return { status: 500, body: '', type, deliveryId, lease }
+      }
     }
-    return { status: 202, body: '', type }
+    return { status: 202, body: '', type, deliveryId, lease }
   },
 })

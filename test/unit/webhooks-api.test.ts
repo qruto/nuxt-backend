@@ -20,7 +20,7 @@ const findOne = 'ref:findOne'
 const components = {
   backend: {
     adapter: { findOne },
-    webhooks: { record: 'ref:webhooks.record', find: 'ref:webhooks.find', listRecent, entry, markReplayed },
+    webhooks: { record: 'ref:webhooks.record', settle: 'ref:webhooks.settle', listRecent, entry, markReplayed },
   },
 }
 

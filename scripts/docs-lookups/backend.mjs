@@ -323,7 +323,7 @@ const bytes = value => value % 1_048_576 === 0 ? `${value / 1_048_576} MiB` : `$
 /** The windows and lifetimes the package enforces: the constant behind each and how to read its value. */
 const RETENTION = [
   ['src/convex/core/webhook-guard.ts', 'WEBHOOK_BODY_LIMIT', 'Webhook body', bytes],
-  ['src/convex/components/backend/webhooks.ts', 'RETENTION_MS', 'Webhook delivery log', after('it was received')],
+  ['src/convex/components/backend/webhooks.ts', 'MIN_RETENTION_MS', 'Webhook delivery log', after('it was received')],
   ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_WINDOW_MS', 'Dev inbox window', duration],
   ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_LIMIT', 'Dev inbox read', value => `${value} messages`],
   ['src/convex/ai/context.ts', 'DEFAULT_STREAM_TIMEOUT_MS', 'Metered stream reservation', duration],

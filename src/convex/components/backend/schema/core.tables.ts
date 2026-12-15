@@ -1,5 +1,6 @@
 import { defineTable } from 'convex/server'
 import { v } from 'convex/values'
+import { WEBHOOK_NOTES } from '../../../core/webhook-notes.js'
 
 /** How a webhook delivery ended, as the delivery log records it. */
 export const vDeliveryOutcome = v.union(
@@ -15,7 +16,12 @@ export const vDeliveryOutcome = v.union(
   v.literal('refused'),
   // A delivery whose signature verified and whose own signed time is outside the provider's window (Creem's `created_at`): tallied, never run.
   v.literal('stale'),
+  // A request whose signature check failed to run, so nothing about it is known: tallied, never reported.
+  v.literal('unverified'),
 )
+
+/** Why a delivery was answered as it was: one of the codes in `core/webhook-notes.ts`, never free text (S9). */
+export const vWebhookNote = v.union(...WEBHOOK_NOTES.map(note => v.literal(note)))
 
 /** One row of the webhook delivery log, as the log answers it: a delivery, or a tally of requests refused before any signature verified. */
 export const vWebhookDeliveryRow = v.object({
@@ -24,6 +30,8 @@ export const vWebhookDeliveryRow = v.object({
   type: v.optional(v.string()),
   outcome: vDeliveryOutcome,
   note: v.optional(v.string()),
+  /** The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated. */
+  objects: v.optional(v.string()),
   receivedAt: v.number(),
   count: v.optional(v.number()),
   replayedAt: v.optional(v.number()),
@@ -32,8 +40,9 @@ export const vWebhookDeliveryRow = v.object({
 /**
  * The webhook delivery log (see `webhooks.ts`) — powers redelivery dedupe and
  * the DevTools Webhooks page, never a source of truth. A delivery whose
- * signature verified gets a row in `webhookDeliveries`, kept 30 days (an `ok`
- * row is the delivery's claim, keyed `(service, deliveryId)`); a request
+ * signature verified gets a row in `webhookDeliveries`, kept for its
+ * provider's redelivery horizon (`expiresAt`; an `ok` row is the delivery's
+ * claim, keyed `(service, deliveryId)`); a request
  * answered before any signature verified is counted in `webhookTallies`, one
  * row per service and outcome. `webhookTrims` held the 0.6 ring's next trim:
  * no longer written, its row deleted by the prune, the table dropped with
@@ -49,11 +58,27 @@ export const webhookTables = {
     // were tallied; the trim ages them out with the rest.
     outcome: vDeliveryOutcome,
     note: v.optional(v.string()),
+    /** The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated: the doctor's finding. */
+    objects: v.optional(v.string()),
     receivedAt: v.number(),
     /** When an administrator last asked the provider to send this delivery again (`replayWebhookDelivery`). */
     replayedAt: v.optional(v.number()),
+    /**
+     * When the prune deletes the row: its arrival plus its provider's
+     * redelivery horizon. Absent on a row written before 0.7, which the
+     * prune ages out 30 days after it arrived.
+     */
+    expiresAt: v.optional(v.number()),
+    /**
+     * Set while the claim's handlers run (an email delivery): until then a
+     * second delivery of the id is answered `409`, and past it the claim
+     * lapses and the next delivery takes it over. Cleared when it settles.
+     */
+    leaseUntil: v.optional(v.number()),
   })
     .index('receivedAt', ['receivedAt'])
+    // The prune's order: expired rows by their expiry, and rows with none by arrival.
+    .index('expiresAt', ['expiresAt', 'receivedAt'])
     .index('service_deliveryId', ['service', 'deliveryId'])
     // Dedupe's lookup: the delivery's `ok` row, whatever else it holds.
     .index('service_deliveryId_outcome', ['service', 'deliveryId', 'outcome'])
@@ -67,6 +92,7 @@ export const webhookTables = {
       v.literal('oversized'),
       v.literal('missing_secret'),
       v.literal('stale'),
+      v.literal('unverified'),
     ),
     /** The latest such request's delivery id header, truncated. */
     deliveryId: v.string(),

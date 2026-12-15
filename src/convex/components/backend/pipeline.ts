@@ -4,6 +4,7 @@ import { wakeAtOf } from '../../billing/pipeline/apply.js'
 import type { ApplyDeliveryArgs, Effect, LedgerMove, OrderRow, RefundRow, SubscriptionRow } from '../../billing/pipeline/apply.js'
 import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../billing/pipeline/deliver.js'
 import type { BillingProviderName } from '../../billing/providers/types.js'
+import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { grantCreditsIn, lapseSubscriptionIn, restore, revoke } from './ledger.js'
@@ -449,15 +450,22 @@ export const applyDelivery = mutation({
     if (!quiet && writes.effects.length + noticed > 0 && runEffects) await scheduleRunner(ctx, runEffects, now)
     // A subscription that changes on its own later (a trial's end) is read then: the runner waits for it.
     if (wake !== null && runEffects) await scheduleRunner(ctx, runEffects, wake)
-    await logDelivery(ctx, { service: 'billing', deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...deliveryNote(result.outcomes, writes) }, now)
+    await logDelivery(ctx, { service: 'billing', sender: provider, deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...deliveryNote(result.outcomes, writes) }, now)
     return result
   },
 })
 
-/** What the delivery log records of a delivery that wrote: `ok`, its claim; `unreadable` with the objects it could not read; `refused` (S15). Neither of the last two is a claim. */
-function deliveryNote(outcomes: string[], writes: DeliveryWrites): { outcome: 'ok' | 'unreadable' | 'refused', note?: string } {
-  if (writes.unreadable.length > 0) return { outcome: 'unreadable', note: writes.unreadable.map(event => `${event.providerType} ${event.objectId ?? '(no id)'}`).join(', ') }
-  if (outcomes.includes('refused')) return { outcome: 'refused', note: 'the entity it names is not its customer\'s, or not the app\'s' }
+/**
+ * What the delivery log records of a delivery that wrote: `ok`, its claim;
+ * `unreadable`, with the objects it could not read in a field of their
+ * own; `refused` (S15). Neither of the last two is a claim. Notes are
+ * codes (S9).
+ */
+function deliveryNote(outcomes: string[], writes: DeliveryWrites): { outcome: 'ok' | 'unreadable' | 'refused', note?: WebhookNote, objects?: string } {
+  if (writes.unreadable.length > 0) {
+    return { outcome: 'unreadable', note: 'unreadable_object', objects: writes.unreadable.map(event => `${event.providerType} ${event.objectId ?? '(no id)'}`).join(', ') }
+  }
+  if (outcomes.includes('refused')) return { outcome: 'refused', note: 'entity_refused' }
   return { outcome: 'ok' }
 }
 
@@ -475,7 +483,7 @@ export const unreadableDeliveries = query({
       .withIndex('service_outcome_receivedAt', q => q.eq('service', 'billing').eq('outcome', 'unreadable').gte('receivedAt', since))
       .order('desc')
       .take(Math.min(Math.max(Math.trunc(limit), 1), 200))
-    return rows.map(row => ({ deliveryId: row.deliveryId, ...(row.type === undefined ? {} : { type: row.type }), objects: row.note ?? '', receivedAt: row.receivedAt }))
+    return rows.map(row => ({ deliveryId: row.deliveryId, ...(row.type === undefined ? {} : { type: row.type }), objects: row.objects ?? '', receivedAt: row.receivedAt }))
   },
 })
 

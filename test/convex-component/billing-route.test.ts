@@ -10,6 +10,7 @@ import type { BillingDelivery, ProviderEvent, Refund, ProviderSubscription } fro
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { createCreemProvider } from '../../src/convex/billing/providers/creem/index'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { WEBHOOK_BODY_LIMIT } from '../../src/convex/core/webhook-guard'
 import { signingSecret } from '../helpers/secrets'
 
 // The one billing webhook route over the real component: the signature
@@ -56,8 +57,8 @@ function route(served: Parameters<typeof provider>[0], events: ProviderEvent[] =
     secrets: [signingSecret()],
     catalog: { free: [], credits: [] },
     apply: args => t.mutation(api.pipeline.applyDelivery, args),
-    refuse: async (outcome, deliveryId) => {
-      await t.mutation(api.webhooks.record, { service: 'billing', deliveryId, outcome })
+    refuse: async (outcome, deliveryId, note) => {
+      await t.mutation(api.webhooks.record, { service: 'billing', deliveryId, outcome, ...(note === undefined ? {} : { note }) })
     },
     ...patch,
   }
@@ -96,7 +97,29 @@ describe('the billing route', () => {
     const answer = await handleBillingDelivery(request(), stale)
     expect(answer.status).toBe(403)
     expect(read).not.toHaveBeenCalled()
-    expect(await log()).toEqual([expect.objectContaining({ outcome: 'stale', deliveryId: 'evt_old' })])
+    // A code, never the error's message with its times (S9).
+    expect(await log()).toEqual([expect.objectContaining({ outcome: 'stale', deliveryId: 'evt_old', note: 'outside_window' })])
+  })
+
+  // S6: before 0.7 the route read the whole body and measured it after, so
+  // an endless one was never answered.
+  test('a streamed body with no length stops being read at the cap: 413, tallied, nothing verified', async () => {
+    const chunk = new Uint8Array(64 * 1024)
+    let pulled = 0
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++
+        controller.enqueue(chunk)
+      },
+    })
+    const verify = vi.fn(async () => null)
+    const streamed = route({})
+    streamed.provider = { ...streamed.provider, verifyWebhook: verify }
+    const answer = await handleBillingDelivery(new Request('https://app.test/billing/webhook', { method: 'POST', body: endless, duplex: 'half', headers: { 'webhook-id': 'evt_big' } } as RequestInit), streamed)
+    expect(answer.status).toBe(413)
+    expect(pulled * chunk.byteLength).toBeLessThanOrEqual(WEBHOOK_BODY_LIMIT + 2 * chunk.byteLength)
+    expect(verify).not.toHaveBeenCalled()
+    expect(await log()).toEqual([expect.objectContaining({ outcome: 'oversized', deliveryId: 'evt_big' })])
   })
 
   test('a refetch provider\'s delivery is read and applied in the same request, claimed, and its resend answered as a duplicate', async () => {
@@ -138,7 +161,7 @@ describe('the billing route', () => {
       const answer = await handleBillingDelivery(request('good', `evt_${index}`), route({ subscription: read }))
       expect([answer.status, read.mock.calls.length], failure.message).toEqual([202, 1])
     }
-    expect(await log()).toEqual(failures.map(() => expect.objectContaining({ outcome: 'unreadable', note: 'subscription read sub_1' })))
+    expect(await log()).toEqual(failures.map(() => expect.objectContaining({ outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription read sub_1' })))
     expect(await t.run(async ctx => ctx.db.query('billingSubscriptions').first())).toBeNull()
   })
 
@@ -148,21 +171,21 @@ describe('the billing route', () => {
       throw new ProviderAnswerError('stripe', 'subscription read', 200, 'sub_1')
     } }, [unreadable]))
     expect(answer.status).toBe(202)
-    expect(await log()).toEqual([expect.objectContaining({ outcome: 'unreadable', note: 'customer.subscription.updated sub_1' })])
+    expect(await log()).toEqual([expect.objectContaining({ outcome: 'unreadable', note: 'unreadable_object', objects: 'customer.subscription.updated sub_1' })])
   })
 
   test('rule 18: an unreadable event is answered 2xx, logged with its object, and the object read by id in its place', async () => {
     const unreadable: ProviderEvent = { type: 'unreadable', objectId: 'sub_1', providerType: 'customer.subscription.updated', refetch: { kind: 'subscription', id: 'sub_1' } }
     const answer = await handleBillingDelivery(request(), route({ subscription: async () => state() }, [unreadable]))
     expect(answer.status).toBe(202)
-    expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'customer.subscription.updated sub_1' })
+    expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'unreadable_object', objects: 'customer.subscription.updated sub_1' })
     expect(await t.run(async ctx => ctx.db.query('billingSubscriptions').first())).toMatchObject({ status: 'active' })
   })
 
   test('a read the adapter cannot make is logged unreadable with its object, answered 2xx, never retried forever', async () => {
     const answer = await handleBillingDelivery(request(), route({}))
     expect(answer.status).toBe(202)
-    expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'subscription read sub_1' })
+    expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription read sub_1' })
   })
 
   test('a versioned event whose read the adapter cannot make is dropped too: read once, 2xx, never a loop to 503', async () => {
@@ -172,7 +195,7 @@ describe('the billing route', () => {
     })
     const answer = await handleBillingDelivery(request(), route({ subscription: read }, [versioned]))
     expect([answer.status, read.mock.calls.length]).toEqual([202, 1])
-    expect(await log()).toEqual([expect.objectContaining({ outcome: 'unreadable', note: 'subscription read sub_1' })])
+    expect(await log()).toEqual([expect.objectContaining({ outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription read sub_1' })])
   })
 
   test('Creem: a refund at its row\'s version in another state asks for a read Creem has no API for; it is dropped, the row kept, 2xx', async () => {
@@ -190,6 +213,6 @@ describe('the billing route', () => {
     const answer = await handleBillingDelivery(request('good', 'evt_r2'), delivered([refunded({ status: 'succeeded' })]))
     expect([answer.status, getRefund.mock.calls.length]).toEqual([202, 1])
     expect(await t.run(async ctx => ctx.db.query('billingReversals').first())).toMatchObject({ refundId: 're_1', status: 'pending' })
-    expect((await log()).find(row => row.deliveryId === 'evt_r2')).toMatchObject({ outcome: 'unreadable', note: 'refund read re_1' })
+    expect((await log()).find(row => row.deliveryId === 'evt_r2')).toMatchObject({ outcome: 'unreadable', note: 'unreadable_object', objects: 'refund read re_1' })
   })
 })

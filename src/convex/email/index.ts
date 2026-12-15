@@ -10,8 +10,8 @@ import type {
 } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { Resend, type CreateContactOptions } from 'resend'
-import { deliveryIdOf } from '../core/webhook-signatures.js'
-import { handleWebhookDelivery, parseSecretList, type WebhookLogRefs } from '../core/webhook-guard.js'
+import { deliveryIdOf, SIGNATURE_HEADER_NAMES } from '../core/webhook-signatures.js'
+import { handleWebhookDelivery, parseSecretList, parseWebhookJson, type WebhookLogRefs, type WebhookVerdict } from '../core/webhook-guard.js'
 import {
   createEmailRenderer,
   escapeHtml,
@@ -129,7 +129,7 @@ export interface EmailComponents {
       /** Pruning of the provider component's email records, which the component's maintenance also runs. */
       cleanup: FunctionReference<'mutation', 'internal', { olderThanMs?: number }, null>
       cleanupAbandoned: FunctionReference<'mutation', 'internal', { olderThanMs?: number }, null>
-      handleWebhook: FunctionReference<'action', 'internal', { body: string, headers: Record<string, string> }, { status: number, body: string, type?: string }>
+      handleWebhook: FunctionReference<'action', 'internal', { body: string, headers: Record<string, string> }, { status: number, body: string, type?: string, deliveryId?: string }>
       /** The dev inbox: the mail a test address received, read from the provider's log of sent email (test mode only). */
       inbox: FunctionReference<'action', 'internal', { address: string }, SandboxMessage[]>
     }
@@ -863,6 +863,33 @@ function checkedRetention(retention: EmailRetention | undefined): EmailRetention
   return retention && Object.keys(retention).length > 0 ? retention : undefined
 }
 
+/** What the backend component's `email.handleWebhook` answers. */
+interface ComponentWebhookAnswer { status: number, body: string, type?: string, deliveryId?: string, lease?: number }
+
+/** The edge's verdict on the component's answer to a delivery's body. */
+function verdictOf(result: ComponentWebhookAnswer, body: string): WebhookVerdict {
+  if (result.status === 403) return { outcome: 'invalid_signature', response: new Response(result.body || null, { status: 403 }) }
+  // The component holds no secret although the app does: `app.use(backend,
+  // { env })` does not forward EMAIL_WEBHOOK_SECRET. Nothing was verified,
+  // so the request is counted like any other refused before a signature.
+  if (result.status === 503) {
+    return { outcome: 'missing_secret', note: 'component_secret_missing', response: new Response(result.body || null, { status: 503 }) }
+  }
+  const { deliveryId, type, lease } = result
+  // Every answer past the signature names the signed id: one without it
+  // ran nothing the edge can settle, so it is no success to pass on. A 2xx
+  // would tell the provider not to retry an event nobody handled.
+  if (deliveryId === undefined) {
+    return { outcome: 'handler_error', note: 'component_refused', response: new Response(null, { status: result.status < 300 ? 500 : result.status }) }
+  }
+  if (result.status === 200 || result.status === 409) return { outcome: 'duplicate', deliveryId, inFlight: result.status === 409 }
+  const claim = { deliveryId, ...(lease === undefined ? {} : { lease }), ...(type === undefined ? {} : { type }) }
+  if (result.status >= 300) {
+    return { outcome: 'handler_error', note: result.status === 500 ? 'tracking_failed' : 'component_refused', ...claim, response: new Response(null, { status: result.status }) }
+  }
+  return { outcome: 'claimed', ...claim, payload: parseWebhookJson(body).payload }
+}
+
 /**
  * App-facing email helper over the `backend` component's email module: both
  * **transactional** email (send / status / cancel + webhook) and **marketing**
@@ -1061,9 +1088,12 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
   }
 
   const webhookHandler: Email['webhookHandler'] = async (ctx, request) => {
+    // Only the headers a signature reads go to the component: any other name
+    // (`_x`, `$x`) or count a sender picks could fail the component's
+    // argument validation before anything is verified.
     const headers: Record<string, string> = {}
     request.headers.forEach((value, key) => {
-      headers[key] = value
+      if (SIGNATURE_HEADER_NAMES.has(key)) headers[key] = value
     })
 
     // The secret itself lives on the component env; the app-declared copy of
@@ -1071,40 +1101,34 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     // component.
     return handleWebhookDelivery(ctx, components.backend.webhooks, {
       service: 'email',
-      deliveryId: deliveryIdOf(headers),
+      claimedId: deliveryIdOf(headers),
       request,
       secretsConfigured: parseSecretList(readProcessEnv('EMAIL_WEBHOOK_SECRET')).length > 0,
       onUnknownEvent: options.onUnknownEvent,
-      verify: async (event, body) => {
-        let result: { status: number, body: string, type?: string }
+      // The component verifies the raw body and claims the delivery under
+      // its signed id, before anything of the body is read here.
+      verify: async (body) => {
+        let result: ComponentWebhookAnswer
         try {
           result = await ctx.runAction(refs.handleWebhook, { body, headers })
         }
-        catch (error) {
-          // Nothing is verified yet, so the type in the body is the sender's
-          // word: a verdict, not a throw, keeps it out of the delivery log.
-          // Still a 500, so the provider retries.
-          return { outcome: 'handler_error', note: `the signature check failed to run: ${error instanceof Error ? error.message : String(error)}` }
+        catch {
+          // Nothing is verified yet: a verdict, not a throw, keeps the body
+          // out of the delivery log. Still a 500, so the provider retries.
+          return { outcome: 'handler_error', note: 'verify_threw' }
         }
-        if (result.status === 403) return { outcome: 'invalid_signature', response: new Response(result.body || null, { status: 403 }) }
-        // The component holds no secret although the app does: `app.use(backend,
-        // { env })` does not forward EMAIL_WEBHOOK_SECRET. Nothing was verified,
-        // so the request is counted like any other refused before a signature.
-        if (result.status === 503) {
-          return { outcome: 'missing_secret', note: 'the backend component has no EMAIL_WEBHOOK_SECRET', response: new Response(result.body || null, { status: 503 }) }
-        }
-        if (result.status >= 300) {
-          return { outcome: 'handler_error', note: `component answered ${result.status}`, response: new Response(result.body || null, { status: result.status }) }
-        }
-        // Verified. Dispatch the typed handler; a throw propagates to a 500 so
-        // the provider redelivers against the idempotent built-ins.
-        const type = result.type
-        if (type === undefined || !(ALL_EMAIL_EVENTS as readonly string[]).includes(type)) return { outcome: 'unknown_type', type }
+        return verdictOf(result, body)
+      },
+      // A claimed delivery: the built-ins, then the typed handler. A throw
+      // propagates to a 500, and the provider redelivers against the
+      // idempotent built-ins.
+      run: async ({ type, payload }) => {
+        if (type === undefined || !(ALL_EMAIL_EVENTS as readonly string[]).includes(type)) return 'unknown_type'
         // A bounce is recorded for its account, the preferences follow the provider's, and mail sent to the app is routed, checked and stored, before any handler of the app's sees the event.
-        await builtIns(ctx, type, event.payload)
+        await builtIns(ctx, type, payload)
         const handler = events?.[type as EmailWebhookEventType]
-        if (handler) await (handler as (ctx: AnyActionCtx, event: EmailWebhookEvent) => Promise<void>)(ctx, event.payload as EmailWebhookEvent)
-        return { outcome: 'ok', type, response: new Response(result.body || null, { status: result.status }) }
+        if (handler) await (handler as (ctx: AnyActionCtx, event: EmailWebhookEvent) => Promise<void>)(ctx, payload as EmailWebhookEvent)
+        return 'ok'
       },
     })
   }
