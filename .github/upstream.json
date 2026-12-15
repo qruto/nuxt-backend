@@ -191,6 +191,12 @@
       "fallback": "None needed in 0.2.0: no agent connects"
     },
     {
+      "ask": "Build @better-auth/core's ENV so a bundler can drop it from a client bundle (a pure annotation on its Object.freeze)",
+      "owner": "better-auth/better-auth",
+      "blocks": "S13 (the starter's public output names no secret)",
+      "fallback": "The public-output check passes its getters, `get AUTH_SECRET(){…}`: they name the variable and read process.env, which a browser does not have"
+    },
+    {
       "ask": "Let `discovery.mcpServerCard` describe a server the toolkit does not mount: its `authentication` and its tools from the config, not from the toolkit handler's definitions, and a card per host",
       "owner": "benjamincanac/nuxt-agent-discovery",
       "blocks": "D7a, DMCP (the site has no MCP endpoint of its own, so its card describes the docs MCP at the docs host)",

@@ -6,7 +6,7 @@ import { ACCOUNT_DATA_SOURCES } from '../../src/convex/auth/account/data'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { STORAGE_COOKIE, STORAGE_PURPOSES } from '../../src/convex/auth/account/consent'
 import { PUSH_WORKER_URL } from '../../src/convex/email/notifications/web-push'
-import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, LEGAL_PAGE_KEYS, plainText, SUBPROCESSORS, subprocessorsInUse } from '../../src/convex/auth/account/legal'
+import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, LEGAL_PAGE_KEYS, plainText, SUBPROCESSOR_SETUP, SUBPROCESSORS, subprocessorsInUse } from '../../src/convex/auth/account/legal'
 import { LABELS } from '#hub/labels'
 import { SECURE_VISITOR_COOKIE } from '../../src/convex/core/proof'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
@@ -68,7 +68,8 @@ describe('the processors and the stored items', () => {
   })
 
   it('list web push under notifications: the browsers\' push services, and the subscription with the module\'s service worker', () => {
-    expect(SUBPROCESSORS.webPush).toMatchObject({ capability: 'notifications', configuredBy: expect.stringContaining('PUSH_PUBLIC_KEY') })
+    expect(SUBPROCESSORS.webPush).toMatchObject({ capability: 'notifications' })
+    expect(SUBPROCESSOR_SETUP.webPush).toContain('PUSH_PUBLIC_KEY')
     expect(BROWSER_STORAGE.pushSubscription).toMatchObject({ capability: 'notifications', name: PUSH_WORKER_URL, kind: 'push', consent: 'necessary' })
     expect(subprocessorsInUse(capability => capability !== 'notifications')).not.toContain('webPush')
     expect(browserStorageInUse(capability => capability !== 'notifications')).not.toContain('pushSubscription')

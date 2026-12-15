@@ -1,30 +1,30 @@
 {
   "tarball": {
     "measured": {
-      "bytes": 18208176,
-      "files": 3153
+      "bytes": 12779106,
+      "files": 2485
     },
     "ceiling": {
-      "bytes": 19200000,
-      "files": 3311
+      "bytes": 13500000,
+      "files": 2610
     }
   },
   "install": {
     "measured": {
-      "bytes": 115568860,
-      "files": 29467
+      "bytes": 74242879,
+      "files": 13213
     },
     "ceiling": {
-      "bytes": 122000000,
-      "files": 30941
+      "bytes": 78000000,
+      "files": 13874
     }
   },
   "starter": {
     "measured": {
-      "bytes": 109351
+      "bytes": 107397
     },
     "ceiling": {
-      "bytes": 115000
+      "bytes": 113000
     }
   },
   "website": {
