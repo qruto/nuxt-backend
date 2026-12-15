@@ -21,6 +21,7 @@ import {
   throttled,
   tierFor,
 } from '../../jobs-policy.js'
+import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from './_generated/server.js'
 import { addAiCost } from './costs.js'
@@ -134,6 +135,30 @@ function retuned(tiers: Doc<'jobQueue'>['tiers'], change: { name: string, perOwn
   const merged = Object.fromEntries(Object.entries({ ...tiers[name], ...fields }).filter(([, value]) => value !== null && value !== undefined))
   const others = Object.entries(tiers).filter(([key]) => key !== name)
   return Object.fromEntries(Object.keys(merged).length > 0 ? [...others, [name, merged]] : others)
+}
+
+/**
+ * How often the sweep looks at a queue with work: a job running, or one
+ * waiting in a line that is not paused. Whatever gives the queue work arms
+ * it (a job put in line or back in it, a pick, a switch turned back on),
+ * and it schedules its next look until the work is gone. The component's
+ * hourly cron is a backstop, for a chain a failed run broke.
+ */
+export const JOB_SWEEP_MS = 60 * 1000
+
+/** Arm the queue's sweep, unless one is on its way or the app has no queue to wake. */
+async function armSweep(ctx: MutationCtx): Promise<void> {
+  const row = await queueRow(ctx)
+  const now = Date.now()
+  // A second's grace: one due this moment may be the very run that asks, or has run already.
+  if (!row?.wake || (row.sweepAt !== undefined && row.sweepAt > now + 1000)) return
+  await ctx.scheduler.runAfter(JOB_SWEEP_MS, internal.jobs.sweep, {})
+  await ctx.db.patch('jobQueue', row._id, { sweepAt: now + JOB_SWEEP_MS })
+}
+
+/** The job at the head of the line, `null` when nobody waits. */
+async function firstWaiting(ctx: QueryCtx): Promise<Doc<'jobs'> | null> {
+  return await ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'queued')).first()
 }
 
 /** Running jobs, all of them: never more than the concurrency, at most twenty. */
@@ -314,6 +339,7 @@ export const join = mutation({
     const placed = job.visitor !== undefined ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner)
     const joinedAt = Date.now()
     const tier = tiers.find(entry => entry.name === (placed as { tier?: string }).tier)
+    await armSweep(ctx)
     return await ctx.db.insert('jobs', {
       ...job,
       status: 'queued',
@@ -464,16 +490,18 @@ export const pick = mutation({
       await ctx.db.patch('jobs', job._id, { status: 'running', startedAt: now, leaseUntil: now + policy.stallAfter })
       started.push({ jobId: id, kind: job.kind, args: job.args })
     }
+    if (started.length > 0) await armSweep(ctx)
     return { started, waiting: waiting.length - started.length, running: running.length + started.length }
   },
 })
 
 /**
- * The component's own sweep (crons.ts), every minute: wake the app's queue
- * when a running job's lease ran out, paused or not, so a stall still ends
- * and is heard, or when jobs wait beside a free slot in a line that runs
- * (a switch turned back on, a plan that changed). It reads and returns
- * otherwise, and does nothing in an app with no queue.
+ * The queue's sweep, every {@link JOB_SWEEP_MS} while it has work, and hourly
+ * from crons.ts as a backstop: wake the app's queue when a running job's
+ * lease ran out, paused or not, so a stall still ends and is heard, or when
+ * jobs wait beside a free slot in a line that runs (a switch turned back
+ * on, a plan that changed). It reads and returns otherwise, and does
+ * nothing in an app with no queue.
  */
 export const sweep = internalMutation({
   args: {},
@@ -484,9 +512,12 @@ export const sweep = internalMutation({
     const now = Date.now()
     const running = await runningJobs(ctx)
     const stalled = running.some(job => job.leaseUntil !== undefined && job.leaseUntil < now)
-    const waiting = await ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'queued')).first()
+    const waiting = await firstWaiting(ctx)
     const free = (row.concurrency ?? Number.POSITIVE_INFINITY) > running.length
     if (stalled || (!row.paused && waiting && free)) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'mutation', { op: 'pick' }>, { op: 'pick' })
+    // Keep the chain going while there is work. Without any it ends here:
+    // `sweepAt` is past, so the next job arms a new one.
+    if (running.length > 0 || (waiting && !row.paused)) await armSweep(ctx)
     return null
   },
 })
@@ -936,6 +967,8 @@ export const setQueue = mutation({
       if (stored) await ctx.db.patch('jobModels', stored._id, { perMinute: model.perMinute, min: model.min, max: model.max })
       else await ctx.db.insert('jobModels', { ...model, cleanStreak: 0, count429: 0 })
     }
+    // A line switched back on may have jobs waiting, which no sweep watched while it was paused.
+    if (paused === false && await firstWaiting(ctx)) await armSweep(ctx)
     return null
   },
 })
@@ -1032,6 +1065,7 @@ export const requeue = mutation({
       progress: undefined,
       retries: job.retries + 1,
     })
+    await armSweep(ctx)
     return await ctx.db.get('jobs', job._id)
   },
 })

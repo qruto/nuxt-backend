@@ -107,7 +107,12 @@ export interface AiComponents {
     /** The auth tables, where `getCosts` reads whether its caller is an administrator now. */
     adapter: { findOne: FunctionReference<'query', 'internal'> }
   }
-  persistentTextStreaming: ConstructorParameters<typeof PersistentTextStreaming>[0]
+  /**
+   * Where `ai.stream` keeps its text. Mount it in `convex.config.ts` when
+   * the app streams; an app that does not leaves it out, and with it the
+   * cron the component runs every minute.
+   */
+  persistentTextStreaming?: ConstructorParameters<typeof PersistentTextStreaming>[0]
 }
 
 /**

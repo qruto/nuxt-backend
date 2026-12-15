@@ -12,6 +12,7 @@ import type { Billing } from '../../src/convex/integrations/billing'
 import { BILLING_METERS } from '../../src/convex/integrations/billing/context'
 import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
 import { signProof, VISITOR_METHOD, withVisitor } from '../../src/convex/proof'
+import { withoutJobSweep } from '../helpers/job-sweep'
 import componentSchema from '../../src/convex/components/backend/schema'
 import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from '../../src/convex/components/backend/jobs'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
@@ -149,7 +150,7 @@ const BOB = 'BobBobBobBobBobBobBob0'
 const CY = 'CyCyCyCyCyCyCyCyCyCy00'
 
 async function drain(t: App) {
-  await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+  await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
 }
 
 async function refusal(call: Promise<unknown>) {

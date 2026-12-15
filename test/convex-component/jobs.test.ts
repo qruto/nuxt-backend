@@ -11,6 +11,7 @@ import type { Billing } from '../../src/convex/integrations/billing'
 import { BILLING_METERS } from '../../src/convex/integrations/billing/context'
 import { windowStartOf } from '../../src/convex/jobs-policy'
 import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import { withoutJobSweep } from '../helpers/job-sweep'
 
 // defineJobQueue end to end, the way backend/jobs.ts and a strips module use
 // it: a strip job holds its credits while it waits, is charged when it
@@ -247,7 +248,7 @@ async function balanceOf(t: App, workspaceId: string): Promise<number | undefine
 
 /** Run every scheduled function, the workflows' steps and sleeps included. */
 async function drain(t: App) {
-  await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+  await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
 }
 
 async function refusal(call: Promise<unknown>) {

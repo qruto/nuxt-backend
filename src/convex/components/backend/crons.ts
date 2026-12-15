@@ -11,10 +11,16 @@ import { SIGNED_URL_REFRESH_MS } from '../../files.js'
 const crons = cronJobs()
 
 crons.interval(MAINTENANCE_JOB, { minutes: MAINTENANCE_INTERVAL_MS / 60_000 }, internal.maintenance.run, {})
-// The job queue's sweep: a stalled job failed, a waiting one started. A read and nothing more without a queue.
-crons.interval('job queue sweep', { minutes: 1 }, internal.jobs.sweep, {})
+// A run is a billed function call even when it finds nothing to do, and every
+// app pays for these around the clock: keep them rare, and have what must be
+// prompt schedule itself while there is work, as the job queue does.
+
+// The job queue's sweep: a stalled job failed, a waiting one started. It runs
+// every minute on its own while the queue has work (jobs.ts); this hourly run
+// is its backstop. A read and nothing more on an idle queue.
+crons.interval('job queue sweep', { hours: 1 }, internal.jobs.sweep, {})
 // Lifecycle email: the flows' steps that came due. A read and nothing more without a flow.
-crons.interval('lifecycle email', { minutes: 5 }, internal.lifecycle.sweep, {})
+crons.interval('lifecycle email', { minutes: 15 }, internal.lifecycle.sweep, {})
 // The alerts: the email quota and the day's AI spend, on a deployment that checks in. A read and nothing more elsewhere.
 crons.interval(ALERTS_JOB, { hours: 1 }, internal.alerts.check, {})
 

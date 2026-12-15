@@ -15,6 +15,7 @@ import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenan
 import type { Billing } from '../../src/convex/integrations/billing'
 import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
 import { setupStorage } from '../../src/convex/integrations/storage'
+import { withoutJobSweep } from '../helpers/job-sweep'
 
 // Content safety's check, the way an app uses it: ai.requireSafe on an
 // upload not yet claimed (read from the component's storage through
@@ -458,7 +459,7 @@ describe('moderate on a job', () => {
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 50)
     const { jobId } = await ada.mutation(ref.create, { idea: 'A BAD strip' })
-    await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+    await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
     expect(await ada.query(ref.getJob, { jobId })).toMatchObject({ status: 'failed', error: { code: 'invalid_input', field: 'prompt', reason: 'content_blocked' } })
     expect(await balanceOf(t, ada.workspaceId!)).toBe(50)
   })
@@ -468,7 +469,7 @@ describe('moderate on a job', () => {
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 50)
     const { jobId } = await ada.mutation(ref.create, { idea: 'A fox who wants to fly' })
-    await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+    await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
     expect(await ada.query(ref.getJob, { jobId })).toMatchObject({ status: 'done' })
     expect(await balanceOf(t, ada.workspaceId!)).toBe(40)
   })
@@ -558,7 +559,7 @@ describe('the moderation policy', () => {
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 50)
     const { jobId } = await ada.mutation(ref.create, { idea: 'A BAD strip' })
-    await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+    await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
     expect(await flagRows(t)).toEqual([expect.objectContaining({ userId: ada.userId, owner: ada.workspaceId, subject: jobId, stage: 'job', blocked: true })])
   })
 
