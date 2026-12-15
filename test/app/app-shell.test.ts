@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { h } from 'vue'
+import { defineComponent, h } from 'vue'
+import { useNuxtApp } from '#imports'
 import { backendError } from '#hub/errors'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import AppShell from '../../src/runtime/shell/components/AppShell.vue'
@@ -116,6 +117,36 @@ describe('<AppShell> for a signed-in person', () => {
     // The session ended, so the menu is gone with it.
     expect(shell.find('[data-shell="account"]').exists()).toBe(false)
     expect(shell.find('[data-shell="sign-in"]').exists()).toBe(true)
+    shell.unmount()
+  })
+
+  it('speaks the sign-out for the whole page, and moves focus into the sign-in page', async () => {
+    const page = defineComponent({ setup: () => () => [h(AppShell), h('main', { id: 'landing' })] })
+    const wrapper = await mountSuspended(page, { route: '/studio', attachTo: document.body })
+    await flushPromises()
+    const signOut = wrapper.find('[data-shell="sign-out"]')
+    ;(signOut.element as HTMLElement).focus()
+    await signOut.trigger('click')
+    // The menu went with the session, so its own live region could not say it.
+    await expect.poll(() => document.querySelector('[data-backend-announcer]')?.textContent).toBe('You were signed out.')
+    await useNuxtApp().callHook('page:finish')
+    await expect.poll(() => document.activeElement?.tagName).toBe('MAIN')
+    wrapper.unmount()
+  })
+
+  it('closes the menus once a link inside is followed, not when it opens elsewhere', async () => {
+    const shell = await mountSuspended(AppShell, { slots: { brand }, attachTo: document.body })
+    await flushPromises()
+    const panel = shell.find('[data-shell="account-panel"]')
+    const hide = vi.fn()
+    Object.assign(panel.element, { hidePopover: hide })
+    const link = panel.find('a')
+    link.element.addEventListener('click', event => event.preventDefault())
+    await link.trigger('click', { metaKey: true })
+    await panel.find('[data-shell="signed-in-as"]').trigger('click')
+    expect(hide).not.toHaveBeenCalled()
+    await link.trigger('click')
+    expect(hide).toHaveBeenCalledTimes(1)
     shell.unmount()
   })
 

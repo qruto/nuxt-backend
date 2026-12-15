@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { useWaitlist, type UseWaitlistReturn, type WaitlistPlace } from '../composables/use-waitlist'
 import { provideWaitlistFormContext, type WaitlistFormSlots } from './waitlist-form'
 import type { BackendError } from '../../core/utils/backend-error'
+import { focusDropped, holdsFocus, returnFocus } from '../../core/utils/focus-return'
 
 /**
  * Join the waitlist: the address, your questions, the launch-news box
@@ -56,9 +57,15 @@ defineSlots<WaitlistFormSlots>()
 
 const waitlist = useWaitlist({ ...(props.source ? { source: props.source } : {}), shareTo: () => props.shareTo })
 
-// The place part unmounts the moment the entry is gone, so the form says so for it.
-watch(() => waitlist.step.value, (step, before) => {
-  if (before === 'status' && step === 'join') emit('left')
+// The place part unmounts the moment the entry is gone, so the form says so
+// for it, and takes the focus its button had.
+const root = ref<HTMLElement | null>(null)
+watch(() => waitlist.step.value, async (step, before) => {
+  if (before !== 'status' || step !== 'join') return
+  const hadFocus = holdsFocus(root.value)
+  emit('left')
+  await nextTick()
+  if (hadFocus && focusDropped()) returnFocus(root.value)
 })
 
 // What a part and a slot drive the steps with: a second press while the
@@ -89,6 +96,8 @@ provideWaitlistFormContext({
 
 <template>
   <div
+    ref="root"
+    tabindex="-1"
     data-backend
     data-waitlist="root"
     :data-state="waitlist.step.value"

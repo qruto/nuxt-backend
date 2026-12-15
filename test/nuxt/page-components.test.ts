@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexError } from 'convex/values'
 import type { PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, Subscription } from '#hub/billing-records'
@@ -367,6 +367,10 @@ mockNuxtImport('useHead', () => useHead)
 mockNuxtImport('navigateTo', () => navigateTo)
 // The pricing table's sign-in link and campaign read the address.
 mockNuxtImport('useRoute', () => () => route)
+
+// An app that sells: what is asked of `api.backend.billing` is mocked above.
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
+config.global.provide = { ...config.global.provide, [BackendApiKey as symbol]: { billing: {} } }
 
 // Runtime config is NOT mocked — the components fall back to the default page
 // paths ('/login', '/pricing') when `public.backend.pages` is absent, which is
@@ -2256,7 +2260,7 @@ describe('SecuritySettings accessibility', () => {
 
   it('takes its copy from the labels prop', () => {
     const wrapper = mount(SecuritySettings, { props: { labels: { passkeys: 'Your passkeys', removeNamed: 'Delete {name}' } } })
-    expect(wrapper.find('[data-security="section-passkeys"] h3').text()).toBe('Your passkeys')
+    expect(wrapper.find('[data-security="section-passkeys"] h2').text()).toBe('Your passkeys')
     expect(wrapper.find('[data-security="remove"]').attributes('aria-label')).toBe('Delete Laptop')
   })
 })

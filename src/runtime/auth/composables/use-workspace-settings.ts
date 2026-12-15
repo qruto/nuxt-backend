@@ -4,6 +4,7 @@ import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { asWritten } from '../../core/utils/as-written'
+import { useApiNamespace } from '../../core/utils/namespace'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { formatDate, formatMoney } from '../../core/utils/format'
 import type { UseBillingReturn } from '../../billing/composables/use-billing'
@@ -19,7 +20,7 @@ import { useWorkspace, type UseWorkspaceReturn, type Workspace } from './use-wor
 
 /** Options for {@link useWorkspaceSettings}. */
 export interface UseWorkspaceSettingsOptions {
-  /** The sections shown, in order. Default: `['workspaces', 'billing', 'credits']`. */
+  /** The sections shown, in order. Default: `['workspaces', 'billing', 'credits']`. An app without billing shows neither of the last two. */
   sections?: MaybeRefOrGetter<WorkspaceSettingsSection[] | undefined>
   /** Pricing page path for the "view plans" link. Default: the resolved default-page path. */
   pricingPath?: MaybeRefOrGetter<string | undefined>
@@ -97,7 +98,9 @@ export interface UseWorkspaceSettingsReturn {
  * ```
  */
 export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}): UseWorkspaceSettingsReturn {
-  const sections = computed<WorkspaceSettingsSection[]>(() => toValue(options.sections) ?? ['workspaces', 'billing', 'credits'])
+  // An app without the `billing` key has no plan and no credits to show, or to wait for.
+  const sells = useApiNamespace('billing') !== undefined
+  const sections = computed<WorkspaceSettingsSection[]>(() => (toValue(options.sections) ?? ['workspaces', 'billing', 'credits']).filter(section => section === 'workspaces' || sells))
   const workspace = useWorkspace()
   const billing = useBilling()
   const credits = useCredits()
@@ -251,7 +254,7 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
     refreshCredits,
   }))
 
-  const isLoading = computed(() => (billing.subscription.value === undefined && !billing.error.value) || credits.isLoading.value)
+  const isLoading = computed(() => sells && ((billing.subscription.value === undefined && !billing.error.value) || credits.isLoading.value))
   return {
     workspace,
     billing,

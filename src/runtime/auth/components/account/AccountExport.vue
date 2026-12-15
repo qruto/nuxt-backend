@@ -18,12 +18,12 @@ const titleId = `${view.id}-export`
     data-account="section-export"
     :aria-labelledby="titleId"
   >
-    <h3
+    <h2
       :id="titleId"
       data-account="section-title"
     >
       {{ t('exportTitle') }}
-    </h3>
+    </h2>
     <p data-account="note">
       {{ t('exportNote') }}
     </p>

@@ -1,5 +1,6 @@
-import { computed, effectScope, watch } from 'vue'
+import { computed, effectScope, inject, watch } from 'vue'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
+import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { NuxtApp } from '#app'
 import { useAuth } from '../composables/use-auth'
 import { usePagePath } from '../../core/composables/use-page-path'
@@ -40,54 +41,76 @@ export function leavesAlone(path: string, own: ReadonlyArray<string | null>): bo
 /** What the watch needs of the app. */
 export interface WatchOnboarding {
   nuxtApp: NuxtApp
-  router: Pick<Router, 'push'> & { currentRoute: { value: Pick<RouteLocationNormalizedLoaded, 'path' | 'fullPath'> } }
+  router: Pick<Router, 'push' | 'afterEach'> & { currentRoute: { value: Pick<RouteLocationNormalizedLoaded, 'path' | 'fullPath'> } }
+}
+
+/** The watch itself, once the app has a client to read through. */
+function watchAccount({ nuxtApp, router }: WatchOnboarding): void {
+  void nuxtApp.vueApp.runWithContext(() => nuxtApp.runWithContext(() => {
+    const { isSignedIn, impersonating, user } = useAuth()
+    const onboarding = useOnboarding()
+    const welcome = usePagePath('welcome')
+    const login = usePagePath('login')
+    const alone = [welcome, usePagePath('acceptInvitation'), login, usePagePath('invite'), usePagePath('waitlist'), usePagePath('keepAccount')]
+    const account = useApiNamespace<ConsentsApi>('account')
+    const consents = useLiveQuery(account?.getConsents, () => (isSignedIn.value ? {} : 'skip'))
+
+    const recent = computed(() => {
+      const created = (user.value as { createdAt?: Date | string | number } | null)?.createdAt
+      return created !== undefined && Date.now() - new Date(created).getTime() < ONBOARDING_REDIRECT_WINDOW_MS
+    })
+    // The consents come first: no redirect until they are answered (or the app asks none).
+    const answered = computed(() => {
+      if (!account?.getConsents) return true
+      const view = consents.data.value as { missing?: string[] } | null | undefined
+      return view != null && (view.missing ?? []).length === 0
+    })
+    const due = computed(() => isSignedIn.value && !impersonating.value && onboarding.onboardedAt.value === null && answered.value && recent.value)
+
+    let sent = false
+    // Watched with the route: the account is often known while the person
+    // is still on the sign-in page.
+    watch([due, () => router.currentRoute.value.path], ([now]) => {
+      if (!now || sent || !welcome.value) return
+      const here = router.currentRoute.value
+      // Still on the sign-in page: the look waits for the page they go on to.
+      if (leavesAlone(here.path, [login.value])) return
+      // One look: the person stays where they are (the first run itself, or
+      // a flow they are in the middle of), or is led to the first run.
+      sent = true
+      if (leavesAlone(here.path, alone.map(page => page.value))) return
+      // The page they were headed for comes back once the first run is over.
+      void router.push(here.fullPath && here.fullPath !== '/' ? { path: welcome.value, query: { redirect: here.fullPath } } : welcome.value)
+    }, { immediate: true })
+  }))
 }
 
 /**
  * Watch for a signed-in account that never finished the first run, and
  * send it to `/welcome` once. Call it inside the app's context; it returns
  * what stops the watch.
+ *
+ * It reads through the backend client, which an app may load with the first
+ * page that needs it, in a route middleware: without one yet, the watch
+ * starts after the navigation that brought it.
  */
-export function watchOnboarding({ nuxtApp, router }: WatchOnboarding): () => void {
+export function watchOnboarding(options: WatchOnboarding): () => void {
+  const { nuxtApp, router } = options
   const scope = effectScope(true)
-  scope.run(() => {
-    void nuxtApp.vueApp.runWithContext(() => nuxtApp.runWithContext(() => {
-      const { isSignedIn, impersonating, user } = useAuth()
-      const onboarding = useOnboarding()
-      const welcome = usePagePath('welcome')
-      const login = usePagePath('login')
-      const alone = [welcome, usePagePath('acceptInvitation'), login, usePagePath('invite'), usePagePath('waitlist'), usePagePath('keepAccount')]
-      const account = useApiNamespace<ConsentsApi>('account')
-      const consents = useLiveQuery(account?.getConsents, () => (isSignedIn.value ? {} : 'skip'))
-
-      const recent = computed(() => {
-        const created = (user.value as { createdAt?: Date | string | number } | null)?.createdAt
-        return created !== undefined && Date.now() - new Date(created).getTime() < ONBOARDING_REDIRECT_WINDOW_MS
-      })
-      // The consents come first: no redirect until they are answered (or the app asks none).
-      const answered = computed(() => {
-        if (!account?.getConsents) return true
-        const view = consents.data.value as { missing?: string[] } | null | undefined
-        return view != null && (view.missing ?? []).length === 0
-      })
-      const due = computed(() => isSignedIn.value && !impersonating.value && onboarding.onboardedAt.value === null && answered.value && recent.value)
-
-      let sent = false
-      // Watched with the route: the account is often known while the person
-      // is still on the sign-in page.
-      watch([due, () => router.currentRoute.value.path], ([now]) => {
-        if (!now || sent || !welcome.value) return
-        const here = router.currentRoute.value
-        // Still on the sign-in page: the look waits for the page they go on to.
-        if (leavesAlone(here.path, [login.value])) return
-        // One look: the person stays where they are (the first run itself, or
-        // a flow they are in the middle of), or is led to the first run.
-        sent = true
-        if (leavesAlone(here.path, alone.map(page => page.value))) return
-        // The page they were headed for comes back once the first run is over.
-        void router.push(here.fullPath && here.fullPath !== '/' ? { path: welcome.value, query: { redirect: here.fullPath } } : welcome.value)
-      }, { immediate: true })
-    }))
+  const begin = () => scope.run(() => watchAccount(options))
+  // The client is provided first, its session last: with the session, both are there.
+  const hasClient = () => nuxtApp.vueApp.runWithContext(() => inject(ConvexAuthStateKey, null)) !== null
+  if (hasClient()) {
+    begin()
+    return () => scope.stop()
+  }
+  const stopWaiting = router.afterEach(() => {
+    if (!hasClient()) return
+    stopWaiting()
+    begin()
   })
-  return () => scope.stop()
+  return () => {
+    stopWaiting()
+    scope.stop()
+  }
 }

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, h, watch } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 import { valueLabel, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
 import type { InvitationDetails } from '../../composables/use-workspace'
 import { useAcceptInvitation } from '../../composables/use-accept-invitation'
 import type { BackendError } from '../../../core/utils/backend-error'
+import { useOutcomeFocus } from '../../../core/utils/focus-return'
 import { SingleRoot, VNodes } from '../../../core/utils/vnodes'
 import { provideAcceptInvitationContext, type AcceptInvitationSlots, type AcceptInvitationActionsContext } from './accept-invitation'
 
@@ -72,6 +73,11 @@ const context = computed<AcceptInvitationActionsContext>(() => ({
   answering: answering.value,
 }))
 
+// The answer takes the buttons away: focus moves to the sentence that says it.
+const root = ref<HTMLElement | null>(null)
+const note = ref<HTMLElement | null>(null)
+const { remember } = useOutcomeFocus(root, note, () => state.value === 'accepted' || state.value === 'declined')
+
 /** Who invited the person to which workspace, the names in bold, in the reader's language. */
 const invited = computed(() => {
   const current = invitation.value
@@ -94,10 +100,12 @@ const invited = computed(() => {
       v-bind="context"
     >
       <div
+        ref="root"
         data-backend
         :data-invitation="state"
         :aria-busy="state === 'loading' || pending ? 'true' : undefined"
         :data-loading="state === 'loading' ? '' : undefined"
+        @click.capture="remember"
       >
         <p
           v-if="state === 'loading'"
@@ -123,6 +131,8 @@ const invited = computed(() => {
         </p>
         <p
           v-else-if="state === 'accepted'"
+          ref="note"
+          tabindex="-1"
           data-invitation="message"
           role="status"
           aria-live="polite"
@@ -136,6 +146,8 @@ const invited = computed(() => {
         </p>
         <p
           v-else-if="state === 'declined'"
+          ref="note"
+          tabindex="-1"
           data-invitation="message"
           role="status"
           aria-live="polite"

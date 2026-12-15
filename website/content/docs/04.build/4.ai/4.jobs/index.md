@@ -253,7 +253,11 @@ const job = useJob(() => strip.value?.jobId)
 
 ::field-group
   :::field{name="status" type="ComputedRef<'queued' | 'running' | 'done' | 'failed' | 'canceled' | undefined>"}
-  Where the job is. `undefined` while it loads.
+  Where the job is. `undefined` while it loads, and for a job the person may not read.
+  :::
+
+  :::field{name="isLoading / isReady"}
+  `isLoading` is `true` until the job is read, and `isReady` is `true` once it is: with no `status` then, there is no such job for this person.
   :::
 
   :::field{name="waitingOn" type="ComputedRef<'line' | 'owner' | 'paused' | undefined>"}
@@ -281,7 +285,7 @@ const job = useJob(() => strip.value?.jobId)
   :::
 
   :::field{name="error" type="ComputedRef<BackendError | null>"}
-  Why the job failed, as a catalog error. Its message is safe to show: the provider's own error stays in your logs.
+  Why the job failed, as a catalog error, else why it could not be read. Its message is safe to show: the provider's own error stays in your logs.
   :::
 
   :::field{name="canCancel" type="ComputedRef<boolean>"}

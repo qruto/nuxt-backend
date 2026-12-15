@@ -10,16 +10,28 @@
  *
  * @internal
  */
+import { ref } from 'vue'
+import { useOutcomeFocus } from '../../core/utils/focus-return'
 import { useReportNotice } from './report-form'
 
 const notice = useReportNotice()
 const { t, id, form } = notice
+// Sending takes the form away: focus moves to the sentence that says it arrived.
+const root = ref<HTMLElement | null>(null)
+const note = ref<HTMLElement | null>(null)
+const { remember } = useOutcomeFocus(root, note, () => notice.state.value === 'sent')
+const submit = () => {
+  remember()
+  return notice.submit()
+}
 const invalid = (field: string) => (notice.invalidField.value === field ? true : undefined)
 </script>
 
 <template>
   <p
     v-if="notice.state.value === 'sent'"
+    ref="note"
+    tabindex="-1"
     data-report="sent"
     role="status"
   >
@@ -27,9 +39,10 @@ const invalid = (field: string) => (notice.invalidField.value === field ? true :
   </p>
   <form
     v-else
+    ref="root"
     data-report="notice"
     :aria-busy="notice.state.value === 'sending' || undefined"
-    @submit.prevent="notice.submit()"
+    @submit.prevent="submit"
   >
     <p data-report="intro">
       {{ t('intro') }}

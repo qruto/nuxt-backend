@@ -5,6 +5,7 @@ import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { ConvexError } from 'convex/values'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { registerComponents } from '../helpers/register-components'
 import { useAccountData } from '../../src/runtime/auth/composables/use-account-data'
 import { useAcceptInvitation } from '../../src/runtime/auth/composables/use-accept-invitation'
 import { useConsentPrompt } from '../../src/runtime/auth/composables/use-consent-prompt'
@@ -98,6 +99,22 @@ describe('useAcceptInvitation', () => {
     expect(view.isPending.value).toBe(false)
   })
 
+  it('moves focus to the outcome once <AcceptInvitation> is answered: the buttons go with it', async () => {
+    const { AcceptInvitation } = await registerComponents('AcceptInvitation')
+    for (const answer of ['accept', 'decline']) {
+      invited()
+      const wrapper = await mountSuspended(AcceptInvitation!, { props: { invitationId: 'inv-1' }, attachTo: document.body })
+      await flushPromises()
+      const button = wrapper.findAll('button').find(candidate => candidate.text().toLowerCase().startsWith(answer))!
+      ;(button.element as HTMLElement).focus()
+      await button.trigger('click')
+      await flushPromises()
+      expect(wrapper.find('button').exists(), answer).toBe(false)
+      expect(document.activeElement, answer).toBe(wrapper.find('[data-invitation="message"]').element)
+      wrapper.unmount()
+    }
+  })
+
   it('has nothing to answer without an invitation', async () => {
     const view = await setup(() => useAcceptInvitation({ invitationId: 'inv-404' }))
     expect(view.state.value).toBe('missing')
@@ -121,6 +138,24 @@ describe('useAcceptInvitation', () => {
     expect(view.state.value).toBe('error')
     expect(view.error.value).not.toBeNull()
     expect(view.errorText.value).toEqual(expect.any(String))
+  })
+})
+
+describe('<AccountData>', () => {
+  it('keeps focus on the deletion as it is scheduled and taken back: each puts another section there', async () => {
+    const { AccountData } = await registerComponents('AccountData')
+    backend.state.queries['backend:getAccountDeletion'] = null
+    const wrapper = await mountSuspended(AccountData!, { attachTo: document.body })
+    await flushPromises()
+    const section = () => wrapper.find('[data-account="section-delete"]')
+    for (const deletion of [{ requestedAt: Date.now(), deletesAt: Date.now() + 30 * DAY }, null]) {
+      ;(section().find('button').element as HTMLElement).focus()
+      backend.state.queries['backend:getAccountDeletion'] = deletion
+      await flushPromises()
+      expect(section().attributes('data-state')).toBe(deletion ? 'scheduled' : undefined)
+      expect(document.activeElement).toBe(section().element)
+    }
+    wrapper.unmount()
   })
 })
 

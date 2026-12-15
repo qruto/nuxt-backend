@@ -44,9 +44,9 @@ export interface ModuleOptions {
    * the shared rules on every page, and each component's own styles in its
    * chunk, for the capabilities the build detects; all inside
    * `@layer nuxt-backend`, so any rule of the app's wins. `false` drops
-   * every package stylesheet from the client and server builds: the
-   * components keep their markup, `data-*` hooks and accessibility
-   * attributes, unstyled.
+   * every package stylesheet from the client and server builds, but for the
+   * rules that hide words meant for screen readers: the components keep
+   * their markup, `data-*` hooks and accessibility attributes, unstyled.
    */
   css?: boolean
   /**

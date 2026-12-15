@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { navigateTo } from '#imports'
 import PageFrame from '../shell/components/PageFrame.vue'
-import { usePagePath } from '../core/composables/use-page-path'
+import { useSignedOutLanding } from '../auth/utils/sign-out'
 import { useLabels } from '../core/composables/use-labels'
 
 /**
@@ -16,8 +15,8 @@ import { useLabels } from '../core/composables/use-labels'
  */
 defineOptions({ name: 'BackendSecurityPage' })
 const { t } = useLabels('security')
-const login = usePagePath('login')
-const signedOut = () => navigateTo(login.value ?? '/')
+const { t: shell } = useLabels('shell')
+const signedOut = useSignedOutLanding(shell)
 </script>
 
 <template>

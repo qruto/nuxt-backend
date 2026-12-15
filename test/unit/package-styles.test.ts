@@ -2,9 +2,9 @@ import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { detectCapabilities } from '../../src/nuxt/capabilities'
-import { dropsStylesheet, styledCapabilities } from '../../src/nuxt/styles'
+import { dropsStylesheet, hiddenTextRules, registerStyles, styledCapabilities } from '../../src/nuxt/styles'
 import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath } from '../../src/ui/registry'
 
 // The package's stylesheets: the tokens and the shared rules load on every
@@ -13,6 +13,10 @@ import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath } fro
 // does not use, or all of them with `css: false`.
 
 const runtimeDir = fileURLToPath(new URL('../../src/runtime', import.meta.url))
+
+// The Vite plugins a registration adds, for the test to run itself.
+const plugins = vi.hoisted((): Array<{ transform: (code: string, id: string) => { code: string } | undefined }> => [])
+vi.mock('@nuxt/kit', async original => ({ ...await original<object>(), addVitePlugin: (plugin: typeof plugins[number]) => plugins.push(plugin) }))
 let root: string | undefined
 afterEach(() => root && rmSync(root, { recursive: true, force: true }))
 
@@ -92,6 +96,32 @@ describe('the package stylesheets', () => {
       expect(none(id('auth/components/AuthForm.vue', '?vue&type=script&setup=true&lang.ts'))).toBe(false)
       expect(none('/app/app/assets/main.css')).toBe(false)
       expect(none('/app/app/components/AuthForm.css')).toBe(false)
+    })
+
+    it('keep the words meant for screen readers hidden with `css: false`, and no other rule', () => {
+      const sheets = globSync('*/components/**/*.css', { cwd: runtimeDir }).map(file => file.replaceAll('\\', '/'))
+      const hiding = sheets.filter(sheet => /^\s+clip-path: inset\(50%\)/m.test(readFileSync(join(runtimeDir, sheet), 'utf8')))
+      expect(hiding.length).toBeGreaterThan(10)
+      for (const sheet of sheets) {
+        const code = hiddenTextRules(readFileSync(join(runtimeDir, sheet), 'utf8'))
+        const rules = [...code.matchAll(/\{([^{}]*)\}/g)].map(match => match[1]!)
+        expect(rules.every(rule => rule.includes('clip-path: inset(50%)') && rule.includes('position: absolute')), sheet).toBe(true)
+        // A name hidden only on a narrow screen is no such word.
+        expect(rules.length > 0, sheet).toBe(hiding.includes(sheet) && sheet !== 'shell/components/AccountMenu.css')
+        if (code) expect(code).toMatch(/^@layer nuxt-backend\{/)
+      }
+    })
+
+    it('say so in the build\'s own transform: emptied but for those words, and untouched when styled', () => {
+      const transformed = (css: boolean | undefined, sheet: string) => {
+        plugins.length = 0
+        registerStyles(css, { billing: true, notifications: true } as never, { resolve: () => runtimeDir } as never, { options: { css: [] } } as never)
+        const code = readFileSync(join(runtimeDir, sheet), 'utf8')
+        return plugins[0]!.transform(code, join(runtimeDir, sheet))?.code
+      }
+      expect(transformed(false, 'shell/components/AccountMenu.css')).toBe('')
+      expect(transformed(false, 'events/components/AuditLog.css')).toMatch(/\[data-audit='status'\]/)
+      expect(transformed(undefined, 'events/components/AuditLog.css')).toBeUndefined()
     })
 
     it('read a Windows path as the same file, whatever its separators and letter case', () => {

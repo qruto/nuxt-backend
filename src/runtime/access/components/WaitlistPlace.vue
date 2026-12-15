@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
+import ConfirmDialog from '../../core/components/ConfirmDialog.vue'
+import { useConfirmation } from '../../core/utils/confirmation'
 import { formatDate, formatNumber } from '../../core/utils/format'
 import type { WaitlistPlaceProps } from '../../parts'
 import { injectWaitlistFormContext } from './waitlist-form'
@@ -11,7 +13,7 @@ import { injectWaitlistFormContext } from './waitlist-form'
  * waitlist keeps rank private, the day they joined, how far their friends
  * moved them and the next wave; the honest words about how people are
  * admitted, what their link does for them
- * (`WaitlistShare`), and Leave. It follows the list live. No names and no
+ * (`WaitlistShare`), and Leave, which asks first. It follows the list live. No names and no
  * leaderboards are ever shown. `<WaitlistForm>`'s last step, and the body of
  * the `/waitlist` page.
  */
@@ -54,6 +56,13 @@ const facts = computed(() => {
   if (wave?.opensAt) lines.push(t('waveOpens', { date: utcDay(wave.opensAt) }))
   return lines
 })
+
+// The place is gone for good, with what friends added to it.
+const confirmation = useConfirmation()
+const leave = async () => {
+  if (props.waitlist.isPending.value || !(await confirmation.ask(t('leaveConfirm')))) return
+  await props.waitlist.leave()
+}
 
 /** What the person reads first, by where they stand. */
 const headline = computed(() => {
@@ -118,10 +127,15 @@ const headline = computed(() => {
       type="button"
       data-waitlist="leave"
       :aria-disabled="waitlist.isPending.value ? 'true' : undefined"
-      @click="waitlist.leave"
+      @click="leave"
     >
       {{ waitlist.isPending.value ? t('leaving') : t('leave') }}
     </button>
+    <ConfirmDialog
+      :confirmation="confirmation"
+      :accept-label="t('leave')"
+      :cancel-label="t('leaveCancel')"
+    />
   </section>
 </template>
 

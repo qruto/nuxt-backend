@@ -3,6 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { useNuxtApp } from '#imports'
 import { defineComponent, h, ref } from 'vue'
+import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { leavesAlone, ONBOARDING_REDIRECT_WINDOW_MS, watchOnboarding } from '../../src/runtime/auth/utils/onboarding-redirect'
 
@@ -34,7 +35,7 @@ async function start(): Promise<void> {
       return () => h('div')
     },
   }))
-  stops.push(watchOnboarding({ nuxtApp, router: { currentRoute: route as never, push } }))
+  stops.push(watchOnboarding({ nuxtApp, router: { currentRoute: route as never, push, afterEach: () => () => {} } }))
   await flushPromises()
 }
 
@@ -44,6 +45,43 @@ beforeEach(() => {
   backend = createBackendMock({ user: { createdAt: new Date(Date.now() - 60_000) } })
   backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
   backend.state.queries['backend:getConsents'] = consents()
+})
+
+describe('an app that loads its client late', () => {
+  it('starts once a navigation has brought the client, and once only', async () => {
+    let nuxtApp!: ReturnType<typeof useNuxtApp>
+    await mountSuspended(defineComponent({
+      setup() {
+        nuxtApp = useNuxtApp()
+        return () => h('div')
+      },
+    }))
+    const provides = nuxtApp.vueApp._context.provides as Record<symbol, unknown>
+    const state = provides[ConvexAuthStateKey as symbol]
+    const navigated = new Set<() => void>()
+    const afterEachStub = (guard: () => void) => {
+      navigated.add(guard)
+      return () => navigated.delete(guard)
+    }
+    const navigate = async () => {
+      for (const guard of [...navigated]) guard()
+      await flushPromises()
+    }
+    // The public page the person arrived on: no client, so no session to read.
+    Reflect.deleteProperty(provides, ConvexAuthStateKey as symbol)
+    try {
+      stops.push(watchOnboarding({ nuxtApp, router: { currentRoute: route as never, push, afterEach: afterEachStub as never } }))
+      await navigate()
+      expect(push).not.toHaveBeenCalled()
+    }
+    finally {
+      provides[ConvexAuthStateKey as symbol] = state
+    }
+    await navigate()
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith({ path: '/welcome', query: { redirect: '/studio' } })
+    expect(navigated.size).toBe(0)
+  })
 })
 
 describe('the redirect to the first run', () => {

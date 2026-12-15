@@ -65,14 +65,16 @@ const root = ref<HTMLElement | null>(null)
  * After an action, the button pressed may be gone (a revoked session, a
  * removed passkey) or have nothing left to do (no other session to sign
  * out). If it held focus, focus moves to the outcome, or to the next button
- * of its section, or to the section, never to the page.
+ * of its section, or to the section, never to the page. `field` selects
+ * what the action opened for the person to fill in, which comes first.
  */
-async function settleFocus(pressed: HTMLElement, section: HTMLElement | null): Promise<void> {
+async function settleFocus(pressed: HTMLElement, section: HTMLElement | null, field?: string): Promise<void> {
   await nextTick()
   if (!focusStranded(pressed)) return
+  const opened = field ? section?.querySelector<HTMLElement>(field) : null
   const outcome = root.value?.querySelector<HTMLElement>('[data-security="message"]')
   const next = section?.isConnected ? [...section.querySelectorAll<HTMLButtonElement>('button')].find(button => !button.disabled) : undefined
-  returnFocus(outcome ?? next ?? (section?.isConnected ? section : null))
+  returnFocus(opened ?? outcome ?? next ?? (section?.isConnected ? section : null))
 }
 
 /**
@@ -82,7 +84,7 @@ async function settleFocus(pressed: HTMLElement, section: HTMLElement | null): P
  * focusable (`aria-disabled`) rather than `disabled`, which would drop
  * focus to the page.
  */
-async function act(action: () => Promise<boolean>, done?: () => void): Promise<void> {
+async function act(action: () => Promise<boolean>, done?: () => void, field?: string): Promise<void> {
   // Asked before the action: its outcome may take the button, and its row, away.
   const pressed = focusedIn(root.value)
   const section = pressed?.closest<HTMLElement>('section') ?? null
@@ -92,7 +94,7 @@ async function act(action: () => Promise<boolean>, done?: () => void): Promise<v
   catch (cause) {
     emit('error', failureOf(cause))
   }
-  if (pressed) await settleFocus(pressed, section)
+  if (pressed) await settleFocus(pressed, section, field)
 }
 
 const signOut = () => act(security.signOut, () => emit('signed-out'))
@@ -124,7 +126,7 @@ provideSecuritySettingsContext({
   setPasskeyOnly: on => act(() => security.setPasskeyOnly(on)),
   twoFactorCode: security.twoFactorCode,
   backupCodes: security.backupCodes,
-  startTwoFactor: () => act(security.startTwoFactor),
+  startTwoFactor: () => act(security.startTwoFactor, undefined, '[data-security="input-two-factor-code"]'),
   confirmTwoFactor: () => act(security.confirmTwoFactor, () => emit('two-factor-enabled')),
   disableTwoFactor: () => act(security.disableTwoFactor, () => emit('two-factor-disabled')),
   regenerateBackupCodes: () => act(security.regenerateBackupCodes),
@@ -188,9 +190,9 @@ provideSecuritySettingsContext({
           data-security="section-danger"
           tabindex="-1"
         >
-          <h3 data-security="section-title">
+          <h2 data-security="section-title">
             {{ t('danger') }}
-          </h3>
+          </h2>
           <button
             data-security="sign-out"
             type="button"

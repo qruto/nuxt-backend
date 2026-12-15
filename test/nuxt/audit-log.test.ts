@@ -3,6 +3,7 @@ import { ConvexError } from 'convex/values'
 import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AuditEntry, AuditPage } from 'nuxt-backend/events'
+import AUDIT_LABELS from '../../src/convex/labels/groups/audit'
 
 // useAuditLog and <AuditLog> over a stand-in for the three reads of
 // `backend/audit.ts`: pages by cursor, each scope its own query, a scope
@@ -185,6 +186,14 @@ describe('<AuditLog>', () => {
     ])
     expect(wrapper.find('[data-audit="header"]').text()).toBe('Recent activity')
     expect(wrapper.find('time').attributes('datetime')).toBe('2026-10-19T10:00:00.000Z')
+  })
+
+  // The reader is often the actor: "You reached their first result" is about someone else.
+  it('words every event so that it reads with a name and with "You" alike', () => {
+    const sentences = (tree: object): string[] => Object.values(tree).flatMap(value => (typeof value === 'string' ? [value] : sentences(value as object)))
+    const acted = sentences(AUDIT_LABELS.events).filter(sentence => sentence.startsWith('{actor} '))
+    expect(acted.length).toBeGreaterThan(50)
+    expect(acted.filter(sentence => /^\{actor\} (?:was|is|has) |\bthem(?:selves)?\b|\btheir (?!low mark)/.test(sentence))).toEqual([])
   })
 
   it('reads a workspace\'s activity with its members\' names, under its own title, in the labels it is given', async () => {

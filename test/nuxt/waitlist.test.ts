@@ -100,6 +100,16 @@ const render = (component: object, props: Record<string, unknown> = {}, extra: R
   return wrapper
 }
 
+/** Press Leave, and say yes. */
+async function leaveFor(wrapper: VueWrapper) {
+  const leave = wrapper.find('[data-waitlist="leave"]')
+  ;(leave.element as HTMLElement).focus()
+  await leave.trigger('click')
+  await flushPromises()
+  await wrapper.find('[data-confirm="accept"]').trigger('click')
+  await flushPromises()
+}
+
 const ticketRequired = (phase: string, waitlist?: { position: number, total: number, token: string }) => ({ data: null, error: { code: 'forbidden', reason: 'ticket_required', phase, ...(waitlist ? { waitlist } : {}), message: 'Signing up needs an invite right now.', status: 403, statusText: 'FORBIDDEN' } })
 
 beforeEach(() => {
@@ -403,6 +413,10 @@ describe('<WaitlistForm>', () => {
     // The honest words and the incentive disclosure.
     expect(wrapper.find('[data-waitlist="disclosure"]').text()).toBe('We admit in waves and may also admit by other criteria. Your position can change.')
     for (const element of wrapper.element.querySelectorAll('*')) expect(element.hasAttribute('data-waitlist'), element.outerHTML.slice(0, 80)).toBe(true)
+    // Leaving takes the place and its button away: the form keeps focus.
+    await leaveFor(wrapper)
+    expect(wrapper.emitted('left')).toHaveLength(1)
+    expect(document.activeElement).toBe(wrapper.find('[data-waitlist="root"]').element)
   })
 
   it('shows a refusal as an alert the field is described by, and emits it', async () => {
@@ -579,10 +593,20 @@ describe('the /waitlist page', () => {
     window.location.hash = '#entry.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()
-    await wrapper.find('[data-waitlist="leave"]').trigger('click')
+    const leave = wrapper.find('[data-waitlist="leave"]')
+    ;(leave.element as HTMLElement).focus()
+    await leave.trigger('click')
     await flushPromises()
+    // The place is gone for good, so it asks first.
+    expect(wrapper.find('[data-confirm="text"]').text()).toContain('Leave the waitlist?')
+    await wrapper.find('[data-confirm="cancel"]').trigger('click')
+    await flushPromises()
+    expect(leaveCall).not.toHaveBeenCalled()
+    await leaveFor(wrapper)
     expect(leaveCall).toHaveBeenCalledWith({ token: 'entry.signature' })
     expect(wrapper.find('[data-waitlist="page"]').attributes('data-state')).toBe('left')
+    // Leave went with the place: focus is on the sentence that says it is done.
+    expect(document.activeElement).toBe(wrapper.find('[data-waitlist="status"]').element)
     // The join is offered again, and the tab keeps the old token no longer: a reload offers the join, not a dead link.
     expect(wrapper.find('[data-waitlist="join"]').exists()).toBe(true)
     wrapper.unmount()
@@ -648,8 +672,7 @@ describe('the /waitlist page', () => {
     window.location.hash = '#entry.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()
-    await wrapper.find('[data-waitlist="leave"]').trigger('click')
-    await flushPromises()
+    await leaveFor(wrapper)
     expect(wrapper.find('[data-waitlist="page"]').attributes('data-state')).toBe('left')
     expect(wrapper.find('[data-waitlist="status"]').text()).toBe('You left the waitlist. Your address is removed.')
     expect(wrapper.find('[data-waitlist="join"]').exists()).toBe(false)

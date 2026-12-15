@@ -104,6 +104,9 @@ importers:
       std-env:
         specifier: ^4.3.0
         version: 4.3.0
+      uqr:
+        specifier: ^0.1.3
+        version: 0.1.3
       vue:
         specifier: ^3.5.41
         version: 3.5.47(typescript@6.0.3)

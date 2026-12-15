@@ -9,7 +9,8 @@
  *
  * @internal
  */
-import { computed, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
+import { useOutcomeFocus } from '../../core/utils/focus-return'
 import { useReportAppeal } from '../composables/use-report-appeal'
 
 const props = defineProps<{
@@ -20,11 +21,20 @@ const props = defineProps<{
 const appeal = useReportAppeal(() => props.token)
 const { t, errorMessage } = appeal.labels
 const id = useId()
+// Sending takes the form away: focus moves to the appeal's state.
+const root = ref<HTMLElement | null>(null)
+const note = ref<HTMLElement | null>(null)
+const { remember } = useOutcomeFocus(root, note, () => Boolean(appeal.decision.value?.appeal))
+const submit = () => {
+  remember()
+  return appeal.send()
+}
 const errorText = computed(() => (appeal.error.value ? errorMessage(appeal.error.value) : null))
 </script>
 
 <template>
   <section
+    ref="root"
     data-report="appeal"
     :data-state="appeal.state.value"
     :aria-busy="appeal.state.value === 'checking' || undefined"
@@ -64,7 +74,7 @@ const errorText = computed(() => (appeal.error.value ? errorMessage(appeal.error
         v-else-if="appeal.state.value === 'form'"
         data-report="appeal-form"
         :aria-busy="appeal.isPending.value || undefined"
-        @submit.prevent="appeal.send()"
+        @submit.prevent="submit"
       >
         <p data-report="until">
           {{ t('appeal.until', { date: appeal.formatDate(appeal.decision.value.until) }) }}
@@ -96,6 +106,8 @@ const errorText = computed(() => (appeal.error.value ? errorMessage(appeal.error
       </form>
       <p
         v-else-if="appeal.state.value !== 'none'"
+        ref="note"
+        tabindex="-1"
         data-report="status"
         role="status"
       >

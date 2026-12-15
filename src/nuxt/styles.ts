@@ -12,7 +12,8 @@ import { UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath, type UiCapability }
 // never imported, so its rules never load. Every rule sits inside
 // `@layer nuxt-backend`, so any rule of the app's wins. A Vite plugin empties
 // the stylesheets of the capabilities the app does not use, and every one
-// with `css: false`.
+// with `css: false`, but for the rules that hide words meant for screen
+// readers alone: without them those words would show twice on the page.
 
 /**
  * The capabilities whose stylesheets load, from the build's one answer
@@ -60,9 +61,39 @@ export function dropsStylesheet(runtimeDirs: readonly string[], styled: Readonly
 }
 
 /**
+ * The rules of a packaged stylesheet that hide words meant for screen
+ * readers alone (`clip-path: inset(50%)`), in the package's layer; `''` for
+ * a stylesheet with none. A rule under a condition (`@media`) is left out:
+ * its words show on other screens, so they may show on this one.
+ *
+ * @internal
+ */
+export function hiddenTextRules(css: string): string {
+  const rules: string[] = []
+  const open: string[] = []
+  let text = ''
+  for (const char of css.replace(/\/\*[\s\S]*?\*\//g, '')) {
+    if (char === '{') {
+      open.push(text.trim())
+      text = ''
+    }
+    else if (char === '}') {
+      const selector = open.pop() ?? ''
+      if (/clip-path:\s*inset\(50%\)/.test(text) && open.every(parent => parent.startsWith('@layer'))) rules.push(`${selector}{${text.trim()}}`)
+      text = ''
+    }
+    else {
+      text += char
+    }
+  }
+  return rules.length > 0 ? `@layer nuxt-backend{${rules.join('')}}` : ''
+}
+
+/**
  * Load the tokens and the shared rules ahead of the app's own CSS, and empty
  * the stylesheets the app does not use: those of an undetected capability,
- * and every one with `css: false`, in the client and the server build alike.
+ * and every one with `css: false` but for its hidden words, in the client
+ * and the server build alike.
  */
 export function registerStyles(css: boolean | undefined, capabilities: BuildCapabilities, resolver: Resolver, nuxt: Nuxt): void {
   const runtimeDir = resolver.resolve('./runtime')
@@ -73,8 +104,8 @@ export function registerStyles(css: boolean | undefined, capabilities: BuildCapa
   addVitePlugin({
     name: 'nuxt-backend:styles',
     enforce: 'pre',
-    transform(_code, id) {
-      if (drops(id)) return { code: '', map: null }
+    transform(code, id) {
+      if (drops(id)) return { code: css === false ? hiddenTextRules(code) : '', map: null }
     },
   })
   if (css === false) return
