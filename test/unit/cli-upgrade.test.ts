@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
-import { PRODUCTION_DEPLOY, type UpgradeReport } from '../../src/cli/upgrade'
+import { PRODUCTION_DEPLOY, type UpgradeEnvelope, type UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
 import { REPLACED_FILES } from '../../src/layout'
 import { repairProjectFiles } from '../../src/cli/repair'
@@ -15,6 +15,7 @@ import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/conve
 import { packagedFunctions } from '../../src/api-lock'
 import { MANAGED_FILES } from '../../src/managed-files'
 import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES } from '../../src/templates'
+import { schemaErrors } from '../helpers/json-schema'
 import { checkoutBaseStarter, checkoutDriftedStarter, CUSTOM, customizeStarter, DRIFT, removeFixture } from '../helpers/upgrade-fixture'
 
 // `nuxt-backend upgrade` on the upgrade fixture (test/fixtures/upgrade/): the
@@ -62,9 +63,21 @@ async function upgrade(...args: string[]) {
   await runCommand(main, { rawArgs: ['upgrade', ...args, '--cwd', dir] })
 }
 
-async function upgradeJson(...args: string[]): Promise<UpgradeReport> {
+/** The JSON Schema `upgrade --json` names, which each envelope here is held to. */
+const SCHEMA = JSON.parse(readFileSync(join(__dirname, '../../website/public/schemas/upgrade.json'), 'utf-8')) as Record<string, unknown>
+
+/** The envelope `upgrade --json` prints, checked against its schema. */
+async function upgradeEnvelope(...args: string[]): Promise<UpgradeEnvelope> {
   await upgrade(...args, '--json')
-  return JSON.parse(stdout.join('\n')) as UpgradeReport
+  const envelope = JSON.parse(stdout.join('\n')) as UpgradeEnvelope
+  expect(schemaErrors(SCHEMA, envelope)).toEqual([])
+  return envelope
+}
+
+/** The run `upgrade --json` reports: its `data`, with the envelope's `dryRun` and `next`. */
+async function upgradeJson(...args: string[]): Promise<UpgradeReport> {
+  const { data, dryRun, next } = await upgradeEnvelope(...args)
+  return { ...data, dryRun, next }
 }
 
 /** Every file of the project and its text. */
@@ -108,8 +121,10 @@ describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
 
   it('writes the 0.7 files, replaces the 0.6 scaffold text, deletes nothing, and then does nothing', async () => {
     const before = snapshot()
-    const report = await upgradeJson()
-    expect(Object.keys(report).sort()).toEqual(['data', 'dryRun', 'ejected', 'layout', 'lock', 'next', 'pools', 'scaffold', 'to'])
+    const envelope = await upgradeEnvelope()
+    expect(envelope).toMatchObject({ schema: 'https://nuxt-backend.dev/schemas/upgrade.json', ok: true, command: 'upgrade', dryRun: false, deployment: { kind: 'none' }, errors: [] })
+    expect(Object.keys(envelope.data).sort()).toEqual(['api', 'ejected', 'from', 'layout', 'migrations', 'pools', 'scaffold', 'to'])
+    const report = { ...envelope.data, dryRun: envelope.dryRun, next: envelope.next }
     // No dev deployment: the workpools are not asked either.
     expect(report.pools).toMatchObject({ state: 'skipped', pools: [] })
     const after = snapshot()
@@ -126,7 +141,7 @@ describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
     for (const file of MANAGED_FILES) expect(after[`backend/${file}`], file).toBe(MANAGED_FILE_TEMPLATES[file])
     // Nothing is deleted, and every other file of the app is as it was.
     for (const path of Object.keys(before).filter(path => !managed.includes(path))) expect(after[path], path).toBe(before[path])
-    expect(report.lock).toEqual({ added: PUBLIC_API, removed: [], changed: [] })
+    expect(report.api).toEqual({ added: PUBLIC_API, removed: [], changed: [] })
     expect(report.scaffold.changes).toEqual([
       ...managed.map(file => `${file} → the managed file (it held 0.6's scaffold text)`),
       `backend/api.lock.json → ${PUBLIC_API.length} added`,
@@ -135,7 +150,7 @@ describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
     const again = await upgradeJson()
     expect(again.scaffold).toEqual({ written: [], changes: [] })
     expect(again.layout).toEqual({ ...report.layout, moved: false, replaced: [] })
-    expect(again.lock).toEqual({ added: [], removed: [], changed: [] })
+    expect(again.api).toEqual({ added: [], removed: [], changed: [] })
     expect(snapshot()).toEqual(after)
   })
 
@@ -159,10 +174,10 @@ describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
     writeFileSync(lockPath, `${JSON.stringify({ ...committed, functions }, null, 2)}\n`)
 
     const planned = await upgradeJson('--dry-run')
-    expect(planned.lock).toEqual({ added: [gained], removed: ['retiredFunction'], changed: [edited!.name] })
+    expect(planned.api).toEqual({ added: [gained], removed: ['retiredFunction'], changed: [edited!.name] })
     expect(planned.scaffold.changes).toEqual(['backend/api.lock.json → 1 added, 1 removed, 1 changed'])
     const report = await upgradeJson()
-    expect(report.lock).toEqual(planned.lock)
+    expect(report.api).toEqual(planned.api)
     expect(readFileSync(lockPath, 'utf-8')).toBe(BACKEND_FILE_TEMPLATES['api.lock.json'])
   })
 
@@ -254,7 +269,7 @@ describe('a starter of the installed version', () => {
     const report = await upgradeJson('--dry-run')
     expect(report.scaffold).toMatchObject({ written: [], changes: [] })
     expect(report.layout).toEqual({ moved: false, replaced: [], kept: [], delete: [] })
-    expect(report.lock).toEqual({ added: [], removed: [], changed: [] })
+    expect(report.api).toEqual({ added: [], removed: [], changed: [] })
   })
 })
 
@@ -279,6 +294,20 @@ describe('a Convex Auth app (test/fixtures/convex-auth)', () => {
     const before = snapshot()
     expect(await repairProjectFiles(dir)).toEqual({ written: [], changes: [] })
     expect(snapshot()).toEqual(before)
+  })
+})
+
+describe('upgrade --diff', () => {
+  beforeEach(() => {
+    dir = checkoutBaseStarter(parent)
+  })
+
+  it('reads only the ejected files, and prints them as the envelope data', async () => {
+    const before = snapshot()
+    expect(await upgradeEnvelope('--diff')).toMatchObject({ ok: true, command: 'upgrade', dryRun: true, deployment: null, data: { ejected: [] }, errors: [], next: [] })
+    expect((await upgradeEnvelope('--diff', 'PricingTable')).data).toEqual({ ejected: [] })
+    expect(snapshot()).toEqual(before)
+    expect(runConvex).not.toHaveBeenCalled()
   })
 })
 
@@ -310,31 +339,53 @@ describe('the data migrations', () => {
       ['run', '--component', 'backend', 'migrations:run', '{}'],
       LISTING,
     ])
-    expect(report.data).toEqual({ deployment: 'dev', state: 'done', migrations: statuses('done') })
+    expect(report.migrations).toEqual({ deployment: 'dev', state: 'done', migrations: statuses('done') })
     expect(process.exitCode).toBeUndefined()
   })
 
   it('are read, not started, in a dry run, and left alone once done', async () => {
     deployment(statuses('pending'))
-    expect((await upgradeJson('--dry-run')).data.state).toBe('pending')
+    expect((await upgradeJson('--dry-run')).migrations.state).toBe('pending')
     deployment(statuses('done'))
-    expect((await upgradeJson()).data.state).toBe('done')
+    expect((await upgradeJson()).migrations.state).toBe('done')
     // A dry run lists no component: the backfill is pending.
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'migrations:status', '--inline-query'])
+  })
+
+  it('name billing resync next for an app that bills, once the deployment is migrated, and never run it', async () => {
+    // The 0.6 starter bills: its catalog is backend/billing.catalog.ts.
+    deployment(statuses('pending'), statuses('done'))
+    const report = await upgradeJson()
+    expect(report.next).toContain('npx nuxt-backend billing resync')
+    expect(vi.mocked(runConvex).mock.calls.flatMap(([, args]) => args).join(' ')).not.toMatch(/resync/i)
+    deployment(statuses('pending'))
+    expect((await upgradeJson('--dry-run')).next).not.toContain('npx nuxt-backend billing resync')
+  })
+
+  it('name no billing resync for an app that does not bill', async () => {
+    rmSync(join(dir, 'backend/billing.catalog.ts'))
+    deployment(statuses('pending'), statuses('done'))
+    expect((await upgradeJson()).next.some(command => command.includes('billing resync'))).toBe(false)
+  })
+
+  it('report a failed migration as an error of the envelope', async () => {
+    deployment(statuses('failed', { error: 'boom' }), statuses('failed', { error: 'boom' }))
+    const envelope = await upgradeEnvelope()
+    expect(envelope).toMatchObject({ ok: false, errors: [{ code: 'migrations-failed', message: expect.stringContaining('boom') }] })
   })
 
   it('wait for a push when the deployment runs an older backend', async () => {
     // What the CLI's error keeps of its output: the end of the component's function list.
     deployment(new ConvexCliError('convex run failed', { code: 1, signal: null, timedOut: false, stderrTail: '• webhooks:trim • webhooks:find • webhooks:listRecent' }))
     const report = await upgradeJson()
-    expect(report.data).toMatchObject({ state: 'needs-push', reason: 'the dev deployment runs a backend older than this version: push it first' })
+    expect(report.migrations).toMatchObject({ state: 'needs-push', reason: 'the dev deployment runs a backend older than this version: push it first' })
     expect(report.next.slice(0, 2)).toEqual(['npx nuxt-backend dev', 'npx nuxt-backend upgrade'])
     expect(process.exitCode).toBeUndefined()
   })
 
   it('start one that failed again, and fail the command when it fails again', async () => {
     deployment(statuses('failed', { error: 'boom' }), statuses('failed', { error: 'boom' }))
-    expect((await upgradeJson()).data.state).toBe('failed')
+    expect((await upgradeJson()).migrations.state).toBe('failed')
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'migrations:run', '--inline-query'])
     expect(process.exitCode).toBe(1)
   })
@@ -349,7 +400,8 @@ describe('the data migrations', () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey('prod'))
     deployment(statuses('pending'), statuses('done'))
     const report = await upgradeJson('--prod', '--yes')
-    expect(report.data).toMatchObject({ deployment: 'production', state: 'done' })
+    expect(report.migrations).toMatchObject({ deployment: 'production', state: 'done' })
+    expect(report.next).toContain('npx nuxt-backend billing resync --prod')
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toEqual([
       ['run', '--component', 'backend', '--prod', 'migrations:status', '{}'],
       ['run', '--component', 'backend', '--prod', 'migrations:run', '{}'],
@@ -361,7 +413,7 @@ describe('the data migrations', () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey('prod'))
     deployment(new ConvexCliError('convex run failed', { code: 1, signal: null, timedOut: false, stderrTail: 'Could not find function for \'migrations:status\' in \'backend\'. Did you forget to run `npx convex dev`?' }))
     const report = await upgradeJson('--prod', '--yes')
-    expect(report.data.state).toBe('needs-push')
+    expect(report.migrations.state).toBe('needs-push')
     // Production's deploy first: the same command again would meet the same backend.
     expect(report.next.slice(0, 2)).toEqual([PRODUCTION_DEPLOY, 'npx nuxt-backend upgrade --prod --yes'])
     expect(process.exitCode).toBe(1)

@@ -16,8 +16,7 @@ import { installedVersion } from '../agents'
 import { BACKEND_MODULE } from '../backend-file'
 import { CAPABILITY_NAMES, capabilitySummary, detectCapabilities, healthStatus, type CapabilityName, type CapabilityStatus, type CapabilitySwitch, type HealthStatus } from '../capabilities'
 import { askOnTerminal } from '../cli/ask'
-import type { Envelope } from '../cli/contract'
-import { packageVersion } from '../dirs'
+import { envelope, type Envelope } from '../cli/contract'
 import { withBillingLaunch } from '../cli/billing/launch'
 import type { ProductionPosture } from '../cli/posture'
 import { changeConfirmation } from '../cli/provider-fix'
@@ -28,7 +27,7 @@ import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
 import { CHECKS, type DoctorCheck } from './checks'
 import { readBillingLaunch } from './checks/billing'
 import { createDoctorContext, wantsCapability, type DoctorContext, type DoctorScope } from './context'
-import { applyProductionPosture, DOCTOR_SCHEMA_URL, FINDINGS, type FindingId, type PreflightFinding } from './findings'
+import { applyProductionPosture, FINDINGS, type FindingId, type PreflightFinding } from './findings'
 import { formatPreflightSummary } from './preflight'
 import { REPAIRS } from './repairs'
 import type { StatusReport } from './status'
@@ -274,17 +273,13 @@ export function doctorEnvelope(diagnosis: Diagnosis, { prod, dryRun, repairs, fa
     ...failing.map(finding => ({ code: finding.id, message: finding.message, fix: finding.fix, docs: finding.docs })),
     ...failedRepairs.map(name => ({ code: 'repair-failed', message: `doctor --fix: the ${name} repair failed; its progress lines say why`, fix: null, docs: FIX_DOCS })),
   ]
-  return {
-    schema: DOCTOR_SCHEMA_URL,
-    ok: errors.length === 0,
-    command: 'doctor',
-    version: packageVersion(),
+  return envelope('doctor', {
     dryRun,
     deployment: diagnosis.report.deployment,
     data: { ...data, ...(repairs ? { repairs } : {}) },
     errors,
     next: nextCommands(failing, prod),
-  }
+  })
 }
 
 /** Findings as the DevTools tab copies them: `doctor --json`'s findings and summary. */

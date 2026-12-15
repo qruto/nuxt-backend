@@ -1,0 +1,468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nuxt-backend.dev/schemas/upgrade.json",
+  "title": "nuxt-backend upgrade --json",
+  "description": "What `npx nuxt-backend upgrade --json` prints: the CLI's envelope, with the run as `data`. The process exits 1 when a migration or a pool's backfill failed, or production was left unmigrated, and `ok` is true exactly when it exits 0.",
+  "type": "object",
+  "required": [
+    "schema",
+    "ok",
+    "command",
+    "version",
+    "dryRun",
+    "deployment",
+    "data",
+    "errors",
+    "next"
+  ],
+  "properties": {
+    "schema": {
+      "description": "This schema's URL.",
+      "type": "string"
+    },
+    "ok": {
+      "description": "True exactly when the exit code is 0: nothing in `errors`.",
+      "type": "boolean"
+    },
+    "command": {
+      "const": "upgrade",
+      "description": "The command that printed it: `upgrade`."
+    },
+    "version": {
+      "description": "The installed package's version.",
+      "type": "string"
+    },
+    "dryRun": {
+      "description": "True under `--dry-run` and `--diff`: nothing was written, and no migration started.",
+      "type": "boolean"
+    },
+    "deployment": {
+      "description": "The deployment migrated: its kind, and its id when `.env.local` names it; null under `--diff`, which reaches none.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "cloud-dev",
+            "local",
+            "anonymous",
+            "preview",
+            "production",
+            "self-hosted",
+            "none"
+          ]
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "data": {
+      "description": "The run. Under `--diff`, only `ejected`, each with its upstream `diff`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/run"
+        },
+        {
+          "type": "object",
+          "required": [
+            "ejected"
+          ],
+          "properties": {
+            "ejected": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ejected"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "errors": {
+      "description": "What failed: `migrations-failed`, `production-unmigrated` or `pools-failed`.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/error"
+      }
+    },
+    "next": {
+      "description": "What to run next, in order: a push the migrations wait for, `billing resync` for an app that bills once the deployment is migrated, `init --agents`, `doctor` and `nuxt typecheck`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "run": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "scaffold",
+        "layout",
+        "api",
+        "ejected",
+        "migrations",
+        "pools"
+      ],
+      "properties": {
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The version the app was set up with, as its AGENTS.md section names it; null when it names none."
+        },
+        "to": {
+          "type": "string",
+          "description": "The installed version, which the app moves to."
+        },
+        "scaffold": {
+          "description": "The repairs `doctor --fix` makes, which write the zero-scaffold files the app lacks.",
+          "type": "object",
+          "required": [
+            "written",
+            "changes"
+          ],
+          "properties": {
+            "written": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The files the repairs wrote, each one the app lacked."
+            },
+            "changes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "What the repairs changed in files the app has."
+            },
+            "diffs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Under `--dry-run`: each change as a unified diff."
+            }
+          },
+          "additionalProperties": false
+        },
+        "layout": {
+          "description": "The move from 0.6's file per domain to `backend.ts`.",
+          "type": "object",
+          "required": [
+            "moved",
+            "replaced",
+            "kept",
+            "delete"
+          ],
+          "properties": {
+            "moved": {
+              "type": "boolean",
+              "description": "Whether the app was on 0.6's layout, and moved to `backend.ts`."
+            },
+            "replaced": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The files that held 0.6's scaffold text, replaced with the managed file."
+            },
+            "kept": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "reads"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "reads": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "description": "The files the app changed, kept as they are, with what they still read."
+            },
+            "delete": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The 0.6 files left for the app's author to move into `backend.ts`, then delete. Nothing is deleted."
+            }
+          },
+          "additionalProperties": false
+        },
+        "api": {
+          "description": "How `api.lock.json` changed: each public function this version adds, removes, or whose arguments or return change.",
+          "type": "object",
+          "required": [
+            "added",
+            "removed",
+            "changed"
+          ],
+          "properties": {
+            "added": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "kind",
+                  "domain"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "domain": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "ejected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ejected"
+          },
+          "description": "Each ejected file whose stamp names another version, with the upstream changes since."
+        },
+        "migrations": {
+          "description": "The package's own data migrations on the deployment.",
+          "type": "object",
+          "required": [
+            "deployment",
+            "state",
+            "migrations"
+          ],
+          "properties": {
+            "deployment": {
+              "enum": [
+                "dev",
+                "production"
+              ]
+            },
+            "state": {
+              "enum": [
+                "done",
+                "running",
+                "pending",
+                "none",
+                "skipped",
+                "needs-push",
+                "failed"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "description": "Why the step was skipped, needs a push, or failed."
+            },
+            "migrations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "since",
+                  "does",
+                  "state",
+                  "processed"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "since": {
+                    "type": "string",
+                    "description": "The release that added it."
+                  },
+                  "does": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "enum": [
+                      "pending",
+                      "running",
+                      "done",
+                      "failed"
+                    ]
+                  },
+                  "processed": {
+                    "type": "integer",
+                    "description": "Documents its passes have read so far."
+                  },
+                  "error": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "pools": {
+          "description": "The workpool backfill, on every pool the deployment mounts.",
+          "type": "object",
+          "required": [
+            "state",
+            "pools",
+            "failed"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "started",
+                "none",
+                "pending",
+                "skipped",
+                "failed"
+              ]
+            },
+            "pools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The component paths the workpool backfill started on."
+            },
+            "failed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "component",
+                  "reason"
+                ],
+                "properties": {
+                  "component": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "ejected": {
+      "type": "object",
+      "required": [
+        "target",
+        "file",
+        "from",
+        "to",
+        "changes"
+      ],
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string",
+          "description": "The version in its stamp."
+        },
+        "to": {
+          "type": "string",
+          "description": "The installed version."
+        },
+        "changes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "How many hunks the packaged source changed by; null when the old source could not be read."
+        },
+        "removed": {
+          "const": true,
+          "description": "This version ships no part, page or email by that name any more."
+        },
+        "diff": {
+          "type": "string",
+          "description": "The upstream diff, with `--diff`."
+        }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "fix",
+        "docs"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "What failed."
+        },
+        "message": {
+          "type": "string",
+          "description": "Why."
+        },
+        "fix": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One command that fixes it, or null."
+        },
+        "docs": {
+          "type": "string",
+          "description": "The page that explains it."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

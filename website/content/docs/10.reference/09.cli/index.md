@@ -161,44 +161,32 @@ Take production from nothing to a passing `doctor --prod`, the managed files and
 
 ## `upgrade`
 
-Move the app to the version installed. It refreshes the managed files, rewrites `backend/api.lock.json` and prints each function the version adds to your API, makes the mechanical renames in your code, runs the package's data migrations, and backfills every workpool.
+Move the app to the version installed. It writes the zero-scaffold files the app lacks and refreshes the managed ones, rewrites `backend/api.lock.json` and prints each function the version adds to your API, runs the package's data migrations, and backfills every workpool. It rewrites none of your code: the [Upgrade page](/docs/ship/releases/upgrade) names each edit. For an app that bills it names `billing resync` next, once the deployment is migrated, and never runs it.
 
 ```bash
 npx nuxt-backend upgrade --dry-run       # report, write nothing
-npx nuxt-backend upgrade                 # files, mechanical edits, dev data
+npx nuxt-backend upgrade                 # files, dev data
 npx nuxt-backend upgrade --prod --yes    # production's data
 ```
 
-`--dry-run` writes nothing and reports both halves: what `upgrade` will do (`scaffold`, `api`, `migrations`, `pools`) and what your code needs (`edits`). A real `upgrade` prints the same `data`, with what it did. `--diff [name]` only prints the upstream changes to each ejected file, or to the one named.
+`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `pools`). A real `upgrade` prints the same `data`, with what it did. `--diff [name]` only prints the upstream changes to each ejected file, or to the one named, as `data.ejected`.
 
 ```json
 {
   "from": "0.6.3",
   "to": "0.7.0",
-  "scaffold": { "written": ["backend/backend.ts"], "changes": [], "diffs": [] },
-  "api": { "added": ["createCheckout"], "removed": [] },
+  "scaffold": { "written": ["backend/backend.ts"], "changes": [] },
+  "layout": { "moved": true, "replaced": [], "kept": [], "delete": ["backend/auth.ts"] },
+  "api": { "added": [{ "name": "createCheckout", "kind": "action", "domain": "billing" }], "removed": [], "changed": [] },
   "ejected": [],
-  "edits": [
-    {
-      "release": "0.7.0",
-      "kind": "env",
-      "from": "NUXT_PUBLIC_CONVEX_SITE_URL",
-      "to": "NUXT_PUBLIC_BACKEND_SITE_URL",
-      "change": "renamed",
-      "auto": true,
-      "done": false,
-      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-site-url-variable-is-nuxt_public_backend_site_url",
-      "locations": [{ "file": ".env.example", "line": 4, "column": 1, "text": "NUXT_PUBLIC_CONVEX_SITE_URL" }]
-    }
-  ],
-  "migrations": { "deployment": "dev", "state": "pending", "runs": [] },
-  "pools": { "state": "pending", "pools": [], "failed": [] }
+  "migrations": { "deployment": "dev", "state": "done", "migrations": [] },
+  "pools": { "state": "started", "pools": ["workpool"], "failed": [] }
 }
 ```
 
-- **`edits`** are the rename-map entries that occur in the app, each with its `locations`. `auto: true` means the edit is mechanical: each location becomes `to`, and nothing else changes. A real `upgrade` makes those and marks them `done`. The others are your worklist, each explained by the section `url` names. `upgrade` changes nothing else in code you own.
-- **`scaffold`** lists the files written and a line per change, with `diffs` under `--dry-run`; **`api`** the functions added to the lock and removed from it; **`ejected`** the ejected files stamped with an older version.
-- **`migrations`** is the data migrations, and **`pools`** the workpool backfill:
+- **`from`** is the version your `AGENTS.md` section names, `null` when it names none; **`to`** the one installed.
+- **`scaffold`** lists the files written and a line per change, with `diffs` under `--dry-run`; **`layout`** the move from 0.6's file per domain to `backend.ts`, which deletes nothing; **`api`** the functions added to the lock, removed from it and changed; **`ejected`** the ejected files stamped with an older version.
+- **`migrations`** is the data migrations, and **`pools`** the workpool backfill. [Its JSON Schema](https://nuxt-backend.dev/schemas/upgrade.json) describes the envelope:
 
 | `migrations.state` | Means |
 |---|---|
@@ -208,7 +196,7 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 | `none` | This version has no data migration. |
 | `skipped` | No dev deployment, no answer from it, or a file could not be written. |
 | `needs-push` | The deployment's backend is older than this version. |
-| `failed` | A migration stopped on an error (`runs[].error`). |
+| `failed` | A migration stopped on an error (`migrations[].error`). |
 
 | `pools.state` | Means |
 |---|---|
@@ -218,7 +206,7 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 | `skipped` | The deployment was not reached (`reason`). |
 | `failed` | A pool refused it (`failed[]`); the others still started. |
 
-**Side effects:** writes project files and the dev deployment; `--prod --yes` writes production. **Exit codes:** `0` moved, worklist edits allowed; `1` a migration or a backfill failed; `4` production did not answer.
+**Side effects:** writes project files and the dev deployment; `--prod --yes` writes production. **Exit codes:** `0` moved; `1` a migration or a backfill failed, or production was left unmigrated.
 
 ## `env push`
 
@@ -301,7 +289,7 @@ Open a dashboard in the browser: `convex` (the default), `vercel`, `billing` or 
 
 Run the developer MCP server over stdio: a few tools over `doctor`'s engine, each returning its command's `--json`. [`init`](#init) writes it into `.mcp.json`.
 
-- **Read:** `doctor`, `upgrade_plan` (`upgrade --dry-run`, with its `edits`), `capabilities`, `billing_check`, `inbox` and `docs` (search, read a page).
+- **Read:** `doctor`, `upgrade_plan` (`upgrade --dry-run`), `capabilities`, `billing_check`, `inbox` and `docs` (search, read a page).
 - **Write:** `fix` (`doctor --fix`), `upgrade` and `env_push`. Each takes `dry_run`, true by default, and writes only with `dry_run: false` and `confirm: true`.
 
 Every tool carries the protocol's read-only and destructive annotations. `--prod` reads production, and lists no tool that writes.
