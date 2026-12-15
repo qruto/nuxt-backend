@@ -3,7 +3,7 @@ import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingEntitlements } from './entitlements.js'
 import { createLedgerMirror } from './ledger-mirror.js'
 import type { RunWriteCtx } from './types/base.js'
-import type { Reservation } from './types/records.js'
+import type { Reservation, SettleOutcome } from './types/records.js'
 import type { BillingDomain } from './types/surface.js'
 import { backendError } from '../core/errors.js'
 
@@ -52,8 +52,8 @@ export function createCredits(
   // conditional decrement (Convex mutations serialize), so two concurrent
   // spends can never both pass, and there is no provider read on the spend
   // path at all. Closing the reservation is the spend, which the usage
-  // history keeps; where the provider meters usage, the ledger mirror
-  // reports it after. Split into reserve/settle/release so the AI kit (and the
+  // history keeps, written with it; where the provider meters usage, the
+  // ledger mirror reports it after. Split into reserve/settle/release so the AI kit (and the
   // streaming HTTP dispatcher, which settles in a different function than it
   // reserved in) compose the same semantics — `spendCredits` is the one-call
   // form.
@@ -102,9 +102,15 @@ export function createCredits(
     return { entityId, externalId, reserved: true, meter: meter.key, meterId: meter.meterId, value }
   }
 
-  const settleSpend: BillingDomain['settleSpend'] = async (ctx, reservation, options = {}) => {
+  /**
+   * Settle a reservation once, in one transaction: its hold closes, what it
+   * did not spend goes back, and the usage history records the spend, with
+   * its overage queued for the provider's meter. A hold that lapsed
+   * meanwhile is charged now; a spend settled before is not charged again.
+   */
+  const closeSpend = async (ctx: RunWriteCtx, reservation: Reservation, options: Parameters<BillingDomain['settleSpend']>[2] = {}): Promise<SettleOutcome | undefined> => {
     // A reservation is plain data that crosses function boundaries, so it is
-    // checked like any other input before an event is ingested on its word.
+    // checked like any other input before a spend is recorded on its word.
     const reserved = requireCreditAmount(reservation.value, 'settleSpend: the reservation\'s `value`')
     const final = options.finalAmount === undefined
       ? reserved
@@ -114,34 +120,20 @@ export function createCredits(
     if (!name) {
       throw new Error('[nuxt-backend] settleSpend: pass `name`, or a configured `meter` whose key/eventName names the event.')
     }
+    if (!reservation.reserved || !reservation.meterId) return
     // The estimate is the ceiling: settling above it would be a second,
     // unguarded debit — the reservation is what made the spend safe against a
     // concurrent one.
     const value = Math.min(final, reserved)
-    if (value === 0) {
-      // Nothing was spent, so there is no event to ingest (on a count meter
-      // one would bill a credit); closing at zero hands the reservation back.
-      if (reservation.reserved) await ctx.runMutation(cache.settle, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: 0 })
-      return
-    }
-    // A spend the caller closes itself (metered AI: `reserved: false`) reads its overage off the reservation it still holds.
-    const overage = reservation.reserved
-      ? await closeSpent(ctx, reservation, value)
-      : reservation.meterId ? await ctx.runQuery(cache.spendOverage, { userId: reservation.entityId, meterId: reservation.meterId, externalId: reservation.externalId, amount: value }) : undefined
-    if (reservation.meterId) await mirror.recordSpend(ctx, { userId: reservation.entityId, meterId: reservation.meterId, name, amount: value, externalId: reservation.externalId, ...(overage === undefined ? {} : { overage }) })
+    const keys = { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value }
+    // Nothing was spent: the whole hold goes back, and nothing is recorded (on a count meter it would bill a credit).
+    if (value === 0) return await ctx.runMutation(cache.finalize, keys)
+    const to = await mirror.target()
+    return await ctx.runMutation(cache.finalize, { ...keys, spend: { meterId: reservation.meterId, name, amount: value, ...(to ? { mirror: to } : {}) } })
   }
 
-  /**
-   * Close a reservation at `value`, and answer what of it the balance
-   * could not cover: the overage (an `allowOverage` spend past the
-   * credits), the only part a provider's usage price bills. One already
-   * gone was settled before (the same spend, settled twice), released
-   * (nothing is charged twice), or lapsed (its debit stays spent), so
-   * nothing is taken again, and `undefined` is answered.
-   */
-  const closeSpent = async (ctx: RunWriteCtx, reservation: Reservation, value: number): Promise<number | undefined> => {
-    const closed = await ctx.runMutation(cache.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
-    return closed.settled ? closed.overage ?? 0 : undefined
+  const settleSpend: BillingDomain['settleSpend'] = async (ctx, reservation, options) => {
+    await closeSpend(ctx, reservation, options)
   }
 
   const releaseSpend: BillingDomain['releaseSpend'] = async (ctx, reservation) => {
@@ -178,7 +170,7 @@ export function createCredits(
     await refund(ctx, event)
   }
 
-  return { reserveCredits, settleSpend, releaseSpend, spendCredits, refundCredits, refund }
+  return { reserveCredits, closeSpend, settleSpend, releaseSpend, spendCredits, refundCredits, refund }
 }
 
 /** The credit operations of one billing instance. */

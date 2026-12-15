@@ -1,5 +1,5 @@
 import { createCheckoutFunctions } from './checkout.js'
-import { BILLING_METERS, BILLING_TO, createBillingContext } from './context.js'
+import { BILLING_METERS, BILLING_SETTLE, BILLING_TO, createBillingContext } from './context.js'
 import { createCredits } from './credits.js'
 import { createCustomers } from './customers.js'
 import { createCatalogDiscounts } from './discounts.js'
@@ -173,6 +173,7 @@ export function setupBilling(
     refundOrder,
   }
   BILLING_METERS.set(billing, context.resolveMeter)
+  BILLING_SETTLE.set(billing, credits.closeSpend)
   BILLING_TO.set(billing, context.billTo)
   BILLING_REWARDS.set(billing, rewards)
   return billing

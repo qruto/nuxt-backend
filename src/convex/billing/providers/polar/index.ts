@@ -197,6 +197,8 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       const refund = await call('refund', { method: 'POST', path: 'refunds/', body: { order_id: orderId, amount: part, reason: known ? reason : reason ? 'other' : 'customer_request', comment: known ? undefined : reason, revoke_benefits: false } })
       return readAs<Refund>('refund', polarRefund(refund))
     },
+    // A refund made to prevent a dispute reads as that dispute: no refund of the merchant's.
+    listRefunds: async orderId => (await everyPolarPage(call, { operation: 'refund list', path: 'refunds/', query: { order_id: orderId }, read: polarRefund })).filter(refund => refund.kind === 'refund'),
     // One id, two objects: a refund, which Polar reads through the list by
     // its id, and when it holds no such refund, a dispute (`disputes:read`).
     // A refund made to prevent a dispute reads as that dispute.

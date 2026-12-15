@@ -9,7 +9,7 @@ import { BillingHttpError } from '../../src/convex/billing/providers/types'
 
 vi.mock('convex/server', async original => ({ ...await original<typeof import('convex/server')>(), createFunctionHandle: async () => 'function://runner' }))
 
-const records = { customerOf: 'customerOf', recordUsage: 'recordUsage', unmirroredUsage: 'unmirroredUsage', markMirrored: 'markMirrored' }
+const records = { unmirroredUsage: 'unmirroredUsage', markMirrored: 'markMirrored' }
 const NOW = Date.UTC(2027, 0, 10)
 
 let ingest: ReturnType<typeof vi.fn>
@@ -27,7 +27,6 @@ const contextOf = (meters: boolean, { client = () => ({ usage: { ingest } }), ac
 const ctx = {
   runQuery: async (reference: string, args: Record<string, unknown>) => {
     calls.push([reference, args])
-    if (reference === 'customerOf') return args.entityId === 'w1' ? 'cus_1' : null
     return pending.slice(0, Number(args.limit))
   },
   runMutation: async (reference: string, args: Record<string, unknown>) => {
@@ -46,27 +45,13 @@ beforeEach(() => {
   }
 })
 
-/** A spend past its credits by `overage` units: only those are mirrored. */
-const spend = (userId: string, overage = 3) => ({ userId, meterId: 'credits', name: 'ai_tokens', amount: 3, overage, externalId: `spend-${userId}` })
 const row = (index: number) => ({ externalId: `s${index}`, customerId: 'cus_1', meterId: 'mtr_credits', name: 'ai_spend', amount: 3, at: NOW - index })
 
 describe('the meter mirror', () => {
-  test('queues no spend its credits covered, and asks for no customer for it', async () => {
-    const mirror = createLedgerMirror(contextOf(true))
-    await mirror.recordSpend(ctx, spend('w1', 0))
-    await mirror.recordSpend(ctx, { ...spend('w1'), overage: undefined })
-    expect(calls.filter(([reference]) => reference === 'recordUsage').map(([, args]) => args.mirror)).toEqual([undefined, undefined])
-    expect(calls.filter(([reference]) => reference === 'customerOf')).toHaveLength(0)
-  })
-
-  test('queues a spend under the entity\'s customer where the provider has meters; one of an entity it does not know, or with no meters, stays here', async () => {
-    const mirror = createLedgerMirror(contextOf(true))
-    await mirror.recordSpend(ctx, spend('w1'))
-    await mirror.recordSpend(ctx, spend('w2'))
-    await createLedgerMirror(contextOf(false)).recordSpend(ctx, spend('w1'))
-    expect(calls.filter(([reference]) => reference === 'recordUsage').map(([, args]) => args.mirror)).toEqual([{ customerId: 'cus_1', runner: 'function://runner' }, undefined, undefined])
-    // No meters: the customer is not even looked up.
-    expect(calls.filter(([reference]) => reference === 'customerOf')).toHaveLength(2)
+  test('names the provider and the runner of a spend\'s overage, where the provider has meters', async () => {
+    expect(await createLedgerMirror(contextOf(true)).target()).toEqual({ provider: 'polar', runner: 'function://runner' })
+    expect(await createLedgerMirror(contextOf(false)).target()).toBeUndefined()
+    expect(calls).toEqual([])
   })
 
   test('sends a batch as usage records by the spend\'s id, marks it, and runs again at once after a full batch', async () => {
@@ -124,8 +109,7 @@ describe('the meter mirror', () => {
     const mirror = createLedgerMirror(contextOf(true, { client: () => {
       throw new Error('no client')
     } }))
-    await mirror.recordSpend(ctx, spend('w1'))
-    expect(calls.filter(([reference]) => reference === 'recordUsage').map(([, args]) => args.mirror)).toEqual([{ customerId: 'cus_1', runner: 'function://runner' }])
+    expect(await mirror.target()).toEqual({ provider: 'polar', runner: 'function://runner' })
     pending = [row(1)]
     expect(await mirror.mirrorBatch(ctx)).toBe(NOW + MIRROR_RETRY_MS)
     expect(calls.filter(([reference]) => reference === 'markMirrored')).toHaveLength(0)

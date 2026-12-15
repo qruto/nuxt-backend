@@ -160,14 +160,20 @@ commerceSuite({
         return page(held?.orderId ? [state.objects[held.orderId] ?? { id: held.orderId }] : [])
       }
       if (call.path === 'orders') return page(orders.filter(each => each.customer_id === call.query.get('customer_id')))
-      // A test holds `objects.refundAnswer`: `{ code }` for a refusal, which Polar answers as its own (403, the order refunded already), `{ status: 'failed' }` for a refund that fails at once.
+      // A test holds `objects.refundAnswer`: `{ code }` for a refusal, which Polar answers as its own (403, the order refunded already), `{ status: 'failed' }` for a refund that fails at once, `{ lost: 'made' | 'never' }` for a 503, the refund made or not.
       if (call.path === 'refunds' && call.method === 'POST') {
-        const answer = state.objects.refundAnswer as { code?: string, status?: string } | undefined
+        const answer = state.objects.refundAnswer as { code?: string, status?: string, lost?: 'made' | 'never' } | undefined
         if (answer?.code) return new Response(JSON.stringify({ error: 'RefundedAlready', detail: 'Order is already fully refunded.' }), { status: 403, headers: { 'content-type': 'application/json' } })
-        return json({ id: `rfd_${state.calls.filter(each => each.path === 'refunds' && each.method === 'POST').length}`, order_id: call.body.order_id, amount: call.body.amount, tax_amount: 0, currency: 'usd', status: answer?.status ?? 'pending', reason: call.body.reason, created_at: iso(Date.now()), modified_at: null })
+        if (answer?.lost === 'never') return new Response('{}', { status: 503 })
+        const refund = { id: `rfd_${state.calls.filter(each => each.path === 'refunds' && each.method === 'POST').length}`, order_id: call.body.order_id, amount: call.body.amount, tax_amount: 0, currency: 'usd', status: answer?.status ?? 'pending', reason: call.body.reason, created_at: iso(Date.now()), modified_at: null }
+        if (answer?.lost) {
+          state.objects[refund.id] = refund
+          return new Response('{}', { status: 503 })
+        }
+        return json(refund)
       }
-      // A dispute is no refund: the list by its id holds none, and it is read on its own route.
-      if (call.path === 'refunds') return page(Object.values(state.objects).filter(object => object.id === call.query.get('id') && 'order_id' in object && !('payment_id' in object)))
+      // An order's refunds, or one by its id. A dispute is no refund: the list by its id holds none, and it is read on its own route.
+      if (call.path === 'refunds') return page(Object.values(state.objects).filter(object => (call.query.has('order_id') ? object.order_id === call.query.get('order_id') : object.id === call.query.get('id')) && 'order_id' in object && !('payment_id' in object)))
       const [, disputeId] = /^disputes\/([^/]+)$/.exec(call.path) ?? []
       if (disputeId) return state.objects[disputeId] && 'payment_id' in state.objects[disputeId] ? json(state.objects[disputeId]) : undefined
       const [, orderId, invoice] = /^orders\/([^/]+)(\/invoice)?$/.exec(call.path) ?? []

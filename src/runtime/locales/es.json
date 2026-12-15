@@ -2680,6 +2680,8 @@
       "not_ready_not_synced": "Aún no hay nada que mostrar: no han llegado créditos a esta cuenta. Abre la facturación para actualizar o consigue un paquete de créditos.",
       "not_ready_no_budget": "La IA está desactivada en esta demo por ahora.",
       "not_ready_sandbox": "Esta app es una demo, así que esto está desactivado aquí.",
+      "not_ready_refund_pending": "Ya hay un reembolso de este pedido en camino, así que esta solicitud no reembolsó nada. Inténtalo de nuevo más tarde.",
+      "not_ready_refund_pending_until": "Ya hay un reembolso de este pedido en camino, así que esta solicitud no reembolsó nada. Inténtalo de nuevo después del {date}.",
       "not_ready_environment": "Esto está desactivado en este despliegue.",
       "unavailable": "Esto no está disponible ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_not_configured": "Esto aún no está configurado en esta app.",

@@ -84,7 +84,7 @@ const billing = {
     return { entityId: event.userId, externalId: event.externalId, reserved: true, meter: 'credits', meterId: METER_ID, value: event.value }
   },
   settleSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
-    await ctx.runMutation(backend.billing.settle, { userId: reservation.entityId, externalId: reservation.externalId })
+    await ctx.runMutation(backend.billing.finalize, { userId: reservation.entityId, externalId: reservation.externalId })
   },
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })

@@ -84,7 +84,7 @@ const billing = {
     const value = Math.min(options.finalAmount ?? reservation.value, reservation.value)
     provider.charges.push(reservation.externalId)
     provider.settled.push({ externalId: reservation.externalId, value })
-    await ctx.runMutation(backend.billing.settle, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
+    await ctx.runMutation(backend.billing.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
   },
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string, reserved: boolean }) => {
     // As setupBilling does: a reservation that says nothing was reserved lets nothing go.

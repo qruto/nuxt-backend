@@ -530,11 +530,13 @@ const BACKEND_ERRORS: {
      status: 409;
      data: VObject<{
         message?: string;
+        until?: number;
         reason: string;
       }, {
         reason: VString<string, "required">;
+        until: VFloat64<number | undefined, "optional">;
         message: VString<string | undefined, "optional">;
-     }, "required", "message" | "reason">;
+     }, "required", "message" | "reason" | "until">;
   };
   unavailable: {
      status: 503;
@@ -595,6 +597,9 @@ never renames one.
   change that: `reason` says what has to happen first (`no_customer`,
   `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a
   sandbox deployment whose AI domain sets no `spendLimit`).
+  An order's refund that waits for another one is `refund_pending`, the one
+  that does pass: at `until`, in epoch ms, at the latest; without one, once
+  the provider settles a refund it holds as pending.
 - `unavailable` — a service can't serve the call; `service` and
   `reason` say which and why. Only `provider_refused` may pass on a retry;
   the others need the deployment fixed, but a kill switch's
@@ -645,9 +650,9 @@ never renames one.
 | <a id="property-invalid_input"></a> `invalid_input` | \{ `status`: `400`; `data`: `VObject`\<\{ `message?`: `string`; `reason?`: `string`; `need?`: `number`; `units?`: `number`; `field`: `string`; \}, \{ `field`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string` \| `undefined`, `"optional"`\>; `need`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `units`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"need"` \| `"field"` \| `"units"`\>; \} | - |
 | `invalid_input.status` | `400` | `400` |
 | `invalid_input.data` | `VObject`\<\{ `message?`: `string`; `reason?`: `string`; `need?`: `number`; `units?`: `number`; `field`: `string`; \}, \{ `field`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string` \| `undefined`, `"optional"`\>; `need`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `units`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"need"` \| `"field"` \| `"units"`\> | - |
-| <a id="property-not_ready"></a> `not_ready` | \{ `status`: `409`; `data`: `VObject`\<\{ `message?`: `string`; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"`\>; \} | - |
+| <a id="property-not_ready"></a> `not_ready` | \{ `status`: `409`; `data`: `VObject`\<\{ `message?`: `string`; `until?`: `number`; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `until`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"until"`\>; \} | - |
 | `not_ready.status` | `409` | `409` |
-| `not_ready.data` | `VObject`\<\{ `message?`: `string`; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"`\> | - |
+| `not_ready.data` | `VObject`\<\{ `message?`: `string`; `until?`: `number`; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `until`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"until"`\> | - |
 | <a id="property-unavailable"></a> `unavailable` | \{ `status`: `503`; `data`: `VObject`\<\{ `message?`: `string`; `reason`: `string`; `service`: `string`; \}, \{ `service`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"service"`\>; \} | - |
 | `unavailable.status` | `503` | `503` |
 | `unavailable.data` | `VObject`\<\{ `message?`: `string`; `reason`: `string`; `service`: `string`; \}, \{ `service`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"service"`\> | - |

@@ -3753,13 +3753,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
       clear: FunctionReference<"mutation", "internal", {}, null, Name>;
-      clearPendingSpends: FunctionReference<
-        "mutation",
-        "internal",
-        { userId: string },
-        null,
-        Name
-      >;
       credit: FunctionReference<
         "mutation",
         "internal",
@@ -3817,11 +3810,23 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       finalize: FunctionReference<
         "mutation",
         "internal",
-        { externalId: string; finalAmount?: number; userId: string },
+        {
+          externalId: string;
+          finalAmount?: number;
+          spend?: {
+            amount: number;
+            meterId: string;
+            mirror?: {
+              provider: "polar" | "stripe" | "dodo" | "creem";
+              runner: string;
+            };
+            name: string;
+          };
+          userId: string;
+        },
         {
           balance: number;
           balanceBefore: number;
-          overage?: number;
           releaseJobId?: string;
           released: number;
           settled: boolean;
@@ -3909,20 +3914,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { max: number; userId: string; windowMs: number },
         | { reserved: true; windowStart: number }
         | { reserved: false; retryAfter: number },
-        Name
-      >;
-      settle: FunctionReference<
-        "mutation",
-        "internal",
-        { externalId: string; finalAmount?: number; userId: string },
-        null,
-        Name
-      >;
-      spendOverage: FunctionReference<
-        "query",
-        "internal",
-        { amount: number; externalId: string; meterId: string; userId: string },
-        number,
         Name
       >;
       subscriptionChanges: FunctionReference<
@@ -6677,7 +6668,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           reason: null | string;
           requestedBy: string;
         },
-        null,
+        | { state: "asked" | "nothing_left" }
+        | { state: "waiting"; until?: number }
+        | { amount: number; key: string; state: "unknown" },
         Name
       >;
       carriedCustomer: FunctionReference<
@@ -6967,30 +6960,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      recordUsage: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount: number;
-          externalId: string;
-          meterId: string;
-          mirror?: { customerId: string; runner: string };
-          name: string;
-          overage?: number;
-          userId: string;
-        },
-        null,
-        Name
-      >;
-      refundRefused: FunctionReference<
+      refundNotMade: FunctionReference<
         "mutation",
         "internal",
         {
           key: string;
+          newKey: boolean;
           orderId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
         },
-        number,
+        null,
         Name
       >;
       revenueRows: FunctionReference<

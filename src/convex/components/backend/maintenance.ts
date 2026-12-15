@@ -4,6 +4,7 @@ import type { Doc, TableNames } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, query } from './_generated/server.js'
 import { logBackend } from '../../core/log.js'
 import { vBillingProvider } from './schema.js'
+import { lapseHolds } from './billing.js'
 import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { scheduleHeartbeat } from './monitoring.js'
 import { pruneJoins, retryMirrors, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
@@ -320,6 +321,9 @@ export const MAINTENANCE_TASKS = {
   // Files the app gave an end (`storage.expire`), once it passed: each
   // with its record, its served copy and its count.
   expiredFiles: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => pruneExpired(ctx, startedAt, MAINTENANCE_BATCH),
+
+  // Credits a crashed run still holds, back on their balance once the hold lapsed.
+  creditHolds: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => lapseHolds(ctx, startedAt, MAINTENANCE_BATCH),
 
   // The job queue's finished jobs, dead letters included, 30 days on. A
   // guest's done job stays counted in its browser's `guestTries`.

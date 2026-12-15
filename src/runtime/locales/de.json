@@ -2680,6 +2680,8 @@
       "not_ready_not_synced": "Noch nichts anzuzeigen – bei diesem Konto sind noch keine Credits angekommen. Öffnen Sie die Abrechnung, um zu aktualisieren, oder holen Sie sich ein Credit-Paket.",
       "not_ready_no_budget": "KI ist in dieser Demo vorerst deaktiviert.",
       "not_ready_sandbox": "Diese App ist eine Demo, daher ist das hier deaktiviert.",
+      "not_ready_refund_pending": "Eine Erstattung dieser Bestellung ist bereits unterwegs, daher hat diese Anfrage nichts erstattet. Versuchen Sie es später erneut.",
+      "not_ready_refund_pending_until": "Eine Erstattung dieser Bestellung ist bereits unterwegs, daher hat diese Anfrage nichts erstattet. Versuchen Sie es nach {date} erneut.",
       "not_ready_environment": "Das ist in diesem Deployment deaktiviert.",
       "unavailable": "Das ist gerade nicht verfügbar. Versuchen Sie es in Kürze erneut.",
       "unavailable_not_configured": "Das ist in dieser App noch nicht eingerichtet.",

@@ -50,6 +50,7 @@ import type * as storage from "../storage.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as suppressions from "../suppressions.js";
 import type * as trail from "../trail.js";
+import type * as usage from "../usage.js";
 import type * as waitlist from "../waitlist.js";
 import type * as wake from "../wake.js";
 import type * as webhooks from "../webhooks.js";
@@ -104,6 +105,7 @@ const fullApi: ApiFromModules<{
   subscriptions: typeof subscriptions;
   suppressions: typeof suppressions;
   trail: typeof trail;
+  usage: typeof usage;
   waitlist: typeof waitlist;
   wake: typeof wake;
   webhooks: typeof webhooks;

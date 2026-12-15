@@ -34,7 +34,10 @@ const GENERATED: CatalogIds = {
 vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'revenue-window-secret-0123456789abcdefghijklmn')
 
-const components = componentsGeneric() as unknown as { backend: { records: { recordUsage: FunctionReference<'mutation', 'internal', { userId: string, meterId: string, name: string, amount: number, externalId: string }, null> } } }
+const components = componentsGeneric() as unknown as { backend: {
+  ledger: { setPlanState: FunctionReference<'mutation', 'internal', { userId: string, activeProductIds: string[], benefits: never[] }, null> }
+  billing: { finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, spend: { meterId: string, name: string, amount: number } }, unknown> }
+} }
 const email = setupEmail(components as never)
 vi.stubEnv('BILLING_ACCESS_TOKEN', '')
 const tokenless = setupBilling(components as never, { email, catalog: CATALOG, products: { sandbox: { polar: GENERATED } } })
@@ -74,7 +77,8 @@ beforeEach(async () => {
     await seedOrder(t, 'ws_1', { orderId, customerId: 'cus_1', productId: PRO, amount: 1200, paidAt: NOW - daysAgo * DAY })
   }
   vi.setSystemTime(NOW - 2 * DAY)
-  await t.mutation(components.backend.records.recordUsage, { userId: 'ws_1', meterId: 'credits', name: 'credits', amount: 7, externalId: 'spend_1' })
+  await t.mutation(components.backend.ledger.setPlanState, { userId: 'ws_1', activeProductIds: [], benefits: [] })
+  await t.mutation(components.backend.billing.finalize, { userId: 'ws_1', externalId: 'spend_1', spend: { meterId: 'credits', name: 'credits', amount: 7 } })
   vi.setSystemTime(NOW)
 })
 

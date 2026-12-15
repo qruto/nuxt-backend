@@ -785,6 +785,8 @@
   "errors.not_ready_not_synced": [],
   "errors.not_ready_no_budget": [],
   "errors.not_ready_sandbox": [],
+  "errors.not_ready_refund_pending": [],
+  "errors.not_ready_refund_pending_until": ["date"],
   "errors.not_ready_environment": [],
   "errors.unavailable": [],
   "errors.unavailable_not_configured": [],

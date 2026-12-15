@@ -19,6 +19,7 @@ import type {
   EntitlementMeter,
   Gift,
   GiftTask,
+  SettleOutcome,
 } from './records.js'
 
 /** A save offer's terms as the component keeps them. */
@@ -93,20 +94,10 @@ export interface BillingComponents {
         externalId: string
         allowOverage?: boolean
       }, { ok: boolean, balance: number, reason?: 'no-row' | 'no-meter' | 'insufficient' }>
-      settle: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number }, null>
-      /** What of a spend its credits could not cover: the overage the meter mirror sends. */
-      spendOverage: FunctionReference<'query', 'internal', { userId: string, meterId: string, externalId: string, amount: number }, number>
-      /** {@link settle}, reporting whether a reservation was still there to close. */
-      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number }, { settled: boolean, released: number, balance: number, balanceBefore: number, overage?: number, releaseJobId?: string }>
+      /** Close a spend once: its hold's rest handed back and its usage recorded, in one transaction. */
+      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number, spend?: { meterId: string, name: string, amount: number, mirror?: { provider: BillingProviderName, runner: string } } }, SettleOutcome>
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, keep?: number }, null>
       credit: FunctionReference<'mutation', 'internal', { userId: string, meterId: string, amount: number, externalId?: string }, null>
-      /**
-       * Drop every in-flight spend reservation for one entity, without
-       * re-crediting: used after a refund, where the provider's balance is
-       * already the truth and re-subtracting local reservations would push the
-       * cache below it.
-       */
-      clearPendingSpends: FunctionReference<'mutation', 'internal', { userId: string }, null>
       /** Delete one entity's entitlement cache row (account erasure). */
       deleteByUser: FunctionReference<'mutation', 'internal', { userId: string }, null>
       getBenefitMetadata: FunctionReference<'query', 'internal', { benefitIds: string[] }, Array<{

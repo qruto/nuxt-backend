@@ -45,8 +45,9 @@ const billing = {
     if (!result.ok) throw backendError('insufficient_credits', { meter: 'credits', balance: result.balance, need: event.value })
     return { entityId: event.userId, externalId, reserved: true, meter: 'credits', meterId: METER_ID, value: event.value }
   },
-  settleSpend: async (_ctx: unknown, reservation: { externalId: string }, options: { finalAmount?: number, metadata?: Record<string, unknown> } = {}) => {
+  settleSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string, value: number }, options: { finalAmount?: number, metadata?: Record<string, unknown> } = {}) => {
     provider.charges.push({ externalId: reservation.externalId, ...options })
+    await ctx.runMutation(backend.billing.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: options.finalAmount, spend: { meterId: METER_ID, name: 'spend', amount: reservation.value } })
   },
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })

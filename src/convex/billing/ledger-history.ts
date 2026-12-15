@@ -1,15 +1,14 @@
-import { backendError, getBackendError } from '../core/errors.js'
+import { backendError } from '../core/errors.js'
 import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import { ProviderAnswerError } from './providers/types.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit } from './context.js'
 import type { Order, UsageEvent } from './types/options.js'
 import type { BillingDomain } from './types/surface.js'
 
-// The order history, the invoices, the usage history and the refunds of a
-// provider whose records the backend keeps (every provider): the
-// orders from `billingOrders`, which the billing pipeline fills from the
+// The order history, the invoices and the usage history of a provider whose
+// records the backend keeps (every provider): the orders from `billingOrders`, which the billing pipeline fills from the
 // provider's deliveries, the usage from `billingUsage`, which a settled
-// spend writes, and the invoice and the refund through the adapter. The
+// spend writes, and the invoice through the adapter. The
 // provider, the merchant of record, issues the invoice and keeps the tax.
 
 interface OrderRecord extends Omit<Order, 'id' | 'name' | 'hasInvoice'> {
@@ -65,7 +64,7 @@ function pageOf<T>(items: T[], read: { isDone: boolean, continueCursor: string }
 
 /** The history of one billing setup on a provider whose records the backend keeps, in the shape {@link createHistory} returns. */
 export function createLedgerHistory(context: BillingContext, adapter: BillingAdapter) {
-  const { components, reads, accessToken, creditMeters, resolveMeter, requireEntity, requireAdministrator, requireProviderAccess, requireCapability, throttle, recordEvent } = context
+  const { components, reads, accessToken, creditMeters, resolveMeter, requireEntity, requireCapability, throttle } = context
   const records = components.backend.records
 
   const getOrders: BillingDomain['getOrders'] = async (ctx, options = {}) => {
@@ -125,39 +124,5 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
     return pageOf(items, read)
   }
 
-  const refundOrder: BillingDomain['refundOrder'] = async (ctx, options) => {
-    const requestedBy = await requireAdministrator(ctx, 'refundOrder', { recentSignIn: true })
-    requireCapability('refunds', 'refund an order')
-    if (options.amount !== undefined) requireCapability('refunds', 'refund part of an order (refund it in the provider\'s dashboard)', ['partial'])
-    requireProviderAccess('refund')
-    const order = await ctx.runQuery(records.orderOf, { provider: adapter.name, orderId: options.orderId })
-    if (!order) throw backendError('invalid_input', { field: 'orderId' }, `[nuxt-backend] refundOrder: order ${options.orderId} is not in the billing records.`)
-    const amount = options.amount ?? order.amount - order.refundedAmount
-    if (!(amount > 0)) {
-      throw backendError('invalid_input', { field: 'amount' }, `[nuxt-backend] refundOrder: order ${options.orderId} has nothing left to refund.`)
-    }
-    // One key per request until the provider refuses it: a retry whose answer was lost is the same refund, however late; after a refusal (Stripe answers its key with it again for 24 hours) the next is a new request.
-    const attempt = order.refundsRefused ?? 0
-    const key = `refund:${order.orderId}:${amount}:${order.refundedAmount}:${attempt}`
-    // Who asked is kept first: the provider's delivery names nobody, and can come before its answer.
-    await ctx.runMutation(records.askRefund, { provider: adapter.name, orderId: order.orderId, key, amount, reason: options.reason ? String(options.reason) : null, requestedBy })
-    const refund = await adapterCall('refund', () => adapter.client().refundOrder({
-      orderId: order.orderId,
-      ...(options.amount === undefined ? {} : { amount }),
-      ...(options.reason ? { reason: String(options.reason) } : {}),
-      idempotencyKey: key,
-    })).catch(async (error: unknown) => {
-      if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason === 'refund_refused') await ctx.runMutation(records.refundRefused, { provider: adapter.name, orderId: order.orderId, key })
-      throw error
-    })
-    // The refund's delivery counts it in the records and takes the credits back.
-    await recordEvent(ctx, order.entityId, {
-      type: 'billing.refund_issued',
-      targetId: order.orderId,
-      data: { reason: String(options.reason ?? 'customer_request'), ...(options.amount === undefined ? {} : { amount }) },
-    })
-    return { ...refund, orderId: refund.orderId ?? order.orderId, reason: refund.reason ?? String(options.reason ?? 'customer_request') }
-  }
-
-  return { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }
+  return { getOrders, getInvoiceUrl, getUsageHistory }
 }

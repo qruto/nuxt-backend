@@ -121,7 +121,7 @@ export interface RefundInput {
   /** In the minor unit; the whole order without one. Refused where `capabilities.refunds` is `full`. */
   amount?: number
   reason?: string
-  /** Stripe and Dodo dedupe by it. Polar and Creem take no key. */
+  /** Stripe and Dodo dedupe by it. Polar and Creem take no key: the records let one ask through at a time, and read the provider's refunds before they repeat one that got no answer. */
   idempotencyKey: string
 }
 
@@ -354,6 +354,8 @@ export interface BillingProvider {
 
   /** Refund an order, in full or (where `capabilities.refunds` is `partial`) in part. The answer may still be `pending`: the delivery settles it. */
   refundOrder: (input: RefundInput) => Promise<Refund>
+  /** Every refund of an order, disputes left out: what an ask that got no answer is looked up in. Absent where the API lists none (Creem). */
+  listRefunds?: (orderId: string) => Promise<Refund[]>
   /** A refund or a dispute as the provider holds it now: what the pipeline refetches when a delivery's state of one cannot be ordered against the stored one. Polar reads it from `GET /v1/refunds/?id=`. */
   getRefund: (refundId: string) => Promise<Refund>
   /** Where the order's invoice is. Polar generates one on the first ask and answers `pending` until it is ready. */

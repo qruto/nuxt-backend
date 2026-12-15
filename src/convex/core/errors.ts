@@ -59,6 +59,9 @@ const personMessage = v.optional(v.string())
  *   change that: `reason` says what has to happen first (`no_customer`,
  *   `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a
  *   sandbox deployment whose AI domain sets no `spendLimit`).
+ *   An order's refund that waits for another one is `refund_pending`, the one
+ *   that does pass: at `until`, in epoch ms, at the latest; without one, once
+ *   the provider settles a refund it holds as pending.
  * - `unavailable` — a service can't serve the call; `service` and
  *   `reason` say which and why. Only `provider_refused` may pass on a retry;
  *   the others need the deployment fixed, but a kill switch's
@@ -100,7 +103,7 @@ export const BACKEND_ERRORS = {
     data: v.object({ quota: v.string(), limit: v.number(), used: v.number(), amount: v.number(), plans: v.array(v.string()), message: personMessage }),
   },
   invalid_input: { status: 400, data: v.object({ field: v.string(), reason: v.optional(v.string()), need: v.optional(v.number()), units: v.optional(v.number()), message: personMessage }) },
-  not_ready: { status: 409, data: v.object({ reason: v.string(), message: personMessage }) },
+  not_ready: { status: 409, data: v.object({ reason: v.string(), until: v.optional(v.number()), message: personMessage }) },
   unavailable: { status: 503, data: v.object({ service: v.string(), reason: v.string(), message: personMessage }) },
 } as const
 
@@ -210,19 +213,26 @@ function sentenceWithNumbers(code: BackendErrorCode, data: Record<string, unknow
   const amounts = code === 'insufficient_credits' && typeof data.balance === 'number' && typeof data.need === 'number'
     ? label('insufficient_credits_amounts', { balance: data.balance, need: data.need })
     : undefined
-  const bannedUntil = code === 'forbidden' && data.reason === 'banned' && typeof data.until === 'number' && Number.isFinite(data.until)
-    ? label('forbidden_banned_until', { date: banEndText(data.until) })
-    : undefined
-  return budget ?? timed ?? amounts ?? bannedUntil
+  return budget ?? timed ?? amounts ?? sentenceWithEnd(code, data, label)
+}
+
+/** The refusals that end at a time, by code and reason: a ban, and an order's refund on its way. */
+const ENDING_REFUSALS = new Set(['forbidden_banned', 'not_ready_refund_pending'])
+
+/** The sentence of a refusal that names when it ends (`data.until`), when it does. */
+function sentenceWithEnd(code: BackendErrorCode, data: Record<string, unknown>, label: FindLabel): string | undefined {
+  const name = `${code}_${String(data.reason)}`
+  if (!ENDING_REFUSALS.has(name) || typeof data.until !== 'number' || !Number.isFinite(data.until)) return undefined
+  return label(`${name}_until`, { date: minuteText(data.until) })
 }
 
 /**
- * When a ban ends, as the `errors` labels say it: the minute, in UTC
+ * When a ban or a wait ends, as the `errors` labels say it: the minute, in UTC
  * (`2026-12-01 14:30 UTC`), rounded up, so a person who tries again at the
  * minute named is let in. The sentence is built where no locale or time
  * zone is known, so it names UTC rather than guess one.
  */
-function banEndText(until: number): string {
+function minuteText(until: number): string {
   const minute = Math.ceil(until / 60_000) * 60_000
   return `${new Date(minute).toISOString().slice(0, 16).replace('T', ' ')} UTC`
 }

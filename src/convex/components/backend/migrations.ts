@@ -5,7 +5,7 @@ import { Migrations } from '@convex-dev/migrations'
 import { logBackend } from '../../core/log.js'
 import { PACKAGE_MIGRATIONS, type PackageMigrationName, type PackageMigrationStatus } from '../../core/package-migrations.js'
 import { components, internal } from './_generated/api.js'
-import { releaseReservation } from './billing.js'
+import { datedHolds, releaseReservation } from './billing.js'
 import { entityKind } from './pipeline.js'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server.js'
 import { clearExperimentCounts } from './funnel.js'
@@ -194,6 +194,16 @@ export const jobHolds = migrations.define({
 })
 
 /**
+ * 0.7.0: the hourly maintenance finds a hold that lapsed by the row's
+ * `holdsLapseAt`, which 0.6 wrote on none. A hold that lapsed already goes
+ * back to the balance here, and a row still holding credits is dated.
+ */
+export const creditHolds = migrations.define({
+  table: 'billingEntitlements',
+  migrateOne: (_ctx, row) => row.pendingSpends?.length && row.holdsLapseAt === undefined ? datedHolds(row, Date.now()) : undefined,
+})
+
+/**
  * 0.7.0: storage registered its quota keys in `quotaCounters`; the plan
  * quotas count in `billingQuotaKeys` now, beside them. Each registration
  * moves there, unless the key registered again since, and its row goes.
@@ -222,6 +232,7 @@ const DEFINED = {
   flagWinners: internal.migrations.flagWinners,
   polarCustomers: internal.migrations.polarCustomers,
   jobHolds: internal.migrations.jobHolds,
+  creditHolds: internal.migrations.creditHolds,
   quotaCounters: internal.migrations.quotaCounters,
 } satisfies Record<PackageMigrationName, unknown>
 

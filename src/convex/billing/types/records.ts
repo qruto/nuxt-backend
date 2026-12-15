@@ -712,3 +712,16 @@ export interface Billing {
    */
   checkout: OpenCheckout | null
 }
+
+/** What closing a spend did to its meter's balance. */
+export interface SettleOutcome {
+  /** `false` when there was nothing to settle: the spend settled before, or it was nothing. */
+  settled: boolean
+  /** The credits handed back to the balance. */
+  released: number
+  balance: number
+  /** The balance without this spend. */
+  balanceBefore: number
+  /** The scheduled release of an abandoned stream, to cancel. */
+  releaseJobId?: string
+}

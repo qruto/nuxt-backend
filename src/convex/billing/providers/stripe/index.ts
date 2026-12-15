@@ -309,6 +309,12 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
         throw await refundRefusal(error, paymentIntent)
       }
     },
+    listRefunds: async (orderId) => {
+      const paymentIntent = await paymentOfOrder(orderId)
+      if (!paymentIntent) return []
+      const refunds = stripeListed(await get('refund list', 'refunds', { payment_intent: paymentIntent, limit: 100 }))
+      return refunds.map(refund => ({ ...readAs<Refund>('refund list', stripeRefundOf(refund)), orderId }))
+    },
     getRefund: async (refundId) => {
       const dispute = /^d[pu]_/.test(refundId)
       const answer = await get(dispute ? 'dispute read' : 'refund read', `${dispute ? 'disputes' : 'refunds'}/${id(refundId)}`)

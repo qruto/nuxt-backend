@@ -14,10 +14,8 @@ import { type PauseCheck, pauseCheck, refusePaused } from '../flags/pauses.js'
 
 /**
  * How long an abandoned stream may hold its reservation before the scheduled
- * auto-release hands the credits back. Deliberately under the component's
- * 10-minute `PENDING_SPEND_TTL_MS`: past the TTL the reservation is pruned
- * without re-crediting (only a provider sync restores it), so the release has
- * to land while the entry is still live.
+ * auto-release hands the credits back: sooner than the ten minutes a hold
+ * takes to lapse by itself.
  */
 const DEFAULT_STREAM_TIMEOUT_MS = 5 * 60 * 1000
 
