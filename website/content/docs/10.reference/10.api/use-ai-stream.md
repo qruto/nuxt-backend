@@ -50,7 +50,7 @@ The `{ start, body }` pair an `ai.stream(...)` definition exports.
 | <a id="streamid-1"></a> `streamId` | `ComputedRef`\<`string` \| `undefined`\> | The active stream's id — hand it to another client to watch along. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last `start` failed — a refusal such as `insufficient_credits`, `rate_limited` or `unauthenticated`, or anything else as `unavailable` (see the composable conventions) — else why its driving fetch failed (the text keeps following the persisted body), else why the persisted body could not be read, else `null`. Cleared when the next `start` begins. |
 | <a id="start-1"></a> `start` | (`args?`) => `Promise`\<`string`\> | Start a new metered stream: runs the `start` action (credits reserve, rate limit), then drives the HTTP stream. Resolves with the stream id as soon as driving begins. A failed start ends in `status: 'error'` with the failure in `error`, and rejects with the error the call threw. |
-| <a id="stop"></a> `stop` | () => `void` | Abort the driving fetch, or a start still waiting for the server (the server releases the unfinished spend). `status` reads `'idle'` at once. |
+| <a id="stop"></a> `stop` | () => `void` | Stop reading: aborts the driving fetch, or a start still waiting for the server, and `status` reads `'idle'` at once. It stops nothing on the server: an answer under way there is finished, persisted and charged in full, and `text` and `status` follow the persisted copy from then on. Only a stream nothing drove yet gives its credits back, once the server's `streamTimeout` runs out. |
 
 ## Type Aliases
 
@@ -73,7 +73,8 @@ function useAiStream(stream, options?): UseAiStreamReturn;
 Drive a metered, persisted AI text stream (an `ai.stream(...)` definition
 from `nuxt-backend/ai`). Streams over HTTP while the text also persists
 server-side — reload mid-stream (or pass `streamId`) and the persisted body
-continues reactively. A failed or aborted stream releases its credits.
+continues reactively. A stream that fails on the server releases its credits;
+one you stop reading finishes there and is charged.
 
 #### Parameters
 

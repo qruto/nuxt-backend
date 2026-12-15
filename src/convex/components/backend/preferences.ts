@@ -296,9 +296,10 @@ export const confirm = mutation({
 /**
  * Leave one topic, or every topic named (`*`): the unsubscribe link, the
  * one-click route, the profile's "Unsubscribe from all". By the contact's
- * id (from a signed link) or the account's. `false` for a contact that does
- * not exist, or one past the per-token limit, so a caller answers the same
- * either way.
+ * id (from a signed link) or the account's. `null` once nothing is left to
+ * leave: it left, it had left before, or no such contact exists, which a
+ * caller answers the same way. Past the per-contact limit of a link,
+ * nothing changes and the answer is how long to wait, in milliseconds.
  */
 export const unsubscribe = mutation({
   args: {
@@ -308,18 +309,20 @@ export const unsubscribe = mutation({
     topics: v.array(v.object({ key: v.string(), subscribedByDefault: v.boolean(), consent: v.optional(vConsent) })),
     source: v.string(),
   },
-  returns: v.boolean(),
+  returns: v.union(v.null(), v.object({ retryAfter: v.number() })),
   handler: async (ctx, { contactId, userId, topic, topics, source }) => {
     const contact = await namedContact(ctx, contactId, userId)
-    if (!contact) return false
-    if (contactId && !await counted(ctx, contact)) return false
+    if (!contact) return null
     const now = Date.now()
-    let changed = false
-    for (const entry of topics.filter(entry => topic === ALL_TOPICS || entry.key === topic)) {
-      changed = await leave(ctx, contact, entry, source, now) || changed
-    }
-    if (changed) await queueProviderSync(ctx, contact._id)
-    return true
+    const named = topics.filter(entry => topic === ALL_TOPICS || entry.key === topic)
+    const states = await Promise.all(named.map(async entry => stateOf(await choiceOf(ctx, contact._id, entry.key), entry.subscribedByDefault, now)))
+    // Already out: nothing to write, so nothing is counted either.
+    if (states.every(state => state === 'unsubscribed')) return null
+    const retryAfter = contactId ? await countUnsubscribe(ctx, contact, now) : 0
+    if (retryAfter > 0) return { retryAfter }
+    for (const entry of named) await leave(ctx, contact, entry, source, now)
+    await queueProviderSync(ctx, contact._id)
+    return null
   },
 })
 
@@ -329,13 +332,12 @@ async function namedContact(ctx: MutationCtx, contactId: string | undefined, use
   return userId ? await contactByUser(ctx, userId) : null
 }
 
-/** Count one unsubscribe by a contact's token, in fixed one-minute windows: `false` past the limit. */
-async function counted(ctx: MutationCtx, contact: Contact): Promise<boolean> {
-  const now = Date.now()
+/** Count one unsubscribe by a contact's link, in fixed one-minute windows: 0, or past the limit, how long until the window ends. */
+async function countUnsubscribe(ctx: MutationCtx, contact: Contact, now: number): Promise<number> {
   const hits = contact.unsubscribeHits && now - contact.unsubscribeHits.windowStart < MINUTE_MS ? contact.unsubscribeHits : { windowStart: now, count: 0 }
-  if (hits.count >= UNSUBSCRIBES_PER_MINUTE) return false
+  if (hits.count >= UNSUBSCRIBES_PER_MINUTE) return hits.windowStart + MINUTE_MS - now
   await ctx.db.patch('emailContacts', contact._id, { unsubscribeHits: { windowStart: hits.windowStart, count: hits.count + 1 } })
-  return true
+  return 0
 }
 
 /** Leave one topic: whether anything changed. A topic the contact was in withdraws its consent. */

@@ -3,14 +3,14 @@
 // confirmation link: one press leaves the topic (or every topic), or joins
 // it, with no sign-in. The logic is useEmailLink.
 import { ref } from 'vue'
-import { type EmailLinkQuery, useEmailLink } from '../composables/use-email-link'
+import { type EmailLinkQuery, type EmailLinkState, useEmailLink } from '../composables/use-email-link'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { useOutcomeFocus } from '../../core/utils/focus-return'
 
 const props = defineProps<{
   /** The link's query: `token` for an unsubscribe link, `confirm` for a confirmation link. */
   link: EmailLinkQuery
-  /** Where a signed-in person manages every topic: the profile. */
+  /** Where a signed-in person manages every topic: the profile. Linked once they left, and from a link that does not work. */
   manageTo?: string
   /** Copy for this page, over app config and the translations. */
   labels?: LabelGroupOverrides<'preferences'>
@@ -19,6 +19,9 @@ const props = defineProps<{
 const page = useEmailLink(() => props.link, { labels: () => props.labels })
 const { state, link: named, topicName, error, announcement, leave, confirm } = page
 const { t } = page.labels
+
+/** Where the page has nothing more to press: a link that is dead, or an answer that is in. The profile is the way on. */
+const OFFERS_PROFILE: readonly EmailLinkState[] = ['no-token', 'invalid', 'done', 'done-all', 'nothing']
 
 // Once the answer is in, the buttons are gone: focus moves to the sentence that says it.
 const root = ref<HTMLElement | null>(null)
@@ -96,12 +99,12 @@ const { remember } = useOutcomeFocus(root, note, () => ['done', 'done-all', 'con
           {{ t('unsubscribe.leaveAll') }}
         </button>
       </div>
-      <a
-        v-if="manageTo && (state === 'done' || state === 'done-all')"
-        :href="manageTo"
-        data-unsubscribe="manage"
-      >{{ t('unsubscribe.manage') }}</a>
     </template>
+    <a
+      v-if="manageTo && OFFERS_PROFILE.includes(state)"
+      :href="manageTo"
+      data-unsubscribe="manage"
+    >{{ t('unsubscribe.manage') }}</a>
     <p
       v-if="error"
       role="alert"

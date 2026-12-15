@@ -1,6 +1,7 @@
 import { type Infer, v } from 'convex/values'
 import { backendError } from '../../core/errors.js'
 import { FLAG_ROWS_MAX } from '../../flags/rules.js'
+import { dayOf } from './costs.js'
 import { mutation, type MutationCtx, query } from './_generated/server.js'
 import { vFlagOverride } from './schema.js'
 
@@ -40,7 +41,8 @@ export const get = query({
 
 /**
  * Store a flag's override, replacing the one before; `null` removes it, so
- * the flag holds its default again. A new override past
+ * the flag holds its default again (a `pause_ai` the AI spend limit turned
+ * on today is held off until the day ends instead). A new override past
  * {@link FLAG_ROWS_MAX} is refused, so `list` and `forgetUser` always read
  * every one.
  */
@@ -49,11 +51,13 @@ export const set = mutation({
   returns: v.null(),
   handler: async (ctx, { key, override }) => {
     const row = await ctx.db.query('flagOverrides').withIndex('key', q => q.eq('key', key)).unique()
+    const updatedAt = Date.now()
     if (override === null) {
-      if (row) await ctx.db.delete('flagOverrides', row._id)
+      // Turned off after the AI spend limit turned it on today: the row stays, off, so the next call's cost does not pause AI again. The limit's own reset clears it.
+      if (row?.limitReachedAt !== undefined && dayOf(row.limitReachedAt) === dayOf(updatedAt)) await ctx.db.patch('flagOverrides', row._id, { override: { enabled: false }, updatedAt, setBy: 'spend_limit' })
+      else if (row) await ctx.db.delete('flagOverrides', row._id)
       return null
     }
-    const updatedAt = Date.now()
     if (row) {
       // An administrator's write: the override is theirs now, which no automatic reset clears.
       await ctx.db.patch('flagOverrides', row._id, { override, updatedAt, setBy: undefined })

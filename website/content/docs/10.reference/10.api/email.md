@@ -137,6 +137,7 @@ A message as the hooks receive it, once it is verified and stored.
 | <a id="html"></a> `html` | `string` \| `null` | - |
 | <a id="attachments"></a> `attachments` | \{ `name`: `string`; `size`: `number` \| `null`; \}[] | Each attachment's name and size; its content is one more call to the provider. |
 | <a id="receivedat"></a> `receivedAt` | `number` | When the mail arrived, as epoch ms. |
+| <a id="authentication"></a> `authentication` | [`InboundAuthentication`](#inboundauthentication) \| `null` | What the provider's checks of the sender answered; `null` when it gave no results. A reply passed DMARC before it got here. Workspace mail only did not fail it: unless `dmarc` is `'pass'`, `from` is a claim, not a proof of who wrote. |
 
 ***
 
@@ -221,6 +222,22 @@ What `syncInbound` reports to `nuxt-backend email sync`, and to `doctor --fix`, 
 | `webhook.id` | `string` \| `null` | - |
 | `webhook.added` | `string`[] | - |
 | <a id="todo"></a> `todo` | `string`[] | What is left to do by hand, in words. |
+
+***
+
+### InboundAuthentication
+
+The results the receiving mail server computed for a message: `pass`,
+`fail`, `gray` (neither: for DMARC, the domain publishes no policy that
+says), or another word of the provider's for a check it could not finish.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="spf"></a> `spf?` | `string` \| `null` | Whether the server that sent the mail may send for the domain. |
+| <a id="dkim"></a> `dkim?` | `string` \| `null` | Whether the domain's signature on the mail holds. |
+| <a id="dmarc"></a> `dmarc?` | `string` \| `null` | Whether SPF or DKIM vouches for the address the mail shows as its sender. |
 
 ***
 

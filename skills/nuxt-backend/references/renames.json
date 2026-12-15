@@ -3990,6 +3990,54 @@
     },
     {
       "release": "0.7.0",
+      "kind": "option",
+      "from": "spendLimit",
+      "to": "spendLimit",
+      "change": "reshaped",
+      "section": "Safety checks refuse what they could not finish",
+      "note": "an override of `pause_ai` that says off no longer switches the daily limit off for good: it holds until the UTC day the limit tripped ends",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bspendLimit\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#safety-checks-refuse-what-they-could-not-finish"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "unsubscribeByLink",
+      "to": "unsubscribeByLink",
+      "change": "reshaped",
+      "section": "Safety checks refuse what they could not finish",
+      "note": "rejects with `rate_limited` past 20 unsubscribes a minute by one contact's links, where 0.6 answered `true` and changed nothing",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bunsubscribeByLink\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#safety-checks-refuse-what-they-could-not-finish"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "onWorkspaceMail",
+      "to": "onWorkspaceMail",
+      "change": "reshaped",
+      "section": "Safety checks refuse what they could not finish",
+      "note": "`message.authentication` holds the provider's SPF, DKIM and DMARC results, `null` without any: only `dmarc: 'pass'` proves the sender",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bonWorkspaceMail\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#safety-checks-refuse-what-they-could-not-finish"
+    },
+    {
+      "release": "0.7.0",
       "kind": "cli",
       "from": "npx nuxt-backend status",
       "to": "npx nuxt-backend doctor",

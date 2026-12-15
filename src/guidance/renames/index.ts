@@ -37,6 +37,7 @@ import { DATA_DRAFT, DATA_RENAMES } from './0.7/data'
 import { ENV_DRAFT, ENV_RENAMES } from './0.7/env'
 import { LABEL_RENAMES } from './0.7/labels'
 import { MCP_RENAMES } from './0.7/mcp'
+import { SAFETY_RENAMES } from './0.7/safety'
 
 /**
  * What happened to a name: `renamed`, the same thing under a new name;
@@ -132,6 +133,7 @@ export const RENAMES: readonly Rename[] = [
   ...BILLING_RENAMES,
   ...AUTH_RENAMES,
   ...CLIENT_RENAMES,
+  ...SAFETY_RENAMES,
   ...CLI_RENAMES,
   ...MCP_RENAMES,
   ...MODULE_RENAMES,

@@ -342,6 +342,14 @@ agent files and skills.
 | `<BillingCheckoutLink :product-ids>` | `<BillingCheckoutLink plan>` | reshaped | with `interval`, or `pack` for a credit pack: catalog keys, never provider ids |
 | `<WorkspaceSettings @plan-changed>` | `<WorkspaceSettings @plan-changed>` | reshaped | carries the plan's key and its interval, not a product id; the slots' `switchPlan` takes `{ plan, interval }` |
 
+## [Safety checks refuse what they could not finish](https://nuxt-backend.dev/docs/ship/releases/upgrade#safety-checks-refuse-what-they-could-not-finish)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `spendLimit` | `spendLimit` | reshaped | an override of `pause_ai` that says off no longer switches the daily limit off for good: it holds until the UTC day the limit tripped ends |
+| `unsubscribeByLink` | `unsubscribeByLink` | reshaped | rejects with `rate_limited` past 20 unsubscribes a minute by one contact's links, where 0.6 answered `true` and changed nothing |
+| `onWorkspaceMail` | `onWorkspaceMail` | reshaped | `message.authentication` holds the provider's SPF, DKIM and DMARC results, `null` without any: only `dmarc: 'pass'` proves the sender |
+
 ## [The CLI prints one envelope, and `doctor` absorbs `status`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status)
 
 | Was | Now | Change | Note |

@@ -114,10 +114,17 @@ export function routeOf(recipient: string, { domain, support }: { domain: string
   return { kind: 'workspace', slug: parsed.local }
 }
 
-/** The results the receiving mail server computed for a message. */
+/**
+ * The results the receiving mail server computed for a message: `pass`,
+ * `fail`, `gray` (neither: for DMARC, the domain publishes no policy that
+ * says), or another word of the provider's for a check it could not finish.
+ */
 export interface InboundAuthentication {
+  /** Whether the server that sent the mail may send for the domain. */
   spf?: string | null
+  /** Whether the domain's signature on the mail holds. */
   dkim?: string | null
+  /** Whether SPF or DKIM vouches for the address the mail shows as its sender. */
   dmarc?: string | null
 }
 
