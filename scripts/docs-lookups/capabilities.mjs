@@ -1,5 +1,5 @@
 /**
- * Reference › Capabilities: every capability of the registry (src/capabilities/), with
+ * Reference › Capabilities: every capability of the registry (src/convex/core/capabilities/), with
  * what it gives the app, what it is built on, how it runs in development, and
  * the env names, findings, docs home, DevTools tab and playground pages it
  * owns. The page keeps its own frontmatter and opening, which
@@ -8,7 +8,7 @@
  */
 import { PANEL_TABS } from '../../devtools-client-app/app/nav.ts'
 import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
-import { CAPABILITY_NAMES, CAPABILITY_STATE_MEANING, CAPABILITY_STATES, CAPABILITIES } from '../../src/capabilities/index.ts'
+import { CAPABILITY_NAMES, CAPABILITY_STATE_MEANING, CAPABILITY_STATES, CAPABILITIES } from '../../src/convex/core/capabilities/index.ts'
 import { blocks, code, link, list, table } from './markdown.mjs'
 import { diagnosticsLink, PAGES } from './paths.mjs'
 

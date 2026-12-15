@@ -5,7 +5,7 @@
  * env name and error code. Its Markdown twin is an agent's quick lookup.
  */
 import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract.ts'
-import { BACKEND_ENV } from '../../src/env-registry.ts'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { setupHelpers } from './backend.mjs'
 import { CLI, commandPaths } from './cli.mjs'
 import { errorSummary } from './errors.mjs'

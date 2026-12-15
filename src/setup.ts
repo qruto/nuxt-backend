@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { installedVersion, MCP_SDK, writeAgentFiles, type AgentsMdAction, type McpJsonAction, type SkillsReport } from './agents'
-import { renderEnvExample } from './capabilities'
+import { renderEnvExample } from './convex/core/capabilities'
 import { execBinary, packageManagerOf, runScript, type PackageManager } from './cli/deploy/package-manager'
 import { adoptBackendDevScript } from './cli/dev'
 import { packageDir } from './dirs'
@@ -18,7 +18,7 @@ import { ensureDefaultLayout, ensureIndexPage, mountPagesInAppComponent, scaffol
 
 /**
  * The `.env.example` that setup writes, grouped by capability
- * (src/capabilities/env-example.ts). The templates and examples are pinned
+ * (src/convex/core/capabilities/env-example.ts). The templates and examples are pinned
  * to it byte for byte (test/unit/scaffold-parity.test.ts): the file an app
  * created from a template ships must be the file `init` would write.
  */

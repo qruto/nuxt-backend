@@ -9,7 +9,7 @@ import { readEnvFiles, computeDeployment, deriveDeploymentUrls, resolveSiteUrl }
 import { runConvex } from '../convex-cli'
 import { deploymentEnvNames, deploymentFlags, deploymentFunctionSpec } from '../env-push'
 import type { FindingGroup } from './findings'
-import { capabilityOfGroup, type CapabilityName } from '../capabilities'
+import { capabilityOfGroup, type CapabilityName } from '../convex/core/capabilities'
 import { BACKEND_MODULE, type BackendFile, backendFileOf } from '../backend-file'
 import type { ModulePagesOptions } from '../pages'
 import { BACKEND_PATH_KEYS, type BackendPaths } from '../convex/core/paths'

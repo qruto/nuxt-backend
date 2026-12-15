@@ -1,5 +1,5 @@
 /**
- * Reference › Configuration: the environment variables (src/env-registry.ts
+ * Reference › Configuration: the environment variables (src/convex/core/env-registry.ts
  * and the `.env.example` `init` writes), the app config keys
  * (BACKEND_APP_CONFIG_KEYS), every label (LABELS), the project files the
  * scaffold writes (BACKEND_FILE_TEMPLATES and the function contract), and the
@@ -9,9 +9,9 @@
 import { ENV_EXAMPLE } from '../../src/setup.ts'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract.ts'
 import { LABELS } from '../../src/convex/labels/index.ts'
-import { BACKEND_ENV } from '../../src/env-registry.ts'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { AGENT_SKILLS } from '../../src/guidance/skills.ts'
-import { capabilityOfEnv } from '../../src/capabilities/index.ts'
+import { capabilityOfEnv } from '../../src/convex/core/capabilities/index.ts'
 import { BACKEND_APP_CONFIG_KEYS, backendAppConfigDefaults } from '../../src/runtime/config.ts'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates.ts'
 import { blocks, code, codes, link, table } from './markdown.mjs'
@@ -39,7 +39,7 @@ function requirement(entry) {
  */
 export function envFacts(name) {
   const entry = BACKEND_ENV[name]
-  if (!entry) throw new Error(`${name} is not in src/env-registry.ts`)
+  if (!entry) throw new Error(`${name} is not in src/convex/core/env-registry.ts`)
   return {
     capability: capabilityOfEnv(name),
     readOn: SIDE[entry.side],

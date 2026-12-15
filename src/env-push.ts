@@ -21,7 +21,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { dirname, join } from 'node:path'
-import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './env-registry'
+import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
 import { type BackendEnvironment, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
 import { deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
@@ -32,7 +32,7 @@ import { generatePushKeys } from './convex/email/notifications/web-push'
 import { isLoopbackUrl } from './convex/core/loopback'
 import { TEST_CHALLENGE_SECRET_KEYS } from './convex/core/proof'
 
-/** The names `env push` forwards: the deployment's contract, from src/env-registry.ts. */
+/** The names `env push` forwards: the deployment's contract, from src/convex/core/env-registry.ts. */
 export const BACKEND_ENV_NAMES = CONTRACT_ENV_NAMES
 
 export interface EnvPushAction {

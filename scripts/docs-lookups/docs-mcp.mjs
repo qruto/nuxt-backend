@@ -7,7 +7,7 @@
  * renders, so a tool never says something the page does not. The rename map
  * `get-upgrade-guide` reads is the core skill's own `references/renames.json`.
  */
-import { BACKEND_ENV } from '../../src/env-registry.ts'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { DOCS_MCP_TOOLS } from '../../website/shared/docs-mcp.ts'
 import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { COMPONENT_AREAS, tagOf } from './areas.mjs'

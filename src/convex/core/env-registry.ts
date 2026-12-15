@@ -2,7 +2,7 @@
  * Every environment variable this package reads or writes, once: where it is
  * read, whether a deploy needs it, what degrades without it, the findings
  * that report it, and whether `.env.example` lists it. Each name belongs to
- * one app capability, which lists it (src/capabilities/registry.ts) and groups it in
+ * one app capability, which lists it (src/convex/core/capabilities/registry.ts) and groups it in
  * `.env.example`.
  *
  * The deployment's contract (`backendEnv` in `src/convex/app.ts`) keeps its

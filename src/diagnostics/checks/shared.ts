@@ -1,4 +1,4 @@
-import type { CapabilityName } from '../../capabilities'
+import type { CapabilityName } from '../../convex/core/capabilities'
 import type { DoctorContext } from '../context'
 import type { PreflightFinding } from '../findings'
 import { PREFLIGHT_CHECKS, type PreflightInput } from '../preflight'

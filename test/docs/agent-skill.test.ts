@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { AGENT_HINT, agentsSection } from '../../src/agents'
 import { loadCommandTree } from '../../src/cli/contract'
 import { main } from '../../src/cli/main'
-import { BACKEND_ENV } from '../../src/env-registry'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry'
 import { MONITORING_PLATFORM_ENV } from '../../src/monitoring'
 import { AGENT_SKILLS, CORE_SKILL, SKILL_BUDGETS } from '../../src/guidance/skills'
 import { baseModuleSurface } from '../../scripts/lib/surface.mjs'
@@ -135,7 +135,7 @@ describe('the agent guidance', () => {
   })
 
   it.each(texts)('%s names only env vars the package or the Convex CLI knows', (_, text) => {
-    // The package's names (src/env-registry.ts) and the platform's own,
+    // The package's names (src/convex/core/env-registry.ts) and the platform's own,
     // the deploy key a host's build hands `convex deploy` and the names
     // Sentry's Vercel integration sets among them. A
     // constant an import path exports (`BACKEND_ERRORS`) is no env var.

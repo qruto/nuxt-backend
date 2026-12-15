@@ -183,10 +183,8 @@ try {
 
   // Node and Convex's bundler load the Convex half as it ships, with no
   // extension guessing: every relative import names a file that exists, as
-  // written. The backend's health route reaches beyond `dist/convex` into
-  // the layer and env registries the Convex build emits beside it
-  // (scripts/build-convex-component.mjs), so those are held to it too.
-  for (const file of files.filter(f => /^package\/dist\/(?:(?:convex|capabilities|devtools|diagnostics\/findings)\/.+|env-registry)\.js$/.test(f))) {
+  // written.
+  for (const file of files.filter(f => /^package\/dist\/convex\/.+\.js$/.test(f))) {
     const code = readFileSync(join(extracted, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     for (const [, specifier] of code.matchAll(/(?:\bfrom|\bimport\s*\(|\bimport)\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
       if (!files.includes(join(dirname(file), specifier).split('\\').join('/'))) problems.push(`${file.slice('package/'.length)} imports ${specifier}, which the tarball does not carry as written (Node loads no other)`)

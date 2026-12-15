@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CAPABILITY_NAMES } from '../../src/capabilities/registry'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities/registry'
 import { ACCOUNT_DATA_SOURCES } from '../../src/convex/auth/account/data'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { STORAGE_COOKIE, STORAGE_PURPOSES } from '../../src/convex/auth/account/consent'

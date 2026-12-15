@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { ENV_EXAMPLE } from '../../src/setup'
 import { backendEnv } from 'nuxt-backend/app'
-import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REMOVED_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/env-registry'
+import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REMOVED_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/convex/core/env-registry'
 import { BACKEND_ENV_NAMES, planEnvPush } from '../../src/env-push'
-import { capabilityOfEnv, CAPABILITIES } from '../../src/capabilities'
+import { capabilityOfEnv, CAPABILITIES } from '../../src/convex/core/capabilities'
 
 // The env registry against every other list of env names: the deployment's
 // contract (backendEnv), the lists the preflight and `env push` use, the

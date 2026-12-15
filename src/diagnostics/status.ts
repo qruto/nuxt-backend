@@ -1,6 +1,6 @@
 import { styleText } from 'node:util'
-import { DEPLOYMENT_KIND_LABEL } from '../devtools/rpc-types'
-import { CAPABILITY_NAMES, type CapabilityDeployment, type CapabilityState, type CapabilityStatus, type HealthStatus } from '../capabilities'
+import { DEPLOYMENT_KIND_LABEL } from '../convex/core/capabilities/types'
+import { CAPABILITY_NAMES, type CapabilityDeployment, type CapabilityState, type CapabilityStatus, type HealthStatus } from '../convex/core/capabilities'
 
 /** Each capability's state: what `doctor` opens with. */
 export interface StatusReport {

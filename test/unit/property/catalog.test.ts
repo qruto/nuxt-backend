@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { collectBillingFindings, type BillingOrganizationState } from '../../../src/cli/billing/doctor'
 import { type BillingCatalog, type CatalogPack, type CatalogPlan, pricedIntervals } from '#hub/catalog'
-import type { PreflightFinding } from '../../../src/diagnostics/findings/types'
+import type { PreflightFinding } from '../../../src/diagnostics/findings'
 
 // Property tests (fast-check) for how doctor reads a billing catalog against
 // the provider organization's settings (`collectBillingFindings`). Catalogs

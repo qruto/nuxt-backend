@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { deploymentEnvId, finding, type FindingId, type PreflightFinding } from '../findings'
-import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from '../../capabilities/gateway-route'
+import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from '../../convex/core/capabilities/gateway-route'
 import { backendFileName } from '../../backend-file'
 import { aiFeatures, checksImages, chosenGateways, chosenRoutes, moderationProviders, mountsComponent, type NamedModerationProvider, namesModerationModel, type NamedGateway, namedModels, pinnedRegion } from '../../named-models'
 import { DEFAULT_MODERATION_MODEL, routeKeyFor } from '../../convex/ai/model-id'

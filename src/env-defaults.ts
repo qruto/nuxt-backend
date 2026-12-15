@@ -20,7 +20,7 @@
  * Production never gets defaults from here. Values reach the Convex CLI on
  * stdin, as with `env push`; only names are ever read back.
  */
-import { DEV_ONLY_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './env-registry'
+import { DEV_ONLY_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
 import { DEV_SITE_URL, envNames, executeEnvPush, generateAuthSecret, type EnvPushAction, type EnvPushRunResult, type ExecuteEnvPushOptions } from './env-push'
 import { runConvex } from './convex-cli'
 

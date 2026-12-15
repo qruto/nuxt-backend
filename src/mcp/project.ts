@@ -7,7 +7,7 @@
  * `deploy` and the DevTools tab do. None of them writes anything.
  */
 import { z } from 'zod'
-import { CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
+import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabilities'
 import { billingCheck } from '../cli/billing/check'
 import { envelope } from '../cli/contract'
 import { DEFAULT_INBOX_ADDRESS, inboxRefusal, readInbox } from '../cli/inbox'

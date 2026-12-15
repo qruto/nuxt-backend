@@ -1,6 +1,6 @@
 import { parseArgs, type ArgsDef } from 'citty'
 import { BACKEND_ENV_NAMES } from '../env-push'
-import { DERIVED_DEPLOYMENT_ENV } from '../env-registry'
+import { DERIVED_DEPLOYMENT_ENV } from '../convex/core/env-registry'
 
 /**
  * A string flag given without a value — last, or followed by another flag —

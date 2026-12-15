@@ -1,8 +1,7 @@
 import { BACKEND_ENV, type BackendEnvEntry, type BackendEnvName } from '../env-registry.js'
-import type { FindingGroup } from '../diagnostics/findings/types.js'
 import { isSet } from './detect.js'
 import { CAPABILITY_NAMES, CAPABILITIES } from './registry.js'
-import { CAPABILITY_SWITCHES, type CapabilityContext, type CapabilityFinding, type CapabilityName, type CapabilityStatus } from './types.js'
+import { CAPABILITY_SWITCHES, type CapabilityContext, type CapabilityFinding, type CapabilityName, type CapabilityStatus, type FindingGroup } from './types.js'
 import { gatewayKeyIsTheFix } from './gateway-route.js'
 
 /** Where the docs site serves a capability's docs home. */
@@ -14,7 +13,7 @@ const CAPABILITY_OF_GROUP = new Map<FindingGroup, CapabilityName>(CAPABILITY_NAM
 /** The capability a finding group belongs to. Every group has one (test/unit/capabilities.test.ts). */
 export function capabilityOfGroup(group: FindingGroup): CapabilityName {
   const capability = CAPABILITY_OF_GROUP.get(group)
-  if (!capability) throw new Error(`The finding group ${group} belongs to no capability: list it in a capability's findings (src/capabilities/registry.ts)`)
+  if (!capability) throw new Error(`The finding group ${group} belongs to no capability: list it in a capability's findings (src/convex/core/capabilities/registry.ts)`)
   return capability
 }
 

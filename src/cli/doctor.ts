@@ -1,5 +1,5 @@
 import { defineCommand } from 'citty'
-import { CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
+import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabilities'
 import { diagnose, doctorEnvelope, repair, repairsFor, type Diagnosis, type RepairReport } from '../diagnostics/engine'
 import { formatPreflightSummary } from '../diagnostics/preflight'
 import { formatCapabilities, terminalShowsColor } from '../diagnostics/status'

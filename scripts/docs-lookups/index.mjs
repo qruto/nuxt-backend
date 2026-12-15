@@ -46,8 +46,8 @@ const ALL = [
   // The release line the docs describe, where the Start tab says it
   { file: 'website/content/docs/01.start/index.md', region: 'docs-line', source: 'website/shared/docs-version.ts', render: () => `These docs describe the \`${DOCS_VERSION.line}\` line.` },
   // Configuration
-  { file: `${CONFIGURATION}/3.environment-variables.md`, region: 'env', source: 'src/env-registry.ts', render: envTable },
-  { file: `${CONFIGURATION}/3.environment-variables.md`, region: 'env-example', source: 'src/capabilities/env-example.ts', render: envExample },
+  { file: `${CONFIGURATION}/3.environment-variables.md`, region: 'env', source: 'src/convex/core/env-registry.ts', render: envTable },
+  { file: `${CONFIGURATION}/3.environment-variables.md`, region: 'env-example', source: 'src/convex/core/capabilities/env-example.ts', render: envExample },
   { file: `${CONFIGURATION}/4.app-config.md`, region: 'app-config', source: 'src/runtime/config.ts', render: appConfigTable },
   { file: `${CONFIGURATION}/5.labels.md`, region: 'labels', source: 'src/convex/labels/index.ts', render: labelGroups },
   { file: `${CONFIGURATION}/6.project-files.md`, region: 'project-tree', source: 'src/templates.ts', render: projectTree },
@@ -57,7 +57,7 @@ const ALL = [
   // Start
   { file: FEATURE_MAP_FILE, region: 'feature-map', source: 'each page\'s capability, status and unit', render: featureMap },
   // The package and the Nuxt app
-  { file: `${REFERENCE}/01.capabilities.md`, region: 'capabilities', source: 'src/capabilities/registry.ts', render: capabilitiesPage },
+  { file: `${REFERENCE}/01.capabilities.md`, region: 'capabilities', source: 'src/convex/core/capabilities/registry.ts', render: capabilitiesPage },
   { file: `${REFERENCE}/02.cheat-sheet.md`, region: 'cheat-sheet', source: 'the registries', render: cheatSheet },
   { file: `${REFERENCE}/04.entrypoints.md`, region: 'import-tree', source: 'package.json and src/nuxt/registry/', render: importTree },
   { file: `${REFERENCE}/04.entrypoints.md`, region: 'entrypoints', source: 'package.json', render: entrypointsTable },

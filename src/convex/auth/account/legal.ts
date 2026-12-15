@@ -9,8 +9,8 @@ import { ACCOUNT_DATA_SOURCES, type AccountDataRecord, type AccountDataSourceKey
 import type { StoragePurpose } from './consent.js'
 import { PUSH_WORKER_URL } from '../../email/notifications/web-push.js'
 
-// The capability names and states as the data registry and the health route carry them:
-// this file ships as source under src/convex, which src/capabilities does not.
+// The capability names and states as the data registry and the health route
+// carry them, written out so the published types name no internal module.
 type CapabilityName = AccountDataRecord['capability']
 type CapabilityState = 'live' | 'test' | 'missing' | 'failing'
 

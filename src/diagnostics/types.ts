@@ -1,4 +1,4 @@
-import type { CapabilityName } from '../capabilities'
+import type { CapabilityName } from '../convex/core/capabilities'
 import type { ConfirmChange } from '../cli/provider-fix'
 import type { PreflightFinding } from './findings'
 

@@ -3,7 +3,7 @@
 // imports: type imports only.
 
 import type { AnalyzeReport } from '../analyze/types.js'
-import type { CapabilityStatus } from '../capabilities/types.js'
+import type { CapabilityDeployment, CapabilityStatus } from '../convex/core/capabilities/types.js'
 
 export const RPC_NAMESPACE = 'nuxt-backend'
 
@@ -12,14 +12,6 @@ export const DEVTOOLS_UI_ROUTE = '/__nuxt-backend'
 
 /** Port `pnpm dev:devtools-client` runs the panel dev server on (3630 is the base module's). */
 export const DEVTOOLS_UI_LOCAL_PORT = 3631
-
-/**
- * The panel's tabs, by id, in order. The panel's own nav (`devtools-client-app/app/nav.ts`)
- * labels them; the capability registry names the tab that shows each capability.
- */
-export const DEVTOOLS_PANELS = ['overview', 'account', 'billing', 'email', 'webhooks', 'monitoring', 'activity', 'bundles'] as const
-
-export type DevtoolsPanelId = (typeof DEVTOOLS_PANELS)[number]
 
 /** A preflight finding as shown in the panel (same shape as `src/diagnostics/findings/types.ts`). */
 export interface DevtoolsPreflightFinding {
@@ -80,26 +72,8 @@ export interface DevtoolsEnvPresence {
   deployment: DevtoolsDeploymentEnv | null
 }
 
-/**
- * The deployment the app talks to, by what `CONVEX_DEPLOYMENT` (or
- * `CONVEX_SELF_HOSTED_URL`) says. `cloud-dev`, `local` and `anonymous` are the
- * dev-class kinds the dev server provisions.
- */
-export type DevtoolsDeploymentKind = 'cloud-dev' | 'local' | 'anonymous' | 'self-hosted' | 'production' | 'preview' | 'none'
-
-/** How the panel, `nuxt-backend doctor` and a capability's reason name each kind of deployment. */
-export const DEPLOYMENT_KIND_LABEL: Record<DevtoolsDeploymentKind, string> = {
-  'cloud-dev': 'cloud dev deployment',
-  'local': 'local deployment',
-  'anonymous': 'local deployment, no account',
-  'self-hosted': 'self-hosted backend',
-  'production': 'production deployment',
-  'preview': 'preview deployment',
-  'none': 'no deployment configured',
-}
-
 export interface DevtoolsDeployment {
-  kind: DevtoolsDeploymentKind
+  kind: CapabilityDeployment
   /** The `CONVEX_DEPLOYMENT` id, e.g. `dev:brave-fox-123`. */
   id?: string
   /** The client URL — public already (it reaches the browser). */

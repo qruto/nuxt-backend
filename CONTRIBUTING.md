@@ -684,7 +684,7 @@ exports, what the module registers, the base module's auto-imports), which plain
 `scripts/lib/ts-resolve.mjs`; a hook's guarantees are the `@guarantee` tag on its option's doc
 comment.
 
-**App layers.** The package describes an app as layers (`src/capabilities/registry.ts`): `auth`,
+**App layers.** The package describes an app as layers (`src/convex/core/capabilities/registry.ts`): `auth`,
 `data`, `jobs`, `billing`, `email`, `ai` and `agents`. A feature that adds an env name, a
 finding group, a playground page or an agent scope gives it to exactly one layer in the same change;
 a new part of the app adds a layer of its own, with every field of `CapabilityDefinition` filled and a

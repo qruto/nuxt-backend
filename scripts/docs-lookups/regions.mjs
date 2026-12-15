@@ -3,7 +3,7 @@
  * marks where a lookup goes; `pnpm docs:lookups` rewrites what sits between
  * the markers and nothing else:
  *
- *   <!-- generated:env (pnpm docs:lookups, from src/env-registry.ts) -->
+ *   <!-- generated:env (pnpm docs:lookups, from src/convex/core/env-registry.ts) -->
  *   …
  *   <!-- /generated:env -->
  *

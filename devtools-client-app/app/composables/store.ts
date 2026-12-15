@@ -7,9 +7,9 @@ import type {
   DevtoolsDoctorRun,
   DevtoolsEmailPreviews,
   DevtoolsEmailPreviewSend,
-  DevtoolsPanelId,
   DevtoolsServerInfo,
 } from '../../../src/devtools/rpc-types'
+import type { DevtoolsPanelId } from '../../../src/convex/core/capabilities/types'
 import type {
   BackendDevtoolsBridge,
   BackendDevtoolsSnapshot,

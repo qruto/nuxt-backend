@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CAPABILITY_NAMES } from '../../src/capabilities'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { CHECKS } from '../../src/diagnostics/checks'
 import { checksFor, repairsFor } from '../../src/diagnostics/engine'
 import { PREFLIGHT_CHECKS } from '../../src/diagnostics/preflight'
