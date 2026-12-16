@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import type { BillingEvent } from '../../src/convex/billing/types/setup'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { signingSecret } from '../helpers/secrets'
-import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
+import { commerceSuite, json, soldTo, stubApi, type FakeEvent } from './commerce-suite'
 
 // Billing on Dodo Payments end to end: the shared adapter flows
 // (commerce-suite.ts) against a fake of Dodo's API, its webhooks signed to
@@ -111,9 +111,12 @@ commerceSuite({
     PAID.clear()
     LINES.clear()
     return stubApi('test.dodopayments.com', '/', (call, state) => {
-      if (call.path === 'checkouts') return json({ session_id: 'cks_1', checkout_url: 'https://test.checkout.dodopayments.com/session/cks_1' })
+      if (call.path === 'checkouts') {
+        const id = `cks_${state.calls.filter(each => each.path === 'checkouts').length}`
+        return json({ session_id: id, checkout_url: `https://test.checkout.dodopayments.com/session/${id}` })
+      }
       // The session as a return reads it: paid once a test holds `objects.checkout`.
-      if (call.path === 'checkouts/cks_1') return json(state.objects.checkout ?? { session_id: 'cks_1', payment_status: null, payment_id: null })
+      if (/^checkouts\/cks_\d+$/.test(call.path)) return json(state.objects.checkout ?? { session_id: 'cks_1', payment_status: null, payment_id: null })
       if (/^customers\/[^/]+\/customer-portal\/session$/.test(call.path)) return json({ link: 'https://test.customer.dodopayments.com/portal/1' })
       // A test holds `objects.refundAnswer`: `{ code }` for a refusal Dodo answers with, `{ status: 'failed' }` for a refund that fails at once, `{ lost: 'made' | 'never' }` for a 503, the refund made or not.
       if (call.path === 'refunds') {
@@ -188,7 +191,7 @@ commerceSuite({
       trial_period_days: 0,
       cancel_at_next_billing_date: false,
       scheduled_change: null,
-      metadata: { entity_id: entityId },
+      metadata: soldTo(entityId),
       ...fields,
     }),
     yearly(entityId, plan = 'pro') {
@@ -206,7 +209,7 @@ commerceSuite({
       const period = { subscription_id: subscription.subscription_id, starts_at: subscription.previous_billing_date, ends_at: subscription.next_billing_date }
       return { type: 'payment.succeeded', object: payment(orderId, String(subscription.product_id), 1200, { subscription_id: subscription.subscription_id, product_cart: null, charge_type: 'renewal', service_periods: [period], metadata: subscription.metadata }) }
     },
-    pack: (entityId, orderId, metadata = {}) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.ids.credits100, 500, { metadata: { ...metadata, entity_id: entityId } }) }),
+    pack: (entityId, orderId, metadata = {}) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.ids.credits100, 500, { metadata: metadata.entity_id ? metadata : { ...metadata, ...soldTo(entityId) } }) }),
     refund: (orderId, refundId) => ({ type: 'refund.succeeded', object: { refund_id: refundId, payment_id: orderId, amount: 500, currency: 'USD', status: 'succeeded', is_partial: false, created_at: iso(Date.now()) } }),
     dispute: orderId => ({ type: 'dispute.opened', object: { dispute_id: `dsp_${orderId}`, payment_id: orderId, amount: '500', currency: 'USD', dispute_status: 'dispute_opened', created_at: iso(Date.now()) } }),
     disputeClosed(orderId, outcome) {
@@ -233,6 +236,6 @@ commerceSuite({
   refunds: { payment_id: 'order_plan_1' },
   passGift: {
     productId: fixture.passes.pro.months[1],
-    paid: (entityId, orderId, giftId) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.passes.pro.months[1], 1200, { metadata: { giftId, entity_id: entityId } }) }),
+    paid: (entityId, orderId, giftId) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.passes.pro.months[1], 1200, { metadata: { giftId, ...soldTo(entityId) } }) }),
   },
 }, fixture)

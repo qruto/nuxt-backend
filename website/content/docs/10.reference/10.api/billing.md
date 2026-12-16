@@ -334,6 +334,7 @@ interface ProviderSubscription {
   id: string // The provider's id
   customerId: string // The provider's customer
   entityId: string | null // The entity the checkout named
+  checkoutKey?: string // The `billingCheckouts` key of the app's checkout it was paid through
   productId: string
   status: SubscriptionStatus
   cancelAtPeriodEnd: boolean // Whether it ends at the period's end instead of renewing
@@ -383,6 +384,7 @@ interface ProviderOrder {
   id: string
   customerId: string
   entityId: string | null // As ProviderSubscription.entityId: a claim the pipeline checks
+  checkoutKey?: string // As ProviderSubscription.checkoutKey
   productId: string | null
   subscriptionId: string | null
   checkoutId: string | null // The checkout that led to it

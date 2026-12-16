@@ -90,13 +90,15 @@ export interface CheckoutInput {
    * code or a discount passed here applies either way.
    */
   allowDiscountCodes?: boolean
-  /** Strings only. `entity_id` is added by the adapter and cannot be overridden. */
+  /** Strings only. `entity_id` and `checkout_key` are added by the adapter and cannot be overridden. */
   metadata?: Record<string, string>
   /**
    * The key of the `billingCheckouts` row. Stripe and Dodo dedupe a retried
    * create by it (`Idempotency-Key`); Polar and Creem cannot, so the row
    * itself is what stops a second checkout: it is written before the call
-   * and reused on a second click.
+   * and reused on a second click. Dodo and Creem also carry it in the
+   * metadata (`checkout_key`): it proves the entity named there, as they
+   * know a customer by the address.
    */
   idempotencyKey: string
 }

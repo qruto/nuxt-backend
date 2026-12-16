@@ -4,18 +4,25 @@ import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { PurchaseRules } from './purchase.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { EntityProfile } from './types/setup.js'
+import { BILLING_MANAGER_ROLES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
+import { hasAnyRole } from '../core/policy.js'
 
-// One provider customer per billing entity: the provider's checkout makes
-// it, with the entity's id as its external id, and its first delivery links
-// it in `billingCustomers`. Members are never seats: the customer pays, and
-// a billing manager of the entity reaches its portal.
+// A billing entity has a customer at the provider: the provider's checkout
+// makes it, naming the entity, and its first delivery links it in
+// `billingCustomers`. Dodo and Creem know a customer by the address, so one
+// person's customer there may pay for several entities. Members are never
+// seats: the customer pays, and a billing manager of the entity reaches its
+// portal.
 
 /**
  * How long a checkout that may start the owner's trial holds it: a provider
  * checkout session expires within it, so a hold this old was abandoned.
  */
 const TRIAL_HOLD_MS = 60 * 60 * 1000
+
+/** Why a portal of a customer that pays for an entity the caller does not manage is refused. */
+const SHARED_CUSTOMER = 'The payment provider\'s portal also shows the billing of a workspace you do not manage. Change your plan here instead.'
 
 /** The signed-in caller behind a provider operation, as a member of the entity's customer. */
 export interface Caller {
@@ -41,7 +48,7 @@ async function callerOf(ctx: { auth?: Auth }): Promise<Caller | null> {
 
 /** Read the customer of each billing entity, keep its owner's one trial, open its portal. */
 export function createCustomers(
-  { billTo, adapter, reads, cache, requireEntity, requireProviderAccess, throttle }: BillingContext,
+  { billTo, components, adapter, reads, cache, memberRole, requireEntity, requireProviderAccess, throttle }: BillingContext,
   { requireTrustedUrl }: PurchaseRules,
 ) {
   /** The provider customer the records link this entity to, or `null` before its first checkout. */
@@ -83,12 +90,25 @@ export function createCustomers(
     if (owner) await ctx.runMutation(cache.markTrialUsed, { ownerUserId: owner, entityId })
   }
 
+  /** Refuse a portal whose customer also pays for an entity the caller does not manage: whoever types another person's address at a Creem checkout shares that person's customer. */
+  const requireWholeCustomer = async (ctx: RunQueryCtx & { auth?: Auth }, entityId: string, customerId: string): Promise<void> => {
+    const others = (await ctx.runQuery(components.backend.records.customerEntities, { provider: adapter.name, customerId })).filter(link => link.entityId !== entityId)
+    const callerId = others.length > 0 ? (await callerOf(ctx))?.userId : undefined
+    for (const other of others) {
+      const manages = other.entityId === callerId || (other.kind === 'workspace' && callerId !== undefined && hasAnyRole(await memberRole(ctx, callerId, other.entityId) ?? '', BILLING_MANAGER_ROLES))
+      if (!manages) throw backendError('forbidden', { reason: 'not_billing_manager', message: SHARED_CUSTOMER }, `[nuxt-backend] ${SHARED_CUSTOMER}`)
+    }
+  }
+
   /**
    * A customer-portal session for the caller's billing entity, the
    * provider's own portal for the customer its checkout made. Only a
    * billing manager (the workspace's owner or an admin, read fresh) gets
    * one, in person: another member is refused (`forbidden`, reason
-   * `not_billing_manager`), and so is an impersonating administrator. An
+   * `not_billing_manager`), and so is an impersonating administrator. A
+   * portal shows all its customer pays for, so where that is another entity
+   * too (Dodo, Creem), the caller manages that one's billing as well, or is
+   * refused the same way. An
    * entity that never paid has no customer yet (`not_ready`, reason
    * `no_customer`).
    */
@@ -101,6 +121,7 @@ export function createCustomers(
     if (!customerId) {
       throw backendError('not_ready', { reason: 'no_customer' }, '[nuxt-backend] No billing customer yet — the portal opens after a first checkout.')
     }
+    await requireWholeCustomer(ctx, userId, customerId)
     return await adapterCall('portal session', () => adapter.client().createPortal(customerId, options.returnUrl ? { returnUrl: options.returnUrl } : {}))
   }
 

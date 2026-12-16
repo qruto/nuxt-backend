@@ -97,6 +97,7 @@ function componentReads({ customer = null, subscriptions = [], row = null }: Mak
     if (fromAuth !== undefined) return fromAuth
     switch (String(ref)) {
       case 'records.customerOf': return customer
+      case 'records.customerEntities': return []
       case 'records.subscriptionsOf': return subscriptions
       case 'records.invoiceFilesOf': return []
       case 'billing.getByUser': return row

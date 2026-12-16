@@ -11,6 +11,15 @@ export type BillingProviderName = 'polar' | 'stripe' | 'dodo' | 'creem'
 /** Every provider, in the order the docs list them. */
 export const BILLING_PROVIDER_NAMES: readonly BillingProviderName[] = ['polar', 'stripe', 'dodo', 'creem']
 
+/**
+ * The providers that know a customer by the address rather than by the
+ * billing entity: one person's customer there may pay for several, and a
+ * checkout's metadata may be the buyer's own (S15). The one place that says
+ * so: the adapters put the checkout's key in its metadata by it
+ * (`claimFor`), and the pipeline asks for that key.
+ */
+export const CUSTOMER_BY_ADDRESS: ReadonlySet<BillingProviderName> = new Set(['dodo', 'creem'])
+
 /** The provider's environment: its sandbox (test mode) or production (live mode). */
 export type ProviderEnvironment = 'sandbox' | 'production'
 

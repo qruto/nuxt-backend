@@ -66,11 +66,13 @@ export interface ProviderSubscription {
   /**
    * The entity the checkout named, as the provider carries it back: the
    * customer's external id on Polar, the `entity_id` metadata key on the
-   * others. A claim, not a fact: the pipeline checks it against
-   * `billingCustomers` before it writes anything by it (S15). `null` when
+   * others. A claim, not a fact: the pipeline checks it against the app's
+   * own records before it writes anything by it (S15). `null` when
    * the provider's object names none (a subscription made in its dashboard).
    */
   entityId: string | null
+  /** The `billingCheckouts` key of the app's checkout it was paid through: what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
+  checkoutKey?: string
   productId: string
   status: SubscriptionStatus
   /** Whether it ends at the period's end instead of renewing. */
@@ -120,6 +122,8 @@ export interface ProviderOrder {
   customerId: string
   /** As {@link ProviderSubscription.entityId}: a claim the pipeline checks. */
   entityId: string | null
+  /** As {@link ProviderSubscription.checkoutKey}. */
+  checkoutKey?: string
   productId: string | null
   subscriptionId: string | null
   /** The checkout that led to it, where the provider says: closes the open `billingCheckouts` row. */

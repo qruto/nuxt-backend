@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import { hmacSha256Hex } from '../../src/convex/billing/providers/http'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { fakeCredential } from '../helpers/secrets'
-import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
+import { commerceSuite, json, soldTo, stubApi, type FakeEvent } from './commerce-suite'
 
 // Billing on Creem end to end: the shared adapter flows (commerce-suite.ts)
 // against a fake of Creem's API, its webhooks signed with the
@@ -66,7 +66,10 @@ commerceSuite({
     return stubApi('test-api.creem.io', '/v1/', (call, state) => {
       // A return reads the checkout: completed once a test holds `objects.checkout`.
       if (call.path === 'checkouts' && call.method === 'GET') return json(state.objects.checkout ?? { id: 'ch_1', status: 'pending' })
-      if (call.path === 'checkouts') return json({ id: 'ch_1', checkout_url: 'https://creem.io/test/checkout/ch_1' })
+      if (call.path === 'checkouts') {
+        const id = `ch_${state.calls.filter(each => each.path === 'checkouts' && each.method === 'POST').length}`
+        return json({ id, checkout_url: `https://creem.io/test/checkout/${id}` })
+      }
       // A plan's product as `billing sync` leaves it: no trial of its own, which the checkout carries.
       if (call.path === 'products') return json({ id: call.query.get('product_id'), object: 'product', name: 'Pro', price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month', status: 'active', trial_period_days: null })
       if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })
@@ -84,8 +87,8 @@ commerceSuite({
       if (call.path === 'subscriptions/search') {
         return json({ items: Object.values(state.subscriptions).filter(subscription => (subscription.customer as { id: string }).id === call.query.get('customer_id')), pagination: { next_page: null } })
       }
-      // Its paid orders, where a test reads them back (`objects.legacy`); none in the others, which deliver them.
-      if (call.path === 'transactions/search') return json({ items: state.objects.legacy ? Object.values(state.objects).filter(object => object.object === 'transaction') : [], pagination: { next_page: null } })
+      // Its paid orders, where a test reads them back (`objects.legacy`, `objects.listed`); none in the others, which deliver them.
+      if (call.path === 'transactions/search') return json({ items: state.objects.legacy || state.objects.listed ? Object.values(state.objects).filter(object => object.object === 'transaction') : [], pagination: { next_page: null } })
       if (call.path === 'transactions') return state.objects[call.query.get('transaction_id') ?? ''] ? json(state.objects[call.query.get('transaction_id')!]) : undefined
       const [, id, action] = /^subscriptions\/([^/]+)\/(.+)$/.exec(call.path) ?? []
       const held = id ? state.subscriptions[id] : undefined
@@ -120,7 +123,7 @@ commerceSuite({
       current_period_end_date: iso(Date.now() + 30 * DAY),
       created_at: iso(Date.now() - 60_000),
       updated_at: changedAt(),
-      metadata: { entity_id: entityId },
+      metadata: soldTo(entityId),
       ...fields,
     }),
     yearly(entityId, plan = 'pro') {
@@ -137,7 +140,7 @@ commerceSuite({
     },
     pack: (entityId, orderId, metadata = {}) => ({
       type: 'checkout.completed',
-      object: { id: `ch_${orderId}`, customer: { id: 'cust_1' }, product: { id: fixture.ids.credits100 }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: 500, currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: { ...metadata, entity_id: entityId } },
+      object: { id: `ch_${orderId}`, customer: { id: 'cust_1' }, product: { id: fixture.ids.credits100 }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: 500, currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: metadata.entity_id ? metadata : { ...metadata, ...soldTo(entityId) } },
     }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, transaction: { id: orderId }, refund_amount: 500, refund_currency: 'USD', status: 'succeeded', created_at: Date.now() } }),
     dispute: orderId => ({ type: 'dispute.created', object: { id: `disp_${orderId}`, transaction: { id: orderId }, amount: 500, currency: 'USD', created_at: Date.now() } }),

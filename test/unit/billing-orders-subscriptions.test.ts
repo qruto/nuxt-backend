@@ -28,7 +28,7 @@ const components = {
     referrals: { offerFor: 'ref:referrals.offerFor', orderPaid: 'ref:referrals.orderPaid', orderRefunded: 'ref:referrals.orderRefunded' },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
     gifts: Object.fromEntries(['create', 'activePass', 'get'].map(name => [name, `ref:gifts.${name}`])),
-    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
+    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'customerEntities', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
     subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
     ledger: { setPlanState: 'ref:ledger.setPlanState' },
     consents: { latest: 'ref:consents.latest' },
@@ -99,6 +99,7 @@ function componentAnswer(claims: Record<string, unknown> | null, stored: { role?
     case 'subscriptionChanges': return []
     case 'records.subscriptionsOf': return records.subscriptions[(args as { entityId: string }).entityId] ?? []
     case 'records.customerOf': return records.customer
+    case 'records.customerEntities': return []
     case 'records.openCheckout': return { kind: 'open' }
     // The owner's one trial is theirs to hold until a test says otherwise, and
     // a discount-code attempt is reserved: the component's answer for a fresh window.

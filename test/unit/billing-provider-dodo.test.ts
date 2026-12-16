@@ -7,7 +7,7 @@ import { readDodoOrder, readDodoRefund } from '../../src/convex/billing/provider
 import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
-import { describeProvider, memoryPipeline, refundState, subscriptionState } from './billing-provider-suite'
+import { claimData, describeProvider, memoryPipeline, refundState, subscriptionState } from './billing-provider-suite'
 import type { EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
 
 // Dodo Payments under the conformance suite, and then on the wire.
@@ -88,7 +88,7 @@ function subscriptionData(state: ProviderSubscription): Json {
     recurring_pre_tax_amount: state.amount,
     currency: state.currency?.toUpperCase(),
     scheduled_change: state.pendingChange ? { ...(sub.yearly.scheduled_change as Json), product_id: state.pendingChange.productId, effective_at: iso(state.pendingChange.appliesAt) } : null,
-    metadata: state.entityId === null ? {} : { entity_id: state.entityId },
+    metadata: claimData(state),
   }
 }
 
@@ -111,7 +111,7 @@ function paymentData(order: ProviderOrder): Json {
     checkout_session_id: order.checkoutId,
     created_at: iso(order.paidAt),
     updated_at: iso(order.updatedAt),
-    metadata: { ...order.metadata, ...(order.entityId === null ? {} : { entity_id: order.entityId }) },
+    metadata: { ...order.metadata, ...claimData(order) },
   }
 }
 
@@ -627,7 +627,10 @@ describe('dodo, as the test host recorded it', () => {
     const monthlyPayment = one(paidInOrder, item => item.subscription_id === sub.monthly.subscription_id, 'payment of the monthly subscription')
     const freeOf = (productId: unknown) => {
       const { adapter, calls } = host()
-      return { calls, rows: memoryPipeline({ provider: 'dodo', read: adapter, free: new Set([text(productId)]), now: () => Date.UTC(2026, 11, 8, 16) }), adapter }
+      const rows = memoryPipeline({ provider: 'dodo', read: adapter, free: new Set([text(productId)]), now: () => Date.UTC(2026, 11, 8, 16) })
+      // Recorded before a checkout carried its key: the customers are linked already.
+      for (const { customer, metadata } of [monthlyPayment, pay.oneTime] as Array<{ customer: Json, metadata: Json }>) rows.customers.set(text(customer.customer_id), [text(metadata.entity_id)])
+      return { calls, rows, adapter }
     }
     const plan = freeOf(STUDIO)
     expect((await plan.rows.deliver(await delivered(plan.adapter, 'subscription.active', sub.monthly))).outcomes).toEqual(['free'])
@@ -646,6 +649,8 @@ describe('dodo, as the test host recorded it', () => {
     let clock = time(sub.trial.created_at)
     const { adapter, sent } = host(route => route === 'GET subscriptions/:id' ? held : undefined)
     const rows = memoryPipeline({ provider: 'dodo', read: adapter, now: () => clock })
+    // Recorded before a checkout carried its key: the customer is linked already.
+    rows.customers.set(text((sub.trial.customer as Json).customer_id), [text((sub.trial.metadata as Json).entity_id)])
     const id = text(sub.trial.subscription_id)
     const moved = async (type: string, over: Json): Promise<string[]> => {
       held = { ...sub.trial, ...over }
@@ -719,7 +724,7 @@ describe('dodo, on the wire', () => {
       product_cart: [{ product_id: 'pdt_a', quantity: 1 }],
       customer: { email: entity.email },
       return_url: checkout.successUrl,
-      metadata: { giftId: 'gift_1', entity_id: 'entity_1', entity_kind: 'user' },
+      metadata: { giftId: 'gift_1', entity_id: 'entity_1', entity_kind: 'user', checkout_key: 'row_1' },
       // No trial granted: 0 days, over any the product's price carries.
       subscription_data: { trial_period_days: 0 },
     })

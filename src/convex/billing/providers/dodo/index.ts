@@ -1,5 +1,5 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
+import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
@@ -178,7 +178,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
           customer: input.customerId ? { customer_id: input.customerId } : { email: input.entity.email, ...(input.name ? { name: input.name } : {}) },
           return_url: input.successUrl,
           // After the caller's keys, so neither can be overridden. Dodo copies them onto the subscription and its payments.
-          metadata: { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id, entity_kind: input.entity.kind },
+          metadata: { ...input.metadata, ...claimFor('dodo', input), entity_kind: input.entity.kind },
           discount_codes: codes.length ? codes : undefined,
           // The codes passed above apply either way: this is the buyer's own field.
           feature_flags: input.allowDiscountCodes === false ? { allow_discount_code: false } : undefined,

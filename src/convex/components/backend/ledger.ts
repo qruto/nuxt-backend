@@ -309,6 +309,138 @@ export const revokeGrant = mutation({
   },
 })
 
+/** Credits 0.6 cached under the provider's own meter id, and the catalog's meter they move to. */
+const vCarriedMeter = v.object({
+  from: v.string(),
+  to: v.string(),
+  /**
+   * The open period of each plan that grants on the meter, whose credits 0.6
+   * has in the balance already: its month's key where the app's cycle grants
+   * it, else the subscription whose order of the period pays for it.
+   */
+  plans: v.array(v.object({ units: v.number(), rollover: v.boolean(), cycleStart: v.number(), cycleEnd: v.optional(v.number()), externalId: v.optional(v.string()), paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number() })) })),
+  /** What each pack the catalog sells grants on the meter. */
+  packs: v.array(v.object({ productId: v.string(), units: v.number(), rollover: v.boolean() })),
+})
+
+type CarriedPlan = ObjectType<{ plan: typeof vCarriedMeter }>['plan']['plans'][number]
+
+/** A grant to stand behind carried credits: a plan's period, a pack's order, or the rest. */
+type CarriedGrant = Pick<Doc<'billingCreditGrants'>, 'externalId' | 'amount' | 'source' | 'rollover' | 'orderId' | 'subscriptionId'>
+
+const grantUnder = (ctx: MutationCtx, externalId: string) => ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()
+
+/** The entity's packs on the meter that no grant stands for yet, newest first, as many as `credited` can hold: none refunded, and no gift's, whose credits went to someone else. */
+async function packsBought(ctx: MutationCtx, provider: Doc<'billingOrders'>['provider'], userId: string, { to, packs }: typeof vCarriedMeter.type, credited: number): Promise<CarriedGrant[]> {
+  const bought: CarriedGrant[] = []
+  let units = 0
+  for await (const order of ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', userId)).order('desc')) {
+    if (units >= credited) break
+    const pack = order.provider === provider && packs.find(each => each.productId === order.productId)
+    const externalId = `order:${provider}:${order.orderId}:${to}`
+    if (!pack || order.metadata.giftId || order.status === 'refunded' || order.status === 'disputed' || await grantUnder(ctx, externalId)) continue
+    units += pack.units
+    bought.push({ externalId, amount: pack.units, source: 'pack', rollover: pack.rollover, orderId: order.orderId })
+  }
+  return bought
+}
+
+/** The grant a plan's open period has, under the key that period is granted by, so nothing grants it again. */
+async function periodGrant(ctx: MutationCtx, provider: string, to: string, plan: CarriedPlan): Promise<CarriedGrant> {
+  const order = plan.paidBy ? await payingOrder(ctx, plan.paidBy) : null
+  const externalId = plan.externalId ?? (order ? `order:${provider}:${order.orderId}:${to}` : `carried:${provider}:${plan.paidBy?.subscriptionId}:${plan.cycleStart}:${to}`)
+  return { externalId, amount: plan.units, source: 'plan', rollover: plan.rollover, ...(order ? { orderId: order.orderId } : {}), ...(plan.paidBy ? { subscriptionId: plan.paidBy.subscriptionId } : {}) }
+}
+
+/**
+ * The grants that stand behind a meter's carried credits. What the entity's
+ * packs were bought for is theirs first, so nobody loses credits they paid
+ * for; what is beyond them, up to the open period's units, is the plan's,
+ * which the next one lapses; the rest (gifts, rewards, credits by hand)
+ * carries. What was spent came out of the plan's first. A period granted
+ * here already (the resync ran before this carried anything, or the plan
+ * renewed since) takes the place of 0.6's: what was left of that is
+ * `dropped`, and the others stand for what is left of them alone.
+ */
+async function carriedGrants(ctx: MutationCtx, provider: Doc<'billingOrders'>['provider'], userId: string, carry: typeof vCarriedMeter.type, credited: number, consumed: number): Promise<{ grants: CarriedGrant[], dropped: number, again: boolean }> {
+  const bought = await packsBought(ctx, provider, userId, carry, credited)
+  let planned = credited - Math.min(credited, bought.reduce((sum, pack) => sum + pack.amount, 0))
+  let spent = consumed
+  const periods = []
+  for (const plan of carry.plans) {
+    const grant = await periodGrant(ctx, provider, carry.to, plan)
+    const amount = Math.min(planned, grant.amount)
+    const left = amount - Math.min(amount, spent)
+    planned -= amount
+    spent -= amount - left
+    periods.push({ grant, amount, left, made: await grantUnder(ctx, grant.externalId) !== null })
+  }
+  const again = periods.some(period => period.made)
+  const grants = periods.filter(period => !period.made).map(({ grant, amount, left }) => ({ ...grant, amount: again ? left : amount }))
+  let kept = credited - periods.reduce((sum, period) => sum + period.amount, 0) - (again ? spent : 0)
+  for (const pack of [...bought, { externalId: `carried:${provider}:${userId}:${carry.to}`, amount: kept, source: 'grant' as const, rollover: true }]) {
+    const amount = Math.min(kept, pack.amount)
+    if (amount > 0) grants.push({ ...pack, amount })
+    kept -= Math.max(0, amount)
+  }
+  return { grants, dropped: periods.reduce((sum, period) => period.made ? sum + period.left : sum, 0), again }
+}
+
+/** Move one of 0.6's meters onto the catalog's: its balance, what was credited and spent of it, and the grants behind them. The row's meters after it. */
+async function carryOne(ctx: MutationCtx, row: Doc<'billingEntitlements'>, meters: MeterState[], provider: Doc<'billingOrders'>['provider'], carry: typeof vCarriedMeter.type): Promise<MeterState[]> {
+  const legacy = meters.find(meter => meter.meterId === carry.from)
+  if (!legacy) return meters
+  const { userId } = row
+  const held = (row.pendingSpends ?? []).filter(hold => hold.meterId === carry.from).reduce((sum, hold) => sum + hold.amount, 0)
+  // Below zero is overage, which 0.6 reported to the provider's meter as it was spent: taken from the next grant too, it would be paid twice.
+  const balance = Math.max(legacy.balance, -held)
+  const credited = Math.max(0, legacy.balance + legacy.consumedUnits)
+  // Never credited, nor held: there is nothing to carry, and the period is still to grant.
+  if (credited === 0 && held === 0) return meters.filter(meter => meter !== legacy)
+  const spent = credited - balance
+  const others = meters.filter(meter => meter.meterId !== carry.from && meter.meterId !== carry.to)
+  const meter = meters.find(each => each.meterId === carry.to) ?? { meterId: carry.to, balance: 0, consumedUnits: 0, creditedUnits: 0 }
+  const { grants, dropped, again } = credited === 0 ? { grants: [], dropped: 0, again: false } : await carriedGrants(ctx, provider, userId, carry, credited, spent)
+  for (const grant of grants) await ctx.db.insert('billingCreditGrants', { userId, meterId: carry.to, ...grant, consumedAtGrant: meter.consumedUnits, at: Date.now() })
+  const consumed = again ? held : spent
+  const [period] = carry.plans
+  const next: MeterState = {
+    ...meter,
+    balance: meter.balance + balance - dropped,
+    consumedUnits: meter.consumedUnits + consumed,
+    creditedUnits: meter.creditedUnits + balance - dropped + consumed,
+    ...(period && !again ? pick({ cycleStart: period.cycleStart, cycleEnd: period.cycleEnd }) : {}),
+  }
+  return [...others, { ...next, ...(period ? { rollover: carry.plans.some(plan => plan.rollover) || await carriesOver(ctx, userId, next) } : {}) }]
+}
+
+/**
+ * Move the credits 0.6 kept under the provider's own meter ids (Polar's)
+ * onto the catalog's meters, where every spend and grant looks: `billing
+ * resync`'s, once it read the entity's subscriptions and orders back. Each
+ * balance lands as 0.6 showed it, with the grants behind it
+ * ({@link carriedGrants}), and open holds follow it. The meters of no
+ * catalog key are dropped once empty; one that still holds credits stays,
+ * and is answered (`left`). Once: the moved meter is gone from the row.
+ */
+export const carryMeters = mutation({
+  args: { provider: vBillingProvider, userId: v.string(), carry: v.array(vCarriedMeter), known: v.array(v.string()) },
+  returns: v.object({ carried: v.boolean(), left: v.array(v.string()) }),
+  handler: async (ctx, { provider, userId, carry, known }) => {
+    const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', userId)).unique()
+    if (!row) return { carried: false, left: [] }
+    const moved = carry.filter(({ from }) => row.meters.some(meter => meter.meterId === from))
+    const target = new Map(moved.map(({ from, to }) => [from, to]))
+    const pendingSpends = row.pendingSpends?.map(hold => ({ ...hold, meterId: target.get(hold.meterId) ?? hold.meterId }))
+    let meters: MeterState[] = row.meters
+    for (const each of moved) meters = await carryOne(ctx, row, meters, provider, each)
+    const isDead = (meter: MeterState) => !known.includes(meter.meterId) && meter.balance === 0 && !pendingSpends?.some(hold => hold.meterId === meter.meterId)
+    meters = meters.filter(meter => !isDead(meter))
+    if (moved.length > 0 || meters.length < row.meters.length) await ctx.db.patch('billingEntitlements', row._id, { meters, ...(pendingSpends ? { pendingSpends } : {}), updatedAt: Date.now() })
+    return { carried: moved.length > 0, left: meters.map(meter => meter.meterId).filter(id => !known.includes(id)) }
+  },
+})
+
 /** The latest order of a subscription recorded since `since`: the one paying for its period, `null` before it arrives. */
 function payingOrder(ctx: { db: QueryCtx['db'] }, { subscriptionId, since }: { subscriptionId: string, since: number }) {
   return ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId).gte('paidAt', since)).order('desc').first()

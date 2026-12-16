@@ -1,4 +1,4 @@
-import { ENTITY_METADATA_KEY, loggableId, millis, num, str, stringMetadata } from '../http.js'
+import { claimOf, loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -19,9 +19,6 @@ const raw = (value: unknown): Raw | null => typeof value === 'object' && value !
 
 /** One of a table's own words for a provider's string, or nothing: never a key the object inherits. */
 const wordOf = <Word>(table: Readonly<Record<string, Word>>, value: unknown): Word | undefined => typeof value === 'string' && Object.hasOwn(table, value) ? table[value] : undefined
-
-/** The entity an object claims: the `entity_id` key the checkout wrote into its metadata, and no other. */
-const entityOf = (data: Raw): string | null => str(raw(data.metadata)?.[ENTITY_METADATA_KEY])
 
 const DAY = 86_400_000
 
@@ -106,7 +103,7 @@ export function readDodoSubscription(value: unknown): ProviderSubscription | nul
   return {
     id,
     customerId,
-    entityId: entityOf(data),
+    ...claimOf(data.metadata),
     productId,
     status: trialing ? 'trialing' : word,
     cancelAtPeriodEnd: !ended && data.cancel_at_next_billing_date === true,
@@ -188,7 +185,7 @@ export function readDodoOrder(value: unknown, lineItems?: unknown): ProviderOrde
   return {
     id,
     customerId,
-    entityId: entityOf(data),
+    ...claimOf(data.metadata),
     productId: productOf(data, lineItems),
     subscriptionId: str(data.subscription_id),
     checkoutId: str(data.checkout_session_id),

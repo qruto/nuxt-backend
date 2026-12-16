@@ -14,7 +14,8 @@ import type { RunWriteCtx } from './types/base.js'
 // `syncEntitlements`. What heals records that missed webhooks (an endpoint
 // that was off, a secret that changed, a deployment restored from a
 // backup), or entitlements a catalog change left stale. Credits are the
-// ledger's, which no resync touches. It pages the entities as the
+// ledger's, which a resync leaves alone, but for the balances 0.6 kept under
+// Polar's meter ids (ledger-carry.ts). It pages the entities as the
 // free plan's backfill does, and reads them in turn, paced under the
 // provider's rate limit (the sandbox's is 100 requests a minute, shared with
 // the app's own): a refused read waits as long as the provider's

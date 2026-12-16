@@ -129,7 +129,7 @@ export function createCredits(
     // Nothing was spent: the whole hold goes back, and nothing is recorded (on a count meter it would bill a credit).
     if (value === 0) return await ctx.runMutation(cache.finalize, keys)
     const to = await mirror.target()
-    return await ctx.runMutation(cache.finalize, { ...keys, spend: { meterId: reservation.meterId, name, amount: value, ...(to ? { mirror: to } : {}) } })
+    return await ctx.runMutation(cache.finalize, { ...keys, spend: { meterId: meter?.meterId ?? reservation.meterId, name, amount: value, ...(to ? { mirror: to } : {}) } })
   }
 
   const settleSpend: BillingDomain['settleSpend'] = async (ctx, reservation, options) => {

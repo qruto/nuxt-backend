@@ -1,6 +1,6 @@
 import { markRateLimited } from '../rate-limit.js'
-import type { BillingProviderOptions } from './provider.js'
-import { type BillingProviderName, ProviderAnswerError, BillingHttpError } from './types.js'
+import type { BillingProviderOptions, CheckoutInput } from './provider.js'
+import { type BillingProviderName, CUSTOMER_BY_ADDRESS, ProviderAnswerError, BillingHttpError } from './types.js'
 
 // The one HTTP path every commerce adapter calls its provider through, and
 // the signature primitives their webhooks need, on Web Crypto alone.
@@ -271,6 +271,25 @@ export function stringMetadata(value: unknown): Record<string, string> {
 
 /** The metadata key every adapter stores the billing entity id under. */
 export const ENTITY_METADATA_KEY = 'entity_id'
+
+/** The metadata key a checkout carries its `billingCheckouts` key under, where the provider knows a customer by the address (`CUSTOMER_BY_ADDRESS`). */
+const CHECKOUT_METADATA_KEY = 'checkout_key'
+
+/**
+ * Whose a checkout is, for its metadata: the entity and, where the provider
+ * knows a customer by the address, the checkout's key, which tells one the
+ * app opened from a claim the buyer wrote. Written after the caller's keys,
+ * so none of them can replace it; {@link claimOf} reads it back.
+ */
+export function claimFor(provider: BillingProviderName, { entity, idempotencyKey }: Pick<CheckoutInput, 'entity' | 'idempotencyKey'>): Record<string, string> {
+  return { [ENTITY_METADATA_KEY]: entity.id, ...(CUSTOMER_BY_ADDRESS.has(provider) ? { [CHECKOUT_METADATA_KEY]: idempotencyKey } : {}) }
+}
+
+/** What an object's metadata says of whose it is: the entity it names, and the key of the app's checkout it was paid through, where it carries one. */
+export function claimOf(metadata: unknown): { entityId: string | null, checkoutKey?: string } {
+  const { [ENTITY_METADATA_KEY]: entityId, [CHECKOUT_METADATA_KEY]: checkoutKey } = stringMetadata(metadata)
+  return { entityId: str(entityId), ...(checkoutKey ? { checkoutKey } : {}) }
+}
 
 /** A field read as a string, or `null`. */
 export function str(value: unknown): string | null {
