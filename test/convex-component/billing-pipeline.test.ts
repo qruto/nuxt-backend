@@ -102,11 +102,16 @@ const refunded = (state: Refund, version: number): Event => ({ type: 'order.refu
 const apply = (deliveryId: string, events: Event[], rest: Partial<Args> = {}) =>
   t.mutation(api.pipeline.applyDelivery, { provider: 'polar', deliveryId, receivedAt: Date.now(), events, catalog, ...rest })
 
+/** A provider's customer linked to an entity. */
+const link = (provider: Args['provider'], entityId: string, customerId = 'cus_1') => t.run(async ctx => ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: 'user', createdAt: T0 }))
+
 /** The state as the provider's read answers it. */
 const asRead = (event: Event): never => ({ ...event, source: 'read' }) as never
 
 /** A subscription's first sight: never inserted from a delivery alone, so the delivery asks for a read and the second call carries it. */
 async function known(deliveryId: string, state: ProviderSubscription, version: number, events: Event[] = [], provider: Args['provider'] = 'polar') {
+  // Dodo's and Creem's customer linked already, by the checkout it paid through (S15).
+  if (provider === 'dodo' || provider === 'creem') await link(provider, entity)
   const delivered = [updated(state, version, provider), ...events]
   const asked = await apply(deliveryId, delivered, { provider })
   expect(asked).toMatchObject({ outcomes: expect.arrayContaining(['refetch']), claimed: false, refetch: [{ kind: 'subscription', id: state.id }] })
@@ -400,10 +405,15 @@ describe('applyDelivery: who opened the checkout', () => {
 })
 
 describe('applyDelivery: what the delivery says of customers and checkouts', () => {
-  test('a customer deleted at the provider is marked, and its delivery claimed', async () => {
-    await t.run(async ctx => ctx.db.insert('billingCustomers', { provider: 'polar', customerId: 'cus_1', entityId: entity, kind: 'user', createdAt: T0 }))
-    expect((await apply('wh_1', [{ type: 'customer.deleted', provider: 'polar', customerId: 'cus_1' }])).claimed).toBe(true)
-    expect((await t.run(async ctx => ctx.db.query('billingCustomers').first()))?.deletedAt).toBeGreaterThan(T0)
+  test('a customer deleted at the provider is marked on each entity it pays for, once, and no other customer is; its delivery is claimed', async () => {
+    for (const [provider, entityId, customerId] of [['dodo', entity, 'cus_1'], ['dodo', 'w_second', 'cus_1'], ['dodo', 'w_other', 'cus_2'], ['creem', entity, 'cus_1']] as const) await link(provider, entityId, customerId)
+    // Marked by an earlier delivery: that time stands.
+    await link('dodo', 'w_marked')
+    await t.run(async ctx => ctx.db.patch((await ctx.db.query('billingCustomers').order('desc').first())!._id, { deletedAt: T0 }))
+    expect((await apply('wh_1', [{ type: 'customer.deleted', provider: 'dodo', customerId: 'cus_1' }], { provider: 'dodo' })).claimed).toBe(true)
+    const [ada, second, other, creem, marked] = await t.run(async ctx => (await ctx.db.query('billingCustomers').collect()).map(row => row.deletedAt ?? null))
+    expect([ada, second].every(at => at! > T0)).toBe(true)
+    expect([other, creem, marked]).toEqual([null, null, T0])
   })
 
   // A3b2a review: a Creem subscription's charge names no checkout, so its checkout stayed open and was called abandoned a day later.

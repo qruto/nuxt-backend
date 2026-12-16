@@ -97,8 +97,8 @@ export interface CheckoutInput {
    * create by it (`Idempotency-Key`); Polar and Creem cannot, so the row
    * itself is what stops a second checkout: it is written before the call
    * and reused on a second click. Dodo and Creem also carry it in the
-   * metadata (`checkout_key`): it proves the entity named there, where one
-   * customer pays for several.
+   * metadata (`checkout_key`): it proves the entity named there, as they
+   * know a customer by the address.
    */
   idempotencyKey: string
 }

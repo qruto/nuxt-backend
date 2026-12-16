@@ -4,6 +4,7 @@ import { wakeAtOf } from '../../billing/pipeline/apply.js'
 import type { ApplyDeliveryArgs, Effect, LedgerMove, OrderRow, RefundRow, SubscriptionRow } from '../../billing/pipeline/apply.js'
 import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../billing/pipeline/deliver.js'
 import type { BillingProviderName } from '../../billing/providers/types.js'
+import { logBackend } from '../../core/log.js'
 import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
@@ -490,7 +491,11 @@ export const applyDelivery = mutation({
     if (!quiet && writes.effects.length + noticed > 0 && runEffects) await scheduleRunner(ctx, runEffects, now)
     // A subscription that changes on its own later (a trial's end) is read then: the runner waits for it.
     if (wake !== null && runEffects) await scheduleRunner(ctx, runEffects, wake)
-    await logDelivery(ctx, { service: 'billing', sender: provider, deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...deliveryNote(result.outcomes, writes) }, now)
+    const logged = deliveryNote(result.outcomes, writes)
+    if (logged.outcome === 'refused') {
+      logBackend('warn', 'billing.delivery_refused', `A delivery from ${provider} (${type ?? 'billing'}, ${delivery.deliveryId}) was refused: the app's records do not show which billing entity it is for, so nobody got anything. If it was sold through a payment link or in the dashboard, refund it there, and open the checkout from the app instead. For an account deleted since, nothing is left to do.`)
+    }
+    await logDelivery(ctx, { service: 'billing', sender: provider, deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...logged }, now)
     return result
   },
 })

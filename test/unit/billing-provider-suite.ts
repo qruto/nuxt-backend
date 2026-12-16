@@ -8,7 +8,7 @@ import type { DeliveryPlan, DeliveryStore } from '../../src/convex/billing/pipel
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingProvider, BillingProviderOptions, ProviderProduct } from '../../src/convex/billing/providers/provider'
 import type { VerifiedDelivery, ProviderEntity, ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
-import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
+import { CUSTOMER_BY_ADDRESS, ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { BillingProviderName } from '../../src/convex/billing/providers/types'
 
 // The conformance suite every billing adapter passes: one list of cases,
@@ -214,6 +214,9 @@ export const orderState = (over: Partial<ProviderOrder> = {}): ProviderOrder => 
 /** A refund of that order, in full. */
 export const refundState = (over: Partial<Refund> = {}): Refund => ({ id: 'ref_1', kind: 'refund', orderId: 'ord_1', status: 'succeeded', amount: 1200, currency: 'eur', reason: 'customer_request', createdAt: P1 + DAY, updatedAt: P1 + DAY, ...over })
 
+/** The metadata a checkout of the app's left on an object (Dodo, Creem): its entity, and the checkout's key. */
+export const claimData = ({ entityId, checkoutKey }: Pick<ProviderOrder, 'entityId' | 'checkoutKey'>): Record<string, string> => ({ ...(entityId === null ? {} : { entity_id: entityId }), ...(checkoutKey === undefined ? {} : { checkout_key: checkoutKey }) })
+
 /** What the billing tables hold, kept in memory. */
 interface Records {
   subscriptions: Map<string, SubscriptionRow>
@@ -398,6 +401,8 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       if (event.type !== 'subscription.updated') throw new Error(`Read as ${event.type}.`)
       return event.subscription
     }
+    /** A state as the checkout the app opened for `entity_1` leaves it at the provider: with that checkout's key, where the provider knows a customer by the address. */
+    const sold = <State extends { checkoutKey?: string }>(state: State): State => CUSTOMER_BY_ADDRESS.has(name) ? { checkoutKey: 'key_1', ...state } : state
     /**
      * The pipeline over this adapter. `subscription`, `order` and `refund`
      * make a state what the provider holds and deliver it; the `late` ones
@@ -408,8 +413,10 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       // Each read starts later than the one before, as reads do: the version of a record with no time of its own.
       let clock = NOW
       const rows = memoryPipeline({ provider: name, free, read: adapter, now: () => ++clock, holds })
+      rows.checkouts.set('key_1', entity.id)
+      world = { ...world, subscription: sold(world.subscription), order: sold(world.order) }
       const delivered = async (body: (delivery: DeliveryStamp) => string, id?: string): Promise<string[]> => outcomesOf(await rows.deliver(await deliver(body, { id })))
-      const lateSubscription = (state: ProviderSubscription, id?: string) => delivered(delivery => fixtures.subscriptionEvent(state, delivery), id)
+      const lateSubscription = (state: ProviderSubscription, id?: string) => delivered(delivery => fixtures.subscriptionEvent(sold(state), delivery), id)
       const lateRefund = (refund: Refund) => delivered(delivery => fixtures.refundEvent(refund, delivery))
       return {
         ...rows,
@@ -417,12 +424,12 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         lateSubscription,
         lateRefund,
         subscription: (state: ProviderSubscription, id?: string) => {
-          world.subscription = state
+          world.subscription = sold(state)
           return lateSubscription(state, id)
         },
         order: (order: ProviderOrder) => {
-          world.order = order
-          return delivered(delivery => fixtures.orderEvent(order, delivery))
+          world.order = sold(order)
+          return delivered(delivery => fixtures.orderEvent(sold(order), delivery))
         },
         refund: (refund: Refund) => {
           world.refund = refund
@@ -679,7 +686,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       it('a subscription the records do not hold is read from the provider, never stored from the delivery\'s payload', async () => {
         const rows = pipeline()
         // The provider has since ended it: the old delivery arrives late.
-        world.subscription = ended(P1 + DAY)
+        world.subscription = sold(ended(P1 + DAY))
         expect(await rows.lateSubscription(subscriptionState())).toEqual(['applied'])
         expect(reads(rows)).toEqual(['subscription:sub_1'])
         expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'ended', providerUpdatedAt: versionOf(rows, 'subscription', P1 + DAY) })
@@ -1097,6 +1104,18 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         // A recorded subscription never moves, whatever it is said to be since.
         expect(await rows.subscription(subscriptionState({ id: 'sub_2', entityId: 'entity_1', status: 'ended' }))).toEqual(['refused'])
         expect(rows.subscriptions.get('sub_2')).toMatchObject({ entityId: 'entity_2', status: 'active' })
+      })
+
+      it(`a customer not seen before is linked by ${CUSTOMER_BY_ADDRESS.has(name) ? 'the key of a checkout the app opened for the entity it names, and by no other' : 'the entity it names, as the provider knows it by that'} (S15)`, async () => {
+        const sees = async (checkoutKey: string | undefined) => {
+          const rows = pipeline()
+          rows.checkouts.set('key_2', 'entity_2')
+          await rows.resync({ subscriptions: [subscriptionState({ ...(checkoutKey ? { checkoutKey } : {}) })], orders: [orderState({ ...(checkoutKey ? { checkoutKey } : {}) })] })
+          return [rows.subscriptions.size, rows.orders.size, rows.customers.get('cus_1')]
+        }
+        const nobody = CUSTOMER_BY_ADDRESS.has(name) ? [0, 0, undefined] : [1, 1, ['entity_1']]
+        for (const forged of [undefined, 'made-up', 'key_2']) expect(await sees(forged)).toEqual(nobody)
+        expect(await sees('key_1')).toEqual([1, 1, ['entity_1']])
       })
 
       it('a customer not seen before is linked only to an entity the app holds; the refused delivery runs again once it does (S15)', async () => {

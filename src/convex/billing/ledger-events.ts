@@ -618,13 +618,14 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     return { subscriptions: subscriptions.filter(ours), orders: orders.filter(ours) }
   }
 
-  /** Log the orders a resync could tell no entity of: paid by a customer of several, naming none, with no record of the app's. */
+  /** Log the orders a resync could tell no entity of, with no record of the app's: those naming none, paid by a customer of several, and those of a customer it could link to nobody. */
   const logUnclaimed = async (ctx: RunWriteCtx, entityId: string, orders: ProviderOrder[]): Promise<void> => {
+    const linked = await ctx.runQuery(records.customerOf, { entityId, provider: adapter.name }) !== null
     const unclaimed: string[] = []
-    for (const { id } of orders.filter(order => order.entityId === null)) {
+    for (const { id } of orders.filter(order => order.entityId === null || !linked)) {
       if (!await ctx.runQuery(records.orderOf, { provider: adapter.name, orderId: id })) unclaimed.push(id)
     }
-    if (unclaimed.length > 0) logBackend('warn', 'billing.order_unclaimed', `billing resync left out orders of billing entity ${entityId}'s customer (${unclaimed.join(', ')}): the customer pays for several entities, and neither the provider nor the app's records say whose they are.`)
+    if (unclaimed.length > 0) logBackend('warn', 'billing.order_unclaimed', `billing resync left out orders of billing entity ${entityId}'s customer (${unclaimed.join(', ')}): neither the provider nor the app's records show which billing entity they are for.`)
   }
 
   /**

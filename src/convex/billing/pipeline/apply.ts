@@ -723,10 +723,11 @@ export interface Ownership {
   /** The entity the delivery names: the customer's external id, the `entity_id` metadata key. */
   claimed: string | null
   /**
-   * Whether the app's own records bear the claim out. For a customer not
-   * seen before: they hold that entity (an account, a workspace, an entity
-   * resolved before). For one linked to others: it was paid through a
-   * checkout the app opened for that entity (`checkoutKey`).
+   * Whether the app's own records bear the claim out, for a customer not
+   * linked to the entity it names: they hold that entity (an account, a
+   * workspace, an entity resolved before) and, where the provider knows a
+   * customer by the address, the checkout it was paid through, opened for
+   * that entity (`checkoutKey`).
    */
   proven: boolean
 }
@@ -776,9 +777,9 @@ export type ApplicableEvent
  * 2. decides each event's entity by the app's own records
  *    ({@link entityOf}, S15): the object's row, the customer's links. An
  *    unknown customer is linked to the entity the event names only when the
- *    records hold that entity, and one linked to others only when the event
- *    was paid through a checkout the app opened for it, never on the
- *    provider's word alone;
+ *    records hold that entity and, on Dodo and Creem, the event was paid
+ *    through a checkout the app opened for it, never on the provider's word
+ *    alone;
  * 3. applies each event with the functions above, a delivery's
  *    subscription before its order, one of the catalog's free product
  *    marked `free`. A read stands in for the delivery's own state of the

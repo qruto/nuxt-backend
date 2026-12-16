@@ -1,5 +1,5 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
+import { claimFor, ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { BillingProvider, BillingProviderOptions } from '../provider.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { BillingHttpError, BillingUnsupportedError } from '../types.js'
@@ -137,7 +137,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
           currency: input.currency,
           locale: input.locale,
           customer_ip_address: input.customerIpAddress,
-          metadata: { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id },
+          metadata: { ...input.metadata, ...claimFor('polar', input) },
         },
       })
       const checkout = { id: readAs('checkout', str(created?.id)), url: providerUrl('polar', 'checkout', created?.url), expiresAt: millis(created?.expires_at) }

@@ -16,8 +16,8 @@
  *   time window (`stale`).
  * - `unreadable_object` — a billing delivery naming objects the adapter
  *   could not read (`unreadable`); the row lists them apart from the note.
- * - `entity_refused` — a billing delivery whose entity is not its
- *   customer's, or not the app's (`refused`, S15).
+ * - `entity_refused` — a billing delivery whose entity the app's records do
+ *   not bear out (`refused`, S15).
  */
 export const WEBHOOK_NOTES = [
   'handler_threw',

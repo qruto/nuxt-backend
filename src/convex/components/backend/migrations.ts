@@ -2,6 +2,7 @@ import { getFunctionName } from 'convex/server'
 import { v } from 'convex/values'
 import { userWorkspace, type WorkspaceStore } from '../../auth/workspaces.js'
 import { Migrations } from '@convex-dev/migrations'
+import { CUSTOMER_BY_ADDRESS } from '../../billing/providers/types.js'
 import { logBackend } from '../../core/log.js'
 import { PACKAGE_MIGRATIONS, type PackageMigrationName, type PackageMigrationStatus } from '../../core/package-migrations.js'
 import { components, internal } from './_generated/api.js'
@@ -80,7 +81,7 @@ export const activeWorkspaces = migrations.define({
  */
 async function linkLegacyCustomer(ctx: MutationCtx, { provider, entityId, customerId, carried }: Pick<Doc<'billingCustomers'>, 'provider' | 'entityId' | 'customerId' | 'carried'>): Promise<void> {
   if (await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId).eq('provider', provider)).first()) return
-  if (!BY_ADDRESS.has(provider) && await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()) {
+  if (!CUSTOMER_BY_ADDRESS.has(provider) && await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()) {
     logBackend('warn', 'billing.customer_link_skipped', `Billing entity ${entityId}'s customer at the provider is linked to another billing entity, so it was not linked to this one: billing resync does not read its plan back.`)
     return
   }
@@ -89,9 +90,6 @@ async function linkLegacyCustomer(ctx: MutationCtx, { provider, entityId, custom
 
 /** The providers 0.6's adapter mode sold through. */
 const ADAPTER_PROVIDERS = ['stripe', 'dodo', 'creem'] as const
-
-/** The providers that know a customer by the address: one person's customer may pay for several entities. */
-const BY_ADDRESS: ReadonlySet<string> = new Set(['dodo', 'creem'])
 
 /**
  * 0.7.0: 0.6's adapter mode on Stripe, Dodo and Creem kept its own customer

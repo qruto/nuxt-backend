@@ -1,4 +1,4 @@
-import { ENTITY_METADATA_KEY, idOf, num, str, stringMetadata } from '../http.js'
+import { claimFor, idOf, num, str, stringMetadata } from '../http.js'
 import type { CheckoutInput } from '../provider.js'
 import { stripeListed, stripeObject } from './read.js'
 
@@ -18,7 +18,7 @@ type Raw = Record<string, unknown>
  */
 export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefined): Raw {
   const subscription = input.kind === 'subscription'
-  const metadata = { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id, entity_kind: input.entity.kind, product_id: input.productId }
+  const metadata = { ...input.metadata, ...claimFor('stripe', input), entity_kind: input.entity.kind, product_id: input.productId }
   return {
     mode: subscription ? 'subscription' : 'payment',
     managed_payments: { enabled: true },

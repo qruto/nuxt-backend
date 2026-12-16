@@ -1,6 +1,6 @@
 import type { BillingProvider } from '../providers/provider.js'
 import type { VerifiedDelivery, ProviderEvent, ProviderOrder, ProviderSubscription } from '../providers/records.js'
-import type { BillingProviderName } from '../providers/types.js'
+import { type BillingProviderName, CUSTOMER_BY_ADDRESS } from '../providers/types.js'
 import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, objectKey } from './apply.js'
 import type { ApplicableEvent, Applied, ApplyDeliveryArgs, ApplyDeliveryResult, DeliveredEvent, DeliveredOutcome, Effect, IncomingRefund, LedgerMove, OrderRow, Refetch, RefundRow, SubscriptionRow, UnreadableEvent } from './apply.js'
 
@@ -93,10 +93,13 @@ class Planner {
   /** The objects whose read failed for good: never asked for again (`UnreadableEvent.kind`). */
   private readonly lost: Set<string>
   private readonly store: DeliveryStore
+  /** Whether a claim of an unknown customer needs the key of the app's checkout (S15). */
+  private readonly keyed: boolean
   private readonly free: (productId: string) => boolean
 
-  constructor(store: DeliveryStore, { reads = [], unreadable = [] }: Pick<ApplyDeliveryArgs, 'reads' | 'unreadable'>, free: (productId: string) => boolean) {
+  constructor(store: DeliveryStore, { provider, reads = [], unreadable = [] }: Pick<ApplyDeliveryArgs, 'provider' | 'reads' | 'unreadable'>, free: (productId: string) => boolean) {
     this.store = store
+    this.keyed = CUSTOMER_BY_ADDRESS.has(provider)
     this.free = free
     this.draft = new Draft(store)
     this.asked = new Set(reads.flatMap(event => event.type === 'subscription.updated' ? [event.subscription.id] : []))
@@ -134,12 +137,17 @@ class Planner {
     return applied.outcome
   }
 
-  /** S15: the entity of a customer's object, by {@link entityOf}. The customer is linked to it the first time the claim is proven. */
+  /**
+   * S15: the entity of a customer's object, by {@link entityOf}. The customer
+   * is linked to it the first time the claim is proven: by the key of a
+   * checkout the app opened for it, or, where the provider knows a customer
+   * by the entity, by being linked to nobody else.
+   */
   private async owner({ customerId, checkoutKey }: Pick<ProviderOrder, 'customerId' | 'checkoutKey'>, claimed: string | null, record: string | null): Promise<string | null> {
     const linked = await this.draft.linked(customerId)
     const named = record ?? claimed
     const proven = named !== null && !linked.includes(named)
-      && (linked.length === 0 || (checkoutKey !== undefined && await this.store.opened(checkoutKey) === named))
+      && ((!this.keyed && linked.length === 0) || (checkoutKey !== undefined && await this.store.opened(checkoutKey) === named))
       && await this.store.holds(named)
     const entityId = entityOf({ record, linked, claimed, proven })
     if (entityId && proven) this.draft.links.push({ customerId, entityId })

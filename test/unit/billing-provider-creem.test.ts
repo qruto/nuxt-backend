@@ -8,7 +8,7 @@ import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { ProviderAnswerError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential } from '../helpers/secrets'
-import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
+import { claimData, describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
 
 // Creem under the conformance suite, and then on the wire.
@@ -78,7 +78,7 @@ function subscriptionData(state: ProviderSubscription, from: Json = store.plain)
     current_period_end_date: iso(trialing ? state.trialEnd ?? state.currentPeriodEnd : state.currentPeriodEnd ?? state.endedAt),
     canceled_at: iso(state.endedAt),
     updated_at: iso(state.updatedAt),
-    metadata: state.entityId === null ? {} : { entity_id: state.entityId },
+    metadata: claimData(state),
   }
 }
 
@@ -114,13 +114,13 @@ function transactionData(order: ProviderOrder): Json {
  */
 function paidData(order: ProviderOrder): Json {
   const periodStart = order.periodStart ?? order.paidAt
-  const state = subscriptionState({ id: order.subscriptionId ?? 'sub_1', customerId: order.customerId, entityId: order.entityId, productId: order.productId ?? 'prod_a', currentPeriodStart: periodStart, currentPeriodEnd: order.periodEnd, updatedAt: periodStart })
+  const state = subscriptionState({ id: order.subscriptionId ?? 'sub_1', customerId: order.customerId, entityId: order.entityId, ...(order.checkoutKey === undefined ? {} : { checkoutKey: order.checkoutKey }), productId: order.productId ?? 'prod_a', currentPeriodStart: periodStart, currentPeriodEnd: order.periodEnd, updatedAt: periodStart })
   return {
     ...subscriptionData(state),
     created_at: iso(order.reason === 'subscription_create' ? periodStart + 1400 : periodStart - 30 * DAY),
     last_transaction_id: order.id,
     last_transaction: { ...transactionData(order), customer: null },
-    metadata: { ...order.metadata, ...(order.entityId === null ? {} : { entity_id: order.entityId }) },
+    metadata: { ...order.metadata, ...claimData(order) },
   }
 }
 
@@ -136,7 +136,7 @@ function checkoutData(order: ProviderOrder): Json {
     customer: { ...store.buyer, id: order.customerId },
     custom_fields: [],
     status: 'completed',
-    metadata: { ...order.metadata, ...(order.entityId === null ? {} : { entity_id: order.entityId }) },
+    metadata: { ...order.metadata, ...claimData(order) },
     mode: 'test',
   }
 }
@@ -498,6 +498,8 @@ describe('creem, through the pipeline', () => {
       return request.url.pathname === '/v1/subscriptions' && subscription ? subscription : refused(404)
     })
     const rows = memoryPipeline({ provider: 'creem', read: adapter, now: () => NOW })
+    // Recorded before a checkout carried its key: the customers are linked already.
+    for (const { customerId, entityId } of [...Object.values(READ), orderState()]) rows.customers.set(customerId, [entityId!])
     let count = 0
     return {
       ...rows,

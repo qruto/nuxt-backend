@@ -6,6 +6,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
+import { CUSTOMER_BY_ADDRESS } from '../../src/convex/billing/providers/types'
 import { consentMetadata } from '../../src/convex/billing/consent'
 import type { Order } from '../../src/convex/billing/types/options'
 import type { BillingEvent, SetupBillingConfig } from '../../src/convex/billing/types/setup'
@@ -155,6 +156,9 @@ export function step<Args extends unknown[], R>(name: string, run: (...args: Arg
   }
 }
 
+/** The metadata a checkout the app opened for the entity leaves on what it sells, where the provider knows a customer by the address (Dodo, Creem): the suite's `signUp` opens one for each workspace. */
+export const soldTo = (entityId: string): Record<string, string> => ({ entity_id: entityId, checkout_key: `key_${entityId}` })
+
 /** Answer `value` as the providers answer JSON. */
 export const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
 
@@ -283,9 +287,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     const fields = ['product_id', 'product', 'recurring_pre_tax_amount', 'updated_at', 'items'].filter(key => key in named)
     return { ...subscription, ...Object.fromEntries(fields.map(key => [key, named[key]])) }
   }
+  /** A signed-in user. Their workspace paid a checkout of the app's before: the fakes' events carry its key ({@link soldTo}). */
+  const signUp = async (options: Parameters<typeof asUser>[1]): Promise<Caller> => {
+    const user = await asUser(t, options)
+    if (user.workspaceId && CUSTOMER_BY_ADDRESS.has(fixture.name)) {
+      const key = soldTo(user.workspaceId).checkout_key!
+      await t.mutation(components.backend.records.recordCheckout, { provider: fixture.name, entityId: user.workspaceId, productId: 'earlier', key, checkoutId: `earlier_${key}`, url: SITE, expiresAt: null })
+      await t.mutation(components.backend.pipeline.settleCheckout, { provider: fixture.name, key, status: 'completed' })
+    }
+    return user
+  }
   /** Ada on the free plan. */
   const freeAda = async () => {
-    const ada = await asUser(t, { email: 'ada@example.com' })
+    const ada = await signUp({ email: 'ada@example.com' })
     expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })).toBe('started')
     return ada
   }
@@ -342,7 +356,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
     test('refuses a claim a buyer wrote: another workspace\'s id, with no key, a made-up one or the buyer\'s own, reaches neither workspace', async () => {
       const { ada } = await subscribedAda()
-      const bob = await asUser(t, { email: 'bob@example.com' })
+      const bob = await signUp({ email: 'bob@example.com' })
       expect(await t.action(internalFn('backend:startFreePlan'), { entityId: bob.workspaceId! })).toBe('started')
       await ada.action(fn<'action'>('backend:createCheckout'), { pack: 'credits100', origin: SITE, successUrl: `${SITE}/billing` })
       const idKey = fixture.name === 'dodo' ? 'subscription_id' : 'id'
@@ -428,7 +442,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       fixture.hold(events.created(subscription), api)
       fixture.hold(events.charge(subscription, 'order_return_1'), api)
       fixture.paidCheckout(api, 'order_return_1')
-      const bob = await asUser(t, { email: 'bob@example.com' })
+      const bob = await signUp({ email: 'bob@example.com' })
       const asked = api.calls.length
       await bob.action(fn<'action'>('backend:syncEntitlements'), { checkoutId: returnId })
       expect(api.calls.length).toBe(asked)
@@ -721,14 +735,109 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     }
 
     // Creem and Dodo know a customer by the address: what one person pays for two workspaces is one customer's.
-    if (fixture.name === 'creem' || fixture.name === 'dodo') {
-      describe('one person paying for two workspaces', () => {
-        const idKey = fixture.name === 'dodo' ? 'subscription_id' : 'id'
-        /** The caller opens a checkout, and the provider puts its metadata on what is paid. */
-        const metadataOf = async (caller: Caller, asked: { plan: string } | { pack: string }) => {
-          await caller.action(fn<'action'>('backend:createCheckout'), { ...asked, origin: SITE, successUrl: `${SITE}/billing` })
-          return opened().at(-1)!.body.metadata as Record<string, string>
+    if (CUSTOMER_BY_ADDRESS.has(fixture.name)) {
+      const idKey = fixture.name === 'dodo' ? 'subscription_id' : 'id'
+      /** The caller opens a checkout, and the provider puts its metadata on what is paid. */
+      const metadataOf = async (caller: Caller, asked: { plan: string } | { pack: string }) => {
+        await caller.action(fn<'action'>('backend:createCheckout'), { ...asked, origin: SITE, successUrl: `${SITE}/billing` })
+        return opened().at(-1)!.body.metadata as Record<string, string>
+      }
+      /** The caller's workspace erased with their account, as the account's own erasure asks billing. */
+      const erase = async (caller: Caller) => {
+        const actionCtx = { runQuery: (ref: FunctionReference<'query'>, args: Record<string, unknown>) => t.query(ref, args), runMutation: (ref: FunctionReference<'mutation'>, args: Record<string, unknown>) => t.mutation(ref, args), runAction: (ref: FunctionReference<'action'>, args: Record<string, unknown>) => t.action(ref, args) }
+        await built.billing!.forgetAccount(actionCtx as never, { userId: caller.userId, deleted: [caller.workspaceId!], left: [] })
+      }
+      const ordersOf = async (caller: Caller) => (await caller.action(fn<'action'>('backend:listOrders'), {}) as { items: Order[] }).items.map(order => order.id).sort()
+
+      describe('a customer the provider sends for the first time', () => {
+        /** Ada's first subscription, through a checkout of the app's: held at the provider with its charge, none of it delivered. */
+        const firstPlan = async (ada: Caller, id = 'first') => {
+          const subscription = events.subscription(ada.workspaceId!, { [idKey]: `sub_${id}`, metadata: await metadataOf(ada, { plan: 'pro' }) })
+          const [created, charge] = [events.created(subscription), events.charge(subscription, `order_${id}`)]
+          for (const event of [created, charge]) fixture.hold(event, api)
+          fixture.paidCheckout(api, `order_${id}`)
+          return { created, charge, comesBack: () => ada.action(fn<'action'>('backend:syncEntitlements'), { checkoutId: lastReturnId() }) }
         }
+
+        test.each(['subscription first', 'order first', 'return page first'] as const)('gives the workspace the plan its checkout sold, whatever comes first: %s', async (order) => {
+          const ada = await freeAda()
+          const { created, charge, comesBack } = await firstPlan(ada)
+          const [first, ...rest] = { 'subscription first': [created, charge], 'order first': [charge, created], 'return page first': [null, charge, created] }[order]
+          if (first) expect((await deliver(first)).status).toBe(200)
+          else await comesBack()
+          expect(await current(ada)).toMatchObject({ plan: 'pro', status: 'active' })
+          for (const event of rest) expect((await deliver(event!)).status).toBe(200)
+          expect([await credits(ada), await ordersOf(ada)]).toEqual([400, ['order_first']])
+        })
+
+        test.each(['webhook first', 'return page first'] as const)('grants the pack its checkout sold, whatever comes first: %s', async (order) => {
+          const ada = await freeAda()
+          const pack = events.pack(ada.workspaceId!, 'order_pack', await metadataOf(ada, { pack: 'credits100' }))
+          if (order === 'return page first') {
+            fixture.hold(pack, api)
+            fixture.paidCheckout(api, 'order_pack')
+            await ada.action(fn<'action'>('backend:syncEntitlements'), { checkoutId: lastReturnId() })
+            expect(await credits(ada)).toBe(130)
+          }
+          expect((await deliver(pack)).status).toBe(200)
+          expect([await credits(ada), await ordersOf(ada)]).toEqual([130, ['order_pack']])
+        })
+
+        // Creem finds the customer by the address. Dodo's checkout makes one that names no entity, which only its webhook or its return brings.
+        test.runIf(fixture.name === 'creem')('`billing resync` reads back a plan whose deliveries were all lost, and leaves out what a payment link sold, logged', async () => {
+          const ada = await freeAda()
+          api.objects.listed = { id: 'every order' }
+          const resync = () => t.action(internalFn('backend:resyncEntitlements'), { entityId: ada.workspaceId! })
+          const linked = events.subscription(ada.workspaceId!, { id: 'sub_link', metadata: { entity_id: ada.workspaceId! } })
+          fixture.hold(events.charge(linked, 'order_link'), api)
+          vi.mocked(console.warn).mockClear()
+          expect(await resync()).toBe('synced')
+          expect(await current(ada)).toBeNull()
+          expect(vi.mocked(console.warn).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.order_unclaimed'))).toEqual([expect.stringContaining('order_link')])
+          delete api.subscriptions.sub_link
+          delete api.objects.order_link
+          await firstPlan(ada)
+          expect(await resync()).toBe('synced')
+          expect(await current(ada)).toMatchObject({ plan: 'pro', status: 'active' })
+          expect(await ordersOf(ada)).toEqual(['order_first'])
+        })
+
+        test('refuses what a payment link sold, with no key or a made-up one, says what to do, and still takes the workspace\'s own purchase after it', async () => {
+          const ada = await freeAda()
+          for (const [index, key] of [undefined, 'made-up'].entries()) {
+            vi.mocked(console.warn).mockClear()
+            const metadata = { entity_id: ada.workspaceId!, ...(key ? { checkout_key: key } : {}) }
+            const forged = events.subscription(ada.workspaceId!, { [idKey]: `sub_link_${index}`, metadata })
+            const pack = events.pack(ada.workspaceId!, `order_link_pack_${index}`)
+            for (const event of [events.created(forged), events.charge(forged, `order_link_${index}`), { ...pack, object: { ...pack.object, metadata } }]) expect((await deliver(event)).status).toBe(202)
+            const lines = vi.mocked(console.warn).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.delivery_refused'))
+            expect(lines).toHaveLength(3)
+            expect(lines[0]).toContain('open the checkout from the app')
+          }
+          expect([await current(ada), await credits(ada), await ordersOf(ada)]).toEqual([null, 30, []])
+          const { created, charge } = await firstPlan(ada)
+          for (const event of [created, charge]) expect((await deliver(event)).status).toBe(200)
+          expect(await current(ada)).toMatchObject({ plan: 'pro', status: 'active' })
+        })
+
+        test('leaves what an erased account paid for refused, and gives the account that comes back what it buys', async () => {
+          const ada = await freeAda()
+          const old = await firstPlan(ada)
+          for (const event of [old.created, old.charge]) await deliver(event)
+          await erase(ada)
+          expect((await deliver(old.charge)).status).toBe(202)
+          const again = await signUp({ email: 'ada+again@example.com' })
+          expect(await t.action(internalFn('backend:startFreePlan'), { entityId: again.workspaceId! })).toBe('started')
+          const { created, charge } = await firstPlan(again, 'again')
+          for (const event of [charge, created]) expect((await deliver(event)).status).toBe(200)
+          expect(await current(again)).toMatchObject({ plan: 'pro', status: 'active' })
+          expect([await credits(again), await ordersOf(again)]).toEqual([400, ['order_again']])
+          expect((await deliver(old.charge)).status).toBe(202)
+          expect(await ordersOf(again)).toEqual(['order_again'])
+        })
+      })
+
+      describe('one person paying for two workspaces', () => {
         /** The caller buys Pro through a checkout of the app's, and the provider sends its subscription and charge. */
         const buysPro = async (caller: Caller, id: string) => {
           const subscription = events.subscription(caller.workspaceId!, { [idKey]: `sub_${id}`, metadata: await metadataOf(caller, { plan: 'pro' }) })
@@ -737,7 +846,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         /** Two workspaces, both on the free plan. */
         const workspaces = async () => {
           const first = await freeAda()
-          const second = await asUser(t, { email: 'ada+second@example.com' })
+          const second = await signUp({ email: 'ada+second@example.com' })
           expect(await t.action(internalFn('backend:startFreePlan'), { entityId: second.workspaceId! })).toBe('started')
           return { first, second }
         }
@@ -795,10 +904,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           const { first, second } = await workspaces()
           await buysPro(first, 'first')
           await buysPro(second, 'second')
-          const actionCtx = { runQuery: (ref: FunctionReference<'query'>, args: Record<string, unknown>) => t.query(ref, args), runMutation: (ref: FunctionReference<'mutation'>, args: Record<string, unknown>) => t.mutation(ref, args), runAction: (ref: FunctionReference<'action'>, args: Record<string, unknown>) => t.action(ref, args) }
           const before = api.calls.length
           vi.mocked(console.info).mockClear()
-          await built.billing!.forgetAccount(actionCtx as never, { userId: first.userId, deleted: [first.workspaceId!], left: [] })
+          await erase(first)
           expect(api.calls.slice(before).filter(call => call.method !== 'GET').map(call => /sub_\w+/.exec(call.path)?.[0])).toEqual(['sub_first'])
           expect(vi.mocked(console.info).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_kept'))).toEqual([expect.stringContaining('also pays for another billing entity')])
           vi.mocked(console.info).mockClear()
@@ -810,7 +918,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(await credits(second)).toBe(400)
           expect((await second.action(fn<'action'>('backend:listOrders'), {}) as { items: Order[] }).items).toHaveLength(2)
           // Erased too, nothing of anyone's runs there: the customer may go.
-          await built.billing!.forgetAccount(actionCtx as never, { userId: second.userId, deleted: [second.workspaceId!], left: [] })
+          await erase(second)
           expect(vi.mocked(console.info).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_kept'))).toEqual([expect.stringContaining(`Delete it in the ${fixture.name} dashboard`)])
         })
 
@@ -839,7 +947,6 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           }
           vi.mocked(console.warn).mockClear()
           const resync = (caller: Caller) => t.action(internalFn('backend:resyncEntitlements'), { entityId: caller.workspaceId! })
-          const ordersOf = async (caller: Caller) => (await caller.action(fn<'action'>('backend:listOrders'), {}) as { items: Order[] }).items.map(order => order.id).sort()
           expect(await resync(first)).toBe('synced')
           expect([await current(first), await current(second)]).toMatchObject([{ plan: 'pro', interval: 'month' }, null])
           expect(await resync(second)).toBe('synced')
@@ -870,7 +977,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
         /** Ada's workspace as 0.6 left it: her balance under Polar's meter id, beside a meter of an older product, and no grant behind either. */
         const legacyAda = async (meter: { balance: number, consumedUnits: number, creditedUnits: number }, row: Record<string, unknown> = {}) => {
-          const ada = await asUser(t, { email: 'ada@example.com' })
+          const ada = await signUp({ email: 'ada@example.com' })
           await seedLegacyRow(t, 'billingEntitlements', {
             userId: ada.workspaceId!,
             activeProductIds: [fixture.ids.pro],
@@ -1012,7 +1119,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const { ada } = await subscribedAda()
       await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
       await spend(ada, 2)
-      const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+      const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
       const report = await admin.action(fn<'action'>('backend:getAdminRevenue'), { since: Date.now() - 24 * 3600 * 1000 }) as { totals: Record<string, number | null>, meters: Array<{ meter: string, total: number }> }
       // The plan's charge and the pack's, and the plan's twelve a month of recurring revenue, in the catalog's currency.
       expect(report.totals).toMatchObject({ revenue: 1700, monthlyRecurringRevenue: 1200 })
@@ -1288,7 +1395,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(fixture.checkoutOf(opened().at(-1)!)).toEqual({ productId: fixture.passGift.productId, entityId: ada.workspaceId })
       const giftId = String((opened().at(-1)!.body.metadata as Record<string, string>).giftId)
       expect((await deliver(fixture.passGift.paid(ada.workspaceId!, 'pi_pass', giftId))).status).toBe(200)
-      const recipient = await asUser(t, { email: RECIPIENT })
+      const recipient = await signUp({ email: RECIPIENT })
       expect(await t.action(internalFn('backend:startFreePlan'), { entityId: recipient.workspaceId! })).toBe('started')
       expect(await recipient.query(fn<'query'>('backend:listGifts'), { direction: 'received' })).toMatchObject([{ id: giftId, plan: 'pro', months: 1, status: 'paid' }])
       const writes = api.calls.filter(call => call.method !== 'GET').length
@@ -1470,7 +1577,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(await grantedTo(`order:${fixture.name}:pi_first:credits`)).toBe(ada.workspaceId)
           expect(await grantedTo(`order:${fixture.name}:pi_gift:credits`)).toBeNull()
           expect(await grantedTo(`gift:${giftId}`)).toBeNull()
-          const recipient = await asUser(t, { email: RECIPIENT })
+          const recipient = await signUp({ email: RECIPIENT })
           expect(await recipient.query(fn<'query'>('backend:listGifts'), { direction: 'received' })).toMatchObject([{ id: giftId, pack: 'credits100', status: 'paid' }])
           expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toEqual({ url: null })
           expect(await credits(recipient)).toBe(100)
@@ -1503,7 +1610,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
             expect(tripwires.ran).toEqual(['consent', 'referral'])
             await retry()
             expect(tripwires.ran).toEqual(['consent', 'referral', 'gift'])
-            const recipient = await asUser(t, { email: RECIPIENT })
+            const recipient = await signUp({ email: RECIPIENT })
             expect(await recipient.query(fn<'query'>('backend:listGifts'), { direction: 'received' })).toMatchObject([{ id: giftId, pack: 'credits100', status: 'paid' }])
             expect(await orderTrail(ada, 'pi_gift')).toEqual({ audit: 1, inbox: 1 })
             expect(await credits(ada)).toBe(130)
@@ -1513,7 +1620,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         test('voids the gift on a refund before the claim', async () => {
           const { giftId } = await bought()
           await deliver(events.refund('pi_gift', 'refund_gift'))
-          const recipient = await asUser(t, { email: RECIPIENT })
+          const recipient = await signUp({ email: RECIPIENT })
           expect(await recipient.query(fn<'query'>('backend:listGifts'), { direction: 'received' })).toEqual([])
           expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
         })
@@ -1549,7 +1656,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           await deliver(fixture.name === 'polar' ? { type: 'refund.updated', object: { ...refund.object, status: 'failed', modified_at: new Date(Date.now() + 1000).toISOString() } } : { type: 'refund.failed', object: { ...refund.object, status: 'failed' } })
           expect(await sentGifts(ada)).toMatchObject([{ id: giftId, status: 'refunded' }])
           expect(logged('billing.gift_refund_failed')).toBe(before + 1)
-          const recipient = await asUser(t, { email: RECIPIENT })
+          const recipient = await signUp({ email: RECIPIENT })
           expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
           expect(await credits(ada)).toBe(130)
         })
@@ -1560,7 +1667,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           const units = pack.credits.units
           pack.credits.units = 150
           try {
-            const recipient = await asUser(t, { email: RECIPIENT })
+            const recipient = await signUp({ email: RECIPIENT })
             expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toEqual({ url: null })
             expect(await credits(recipient)).toBe(100)
           }
@@ -1583,7 +1690,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           // Its redelivery grants nothing either.
           await deliver(events.pack(ada.workspaceId!, 'pi_early', { giftId: early }))
           expect(await credits(ada)).toBe(130)
-          const recipient = await asUser(t, { email: 'delivered+early@resend.dev' })
+          const recipient = await signUp({ email: 'delivered+early@resend.dev' })
           expect(await recipient.query(fn<'query'>('backend:listGifts'), { direction: 'received' })).toEqual([])
         })
 
@@ -1804,7 +1911,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
       test('refuses an admin\'s refund of part of an order, which Creem makes in its dashboard alone', async () => {
         await subscribedAda()
-        const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+        const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
         expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'order_plan_1', amount: 100, reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
         expect(api.calls.some(call => call.path === 'refunds')).toBe(false)
       })
@@ -1833,7 +1940,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     // Any member may sync; a manager's way out must never wait on a bucket they drained.
     test('lets the owner cancel and withdraw however often a member syncs: a member drains only their own billingSync', async () => {
       const { ada } = await subscribedAda()
-      const member = await asUser(t, { email: 'mo@example.com', workspace: ada.workspaceId!, workspaceRole: 'member' })
+      const member = await signUp({ email: 'mo@example.com', workspace: ada.workspaceId!, workspaceRole: 'member' })
       let refused: Awaited<ReturnType<typeof refusal>> = null
       for (let call = 0; call < 20 && !refused; call++) refused = await refusal(member.action(fn<'action'>('backend:syncEntitlements'), {}))
       expect(refused).toMatchObject({ code: 'rate_limited', data: { limit: 'billingSync' } })
@@ -2149,7 +2256,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const invoice = refusal(ada.action(fn<'action'>('backend:getInvoiceUrl'), { orderId: 'order_plan_1' }))
       if (fixture.invoices) {
         expect(await invoice).toBeNull()
-        const bob = await asUser(t, { email: 'bob@example.com' })
+        const bob = await signUp({ email: 'bob@example.com' })
         expect(await refusal(bob.action(fn<'action'>('backend:getInvoiceUrl'), { orderId: 'order_plan_1' }))).toMatchObject({ code: 'forbidden' })
       }
       else {
@@ -2185,7 +2292,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
         expect(await credits(ada)).toBe(130)
         const orders = async () => (await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Array<{ id: string, status: string, refundedAmount: number }> }).items
-        const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+        const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
         const refundOrder = () => admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' })
         api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
         expect(await refusal(refundOrder())).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
@@ -2298,7 +2405,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
     test(fixture.refunds ? 'refunds an order from the admin tier through the provider' : 'refuses an admin\'s refund the provider has no API for', async () => {
       await subscribedAda()
-      const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+      const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
       const refund = refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'order_plan_1', reason: 'customer_request' }))
       if (fixture.refunds) {
         expect(await refund).toBeNull()
@@ -2313,7 +2420,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const ada = await freeAda()
       await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
       await deliver(events.pack(ada.workspaceId!, 'pi_pack_2'))
-      const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+      const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
       await admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' })
       await deliver(events.refund('pi_pack_1', 'refund_1'))
       await deliver(events.refund('pi_pack_2', 'refund_2'))
@@ -2500,7 +2607,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
         let admins = 0
         const refund = async (amount?: number) => {
-          const admin = await asUser(t, { email: `admin${++admins}@example.com`, role: 'admin' })
+          const admin = await signUp({ email: `admin${++admins}@example.com`, role: 'admin' })
           return { admin, answer: admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request', ...(amount === undefined ? {} : { amount }) }) as Promise<{ id: string, amount: number }> }
         }
         const order = async () => ((await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Array<{ status: string, refundedAmount: number }> }).items)[0]
