@@ -5529,6 +5529,34 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       >;
     };
     ledger: {
+      carryMeters: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          carry: Array<{
+            from: string;
+            packs: Array<{
+              productId: string;
+              rollover: boolean;
+              units: number;
+            }>;
+            plans: Array<{
+              cycleEnd?: number;
+              cycleStart: number;
+              externalId?: string;
+              paidBy?: { since: number; subscriptionId: string };
+              rollover: boolean;
+              units: number;
+            }>;
+            to: string;
+          }>;
+          known: Array<string>;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          userId: string;
+        },
+        { carried: boolean; left: Array<string> },
+        Name
+      >;
       forgetEntity: FunctionReference<
         "mutation",
         "internal",
@@ -5984,6 +6012,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 subscription: {
                   amount: null | number;
                   cancelAtPeriodEnd: boolean;
+                  checkoutKey?: string;
                   currency: null | string;
                   currentPeriodEnd: null | number;
                   currentPeriodStart: number;
@@ -6017,6 +6046,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 order: {
                   amount: number;
                   checkoutId: null | string;
+                  checkoutKey?: string;
                   currency: string;
                   customerId: string;
                   entityId: null | string;
@@ -6046,6 +6076,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   subscription: {
                     amount: null | number;
                     cancelAtPeriodEnd: boolean;
+                    checkoutKey?: string;
                     currency: null | string;
                     currentPeriodEnd: null | number;
                     currentPeriodStart: number;
@@ -6128,6 +6159,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 subscription: {
                   amount: null | number;
                   cancelAtPeriodEnd: boolean;
+                  checkoutKey?: string;
                   currency: null | string;
                   currentPeriodEnd: null | number;
                   currentPeriodStart: number;
@@ -6161,6 +6193,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 order: {
                   amount: number;
                   checkoutId: null | string;
+                  checkoutKey?: string;
                   currency: string;
                   customerId: string;
                   entityId: null | string;
@@ -6190,6 +6223,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   subscription: {
                     amount: null | number;
                     cancelAtPeriodEnd: boolean;
+                    checkoutKey?: string;
                     currency: null | string;
                     currentPeriodEnd: null | number;
                     currentPeriodStart: number;
@@ -6659,6 +6693,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           provider: "polar" | "stripe" | "dodo" | "creem";
           status: string;
         },
+        Name
+      >;
+      customerEntities: FunctionReference<
+        "query",
+        "internal",
+        { customerId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        Array<{ entityId: string; kind: "user" | "workspace" }>,
         Name
       >;
       customerOf: FunctionReference<

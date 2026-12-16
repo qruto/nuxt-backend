@@ -17,9 +17,9 @@ import type { RunWriteCtx } from './types/base.js'
 // grants from the catalog this module hands it.
 
 /** The statuses a subscription grants its plan in. */
-const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
+export const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
-const DAY_MS = 24 * 60 * 60 * 1000
+export const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The month an instant falls in, `YYYY-MM` in UTC: the free plan's key. */
 function monthOf(at: number): string {
@@ -63,7 +63,7 @@ export function monthOfPeriod(periodStart: number, periodEnd: number | null, at:
 /** How often the cycle looks again for the product of a pass's plan the catalog lost. */
 const PRODUCT_RECHECK_MS = 24 * 60 * 60_000
 
-type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number }, adopts?: string, pass?: string }
+export type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number }, adopts?: string, pass?: string }
 
 /** The ledger grant of one month of the cycle: what it pays by, the 0.6 grant it adopts, and the pass it is for, where it has them. */
 function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
@@ -84,7 +84,7 @@ function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
 }
 
 /** Whether a subscription grants its plan's credits at `now`: a paused one only until the period it paid for ends, when its features drop to the free plan's. */
-function grantsAt(subscription: { status: string, currentPeriodEnd: number | null }, now: number): boolean {
+export function grantsAt(subscription: { status: string, currentPeriodEnd: number | null }, now: number): boolean {
   return subscription.status !== 'paused' || subscription.currentPeriodEnd === null || subscription.currentPeriodEnd > now
 }
 
@@ -228,5 +228,5 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
     if (at > Date.now()) await ctx.scheduler.runAt(at, cycleReference, { entityId })
   }
 
-  return { cycle, startCycle, wakeAt }
+  return { cycle, startCycle, wakeAt, monthlyCredits }
 }

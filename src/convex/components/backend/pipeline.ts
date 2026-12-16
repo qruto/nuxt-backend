@@ -27,6 +27,7 @@ const vSubscription = v.object({
   id: v.string(),
   customerId: v.string(),
   entityId: vNullableString,
+  checkoutKey: v.optional(v.string()),
   productId: v.string(),
   status: v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended')),
   cancelAtPeriodEnd: v.boolean(),
@@ -46,6 +47,7 @@ const vOrder = v.object({
   id: v.string(),
   customerId: v.string(),
   entityId: vNullableString,
+  checkoutKey: v.optional(v.string()),
   productId: vNullableString,
   subscriptionId: vNullableString,
   checkoutId: vNullableString,
@@ -150,8 +152,16 @@ function tableStore(ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, 
       return held.flatMap(row => row.entityId === null ? [rowOf<RefundRow>(row, ['requestedBy'])!] : [])
     },
     linked: async (customerId) => {
-      const link = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()
-      return link?.entityId ?? null
+      const links = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).collect()
+      return links.map(link => link.entityId)
+    },
+    opened: async (checkoutKey) => {
+      const checkout = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', checkoutKey)).first()
+      return checkout?.provider === provider ? checkout.entityId : null
+    },
+    credited: async (orderId, entityIds) => {
+      for (const entityId of entityIds) if (await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', entityId).eq('orderId', orderId)).first()) return entityId
+      return null
     },
     holds: async (entityId) => {
       const kind = await entityKind(ctx, entityId)
@@ -342,10 +352,10 @@ async function writeNotices(ctx: MutationCtx, provider: BillingProviderName, eve
   return written
 }
 
-/** A customer the provider deleted: its link marked, once. */
+/** A customer the provider deleted: its link to each entity marked, once. */
 async function deleteCustomerLink(ctx: MutationCtx, provider: BillingProviderName, customerId: string, now: number): Promise<void> {
-  const link = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()
-  if (link && link.deletedAt === undefined) await ctx.db.patch('billingCustomers', link._id, { deletedAt: now })
+  const links = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).collect()
+  for (const link of links) if (link.deletedAt === undefined) await ctx.db.patch('billingCustomers', link._id, { deletedAt: now })
 }
 
 /** The checkout the provider said expired, by its id: {@link expireCheckout}, when the app opened it. */

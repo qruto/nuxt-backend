@@ -719,7 +719,7 @@ describe('dodo, on the wire', () => {
       product_cart: [{ product_id: 'pdt_a', quantity: 1 }],
       customer: { email: entity.email },
       return_url: checkout.successUrl,
-      metadata: { giftId: 'gift_1', entity_id: 'entity_1', entity_kind: 'user' },
+      metadata: { giftId: 'gift_1', entity_id: 'entity_1', entity_kind: 'user', checkout_key: 'row_1' },
       // No trial granted: 0 days, over any the product's price carries.
       subscription_data: { trial_period_days: 0 },
     })

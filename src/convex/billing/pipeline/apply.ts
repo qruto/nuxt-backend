@@ -95,10 +95,10 @@ interface Stored {
  * is of the catalog's free product now, so it is no paid plan. `activated`:
  * it was `active` at least once, so a trial's first charge has been paid.
  */
-export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
+export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
 
 /** An order's stored state: `billingOrderFields` with what was taken back of it, and whether its payment was announced. */
-export type OrderRow = Fields<Omit<ProviderOrder, 'id' | 'entityId' | 'updatedAt'> & Stored & {
+export type OrderRow = Fields<Omit<ProviderOrder, 'id' | 'entityId' | 'checkoutKey' | 'updatedAt'> & Stored & {
   orderId: string
   entityId: string
   status: OrderStatus
@@ -295,7 +295,7 @@ const unordered = (row: Stored, incoming: { version: number, source: StateSource
 
 /** The row a subscription state would be stored as. */
 function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscription): SubscriptionRow {
-  const { id, entityId: _claimed, updatedAt: _updatedAt, ...state } = incoming.subscription
+  const { id, entityId: _claimed, checkoutKey: _key, updatedAt: _updatedAt, ...state } = incoming.subscription
   // A trial the provider names no more ended where the paid period starts (Creem keeps no end of its own after an end-trial, #292), and stays on record after.
   const trialEnd = state.trialEnd ?? (row?.status === 'trialing' && state.status !== 'trialing' && state.status !== 'ended' ? state.currentPeriodStart : row?.trialEnd ?? null)
   return {
@@ -446,7 +446,7 @@ export function wakeAtOf(row: SubscriptionRow, now: number): number | null {
 
 /** The row a paid order would be stored as: a stored one keeps its entity, when it was paid, its metadata, what was taken back of it and whether it was announced. */
 function orderRowOf(row: OrderRow | null, incoming: IncomingOrder): OrderRow {
-  const { id, entityId: _claimed, updatedAt: _updatedAt, ...order } = incoming.order
+  const { id, entityId: _claimed, checkoutKey: _key, updatedAt: _updatedAt, ...order } = incoming.order
   return {
     ...order,
     // What a sparse read leaves out (a Creem transaction names no product, and no checkout) never clears what another named.
@@ -714,21 +714,47 @@ export function heldRefund(row: RefundRow): IncomingRefund {
   return { provider, version: providerUpdatedAt, source: 'read', refund: { ...refund, id: refundId, updatedAt: providerUpdatedAt } }
 }
 
+/** What {@link entityOf} decides by: the app's own records, then what the delivery says of itself. */
+export interface Ownership {
+  /** The entity the app's records hold the object for already: its own row, or its subscription's. */
+  record: string | null
+  /** The entities `billingCustomers` links the object's customer to: one, or several where the provider knows a customer by the address (Dodo, Creem). */
+  linked: readonly string[]
+  /** The entity the delivery names: the customer's external id, the `entity_id` metadata key. */
+  claimed: string | null
+  /**
+   * Whether the app's own records bear the claim out. For a customer not
+   * seen before: they hold that entity (an account, a workspace, an entity
+   * resolved before). For one linked to others: it was paid through a
+   * checkout the app opened for that entity (`checkoutKey`).
+   */
+  proven: boolean
+}
+
 /**
- * Whose a delivery's object is (S15). `linked` is the entity
- * `billingCustomers` holds for the object's customer, `claimed` the one
- * the delivery names (the customer's external id, the `entity_id` metadata
- * key). A linked customer's objects are its entity's, and a delivery that
- * names another one is refused. A customer not seen before is linked to the
- * entity the delivery names only when `held` says the app's own records
- * hold that entity (an account, a workspace, an entity it resolved
- * before): what a provider's object says of itself is a claim, and a
- * forged or mistyped one must not make a billing entity. `null` is a
- * refusal: nothing is written, and no link is made.
+ * Whose a delivery's object is (S15), by the strongest proof the app holds
+ * of its own making: the record it has of the object, then the links of the
+ * object's customer, then a claim {@link Ownership.proven}. What a
+ * provider's object says of itself is a claim: Dodo's and Creem's public
+ * payment links take metadata from the buyer, so a forged or mistyped one
+ * never makes a billing entity, and never moves another one's plan. One
+ * that contradicts the record is refused. `null` is a refusal: nothing is
+ * written, and no link is made.
  */
-export function entityOf(linked: string | null, claimed: string | null, held: boolean): string | null {
-  if (linked === null) return held ? claimed : null
-  return claimed === null || claimed === linked ? linked : null
+export function entityOf({ record, linked, claimed, proven }: Ownership): string | null {
+  if (record !== null) return claimed === null || claimed === record ? record : null
+  if (claimed === null) return linked.length === 1 ? linked[0]! : null
+  return linked.includes(claimed) || proven ? claimed : null
+}
+
+/**
+ * The entity an object of a customer is read for, where the customer's
+ * objects are listed whole (a resync, an erasure): the one it names, else
+ * `entityId` where the customer pays for no other. `null` where it names
+ * none and the customer pays for several: only the app's records can tell.
+ */
+export function namedEntity(object: { entityId: string | null }, entityId: string, linked: readonly string[]): string | null {
+  return object.entityId ?? (linked.every(other => other === entityId) ? entityId : null)
 }
 
 /** An incoming state before its entity is checked: `entityId` is the one the delivery, or the read, claims, `null` for none. */
@@ -747,10 +773,12 @@ export type ApplicableEvent
  *
  * 1. answers `duplicate` when `('billing', deliveryId)` is claimed in
  *    `webhookDeliveries`, the one claim table of every signed webhook;
- * 2. checks each event's entity against `billingCustomers` (S15): a
- *    customer linked to another entity refuses the event; an unknown
- *    customer is linked to the entity the event names only when the app's
- *    own records hold that entity, never on the provider's word alone;
+ * 2. decides each event's entity by the app's own records
+ *    ({@link entityOf}, S15): the object's row, the customer's links. An
+ *    unknown customer is linked to the entity the event names only when the
+ *    records hold that entity, and one linked to others only when the event
+ *    was paid through a checkout the app opened for it, never on the
+ *    provider's word alone;
  * 3. applies each event with the functions above, a delivery's
  *    subscription before its order, one of the catalog's free product
  *    marked `free`. A read stands in for the delivery's own state of the

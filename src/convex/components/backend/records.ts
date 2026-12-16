@@ -59,6 +59,16 @@ export const customerOf = query({
   handler: (ctx, { entityId, provider }) => customerIdOf(ctx, entityId, provider),
 })
 
+/** The entities a customer pays for: one, or several where the provider knows a customer by the address (Dodo, Creem). */
+export const customerEntities = query({
+  args: { provider: vBillingProvider, customerId: v.string() },
+  returns: v.array(v.object({ entityId: v.string(), kind: v.union(v.literal('user'), v.literal('workspace')) })),
+  handler: async (ctx, { provider, customerId }) => {
+    const links = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).collect()
+    return links.map(({ entityId, kind }) => ({ entityId, kind }))
+  },
+})
+
 /** The entity's customer at `provider` as the 0.7.0 data migration linked it from 0.6's cache, while the provider has not been asked about it: `billing resync` asks. */
 export const carriedCustomer = query({
   args: { entityId: v.string(), provider: vBillingProvider },

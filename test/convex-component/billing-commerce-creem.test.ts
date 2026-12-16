@@ -66,7 +66,10 @@ commerceSuite({
     return stubApi('test-api.creem.io', '/v1/', (call, state) => {
       // A return reads the checkout: completed once a test holds `objects.checkout`.
       if (call.path === 'checkouts' && call.method === 'GET') return json(state.objects.checkout ?? { id: 'ch_1', status: 'pending' })
-      if (call.path === 'checkouts') return json({ id: 'ch_1', checkout_url: 'https://creem.io/test/checkout/ch_1' })
+      if (call.path === 'checkouts') {
+        const id = `ch_${state.calls.filter(each => each.path === 'checkouts' && each.method === 'POST').length}`
+        return json({ id, checkout_url: `https://creem.io/test/checkout/${id}` })
+      }
       // A plan's product as `billing sync` leaves it: no trial of its own, which the checkout carries.
       if (call.path === 'products') return json({ id: call.query.get('product_id'), object: 'product', name: 'Pro', price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month', status: 'active', trial_period_days: null })
       if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })

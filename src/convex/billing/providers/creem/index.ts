@@ -1,5 +1,5 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { constantTimeEqual, ENTITY_METADATA_KEY, idOf, loggableId, num, pathSegment, providerClient, providerUrl, sha256Hex, str, stringMetadata } from '../http.js'
+import { CHECKOUT_METADATA_KEY, constantTimeEqual, ENTITY_METADATA_KEY, idOf, loggableId, num, pathSegment, providerClient, providerUrl, sha256Hex, str, stringMetadata } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { everyPage } from '../listing.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
@@ -192,7 +192,7 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
           customer: input.customerId ? { id: input.customerId } : { email: input.entity.email },
           // Left out where Creem would refuse it: the buyer then lands on Creem's own page.
           success_url: takesSuccessUrl(input.successUrl) ? input.successUrl : undefined,
-          metadata: { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id, entity_kind: input.entity.kind },
+          metadata: { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id, entity_kind: input.entity.kind, [CHECKOUT_METADATA_KEY]: input.idempotencyKey },
         },
       })
       return { id: readAs('checkout', str(created?.id)), url: providerUrl('creem', 'checkout', created?.checkout_url), expiresAt: null }

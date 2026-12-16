@@ -21,8 +21,12 @@ export interface DeliveryStore {
   refund: (refundId: string) => Promise<RefundRow | null>
   /** The refunds kept for an order that had not landed (`entityId` null). */
   heldRefunds: (orderId: string) => Promise<RefundRow[]>
-  /** The entity `billingCustomers` links the customer to. */
-  linked: (customerId: string) => Promise<string | null>
+  /** The entities `billingCustomers` links the customer to. */
+  linked: (customerId: string) => Promise<string[]>
+  /** The entity the app opened the checkout of this key for (`billingCheckouts`), `null` for none of its own. */
+  opened: (checkoutKey: string) => Promise<string | null>
+  /** Which of the entities holds credits granted for the order: 0.6 recorded no more of an order than that. */
+  credited: (orderId: string, entityIds: readonly string[]) => Promise<string | null>
   /** Whether the app's own records hold the entity a delivery names (S15). */
   holds: (entityId: string) => Promise<boolean>
   /** Whether the outbox already holds an effect of this id. */
@@ -40,7 +44,7 @@ export interface DeliveryWrites {
   subscriptions: SubscriptionRow[]
   orders: OrderRow[]
   refunds: RefundRow[]
-  /** Customers seen for the first time, linked to their entity. */
+  /** Customers seen for the first time for an entity, linked to it. */
   links: Array<{ customerId: string, entityId: string }>
   ledger: EntityMove[]
   effects: Effect[]
@@ -130,12 +134,22 @@ class Planner {
     return applied.outcome
   }
 
-  /** S15: the entity of a customer's object, linked on first sight to an entity the app holds. */
-  private async owner(customerId: string, claim: string | null): Promise<string | null> {
+  /** S15: the entity of a customer's object, by {@link entityOf}. The customer is linked to it the first time the claim is proven. */
+  private async owner({ customerId, checkoutKey }: Pick<ProviderOrder, 'customerId' | 'checkoutKey'>, claimed: string | null, record: string | null): Promise<string | null> {
     const linked = await this.draft.linked(customerId)
-    const entityId = entityOf(linked, claim, linked === null && claim !== null && await this.store.holds(claim))
-    if (entityId && linked === null) this.draft.links.set(customerId, entityId)
+    const named = record ?? claimed
+    const proven = named !== null && !linked.includes(named)
+      && (linked.length === 0 || (checkoutKey !== undefined && await this.store.opened(checkoutKey) === named))
+      && await this.store.holds(named)
+    const entityId = entityOf({ record, linked, claimed, proven })
+    if (entityId && proven) this.draft.links.push({ customerId, entityId })
     return entityId
+  }
+
+  /** The entity the records hold an order for: its row, its subscription's, or, for one that names nobody, the one its credits went to. */
+  private async orderRecord({ order, entityId }: Extract<ApplicableEvent, { type: 'order.paid' }>): Promise<string | null> {
+    const row = await this.draft.get('orders', order.id) ?? (order.subscriptionId ? await this.draft.get('subscriptions', order.subscriptionId) : null)
+    return row?.entityId ?? (entityId === null ? await this.store.credited(order.id, await this.draft.linked(order.customerId)) : null)
   }
 
   private async refunded(incoming: IncomingRefund): Promise<DeliveredOutcome> {
@@ -149,16 +163,16 @@ class Planner {
 
   private async subscribed(event: SubscriptionEvent): Promise<DeliveredOutcome> {
     const { subscription } = event
-    const entityId = await this.owner(subscription.customerId, event.entityId)
-    if (!entityId) return 'refused'
     const row = await this.draft.get('subscriptions', subscription.id)
+    const entityId = await this.owner(subscription, event.entityId, row?.entityId ?? null)
+    if (!entityId) return 'refused'
     return this.settle(this.draft.subscriptions, subscription.id, row, applySubscription(row, { ...event, entityId, free: this.free(subscription.productId) }))
   }
 
   private async paid(event: Extract<ApplicableEvent, { type: 'order.paid' }>): Promise<DeliveredOutcome> {
     const { order } = event
     if (event.subscription && !this.stood.has(`subscription:${event.subscription.subscription.id}`)) await this.subscribed(event.subscription)
-    const entityId = await this.owner(order.customerId, event.entityId)
+    const entityId = await this.owner(order, event.entityId, await this.orderRecord(event))
     if (!entityId) return 'refused'
     const row = await this.draft.get('orders', order.id)
     const subscription = order.subscriptionId ? await this.draft.get('subscriptions', order.subscriptionId) : null
@@ -186,7 +200,7 @@ class Draft {
   readonly subscriptions = new Map<string, SubscriptionRow | null>()
   readonly orders = new Map<string, OrderRow | null>()
   readonly refunds = new Map<string, RefundRow | null>()
-  readonly links = new Map<string, string>()
+  readonly links: Array<{ customerId: string, entityId: string }> = []
   readonly ledger: EntityMove[] = []
   readonly effects: Effect[] = []
   /** The rows as read from the store, to tell a write from a read. */
@@ -217,8 +231,8 @@ class Draft {
     return [...this.refunds.values()].filter((row): row is RefundRow => row !== null && row.orderId === orderId && row.entityId === null)
   }
 
-  async linked(customerId: string): Promise<string | null> {
-    return this.links.get(customerId) ?? await this.store.linked(customerId)
+  async linked(customerId: string): Promise<string[]> {
+    return [...await this.store.linked(customerId), ...this.links.flatMap(link => link.customerId === customerId ? [link.entityId] : [])]
   }
 
   /** Every row that changed, the new links, and the effects the outbox does not hold, each once. */
@@ -230,7 +244,7 @@ class Draft {
       subscriptions: changed('subscriptions', this.subscriptions),
       orders: changed('orders', this.orders),
       refunds: changed('refunds', this.refunds),
-      links: [...this.links].map(([customerId, entityId]) => ({ customerId, entityId })),
+      links: this.links,
       ledger: this.ledger,
       effects,
       unreadable,

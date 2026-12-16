@@ -1,4 +1,4 @@
-import { ENTITY_METADATA_KEY, idOf, loggableId, millis, num, str, stringMetadata } from '../http.js'
+import { claimOf, idOf, loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -41,9 +41,6 @@ const STATUSES: Readonly<Record<string, SubscriptionStatus>> = {
 /** A word looked up in one of the tables here, or nothing: never a key of the object's prototype. */
 const wordOf = <T>(table: Readonly<Record<string, T>>, word: unknown): T | undefined => typeof word === 'string' && Object.hasOwn(table, word) ? table[word] : undefined
 
-/** The entity a checkout named: the `entity_id` key of the object's own metadata, and no other key. */
-const entityOf = (metadata: unknown): string | null => str(stringMetadata(metadata)[ENTITY_METADATA_KEY])
-
 /**
  * What a renewal charges before tax: the product's price for each unit.
  * Creem's subscription carries no amount of its own, so this is read from
@@ -80,7 +77,7 @@ export function readCreemSubscription(value: unknown): ProviderSubscription | nu
   return {
     id,
     customerId,
-    entityId: entityOf(data.metadata),
+    ...claimOf(data.metadata),
     productId,
     status,
     cancelAtPeriodEnd: data.status === 'scheduled_cancel',
@@ -141,7 +138,7 @@ export function creemOrder(value: unknown, of: unknown = null): ProviderOrder | 
   return {
     id,
     customerId,
-    entityId: entityOf(subscription?.metadata),
+    ...claimOf(subscription?.metadata),
     productId: latest ? idOf(subscription?.product) : null,
     subscriptionId,
     checkoutId: null,
@@ -175,7 +172,7 @@ function checkoutOrder(checkout: Raw): ProviderOrder | null {
   return {
     id,
     customerId,
-    entityId: entityOf(checkout.metadata),
+    ...claimOf(checkout.metadata),
     productId: idOf(checkout.product) ?? idOf(order.product),
     subscriptionId: null,
     checkoutId: str(checkout.id),

@@ -161,7 +161,7 @@ describe('the package migrations', () => {
     expect((await t.mutation(internal.migrations.run, {})).slice(0, 2).map(({ state }) => state)).toEqual(['done', 'done'])
   })
 
-  test('move each customer link 0.6\'s adapters kept into the records, and leave a newer link and another entity\'s customer as they are', async () => {
+  test('move each customer link 0.6\'s adapters kept into the records, each workspace of one Dodo or Creem customer its own, and leave a newer link and another entity\'s Stripe customer as they are', async () => {
     const workspace = await t.run(ctx => ctx.db.insert('organization', { name: 'Ada\'s workspace', slug: 'ada', createdAt: 0 })) as string
     const adapter = (entityId: string, provider: string, customerId: string) => t.run(ctx => ctx.db.insert('billingCommerceCustomers', { entityId, provider, customerId }))
     // One entity on two providers: 0.6 kept a link for each.
@@ -169,6 +169,10 @@ describe('the package migrations', () => {
     await adapter(workspace, 'dodo', 'cus_ada_dodo')
     // Another workspace of hers, whose checkout Dodo filed under the same customer, as it knows one by the address.
     await adapter('w-second', 'dodo', 'cus_ada_dodo')
+    await adapter('w-second', 'creem', 'cust_shared')
+    await adapter('w-third', 'creem', 'cust_shared')
+    // A Stripe customer is one entity's.
+    await adapter('w-third', 'stripe', 'cus_ada')
     // Linked by a delivery 0.7 applied since the upgrade.
     await adapter('w-linked', 'creem', 'cust_old')
     await t.run(ctx => ctx.db.insert('billingCustomers', { provider: 'creem', customerId: 'cust_new', entityId: 'w-linked', kind: 'workspace', createdAt: 1 }))
@@ -185,9 +189,12 @@ describe('the package migrations', () => {
       { provider: 'creem', customerId: 'cust_new', entityId: 'w-linked', kind: 'workspace' },
       { provider: 'stripe', customerId: 'cus_ada', entityId: workspace, kind: 'workspace' },
       { provider: 'dodo', customerId: 'cus_ada_dodo', entityId: workspace, kind: 'workspace' },
+      { provider: 'dodo', customerId: 'cus_ada_dodo', entityId: 'w-second', kind: 'user' },
+      { provider: 'creem', customerId: 'cust_shared', entityId: 'w-second', kind: 'user' },
+      { provider: 'creem', customerId: 'cust_shared', entityId: 'w-third', kind: 'user' },
     ])
     expect(await t.run(ctx => ctx.db.query('billingCommerceCustomers').collect())).toEqual([])
-    expect(logged.mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_link_skipped'))).toEqual([expect.stringContaining('w-second')])
+    expect(logged.mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_link_skipped'))).toEqual([expect.stringContaining('w-third')])
   })
 
   test('delete the rows 0.6\'s Stripe, Dodo and Creem adapters kept, and the state they noted on each subscription', async () => {

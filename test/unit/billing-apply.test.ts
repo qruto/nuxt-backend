@@ -1,8 +1,8 @@
 import type { ObjectType } from 'convex/values'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { billingOrderFields, billingReversalFields, billingSubscriptionFields } from '#hub/component-schema'
-import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, keepsPlan, subscriptionChanges, wakeAtOf } from '../../src/convex/billing/pipeline/apply'
-import type { IncomingOrder, IncomingRefund, IncomingSubscription, OrderRow, RefundRow, SubscriptionRow } from '../../src/convex/billing/pipeline/apply'
+import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, keepsPlan, namedEntity, subscriptionChanges, wakeAtOf } from '../../src/convex/billing/pipeline/apply'
+import type { IncomingOrder, IncomingRefund, IncomingSubscription, OrderRow, Ownership, RefundRow, SubscriptionRow } from '../../src/convex/billing/pipeline/apply'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 
 // The billing pipeline's state machine (pipeline/apply.ts), with no Convex
@@ -410,20 +410,32 @@ describe('a refund', () => {
 })
 
 describe('whose a delivery is (S15)', () => {
+  const whose = (over: Partial<Ownership>) => entityOf({ record: null, linked: [], claimed: null, proven: false, ...over })
+
   it('is the linked customer\'s entity, the named one for a new customer, and no one\'s when the two disagree', () => {
-    expect(entityOf('entity_1', 'entity_1', true)).toBe('entity_1')
-    expect(entityOf('entity_1', null, true)).toBe('entity_1')
-    expect(entityOf(null, 'entity_2', true)).toBe('entity_2')
-    expect(entityOf('entity_1', 'entity_2', true)).toBeNull()
-    expect(entityOf(null, null, true)).toBeNull()
+    expect(whose({ linked: ['entity_1'], claimed: 'entity_1' })).toBe('entity_1')
+    expect(whose({ linked: ['entity_1'] })).toBe('entity_1')
+    expect(whose({ claimed: 'entity_2', proven: true })).toBe('entity_2')
+    expect(whose({ linked: ['entity_1'], claimed: 'entity_2' })).toBeNull()
+    expect(whose({})).toBeNull()
   })
 
-  it('links a new customer only to an entity the app holds: the provider\'s word alone names no one', () => {
-    expect(entityOf(null, 'entity_2', false)).toBeNull()
-    // A linked customer's entity stands whether or not the claim's can still be looked up.
-    expect(entityOf('entity_1', 'entity_1', false)).toBe('entity_1')
-    expect(entityOf('entity_1', null, false)).toBe('entity_1')
-    expect(entityOf('entity_1', 'entity_2', false)).toBeNull()
+  it('takes a claim on the provider\'s word alone for no one: the app\'s records hold the entity, or opened the checkout for it', () => {
+    expect(whose({ claimed: 'entity_2' })).toBeNull()
+    expect(whose({ linked: ['entity_1'], claimed: 'entity_2', proven: true })).toBe('entity_2')
+  })
+
+  it('is the recorded entity whatever the customer pays for since, and no one\'s when the delivery names another', () => {
+    expect(whose({ record: 'entity_1', linked: ['entity_1', 'entity_2'] })).toBe('entity_1')
+    expect(whose({ record: 'entity_1', linked: ['entity_1', 'entity_2'], claimed: 'entity_2', proven: true })).toBeNull()
+  })
+
+  it('is, for a customer of several, the one it names, and no one\'s when it names none', () => {
+    expect(whose({ linked: ['entity_1', 'entity_2'], claimed: 'entity_2' })).toBe('entity_2')
+    expect(whose({ linked: ['entity_1', 'entity_2'] })).toBeNull()
+    expect(namedEntity({ entityId: null }, 'entity_1', ['entity_1', 'entity_2'])).toBeNull()
+    expect(namedEntity({ entityId: null }, 'entity_1', ['entity_1'])).toBe('entity_1')
+    expect(namedEntity({ entityId: 'entity_2' }, 'entity_1', [])).toBe('entity_2')
   })
 })
 

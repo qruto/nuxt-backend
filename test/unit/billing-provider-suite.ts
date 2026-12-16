@@ -219,8 +219,10 @@ interface Records {
   subscriptions: Map<string, SubscriptionRow>
   orders: Map<string, OrderRow>
   refunds: Map<string, RefundRow>
-  /** `billingCustomers`: the entity of each of the provider's customers. */
-  customers: Map<string, string>
+  /** `billingCustomers`: the entities of each of the provider's customers. */
+  customers: Map<string, string[]>
+  /** `billingCheckouts`: the entity of each checkout the app opened, by its key. */
+  checkouts: Map<string, string>
   /** `webhookDeliveries`: the delivery ids claimed. */
   claimed: Set<string>
   /** `webhookDeliveries`: the events logged as unreadable, each `<delivery id>:<object id>`. */
@@ -238,7 +240,9 @@ function memoryStore(records: Records, holds: (entityId: string) => boolean): De
     order: async id => records.orders.get(id) ?? null,
     refund: async id => records.refunds.get(id) ?? null,
     heldRefunds: async orderId => [...records.refunds.values()].filter(row => row.orderId === orderId && row.entityId === null),
-    linked: async customerId => records.customers.get(customerId) ?? null,
+    linked: async customerId => records.customers.get(customerId) ?? [],
+    opened: async checkoutKey => records.checkouts.get(checkoutKey) ?? null,
+    credited: async () => null,
     holds: async entityId => holds(entityId),
     effectHeld: async effectId => records.outbox.has(effectId),
   }
@@ -251,7 +255,7 @@ function write(records: Records, deliveryId: string, plan: DeliveryPlan): void {
   for (const row of writes.subscriptions) records.subscriptions.set(row.subscriptionId, row)
   for (const row of writes.orders) records.orders.set(row.orderId, row)
   for (const row of writes.refunds) records.refunds.set(row.refundId, row)
-  for (const { customerId, entityId } of writes.links) records.customers.set(customerId, entityId)
+  for (const { customerId, entityId } of writes.links) records.customers.set(customerId, [...records.customers.get(customerId) ?? [], entityId])
   records.ledger.push(...writes.ledger.map(({ move }) => move))
   for (const effect of writes.effects) records.outbox.set(effect.id, effect)
   for (const event of writes.unreadable) records.unreadable.push(`${deliveryId}:${event.objectId}`)
@@ -280,7 +284,7 @@ export interface PipelineOptions {
  * fails the delivery.
  */
 export function memoryPipeline({ provider, free = new Set(), read, now, holds = () => true }: PipelineOptions) {
-  const records: Records = { subscriptions: new Map(), orders: new Map(), refunds: new Map(), customers: new Map(), claimed: new Set(), unreadable: [], outbox: new Map(), ledger: [] }
+  const records: Records = { subscriptions: new Map(), orders: new Map(), refunds: new Map(), customers: new Map(), checkouts: new Map(), claimed: new Set(), unreadable: [], outbox: new Map(), ledger: [] }
   const store = memoryStore(records, holds)
   const refetched: Refetch[] = []
   /** When the last read of each kind of object started: the version of a state with no time of its own. */
@@ -1076,6 +1080,25 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(rows.claimed.size).toBe(1)
       })
 
+      it('a customer that pays for a second entity is linked to it by a checkout the app opened for it, and by no other key (S15)', async () => {
+        const rows = pipeline()
+        await rows.subscription(subscriptionState())
+        rows.checkouts.set('key_1', 'entity_1').set('key_2', 'entity_2')
+        const second = async (checkoutKey: string) => {
+          await rows.resync({ subscriptions: [subscriptionState({ id: 'sub_2', entityId: 'entity_2', checkoutKey })] })
+          return rows.subscriptions.get('sub_2')?.entityId
+        }
+        expect([await second('made-up'), await second('key_1')]).toEqual([undefined, undefined])
+        expect(await second('key_2')).toBe('entity_2')
+        expect(rows.customers.get('cus_1')).toEqual(['entity_1', 'entity_2'])
+        // From then on its objects go by what they name, and one that names neither by the subscription it pays.
+        await rows.resync({ orders: [orderState({ id: 'ord_2', subscriptionId: 'sub_2', entityId: null }), orderState({ id: 'ord_3', subscriptionId: null, entityId: null })] })
+        expect([rows.orders.get('ord_2')?.entityId, rows.orders.get('ord_3')]).toEqual(['entity_2', undefined])
+        // A recorded subscription never moves, whatever it is said to be since.
+        expect(await rows.subscription(subscriptionState({ id: 'sub_2', entityId: 'entity_1', status: 'ended' }))).toEqual(['refused'])
+        expect(rows.subscriptions.get('sub_2')).toMatchObject({ entityId: 'entity_2', status: 'active' })
+      })
+
       it('a customer not seen before is linked only to an entity the app holds; the refused delivery runs again once it does (S15)', async () => {
         const held = new Set<string>()
         const rows = pipeline(undefined, entityId => held.has(entityId))
@@ -1083,7 +1106,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect([rows.subscriptions.size, rows.customers.size, rows.claimed.size, rows.effects().length]).toEqual([0, 0, 0, 0])
         held.add('entity_1')
         expect(await rows.subscription(subscriptionState(), 'msg_early')).toEqual(['applied'])
-        expect(rows.customers.get('cus_1')).toBe('entity_1')
+        expect(rows.customers.get('cus_1')).toEqual(['entity_1'])
         expect(rows.claimed.has('msg_early')).toBe(true)
         // Linked, the customer's objects are its entity's whatever the app holds by then.
         held.clear()
@@ -1102,7 +1125,9 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         const wire = decodeURIComponent(`${request.url.href} ${request.body ?? ''}`)
         for (const part of ['prod_a', 'entity_1', 'https://app.example/billing/return']) expect(wire).toContain(part)
         if (fixtures.idempotencyHeader) expect(request.headers[fixtures.idempotencyHeader]).toBe('checkout-key-1')
-        else expect(JSON.stringify(sent)).not.toContain('checkout-key-1')
+        else expect(JSON.stringify(request.headers)).not.toContain('checkout-key-1')
+        // The key proves a claim where one customer may pay for several entities, and goes nowhere else: on Polar and Stripe a customer is one entity's.
+        expect(wire.includes('checkout_key')).toBe(adapter.name === 'dodo' || adapter.name === 'creem')
       })
 
       it('a permanent refusal is not retryable; a timeout, 408, 429 and 5xx are', async () => {

@@ -214,7 +214,8 @@ export function createBillingContext(components: BillingComponents, config: Setu
       return { key: event.meter, ...found }
     }
     if (event.meterId) {
-      const key = meterNameById.get(event.meterId)
+      // Or by the provider's own id of it: what a reservation 0.6 made names.
+      const key = meterNameById.get(event.meterId) ?? adapter.meterKeys.get(event.meterId)
       return key ? { key, ...creditMeters[key]! } : { meterId: event.meterId }
     }
     return null

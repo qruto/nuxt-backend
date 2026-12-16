@@ -272,6 +272,20 @@ export function stringMetadata(value: unknown): Record<string, string> {
 /** The metadata key every adapter stores the billing entity id under. */
 export const ENTITY_METADATA_KEY = 'entity_id'
 
+/**
+ * The metadata key a checkout of the app's carries its `billingCheckouts`
+ * key under, where the provider knows a customer by the address (Dodo,
+ * Creem) and one customer may pay for several entities: what tells a
+ * checkout the app opened from a claim the buyer wrote.
+ */
+export const CHECKOUT_METADATA_KEY = 'checkout_key'
+
+/** What an object's metadata says of whose it is: the entity it names, and the key of the app's checkout it was paid through, where it carries one. */
+export function claimOf(metadata: unknown): { entityId: string | null, checkoutKey?: string } {
+  const { [ENTITY_METADATA_KEY]: entityId, [CHECKOUT_METADATA_KEY]: checkoutKey } = stringMetadata(metadata)
+  return { entityId: str(entityId), ...(checkoutKey ? { checkoutKey } : {}) }
+}
+
 /** A field read as a string, or `null`. */
 export function str(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null

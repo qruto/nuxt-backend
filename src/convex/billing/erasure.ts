@@ -1,5 +1,6 @@
 import { logBackend } from '../core/log.js'
 import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
+import { namedEntity } from './pipeline/apply.js'
 import { everyPage } from './providers/listing.js'
 import type { BillingProvider } from './providers/provider.js'
 import type { ProviderSubscription } from './providers/records.js'
@@ -40,7 +41,9 @@ export function createBillingErasure(
    * their books as merchants of record: each of its subscriptions not ended
    * is cancelled there first, at once, so the provider bills the person no
    * more once the app forgets them, and the log says the customer stays,
-   * for an operator to delete in the dashboard if the person asks.
+   * for an operator to delete in the dashboard if the person asks. One
+   * customer there may pay for other entities too: a subscription that
+   * names another one is left running, and the log says so.
    *
    * An `incomplete` one is cancelled too: Creem's can still settle with no
    * buyer step (a bank payment processing), Dodo's `pending` through its
@@ -65,15 +68,20 @@ export function createBillingErasure(
     if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
     const client = billing.client()
     const provider = billing.name
-    const subscriptions = await adapterCall('subscription list', () => everyPage(provider, 'subscription list', cursor => client.listSubscriptions(customerId, cursor)))
+    const listed = await adapterCall('subscription list', () => everyPage(provider, 'subscription list', cursor => client.listSubscriptions(customerId, cursor)))
+    const subscriptions = listed.filter(each => each.status !== 'ended')
+    const linked = (await ctx.runQuery(components.backend.records.customerEntities, { provider, customerId })).map(link => link.entityId)
+    const recorded = new Set((await reads.subscriptions(ctx, entityId)).map(subscription => subscription.id))
+    const own = (each: ProviderSubscription): boolean => recorded.has(each.id) || namedEntity(each, entityId, linked) === entityId
+    const shared = linked.some(other => other !== entityId) || !subscriptions.every(own)
     const charged = await chargedSubscriptions(ctx, entityId)
     const left = new Map<string, number>()
-    for (const subscription of subscriptions.filter(each => each.status !== 'ended')) {
+    for (const subscription of subscriptions.filter(own)) {
       const reason = await cancelOrLeave(client, subscription, charged)
       if (reason) left.set(reason, (left.get(reason) ?? 0) + 1)
     }
     const leftNote = [...left].map(([reason, count]) => ` It left ${count} subscription(s) there that never charged and whose cancellation ${provider} refused (${reason}).`).join('')
-    logBackend('info', 'billing.customer_kept', `An account's erasure cancelled its subscriptions at ${provider} and left its customer there: ${provider} has no API to delete a customer, and keeps it for its books. Delete it in the ${provider} dashboard if the person asks.${leftNote}`)
+    logBackend('info', 'billing.customer_kept', `An account's erasure cancelled its subscriptions at ${provider} and left its customer there: ${provider} has no API to delete a customer, and keeps it for its books. ${shared ? 'The customer also pays for another billing entity, whose subscriptions were left: deleting it in the dashboard would end those too.' : `Delete it in the ${provider} dashboard if the person asks.`}${leftNote}`)
   }
 
   /**

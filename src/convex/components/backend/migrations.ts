@@ -73,14 +73,14 @@ export const activeWorkspaces = migrations.define({
 /**
  * Link an entity to the customer 0.6 kept for it, in the billing pipeline's
  * records. A link there already is newer (a checkout's or a delivery's) and
- * is kept. A customer linked to another entity stays that one's, as a
- * delivery finds it (S15), and the entity left without one is logged: Dodo
- * and Creem know a customer by the address, so two workspaces one person
- * paid for may share it.
+ * is kept. Dodo and Creem know a customer by the address, so the
+ * workspaces one person paid for share it, and each is linked to it. On
+ * Polar and Stripe a customer is one entity's, as a delivery finds it
+ * (S15): the entity left without one is logged.
  */
 async function linkLegacyCustomer(ctx: MutationCtx, { provider, entityId, customerId, carried }: Pick<Doc<'billingCustomers'>, 'provider' | 'entityId' | 'customerId' | 'carried'>): Promise<void> {
   if (await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId).eq('provider', provider)).first()) return
-  if (await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()) {
+  if (!BY_ADDRESS.has(provider) && await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()) {
     logBackend('warn', 'billing.customer_link_skipped', `Billing entity ${entityId}'s customer at the provider is linked to another billing entity, so it was not linked to this one: billing resync does not read its plan back.`)
     return
   }
@@ -89,6 +89,9 @@ async function linkLegacyCustomer(ctx: MutationCtx, { provider, entityId, custom
 
 /** The providers 0.6's adapter mode sold through. */
 const ADAPTER_PROVIDERS = ['stripe', 'dodo', 'creem'] as const
+
+/** The providers that know a customer by the address: one person's customer may pay for several entities. */
+const BY_ADDRESS: ReadonlySet<string> = new Set(['dodo', 'creem'])
 
 /**
  * 0.7.0: 0.6's adapter mode on Stripe, Dodo and Creem kept its own customer

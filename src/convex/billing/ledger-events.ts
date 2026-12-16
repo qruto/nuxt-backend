@@ -10,11 +10,13 @@ import type { BillingEntitlements } from './entitlements.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import type { BillingGifts } from './gifts.js'
 import { addMonths } from './catalog.js'
+import { createMeterCarry } from './ledger-carry.js'
 import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
 import { type BillingAdapter, catalogProductsById } from './adapter.js'
 import { createLedgerMirror } from './ledger-mirror.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
+import { namedEntity } from './pipeline/apply.js'
 import { resyncReads } from './pipeline/deliver.js'
 import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from './providers/records.js'
@@ -132,6 +134,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   const catalog = deliveryCatalogOf(adapter, freePlan?.productId)
   const cycle = createLedgerCycle(context, adapter, kit.entitlements.refreshEntitlements)
+  const carryMeters = createMeterCarry(context, adapter, catalog, cycle)
   const mirror = createLedgerMirror(context)
 
   const recordsOf = (ctx: RunWriteCtx, effect: PendingEffect) => readEffectRecords(ctx, records.effectRecords, effect)
@@ -434,7 +437,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     }
     // The checkout's own charge: of the subscription it started (none, for a pack), for a period that starts once it opened.
     const ours = (charge: ProviderOrder) => charge.id === paid && charge.subscriptionId === read.subscriptionId && (charge.periodStart ?? charge.paidAt) >= checkout.createdAt - CLOCK_SKEW_MS
-    const named = (charge: ProviderOrder): ProviderOrder => !ours(charge) ? charge : { ...charge, productId: charge.productId ?? checkout.productId, checkoutId: charge.checkoutId ?? checkout.checkoutId, entityId: charge.entityId ?? checkout.entityId }
+    const named = (charge: ProviderOrder): ProviderOrder => !ours(charge) ? charge : { ...charge, productId: charge.productId ?? checkout.productId, checkoutId: charge.checkoutId ?? checkout.checkoutId, entityId: charge.entityId ?? checkout.entityId, checkoutKey: charge.checkoutKey ?? checkout.key }
     const provider = { ...client, getOrder: async (orderId: string) => named(orderId === paid ? order : await client.getOrder(orderId)) }
     const runEffectsHandle = await runnerHandle()
     const receivedAt = Date.now()
@@ -569,7 +572,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    */
   const revokeLegacy = async (listed: ProviderSubscription[], passHeld: ReadonlySet<string>, entityId: string): Promise<{ subscriptions: ProviderSubscription[], revoked: boolean }> => {
     const client = adapter.client()
-    const candidates = listed.filter(found => unsoldFree(found) && !passHeld.has(found.id))
+    const candidates = listed.filter(found => found.entityId === entityId && unsoldFree(found) && !passHeld.has(found.id))
     const ours = candidates.length > 0 ? await packageProductIds() : new Set<string>()
     const kept = candidates.filter(found => !ours.has(found.productId))
     if (kept.length > 0) {
@@ -578,10 +581,10 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const subscriptions = []
     let revoked = false
     for (const found of listed) {
-      const revoke = ['trialing', 'active', 'past_due', 'paused'].includes(found.status) && (passHeld.has(found.id) || (unsoldFree(found) && ours.has(found.productId)))
+      const revoke = ['trialing', 'active', 'past_due', 'paused'].includes(found.status) && (passHeld.has(found.id) || (found.entityId === entityId && unsoldFree(found) && ours.has(found.productId)))
       const read = revoke ? await client.cancelSubscription(found.id, { immediately: true }) : found
       revoked ||= revoke
-      subscriptions.push({ ...read, entityId: read.entityId ?? entityId })
+      subscriptions.push({ ...read, entityId: found.entityId })
     }
     return { subscriptions, revoked }
   }
@@ -594,6 +597,34 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       await ctx.runMutation(components.backend.gifts.adoptLegacyPass, { giftId: pass.giftId, startedAt: pass.startedAt, endsAt })
     }
     if (passes.length > 0) await kit.gifts.registerSweep(ctx)
+  }
+
+  /**
+   * A customer's subscriptions and paid orders as the provider holds them
+   * now, those of `entityId` alone. A Dodo or Creem customer may pay for
+   * several entities: what names another one is left to that one's own
+   * resync, and what names none keeps no entity, for the records to tell.
+   * A Creem transaction names none: it goes by its subscription.
+   */
+  const readCustomer = async (ctx: RunWriteCtx, entityId: string, customerId: string): Promise<{ subscriptions: ProviderSubscription[], orders: ProviderOrder[] }> => {
+    const client = adapter.client()
+    const linked = (await ctx.runQuery(records.customerEntities, { provider: adapter.name, customerId })).map(link => link.entityId)
+    const named = <Item extends { entityId: string | null }>(item: Item): Item => ({ ...item, entityId: namedEntity(item, entityId, linked) })
+    const ours = (item: { entityId: string | null }): boolean => item.entityId === null || item.entityId === entityId
+    const subscriptions = (await listAll(cursor => client.listSubscriptions(customerId, cursor))).map(named)
+    const payers = new Map(subscriptions.map(subscription => [subscription.id, subscription.entityId]))
+    const orders = (await listAll(cursor => client.listOrders(customerId, cursor)))
+      .map(order => named({ ...order, entityId: order.entityId ?? (order.subscriptionId ? payers.get(order.subscriptionId) ?? null : null) }))
+    return { subscriptions: subscriptions.filter(ours), orders: orders.filter(ours) }
+  }
+
+  /** Log the orders a resync could tell no entity of: paid by a customer of several, naming none, with no record of the app's. */
+  const logUnclaimed = async (ctx: RunWriteCtx, entityId: string, orders: ProviderOrder[]): Promise<void> => {
+    const unclaimed: string[] = []
+    for (const { id } of orders.filter(order => order.entityId === null)) {
+      if (!await ctx.runQuery(records.orderOf, { provider: adapter.name, orderId: id })) unclaimed.push(id)
+    }
+    if (unclaimed.length > 0) logBackend('warn', 'billing.order_unclaimed', `billing resync left out orders of billing entity ${entityId}'s customer (${unclaimed.join(', ')}): the customer pays for several entities, and neither the provider nor the app's records say whose they are.`)
   }
 
   /**
@@ -610,17 +641,17 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * the provider: without one nothing was read there.
    */
   const rebuildSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<boolean> => {
-    const client = adapter.client()
     const passes = await ctx.runQuery(components.backend.gifts.legacyPasses, { entityId })
     const customerId = await resyncCustomer(ctx, entityId)
-    const listed = customerId ? await listAll(cursor => client.listSubscriptions(customerId, cursor)) : []
+    const { subscriptions: listed, orders } = customerId ? await readCustomer(ctx, entityId, customerId) : { subscriptions: [], orders: [] }
     const { subscriptions, revoked } = await revokeLegacy(listed, new Set(passes.map(pass => pass.subscriptionId)), entityId)
     await adoptLegacyPasses(ctx, passes, listed)
-    const orders = customerId ? (await listAll(cursor => client.listOrders(customerId, cursor))).map(order => ({ ...order, entityId: order.entityId ?? entityId })) : []
     if (subscriptions.length > 0 || orders.length > 0) {
       const startedAt = Date.now()
       await ctx.runMutation(pipeline.applyDelivery, { provider: adapter.name, deliveryId: `resync:${entityId}:${startedAt}`, receivedAt: startedAt, type: 'resync', events: [], reads: resyncReads(adapter.name, { subscriptions, orders }, startedAt), catalog, quiet: true })
+      await logUnclaimed(ctx, entityId, orders)
     }
+    await carryMeters(ctx, entityId)
     const running = (await reads.subscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
     if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
     else if (passes.length > 0) await cycle.cycle(ctx, entityId, async () => {})

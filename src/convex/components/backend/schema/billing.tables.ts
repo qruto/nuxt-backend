@@ -643,10 +643,11 @@ export const billingTables = {
     .index('entityId', ['entityId'])
     .index('userId', ['userId'])
     .index('at', ['at']),
-  // The provider's customer of each billing entity: one row per entity and
-  // provider, written by the first checkout or the first delivery that
-  // names both. What a delivery's claim of an entity is checked against
-  // before anything is written by it (S15).
+  // The provider's customer of each billing entity, written by the first
+  // delivery that names both. Dodo and Creem know a customer by the
+  // address, so one may have a row for each entity a person pays for. What
+  // a delivery's claim of an entity is checked against before anything is
+  // written by it (S15).
   billingCustomers: defineTable({
     provider: vBillingProvider,
     customerId: v.string(),

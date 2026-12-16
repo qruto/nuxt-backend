@@ -592,7 +592,7 @@ describe('creem, on the wire', () => {
     expect(sent[0]!.url.href).toBe('https://test-api.creem.io/v1/checkouts')
     expect(sent[0]!.headers['x-api-key']).toBe(apiKey)
     // All Creem's checkout is sent: no `request_id`, no trial, no currency.
-    expect(bodies()).toEqual([{ product_id: 'prod_a', customer: { email: entity.email }, success_url: 'https://app.example/thanks', metadata: { gift: 'yes', entity_id: 'entity_1', entity_kind: 'workspace' } }])
+    expect(bodies()).toEqual([{ product_id: 'prod_a', customer: { email: entity.email }, success_url: 'https://app.example/thanks', metadata: { gift: 'yes', entity_id: 'entity_1', entity_kind: 'workspace', checkout_key: checkout.idempotencyKey } }])
     const live = wire(opened, 'production')
     await live.adapter.createCheckout({ ...checkout, customerId: 'cust_1' })
     expect(live.sent[0]!.url.href).toBe('https://api.creem.io/v1/checkouts')
