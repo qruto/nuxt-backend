@@ -4,7 +4,7 @@ import type { Doc, TableNames } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, query } from './_generated/server.js'
 import { logBackend } from '../../log.js'
 import { SECRET_OUTBOX_TTL_MS } from './email.js'
-import { scheduleHeartbeat } from './monitoring.js'
+import { checksIn, scheduleHeartbeat } from './monitoring.js'
 import { pruneJoins, retryMirrors, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
 import { MEMBER_TICKET_RETENTION_MS } from './access.js'
 import { UNCLAIMED_FILE_MS } from '../../files.js'
@@ -413,9 +413,12 @@ async function finishTask(ctx: MutationCtx, task: string, pruned: number | undef
 
 /**
  * Check a pass in once its last task has finished: the tasks it started
- * share its start time. A pass's chain calls it once, as it ends.
+ * share its start time. A pass's chain calls it once, as it ends. A
+ * deployment that checks in nowhere reads none of the task rows: on a dev
+ * or a preview deployment that read was most of the pass's database I/O.
  */
 async function checkInWhenPassEnds(ctx: MutationCtx, startedAt: number): Promise<void> {
+  if (!checksIn()) return
   const tasks = (await ctx.db.query('maintenanceTasks').withIndex('task').take(50)).filter(task => task.startedAt === startedAt)
   if (tasks.some(task => task.finishedAt === undefined || task.finishedAt < task.startedAt)) return
   await scheduleHeartbeat(ctx, MAINTENANCE_JOB, MAINTENANCE_SCHEDULE, tasks.some(task => task.error !== undefined) ? 'error' : 'ok')
