@@ -7,7 +7,7 @@ import component from '../../src/convex/test'
 import schema from '../../src/convex/components/backend/schema'
 import { internal } from '../../src/convex/components/backend/_generated/api'
 import { MAINTENANCE_JOB, MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
-import { scheduleHeartbeat } from '../../src/convex/components/backend/monitoring'
+import { checksIn, scheduleHeartbeat } from '../../src/convex/components/backend/monitoring'
 
 // The backend component's cron checking in: its maintenance pass runs as
 // mutations, which cannot fetch, so the task that finishes the pass last
@@ -101,6 +101,17 @@ describe('the maintenance cron\'s check-in', () => {
     delete process.env.BACKEND_ENVIRONMENT
     expect(await t.action(internal.monitoring.heartbeat, { monitor: MAINTENANCE_JOB, schedule: { every: { hours: 1 } } })).toBe(false)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('only a production deployment with a DSN checks in, so only there does a pass read what it reports', () => {
+    expect(checksIn()).toBe(false)
+    process.env.MONITORING_DSN = DSN
+    for (const environment of [undefined, 'development', 'preview'] as const) {
+      if (environment) process.env.BACKEND_ENVIRONMENT = environment
+      expect(checksIn(), String(environment)).toBe(false)
+    }
+    onProduction()
+    expect(checksIn()).toBe(true)
   })
 
   test('a job that throws takes its heartbeat with it: the monitor sees a missed check-in', async () => {
