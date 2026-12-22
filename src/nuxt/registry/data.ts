@@ -66,27 +66,29 @@ export function registerBaseComponentAliases(): void {
  * The packaged namespaces the app serves, as the plugin maps them onto
  * `api.backend`: every one without a key, and each
  * keyed one `backend.ts` sets (all of them when its options cannot be
- * read). A name codegen lists is a module of the app's own and keeps it.
+ * read).
  */
-async function servedNamespaces(rootDir: string, own: readonly string[]): Promise<string[]> {
+async function servedNamespaces(rootDir: string): Promise<string[]> {
   const file = await backendFileOf(rootDir)
   return Object.entries(PACKAGED_NAMESPACES)
-    .filter(([name, key]) => !own.includes(name) && (key === true || setsOption(file, key) !== false))
+    .filter(([, key]) => key === true || setsOption(file, key) !== false)
     .map(([name]) => name)
 }
 
 /**
  * The plugin's source: the generated `api`, provided app-wide under the
- * names the composables read. One object, written out: each module codegen
- * lists under its own name, and each packaged namespace the app serves as
- * `api.backend`, the one module the packaged functions deploy as. A name it
- * does not hold reads `undefined`.
+ * names the composables read. One object, written out: each packaged
+ * namespace the app serves as `api.backend`, the one module the packaged
+ * functions deploy as, and every other module codegen lists under its own
+ * name. A file of the app's named like a packaged namespace (`account.ts`,
+ * `email/`) is not in it: its own code calls it through `#backend/api`. A
+ * name the object does not hold reads `undefined`.
  */
 async function providePluginContents(rootDir: string, functionsDir: string, namespaceModule: string): Promise<string> {
-  const modules = generatedModules(rootDir, functionsDir) ?? [BACKEND_MODULE]
-  const served = await servedNamespaces(rootDir, modules)
+  const own = (generatedModules(rootDir, functionsDir) ?? [BACKEND_MODULE]).filter(name => !Object.hasOwn(PACKAGED_NAMESPACES, name))
+  const served = await servedNamespaces(rootDir)
   const entries = [
-    ...modules.map(name => `${JSON.stringify(name)}: api[${JSON.stringify(name)}]`),
+    ...own.map(name => `${JSON.stringify(name)}: api[${JSON.stringify(name)}]`),
     ...served.map(name => `${JSON.stringify(name)}: api[${JSON.stringify(BACKEND_MODULE)}]`),
   ]
   return [

@@ -13,12 +13,12 @@ import { sectionUrl, type Rename } from './index'
  * `scope` as it is.
  */
 export const SCOPES: Readonly<Record<string, readonly string[]>> = {
-  app: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'],
+  app: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue', 'server/**/*.ts', 'shared/**/*.ts'],
   backend: ['backend/**/*.ts', 'convex/**/*.ts'],
-  tests: ['test/**/*.ts', 'tests/**/*.ts'],
+  tests: ['test/**/*.ts', 'tests/**/*.ts', 'vitest.config.ts'],
   scripts: ['package.json', '.github/workflows/*.yml', 'scripts/**'],
   labels: ['app/app.config.ts', 'app.config.ts', 'i18n/locales/*.json', 'locales/*.json'],
-  agents: ['.claude/settings.json', '.claude/settings.local.json', 'AGENTS.md', 'CLAUDE.md', '.cursor/**'],
+  agents: ['.claude/settings.json', '.claude/settings.local.json', 'AGENTS.md', 'CLAUDE.md', '.cursor/**', 'README.md', 'docs/**', 'content/**'],
 }
 
 /** Each section's heading by its key, the name of its constant in `sections.ts`: `BILLING_PIPELINE` is `billing-pipeline`. */

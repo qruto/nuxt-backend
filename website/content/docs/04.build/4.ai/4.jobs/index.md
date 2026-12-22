@@ -33,6 +33,7 @@ It needs the [`ai` key](/docs/build/ai#turn-it-on) in `defineBackend`. Keep the 
 | `models` | [How many calls a minute](/docs/build/ai/jobs/operate#model-limits) each model takes. |
 | `stallAfter` | After how long without a sign of life a job counts as failed. 5 minutes if you leave it out. |
 | `guest` | Lets a visitor [try once](/docs/build/ai/jobs/priority#guests) before they sign up. |
+| `workflow` | The Workflow mount the jobs run on. `components.workflow` if you leave it out. |
 
 ## Define a job
 

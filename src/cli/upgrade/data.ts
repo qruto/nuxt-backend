@@ -88,11 +88,14 @@ async function readStatus(rootDir: string, options: DataOptions): Promise<Packag
   if (!options.prod && !configuredDeployment(rootDir) && deployKeyType({ ...readEnvFiles(rootDir), ...process.env }) === null) {
     return { deployment, state: 'skipped', reason: 'no dev deployment is configured: `npx nuxt-backend dev` sets one up', migrations: unread() }
   }
+  const older = (known: PackageMigrationStatus[]): DataReport => ({ deployment, state: 'needs-push', reason: `the ${deployment} deployment runs a backend older than this version: push it first`, migrations: unread().map(migration => known.find(({ name }) => name === migration.name) ?? migration) })
   try {
-    return await call(rootDir, 'status', options.prod)
+    const status = await call(rootDir, 'status', options.prod)
+    // A backend that lacks one of this version's migrations is an earlier version's, and its own are left to the one that has them all.
+    return PACKAGE_MIGRATIONS.every(({ name }) => status.some(migration => migration.name === name)) ? status : older(status)
   }
   catch (error) {
-    if (missingFunction(error)) return { deployment, state: 'needs-push', reason: `the ${deployment} deployment runs a backend older than this version: push it first`, migrations: unread() }
+    if (missingFunction(error)) return older([])
     return { deployment, state: options.prod ? 'failed' : 'skipped', reason: `the ${deployment} deployment did not answer: ${error instanceof Error ? error.message : String(error)}`, migrations: unread() }
   }
 }

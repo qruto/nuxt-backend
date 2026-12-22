@@ -5,7 +5,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
 import axe from 'axe-core'
 import { ConvexError } from 'convex/values'
-import { anyApi, getFunctionName, makeFunctionReference } from 'convex/server'
+import { getFunctionName, makeFunctionReference } from 'convex/server'
 import { Authenticated, ConvexAuthStateKey, provideConvexWithAuth, Unauthenticated, usePaginatedQuery, useQuery } from 'nuxt-convex-module/client'
 import { mockBackend } from 'nuxt-backend/test-utils'
 import { useAuth as usePublicAuth } from '../../src/runtime/auth/composables/use-auth'
@@ -18,7 +18,7 @@ import { useSessions } from '../../src/runtime/auth/composables/use-sessions'
 import { useOrders } from '../../src/runtime/billing/composables/use-orders'
 import { usePasskeys } from '../../src/runtime/auth/composables/use-passkeys'
 import PricingTable from '../../src/runtime/billing/components/PricingTable.vue'
-import { BackendApiKey, useApiNamespace } from '../../src/runtime/core/utils/namespace'
+import { useApiNamespace } from '../../src/runtime/core/utils/namespace'
 import { PACKAGED_NAMESPACES } from '../../src/runtime/core/utils/packaged-namespaces'
 // What Nuxt auto-imports: the base module's own files, by path, no alias in between.
 import { useQuery as autoImportedUseQuery } from '../../node_modules/nuxt-convex-module/dist/runtime/vue/composables/use-query.js'
@@ -378,22 +378,6 @@ describe('the name a function is called by', () => {
     expect(billing.canManage.value).toBe(true)
     await expect(billing.portal({ redirect: false })).resolves.toBe('https://provider.test/portal')
     expect(backend.callsTo('backend:createPortal')).toHaveLength(1)
-  })
-
-  it('is the app\'s own file where its generated api has one under a packaged name', () => {
-    const { provides } = useNuxtApp().vueApp._context
-    const before = provides[BackendApiKey as symbol]
-    // What the packaged plugin provides for an app with a backend/admin.ts of its own.
-    provides[BackendApiKey as symbol] = { backend: anyApi.backend, admin: anyApi.admin, billing: anyApi.backend }
-    try {
-      mockBackend()
-      expect([called('admin', 'getThing'), called('billing', 'getThing'), called('email', 'getThing')]).toEqual(['admin:getThing', 'backend:getThing', 'backend:getThing'])
-    }
-    finally {
-      provides[BackendApiKey as symbol] = {}
-      mockBackend()
-      provides[BackendApiKey as symbol] = before
-    }
   })
 })
 

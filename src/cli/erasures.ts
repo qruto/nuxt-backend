@@ -152,7 +152,7 @@ export async function rescheduleErasures(rootDir: string, { prod, dryRun, comman
   const deployment = prod ? 'production' : 'dev'
   const lost = await readLostErasures(rootDir, prod)
   if (!lost) return erasuresUnread(prod ? 'failed' : 'skipped', `the ${deployment} deployment's account deletions could not be read`)
-  if (lost === 'needs-push') return erasuresUnread('needs-push', `the ${deployment} deployment runs a backend older than this version, which still runs them: push it first`)
+  if (lost === 'needs-push') return erasuresUnread('needs-push', `the ${deployment} deployment runs a backend older than this version, which still runs them: push it first, and they are counted then`)
   if (dryRun) return { state: anyLost(lost) ? 'pending' : 'none', ...lost, sweeps: [] }
   let refused: string | undefined
   if (anyLost(lost)) {

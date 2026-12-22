@@ -6,7 +6,7 @@ import { DOCTOR_ABSORBS_STATUS } from './sections'
  * which spells it `mcp__nuxt-backend__<tool>`, and the instructions written
  * for agents.
  */
-const AGENT_FILES = ['.claude/settings.json', '.claude/settings.local.json', 'AGENTS.md', 'CLAUDE.md', '.cursor/**']
+const AGENT_FILES = ['.claude/settings.json', '.claude/settings.local.json', 'AGENTS.md', 'CLAUDE.md', '.cursor/**', 'README.md', 'docs/**', 'content/**']
 
 /** A developer MCP tool's entry: found in the agent files by its permission name. */
 function tool(from: string, to: string | null, change: Rename['change'], note: string): Rename {

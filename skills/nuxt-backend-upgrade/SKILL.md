@@ -19,8 +19,10 @@ move each file's options into `defineBackend` first.
 
 ## The steps, in order
 
-1. **Install the new version** with the project's package manager, and nothing else at the same
-   time. Read `version` in `node_modules/nuxt-backend/package.json` to confirm it.
+1. **Install the new version** with the project's package manager. Stop a running
+   `npx nuxt-backend dev` first, or it pushes an app half moved. Install with it the components
+   `next` names (step 2's dry run, through `npx nuxt-backend@<version>`). Read `version` in
+   `node_modules/nuxt-backend/package.json` to confirm it.
 2. **Run `npx nuxt-backend upgrade --dry-run --json`**, then `npx nuxt-backend upgrade --json`.
    Each prints the envelope, `{ schema, ok, command, version, dryRun, deployment, data, errors,
    next }`. It makes the repairs `doctor --fix` makes (`data.scaffold`: the files, mounts and
@@ -33,11 +35,15 @@ move each file's options into `defineBackend` first.
    migration or a backfill failed, or an account deletion was not scheduled again. It
    erases for good the accounts people asked to delete whose date has passed: tell the user how
    many (`data.erasures.due` of the dry run) before you run `--prod --yes`.
-3. **Follow `next`**, in order. `data.migrations.state` `needs-push` means the dev deployment
-   still runs the old backend: start `npx nuxt-backend dev` once (it pushes), stop it, and run
-   `npx nuxt-backend upgrade` again. For an app that bills, `next` names
-   `npx nuxt-backend billing resync` once the deployment is migrated: `upgrade` never runs it,
-   so run it, which reads each customer's billing back from the provider. `npx nuxt-backend init --agents` rewrites the `nuxt-backend`
+3. **Follow `next`**, in order: it lists every step left, with the edits and the billing
+   commands, which `upgrade` leaves to you. `data.migrations.state` `needs-push` means the dev
+   deployment still runs the old backend: start `npx nuxt-backend dev` once (it pushes), stop it,
+   and run `npx nuxt-backend upgrade` again. A `pools` failure before that push is harmless.
+   `npx nuxt-backend billing resync` reads each customer's billing back from the provider. Moving
+   from 0.6 on Polar, `npx nuxt-backend billing sync` comes after the resync is done, never before:
+   it takes 0.6's credit benefits off the products, which can empty balances the resync has yet to
+   carry over. On Stripe, Dodo or Creem it comes before the push.
+   `npx nuxt-backend init --agents` rewrites the `nuxt-backend`
    section of `AGENTS.md` for the installed version, adds the developer server to `.mcp.json`, and
    copies the installed version's skills into `.agents/skills/`. Read the refreshed skills, this
    one included, before the edits by hand: they describe the new version.
@@ -50,15 +56,16 @@ move each file's options into `defineBackend` first.
 6. **Tell the user** what changed in their code, and anything left for them: a provider setting,
    a production env push, a redeploy, and production's data migrations: `npx nuxt-backend deploy`
    and `deploy --build` run them after their push, any other deploy needs
-   `npx nuxt-backend upgrade --prod --yes` after it. Both write production: run them only when the
-   user says so.
+   `npx nuxt-backend upgrade --prod --yes` after it. From 0.6, an app that bills then needs
+   `npx nuxt-backend billing resync --prod --yes` and, on Polar, `npx nuxt-backend billing sync
+   --env production --yes` last. All of them write production: run them only when the user says so.
 
 ## Applying the Upgrade page
 
 The [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade) has a section per change
-that needs an edit, newest first. Make the edits of every section newer than the app's version
-oldest first: start at the lowest such section and go up, since a later change can build on an
-earlier one. Some need an edit nothing finds in code, such as a provider setting or a label.
+that needs an edit, newest release first. Take the releases newer than the app's version oldest
+first, and the sections of 0.7.0 in the page's order, top to bottom. Some need an edit nothing
+finds in code, such as a provider setting or a label.
 
 ## From a preview build
 
@@ -81,7 +88,8 @@ the installed version has, so a name renamed twice leads straight to the current
 The table "Renamed one for one" at its top, when a release renamed a name one for one, is the quick
 lookup. The core skill's `references/renames.json` holds the same entries as data, one a line: an
 entry names its section and the files to search by key, and the `sections` and `scopes` at the top
-of the file give the section's link and the globs. Its `references/surface.json` has every name the
+of the file give the section's link and the globs. Search `server/`, `shared/`,
+`vitest.config.ts` and the app's own docs for the names too. The core skill's `references/surface.json` has every name the
 installed version has: check a name there before writing it.
 
 ## Tasks

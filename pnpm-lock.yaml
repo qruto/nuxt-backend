@@ -36,7 +36,7 @@ importers:
         specifier: 0.3.7
         version: 0.3.7(@standard-schema/spec@1.1.0)(convex@1.51.2(react@19.3.0))(hono@4.13.18)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/better-auth':
-        specifier: ^0.13.0
+        specifier: ^0.13.1
         version: 0.13.1(@standard-schema/spec@1.1.0)(better-auth@1.7.30(@opentelemetry/api@1.9.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2)(vue@3.5.47(typescript@6.0.3)))(convex@1.51.2(react@19.3.0))(hono@4.13.18)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)
       '@convex-dev/migrations':
         specifier: ^0.3.7

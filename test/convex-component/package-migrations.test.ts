@@ -8,6 +8,7 @@ import resendComponent from '@convex-dev/resend/test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
+import { balancesLeftQuery } from '../../src/cli/billing/deployment'
 import * as definitions from '../../src/convex/components/backend/migrations'
 import { PACKAGE_MIGRATIONS } from '../../src/convex/core/package-migrations'
 
@@ -241,6 +242,26 @@ describe('the package migrations', () => {
       { provider: 'polar', customerId: polar, entityId: workspace, kind: 'workspace' },
     ])
     expect(logged.mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_link_skipped'))).toEqual([expect.stringContaining('w-stripe')])
+  })
+
+  // Seen live: seven workspaces deleted on 0.6 kept their balances, and `billing sync` would have been refused for good.
+  test('leave `billing sync` waiting for the balances of the entities that exist alone', async () => {
+    const read = new Function('ctx', `return (async () => { ${balancesLeftQuery(['mtr_credits'], null)} })()`) as (ctx: unknown) => Promise<{ left: boolean }>
+    const left = async () => (await t.run(ctx => read(ctx))).left
+    const balance = (userId: string, meterId: string, units: number) => t.run(ctx => ctx.db.insert('billingEntitlements', { userId, activeProductIds: [], benefits: [], meters: [{ meterId, balance: units, creditedUnits: units, consumedUnits: 0 }], updatedAt: 0 }))
+    const workspace = (slug: string) => t.run(ctx => ctx.db.insert('organization', { name: slug, slug, createdAt: 0 }))
+    const gone = await workspace('gone')
+    await balance(gone, 'mtr_credits', 10)
+    await t.run(ctx => ctx.db.delete(gone))
+    await balance(await workspace('carried'), 'credits', 10)
+    await balance(await workspace('spent'), 'mtr_credits', 0)
+    expect(await left()).toBe(false)
+
+    const row = await balance(await workspace('waiting'), 'mtr_credits', 10)
+    expect(await left()).toBe(true)
+    await t.run(ctx => ctx.db.delete(row))
+    await balance(await user('Ada'), 'mtr_credits', 10)
+    expect(await left()).toBe(true)
   })
 
   test('hand back the credits a 0.6 job held for its owed charge, uncharged, and drop the owed charge from every row', async () => {

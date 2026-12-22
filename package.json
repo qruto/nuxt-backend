@@ -228,7 +228,7 @@
     "@convex-dev/action-cache": "^0.3.1",
     "@convex-dev/aggregate": "^0.4.1",
     "@convex-dev/batch-worker": "0.3.7",
-    "@convex-dev/better-auth": "^0.13.0",
+    "@convex-dev/better-auth": "^0.13.1",
     "@convex-dev/migrations": "^0.3.7",
     "@convex-dev/persistent-text-streaming": "^0.3.5",
     "@convex-dev/rate-limiter": "^0.4.3",
@@ -267,7 +267,7 @@
     "ai": "^7.0.129",
     "botid": "^1.5.11",
     "convex": ">=1.49.0 <2",
-    "convex-test": ">=0.0.54",
+    "convex-test": ">=0.0.69",
     "eslint": "^9.0.0 || ^10.0.0",
     "heic-to": "^1.6.7",
     "vue": "^3.5.41"

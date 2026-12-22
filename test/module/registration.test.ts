@@ -1412,8 +1412,8 @@ describe('an app on the backend.ts layout', () => {
       'export const backend = defineBackend({ ...config, billing: { catalog: {} } })',
       '',
     ].join('\n'))
-    // Codegen's api: the one packaged module, and one of the app's own.
-    write('backend/_generated/api.d.ts', 'declare const fullApi: ApiFromModules<{\n  backend: typeof backend;\n  notes: typeof notes;\n}>;\n')
+    // Codegen's api: the one packaged module, and the app's own, three of them named like a packaged namespace.
+    write('backend/_generated/api.d.ts', 'declare const fullApi: ApiFromModules<{\n  backend: typeof backend;\n  notes: typeof notes;\n  account: typeof account;\n  email: typeof email;\n  ai: typeof ai;\n}>;\n')
     // `test: false`: under a test runner the config file is never synced.
     nuxt = await loadNuxt({ cwd: appDir, dev: false, ready: true, overrides: { telemetry: false, test: false } as Overrides })
   })
@@ -1428,7 +1428,7 @@ describe('an app on the backend.ts layout', () => {
     for (const file of ['paths.generated.ts', 'brand.generated.ts', 'labels.generated.ts']) expect(existsSync(join(appDir, 'backend', file)), file).toBe(false)
   })
 
-  it('maps the namespaces backend.ts turns on onto api.backend, and leaves the app\'s own module and the domains it leaves off', async () => {
+  it('maps the namespaces backend.ts turns on onto api.backend, and leaves the app\'s own modules and the domains it leaves off', async () => {
     const plugin = await templateContents(nuxt, 'nuxt-backend-provide-api.mjs')
     // A static object: each namespace a composable reads, and the app's own modules, by name.
     const provided = /const provided = \{ (.*) \}/.exec(plugin)?.[1] ?? ''
@@ -1438,5 +1438,12 @@ describe('an app on the backend.ts layout', () => {
     expect(provided).not.toContain('"ai"')
     expect(provided).toContain('"notes": api["notes"]')
     expect(plugin).not.toContain('Proxy')
+  })
+
+  it('serves a packaged namespace from api.backend where the app has a file of that name, and never that file for one left off', async () => {
+    const plugin = await templateContents(nuxt, 'nuxt-backend-provide-api.mjs')
+    expect(plugin).toContain('"account": api["backend"]')
+    expect(plugin).toContain('"email": api["backend"]')
+    for (const name of ['account', 'email', 'ai']) expect(plugin).not.toContain(`api["${name}"]`)
   })
 })

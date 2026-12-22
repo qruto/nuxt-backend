@@ -32,7 +32,7 @@ const SCAFFOLD_0_6: Readonly<Record<ManagedFile, string>> = {
 
 /** What a 0.6 file of the app's own still reads that the move replaces. */
 const STILL_READS: Readonly<Record<ManagedFile, string>> = {
-  'convex.config.ts': 'it keeps working as it is; `doctor` checks its mounts',
+  'convex.config.ts': 'import `env` from `nuxt-backend/app`, 0.6\'s `backendEnv`, and delete the mounts of `@convex-dev/polar` and `@convex-dev/sharded-counter`; `doctor` checks the rest',
   'auth.config.ts': 'it reads `paths.generated.ts`, which is no longer written: pass `config` of `./config.generated` to `defineAuthConfig`',
   'http.ts': 'it imports the 0.6 files: `import \'./backend\'` first, then `export { default } from \'nuxt-backend/http\'` or a router of your own',
 }

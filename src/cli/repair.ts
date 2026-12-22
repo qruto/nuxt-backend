@@ -4,6 +4,7 @@ import { configFileLocation, configPartsOf, syncConfigFile } from '../config-fil
 import { fixConvexConfig } from '../convex-config'
 import { type AppConfig, appConfigLoader } from '../diagnostics/context'
 import { scaffoldBackendFiles } from '../scaffold'
+import { reshapeGenerated } from './billing/generated'
 import { adoptBackendDevScript } from './dev'
 import { type LayoutMove, moveManagedFiles } from './upgrade/layout'
 import { onLayout06, runsConvexAuth } from '../layout'
@@ -67,12 +68,15 @@ export async function repairProjectFiles(rootDir: string, print: (line: string) 
 
 /**
  * The functions directory's half of the repairs: move a 0.6 app's shared
- * files, write what the scaffold lacks, add the mounts, sync the generated
- * config, and hand back the lock's rewrite, which runs last.
+ * files and reshape its billing ids, write what the scaffold lacks, add the
+ * mounts, sync the generated config, and hand back the lock's rewrite, which runs last.
  */
 async function repairBackendFiles(rootDir: string, config: AppConfig | null, { print, changed, move, lock }: { print: (line: string) => void, changed: (line: string) => void, move: boolean, lock: boolean }) {
   // The lock as it was, before the scaffolder writes one where there is none.
   const held = lock ? readLock(rootDir) : null
+  // Before anything is written: ids that do not load stop the move.
+  const reshaped = move ? await reshapeGenerated(rootDir) : null
+  if (reshaped) changed(`${reshaped} → \`products\`, the ids by provider (0.6's \`catalog\`, reshaped; no provider was asked)`)
   // backend.ts first: the managed files import it, and a watching `convex dev` pushes between writes.
   const { created, ...layout } = move ? moveManagedFiles(rootDir) : { created: [], moved: false, replaced: [], kept: [] }
   for (const name of created) print(`[nuxt-backend] Created ${name}`)

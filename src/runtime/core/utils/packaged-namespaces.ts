@@ -10,8 +10,9 @@ export const BACKEND_MODULE = 'backend'
 /**
  * The packaged namespaces, each a module of its own until 0.7, all one
  * module since: whether an app serves it without asking (`true`), or the key
- * of `defineBackend` that turns it on. Any other name is a file of the app's
- * own (`jobs`, or one it adds) and keeps its module.
+ * of `defineBackend` that turns it on. A composable reads one of these names
+ * as the packaged functions whatever files the app has; any other name is a
+ * module of the app's own (`jobs`, or one it adds).
  */
 export const PACKAGED_NAMESPACES: Readonly<Record<string, true | string>> = {
   auth: true, account: true, admin: true, email: true, audit: true, notifications: true, flags: true,

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -58,6 +58,10 @@ let app: PreparedExampleApp | undefined
 
 beforeAll(async () => {
   dir = checkoutBaseStarter(join(repoDir, '.tmp'))
+  // An app being upgraded is installed, so `nuxt prepare` has written the
+  // tsconfigs its own refers to: the runner transforms its files by them.
+  mkdirSync(join(dir, '.nuxt'), { recursive: true })
+  for (const part of ['app', 'server', 'shared', 'node']) writeFileSync(join(dir, `.nuxt/tsconfig.${part}.json`), '{}\n')
   await repairProjectFiles(dir, undefined, { move: true, lock: true })
   for (const file of leftoverFiles(dir)) rmSync(join(dir, file))
   expect(applyAutoRenames(dir)).toContain('backend/billing.catalog.ts')

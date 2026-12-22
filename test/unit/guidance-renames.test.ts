@@ -303,6 +303,11 @@ describe('the client field renames', () => {
       finds: ['const version = useLegalVersion(() => props.kind, () => props.labels)'],
       skips: ['const { text } = useLegalVersion(() => props.kind, { labels: () => props.labels })', 'useLegalVersion(\'terms\')'],
     },
+    // A type named by a common word is found where it is imported, not in an app's own copy.
+    ...Object.fromEntries(['Email', 'Account', 'Storage', 'Billing', 'Notifications'].map(name => [name, {
+      finds: [`import type { ${name} } from 'nuxt-backend/server'`, `import { setupAi, type ${name},\n  other } from "nuxt-backend/ai"`],
+      skips: [`<h1>${name}</h1>`, `import { ${name} } from './own'\nimport { defineBackend } from 'nuxt-backend/server'`],
+    }])),
     'isRefused': {
       finds: [sfc('const access = useAccessAdmin()', '<p v-if="access.isRefused.value" />'), 'const { console, isRefused } = useWaitlistAdmin()'],
       skips: [sfc('const access = useAdminAccess()', '<p v-if="access.error.value?.code === \'forbidden\'" />')],
