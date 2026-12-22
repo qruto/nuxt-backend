@@ -49,7 +49,7 @@ export async function loadGenerated(rootDir: string): Promise<GeneratedIds> {
     return Object.fromEntries(Object.entries(map).map(([environment, entry]) => [environment, byProvider(entry)])) as GeneratedIds
   }
   catch (error) {
-    throw new Error(`${join(functionsDir, 'billing.generated.ts')} does not load (${error instanceof Error ? error.message.split('\n')[0] : String(error)}), and writing it again would drop the ids of every environment and provider this run does not sync. Fix the file — resolve a merge conflict in it — or delete it to start over.`, { cause: error })
+    throw new Error(`${functionsDir}/billing.generated.ts does not load (${error instanceof Error ? error.message.split('\n')[0] : String(error)}), and writing it again would drop the ids of every environment and provider this run does not sync. Fix the file — resolve a merge conflict in it — or delete it to start over.`, { cause: error })
   }
 }
 
