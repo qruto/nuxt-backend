@@ -100,7 +100,7 @@ function detailOf(body: string): unknown {
  * names the field it refused. Its `detail` is kept on the error too, where
  * `billing sync` reads the reasons of a request found invalid.
  */
-function quoteRefusal(error: BillingHttpError, body: string): void {
+export function quoteRefusal(error: BillingHttpError, body: string): void {
   if (!body) return
   const text = body.length > DETAIL_LIMIT ? `${body.slice(0, DETAIL_LIMIT)}…` : body
   error.message = `${error.message.replace(/\.$/, '')}: ${text}`

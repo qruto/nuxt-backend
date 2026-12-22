@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Catalog } from '#hub/catalog'
 import { adapterGiftProducts, adapterProducts, syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
 import { adapterOf, catalogProductOf } from '../../src/convex/billing/adapter'
@@ -19,6 +19,8 @@ const CATALOG: Catalog = {
   },
   packs: { credits100: { name: '100 credits', price: { usd: 500, eur: 450 }, credits: { meter: 'credits', units: 100 } } },
 }
+
+afterEach(() => vi.unstubAllGlobals())
 
 /** A provider catalog in memory: what it holds, and each write it took. */
 function fakeProvider(held: ProviderProduct[] = [], webhooks = true, endpoint: WebhookEndpoint | null = null) {
@@ -114,6 +116,13 @@ describe('syncAdapterCatalog', () => {
     const noFree: Catalog = { ...GIFTED, plans: { pro: GIFTED.plans!.pro! } }
     await expect(syncAdapterCatalog(noFree, options('dodo'), client)).rejects.toThrow('needs a free plan for a pass to return to')
     expect(writes).toEqual([])
+  })
+
+  it('says why the provider refused a product, not only its status', async () => {
+    vi.stubGlobal('fetch', async (_url: URL, init?: RequestInit) => init?.method === 'POST'
+      ? Response.json({ status: 400, message: 'billing_period required for payment_type of recurring' }, { status: 400 })
+      : Response.json({ items: [], pagination: { next_page: null } }))
+    await expect(syncAdapterCatalog(CATALOG, options('creem'))).rejects.toThrow('billing_period required for payment_type of recurring')
   })
 
   it('creates what is missing, archives a retired plan\'s product, and returns the ids by catalog key', async () => {

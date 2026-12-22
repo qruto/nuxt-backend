@@ -45,13 +45,23 @@ export async function postCheckIn(monitor: string, status: 'ok' | 'error', sched
 }
 
 /**
+ * Whether this deployment checks in at all: a DSN that parses, on a
+ * deployment that is neither a dev nor a preview one. A job reads what its
+ * check-in reports only when it does, so a quiet deployment reads nothing
+ * for a monitor it never posts to.
+ */
+export function checksIn(): boolean {
+  return parseMonitoringDsn(env.MONITORING_DSN) !== null && deployment().checksIn
+}
+
+/**
  * A mutation job's check-in, scheduled inside its transaction: it posts
  * only once the job commits, `ok`, or `error` for a run that recorded a
  * failure of its own. Nothing is scheduled without a DSN that parses, or
  * on a deployment that does not check in.
  */
 export async function scheduleHeartbeat(ctx: MutationCtx, monitor: string, schedule: CronSchedule, status: 'ok' | 'error' = 'ok'): Promise<void> {
-  if (!parseMonitoringDsn(env.MONITORING_DSN) || !deployment().checksIn) return
+  if (!checksIn()) return
   await ctx.scheduler.runAfter(0, internal.monitoring.heartbeat, { monitor, schedule, status })
 }
 

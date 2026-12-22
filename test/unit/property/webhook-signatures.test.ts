@@ -220,6 +220,12 @@ const secretCharacter = fc.constantFrom(...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij
 /** A secret whose text is its key (Stripe, Creem): `whsec_` and 22 to 40 characters, 16 to 30 bytes of key. */
 const textSecret = fc.string({ unit: secretCharacter, minLength: 22, maxLength: 40 }).map(key => `whsec_${key}`)
 
+/** A Creem secret: issued with 21 or 22 characters, taken from 20. */
+const creemSecret = fc.string({ unit: secretCharacter, minLength: 20, maxLength: 40 }).map(key => `whsec_${key}`)
+
+/** A Creem secret too short to be a key: under 20 characters after the prefix. */
+const shortCreemSecret = fc.string({ unit: secretCharacter, maxLength: 19 }).map(key => `whsec_${key}`)
+
 /** A text secret too short to be a key: under 22 characters after the prefix, under 16 bytes. */
 const shortTextSecret = fc.string({ unit: secretCharacter, maxLength: 21 }).map(key => `whsec_${key}`)
 
@@ -285,8 +291,8 @@ const SCHEMES: Scheme[] = [
   },
   {
     name: 'Creem',
-    secret: textSecret,
-    shortSecret: shortTextSecret,
+    secret: creemSecret,
+    shortSecret: shortCreemSecret,
     signed: (secret, id, at) => {
       const body = creemBody(id, at)
       return { body, headers: { 'creem-signature': hexHmac(secret, body) } }
@@ -345,7 +351,7 @@ describe.each(SCHEMES)('the $name verifier, over a delivery recorded on its sand
     }), { numRuns: 40 })
   })
 
-  it('a secret with under 16 bytes of key verifies nothing, even a delivery signed with it', async () => {
+  it('a secret too short to be a key verifies nothing, even a delivery signed with it', async () => {
     await fc.assert(fc.asyncProperty(scheme.shortSecret, eventId, inWindow, async (secret, id, at) => {
       const key = secret.slice('whsec_'.length)
       const { body, headers } = scheme.name === 'Dodo'
