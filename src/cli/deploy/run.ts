@@ -344,6 +344,10 @@ async function billingStep(state: DeployState): Promise<string | null> {
   }
   catch (error) {
     const said = providerFailure(error, state.billingToken)
+    if (failureOf(error).code === 'credits-not-carried') {
+      record(state, { ...base, outcome: 'skipped', detail: said }, { kind: 'person', fix: 'npx nuxt-backend billing resync --prod --yes' })
+      return null
+    }
     record(state, { ...base, outcome: 'failed', detail: error instanceof CommandFailure ? said : `${said}: check the billing access token and the network, and run deploy again` }, kindOf(error))
     return null
   }

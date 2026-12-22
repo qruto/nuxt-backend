@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { packagedFunctions } from '../../src/api-lock'
 import { repairProjectFiles } from '../../src/cli/repair'
-import { leftoverFiles, REPLACED_FILES, onLayout06 } from '../../src/layout'
+import { leftoverFiles, onLayout06 } from '../../src/layout'
 import { convexConfigFinding, readConvexConfigDrift } from '../../src/convex-config'
 import { MANAGED_FILES } from '../../src/managed-files'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
@@ -96,12 +96,12 @@ describe(`the ${UPGRADE_BASE} starter, after upgrade`, () => {
     for (const file of MANAGED_FILES) expect(readFileSync(join(moved, 'backend', file), 'utf-8'), file).toBe(BACKEND_FILE_TEMPLATES[file])
   })
 
-  it('deletes nothing, changes no other file, and lists the 0.6 files to delete by hand', () => {
+  it('deletes nothing, changes no other file but the billing ids, and lists the 0.6 files to delete by hand', () => {
     const after = backendFiles(moved)
+    const rewritten: readonly string[] = [...MANAGED_FILES, 'billing.generated.ts']
     for (const file of before) expect(existsSync(join(moved, 'backend', file)), file).toBe(true)
-    for (const file of before.filter(file => !(MANAGED_FILES as readonly string[]).includes(file))) expect(after[file], file).toBe(texts[file])
-    expect(leftoverFiles(moved)).toEqual(REPLACED_FILES.filter(file => before.includes(file)).map(file => `backend/${file}`))
-    expect(leftoverFiles(moved)).toContain('backend/auth.ts')
+    for (const file of before.filter(file => !rewritten.includes(file))) expect(after[file], file).toBe(texts[file])
+    expect(leftoverFiles(moved)).toEqual(before.filter(file => ![...rewritten, 'billing.catalog.ts'].includes(file)).sort().map(file => `backend/${file}`))
   })
 
   it('locks every public function the package deploys, each one added', () => {

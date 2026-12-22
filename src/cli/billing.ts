@@ -39,7 +39,7 @@ import { billingEnvironment, type Stage } from '../convex/core/environment'
 import { deployKeyType, deploymentBackendEnvironment, executeEnvPush } from '../env-push'
 import { readEnvFiles } from '../deployment'
 import { resolveFunctionsDir } from '../functions-dir'
-import { deploymentLabel, planWebhook, readSyncDeployment, type SyncDeployment, type WebhookPlan } from './billing/deployment'
+import { balancesLeft, deploymentLabel, planWebhook, readSyncDeployment, type SyncDeployment, type WebhookPlan } from './billing/deployment'
 import { loadCatalog } from './billing/doctor'
 import { type GeneratedIds, loadGenerated, renderGenerated } from './billing/generated'
 import { type LeftoverProducts, loadLeftoverProducts, settleLeftover } from './billing/leftover'
@@ -117,6 +117,8 @@ export interface BillingSyncDeps {
   readEnvironment?: (rootDir: string) => Promise<Stage | null>
   /** Reads the deployment the sync writes, before anything is written. */
   readDeployment?: (rootDir: string, prod: boolean) => Promise<SyncDeployment>
+  /** Whether the deployment still keeps credit balances under Polar's meter ids, as 0.6 did. */
+  balancesLeft?: typeof balancesLeft
   /** Sets one variable on the deployment, through the `env push` engine. */
   setEnv?: (rootDir: string, name: string, value: string) => Promise<void>
   /** Asked before a sync that writes production because the deployment says it bills there, and no `--env` does. */
@@ -423,6 +425,24 @@ async function syncOrStopped(run: () => Promise<BillingSyncResult>): Promise<Bil
 }
 
 /**
+ * Refuse a sync that would empty credit balances: it detaches the credit
+ * benefits 0.6 made at Polar, and Polar takes a benefit's credits back at
+ * once, so a balance 0.6 cached has to be the ledger's own first. A dry run
+ * is refused as the sync would be, and goes on where nothing can be read.
+ */
+async function refuseBeforeResync(rootDir: string, { environment, prod, provider }: SyncInputs, dryRun: boolean, deps: BillingSyncDeps): Promise<void> {
+  if (provider !== 'polar') return
+  const meters = Object.values((await loadGenerated(rootDir))[environment]?.polar?.meters ?? {}).flatMap(({ meterId }) => meterId ? [meterId] : [])
+  if (meters.length === 0) return
+  const left = await (deps.balancesLeft ?? balancesLeft)(rootDir, prod, meters).catch((error: unknown) => {
+    if (dryRun) return false
+    throw error
+  })
+  if (!left) return
+  throw refusal('the deployment still keeps credit balances as 0.6 cached them from Polar, and this sync takes them back there. Push the backend and run `upgrade`, then `billing resync`; sync once the deployment\'s log says `billing.resync_done`.', { code: 'credits-not-carried', fix: `npx nuxt-backend billing resync${prod ? ' --prod --yes' : ''}` })
+}
+
+/**
  * `billing sync`, as data: read the deployment it writes, push the catalog,
  * store the webhook endpoint's secret on that deployment (never printed),
  * and write the id map, which the deployment sells from. `--env production`
@@ -435,6 +455,7 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
   const { environment, prod, accessToken, adopt, provider } = inputs
   const dryRun = options.dryRun === true
   if (prod && !dryRun && !options.environment) await deps.confirm?.()
+  await refuseBeforeResync(rootDir, inputs, dryRun, deps)
   const context: SecretContext = { force: options.force === true, prod, where: deploymentLabel(deployment.url, prod) }
   print(`[nuxt-backend] billing sync → ${provider} ${environment} (${deployment.url ? context.where : 'deployment not readable'})${dryRun ? ' — dry run' : ''}`)
 
@@ -458,8 +479,9 @@ export const billingSync = withContract('billing sync', {
   exitCodes: {
     0: 'synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal',
     1: 'a product was refused, or the webhook\'s secret could not be stored',
+    2: 'on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first',
     3: 'no `BILLING_ACCESS_TOKEN` here',
-    4: 'the provider did not answer',
+    4: 'the provider did not answer, or, on Polar, the deployment whose credit balances are checked first',
   },
 }, {
   meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package\'s credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment' },

@@ -183,7 +183,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `setupRateLimiter` | `defineBackend({ limits })` | removed | one shared limiter: your own limits merge into `DEFAULT_LIMITS` through the `limits` option, and `backend.rateLimiter` checks them |
+| `setupRateLimiter` | `defineBackend({ limits })` | removed | one shared limiter: your own limits merge into `DEFAULT_LIMITS` through the `limits` option, and `backend.limits.limit(ctx, name)` checks them |
 | `createFunctions` | `backend.functions` | removed | `backend.ts` destructures `user`, `member` and `admin` from `backend.functions`; the builders' limits are the `limits` option |
 | `RegisterBackendRoutesOptions` | `BackendOptions` | removed | custom route paths are the `routes` key of the options |
 | `AuthorizationComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
@@ -968,14 +968,14 @@ agent files and skills.
 | `changeOf(productId)` | `changeOf({ plan, interval })` | reshaped | `interval` is required, the price's `trial` goes in the same object, and the preview names the `plan`, not a `productId` |
 | `cancelPendingChange()` | `cancelPlanChange` | renamed |  |
 | `BillingSubscription` | `Subscription` | reshaped | the type of `useBilling().subscription`: `plan` and `interval` in place of `productId` and `product`, times in epoch ms in place of ISO strings, and `ended` in place of `canceled` |
-| `BillingProduct` | `PricedPlan` | removed | a plan is a `PricedPlan` and a pack a `PricedPack`, as `usePricing` returns them |
-| `usePricing().checkout` | `usePricingTable().subscribe` | removed | `usePricing` reads and sells nothing: `usePricingTable` has `subscribe(plan)` and `buyPack(pack)`, with the address's campaign, and `useBilling().checkout` sells one item with none |
+| `BillingProduct` | `Plan` | removed | a plan is a `Plan` and a pack a `Pack`, as `usePricing` returns them |
+| `usePricing().checkout` | `usePricingTable().subscribe` | removed | `usePricing` reads and sells nothing: `usePricingTable` has `subscribe(plan)` and `buyPack(pack)`, with the address's campaign, and `useBilling().checkout` sells one item with none; neither rejects on a failure, as `checkout` did: read `error` after the call |
 | `usePricing().bind` | `usePricingTable().bind` | removed | with `pending`; `successUrlFor` is gone, since `usePricingTable` applies its `successUrl` itself |
 | `usePricing({ successUrl })` | `usePricingTable({ successUrl })` | removed |  |
 | `topUp(productId)` | `topUp(pack)` | reshaped | `useCredits().topUp` takes the pack's catalog key |
 | `useBillingCheckoutLink(productIds)` | `useBillingCheckoutLink({ plan, interval })` | reshaped | or `{ pack }`; a ref or a getter of one too |
 | `useBillingSection()` | `useWorkspaceBilling` | renamed | its types are `UseWorkspaceBillingOptions`, `UseWorkspaceBillingReturn`, `WorkspaceBillingState` and `WorkspaceBillingAction`, and a price in its `change` is a `plan` and an `interval`, its display name `name` |
-| `usePlanChange()` | `usePricingTable` | removed | the switch is `useBilling().changePlan`, and its one-step confirmation the `change` of `usePricingTable` and `useWorkspaceBilling` |
+| `usePlanChange()` | `useWorkspaceBilling().change` | removed | the same members, with a plan and an interval where a call took a product id; `useBilling().changePlan` switches with no confirmation |
 | `toBillingDate()` | — | removed | the billing module's timestamp parser is internal now: read a provider timestamp with `new Date(value)` |
 | `useBackendConfig()` | `useBackendConfig()` | reshaped | read-only all the way down, with every section the defaults name (`billing.contact` and `monitoring` were missing): a section cannot be replaced, so change the config with `updateAppConfig`, and read a section where you use it, in a `computed` or a template, to follow it |
 | `useActionState()` | `useActionState()` | reshaped | `pending` is `isPending`, `error` is read-only, and a failure reaches the `backend:error` hook |

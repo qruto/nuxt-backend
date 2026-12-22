@@ -145,7 +145,8 @@ export async function runBillingReset(rootDir: string, deps: BillingResetDeps): 
   if (refused) throw refusal(refused)
 
   // The catalog first: a sync that is refused (no token, no catalog) throws, and clears nothing.
-  const synced = await deps.sync(rootDir, { environment: 'sandbox', dryRun }, { print })
+  // The balances are cleared next, so none is left to carry over.
+  const synced = await deps.sync(rootDir, { environment: 'sandbox', dryRun }, { print, balancesLeft: async () => false })
   const cleared = dryRun ? RESET_TABLES.map(table => ({ ...table, status: 'planned' as const })) : await clearTables(rootDir, print)
   const freePlan = cleared.every(entry => entry.status === 'cleared' || entry.status === 'planned')
     ? await startFreePlan(rootDir, { push: synced.data.generated !== null, dryRun }, print)

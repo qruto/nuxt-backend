@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { billingSync, runBillingSync, type BillingSyncDeps } from '../../src/cli/billing'
-import type { SyncDeployment } from '../../src/cli/billing/deployment'
+import { balancesLeft, type SyncDeployment } from '../../src/cli/billing/deployment'
+import { ConvexCliError } from '#hub/convex-cli'
 import type { Stage } from '../../src/convex/core/environment'
 import type { BillingSyncOptions, BillingSyncResult } from '#hub/billing-sync'
 import { syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
@@ -87,6 +88,56 @@ async function sync(...args: Parameters<typeof runBillingSync>) {
   lines.push(...run.errors.map(error => error.message))
   return run
 }
+
+describe('billing sync — credit balances 0.6 left on Polar\'s meters', () => {
+  beforeEach(() => writeFileSync(join(rootDir, 'backend/billing.generated.ts'), 'export const products = { sandbox: { polar: { products: {}, meters: { credits: { meterId: \'meter_1\', eventName: \'credits\' } } } } }\n'))
+
+  it('refuses before Polar hears anything while one is not carried over: detaching a credit benefit takes its credits back', async () => {
+    const steps = deps({ balancesLeft: vi.fn(async () => true) })
+    const { exitCode, errors } = await sync(rootDir, {}, steps)
+    expect(exitCode).toBe(2)
+    expect(errors).toEqual([expect.objectContaining({ code: 'credits-not-carried', fix: 'npx nuxt-backend billing resync' })])
+    expect(steps.balancesLeft).toHaveBeenCalledWith(rootDir, false, ['meter_1'])
+    expect(steps.sync).not.toHaveBeenCalled()
+  })
+
+  it('refuses a dry run as it would the sync, and syncs once none is left', async () => {
+    const steps = deps({ balancesLeft: async () => true })
+    expect((await sync(rootDir, { dryRun: true }, steps)).errors).toEqual([expect.objectContaining({ code: 'credits-not-carried' })])
+    expect(steps.sync).not.toHaveBeenCalled()
+    expect((await sync(rootDir, {}, deps({ balancesLeft: async () => false }))).exitCode).toBe(0)
+  })
+
+  /** How `convex run` ended: its error, with the component paths it lists for one the deployment lacks. */
+  const refused = (components: string[] | null) => new ConvexCliError('convex run exited with code 1: not logged in', { code: 1, signal: null, timedOut: false, stderrTail: 'not logged in', components })
+  const answers = (...pages: Array<{ left: boolean, next: string | null } | Error>) => vi.fn(async (_rootDir: string, _args: string[]) => {
+    const page = pages.shift()!
+    if (page instanceof Error) throw page
+    return { stdout: `${JSON.stringify(page)}\n`, stderr: '' }
+  })
+
+  it('reads every page of the balances, and stops at the first one left', async () => {
+    const all = answers({ left: false, next: 'c1' }, { left: false, next: null })
+    expect(await balancesLeft(rootDir, true, ['meter_1'], all)).toBe(false)
+    expect(all.mock.calls.map(([, args]) => args.slice(0, 4))).toEqual(Array.from({ length: 2 }, () => ['run', '--prod', '--component', 'backend']))
+    expect(all.mock.calls[1]![1].at(-1)).toContain('cursor: "c1"')
+    expect(await balancesLeft(rootDir, false, ['meter_1'], answers({ left: false, next: 'c1' }, { left: true, next: null }))).toBe(true)
+  })
+
+  it('syncs nothing when the deployment cannot be read: a guess could empty a balance', async () => {
+    const steps = deps({ balancesLeft: (...args) => balancesLeft(args[0], args[1], args[2], answers(refused(null))) })
+    const { exitCode, errors } = await sync(rootDir, {}, steps)
+    expect(exitCode).toBe(4)
+    expect(errors).toEqual([expect.objectContaining({ code: 'credits-unread', message: expect.stringContaining('not logged in') })])
+    expect(steps.sync).not.toHaveBeenCalled()
+    // A dry run empties nothing, so it still shows the catalog's changes.
+    expect((await sync(rootDir, { dryRun: true }, deps({ balancesLeft: async () => Promise.reject(new Error('offline')) }))).exitCode).toBe(0)
+  })
+
+  it('finds none on a deployment the backend was never pushed to', async () => {
+    expect(await balancesLeft(rootDir, false, ['meter_1'], answers(refused([])))).toBe(false)
+  })
+})
 
 describe('billing sync — the webhook secret', () => {
   it('provisions the endpoint of the deployment it writes, stores its secret there, and never prints it', async () => {
@@ -479,7 +530,7 @@ describe('its contract', () => {
     const contract = COMMAND_CONTRACTS.get('billing sync')!
     expect(contract.sideEffects).toEqual(['writes provider accounts', 'writes project files', 'writes the dev deployment'])
     expect(contract.byFlag).toEqual({ '--env production --yes': ['writes provider accounts', 'writes project files', 'writes production'] })
-    expect(Object.keys(contract.exitCodes!)).toEqual(['0', '1', '3', '4'])
+    expect(Object.keys(contract.exitCodes!)).toEqual(['0', '1', '2', '3', '4'])
     expect(billingSync.args).toHaveProperty('json')
     expect(billingSync.args).toHaveProperty('force')
   })

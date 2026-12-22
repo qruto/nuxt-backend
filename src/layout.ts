@@ -3,21 +3,11 @@
  * 0.7.0's `backend.ts`. The module, `init`, `doctor --fix` and `upgrade` all
  * ask; `upgrade` moves an app from one to the other (src/cli/upgrade/layout.ts).
  */
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { BACKEND_FILE } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
 import { readTextIfPresent } from './source-text'
-
-/**
- * 0.6's files whose functions and options now come through `backend.ts`:
- * each domain's setup file, the builders, the rate limiter, and the three
- * generated files `config.generated.ts` replaces.
- */
-export const REPLACED_FILES = [
-  'auth.ts', 'account.ts', 'admin.ts', 'ai.ts', 'audit.ts', 'billing.ts', 'email.ts', 'flags.ts', 'notifications.ts', 'workflows.ts',
-  'webhooks.ts', 'functions.ts', 'rateLimiter.ts', 'paths.generated.ts', 'brand.generated.ts', 'labels.generated.ts',
-] as const
 
 /** Convex Auth's component, as `convex.config.ts` imports it: a Better Auth backend never mounts it. */
 const CONVEX_AUTH_COMPONENT = /\bfrom\s*['"]@convex-dev\/auth\/convex\.config['"]/
@@ -35,23 +25,24 @@ export function runsConvexAuth(rootDir: string): boolean {
 /** The files only 0.6's module wrote, from nuxt.config and app.config. */
 const GENERATED_0_6 = new Set<string>(['paths.generated.ts', 'brand.generated.ts', 'labels.generated.ts'])
 
-/** An import from the package, as 0.6's setup files all made: `from 'nuxt-backend/auth'`. */
-const PACKAGE_IMPORT = /\bfrom\s*['"]nuxt-backend(?:\/[\w.-]+)?['"]/
+/** What a file imports from the package: the names between the braces. */
+const PACKAGE_IMPORTS = /\bimport\s*\{([^}]*)\}\s*from\s*['"]nuxt-backend(?:\/[\w.-]+)?['"]/g
+
+/** The functions 0.6's wiring files called, none of which 0.7.0 has. */
+const SETUP_0_6 = /\b(?:setup[A-Z]\w*|createFunctions|defineJobQueue)\b/
 
 /**
  * The 0.6 files still in the functions directory, relative to the app root:
- * each of 0.6's names that holds a file only 0.6 wrote, one of its
- * generated files or a file that imports from the package. The names alone
- * say nothing: a Convex Auth app has its own `auth.ts`, and any Convex app
- * may have a `functions.ts`. None in a Convex Auth app.
+ * its three generated files, and each file that imports one of the
+ * functions 0.6 wired a domain with, whatever its name. A name says
+ * nothing: a Convex Auth app has its own `auth.ts`, and a 0.7 app may keep
+ * an `account.ts` or a `jobs.ts` of its own. None in a Convex Auth app.
  */
 export function leftoverFiles(rootDir: string): string[] {
-  if (runsConvexAuth(rootDir)) return []
   const functionsDir = resolveFunctionsDir(rootDir)
-  return REPLACED_FILES.filter((file) => {
-    const path = join(rootDir, functionsDir, file)
-    return GENERATED_0_6.has(file) ? existsSync(path) : PACKAGE_IMPORT.test(readTextIfPresent(path) ?? '')
-  }).map(file => `${functionsDir}/${file}`)
+  const path = join(rootDir, functionsDir)
+  if (runsConvexAuth(rootDir) || !existsSync(path)) return []
+  return readdirSync(path).filter(file => GENERATED_0_6.has(file) || (file.endsWith('.ts') && [...(readTextIfPresent(join(path, file)) ?? '').matchAll(PACKAGE_IMPORTS)].some(([, names]) => SETUP_0_6.test(names!)))).sort().map(file => `${functionsDir}/${file}`)
 }
 
 /**

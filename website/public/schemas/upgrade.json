@@ -415,7 +415,7 @@
           ]
         },
         "to": {
-          "description": "The version installed, which the app upgrades to.",
+          "description": "This command's own version, which the app upgrades to: a preview runs before it is installed.",
           "type": "string"
         },
         "scaffold": {

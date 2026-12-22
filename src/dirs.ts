@@ -34,6 +34,7 @@ export const runsFromSource = isSourceDir(moduleDir)
 interface PackageManifest {
   version: string
   dependencies: Record<string, string>
+  peerDependencies: Record<string, string>
 }
 
 let manifest: PackageManifest | undefined
@@ -47,6 +48,11 @@ function packageManifest(): PackageManifest {
 /** This package's own manifest version. */
 export function packageVersion(): string {
   return packageManifest().version
+}
+
+/** The packages this one leaves to the app, each with the range it takes. */
+export function peerRanges(): Record<string, string> {
+  return packageManifest().peerDependencies
 }
 
 /** The range this package declares for one of its own dependencies. */

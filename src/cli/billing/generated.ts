@@ -1,7 +1,9 @@
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { resolveFunctionsDir } from '../../functions-dir'
+import { readTextIfPresent } from '../../source-text'
+import { refusal } from '../failure'
 import { BILLING_PROVIDER_NAMES, type BillingProviderName } from '../../convex/billing/providers/types'
 import type { ProviderIds, Environment } from './provider'
 
@@ -78,4 +80,29 @@ import type { CatalogIds, BillingProviderName } from 'nuxt-backend/billing'
 
 export const products: Partial<Record<'sandbox' | 'production', Partial<Record<BillingProviderName, CatalogIds>>>> = ${renderValue(map, '')}
 `
+}
+
+/** The export 0.6 named the map by. */
+const CATALOG_0_6 = /^export const catalog\b/m
+
+/** Polar's ids without what only 0.6 kept: the gift products, and each pass's trial product. The backend grants both itself now. */
+function ids07({ gifts, passes, ...ids }: ProviderIds & { gifts?: unknown }): ProviderIds {
+  return { ...ids, ...(passes ? { passes: Object.fromEntries(Object.entries(passes).map(([plan, { months }]) => [plan, { months }])) } : {}) }
+}
+
+/**
+ * Rewrite a `billing.generated.ts` of 0.6 in this release's shape, and
+ * resolve with its path; `null` when there is none to rewrite. The ids are
+ * the ones the file holds, so no provider is asked: on Polar, a `billing
+ * sync` before the balances are carried over would empty them.
+ */
+export async function reshapeGenerated(rootDir: string): Promise<string | null> {
+  const name = `${resolveFunctionsDir(rootDir)}/billing.generated.ts`
+  if (!CATALOG_0_6.test(readTextIfPresent(join(rootDir, name)) ?? '')) return null
+  const map = await loadGenerated(rootDir).catch((error: Error) => {
+    throw refusal(error.message)
+  })
+  for (const entry of Object.values(map)) if (entry.polar) entry.polar = ids07(entry.polar)
+  writeFileSync(join(rootDir, name), renderGenerated(map))
+  return name
 }

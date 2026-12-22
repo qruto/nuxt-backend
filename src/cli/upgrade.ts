@@ -1,10 +1,8 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { agentsMdVersion, installedVersion } from '../agents'
+import { agentsMdVersion } from '../agents'
 import { type LockDifference, packagedFunctions } from '../api-lock'
 import { deployKeyType, nonProductionDeployKey } from '../env-push'
 import { readEnvFiles } from '../deployment'
-import { resolveFunctionsDir } from '../functions-dir'
+import { packageVersion } from '../dirs'
 import { deploymentOf, envelope, type Envelope, type Outcome, withContract } from './contract'
 import { DEPLOY_COMMAND } from './deploy/host'
 import { type Failure, refusal } from './failure'
@@ -16,6 +14,7 @@ import { formatUpgrade } from './upgrade/format'
 import type { PoolsReport } from './upgrade/pools'
 import type { ErasuresReport } from './erasures'
 import type { LayoutMove } from './upgrade/layout'
+import { nextCommands } from './upgrade/next'
 import { leftoverFiles } from '../layout'
 import { planRepairs } from './upgrade/scaffold'
 
@@ -23,7 +22,7 @@ import { planRepairs } from './upgrade/scaffold'
 export interface UpgradeData {
   /** The version the app was set up with, as its AGENTS.md section names it; `null` when it names none. */
   from: string | null
-  /** The version installed, which the app upgrades to. */
+  /** This command's own version, which the app upgrades to: a preview runs before it is installed. */
   to: string
   /** The repairs `doctor --fix` makes: the files written, a line per change, and with `--dry-run` the diffs. */
   scaffold: { written: string[], changes: string[], diffs?: string[] }
@@ -53,35 +52,6 @@ interface UpgradeOptions {
   print: (line: string) => void
 }
 
-/** Whether the app bills: a catalog in its functions directory. */
-function bills(rootDir: string): boolean {
-  return existsSync(join(rootDir, resolveFunctionsDir(rootDir), 'billing.catalog.ts'))
-}
-
-/**
- * The commands to run next, in order. Once the deployment is migrated, an
- * app that bills reads its customers' billing again from the provider:
- * `billing resync`, which `upgrade` names and never runs itself.
- */
-function nextCommands(rootDir: string, report: Omit<UpgradeReport, 'next'>, prod: boolean): string[] {
-  const next: string[] = []
-  // Either half may be the one that says the deployment runs an older backend.
-  const state = report.erasures.state === 'needs-push' ? 'needs-push' : report.migrations.state
-  if (report.dryRun) next.push(`npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`)
-  if (!report.dryRun && state === 'needs-push') next.push(...prod ? [DEPLOY_COMMAND, 'npx nuxt-backend upgrade --prod --yes'] : ['npx nuxt-backend dev', 'npx nuxt-backend upgrade'])
-  if (!report.dryRun && ['done', 'running', 'none'].includes(state) && bills(rootDir)) next.push(`npx nuxt-backend billing resync${prod ? ' --prod --yes' : ''}`)
-  if (report.from !== report.to) next.push('npx nuxt-backend init --agents')
-  next.push(`npx nuxt-backend doctor${prod ? ' --prod' : ''}`, 'npx nuxt typecheck')
-  return [...new Set(next)]
-}
-
-/**
- * Upgrade the app in `rootDir` to the installed version: `doctor --fix`'s
- * repairs of the scaffold, then the package's data migrations on the
- * deployment. It rewrites none of the app's code. A dry run plans the
- * repairs on a scratch copy, writes nothing, and reads where the
- * migrations stand.
- */
 /** The lock's change as the report carries it: each added function with its kind and domain. */
 function lockReport(difference: LockDifference | undefined): UpgradeData['api'] {
   const byName = new Map(packagedFunctions().map(fn => [fn.name, fn]))
@@ -92,8 +62,14 @@ function lockReport(difference: LockDifference | undefined): UpgradeData['api'] 
   }
 }
 
+/**
+ * Upgrade the app in `rootDir` to this version: `doctor --fix`'s repairs
+ * of the scaffold, then the package's data migrations on the deployment. It
+ * rewrites none of the app's code. A dry run plans the repairs on a scratch
+ * copy, writes nothing, and reads where the migrations stand.
+ */
 export async function runUpgrade(rootDir: string, options: UpgradeOptions): Promise<UpgradeReport> {
-  const to = installedVersion(rootDir)
+  const to = packageVersion()
   let scaffold: UpgradeReport['scaffold']
   let repairs: Pick<ProjectRepairs, 'layout' | 'lock'>
   if (options.dryRun) {
@@ -168,13 +144,13 @@ export const upgrade = withContract('upgrade', {
     '--prod --yes': ['writes project files', 'writes production'],
   },
   confirms: 'the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased',
-  data: '`{ from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`',
+  data: '`{ from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`',
   exitCodes: {
     0: 'done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the workpool backfill started on every pool, or none needs it; the account deletions an earlier release left without a call scheduled again',
     1: 'a data migration or a pool\'s backfill failed, an account deletion could not be scheduled again, or with `--prod`, production could not be migrated',
   },
 }, {
-  meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, deleting none), rewrite api.lock.json, run the package\'s data migrations, start the workpool backfill on every pool, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app\'s code, and names billing resync for an app that bills without running it' },
+  meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, reshaping billing.generated.ts, deleting none), rewrite api.lock.json, run the package\'s data migrations, start the workpool backfill on every pool, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app\'s code, and names the steps left in order, billing resync among them, without running them' },
   args: {
     'dry-run': { type: 'boolean', description: 'Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing', default: false },
     // A flag and a positional, not a string flag: `--diff --json` must not read `--json` as the name.

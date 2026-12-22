@@ -12,6 +12,7 @@ import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
 import { EMAIL_EVENTS } from 'nuxt-backend/email'
 import type { Stage } from '../../src/convex/core/environment'
+import { refusal } from '../../src/cli/failure'
 import { finding } from '../../src/diagnostics/findings'
 import { ended } from '../helpers/cli-outcome'
 
@@ -147,6 +148,15 @@ async function deployed(...args: Parameters<typeof runDeploy>) {
 const outcomes = (report: DeployReport) => Object.fromEntries(report.steps.map(step => [step.id, step.outcome]))
 
 describe('nuxt-backend deploy', () => {
+  it('skips the catalog while 0.6\'s credit balances are not carried over, and migrates', async () => {
+    const run = deps(fakeProduction({ exists: true }))
+    run.billingSync.mockRejectedValueOnce(refusal('0.6 left credit balances on Polar\'s meters.', { code: 'credits-not-carried' }))
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
+    expect(outcomes(report)).toMatchObject({ 'backend': 'done', 'billing-catalog': 'skipped', 'data-migrations': 'done' })
+    expect(report.steps.find(step => step.id === 'billing-catalog')?.detail).toContain('0.6 left credit balances')
+    expect(exitCode).toBe(0)
+  })
+
   it('takes a project with no production deployment to a passing doctor --prod', async () => {
     const production = fakeProduction({ exists: false })
     const { host, added } = fakeHost()
