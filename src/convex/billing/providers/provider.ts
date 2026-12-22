@@ -445,8 +445,8 @@ export interface BillingProvider {
    * the rest a rotation's old ones) and read it into billing events. Pure:
    * no request is made here, so a forged body costs one HMAC. `null` when
    * no secret verifies it, when the signed time is outside the tolerance
-   * (300 s), or when a secret is shorter than 16 bytes; nothing of the body
-   * is read before that.
+   * (300 s), or when a secret is shorter than 16 bytes (on Creem, than 20
+   * characters); nothing of the body is read before that.
    *
    * Schemes: Standard Webhooks on Polar and Dodo (`webhook-id`,
    * `webhook-timestamp`, `webhook-signature`); `Stripe-Signature: t=,v1=`

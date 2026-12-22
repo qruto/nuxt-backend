@@ -3,7 +3,7 @@ import { type Catalog, isFreePlan, packPricesByCurrency, passPurchaseAmounts, pa
 import { createBillingProvider } from '../../convex/billing/providers/index'
 import type { BillingProvider, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
-import { ownFirst, type ProviderIds, type SyncLogEntry } from './provider'
+import { ownFirst, type ProviderIds, quoteRefusal, type SyncLogEntry } from './provider'
 import { giftablePlans, refuseInvalidGifts } from './passes'
 import type { BillingSyncOptions, BillingSyncResult } from './sync'
 import { syncWebhookEndpoint } from './webhook'
@@ -138,7 +138,7 @@ async function syncProduct(client: BillingProvider, wanted: Wanted, held: Provid
 export async function syncAdapterCatalog(
   catalog: Catalog,
   options: BillingSyncOptions & { provider: AdapterName },
-  client: BillingProvider = createBillingProvider(options.provider, { apiKey: options.accessToken, environment: options.environment, fetch: (input, init) => globalThis.fetch(input, init) }),
+  client: BillingProvider = createBillingProvider(options.provider, { apiKey: options.accessToken, environment: options.environment, onRefusal: quoteRefusal, fetch: (input, init) => globalThis.fetch(input, init) }),
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
   const ids: ProviderIds = { products: {}, meters: {} }

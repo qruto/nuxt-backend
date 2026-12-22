@@ -58,8 +58,8 @@ function creemProductBody(product: ProductWrite, write: 'create' | 'update'): Ra
     description: product.name,
     price: price.amount,
     currency: price.currency.toUpperCase(),
-    billing_type: product.interval ? 'recurring' : 'onetime',
-    billing_period: product.interval === 'year' ? 'every-year' : product.interval === 'month' ? 'every-month' : 'once',
+    // A one-time product names no period: Creem refuses to create one that says `once`, the period it then answers.
+    ...(product.interval ? { billing_type: 'recurring', billing_period: product.interval === 'year' ? 'every-year' : 'every-month' } : { billing_type: 'onetime' }),
     ...(write === 'create' ? { tax_category: 'saas' } : {}),
     ...trial,
     external_id: product.key,

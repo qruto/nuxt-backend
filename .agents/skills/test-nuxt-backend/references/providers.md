@@ -68,13 +68,14 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 
 ## Creem
 
-- **Cards:** good `4111 1111 1111 1111`, declined `4507 9900 0000 0028`, no funds `4507 9900 0000 0010`. Any future date, any CVV. Take a screenshot before each field.
+- **Cards:** good `4111 1111 1111 1111`, declined `4507 9900 0000 0028`, no funds `4507 9900 0000 0010`. Any future date, any CVV. The page has two steps: name, then **Continue to payment**. A decline keeps the buyer there with a message, and leaves no row.
 - **The store:** `node $P creem store` makes one without an account and keeps its key and claim token in `.env.sandbox`. It lives seven days. Until a person claims it at creem.io/claim, it has no dashboard and its buyers get no mail.
 - **Webhook:** `billing sync` does not make it. Without `CREEM_WEBHOOK_SECRET` in `.env.sandbox`, the script's `switch` does, and keeps the secret there.
 - **No return to the site:** Creem refuses a return address with a port on any host but `localhost`, so the buyer stays on its page. Open `/playground/pricing` by hand. To test the signed return, browse the dev server at `http://localhost:<port>`.
 - **Plan change** (proven): Creem refunds the whole month and charges the whole year. Expect both orders, and 4,800 plan credits. Back to monthly is not offered, and the call is refused (`provider_unsupported`): skip **Cancel the change**.
-- **Refund:** answers `pending`. The rows move when `refund.created` arrives.
-- **Trial** (proven with the trial on the product; from the app's checkout it never ran): `api POST /v1/subscriptions/<sub>/end-trial`. 403 `trial_early_end_disabled` means that Creem's support must turn it on; 409 `trial_ending_soon` means wait.
+- **Refund** (proven): answers `pending`. The rows move when `refund.created` arrives, within seconds. A part is refused (`provider_unsupported`).
+- **A delivery that was refused** comes again after 30 seconds, 5 minutes, 30 minutes and 6 hours: fix the cause, and the purchase arrives by itself (proven).
+- **Trial** (proven, from the app's checkout): it starts with an order of 0 and the plan's credits. End it with `api POST /v1/subscriptions/<sub>/end-trial`. 403 `trial_early_end_disabled` means that Creem's support must turn it on; 409 `trial_ending_soon` means wait.
 - **Force a renewal:** no call for it. End a one-day trial instead. For flow 7, put the declined card in the portal during a trial, then end the trial: a refusal may leave the trial as it was. If so, the cell is `not run`.
 - **Resend:** the dashboard's Developers section. It makes a new id, so the row reads `ok` and the counts must hold. A delivery older than 24 hours is tallied `stale`. On an unclaimed store there is nothing to press: the cell is `not run`.
 

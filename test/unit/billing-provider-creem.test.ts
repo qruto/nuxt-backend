@@ -291,7 +291,7 @@ const WHSEC = ['wh', 'sec_'].join('')
 const fixtures: ProviderFixtures = {
   window: { past: 24 * 60 * 60_000, ahead: 5 * 60_000 },
   secret: () => fakeCredential(WHSEC),
-  // Fifteen characters in all: under sixteen bytes whichever part of it is the key.
+  // Fifteen characters in all: under twenty whichever part of it is the key.
   shortSecret: () => fakeCredential(WHSEC).slice(0, 15),
   sign,
   vectors,
@@ -475,13 +475,13 @@ describe('creem, verifying a delivery', () => {
     expect(await verified({ id: '', eventType: 'credits.granted', created_at: NOW, object: {} })).toBeNull()
   })
 
-  it('takes the signature in any case and with spaces around it, and a secret of Creem\'s own length: 22 characters after the prefix', async () => {
+  it('takes the signature in any case and with spaces around it, and a secret of Creem\'s own lengths: 21 or 22 characters after the prefix', async () => {
     const body = envelope('credits.granted', {}, { id: 'evt_case', at: NOW })
     const secret = fakeCredential(WHSEC).slice(0, 6 + 22)
     const { adapter } = wire()
-    expect(await adapter.verifyWebhook(body, new Headers({ 'creem-signature': ` ${signature(body, secret).toUpperCase()} ` }), [secret], NOW)).not.toBeNull()
-    // One character less is under sixteen bytes of key.
-    const short = secret.slice(0, -1)
+    // The store of 2026-12-22 was issued 21: every delivery it signed was refused.
+    for (const issued of [secret, secret.slice(0, 6 + 21)]) expect(await adapter.verifyWebhook(body, new Headers({ 'creem-signature': ` ${signature(body, issued).toUpperCase()} ` }), [issued], NOW)).not.toBeNull()
+    const short = secret.slice(0, 6 + 19)
     expect(await adapter.verifyWebhook(body, new Headers({ 'creem-signature': signature(body, short) }), [short], NOW)).toBeNull()
     // A short secret on the list does not stop the good one after it.
     expect(await adapter.verifyWebhook(body, new Headers({ 'creem-signature': signature(body, secret) }), [short, secret], NOW)).not.toBeNull()
@@ -811,8 +811,8 @@ describe('creem, on the wire', () => {
     expect(await adapter.catalog.upsert({ key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: 7 })).toMatchObject({ id: 'prod_new', key: 'studio', trialDays: 7, archived: false })
     expect(bodies()[0]).toEqual({ name: 'Studio', description: 'Studio', price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month', tax_category: 'saas', trial_period_days: 7, external_id: 'studio', metadata: { key: 'studio' }, status: 'active' })
     await adapter.catalog.upsert({ key: 'credits100', name: '100 credits', interval: null, prices: [{ currency: 'usd', amount: 500 }], trialDays: null })
-    expect(bodies()[1]).toMatchObject({ billing_type: 'onetime', billing_period: 'once', external_id: 'credits100' })
-    expect(bodies()[1]).not.toHaveProperty('trial_period_days')
+    // Creem refuses to create a one-time product that names the period `once` (live, 2026-12-22).
+    expect(bodies()[1]).toEqual({ name: '100 credits', description: '100 credits', price: 500, currency: 'USD', billing_type: 'onetime', tax_category: 'saas', external_id: 'credits100', metadata: { key: 'credits100' }, status: 'active' })
     // A held product: read for its metadata, then updated by its id, its tax category left as it was made.
     await adapter.catalog.upsert({ id: STUDIO, key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
     expect(calls().slice(2, 4)).toEqual([`GET /v1/products`, `PATCH /v1/products/${STUDIO}`])

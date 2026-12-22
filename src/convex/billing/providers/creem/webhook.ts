@@ -20,8 +20,13 @@ import { creemTime } from './read.js'
 // tolerance of S6 is per provider: 300 s either way on Standard Webhooks
 // and Stripe, this window on Creem.
 
-/** The fewest key bytes a secret may hold, 128 bits: a truncated paste or a placeholder is no key. */
-const MIN_KEY_BYTES = 16
+/**
+ * The fewest characters a secret may hold after its `whsec_`, six bits
+ * each: a truncated paste or a placeholder is no key. Creem issues 21 or
+ * 22 of them (both seen on test stores), so the 16 bytes the other
+ * schemes ask for would refuse a store's every delivery.
+ */
+const MIN_KEY_CHARACTERS = 20
 
 /** How old a delivery's `created_at` may be: the last automatic retry comes 6 hours after the first attempt. */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000
@@ -29,19 +34,12 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000
 /** How far ahead of now a delivery's `created_at` may be: clock skew. */
 const MAX_AHEAD_MS = 5 * 60 * 1000
 
-/**
- * How many bytes of key a secret's text holds, at most: six bits a
- * character after the `whsec_` it is issued with. Creem's secrets are 22
- * such characters, which is sixteen bytes.
- */
-const keyBytes = (secret: string): number => Math.floor(secret.replace(/^whsec_/, '').length * 3 / 4)
-
-/** Whether `creem-signature` is the HMAC of `body` under one of `secrets`; a secret under {@link MIN_KEY_BYTES} bytes signs nothing. */
+/** Whether `creem-signature` is the HMAC of `body` under one of `secrets`; a secret under {@link MIN_KEY_CHARACTERS} characters signs nothing. */
 async function signedBy(body: string, headers: Headers, secrets: readonly string[]): Promise<boolean> {
   const given = headers.get('creem-signature')?.trim().toLowerCase()
   if (!given) return false
   for (const secret of secrets) {
-    if (keyBytes(secret) >= MIN_KEY_BYTES && constantTimeEqual(given, await hmacSha256Hex(secret, body))) return true
+    if (secret.replace(/^whsec_/, '').length >= MIN_KEY_CHARACTERS && constantTimeEqual(given, await hmacSha256Hex(secret, body))) return true
   }
   return false
 }
