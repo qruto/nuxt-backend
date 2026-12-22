@@ -29,6 +29,7 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
   `prices: { usd: { month: 2900 }, eur: { month: 2700 } }`. Never convert with a rate in code.
 - `{ month: 0 }` is the free plan, at most one. It is the app's own and never a subscription at the provider:
   read it with `useBilling().isFree`, not from a missing subscription.
+- A trial runs once per owner. A pricing page of your own shows a plan's trial only while `useBilling().canTrial` is `true`.
 - Stop selling a plan with `retired: true`. Never delete it: people may still be on it.
 - A plan's features and limits are read from the deployed catalog: a change, a lower limit too, counts for every subscriber
   from the next deploy. A changed credit amount starts with the next period.

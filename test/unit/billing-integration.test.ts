@@ -138,7 +138,10 @@ let billing: Billing
 beforeEach(() => {
   vi.clearAllMocks()
   polar = []
-  answers = {}
+  // The owner member a workspace's portal opens as.
+  answers = {
+    'GET customers/cus_1/members': () => json({ items: [{ id: 'mem_owner', role: 'owner' }] }),
+  }
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input))
     if (url.host !== 'sandbox-api.polar.sh') throw new Error(`unexpected fetch to ${url.host}`)
@@ -584,11 +587,13 @@ describe('billing entity resolution (billTo)', () => {
 
     // Checkout looks up the same entity's provider customer and checks out as it.
     answers['POST checkouts'] = () => json({ id: 'chk_1', url: 'https://sandbox.polar.sh/checkout/chk_1', client_secret: 'polar_c_1', expires_at: new Date(Date.now() + 86_400_000).toISOString() })
+    answers['POST customers'] = () => json({ id: 'cus_team' })
     const checkout = await handlerOf(instance.api.createCheckout)(ctx, checkoutArgs)
     expect(checkout).toStrictEqual({ url: 'https://sandbox.polar.sh/checkout/chk_1' })
+    expect(polar.find(call => call.path === 'customers')).toMatchObject({ body: { type: 'team', external_id: 'team-7', owner: { email: 'billing@team.test' } } })
     expect(called(ctx.runQuery, 'records.customerOf')).toContainEqual({ entityId: 'team-7', provider: 'polar' })
     const created = polar.filter(call => call.method === 'POST' && call.path === 'checkouts')
-    expect(created).toEqual([expect.objectContaining({ body: expect.objectContaining({ external_customer_id: 'team-7', products: ['p1'], metadata: expect.objectContaining({ entity_id: 'team-7' }) }) })])
+    expect(created).toEqual([expect.objectContaining({ body: expect.objectContaining({ customer_id: 'cus_team', products: ['p1'], metadata: expect.objectContaining({ entity_id: 'team-7' }) }) })])
     // A checking call hands the resolver the access it asks for.
     expect(resolveEntity).toHaveBeenCalledWith(ctx, expect.objectContaining({ access: 'manage', impersonation: 'refused' }))
   })
@@ -717,7 +722,7 @@ describe('provider refusals stop at the package boundary', () => {
     // What Polar answers with: its body echoes the request, which must never reach a caller.
     answers['POST customer-sessions'] = () => json({ error: 'NotPermitted', detail: 'a@example.com may not' }, 403)
     const refusal = await handlerOf(billing.api.createPortal)(signedIn(), { returnUrl: 'https://app/settings' }).catch((error: unknown) => error)
-    expect(portalSessions()).toEqual([expect.objectContaining({ body: { customer_id: 'cus_1', return_url: 'https://app/settings' } })])
+    expect(portalSessions()).toEqual([expect.objectContaining({ body: { customer_id: 'cus_1', member_id: 'mem_owner', return_url: 'https://app/settings' } })])
     expect(getBackendError(refusal)).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     expect(String(refusal)).not.toContain('a@example.com')
     expect(String(refusal)).not.toContain('NotPermitted')

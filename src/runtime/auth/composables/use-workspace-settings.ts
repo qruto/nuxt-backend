@@ -273,6 +273,7 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
       if (progress.value) return progress.value()
       if (billing.isFinishingCheckout.value) return t('finishingPurchase')
       if (message.value?.ok) return message.value.text
+      if (billing.hasFailedCheckout.value) return t('paymentFailed')
       return isLoading.value ? t('loading') : ''
     }),
     isLoading,

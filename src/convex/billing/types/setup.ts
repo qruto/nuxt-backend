@@ -76,6 +76,8 @@ export interface BillingComponents {
       entityProfile: FunctionReference<'query', 'internal', { entityId: string }, EntityProfile | null>
       /** Hold the owner's one trial for this entity's checkout, or say no when it is spent or held for another entity. */
       claimTrial: FunctionReference<'mutation', 'internal', { ownerUserId: string, entityId: string, holdMs: number }, boolean>
+      /** What `claimTrial` would answer now, holding nothing. */
+      trialLeft: FunctionReference<'query', 'internal', { ownerUserId: string, entityId: string, holdMs: number }, boolean>
       /** Record that a subscription of this entity started its owner's trial. */
       markTrialUsed: FunctionReference<'mutation', 'internal', { ownerUserId: string, entityId: string }, null>
       claimWelcome: FunctionReference<'mutation', 'internal', { address: string, entityId: string }, boolean>

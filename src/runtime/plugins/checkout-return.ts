@@ -12,7 +12,8 @@ import { CHECKOUT_RETURN_PARAM } from '../../convex/core/constants.js'
  * entitlements once, settling a gift bought in that checkout first, while
  * `useBilling().isFinishingCheckout` says so, which the billing section of
  * `<WorkspaceSettings>` and `<PricingTable>` read out as "Finishing your
- * purchase…". Always on. An app's own `checkout_id` is never touched.
+ * purchase…". A payment Dodo says failed reads as `hasFailedCheckout`
+ * instead, and they say so. Always on. An app's own `checkout_id` is never touched.
  *
  * A page without the parameter loads nothing here: the backend client and
  * the refresh are imported only on a return.

@@ -180,11 +180,18 @@ describe('the meter mirror\'s provider side (readMeterUsage)', () => {
     const count = ids.meters.calls!.meterId
     const at = (day: number) => Date.UTC(2026, 11, day)
     const event = (name: string, day: number, amount: number) => ({ id: `evt_${name}_${day}`, name, customerId: null, externalCustomerId: 'org_1', externalId: null, metadata: { amount }, timestamp: at(day) })
-    fake.state.events.push(event('credits', 1, 4), event('credits', 3, 2.5), event('credits', 5, 1), event('calls', 2, 9), event('calls', 4, 9), event('other', 3, 1))
+    fake.state.events.push(event('credits', -40, 100), event('credits', 1, 4), event('credits', 3, 2.5), event('credits', 5, 1), event('credits', 6, 50), event('calls', 2, 9), event('calls', 4, 9), event('other', 3, 1))
 
-    const read = await readMeterUsage({ provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' }, { [sum]: at(2), [count]: at(1) }, at(6))
-    // Only the credits from Dec 2 on (2.5 + 1); every call event, counted, not summed.
-    expect(read).toEqual({ [sum]: { total: 3.5, counts: false }, [count]: { total: 2, counts: true } })
+    // A meter of the merchant's own that takes the same events: never the catalog's, whatever its name or its place in the list.
+    const theirs = stableId('meter', 'theirs')
+    fake.state.meters[theirs] = { ...fake.state.meters[sum]!, id: theirs, name: 'credits', metadata: { key: 'credits' }, aggregation: { func: 'count' }, createdAt: Date.now() + 60_000 }
+    const usage = (since: Record<string, number>) => readMeterUsage({ provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' }, since, at(6))
+
+    // The ledger names a meter by its catalog key. Only the credits from Dec 2 to the end of Dec 5 (2.5 + 1), none from earlier in the year; every call event, counted, not summed.
+    expect(await usage({ credits: at(2), calls: at(1) })).toEqual({ credits: { total: 3.5, counts: false }, calls: { total: 2, counts: true } })
+    // A credit hold 0.6 made names the provider's id, until `billing resync` carries it over.
+    expect(await usage({ [sum]: at(2), [count]: at(1) })).toEqual({ [sum]: { total: 3.5, counts: false }, [count]: { total: 2, counts: true } })
+    expect(await usage({ gone: at(1) })).toEqual({})
   })
 
   it('reads nothing when the provider refuses the token', async () => {

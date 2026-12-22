@@ -285,7 +285,7 @@ export function createGifts(
         message,
         ...(deliverAt === undefined ? {} : { deliverAt }),
       })
-      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, ...(purchaser.email ? { email: purchaser.email } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
+      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, ...(purchaser.email ? { email: purchaser.email } : {}), ...(profile ? { workspace: profile.name } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
     },
   })
 

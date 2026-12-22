@@ -281,6 +281,20 @@ export function createFlows({ state, models, deliveries, now }: FlowContext) {
     if (refusal) throw invalid('discount_id', refusal)
   }
 
+  /**
+   * Refuse a second subscription, as the organization's default does (one
+   * active subscription per customer). An individual customer is known by the
+   * address too, whatever external id the checkout names; a team has none.
+   */
+  const requireNoSubscription = (checkout: CheckoutRecord, productRecord: ProductRecord) => {
+    if (productRecord.recurringInterval === null || checkout.subscriptionId) return
+    const known = knownCheckoutCustomer(checkout)
+    const email = (known ? known.email : checkout.customerEmail)?.toLowerCase()
+    const same = Object.values(state.customers).filter(customer => !customer.deletedAt && (customer.id === known?.id || (email && customer.type === 'individual' && customer.email?.toLowerCase() === email)))
+    const paying = Object.values(state.subscriptions).some(subscription => subscription.endedAt === null && subscription.amount > 0 && same.some(customer => customer.id === subscription.customerId))
+    if (paying) throw invalid('customer_email', 'You already have an active subscription.')
+  }
+
   /** The subscription a paid checkout starts, or the plan change it asks for, announced; `null` for a one-time product. */
   const checkoutSubscription = (checkout: CheckoutRecord, customer: CustomerRecord, productRecord: ProductRecord): SubscriptionRecord | null => {
     if (productRecord.recurringInterval === null) return null
@@ -320,6 +334,7 @@ export function createFlows({ state, models, deliveries, now }: FlowContext) {
   const completeCheckout = (checkout: CheckoutRecord): { order: OrderRecord, subscription: SubscriptionRecord | null } => {
     const productRecord = product(checkout.productId)
     requireRedeemableDiscount(checkout)
+    requireNoSubscription(checkout, productRecord)
     const customer = checkoutCustomer(checkout)
     const amounts = models.checkoutAmounts(checkout)
     Object.assign(checkout, { status: 'confirmed', customerId: customer.id, modifiedAt: now() })

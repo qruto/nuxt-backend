@@ -112,9 +112,10 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   const gifted = computed(() => billing.pass.value !== null)
   const held = computed(() => billing.subscription.value)
   // The provider keeps a subscription's currency on a switch; a gifted plan's holder checks out in the page's.
+  // One that takes a single price per product converts it itself (Dodo's Adaptive Currency): the catalog's price stands.
   const currency = computed(() => {
     const code = held.value?.currency
-    return !gifted.value && typeof code === 'string' && code !== '' ? code.toLowerCase() : undefined
+    return !gifted.value && billing.capabilities.value?.currencies !== false && typeof code === 'string' && code !== '' ? code.toLowerCase() : undefined
   })
   // The page's pricing stands for the switch's while it is in that currency: read apart, in the browser, only otherwise.
   const own = usePricing({

@@ -25,6 +25,7 @@
 
   [data-settings='plan-hint'],
   [data-settings='finishing'],
+  [data-settings='payment-failed'],
   [data-settings='managed'],
   [data-settings='comment-hint'],
   [data-settings='confirm-ends'] {
@@ -32,6 +33,8 @@
     font-size: 0.82rem;
     color: var(--bk-muted);
   }
+
+  [data-settings='payment-failed'] { color: var(--bk-error); }
 
   [data-settings='label-reason'],
   [data-settings='label-comment'] {

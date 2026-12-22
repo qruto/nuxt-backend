@@ -1,7 +1,7 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { claimFor, ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { BillingProvider, BillingProviderOptions } from '../provider.js'
-import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
+import type { ProviderEntity, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { type PolarCatalog, polarCatalog } from './catalog.js'
 import { everyPolarPage, notFound, type Page, pageOf, type Raw, readAs } from './pages.js'
@@ -25,8 +25,14 @@ export { POLAR_READ_EVENTS } from './read.js'
 // - Ordering: every object carries `modified_at` (`null` until first
 //   modified: `created_at` then). Events sent for one change carry the same
 //   one, so they read as one state and its repeats.
-// - The entity is the customer's `external_id`: set by the checkout
-//   (`external_customer_id`) and carried by every subscription and order.
+// - The entity is the customer's `external_id`, carried by every
+//   subscription and order: set by the checkout for a user
+//   (`external_customer_id`), and for a workspace by the customer made
+//   before its first one.
+// - A workspace's customer is a `team`, with its owner as a member and no
+//   email of its own. An individual customer is known by the address too,
+//   and one customer holds one subscription by default: the second workspace
+//   of a person would be refused ("You already have an active subscription.").
 // - A handler has ten seconds; an endpoint is disabled after ten
 //   deliveries fail in a row.
 // - No idempotency key on any create: a write that got no answer is not
@@ -62,6 +68,10 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     return endpoints.find(endpoint => sameUrl(endpoint.url, url))
   }
 
+  /** What an entity's customer is made with: a person's address, or a workspace's name and the owner who answers for it. Polar takes 256 characters of a name. */
+  const customerOf = ({ kind, email, name, owner = { email } }: ProviderEntity): Raw =>
+    kind === 'workspace' ? { type: 'team', name: name?.slice(0, 256) || undefined, owner: { email: owner.email, name: owner.name?.slice(0, 256) || undefined } } : { email }
+
   const patchEndpoint = (endpointId: string, body: Raw) => call<Raw>('webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(endpointId)}`, body })
 
   const customers: PolarProvider['customers'] = {
@@ -78,7 +88,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     // No idempotency key: Polar refuses a second customer with the same external id, and the first one is the answer.
     create: async (entity) => {
       try {
-        const created = await call<Raw>('customer creation', { method: 'POST', path: 'customers/', body: { external_id: entity.id, email: entity.email, metadata: { [ENTITY_METADATA_KEY]: entity.id, kind: entity.kind } } })
+        const created = await call<Raw>('customer creation', { method: 'POST', path: 'customers/', body: { external_id: entity.id, ...customerOf(entity), metadata: { [ENTITY_METADATA_KEY]: entity.id, kind: entity.kind } } })
         return { id: readAs('customer creation', str(created?.id)) }
       }
       catch (error) {
@@ -122,13 +132,16 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     environment,
     capabilities: BILLING_CAPABILITIES.polar,
     createCheckout: async (input) => {
+      // A workspace no address is known for stays Polar's to make, from what the buyer types.
+      const makesTeam = input.entity.kind === 'workspace' && Boolean(input.entity.owner?.email || input.entity.email)
+      const customerId = input.customerId ?? (makesTeam ? (await customers.create(input.entity, `customer:${input.entity.id}`)).id : undefined)
       const created = await call<Raw>('checkout', {
         method: 'POST',
         path: 'checkouts/',
         body: {
           products: [input.productId],
-          // The customer when the app knows one; else the entity's id, which Polar makes the new customer's external id.
-          ...(input.customerId ? { customer_id: input.customerId } : { external_customer_id: input.entity.id, customer_email: input.entity.email, customer_name: input.name }),
+          // The customer when there is one; else the entity's id, which Polar makes the new customer's external id.
+          ...(customerId ? { customer_id: customerId } : { external_customer_id: input.entity.id, customer_email: input.entity.email, customer_name: input.name }),
           success_url: input.successUrl,
           discount_id: input.discountId,
           // A code applied up front needs codes allowed on the session it is applied to.
@@ -156,7 +169,10 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       return { status: 'completed', orderId: str(order?.id), subscriptionId: str(order?.subscription_id) ?? str(checkout?.subscription_id) }
     },
     createPortal: async (customerId, options) => {
-      const session = await call<Raw>('portal session', { method: 'POST', path: 'customer-sessions/', body: { customer_id: customerId, return_url: options?.returnUrl } })
+      // A team's session names one of its members: the owner's, which an individual customer has too.
+      const owners = options?.kind === 'workspace' ? await call<Page>('customer owner', { method: 'GET', path: `customers/${id(customerId)}/members`, query: { role: 'owner', limit: 1 } }) : undefined
+      const owner = (Array.isArray(owners?.items) ? owners.items[0] : undefined) as Raw | undefined
+      const session = await call<Raw>('portal session', { method: 'POST', path: 'customer-sessions/', body: { customer_id: customerId, member_id: str(owner?.id) ?? undefined, return_url: options?.returnUrl } })
       return { url: providerUrl('polar', 'portal session', session?.customer_portal_url) }
     },
     verifyRedirect: async () => {

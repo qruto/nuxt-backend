@@ -20,6 +20,9 @@ export interface ProviderEntity {
   id: string
   kind: 'user' | 'workspace'
   email: string
+  /** A workspace's name and who owns it, where the app knows them: Polar's customer of a workspace is made with them. The others know it by `email`. */
+  name?: string
+  owner?: { email: string, name?: string }
 }
 
 /**
@@ -87,7 +90,7 @@ export interface ProviderSubscription {
   currentPeriodStart: number
   /** When the period ends and the next charge falls; `null` once ended. */
   currentPeriodEnd: number | null
-  /** When the trial ends, while one runs or after it did; `null` for none. */
+  /** When the trial ends, while one runs or after it did; `null` for none, and for one that never ran: the first payment was declined or never made (http.ts `trialEndOf`). */
   trialEnd: number | null
   /** When it ended; `null` while it runs. */
   endedAt: number | null

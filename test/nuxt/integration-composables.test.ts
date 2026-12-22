@@ -242,6 +242,19 @@ describe('useBilling', () => {
     for (const field of ['trial', 'discountId', 'productIds']) expect(sent).not.toHaveProperty(field)
   })
 
+  it('says a checkout\'s payment failed until the next checkout starts', async () => {
+    const { failedCheckout } = await import('../../src/runtime/billing/utils/checkout-return')
+    const api = { createCheckout: checkoutRef } as unknown as BillingApi
+    vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/c' })
+    stubNewTab()
+    const { result } = await mountWithConvex(client, () => useBilling({ api }))
+    expect(result.hasFailedCheckout.value).toBe(false)
+    failedCheckout.value = true
+    expect(result.hasFailedCheckout.value).toBe(true)
+    await result.checkout({ plan: 'pro' })
+    expect(result.hasFailedCheckout.value).toBe(false)
+  })
+
   it('checkout redirects in the same tab when redirect is set', async () => {
     const api = { createCheckout: checkoutRef } as unknown as BillingApi
     vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/c' })

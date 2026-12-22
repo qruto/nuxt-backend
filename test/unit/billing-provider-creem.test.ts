@@ -302,7 +302,7 @@ const fixtures: ProviderFixtures = {
   timeless: ['order', 'refund'],
   lacks: { pendingChange: true, refundRead: true, reversalOutcomes: true },
   subscriptionEvent: (state, stamp) => envelope('subscription.update', subscriptionData(state), stamp),
-  statusEvent: (status, stamp) => envelope('subscription.update', { ...subscriptionData(subscriptionState()), status }, stamp),
+  statusEvent: (status, stamp, state) => envelope('subscription.update', { ...subscriptionData(subscriptionState(state)), status }, stamp),
   // The entity under every key but the subscription's own `entity_id`: other keys of its metadata, the customer's metadata and external id, the checkout's `request_id`.
   entityDecoy: (stamp) => {
     const data = subscriptionData(subscriptionState({ entityId: null }))

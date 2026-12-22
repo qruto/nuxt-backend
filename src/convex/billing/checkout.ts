@@ -3,6 +3,7 @@ import { v } from 'convex/values'
 import { planPricesByCurrency, providerTrialOf, trialDaysOf } from './catalog.js'
 import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pricesManyCurrencies } from './adapter.js'
 import type { CheckoutInput } from './providers/provider.js'
+import type { ProviderEntity } from './providers/records.js'
 import { sha256Hex } from './providers/http.js'
 import { consentMetadata, DIGITAL_CONSENT } from './consent.js'
 import { BillingHttpError } from './providers/types.js'
@@ -310,7 +311,7 @@ export function createCheckoutFunctions(
     const profile = await profileOf(ctx, userId)
     const trialDays = await trialFor(ctx, userId, profile, product, options.trial)
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
-    const input = checkoutInputOf(entity, options, { productId, product, customerId: await reads.customerId(ctx, userId), discountCode, trialDays, openedBy })
+    const input = checkoutInputOf(entity, options, { productId, product, profile, customerId: await reads.customerId(ctx, userId), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
     const consented = options.digitalConsent === true
     // A plan paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second plan checkout opens.
@@ -331,11 +332,24 @@ export function createCheckoutFunctions(
     }
   }
 
+  /**
+   * A workspace's name and the owner its customer is made with: the address
+   * the app names (a prefill's, or its own resolver's), else its owner's.
+   * Not the buyer's: a manager may open the first checkout and leave it, and
+   * the customer stays.
+   */
+  const workspaceOf = (entity: BillingEntity, profile: EntityProfile | null, prefill: CheckoutOptions['prefill']): Pick<ProviderEntity, 'name' | 'owner'> => {
+    if (!profile) return {}
+    const named = prefill?.email || (config.resolveEntity ? entity.email : '')
+    const owner = named ? { email: named, name: prefill?.name } : profile.owner && { email: profile.owner.email, name: prefill?.name || profile.owner.name }
+    return { name: profile.name, ...(owner ? { owner } : {}) }
+  }
+
   /** What an adapter's checkout is asked for, but its return address and its key: the terms a reused one must match. */
-  const checkoutInputOf = (entity: BillingEntity, options: Asked, terms: { productId: string, product: NonNullable<CatalogProduct>, customerId: string | null, discountCode: string | undefined, trialDays: number | undefined, openedBy: string | undefined }): Omit<CheckoutInput, 'successUrl' | 'idempotencyKey'> => ({
+  const checkoutInputOf = (entity: BillingEntity, options: Asked, terms: { productId: string, product: NonNullable<CatalogProduct>, profile: EntityProfile | null, customerId: string | null, discountCode: string | undefined, trialDays: number | undefined, openedBy: string | undefined }): Omit<CheckoutInput, 'successUrl' | 'idempotencyKey'> => ({
     productId: terms.productId,
     kind: terms.product.kind === 'plan' ? 'subscription' : 'one_time',
-    entity: { id: entity.id, kind: entity.kind, email: options.prefill?.email || entity.email || '' },
+    entity: { id: entity.id, kind: entity.kind, email: options.prefill?.email || entity.email || '', ...workspaceOf(entity, terms.profile, options.prefill) },
     ...(terms.customerId ? { customerId: terms.customerId } : {}),
     ...(options.prefill?.name && capabilities.prefillName ? { name: options.prefill.name } : {}),
     ...(terms.discountCode ? { discountCode: terms.discountCode } : {}),

@@ -5,12 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { lockOf, packagedFunctions, renderLock } from '../../src/api-lock'
 import { backendLayoutFindings, meterMirrorFindings, overrideFindings, sweepHandleFindings } from '../../src/api-doctor'
 import { type BackendFile, readBackendFile, setsOption } from '../../src/backend-file'
+import { readMeterUsage } from '../../src/cli/billing/doctor'
+import { polarProvider } from '../../src/cli/billing/provider'
 import { repairProjectFiles } from '../../src/cli/repair'
 import { runConvex } from '#hub/convex-cli'
 import { applyProductionPosture, type PreflightFinding } from '../../src/diagnostics/findings'
 import { managedFilesFinding, managedHash, managedState, stamped, syncManagedFiles } from '../../src/managed-files'
 import { keepManagedFiles, watchManagedFiles } from '../../src/scaffold'
 import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES, managedTemplates } from '../../src/templates'
+import { createPolarFake } from '../fixtures/polar-fake/server'
 
 // The guards that keep the zero-scaffold CLI from losing an app's work or
 // passing what it should refuse: the managed-file states, the writes that
@@ -356,30 +359,37 @@ describe('meterMirrorFindings', () => {
     expect(await meterMirrorFindings(rootDir, { prod: false, now })).toEqual([])
   })
 
-  /** A deployment with nothing waiting, whose sent spends come back in the pages given, one per inline query. */
-  const sent = (...pages: Array<Record<string, { units: number, count: number, firstAt: number }>>) => {
+  interface Spend { meterId: string, amount: number, overage?: number, at: number }
+
+  /** A deployment with nothing waiting that holds these sent spends, a page each: the doctor's inline query runs on them. */
+  const sent = (...pages: Spend[][]) => {
     let page = 0
     vi.mocked(runConvex).mockImplementation((async (_root: string, args: string[]) => {
       if (args.includes('records:mirrorDrift')) return { stdout: JSON.stringify({ pending: 0, oldestAt: null, mirrored: true }), stderr: '' }
-      const meters = pages[page] ?? {}
+      const rows = pages[page] ?? []
       page += 1
-      return { stdout: JSON.stringify({ meters, isDone: page >= pages.length, cursor: `c${page}` }), stderr: '' }
+      const paginate = async () => ({ page: rows, isDone: page >= pages.length, continueCursor: `c${page}` })
+      const run = new Function('ctx', `return (async () => { ${args.at(-1)} })()`) as (ctx: unknown) => Promise<unknown>
+      return { stdout: JSON.stringify(await run({ db: { query: () => ({ withIndex: () => ({ paginate }) }) } })), stderr: '' }
     }) as never)
   }
+  const at = (day: number, hour = 0) => Date.UTC(2026, 11, day, hour)
+  /** Midnight of `now`'s day: the end of the last whole one. */
+  const midnight = Date.UTC(2027, 0, 1)
 
-  it('compares the usage each provider meter ingested with what the ledger sent it, since its first spend there, never a balance', async () => {
+  it('compares the usage each provider meter ingested with what the ledger sent it, over the whole days since its first spend there, never a balance', async () => {
     sent(
-      { mtr_sum: { units: 30, count: 3, firstAt: Date.UTC(2026, 11, 2) }, mtr_count: { units: 9, count: 2, firstAt: Date.UTC(2026, 11, 5) } },
-      { mtr_sum: { units: 12.5, count: 1, firstAt: Date.UTC(2026, 11, 1) } },
+      [{ meterId: 'credits', amount: 30, at: at(3, 10) }, { meterId: 'calls', amount: 4, at: at(5, 15) }, { meterId: 'calls', amount: 5, at: at(6) }],
+      // The first spend's own day, and today, are no whole days.
+      [{ meterId: 'credits', amount: 12.5, at: at(1, 9) }, { meterId: 'credits', amount: 7, at: midnight + 1 }],
     )
-    const readIngested = vi.fn(async () => ({ mtr_sum: { total: 50, counts: false }, mtr_count: { total: 2, counts: true } }))
+    const readIngested = vi.fn(async () => ({ credits: { total: 50, counts: false }, calls: { total: 1, counts: true } }))
     const [found] = await meterMirrorFindings(rootDir, { prod: true, now, readIngested })
 
-    // Each meter from its own first sent spend, across every page, up to now.
-    expect(readIngested).toHaveBeenCalledWith({ mtr_sum: Date.UTC(2026, 11, 1), mtr_count: Date.UTC(2026, 11, 5) }, now)
-    // The summing meter took 50 units where the ledger sent 42.5; the counting one took the ledger's two spends.
-    expect(found).toMatchObject({ id: 'billing-meter-mirror', status: 'warn', message: expect.stringContaining('meter mtr_sum ingested 50 units, the ledger sent 42.5') })
-    expect(found!.message).not.toContain('mtr_count')
+    // Each meter from the midnight after its own first sent spend, across every page, up to today's.
+    expect(readIngested).toHaveBeenCalledWith({ credits: at(2), calls: at(6) }, midnight)
+    expect(found).toMatchObject({ id: 'billing-meter-mirror', status: 'warn', message: expect.stringContaining('meter credits ingested 50 units, the ledger sent 30') })
+    expect(found!.message).not.toContain('calls')
     expect(found!.message).not.toMatch(/balance \d/)
     // The second page was asked for by the first one's cursor.
     const queries = vi.mocked(runConvex).mock.calls.map(([, args]) => args as string[]).filter(args => args.includes('--inline-query'))
@@ -388,35 +398,65 @@ describe('meterMirrorFindings', () => {
     expect(queries[0]).toEqual(expect.arrayContaining(['--prod', '--component', 'backend']))
   })
 
+  // Seen live: Polar counts the whole first day, month or year of a window, so usage from before the ledger's first spend read as a surplus.
+  it('counts no usage the meter took before the ledger\'s first spend, the same day or earlier in the year', async () => {
+    const fake = createPolarFake({ baseUrl: 'http://127.0.0.1:4750', fetcher: async () => new Response('Accepted', { status: 202 }) })
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => fake.handle(new Request(input, init)))
+    const target = { provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' } as const
+    const readIngested = (since: Record<string, number>, until: number) => readMeterUsage(target, since, until)
+    const { id } = await polarProvider(target).meters.create({ key: 'credits', eventName: 'credits', property: 'amount' })
+    const took = (amount: number, timestamp: number) => fake.state.events.push({ id: `evt_${timestamp}`, name: 'credits', customerId: null, externalCustomerId: 'org_1', externalId: null, metadata: { amount }, timestamp })
+    const spends = [{ meterId: 'credits', amount: 404, overage: 5, at: at(16, 14) }, { meterId: 'credits', amount: 3, at: at(20, 8) }, { meterId: 'credits', amount: 2, at: midnight + 3_600_000 }]
+    took(200, Date.UTC(2026, 2, 4))
+    took(54, at(16, 9))
+    for (const { amount, overage = amount, at } of spends) took(overage, at)
+    expect(Object.keys(fake.state.meters)).toEqual([id])
+
+    sent(spends)
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested }))[0]).toMatchObject({ status: 'pass' })
+    // Usage the ledger never sent, on a whole day since, is still found.
+    took(1, at(21))
+    sent(spends)
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested }))[0]).toMatchObject({ status: 'warn', message: expect.stringContaining('meter credits ingested 4 units, the ledger sent 3') })
+    fake.close()
+    vi.unstubAllGlobals()
+  })
+
+  it('compares nothing before a whole day has passed, and a year at most', async () => {
+    const readIngested = vi.fn(async () => ({ credits: { total: 1, counts: false } }))
+    sent([{ meterId: 'credits', amount: 5, at: at(31, 10) }, { meterId: 'credits', amount: 5, at: midnight }])
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested }))[0]).toMatchObject({ status: 'pass' })
+    expect(readIngested).not.toHaveBeenCalled()
+
+    sent([{ meterId: 'credits', amount: 9, at: Date.UTC(2024, 0, 1) }, { meterId: 'credits', amount: 9, at: Date.UTC(2025, 5, 1) }, { meterId: 'credits', amount: 1, at: at(2) }])
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested }))[0]).toMatchObject({ status: 'pass' })
+    expect(readIngested).toHaveBeenCalledWith({ credits: midnight - 365 * 86_400_000 }, midnight)
+  })
+
   it('totals the overage the ledger sent, never the whole of a spend its credits partly covered', async () => {
-    sent({})
-    await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({}) })
-    const query = vi.mocked(runConvex).mock.calls.map(([, args]) => args as string[]).find(args => args.includes('--inline-query'))!.at(-1)!
-    // The inline query, run on the rows the mirror sent: one of 520 credits, 20 past them; one from before the mirror sent overage alone.
-    const rows = [{ meterId: 'mtr_sum', amount: 520, overage: 20, at: 2 }, { meterId: 'mtr_sum', amount: 3, at: 1 }]
-    const paginate = async () => ({ page: rows, isDone: true, continueCursor: 'end' })
-    const ctx = { db: { query: () => ({ withIndex: () => ({ paginate }) }) } }
-    const run = new Function('ctx', `return (async () => { ${query} })()`) as (ctx: unknown) => Promise<{ meters: Record<string, { units: number }> }>
-    expect((await run(ctx)).meters).toEqual({ mtr_sum: { units: 23, count: 2, firstAt: 1 } })
+    // A spend of 520 credits, 20 past them; one from before the mirror sent overage alone.
+    sent([{ meterId: 'credits', amount: 1, at: at(1) }, { meterId: 'credits', amount: 520, overage: 20, at: at(2) }, { meterId: 'credits', amount: 3, at: at(2, 5) }])
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({ credits: { total: 23, counts: false } }) }))[0]).toMatchObject({ status: 'pass' })
   })
 
   it('passes when the totals match, counts spends on a meter that counts events, and names a meter the provider lost', async () => {
-    sent({ mtr_sum: { units: 7.25, count: 2, firstAt: 1 }, mtr_count: { units: 40, count: 4, firstAt: 1 } })
-    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({ mtr_sum: { total: 7.25, counts: false }, mtr_count: { total: 4, counts: true } }) }))[0])
+    const calls = [1, 2, 2, 2, 2].map(day => ({ meterId: 'calls', amount: 10, at: at(day) }))
+    sent([...calls, { meterId: 'credits', amount: 1, at: at(1) }, { meterId: 'credits', amount: 7.25, at: at(2) }])
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({ credits: { total: 7.25, counts: false }, calls: { total: 4, counts: true } }) }))[0])
       .toMatchObject({ status: 'pass', message: expect.stringMatching(/has every spend/) })
     // A count meter compared by units would be drift: 40 against 4.
-    sent({ mtr_count: { units: 40, count: 4, firstAt: 1 } })
-    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({ mtr_count: { total: 40, counts: true } }) }))[0])
-      .toMatchObject({ status: 'warn', message: expect.stringContaining('meter mtr_count ingested 40 events, the ledger sent 4') })
-    sent({ mtr_gone: { units: 5, count: 1, firstAt: 1 } })
+    sent(calls)
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({ calls: { total: 40, counts: true } }) }))[0])
+      .toMatchObject({ status: 'warn', message: expect.stringContaining('meter calls ingested 40 events, the ledger sent 4') })
+    sent(calls)
     expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({}) }))[0])
-      .toMatchObject({ status: 'warn', message: expect.stringContaining('the ledger sent meter mtr_gone 5 units, and the provider no longer has that meter') })
+      .toMatchObject({ status: 'warn', message: expect.stringContaining('the provider no longer has the meter calls the ledger sent spends to') })
   })
 
   it('leaves the totals out when the provider or the deployment cannot be read, or nothing was sent yet', async () => {
-    sent({ mtr_sum: { units: 3, count: 1, firstAt: 1 } })
+    sent([{ meterId: 'credits', amount: 3, at: at(1) }])
     expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => null }))[0]).toMatchObject({ status: 'pass' })
-    sent({})
+    sent([])
     const readIngested = vi.fn(async () => ({}))
     expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested }))[0]).toMatchObject({ status: 'pass' })
     expect(readIngested).not.toHaveBeenCalled()

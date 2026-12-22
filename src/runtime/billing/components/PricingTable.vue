@@ -244,6 +244,12 @@ const busy = table.isLoading
     >
       {{ t('finishingPurchase') }}
     </p>
+    <p
+      v-if="billing.hasFailedCheckout.value"
+      data-pricing="payment-failed"
+    >
+      {{ t('paymentFailed') }}
+    </p>
     <template v-if="switchesInterval">
       <slot
         name="interval"

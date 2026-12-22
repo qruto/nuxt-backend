@@ -86,9 +86,12 @@
   }
 
   /* Back from checkout, while the new plan is read. */
-  [data-pricing='finishing'] {
+  [data-pricing='finishing'],
+  [data-pricing='payment-failed'] {
     margin: 0;
     font-size: 0.85rem;
     color: var(--bk-muted);
   }
+
+  [data-pricing='payment-failed'] { color: var(--bk-error); }
 }

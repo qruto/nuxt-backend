@@ -46,7 +46,10 @@ const STATE_WORDS: Record<PlanState, () => [string, string | null]> = {
   canceling: () => [t('cancels'), ending()],
   changing: () => {
     const change = props.billing.pendingChange.value!
-    return [t('changing'), t('changesTo', { plan: view.planName(change.plan) ?? t('unknownPlan'), date: section.date(change.appliesAt) ?? '' })]
+    const plan = view.planName(change.plan) ?? t('unknownPlan')
+    // Another period is said too: it can be all that changes.
+    const other = change.interval !== null && change.interval !== props.billing.subscription.value?.interval
+    return [t('changing'), t('changesTo', { plan: other ? t(`billedAt.${change.interval!}`, { plan }) : plan, date: section.date(change.appliesAt) ?? '' })]
   },
   trialing: () => [t('onTrial'), when('trialEnds', props.billing.trialEnd.value)],
   active: () => [t('planActive'), when('renews', periodEnd())],
@@ -126,7 +129,7 @@ const benefitsTitle = view.partId('benefits', 'title')
     <p data-settings="plan-name">
       {{ view.context.value.planName }}
     </p>
-    <!-- Why the plan could not be read; the status region announces a return's finish. -->
+    <!-- Why the plan could not be read; the status region announces how a return from checkout went. -->
     <p
       v-if="failed"
       data-settings="plan-error"
@@ -139,6 +142,12 @@ const benefitsTitle = view.partId('benefits', 'title')
       data-settings="finishing"
     >
       {{ t('finishingPurchase') }}
+    </p>
+    <p
+      v-if="billing.hasFailedCheckout.value"
+      data-settings="payment-failed"
+    >
+      {{ t('paymentFailed') }}
     </p>
     <template v-if="section.state.value && words">
       <!-- Focus lands here once a cancellation went through. -->

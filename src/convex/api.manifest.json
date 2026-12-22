@@ -646,7 +646,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "ef570513d1fc08ab",
+      "returns": "727f51d286a5db01",
       "policy": {
         "access": "user",
         "entity": "read"

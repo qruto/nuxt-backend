@@ -12,8 +12,8 @@ import type { Order } from '../../src/convex/billing/types/options'
 import type { BillingEvent, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
 import type { Billing } from '#hub/billing-records'
-import { asUser, backendTest } from 'nuxt-backend/test'
-import { seedLegacyRow } from '../helpers/billing-records'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import { seedLegacyRow, seedSubscription } from '../helpers/billing-records'
 import { registrationBackend } from '../helpers/registration-backend'
 
 // The flows every adapter provider must carry the same way, through the
@@ -394,6 +394,88 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(opened().map(call => call.body.trial_period_days)).toEqual([7])
       // Held for Ada's workspace: another of hers can't claim it meanwhile.
       expect(await t.mutation(components.backend.billing.claimTrial, { ownerUserId: ada.userId, entityId: 'workspace_other', holdMs: 60_000 })).toBe(false)
+    })
+
+    /** A trial that never ran: a card declined at the checkout, as each provider holds the subscription after. */
+    const declinedTrial = (entityId: string): Record<string, unknown> => {
+      const end = Date.now() + 7 * 24 * 3600_000
+      return {
+        polar: () => events.subscription(entityId, { status: 'incomplete_expired', trial_end: new Date(end).toISOString(), ended_at: new Date().toISOString() }),
+        stripe: () => events.subscription(entityId, { status: 'incomplete_expired', trial_end: Math.floor(end / 1000), ended_at: Math.floor(Date.now() / 1000) }),
+        dodo: () => events.subscription(entityId, { status: 'failed', trial_period_days: 7, previous_billing_date: new Date(Date.now() - 60_000).toISOString(), next_billing_date: new Date(end).toISOString() }),
+        creem: () => events.subscription(entityId, { status: 'canceled', canceled_at: new Date().toISOString() }),
+      }[fixture.name]()
+    }
+    /** A trial that runs now. */
+    const runningTrial = (entityId: string): Record<string, unknown> => {
+      const end = Date.now() + 7 * 24 * 3600_000 - 60_000
+      return {
+        polar: () => events.subscription(entityId, { status: 'trialing', trial_end: new Date(end).toISOString() }),
+        stripe: () => events.subscription(entityId, { status: 'trialing', trial_end: Math.floor(end / 1000) }),
+        dodo: () => events.subscription(entityId, { trial_period_days: 7, next_billing_date: new Date(end).toISOString() }),
+        creem: () => events.subscription(entityId, { status: 'trialing', current_period_end_date: new Date(end).toISOString() }),
+      }[fixture.name]()
+    }
+    /** A second workspace of a person's own, with them in it. */
+    const secondWorkspaceOf = async (person: Caller): Promise<Caller> => {
+      const workspaceId = await seedWorkspace(t, { name: 'Second' })
+      await t.mutation((components.backend as unknown as { adapter: { create: FunctionReference<'mutation', 'internal'> } }).adapter.create, { input: { model: 'member', data: { organizationId: workspaceId, userId: person.userId, role: 'owner', createdAt: Date.now() } } } as never)
+      const inIt = t.withIdentity({ subject: person.userId, issuer: process.env.CONVEX_SITE_URL ?? 'https://convex.test', email: person.email, emailVerified: true, activeOrganizationId: workspaceId, sessionId: person.sessionId, authTime: Date.now() })
+      return Object.assign(inIt, { userId: person.userId, email: person.email, workspaceId, sessionId: person.sessionId }) as Caller
+    }
+    const canTrial = async (caller: Caller) => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing | null)?.canTrial
+    /** Open a checkout of Basic, which has a 7-day trial, and say whether the provider was asked for it. */
+    const trialAsked = async (caller: Caller) => {
+      await caller.action(fn<'action'>('backend:createCheckout'), { plan: 'basic', interval: 'year', origin: SITE, successUrl: `${SITE}/billing` })
+      return /"trial_period_days":"?7|"allow_trial":true/.test(JSON.stringify(opened().at(-1)!.body))
+    }
+
+    test('a declined card leaves the owner\'s one trial, delivered or read by a resync: the page offers it still, and the checkout has it', async () => {
+      const ada = await freeAda()
+      expect(await canTrial(ada)).toBe(true)
+      const declined = declinedTrial(ada.workspaceId!)
+      expect((await deliver(events.updated(declined))).status).toBe(200)
+      expect(await t.action(internalFn('backend:resyncEntitlements'), { entityId: ada.workspaceId! })).toBe('synced')
+      expect(await current(ada)).toBeNull()
+      expect(await canTrial(ada)).toBe(true)
+      expect(await trialAsked(ada)).toBe(true)
+    })
+
+    test('a trial that ran uses the owner\'s one, though it was cancelled before its first charge: the page offers none in any workspace of theirs, and the checkout has none', async () => {
+      const ada = await freeAda()
+      const second = await secondWorkspaceOf(ada)
+      expect(await canTrial(second)).toBe(true)
+      const trial = runningTrial(ada.workspaceId!)
+      expect((await deliver(events.created(trial))).status).toBe(200)
+      expect(await current(ada)).toMatchObject({ status: 'trialing' })
+      expect([await canTrial(ada), await canTrial(second)]).toEqual([false, false])
+      expect((await deliver(events.ended(trial))).status).toBe(200)
+      expect(await current(ada)).toBeNull()
+      expect([await canTrial(ada), await canTrial(second)]).toEqual([false, false])
+      expect([await trialAsked(ada), await trialAsked(second)]).toEqual([false, false])
+    })
+
+    test('offers no trial on a paid plan, nor after one the records alone know of, as a resync reads it back', async () => {
+      const ada = await freeAda()
+      const second = await secondWorkspaceOf(ada)
+      const paid = events.subscription(ada.workspaceId!)
+      expect((await deliver(events.created(paid))).status).toBe(200)
+      expect(await current(ada)).toMatchObject({ status: 'active', trialEnd: null })
+      expect([await canTrial(ada), await canTrial(second)]).toEqual([false, true])
+      const ended = Date.now() - 60_000
+      await seedSubscription(t, second.workspaceId!, { subscriptionId: 'sub_before', customerId: 'cus_before', productId: 'prod_before', status: 'ended', trialEnd: ended, endedAt: ended, currentPeriodEnd: null, activated: false })
+      expect((await deliver(events.ended(paid))).status).toBe(200)
+      expect([await canTrial(ada), await canTrial(second)]).toEqual([false, false])
+    })
+
+    test('reading whether a trial is left holds none: a checkout does, and the owner\'s other workspace reads so', async () => {
+      const ada = await freeAda()
+      const second = await secondWorkspaceOf(ada)
+      expect([await canTrial(ada), await canTrial(ada), await canTrial(second)]).toEqual([true, true, true])
+      expect(await trialAsked(second)).toBe(true)
+      // Held for the second one's checkout: its own page offers it still, the first's none, as its checkout would have none.
+      expect([await canTrial(second), await canTrial(ada)]).toEqual([true, false])
+      expect(await trialAsked(ada)).toBe(false)
     })
 
     test('hands the open checkout out again for the same product and terms, opens another for new terms, and keeps the consent a plan checkout showed', async () => {

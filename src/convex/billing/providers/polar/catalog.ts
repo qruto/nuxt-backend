@@ -135,9 +135,9 @@ export function polarCatalog(call: ProviderCall): PolarCatalog {
           metadata: tagged(key),
         },
       }))),
-      // In whole years: the window's total is the same whatever the buckets.
+      // By the day: Polar counts whole the first and the last bucket a window touches, whatever the interval, and refuses over 366 days of these.
       total: async (meterId, { from, until }) => {
-        const read = await call<Raw>('meter total', { method: 'GET', path: `meters/${id(meterId)}/quantities`, query: { start_timestamp: new Date(from).toISOString(), end_timestamp: new Date(until).toISOString(), interval: 'year' } })
+        const read = await call<Raw>('meter total', { method: 'GET', path: `meters/${id(meterId)}/quantities`, query: { start_timestamp: new Date(from).toISOString(), end_timestamp: new Date(until - 1).toISOString(), interval: 'day' } })
         return readAs('meter total', num(read?.total))
       },
     },

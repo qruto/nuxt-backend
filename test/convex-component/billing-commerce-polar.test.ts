@@ -146,6 +146,7 @@ commerceSuite({
       if (call.path === 'checkouts/chk_1') return json(state.objects.checkout ?? { id: 'chk_1', status: 'open' })
       if (call.path === 'customer-sessions') return json({ customer_portal_url: 'https://sandbox.polar.sh/portal/1' })
       if (call.path === 'customers' && call.method === 'POST') return json({ id: CUSTOMER })
+      if (call.path === `customers/${CUSTOMER}/members`) return page([{ id: 'mem_owner', role: 'owner' }])
       if (call.path === `customers/${CUSTOMER}` && call.method === 'DELETE') return new Response(null, { status: 204 })
       // `billing resync`'s reads: the customer by the entity's id, then its subscriptions.
       const holding = Object.values(state.subscriptions)

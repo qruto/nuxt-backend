@@ -914,6 +914,7 @@ interface UseBillingReturn {
   isPending: ComputedRef<boolean>
   capabilities: ComputedRef<BillingCapabilities | null>
   canManage: ComputedRef<boolean>
+  canTrial: ComputedRef<boolean>
   saveOffers: ComputedRef<boolean>
   softOptIn: ComputedRef<boolean>
   canPause: ComputedRef<boolean>
@@ -926,6 +927,7 @@ interface UseBillingReturn {
   isPaused: ComputedRef<boolean>
   isPastDue: ComputedRef<boolean>
   isFinishingCheckout: ComputedRef<boolean>
+  hasFailedCheckout: ComputedRef<boolean>
   pendingChange: ComputedRef<PendingPlanChange | null>
   changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null }) => PlanChangePreview | null
   checkout: (item: CheckoutItem, options?: CheckoutOptions) => Promise<string>
@@ -1150,6 +1152,7 @@ interface Billing {
   provider: BillingProviderName
   capabilities: BillingCapabilities
   canManage: boolean
+  canTrial: boolean
   saveOffers: boolean
   softOptIn: boolean
   plan: string | null

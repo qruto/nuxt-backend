@@ -5,7 +5,7 @@ import { computed, createApp, ref } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useNuxtApp, useRouter } from '#imports'
-import { entitlementSync, finishCheckoutReturn, finishingCheckout, withoutCheckoutReturn } from '../../src/runtime/billing/utils/checkout-return'
+import { entitlementSync, failedCheckout, finishCheckoutReturn, finishingCheckout, withoutCheckoutReturn } from '../../src/runtime/billing/utils/checkout-return'
 
 // The return from checkout: the server sends a plan or pack checkout back
 // with `?checkout_return=`, and the client takes it off the address, then refreshes
@@ -56,6 +56,34 @@ describe('finishing a return from checkout', () => {
     expect(finishingCheckout.value).toBe(false)
     // An empty id (the placeholder the provider did not fill) refreshes nothing.
     expect(await finishCheckoutReturn({ query: { checkout_return: '' }, strip, sync: vi.fn() })).toBe(false)
+  })
+})
+
+describe('a return from a payment that failed', () => {
+  /** What a return with this address says while it refreshes and after, and whether it refreshed. */
+  async function returning(query: Record<string, string>) {
+    const said: Array<[finishing: boolean, failed: boolean]> = []
+    const say = () => said.push([finishingCheckout.value, failedCheckout.value])
+    const refresh = vi.fn(async () => {
+      say()
+    })
+    const strip = vi.fn()
+    await finishCheckoutReturn({ query, strip, sync: refresh })
+    say()
+    return { said, stripped: strip.mock.calls[0]?.[0], refreshed: refresh.mock.calls.length }
+  }
+
+  it('says so when Dodo adds status=failed, never that it is finishing, and takes it off; the records are read all the same', async () => {
+    expect(await returning({ tab: 'plan', checkout_return: 'ret_declined', subscription_id: 'sub_1', status: 'failed', email: 'buyer@example.com' })).toEqual({ said: [[false, true], [false, true]], stripped: { tab: 'plan' }, refreshed: 1 })
+    // The next checkout's return takes it back.
+    expect(await returning({ checkout_return: 'ret_paid', subscription_id: 'sub_2', status: 'active' })).toEqual({ said: [[true, false], [false, false]], stripped: {}, refreshed: 1 })
+  })
+
+  it('says nothing for any other status, the app\'s own one, or a return the provider signed', async () => {
+    for (const status of ['succeeded', 'active', 'pending', 'processing', 'FAILED', '']) expect((await returning({ checkout_return: `ret_${status}`, status })).said.at(-1), status).toEqual([false, false])
+    // Before the package's parameter it is the app's.
+    expect((await returning({ status: 'failed', checkout_return: 'ret_own' })).said.at(-1)).toEqual([false, false])
+    expect((await returning({ checkout_return: 'ret_signed', status: 'failed', signature: 'sig' })).said.at(-1)).toEqual([false, false])
   })
 })
 

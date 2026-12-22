@@ -199,6 +199,7 @@ async function polarApi(input: RequestInfo | URL, init?: RequestInit): Promise<R
     return made instanceof Response ? made.clone() : json(made)
   }
   if (subscriptionId && call.method === 'PATCH') return json(polarSubscription(subscriptionId, call.body))
+  if (route === 'POST customers') return json({ id: 'cus_team' })
   if (route === 'POST checkouts') return json({ id: 'co_1', url: 'https://checkout/1', client_secret: 'cs_1', expires_at: new Date(Date.now() + DAY).toISOString() })
   if (route === 'PATCH checkouts/client/cs_1') return json({})
   if (orderId && invoice && call.method === 'GET') return json({ url: 'https://invoices/1.pdf' })
@@ -876,8 +877,23 @@ describe('one trial per owner, across workspaces', () => {
     await billing.checkout(ctx as never, { ...sent, trial: { interval: 'day', count: 14 } })
 
     expect(ctx.runQuery).toHaveBeenCalledWith('ref:entityProfile', { entityId: 'org-1' })
-    expect(opened()[0]).toMatchObject({ allow_trial: false, external_customer_id: 'org-1' })
+    expect(opened()[0]).toMatchObject({ allow_trial: false, customer_id: 'cus_team' })
+    // Its customer is made with the workspace's name and owner.
+    expect(called('POST', 'customers').map(call => call.body)).toEqual([{ type: 'team', external_id: 'org-1', name: 'Acme', owner: { email: 'u1@example.com', name: 'Ada' }, metadata: { entity_id: 'org-1', kind: 'workspace' } }])
     expect(opened()[0]).not.toHaveProperty('trial_interval')
+  })
+
+  it('makes the workspace\'s customer with the address the app prefills, where it does', async () => {
+    const { billing, ctx } = workspaceBilling({})
+    await billing.checkout(ctx as never, { ...sent, prefill: { email: 'delivered+accounts@resend.dev' } })
+    await billing.checkout(ctx as never, { ...sent, prefill: { name: 'Accounts' } })
+    expect(called('POST', 'customers').map(call => call.body.owner)).toEqual([{ email: 'delivered+accounts@resend.dev' }, { email: 'u1@example.com', name: 'Accounts' }])
+  })
+
+  it('makes the workspace\'s customer with the billing address the app\'s own resolver names', async () => {
+    const { billing, ctx } = workspaceBilling({}, { resolveEntity: async () => ({ id: 'org-1', kind: 'workspace', email: 'delivered+studio@resend.dev' }) })
+    await billing.checkout(ctx as never, sent)
+    expect(called('POST', 'customers').map(call => call.body)).toEqual([expect.objectContaining({ name: 'Acme', owner: { email: 'delivered+studio@resend.dev' } })])
   })
 
   it('keeps the plan\'s own trial for an owner who never had one', async () => {

@@ -91,6 +91,8 @@ const PRICING_LABELS = {
   managed: 'Your workspace\'s owner and admins manage its plan and buy its {unit}.',
   // Back from checkout, while the new plan is read.
   finishingPurchase: 'Finishing your purchase…',
+  // Back from a checkout whose payment the provider says failed.
+  paymentFailed: 'Your payment didn\'t go through. You weren\'t charged, and you can try again.',
   // Cancelling takes one step: what ends when, and the one button that cancels.
   confirmTitle: 'Cancel the plan',
   confirmEnds: 'The plan ends on {date}. Everything it includes stays until then.',

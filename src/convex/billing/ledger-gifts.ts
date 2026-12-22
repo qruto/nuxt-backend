@@ -79,14 +79,14 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /** The purchaser's checkout of the pack, for their own entity, the gift in its metadata and no code on the page. */
-  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, purchaserUserId: string, email?: string, currency?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
+  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, purchaserUserId: string, email?: string, workspace?: string, currency?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
     const customerId = await ctx.runQuery(records.customerOf, { entityId: input.entityId, provider: name })
     const key = `gift:${input.giftId}`
     // A gift is bought at its price: no code is passed, and none is taken where the provider lets the checkout say so.
     const session = await adapterCall('gift checkout', () => adapter.client().createCheckout({
       productId: input.productId,
       kind: 'one_time',
-      entity: { id: input.entityId, kind: context.billTo === 'user' ? 'user' : 'workspace', email: input.email ?? '' },
+      entity: { id: input.entityId, kind: context.billTo === 'user' ? 'user' : 'workspace', email: input.email ?? '', ...(input.workspace ? { name: input.workspace } : {}) },
       ...(customerId ? { customerId } : {}),
       ...(input.currency && context.capabilities.currencies ? { currency: input.currency } : {}),
       // The return carries the key the checkout is recorded under, so the buyer's return settles it.

@@ -184,7 +184,7 @@ describe('the fake provider through the Polar adapter', () => {
     expect(ok('customer state', await polarCall<State>('GET', 'customers/external/org_1/state')).activeMeters[0]).toMatchObject({ meterId: synced.ids.meters.credits!.meterId, creditedUnits: 0, consumedUnits: 3 })
     const events = ok('event list', await polarCall<Page>('GET', 'events/', undefined, { external_customer_id: 'org_1', meter_id: synced.ids.meters.credits!.meterId, page: 1, limit: 10, sorting: '-timestamp' }))
     expect(events.items).toHaveLength(1)
-    // The admin console's Revenue view: the meter's quantities, and the metrics over a window.
+    // The meter's quantities, and the metrics over a window.
     const today = new Date().toISOString().slice(0, 10)
     expect(await provider.meters.total(synced.ids.meters.credits!.meterId, { from: Date.now() - 86_400_000, until: Date.now() + 1000 })).toBe(3)
     const metrics = ok('metrics', await polarCall<{ periods: unknown[], totals: { monthlyRecurringRevenue: number } }>('GET', 'metrics/', undefined, { start_date: today, end_date: today, interval: 'day', metrics: ['monthly_recurring_revenue', 'checkouts'] }))

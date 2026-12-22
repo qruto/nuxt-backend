@@ -181,8 +181,9 @@ describe('an account\'s erasure', () => {
 
     const own = customerOf(ada.workspaceId!)!
     expect(own.deletedAt).toEqual(expect.any(Number))
-    // Its name and address are gone.
-    expect(own).toMatchObject({ name: null, email: `deleted-${own.id}@anonymized.invalid` })
+    // Its name is gone, and its owner's address with the member that held it.
+    expect(own).toMatchObject({ name: null, email: null })
+    expect(Object.values(fake.state.members).filter(member => member.customerId === own.id)).toEqual([])
     // Its plan ended with it; the provider keeps the order for its books.
     expect(Object.values(fake.state.subscriptions).filter(subscription => subscription.customerId === own.id)).toEqual([expect.objectContaining({ endedAt: expect.any(Number) })])
     expect(Object.values(fake.state.orders).some(order => order.customerId === own.id)).toBe(true)

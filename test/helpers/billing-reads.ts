@@ -7,13 +7,14 @@ import type { Billing, Pack, Plan, Price, Pricing, Subscription } from '#hub/bil
 // catalog, which names each price's product). Each builder fills the fields a
 // test does not care about.
 
-/** A `getBilling` answer: Polar's capabilities, managing, no subscription; `fields` over it. Its `plan` follows the subscription unless given. */
+/** A `getBilling` answer: Polar's capabilities, managing, no subscription and its trial left; `fields` over it. Its `plan` follows the subscription unless given. */
 export function billingRead(fields: Partial<Billing> = {}): Billing {
   const subscription = fields.subscription ?? null
   return {
     provider: 'polar',
     capabilities: BILLING_CAPABILITIES.polar,
     canManage: true,
+    canTrial: subscription === null,
     saveOffers: false,
     softOptIn: false,
     plan: subscription?.plan ?? null,

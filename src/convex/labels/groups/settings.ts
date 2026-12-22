@@ -32,7 +32,7 @@ const SETTINGS_LABELS = {
   resumes: 'resumes {date}',
   ends: 'ends {date}',
   changing: 'Plan change scheduled',
-  changesTo: 'switches to {plan} on {date}',
+  changesTo: 'switches on {date} to {plan}',
   // What a member who manages none of the workspace's billing reads in place of the plan's buttons.
   managed: 'Your workspace\'s owner and admins manage its plan.',
   // The plan's buttons, what each says while it runs, and how it went.
@@ -99,6 +99,8 @@ const SETTINGS_LABELS = {
   pauseScheduledPeriod: 'The plan pauses when this period ends.',
   // Back from checkout, while the new plan is read.
   finishingPurchase: 'Finishing your purchase…',
+  // Back from a checkout whose payment the provider says failed.
+  paymentFailed: 'Your payment didn\'t go through. You weren\'t charged, and you can try again.',
   // What the plan includes, by what each benefit gives.
   benefits: 'Included',
   benefitKinds: {
