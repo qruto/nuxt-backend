@@ -159,7 +159,7 @@ export interface UsePricingTableReturn {
   emailOptOut: Ref<boolean>
   /** Whether that box shows. */
   showsEmailOptOut: ComputedRef<boolean>
-  /** Whether a plan card offers its trial: only to someone who could still start one. */
+  /** Whether a plan card offers its trial: only to someone who could still start one (`useBilling().canTrial`). */
   offersTrial: (plan: ResolvedPlan) => boolean
   /** `'7-day free trial'`: the length from the live product, the words from the labels. */
   trialText: (trial: PlanTrial) => string
@@ -480,6 +480,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   const trialText = (trial: PlanTrial): string =>
     t(`trial.${trial.interval}` as LabelKey<BackendLabels['pricing']>, { count: trial.count })
 
+  const offersTrial = (plan: ResolvedPlan): boolean => plan.trial != null && !plan.isCurrent && billing.canTrial.value
+
   /** What a plan card's action area shows: a sign-in link, a note, or the plan's own button. */
   function planAction(plan: ResolvedPlan): PlanAction {
     if (!isAuthenticated.value) return { kind: 'sign-in', href: signInPath(plan), text: t(plan.isFree ? 'signInFree' : 'signIn') }
@@ -517,7 +519,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
       const intent = plan.isUpgrade ? 'upgrade' : plan.isDowngrade ? 'downgrade' : 'switch'
       return switching(intent, t(intent, { plan: plan.name }))
     }
-    const trial = unknownPlan.value ? null : plan.trial
+    const trial = offersTrial(plan) ? plan.trial : null
     // Unavailable, not busy, while the plan is unknown: nothing may start a plan until the current one is known.
     return { kind: 'button', intent: 'subscribe', idle: trial ? trialText(trial) : t('subscribe'), busy: t('checkingOut'), run: () => subscribe(plan.key), trial: Boolean(trial), unavailable: unknownPlan.value }
   }
@@ -572,7 +574,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     isPending,
     error,
     errorText: computed(() => failureText.value?.() ?? (readError.value ? labels.errorMessage(readError.value) : null)),
-    statusText: computed(() => progress.value?.() ?? (billing.isFinishingCheckout.value ? t('finishingPurchase') : '')),
+    statusText: computed(() => progress.value?.() ?? (billing.isFinishingCheckout.value ? t('finishingPurchase') : billing.hasFailedCheckout.value ? t('paymentFailed') : '')),
     subscribe,
     switchTo,
     cancelPlan,
@@ -584,7 +586,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     change,
     emailOptOut,
     showsEmailOptOut,
-    offersTrial: plan => plan.trial != null && !plan.isCurrent && billing.isFree.value,
+    offersTrial,
     trialText,
     // A plan price's promotion: its terms and then the regular price ("20% off
     // for 3 months, then $10 /mo"). No struck-through price and no countdown.

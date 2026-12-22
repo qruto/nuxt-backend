@@ -321,7 +321,7 @@ const fixtures: ProviderFixtures = {
   timeless: ['subscription', 'refund'],
   lacks: { pageEnd: true },
   subscriptionEvent: (state, { at }) => envelope('subscription.updated', 'Subscription', subscriptionData(state), at),
-  statusEvent: (status, { at }) => envelope('subscription.updated', 'Subscription', { ...subscriptionData(subscriptionState()), status }, at),
+  statusEvent: (status, { at }, state) => envelope('subscription.updated', 'Subscription', { ...subscriptionData(subscriptionState(state)), status }, at),
   // The entity under every key but the subscription's own `entity_id` metadata: other keys of it, a field of the object, and the customer's metadata.
   entityDecoy: ({ at }) => {
     const data = subscriptionData(subscriptionState({ entityId: null }))

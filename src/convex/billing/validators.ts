@@ -101,6 +101,7 @@ export const vBilling = v.object({
   provider: vBillingProvider,
   capabilities: vBillingCapabilities,
   canManage: v.boolean(),
+  canTrial: v.boolean(),
   saveOffers: v.boolean(),
   softOptIn: v.boolean(),
   plan: v.union(v.string(), v.null()),

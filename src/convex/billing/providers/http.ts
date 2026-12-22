@@ -326,6 +326,19 @@ export function millis(value: unknown, unit: 'seconds' | 'iso' = 'iso'): number 
   return Number.isNaN(parsed) ? null : parsed
 }
 
+/** The providers' words for a subscription whose first payment never went through: it waits for one (Polar's and Stripe's `incomplete`, Dodo's `pending`), or was given up. */
+const NEVER_STARTED: ReadonlySet<unknown> = new Set(['incomplete', 'incomplete_expired', 'pending', 'failed'])
+
+/**
+ * The trial's end a subscription is read with: `null` for one that never
+ * started, whatever end the provider names. A trial counts as its owner's
+ * one trial when it ran, so a declined card leaves it. The one place that
+ * says so: the rows keep this end, and `trialAllowed` counts any that has one.
+ */
+export function trialEndOf(status: unknown, trialEnd: number | null): number | null {
+  return NEVER_STARTED.has(status) ? null : trialEnd
+}
+
 /**
  * A delivery whose signature verified and whose own time is outside the
  * provider's window (Creem's `created_at`, as nothing else of its delivery

@@ -64,6 +64,9 @@ What the stricter checks change for an app is [on the Upgrade page](https://nuxt
 - **Credits held by an AI run that crashed** go back to the balance by themselves. In 0.6 they stayed lost with Stripe, Dodo and Creem, and with Polar until the next sync.
 - **Refunds**: an order has one refund on its way at a time, so pressing the button twice can't pay twice. Cancelling a gift asks first, because its purchase is refunded.
 - **Part refunds** take back their share of the order's credits, rounded down. With Stripe, Dodo and Creem, 0.6 took none until the whole order was refunded.
+- **Trials** are offered only to people who can still have one. The pricing page of 0.6 promised one to everybody on the free plan, and the checkout then asked for the full price. A card declined at the checkout doesn't use the trial up.
+- **A payment that fails** on Dodo is named when the person comes back to your app.
+- **The portal of a workspace** on Polar opens for its admins too. In 0.6 only the owner could open it.
 - **The free plan has its name** in `useBilling().plan` with every provider. With Stripe, Dodo and Creem it was `null`.
 - **AI chat** works once deployed. In 0.6 it failed there.
 - **Error reports from your Nuxt server** reach your monitoring service in production. The build dropped the code that sends them.

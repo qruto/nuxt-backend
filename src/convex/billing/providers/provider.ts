@@ -60,11 +60,11 @@ export interface CheckoutInput {
   productId: string
   kind: 'subscription' | 'one_time'
   entity: ProviderEntity
-  /** The provider's customer of the entity, when `billingCustomers` has one: without it the provider makes one, and the first delivery links it. */
+  /** The provider's customer of the entity, when `billingCustomers` has one: without it the provider makes one (on Polar the adapter does, for a workspace), and the first delivery links it. */
   customerId?: string
   /** Where the buyer lands after paying, already carrying the package's return id. Creem refuses a URL with a port: its adapter leaves the URL out and the product's default applies. */
   successUrl: string
-  /** The buyer's name, prefilled where `capabilities.prefillName`; the email is `entity.email`. Either is a default the buyer can change. */
+  /** The buyer's name, prefilled where `capabilities.prefillName`; the email is `entity.email`. Either is a default the buyer can change, except on Polar for a workspace, whose customer is made with them. */
   name?: string
   /** A code the provider checks itself. */
   discountCode?: string
@@ -289,8 +289,8 @@ export interface BillingProvider {
    * it does not.
    */
   getCheckout: (checkoutId: string) => Promise<{ status: 'open' | 'completed' | 'expired', orderId: string | null, subscriptionId: string | null, amount?: number | null }>
-  /** A link into the provider's customer portal for one customer. Polar a customer session, Stripe a billing-portal session, Dodo and Creem a portal link. */
-  createPortal: (customerId: string, options?: { returnUrl?: string }) => Promise<{ url: string }>
+  /** A link into the provider's customer portal for one customer. Polar a customer session, Stripe a billing-portal session, Dodo and Creem a portal link. `kind` is whose customer it is: Polar opens a workspace's as its owner member. */
+  createPortal: (customerId: string, options?: { returnUrl?: string, kind?: ProviderEntity['kind'] }) => Promise<{ url: string }>
   /**
    * Whether the query on the success URL is the provider's own. Only where
    * `capabilities.redirect` is `signed` (Creem: SHA-256 over the pairs with
@@ -399,7 +399,7 @@ export interface BillingProvider {
   readonly meters?: {
     list: () => Promise<ProviderMeter[]>
     create: (meter: MeterWrite) => Promise<ProviderMeter>
-    /** What a meter took in a window. */
+    /** What a meter took in whole UTC days, as Polar counts any window: `from` the midnight the first one starts at to `until`, the one the last ends at, at most 366 days on. */
     total: (meterId: string, window: { from: number, until: number }) => Promise<number>
   }
   /** The catalog's features, where `capabilities.features`: Polar's benefits. */

@@ -691,6 +691,13 @@ export interface Billing {
   capabilities: BillingCapabilities
   /** The caller may buy and manage the billing: check out, change, cancel, pause or resume the plan, open the portal. */
   canManage: boolean
+  /**
+   * A checkout of a plan with a trial starts it: no paid plan runs here, and
+   * the workspace's owner had no trial in any workspace of theirs. `false`
+   * too while a checkout of another of them holds it, and when no plan on
+   * sale has one.
+   */
+  canTrial: boolean
   /** The cancel flow has a save offer for some reason. */
   saveOffers: boolean
   /** A paid checkout joins email topics with `softOptIn`, so a checkout shows the notice and its box. */

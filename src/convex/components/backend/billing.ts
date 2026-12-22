@@ -649,9 +649,13 @@ export const entityProfile = query({
 })
 
 /** The trial rows of one owner: a bounded read, since an owner holds few workspaces. */
-function ownerTrials(ctx: MutationCtx, ownerUserId: string) {
+function ownerTrials(ctx: QueryCtx, ownerUserId: string) {
   return ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', ownerUserId)).take(OWNED_ENTITIES_CAP)
 }
+
+/** Whether the owner of these rows has their trial left for this entity: none ran, and no other entity's checkout opened less than `holdMs` ago holds it. */
+const leftFor = (rows: Doc<'billingTrials'>[], { entityId, holdMs }: { entityId: string, holdMs: number }): boolean =>
+  !rows.some(row => row.used || (row.entityId !== entityId && Date.now() - row.at < holdMs))
 
 /**
  * Whether a checkout for this entity may offer its owner a trial, decided
@@ -665,14 +669,20 @@ export const claimTrial = mutation({
   args: { ownerUserId: v.string(), entityId: v.string(), holdMs: v.number() },
   returns: v.boolean(),
   handler: async (ctx, { ownerUserId, entityId, holdMs }) => {
-    const now = Date.now()
     const rows = await ownerTrials(ctx, ownerUserId)
-    if (rows.some(row => row.used || (row.entityId !== entityId && now - row.at < holdMs))) return false
+    if (!leftFor(rows, { entityId, holdMs })) return false
     const own = rows.find(row => row.entityId === entityId)
-    if (own) await ctx.db.patch('billingTrials', own._id, { at: now })
-    else await ctx.db.insert('billingTrials', { ownerUserId, entityId, used: false, at: now })
+    if (own) await ctx.db.patch('billingTrials', own._id, { at: Date.now() })
+    else await ctx.db.insert('billingTrials', { ownerUserId, entityId, used: false, at: Date.now() })
     return true
   },
+})
+
+/** What `claimTrial` would answer now, for a page that says whether a trial is left: it holds nothing. */
+export const trialLeft = query({
+  args: { ownerUserId: v.string(), entityId: v.string(), holdMs: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { ownerUserId, ...asked }) => leftFor(await ownerTrials(ctx, ownerUserId), asked),
 })
 
 /** Record that an entity's subscription started its owner's one trial. Idempotent. */

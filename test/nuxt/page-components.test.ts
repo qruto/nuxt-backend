@@ -18,6 +18,9 @@ const billingError = ref<{ code: string, data: Record<string, unknown>, message:
 const canManage = ref(true)
 // A return from checkout being finished, and a plan change scheduled for the period's end.
 const finishingCheckout = ref(false)
+const failedCheckout = ref(false)
+// Whether the owner has their one trial left, as the server says.
+const trialLeft = ref(true)
 const pendingChange = ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null)
 // What the plan grants, as useFeatures reads it.
 const grantedBenefits = ref<Array<Record<string, unknown>>>([])
@@ -47,12 +50,14 @@ const billing = {
   isPaused: computed(() => subscription.value?.status === 'paused'),
   isPastDue: computed(() => subscription.value?.status === 'past_due'),
   isFinishingCheckout: computed(() => finishingCheckout.value),
+  hasFailedCheckout: computed(() => failedCheckout.value),
   pendingChange: computed(() => pendingChange.value),
   // A switch the preview cannot describe goes at once: the cards here keep their one-press buttons.
   changeOf: () => null,
   capabilities: computed(() => null),
   isPending: computed(() => false),
   canManage: computed(() => canManage.value),
+  canTrial: computed(() => trialLeft.value && subscription.value === null),
   canPause: computed(() => true),
   error: computed(() => billingError.value),
   checkout: vi.fn(async () => 'https://billing.example/checkout'),
@@ -418,6 +423,8 @@ beforeEach(() => {
   giftList.value = []
   giftClaiming.value = false
   finishingCheckout.value = false
+  failedCheckout.value = false
+  trialLeft.value = true
   pendingChange.value = null
   grantedBenefits.value = []
   pricingPlans.value = defaultPlans()
@@ -486,6 +493,16 @@ describe('PricingTable', () => {
     expect(card.attributes('data-trial')).toBeDefined()
     expect(card.find('[data-pricing="plan-trial"]').text()).toBe('7-day free trial')
     expect(card.find('[data-pricing="plan-action"]').text()).toBe('7-day free trial')
+  })
+
+  it('offers no trial to someone who had theirs: the card names none, and its button subscribes', () => {
+    pricingPlans.value = [planOf('starter', 'Starter', 0, { trial: { interval: 'day', count: 7 } }), planOf('pro', 'Pro', 900)]
+    trialLeft.value = false
+    const card = mount(PricingTable).findAll('[data-pricing="plan"]')[0]!
+    expect(card.attributes('data-trial')).toBeUndefined()
+    expect(card.find('[data-pricing="plan-trial"]').exists()).toBe(false)
+    const action = card.find('[data-pricing="plan-action"]')
+    expect([action.text(), action.attributes('data-trial'), action.attributes('disabled')]).toEqual(['Subscribe', undefined, undefined])
   })
 
   it('offers no first subscription or trial while the subscription could not be read, and says why', async () => {
@@ -1874,7 +1891,7 @@ describe('WorkspaceSettings billing section', () => {
     plan()
     pendingChange.value = { plan: 'starter', interval: 'month', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
     const changing = mount(WorkspaceSettings)
-    expect(state(changing).text()).toMatch(/Plan change scheduled · switches to Starter on/)
+    expect(state(changing).text()).toMatch(/Plan change scheduled · switches on .* to Starter/)
     await changing.find('[data-settings="cancel-change"]').trigger('click')
     await flushPromises()
     expect(billing.cancelPlanChange).toHaveBeenCalled()
@@ -2018,6 +2035,20 @@ describe('WorkspaceSettings billing section', () => {
     const table = mount(PricingTable)
     expect(table.find('[data-pricing="table"]').attributes('aria-busy')).toBe('true')
     expect(table.find('[data-pricing="status"]').text()).toBe('Finishing your purchase…')
+  })
+
+  it('says a payment that failed at the checkout, shown and read out, the plan as it was', () => {
+    const words = 'Your payment didn\'t go through. You weren\'t charged, and you can try again.'
+    for (const [page, prefix] of [[mount(WorkspaceSettings), 'settings'], [mount(PricingTable), 'pricing']] as const) {
+      expect(page.find(`[data-${prefix}="payment-failed"]`).exists()).toBe(false)
+    }
+    failedCheckout.value = true
+    for (const [page, prefix] of [[mount(WorkspaceSettings), 'settings'], [mount(PricingTable), 'pricing']] as const) {
+      expect(page.find(`[data-${prefix}="payment-failed"]`).text()).toBe(words)
+      expect(page.find(`[data-${prefix}="status"]`).text()).toBe(words)
+      expect(page.find(`[data-${prefix}="status"]`).attributes('role')).toBe('status')
+      expect(page.find(`[data-${prefix}="finishing"]`).exists()).toBe(false)
+    }
   })
 })
 

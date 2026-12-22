@@ -184,6 +184,23 @@ describe('usePricingTable: a checkout', () => {
 })
 
 describe('usePricingTable: what a plan\'s button does', () => {
+  it('offers a plan\'s trial to a visitor and to whoever has theirs left, and says "Subscribe" to who had it', async () => {
+    const trial: Pricing = { ...PRICING, plans: [PRICING.plans[0]!, plan('pro', { month: price('prod_pro', 900, { trial: { interval: 'day', count: 7 } }) })] }
+    const offered = async () => {
+      const table = await read()
+      const pro = table.plans.value.find(item => item.key === 'pro')!
+      const action = table.planAction(pro)
+      return [table.offersTrial(pro), action.kind === 'button' ? [action.idle, action.trial] : action.kind, table.billing.canTrial.value]
+    }
+    const backend = buyer(trial)
+    expect(await offered()).toEqual([true, ['7-day free trial', true], true])
+    // Theirs ran, in this workspace or another: the checkout would ask for the full price.
+    backend.state.queries['backend:getBilling'] = billingRead({ canTrial: false })
+    expect(await offered()).toEqual([false, ['Subscribe', false], false])
+    mockBackend({ user: null, queries: { 'backend:getPricing': trial } })
+    expect(await offered()).toEqual([true, 'sign-in', true])
+  })
+
   it('sends a visitor to sign in, and back to the plan and interval they picked, the campaign kept', async () => {
     const backend = mockBackend({ queries: { 'backend:getPricing': PRICING } })
     const table = await read({}, '/pricing?discount=PARTNER5&plan=starter')

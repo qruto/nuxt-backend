@@ -121,6 +121,18 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
     expect(change.targetFor('team', 'month')).toBeUndefined()
   })
 
+  it.each(['stripe', 'dodo', 'creem'] as const)('offers the catalog\'s prices to a subscriber %s charged in a currency of their own, which it converts', async (provider) => {
+    const backend = subscribedTo('prod_pro', { currency: 'eur' })
+    const asked: Array<{ currency?: string }> = []
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', interval: 'month', currency: 'eur', currentPeriodEnd: Date.parse(PERIOD_END) }) }), capabilities: BILLING_CAPABILITIES[provider] }
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => {
+      asked.push(args)
+      return PRICING
+    }
+    expect((await planChange()).targets.value?.map(target => target.price)).toEqual(['$90/yr', '$29/mo'])
+    expect(asked.some(args => args.currency === 'eur')).toBe(false)
+  })
+
   it('takes the page\'s own pricing while it is in the subscription\'s currency, and reads the subscription\'s apart otherwise', async () => {
     const backend = subscribedTo('prod_pro', { currency: 'usd' })
     const asked: Array<{ currency?: string }> = []

@@ -202,6 +202,7 @@ function stubPolar() {
     const call: PolarCall = { method: init.method ?? 'GET', path: url.pathname.replace(/^\/v1\//, '').replace(/\/$/, ''), body: typeof init.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : {} }
     polar.push(call)
     const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
+    if (call.method === 'POST' && call.path === 'customers') return json({ id: 'cus_team' })
     if (call.method === 'POST' && call.path === 'checkouts') return json({ id: 'chk_1', url: 'https://polar.sh/checkout/chk_1', client_secret: 'polar_c_1', expires_at: new Date(Date.now() + 3600_000).toISOString() })
     if (call.method === 'GET' && call.path === 'orders/order_gift') return json({ id: 'order_gift', refundable_amount: 2000, total_amount: 2000, net_amount: 2000, currency: 'usd' })
     if (call.method === 'POST' && call.path === 'refunds') return json({ id: 'refund_1', order_id: call.body.order_id, amount: call.body.amount, tax_amount: 0, currency: 'usd', status: 'pending', reason: call.body.reason, created_at: new Date().toISOString(), modified_at: null })
@@ -251,13 +252,13 @@ describe('buying a gift', () => {
       packCredits: { meter: 'credits', units: 500, rollover: true },
       message: 'Happy birthday!',
     }])
-    // The purchaser's own entity, by its id: their receipt, and no customer,
-    // name, address or email of the recipient in the checkout.
-    expect(checkouts()).toHaveLength(1)
+    // The purchaser's own workspace, by its customer: their receipt, and no
+    // customer, name, address or email of the recipient in the checkout.
+    expect(polar.map(call => `${call.method} ${call.path}`)).toEqual(['POST customers', 'POST checkouts'])
+    expect(polar[0]!.body).toMatchObject({ type: 'team', external_id: 'org-personal', owner: { email: 'buyer@example.com' } })
     expect(checkouts()[0]!.body).toStrictEqual({
       products: ['p_pack'],
-      external_customer_id: 'org-personal',
-      customer_email: 'buyer@example.com',
+      customer_id: 'cus_team',
       // It comes back with the gift's id, which settles the gift where no webhook arrives.
       success_url: 'https://app/done?checkout_return=gift:gift-1',
       allow_discount_codes: false,
@@ -265,7 +266,6 @@ describe('buying a gift', () => {
       metadata: { giftId: 'gift-1', entity_id: 'org-personal' },
     })
     expect(JSON.stringify(polar)).not.toMatch(/(?<![a-z])r@example\.com/i)
-    expect(polar).toHaveLength(1)
   })
 
   it('pays in a currency the pack is priced in, and refuses one it is not', async () => {
@@ -292,6 +292,8 @@ describe('buying a gift', () => {
     await expect(giftCheckout()(ctx, giftArgs)).resolves.toEqual({ url: 'https://polar.sh/checkout/chk_1' })
 
     expect(called('runQuery', 'records.ordersOf').map(args => (args as { entityId: string }).entityId)).toEqual(['org-personal', 'org-team'])
+    // The workspace it is bought on is named to the provider.
+    expect(polar[0]!.body).toMatchObject({ external_id: 'org-personal', name: 'Mine' })
   })
 
   it('caps how many gifts one purchaser buys, whatever limiter the app passes', async () => {

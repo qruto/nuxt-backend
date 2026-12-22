@@ -63,10 +63,19 @@ export function createCustomers(
   const trialOwner = async (ctx: { auth?: Auth }, entityId: string, profile: EntityProfile | null): Promise<string | null> =>
     profile?.owner?.userId ?? (billTo === 'user' ? entityId : (await callerOf(ctx))?.userId ?? null)
 
+  /** Whether a trial ran on a subscription of any workspace the entity's owner owns: one that never started names none (http.ts `trialEndOf`). */
+  const trialRan = async (ctx: RunQueryCtx, entityId: string, profile: EntityProfile | null): Promise<boolean> => {
+    for (const id of profile?.ownedEntityIds ?? [entityId]) {
+      const subscriptions = await reads.subscriptions(ctx, id)
+      if (subscriptions.some(subscription => subscription.trialEnd !== null)) return true
+    }
+    return false
+  }
+
   /**
    * Whether a checkout for this entity may offer a trial: one trial per
    * owner, across every workspace they own and whatever becomes of them. No
-   * when a subscription of a workspace the owner owns had one, or when the
+   * when a trial ran on a workspace the owner owns, or when the
    * component records a trial of theirs (kept by their user id, so deleting
    * or handing over the trialed workspace changes nothing). A yes for a
    * checkout that `offers` a trial holds it for this entity in the same
@@ -74,14 +83,19 @@ export function createCustomers(
    * can't both start one.
    */
   const trialAllowed = async (ctx: RunWriteCtx & { auth?: Auth }, entityId: string, profile: EntityProfile | null, offers: boolean): Promise<boolean> => {
-    for (const id of profile?.ownedEntityIds ?? [entityId]) {
-      const subscriptions = await reads.subscriptions(ctx, id)
-      if (subscriptions.some(subscription => subscription.trialEnd !== null)) return false
-    }
+    if (await trialRan(ctx, entityId, profile)) return false
     // A checkout that offers no trial has none to hold.
     const owner = offers ? await trialOwner(ctx, entityId, profile) : null
     if (!owner) return true
     return await ctx.runMutation(cache.claimTrial, { ownerUserId: owner, entityId, holdMs: TRIAL_HOLD_MS })
+  }
+
+  /** What {@link trialAllowed} would say of a checkout that offers a trial, read for a page: it holds nothing. */
+  const trialLeft = async (ctx: RunQueryCtx & { auth?: Auth }, entityId: string): Promise<boolean> => {
+    const profile = await profileOf(ctx, entityId)
+    if (await trialRan(ctx, entityId, profile)) return false
+    const owner = await trialOwner(ctx, entityId, profile)
+    return !owner || await ctx.runQuery(cache.trialLeft, { ownerUserId: owner, entityId, holdMs: TRIAL_HOLD_MS })
   }
 
   /** Record that an entity's subscription started its owner's trial, from a webhook. */
@@ -113,7 +127,7 @@ export function createCustomers(
    * `no_customer`).
    */
   const portal = async (ctx: RunWriteCtx & { auth?: Auth }, options: { returnUrl?: string } = {}): Promise<{ url: string }> => {
-    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.portal)
+    const { id: userId, kind } = await requireEntity(ctx, BILLING_ACCESS.portal)
     requireProviderAccess('portal session')
     requireTrustedUrl(options.returnUrl, 'returnUrl')
     await throttle(ctx, userId, 'portal sessions')
@@ -122,10 +136,10 @@ export function createCustomers(
       throw backendError('not_ready', { reason: 'no_customer' }, '[nuxt-backend] No billing customer yet — the portal opens after a first checkout.')
     }
     await requireWholeCustomer(ctx, userId, customerId)
-    return await adapterCall('portal session', () => adapter.client().createPortal(customerId, options.returnUrl ? { returnUrl: options.returnUrl } : {}))
+    return await adapterCall('portal session', () => adapter.client().createPortal(customerId, { kind, ...(options.returnUrl ? { returnUrl: options.returnUrl } : {}) }))
   }
 
-  return { mappedCustomer, profileOf, trialAllowed, recordTrial, portal }
+  return { mappedCustomer, profileOf, trialAllowed, trialLeft, recordTrial, portal }
 }
 
 /** The customer functions of one billing instance. */

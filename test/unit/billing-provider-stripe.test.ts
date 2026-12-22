@@ -353,7 +353,7 @@ const fixtures: ProviderFixtures = {
   ordering: 'refetch',
   timeless: ['subscription', 'order', 'refund'],
   subscriptionEvent: (state, delivery) => event(state.status === 'ended' ? 'customer.subscription.deleted' : 'customer.subscription.updated', subscriptionObject(state), delivery),
-  statusEvent: (status, delivery) => event('customer.subscription.updated', subscriptionObject(subscriptionState(), { status }), delivery),
+  statusEvent: (status, delivery, state) => event('customer.subscription.updated', subscriptionObject(subscriptionState(state), { status }), delivery),
   // The entity under every key but the subscription's own `entity_id`: other metadata keys, the expanded customer's metadata, a reference id.
   entityDecoy: delivery => event('customer.subscription.updated', { ...subscriptionObject(subscriptionState({ entityId: null })), metadata: { entityId: 'entity_1', user_id: 'entity_1', client_reference_id: 'entity_1' }, client_reference_id: 'entity_1', customer: { id: 'cus_1', object: 'customer', metadata: { entity_id: 'entity_1' } } }, delivery),
   orderEvent: (order, delivery) => order.subscriptionId === null

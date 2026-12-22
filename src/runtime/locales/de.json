@@ -301,6 +301,7 @@
       "openingPortal": "Portal wird geöffnet…",
       "managed": "Inhaber und Admins Ihres Workspaces verwalten dessen Tarif und kaufen dessen {unit}.",
       "finishingPurchase": "Ihr Kauf wird abgeschlossen…",
+      "paymentFailed": "Ihre Zahlung ist nicht durchgegangen. Ihnen wurde nichts berechnet, und Sie können es erneut versuchen.",
       "confirmTitle": "Tarif kündigen",
       "confirmEnds": "Der Tarif endet am {date}. Alle enthaltenen Leistungen bleiben bis dahin erhalten.",
       "confirmEndsPeriod": "Der Tarif endet mit dem aktuellen Zeitraum. Alle enthaltenen Leistungen bleiben bis dahin erhalten.",
@@ -407,6 +408,7 @@
       "pauseScheduled": "Der Tarif pausiert, wenn dieser Zeitraum endet, und läuft am {date} weiter.",
       "pauseScheduledPeriod": "Der Tarif pausiert, wenn dieser Zeitraum endet.",
       "finishingPurchase": "Ihr Kauf wird abgeschlossen…",
+      "paymentFailed": "Ihre Zahlung ist nicht durchgegangen. Ihnen wurde nichts berechnet, und Sie können es erneut versuchen.",
       "benefits": "Enthalten",
       "benefitKinds": {
         "license_key": "Lizenzschlüssel",

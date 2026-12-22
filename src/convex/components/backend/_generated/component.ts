@@ -3905,6 +3905,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
+      trialLeft: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string; holdMs: number; ownerUserId: string },
+        boolean,
+        Name
+      >;
       upsert: FunctionReference<
         "mutation",
         "internal",

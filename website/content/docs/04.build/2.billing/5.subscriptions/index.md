@@ -95,6 +95,7 @@ Only your catalog counts. Something you add in the provider's dashboard, such as
 | `plan` | The plan's name in your catalog, such as `'studio'`. On the free plan, its name too |
 | `isSubscribed`, `isFree` | On a paid plan, or on the free one |
 | `isTrialing`, `trialEnd` | On trial, and until when |
+| `canTrial` | A plan's trial would start at checkout: they haven't had one yet |
 | `isPastDue` | The last payment failed |
 | `isPaused`, `resumesAt` | Paused, and until when |
 | `cancelAtPeriodEnd` | Set to end |
@@ -181,7 +182,9 @@ If every try fails, the plan ends and the workspace goes back to the free plan.
 
 ## Trials
 
-A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provider takes the card at checkout and charges it when the trial ends. Each person gets one, however many workspaces they own. For a longer trial for a partner, see [a different trial or discount](/docs/build/billing/subscriptions/checkout#a-different-trial-or-discount-from-the-server).
+A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provider takes the card at checkout and charges it when the trial ends. Each person gets one, however many workspaces they own. It counts once it has started, also when they cancel before the first payment. A declined card doesn't use it up.
+
+The pricing page offers the trial only to visitors and to people who can still have one. On a page of yours, show it while `useBilling().canTrial` is `true`. For a longer trial for a partner, see [a different trial or discount](/docs/build/billing/subscriptions/checkout#a-different-trial-or-discount-from-the-server).
 
 ## From server code
 

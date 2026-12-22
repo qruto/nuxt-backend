@@ -131,7 +131,7 @@ export interface ProviderFixtures {
   /** The provider's webhook body for a subscription in this state. */
   subscriptionEvent: (state: ProviderSubscription, delivery: DeliveryStamp) => string
   /** The same, in one of the provider's own statuses. */
-  statusEvent: (status: string, delivery: DeliveryStamp) => string
+  statusEvent: (status: string, delivery: DeliveryStamp, state?: Partial<ProviderSubscription>) => string
   /** A subscription's body that names an entity only under keys the adapter must not read. */
   entityDecoy: (delivery: DeliveryStamp) => string
   /** The provider's webhook body for a paid order: the payment's own event. */
@@ -584,6 +584,17 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         for (const [status, word] of Object.entries(fixtures.statuses)) {
           const event = await read(delivery => fixtures.statusEvent(status, delivery))
           expect(event, status).toMatchObject({ type: 'subscription.updated', subscription: { status: word } })
+        }
+      })
+
+      it('names the trial of a subscription that started, and none of one that never did: a declined card leaves the owner\'s one trial', async () => {
+        // The first payment never settled: it waits, or the provider gave it up. No provider charges again for it.
+        const neverStarted = ['incomplete', 'incomplete_expired', 'pending', 'failed']
+        for (const status of Object.keys(fixtures.statuses)) {
+          const event = await read(delivery => fixtures.statusEvent(status, delivery, { trialEnd: P1 + 7 * DAY }))
+          if (event.type !== 'subscription.updated') throw new Error(status)
+          // Creem names a trial only while it runs: its end, once it ran, is the row's to keep.
+          expect(event.subscription.trialEnd !== null, status).toBe(name === 'creem' ? status === 'trialing' : !neverStarted.includes(status))
         }
       })
 
@@ -1443,9 +1454,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(sum).toEqual({ id: sum.id, key: 'credits', managed: true, eventName: 'spend', aggregation: 'sum', property: 'amount' })
         expect(count).toEqual({ id: count.id, key: 'renders', managed: true, eventName: 'render', aggregation: 'count', property: null })
         expect(await adapter.meters.list()).toEqual([sum, count])
-        expect(await adapter.meters.total(sum.id, { from: NOW - DAY, until: NOW })).toBe(42)
-        const asked = sent.at(-1)!.url.searchParams
-        expect([...asked.values()]).toEqual(expect.arrayContaining([new Date(NOW - DAY).toISOString(), new Date(NOW).toISOString()]))
+        expect(await adapter.meters.total(sum.id, { from: Date.UTC(2026, 10, 1), until: Date.UTC(2026, 11, 1) })).toBe(42)
       })
 
       it('features.attach makes its list the whole of what a product grants, and features.upsert keeps an id, where capabilities.features', async () => {

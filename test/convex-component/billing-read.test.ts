@@ -9,7 +9,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { Billing } from '#hub/billing-records'
-import { asUser, backendTest } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // The billing read and the actions keyed by catalog key, end to end on the
@@ -154,6 +154,8 @@ describe('getBilling', () => {
       provider: 'polar',
       capabilities: BILLING_CAPABILITIES.polar,
       canManage: true,
+      // No plan of this catalog has a trial.
+      canTrial: false,
       saveOffers: false,
       softOptIn: false,
       plan: 'free',
@@ -227,6 +229,38 @@ describe('getBilling\'s open checkout', () => {
     const owner = await asUser(t, { email: 'owner@example.com' })
     await t.mutation(components.backend.records.recordCheckout, { ...opened, entityId: owner.workspaceId!, key: 'key_owner', checkoutId: 'chk_owner', openedBy: owner.userId })
     expect((await billing(owner))!.checkout).toMatchObject({ plan: 'pro', interval: 'month' })
+  })
+})
+
+describe('two workspaces of one owner', () => {
+  test('each pay for a plan of their own, as a customer of their own, whose portal opens', async () => {
+    const ada = await onFree()
+    const secondId = await seedWorkspace(t, { name: 'Second studio' })
+    await t.mutation((components.backend as unknown as { adapter: { create: FunctionReference<'mutation', 'internal'> } }).adapter.create, { input: { model: 'member', data: { organizationId: secondId, userId: ada.userId, role: 'owner', createdAt: Date.now() } } } as never)
+    const second = Object.assign(t.withIdentity({ subject: ada.userId, issuer: 'https://convex.test', email: ada.email, emailVerified: true, activeOrganizationId: secondId, sessionId: ada.sessionId }), { userId: ada.userId, email: ada.email, workspaceId: secondId, sessionId: ada.sessionId }) as unknown as Caller
+    await pay((await checkout(ada, { plan: 'pro' })).url)
+    // Two products at once, before the workspace has its customer: both check out with the one made first.
+    const [plan, pack] = await Promise.all([checkout(second, { plan: 'pro' }), checkout(second, { pack: 'credits500' })])
+    await pay(plan.url)
+    await pay(pack.url)
+    await drain()
+    for (const caller of [ada, second]) expect((await billing(caller))!.subscription).toMatchObject({ plan: 'pro', status: 'active' })
+    const customers = Object.values(fake.state.customers)
+    expect(customers.map(customer => [customer.externalId, customer.type, customer.email])).toEqual([[ada.workspaceId, 'team', null], [secondId, 'team', null]])
+    expect(customers[1]).toMatchObject({ name: 'Second studio' })
+    expect(Object.values(fake.state.members).map(member => [member.role, member.email])).toEqual([['owner', 'ada@example.com'], ['owner', 'ada@example.com']])
+    expect(Object.values(fake.state.orders).map(order => order.customerId)).toEqual([customers[0]!.id, customers[1]!.id, customers[1]!.id])
+    expect(await second.action(fn<'action'>('backend:createPortal'), {})).toEqual({ url: expect.stringContaining(FAKE) })
+  })
+
+  test('are owned at the provider by the workspace\'s owner, whoever opens the first checkout', async () => {
+    const ada = await onFree()
+    const manager = await asUser(t, { email: 'manager@example.com', workspace: ada.workspaceId!, workspaceRole: 'admin' })
+    // Left unpaid by one manager, then paid by the owner: the receipts are not the first one's.
+    await checkout(manager, { plan: 'pro' })
+    await pay((await checkout(ada, { plan: 'pro' })).url)
+    expect(Object.values(fake.state.members).map(member => member.email)).toEqual(['ada@example.com'])
+    expect(await manager.action(fn<'action'>('backend:createPortal'), {})).toEqual({ url: expect.stringContaining(FAKE) })
   })
 })
 

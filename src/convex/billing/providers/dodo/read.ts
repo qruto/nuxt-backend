@@ -1,4 +1,4 @@
-import { claimOf, loggableId, millis, num, str, stringMetadata } from '../http.js'
+import { claimOf, loggableId, millis, num, str, stringMetadata, trialEndOf } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -66,7 +66,7 @@ function trialOf(data: Raw, createdAt: number, nextBilling: number | null): { tr
   const firstPeriod = charged === null || Math.abs(charged - createdAt) <= FIRST_PERIOD_SLACK_MS
   const trialing = data.status === 'active' && firstPeriod && nextBilling !== null && nextBilling <= nominalEnd + TRIAL_SLACK_MS
   // While it runs, the trial ends with the first charge, which Dodo dates itself.
-  return { trialing, trialEnd: trialing ? nextBilling : nominalEnd }
+  return { trialing, trialEnd: trialEndOf(data.status, trialing ? nextBilling : nominalEnd) }
 }
 
 /** The plan change Dodo holds for a later date: at its own date, else at the next billing date. */

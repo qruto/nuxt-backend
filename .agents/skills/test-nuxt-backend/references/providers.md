@@ -1,6 +1,12 @@
 # The four providers
 
-Checked against the code and the providers' docs on 2026-12-15. No cell has run on 0.7 yet. **proven**: the recipe ran on the sandbox against 0.6, on 2026-12-08. **documented**: the provider's docs say so, and nobody has run it here. **unknown**: neither.
+Ran on 0.7 on 2026-12-16: every flow on Polar, Stripe and Dodo but the dashboard resends (9 on Stripe and Dodo). Creem has not run on 0.7. **proven**: the recipe ran on the sandbox here. **documented**: the provider's docs say so, and nobody has run it here. **unknown**: neither.
+
+On every provider:
+
+- **A card form** is an iframe: click a field by its position on a screenshot, then type with the keyboard. Typing by element reference does not reach it, and select-all does not clear it: reload to enter another card.
+- **A refund** has no button and goes through `backend:refundOrder`, as an administrator who signed in within the last minutes (`reauthentication_required` otherwise). It needs a `reason` from the action's own list, such as `customer_request`.
+- **A dispute**: buy a pack with the provider's dispute card. The order reads `disputed` within seconds and the pack's credits leave.
 
 ## The grid
 
@@ -14,7 +20,7 @@ Checked against the code and the providers' docs on 2026-12-15. No cell has run 
 | 4 Plan change | yes | yes | yes | up only: it schedules no change, so yearly to monthly is **refused** |
 | 5 Cancel and reactivate | yes | yes | yes | yes |
 | 6 Card update in the portal | yes | yes | yes | yes |
-| 7 Failed renewal and recovery | yes, recipe documented | yes, recipe documented | yes, recipe proven | **unknown** how to make it fail |
+| 7 Failed renewal and recovery | yes | yes | yes | **unknown** how to make it fail |
 | 8 Refund | yes | yes | yes | whole order only: a part is **refused** |
 | 9 Duplicate and replay | yes, from the app | dashboard | dashboard | dashboard of a claimed store, with a new id |
 | 10 Trial, trial to paid | yes | yes | yes | yes |
@@ -26,21 +32,25 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 
 ## Polar
 
-- **Cards:** Stripe's test cards. Good `4242 4242 4242 4242`, second good `5555 5555 5555 4444`, declined `4000 0000 0000 0002`, fails at the next charge `4000 0000 0000 0341`. Any future date, any CVC.
+- **Cards:** Stripe's test cards. Good `4242 4242 4242 4242`, second good `5555 5555 5555 4444`, declined `4000 0000 0000 0002`, fails at the next charge `4000 0000 0000 0341`, disputed `4000 0000 0000 0259`. Any future date, any CVC. A dispute is lost with `api POST /v1/disputes/<id>/accept`; only the dashboard can counter one.
+- **Several workspaces of one person** are several customers at Polar, of type `team`, each with the person as its owner.
+- **The checkout** keeps its country in a list of its own: open it and click the entry. Typing the name lands in another field.
 - **Webhook:** `billing sync` makes the endpoint and stores its secret. A secret from before 2026-09-08 does not verify: the endpoint reads `uses_standard_webhook_signature: false`. Then `node $P polar cli env rotate BILLING_WEBHOOK_SECRET`.
-- **Force a renewal** (documented): `api PATCH /v1/subscriptions/<sub> '{"current_billing_period_end":"<two minutes ahead>"}'`. Refused while `past_due`.
-- **Recover:** update the card in the portal. Polar charges what is open at once.
-- **Trial:** shorten with `'{"trial_end":"<five minutes ahead>"}'`, end with `'{"trial_end":"now"}'`. If the charge fails, the subscription stays `trialing`.
-- **Replay:** the app's **Replay** button. Same id, so `duplicate`.
+- **Force a renewal** (proven): `api PATCH /v1/subscriptions/<sub> '{"current_billing_period_end":"<two minutes ahead>"}'`. The period moves at once, and the order and its charge come about fifteen minutes later. Refused while `past_due`.
+- **Recover** (proven): **Retry payment** in the portal, with a saved card or another one.
+- **Trial:** shorten with `'{"trial_end":"<five minutes ahead>"}'`, end with `'{"trial_end":"now"}'` (proven: one order at once). If the charge fails, the subscription stays `trialing`.
+- **Replay:** the app's **Replay** button. Same id, so it answers `Already processed` and the counts hold (`api GET "/v1/webhooks/deliveries?endpoint_id=<endpoint>"` shows it).
+- **Overage:** only what a spend takes past the balance reaches Polar's meter, as one event (`api GET "/v1/events/?customer_id=<customer>"`).
 - **Mails:** Polar sends its own, the past-due one with a portal link.
 
 ## Stripe (Managed Payments)
 
-- **Cards:** as Polar's. Take the card fields, not Link.
+- **Cards:** as Polar's, but for the dispute: `4061 2199 4639 3810`. Win it with `api POST /v1/disputes/<id> '{"evidence":{"uncategorized_text":"winning_evidence"},"submit":true}'`. Take the card fields, not Link.
+- **The Pay button** stands lower on the checkout of a pack than on a plan's: take a screenshot of each.
 - **Webhook:** the secret is shown once, when the endpoint is made. With `STRIPE_WEBHOOK_SECRET` in `.env.sandbox` the script sets it. Without it, `billing sync` makes the endpoint and stores the secret, unless an endpoint for this URL exists already: then roll its secret in the dashboard.
-- **The renewal card** is set in the portal only. The API refuses `default_payment_method` under Managed Payments.
-- **Force a renewal** (documented): in the dashboard, the subscription, **Run simulation**, advance past the period's end. Or `api POST /v1/subscriptions/<sub> '{"trial_end":"<unix seconds, five minutes ahead>","proration_behavior":"none"}'`: the row reads `trialing` until then. A renewal invoice waits about an hour as a draft: `api POST /v1/invoices/<in>/finalize`, then `/pay`.
-- **Recover:** the good card in the portal, then pay the open invoice there.
+- **The renewal card** is the plan's own: in the portal, **Change payment method** on the plan. The wallet's default does not change it, and the API refuses `default_payment_method` under Managed Payments.
+- **Force a renewal** (the API call is proven, and adds a `subscription_update` order of 0): in the dashboard, the subscription, **Run simulation**, advance past the period's end. Or `api POST /v1/subscriptions/<sub> '{"trial_end":"<unix seconds, five minutes ahead>","proration_behavior":"none"}'`: the row reads `trialing` until then. A renewal invoice waits about an hour as a draft: `api POST /v1/invoices/<in>/finalize`, then `/pay`.
+- **Recover** (proven): the portal shows **Pay now** first. Paying there keeps the old card on the plan.
 - **Trial:** `'{"trial_end":"<unix seconds>"}'`, or `'{"trial_end":"now"}'`.
 - **Resend:** dashboard, the event, **Resend** (15 days). Same event id, so `duplicate`.
 - **Mails:** a sandbox sends no receipt by itself.
@@ -48,9 +58,10 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 ## Dodo
 
 - **Cards:** good `4242 4242 4242 4242`, declined `4000 0000 0000 0002`, both `06/32`, CVV `123`. Fails at the next charge: `4000 0000 0000 0341`, `12/34`, `123`.
-- **The card form** is an iframe. Use **Test Card → AutoFill**; else click by screenshot coordinates and type with the keyboard.
+- **The checkout** has four layouts (a first plan, a plan after a failed one, a plan for a customer who paid, a pack) and locks the email field: take a screenshot of each. It charges in the buyer's currency (EUR for a catalog in USD).
+- **A declined card** sends the buyer back to the app, with `status=failed` in the address.
 - **Webhook:** `billing sync` makes the endpoint and stores its secret.
-- **Force a renewal** (proven): `api PATCH /subscriptions/<sub> '{"next_billing_date":"<two minutes ahead>"}'`. It charges within seconds.
+- **Force a renewal** (proven): `api PATCH /subscriptions/<sub> '{"next_billing_date":"<two minutes ahead>"}'`. It charges within seconds. A plan change charges about half a minute after the app's call.
 - **Failing card:** portal, **Add Payment Method**. **Recover** (proven): choose the good card, **Confirm Changes**. Dodo's `on_hold` is our `past_due`.
 - **Trial:** no field for its end. The renewal call above ends it, so flows 10 and 11 are the same call: give `trial-a` its whole day if you can.
 - **Resend:** the webhook's **Logs** tab, **Replay**. Whether the id stays is not documented: write down what you see.

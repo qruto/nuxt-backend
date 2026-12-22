@@ -48,7 +48,7 @@ export function createBillingFunctions(
   { refreshEntitlements }: BillingEntitlements,
   { withChanges, changePlan: switchPlan, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
-  { portal }: BillingCustomers,
+  { portal, trialLeft }: BillingCustomers,
   { readQuotas }: Pick<BillingQuotas, 'readQuotas'>,
   freePlan: Pick<BillingFreePlan, 'start' | 'welcome' | 'backfill' | 'isFreeProduct'>,
   lifecycle: BillingLifecycleOps,
@@ -157,6 +157,12 @@ export function createBillingFunctions(
     return { ...(plan ? { plan: plan.plan, interval: plan.interval } : {}), ...(pack ? { pack } : {}), url: open.url, expiresAt: open.expiresAt }
   }
 
+  /** Whether a plan on sale starts with the provider's trial: without one, no read asks whose trial is left. */
+  const sellsTrial = adapter.products.some(product => product.trial !== null && !product.archived)
+  /** Whether a checkout for this entity, on this subscription, starts a plan's trial. */
+  const canTrial = async (ctx: Parameters<typeof trialLeft>[0], entityId: string, subscription: { free?: boolean } | null): Promise<boolean> =>
+    sellsTrial && (subscription === null || subscription.free === true) && await trialLeft(ctx, entityId)
+
   // The one read a client makes of the entity's billing: its plan and
   // subscriptions in catalog keys, its credits and open checkout, what the
   // caller may do and what the provider can. `null` for whoever may not
@@ -182,6 +188,7 @@ export function createBillingFunctions(
         provider: adapter.name,
         capabilities,
         canManage: (await allowedEntity(ctx, BILLING_ACCESS.portal)) !== null,
+        canTrial: await canTrial(ctx, userId, subscription),
         saveOffers: Object.values(config.lifecycle?.saveOffers ?? {}).some(Boolean),
         softOptIn: Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
         plan: subscription?.plan ?? catalogIds?.free ?? null,

@@ -209,43 +209,46 @@ export async function billingDeploymentFindings(rootDir: string, { prod, readIng
 /** How long a spend may wait for the provider's meter before the doctor says the mirror lags: its runner retries every ten minutes. */
 const MIRROR_LAG_MS = 60 * 60 * 1000
 
-/** The provider's meter totals from each meter's `since` to `until`, by meter id (`readMeterUsage`); `null` when the provider cannot be read. */
+/** The provider's meter totals from each meter's `since` to `until`, UTC midnights, by the ledger's name for it (`readMeterUsage`); `null` when the provider cannot be read. */
 export type ReadIngested = (since: Record<string, number>, until: number) => Promise<Record<string, MeterIngested> | null>
 
-/** What the ledger mirrored to one meter: the units of its sent spends, how many there are, and when the first one was spent. */
-interface Mirrored { units: number, count: number, firstAt: number }
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** What the ledger mirrored to each meter, by UTC day (its number since 1970): the units of the spends sent of that day, and how many there are. */
+type Mirrored = Record<string, Record<string, { units: number, count: number }>>
 
 /** How many pages of sent spends the doctor totals before it gives up on the totals: 400,000 spends. */
 const MIRRORED_PAGES = 100
 
 /**
- * One page of the spends the mirror sent, totalled per meter. An inline
- * query: the doctor reads the component's usage records as they are, a
- * page at a time.
+ * One page of the spends the mirror sent, totalled per meter and day, any
+ * before the day `oldest` under that one. An inline query: the doctor reads
+ * the component's usage records as they are, a page at a time.
  */
-const mirroredPage = (cursor: string | null) => `const read = await ctx.db.query("billingUsage").withIndex("mirror_at", q => q.eq("mirror", "sent")).paginate({ numItems: 4000, cursor: ${JSON.stringify(cursor)} })
+const mirroredPage = (cursor: string | null, oldest: number) => `const read = await ctx.db.query("billingUsage").withIndex("mirror_at", q => q.eq("mirror", "sent")).paginate({ numItems: 4000, cursor: ${JSON.stringify(cursor)} })
 const meters = {}
 for (const row of read.page) {
-  const meter = meters[row.meterId] ??= { units: 0, count: 0, firstAt: row.at }
-  meter.units += row.overage ?? row.amount
-  meter.count += 1
-  if (row.at < meter.firstAt) meter.firstAt = row.at
+  const days = meters[row.meterId] ??= {}
+  const day = days[Math.max(${oldest}, Math.floor(row.at / ${DAY_MS}))] ??= { units: 0, count: 0 }
+  day.units += row.overage ?? row.amount
+  day.count += 1
 }
 return { meters, isDone: read.isDone, cursor: read.continueCursor }`
 
-/** The overage of every spend the mirror sent, totalled per meter (a row from before it sent overage alone counts whole); `null` when the deployment cannot be read, or holds too many to total. */
-async function mirroredTotals(rootDir: string, prod: boolean): Promise<Record<string, Mirrored> | null> {
-  const totals: Record<string, Mirrored> = {}
+/** The overage of every spend the mirror sent, totalled per meter and day (a row from before it sent overage alone counts whole); `null` when the deployment cannot be read, or holds too many to total. */
+async function mirroredTotals(rootDir: string, prod: boolean, oldest: number): Promise<Mirrored | null> {
+  const totals: Mirrored = {}
   let cursor: string | null = null
   for (let page = 0; page < MIRRORED_PAGES; page++) {
-    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', '--inline-query', mirroredPage(cursor)])
-    const read = JSON.parse(stdout) as { meters?: Record<string, Mirrored>, isDone?: boolean, cursor?: string }
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', '--inline-query', mirroredPage(cursor, oldest)])
+    const read = JSON.parse(stdout) as { meters?: Mirrored, isDone?: boolean, cursor?: string }
     if (!read?.meters || typeof read.isDone !== 'boolean') return null
-    for (const [meterId, meter] of Object.entries(read.meters)) {
-      const total = totals[meterId] ??= { units: 0, count: 0, firstAt: meter.firstAt }
-      total.units += meter.units
-      total.count += meter.count
-      total.firstAt = Math.min(total.firstAt, meter.firstAt)
+    for (const [meterId, days] of Object.entries(read.meters)) {
+      for (const [day, { units, count }] of Object.entries(days)) {
+        const total = (totals[meterId] ??= {})[day] ??= { units: 0, count: 0 }
+        total.units += units
+        total.count += count
+      }
     }
     if (read.isDone) return totals
     cursor = read.cursor ?? null
@@ -254,26 +257,35 @@ async function mirroredTotals(rootDir: string, prod: boolean): Promise<Record<st
 }
 
 /**
- * Where the provider's meter took more or less than the ledger sent it,
- * since the first spend the ledger sent there: each such meter, with both
- * figures. A meter that counts events compares the number of spends, one
- * that sums a property their units. Nothing when either side cannot be read.
+ * Where the provider's meter took more or less than the ledger sent it:
+ * each such meter, with both figures. Compared over whole UTC days, all the
+ * provider counts in: from the midnight after the first spend the ledger
+ * sent there (that day may hold usage from before it), a year back at most,
+ * to today's, as the mirror still sends today's spends. A meter that counts
+ * events compares the number of spends, one that sums a property their
+ * units. Nothing when either side cannot be read, or no such day has passed.
  */
 async function meterTotalProblems(rootDir: string, prod: boolean, now: number, readIngested: ReadIngested): Promise<string[]> {
-  let mirrored: Record<string, Mirrored> | null
+  const today = Math.floor(now / DAY_MS)
+  let mirrored: Mirrored | null
   try {
-    mirrored = await mirroredTotals(rootDir, prod)
+    mirrored = await mirroredTotals(rootDir, prod, today - 366)
   }
   catch {
     return []
   }
-  if (!mirrored || Object.keys(mirrored).length === 0) return []
-  const ingested = await readIngested(Object.fromEntries(Object.entries(mirrored).map(([meterId, meter]) => [meterId, meter.firstAt])), now)
+  const meters = Object.entries(mirrored ?? {})
+    .map(([meterId, days]) => ({ meterId, days, from: Math.min(...Object.keys(days).map(Number)) + 1 }))
+    .filter(({ from }) => from < today)
+  if (meters.length === 0) return []
+  const ingested = await readIngested(Object.fromEntries(meters.map(({ meterId, from }) => [meterId, from * DAY_MS])), today * DAY_MS)
   if (!ingested) return []
-  return Object.entries(mirrored).flatMap(([meterId, meter]) => {
+  return meters.flatMap(({ meterId, days, from }) => {
     const taken = ingested[meterId]
-    if (!taken) return [`the ledger sent meter ${meterId} ${meter.units} units, and the provider no longer has that meter`]
-    const sent = taken.counts ? meter.count : meter.units
+    if (!taken) return [`the provider no longer has the meter ${meterId} the ledger sent spends to`]
+    const sent = Object.entries(days)
+      .filter(([day]) => Number(day) >= from && Number(day) < today)
+      .reduce((sum, [, { units, count }]) => sum + (taken.counts ? count : units), 0)
     // Units may be fractions: a sum the provider rounds differently is no drift.
     return Math.abs(taken.total - sent) > 1e-6 * Math.max(1, Math.abs(sent))
       ? [`meter ${meterId} ingested ${taken.total} ${taken.counts ? 'events' : 'units'}, the ledger sent ${sent}`]
@@ -318,7 +330,7 @@ export async function meterMirrorFindings(rootDir: string, { prod, now = Date.no
   return [finding(
     'billing-meter-mirror',
     'warn',
-    `The provider's meters total other usage than the credit ledger sent them since its first spend there: ${totals.join('; ')}. Balances stay right (the ledger grants and keeps them); the provider's usage reports and any usage-based price count the provider's figure.`,
+    `The provider's meters total other usage than the credit ledger sent them, over the whole days since its first spend there (UTC, a year at most): ${totals.join('; ')}. Balances stay right (the ledger grants and keeps them); the provider's usage reports and any usage-based price count the provider's figure.`,
     'Look for events your own code ingests under the meter\'s event name, outside the ledger: the meter counts them too. An erased account\'s spends stay at the provider and leave the ledger, so a small surplus there is expected.',
   )]
 }

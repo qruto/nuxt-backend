@@ -59,6 +59,18 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     }
   })
 
+  it('names the period a scheduled change moves to when it is another one: the plan\'s name alone can be the plan they are on', async () => {
+    const appliesAt = Date.parse('2099-02-01T00:00:00.000Z')
+    const held = subscription().subscription!
+    const to = async (plan: string, interval: 'month' | 'year') => {
+      backend.state.queries['backend:getBilling'] = subscription({ pendingChange: { plan, interval, appliesAt } })
+      return (await mountSection()).find('[data-settings="plan-status"]').text()
+    }
+    const other = held.interval === 'year' ? 'month' : 'year'
+    expect(await to(held.plan, other)).toMatch(new RegExp(`switches on .*2099 to .+, billed ${other}ly$`))
+    expect(await to('team', held.interval as 'month')).toMatch(/ to Team$/)
+  })
+
   it('sends each action to the scaffolded function', async () => {
     backend.state.queries['backend:getBilling'] = subscription({ status: 'paused' })
     await (await mountSection()).find('[data-settings="resume"]').trigger('click')
@@ -67,7 +79,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
 
     backend.state.queries['backend:getBilling'] = subscription({ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse('2099-02-01T00:00:00.000Z') } })
     const changing = await mountSection()
-    expect(changing.find('[data-settings="plan-status"]').text()).toContain('switches to Team')
+    expect(changing.find('[data-settings="plan-status"]').text()).toMatch(/Plan change scheduled · switches on .*2099 to Team$/)
     await changing.find('[data-settings="cancel-change"]').trigger('click')
     await flushPromises()
     expect(backend.callsTo('backend:cancelPlanChange')).toEqual([{}])

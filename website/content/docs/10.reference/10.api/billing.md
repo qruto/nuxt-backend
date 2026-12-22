@@ -223,7 +223,10 @@ interface BillingProvider {
   createCheckout: (input: CheckoutInput) => Promise<Checkout>
   getCheckout: (checkoutId: string) => Promise<{ … }> // Read a checkout back by id
   // A link into the provider's customer portal for one customer
-  createPortal: (customerId: string, options?: { returnUrl?: string }) => Promise<{ … }>
+  createPortal: (customerId: string, options?: {
+    returnUrl?: string
+    kind?: 'user' | 'workspace'
+  }) => Promise<{ … }>
   // Whether the query on the success URL is the provider's own
   verifyRedirect: (search: string | URLSearchParams) => Promise<boolean>
   // The provider's customer of a billing entity

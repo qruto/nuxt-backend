@@ -11,7 +11,7 @@ import { missingOrganizationCurrency, organizationCurrencyProblem } from './plan
 import { PROVIDER_EMAILS, type ProviderEmail, type ProviderFeatureKind } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProviderProduct } from '../../convex/billing/providers/provider'
-import { type ProviderIds, polarProvider } from './provider'
+import { type ProviderIds, isManaged, polarProvider } from './provider'
 import type { PolarTarget } from './target'
 import { emailWords } from './settings'
 
@@ -164,9 +164,11 @@ export interface MeterIngested { total: number, counts: boolean }
 
 /**
  * The usage each of the given meters at the provider ingested from its
- * `since` (a timestamp, that meter's own) to `until`, by meter id: the
- * provider's side of the meter mirror's totals. A meter the provider no
- * longer has is left out. `null` when the provider cannot be read.
+ * `since` (a UTC midnight, that meter's own) to `until`'s, by the name the
+ * ledger has for it: the provider's side of the meter mirror's totals. That
+ * is its catalog key, matched as `billing sync` matches it, or the
+ * provider's id for a credit hold 0.6 made. A meter the provider no longer
+ * has is left out. `null` when the provider cannot be read.
  *
  * @internal
  */
@@ -178,9 +180,10 @@ export async function readMeterUsage(
 ): Promise<Record<string, MeterIngested> | null> {
   try {
     const ingested: Record<string, MeterIngested> = {}
-    for (const { id, aggregation } of await provider.meters.list()) {
-      const from = since[id]
-      if (from !== undefined) ingested[id] = { total: await provider.meters.total(id, { from, until }), counts: aggregation === 'count' }
+    const held = await provider.meters.list()
+    for (const [name, from] of Object.entries(since)) {
+      const meter = held.find(item => isManaged(item, name)) ?? held.find(item => item.id === name)
+      if (meter) ingested[name] = { total: await provider.meters.total(meter.id, { from, until }), counts: meter.aggregation === 'count' }
     }
     return ingested
   }

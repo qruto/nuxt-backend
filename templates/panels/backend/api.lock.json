@@ -53,7 +53,7 @@
     "getAdminWorkspace": "query 654ee45f2e2e313e f4431e31be2ab13f admin",
     "getAppeal": "query 220a4e46249e56ca 0bdbd7e5e594bf16 public",
     "getAuthUser": "query 5151b7eb8536aa97 63f4e874dd5e4d0c user",
-    "getBilling": "query 5151b7eb8536aa97 ef570513d1fc08ab user+entity=read",
+    "getBilling": "query 5151b7eb8536aa97 727f51d286a5db01 user+entity=read",
     "getCancelFlow": "query cf4f59da78824b17 e8b31a5bdc1e4fc6 user+entity=manage+sensitive",
     "getConsentTerms": "query 5151b7eb8536aa97 49a78a82282c78d9 public",
     "getConsents": "query 5151b7eb8536aa97 aef00783e9e7a30a user+sensitive",

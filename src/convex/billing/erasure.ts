@@ -54,9 +54,9 @@ export function createBillingErasure(
    * one that has charged included, throws: the erasure stops before the app
    * forgets anything, and is retried. An entity no record links to a
    * customer asks nothing, except where the provider keys customers by the
-   * entity's id (Polar): a customer made before the records kept it (0.6)
-   * is deleted by that id, and none there is fine. Without an access token
-   * that asks nothing either.
+   * entity's id (Polar): a customer made before the records kept it (0.6),
+   * or for a workspace's checkout nobody paid, is deleted by that id, and
+   * none there is fine. Without an access token that asks nothing either.
    */
   const deleteCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
     const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })

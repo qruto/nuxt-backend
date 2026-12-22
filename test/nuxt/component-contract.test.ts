@@ -183,6 +183,7 @@ const billing = {
   isLoading: computed(() => world.billingLoading.value),
   isPending: computed(() => false),
   canManage: computed(() => world.canManage.value),
+  canTrial: computed(() => world.subscription.value === null),
   error: computed(() => world.billingError.value),
   status: computed(() => (world.subscription.value?.status as string | undefined) ?? null),
   cancelAtPeriodEnd: computed(() => world.subscription.value?.cancelAtPeriodEnd === true),
@@ -192,6 +193,7 @@ const billing = {
   isPaused: computed(() => world.subscription.value?.status === 'paused'),
   isPastDue: computed(() => world.subscription.value?.status === 'past_due'),
   isFinishingCheckout: computed(() => false),
+  hasFailedCheckout: computed(() => false),
   pendingChange: computed(() => world.pendingChange.value),
   // A switch the preview cannot describe goes at once: the plan cards keep their one-press buttons here.
   changeOf: () => null,

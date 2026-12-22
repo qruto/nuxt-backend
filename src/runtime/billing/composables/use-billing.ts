@@ -3,7 +3,7 @@ import { computed, inject, type ComputedRef, type MaybeRefOrGetter, type Ref } f
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import { useBillingAccess } from '../utils/billing-access'
-import { finishingCheckout } from '../utils/checkout-return'
+import { failedCheckout, finishingCheckout } from '../utils/checkout-return'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
@@ -532,6 +532,15 @@ export interface UseBillingReturn {
    */
   canManage: ComputedRef<boolean>
   /**
+   * Whether a checkout of a plan with a trial starts it, as the server
+   * decides it (`getBilling`): one trial per owner, over every workspace of
+   * theirs, whatever became of it, and none while a paid plan runs. A page
+   * of yours shows a price's `trial` while this is `true`, as
+   * `<PricingTable>` does; without it the checkout asks for the full price.
+   * `true` for a signed-out visitor, `false` until known.
+   */
+  canTrial: ComputedRef<boolean>
+  /**
    * Whether the cancel flow has a save offer for some reason
    * (`billing.lifecycle.saveOffers`): the billing section of
    * `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until
@@ -594,6 +603,14 @@ export interface UseBillingReturn {
    * back as soon as it is `false` again.
    */
   isFinishingCheckout: ComputedRef<boolean>
+  /**
+   * `true` after the customer came back from a checkout whose payment
+   * failed, until the next one starts: `<PricingTable>` and the billing
+   * section of `/settings` then say so. Only Dodo sends them back; the other
+   * providers keep them at the checkout to try again. It comes from the
+   * address, so it is words for the page, never proof.
+   */
+  hasFailedCheckout: ComputedRef<boolean>
   /**
    * The plan change scheduled for the start of the next period, `null` when
    * none. Kept from the subscription's webhooks and from the response of a
@@ -849,6 +866,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     isPending,
     capabilities,
     canManage,
+    canTrial: computed(() => read.value === null || read.value?.canTrial === true),
     saveOffers,
     softOptIn,
     canPause,
@@ -865,6 +883,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     isPaused: computed(() => status.value === 'paused'),
     isPastDue: computed(() => status.value === 'past_due'),
     isFinishingCheckout: computed(() => finishingCheckout.value),
+    hasFailedCheckout: computed(() => failedCheckout.value),
     pendingChange: computed(() => {
       const change = held.value?.pendingChange
       return change ? { plan: change.plan, interval: change.interval, appliesAt: new Date(change.appliesAt) } : null
