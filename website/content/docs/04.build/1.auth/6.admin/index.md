@@ -65,7 +65,8 @@ The last column names a key of `defineBackend`, or the file a tab needs. You can
 | Turn email codes back on for a passkey-only account | `/admin/disable-passkey-only` | yes |
 | Sign someone out everywhere | `/admin/revoke-user-sessions` | no, so you can protect an account quickly |
 
-- **A ban signs the person out everywhere** and stops them from signing in until it ends. They see when that is. Your reason is saved on the account and they never see it.
+- **A ban signs the person out everywhere** and stops them from signing in until it ends. An email tells them until when, quotes your reason, and says how to contest it. Tick "Don't tell them the reason" only when they must not learn it, as in a fraud investigation: the email then says that you withhold it. The reason stays on the account for administrators.
+- **Write the reason for the person.** Say what they did and which of your terms or which law it breaks. The EU's Digital Services Act asks for this when you suspend someone over what they posted ([Moderation](/docs/ship/compliance/moderation)).
 - **You can't change your own role or ban yourself,** and you can't visit another administrator.
 - **You can't change a workspace directly.** Visit one of its members instead.
 - **Everything is rate limited and recorded,** so a stolen session can't ban a thousand accounts, and the trail shows who did what.
@@ -109,7 +110,7 @@ const { users, hasMore, next, ban, error } = useAdminDirectory({ search, limit: 
 const { withReauthentication } = useReauthentication()
 
 function banForADay(id: string) {
-  return withReauthentication(() => ban(id, { reason: 'Spam', expiresIn: 86_400 }))
+  return withReauthentication(() => ban(id, { reason: 'Spam', expiresIn: 24 * 60 * 60 * 1000 }))
 }
 </script>
 

@@ -41,8 +41,15 @@ for generated in "${generated_files[@]}"; do
   rm -f "backend/_generated/$generated"
 done
 
-CONVEX_AGENT_MODE=anonymous "$convex" dev --once --typecheck disable \
-  || echo "convex dev --once exited $? (expected: the push needs env vars this deployment does not have)"
+# The CLI looks its local backend up on GitHub, which sometimes refuses a CI
+# runner: with nothing generated, try again.
+for wait in 20 60 0; do
+  CONVEX_AGENT_MODE=anonymous "$convex" dev --once --typecheck disable \
+    || echo "convex dev --once exited $? (expected: the push needs env vars this deployment does not have)"
+  if [ -f backend/_generated/api.d.ts ] || [ "$wait" = 0 ]; then break; fi
+  echo "::warning::codegen wrote nothing, trying again in ${wait}s"
+  sleep "$wait"
+done
 
 for generated in "${generated_files[@]}"; do
   if [ ! -f "backend/_generated/$generated" ]; then

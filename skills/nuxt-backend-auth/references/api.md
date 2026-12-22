@@ -105,7 +105,7 @@ Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `Invite
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
 
-Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `AuditOptions`.
+Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `EventsOptions`.
 
 ## CLI
 

@@ -111,7 +111,7 @@ describe('setupEmail({ lifecycle })', () => {
     expect(setup({ firstResult: true })).toThrow(/firstResult starts on an event of your own/)
     expect(setup({ activationNudge: { topic: 'tips' } })).toThrow(/activationNudge stops once the person creates something/)
     expect(setup({ firstResult: { event: 'billing.order_paid' } })).toThrow(/is a billing event/)
-    expect(setup({ winBack: { topic: 'offers', days: [0] } })).toThrow(/winBack.days/)
+    expect(setup({ winBack: { topic: 'offers', after: [7, 30] } })).toThrow(/winBack.after/)
     expect(setup({ birthday: true })).toThrow(/birthday is no ready-made flow/)
   })
 })

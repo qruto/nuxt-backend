@@ -65,6 +65,8 @@ export interface PlanSwitch {
   preview: ComputedRef<PlanChangePreview | null>
   /** How that switch goes; `null` while none is open, or for one there is nothing to say about. */
   applies: ComputedRef<PlanChangeApplies | null>
+  /** Whether that switch charges the person at once: an immediate one to a dearer price, or one that ends a trial. Its button then says so. */
+  paysNow: ComputedRef<boolean>
   /** The confirmation's question, "Switch to Team?"; `''` while none is open. */
   title: ComputedRef<string>
   /** When the switch happens and how the period's difference is settled, in the reader's words; `''` while none is open. */
@@ -188,6 +190,13 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
     return billing.changeOf({ plan, interval, ...(price ? { trial: price.trial ?? null } : {}) })
   })
   const applies = computed<PlanChangeApplies | null>(() => (target.value === null ? null : gifted.value ? 'checkout' : preview.value?.applies ?? null))
+  const paysNow = computed(() => {
+    if (preview.value?.proration !== 'now') return false
+    const from = held.value?.amount
+    const to = targets.value?.find(entry => samePrice(entry, target.value))?.amount
+    // A cheaper price credits the difference; one that can't be compared counts as a charge.
+    return preview.value.trial || from == null || to === undefined || to > from
+  })
   const actions = useActions()
   const { isPending, run } = actions
   const failure = actions.error
@@ -210,6 +219,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
     target,
     preview,
     applies,
+    paysNow,
     title: computed(() => (target.value ? t('changeTitle', { plan: target.value.name }) : '')),
     when: computed(() => target.value
       ? planChangeWhen({

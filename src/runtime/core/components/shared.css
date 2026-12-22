@@ -73,7 +73,10 @@
   }
 }
 
-@layer nuxt-backend {
+/* A layer inside the package's: a component's own rule wins over a shared one
+   however the stylesheets load. `[data-backend]` reaches every component and
+   page, so a new one needs no row here. */
+@layer nuxt-backend.shared {
   /* ── Shared element defaults across all families ─────────────────────────── */
 
   :where([data-pricing='table'], [data-settings='root'], [data-profile='root'], [data-security='root'], [data-invitation], [data-gift='banner'], [data-history='root'], [data-usage='root'], [data-account='root'], [data-audit='root'], [data-admin='users'], [data-admin='workspaces'], [data-admin='system'], [data-admin='console'], [data-impersonation='banner'], [data-credits='banner'], [data-access='root']) :where(button) {
@@ -91,18 +94,18 @@
     cursor: pointer;
   }
 
-  :where([data-pricing='table'], [data-settings='root'], [data-profile='root'], [data-security='root'], [data-invitation], [data-gift='banner'], [data-history='root'], [data-usage='root'], [data-account='root'], [data-audit='root'], [data-admin='users'], [data-admin='workspaces'], [data-admin='system'], [data-admin='console'], [data-impersonation='banner'], [data-credits='banner'], [data-access='root']) :where(button:disabled) {
+  :where([data-backend]) :where(button:disabled) {
     opacity: 0.5;
     cursor: not-allowed;
   }
 
   /* A busy button keeps focus (`aria-disabled`, not `disabled`) and shows it waits. */
-  :where([data-auth='form'], [data-pricing='table'], [data-settings='root'], [data-profile='root'], [data-security='root'], [data-invitation], [data-gift='banner'], [data-history='root'], [data-usage='root'], [data-account='root'], [data-audit='root'], [data-admin='users'], [data-admin='workspaces'], [data-admin='system'], [data-admin='console'], [data-impersonation='banner'], [data-credits='banner'], [data-access='root'], [data-reauthenticate='dialog'], [data-confirm='dialog']) :where(button[aria-disabled='true']) {
+  :where([data-backend]) :where(button[aria-disabled='true']) {
     opacity: 0.7;
     cursor: progress;
   }
 
-  :where([data-settings='root'], [data-profile='root'], [data-account='root'], [data-admin='users'], [data-admin='workspaces']) :where(input, select) {
+  :where([data-backend]) :where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']), select, textarea) {
     padding: 0.55rem 0.7rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
     border-radius: var(--bk-radius-control);
@@ -111,7 +114,13 @@
     font: inherit;
   }
 
-  :where([data-settings='root'], [data-profile='root'], [data-security='root'], [data-account='root'], [data-admin='users'], [data-admin='workspaces']) :where(input:focus, select:focus) {
+  /* A pill's radius would cut the corners of a field several lines tall. */
+  :where([data-backend]) :where(textarea) {
+    border-radius: var(--bk-radius);
+    resize: vertical;
+  }
+
+  :where([data-backend]) :where(input:focus-visible, select:focus-visible, textarea:focus-visible) {
     outline: 2px solid var(--bk-accent);
     outline-offset: 1px;
   }
@@ -119,39 +128,7 @@
   /* Keyboard focus on every action the components render. `:focus-visible`
      keeps the ring off pointer clicks; the 2px offset clears the 1px border so
      the ring never merges with it. */
-  :where(
-    [data-auth='form'],
-    [data-auth='page'],
-    [data-invitation],
-    [data-gift='banner'],
-    [data-credits='banner'],
-    [data-upgrade='root'],
-    [data-quota='root'],
-    [data-quota='loading'],
-    [data-quota='error'],
-    [data-access='root'],
-    [data-history='root'],
-    [data-usage='root'],
-    [data-account='root'],
-    [data-audit='root'],
-    [data-admin='console'],
-    [data-admin='users'],
-    [data-admin='workspaces'],
-    [data-admin='system'],
-    [data-impersonation='banner'],
-    [data-pricing='table'],
-    [data-pricing='page'],
-    [data-settings='root'],
-    [data-settings='page'],
-    [data-profile='root'],
-    [data-profile='page'],
-    [data-security='root'],
-    [data-security='page'],
-    [data-reauthenticate='dialog'],
-    [data-confirm='dialog'],
-    [data-waitlist='root'],
-    [data-waitlist='page']
-  ) :where(button:focus-visible, a:focus-visible) {
+  :where([data-backend]) :where(button:focus-visible, a:focus-visible, summary:focus-visible) {
     outline: 2px solid var(--bk-accent);
     outline-offset: 2px;
   }
@@ -182,24 +159,35 @@
     color: var(--bk-error);
   }
 
-  /* ── Default page headings (module-mounted routes) ───────────────────────── */
+  /* ── Packaged pages: one frame for all of them ──────────────────────────── */
 
-  :where([data-settings='title'], [data-profile='title'], [data-security='title'], [data-invitation='title'], [data-pricing='page'] [data-pricing='header']) {
-    margin: 0 0 1.5rem;
-    font-size: 1.6rem;
-    letter-spacing: var(--bk-tracking-heading, -0.02em);
-  }
-
-  /* ── Default page wrappers (module-mounted routes) ───────────────────────── */
-
-  :where([data-auth='page'], [data-pricing='page'], [data-settings='page'], [data-profile='page'], [data-security='page'], [data-invitation='page']) {
+  :where([data-backend-page]) {
     display: block;
     max-width: 52rem;
     margin: 0 auto;
     padding: 3rem 1.25rem 4rem;
   }
 
-  :where([data-auth='page']) {
+  :where([data-backend-page][data-auth='page']) {
     max-width: 26rem;
+  }
+
+  /* Tables and charts, side by side. */
+  :where([data-backend-page='admin']) {
+    max-width: 80rem;
+  }
+
+  :where([data-backend-page]) > :where(:not(h1) + :not([data-backend-region])) {
+    margin-top: 1.6rem;
+  }
+}
+
+@layer nuxt-backend {
+  /* A page's own title: the `h1` shares its hook with the titles inside the
+     family's components, whose rules are smaller, so this one outranks them. */
+  [data-backend][data-backend-page] > :where(h1) {
+    margin: 0 0 1.5rem;
+    font-size: 1.6rem;
+    letter-spacing: var(--bk-tracking-heading, -0.02em);
   }
 }

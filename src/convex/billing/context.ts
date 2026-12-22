@@ -347,7 +347,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
   }
 
   const launch = billingLaunch({ environment, accessToken, products })
-  const notLaunchedBecause = { no_access_token: 'no BILLING_ACCESS_TOKEN', no_catalog: 'no production catalog: run `npx nuxt-backend billing sync --env production`' } as const
+  const notLaunchedBecause = { no_access_token: 'no BILLING_ACCESS_TOKEN', no_catalog: 'no production catalog: run `npx nuxt-backend billing sync --prod`' } as const
 
   /**
    * A sale (a checkout, a gift checkout, a switch to a paid plan) on a

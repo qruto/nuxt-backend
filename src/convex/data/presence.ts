@@ -45,7 +45,8 @@ export interface PresenceOptions {
    * heartbeat answers `forbidden`. Rooms are the app's own strings: a
    * document's id, `workspace:<id>`. It runs on heartbeats only, so it lets
    * people in but never takes anyone out: the mutation that takes access away
-   * (a member removed from a workspace) also calls `backend.presence.removeRoomUser`.
+   * also calls `backend.presence.removeRoomUser`. Only `workspace:<id>`, the
+   * workspace's own room, loses a removed member by itself.
    *
    * @example
    * ```ts

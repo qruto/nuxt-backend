@@ -3,9 +3,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import type { FunctionArgs } from 'convex/server'
+import resendComponent from '@convex-dev/resend/test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
-import { api } from '#hub/component-api'
+import { api, internal } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
 import { backendError } from '#hub/errors'
 import { hookEventOf } from '../../src/convex/billing/ledger-events'
@@ -35,6 +36,7 @@ let entity: string
 beforeEach(async () => {
   vi.useFakeTimers({ now: T0 + DAY })
   t = convexTest(schema, component.modules)
+  resendComponent.register(t, 'resend')
   entity = await t.run(async ctx => ctx.db.insert('user', { name: 'Ada Example', email: 'ada@resend.dev', emailVerified: true, createdAt: T0, updatedAt: T0 }))
 })
 
@@ -256,6 +258,44 @@ describe('applyDelivery: whose delivery it is (S15)', () => {
     const other = await t.run(async ctx => ctx.db.insert('user', { name: 'Bo Example', email: 'bo@resend.dev', emailVerified: true, createdAt: T0, updatedAt: T0 }))
     await t.run(async ctx => ctx.db.insert('billingCustomers', { provider: 'polar', customerId: 'cus_1', entityId: other, kind: 'user', createdAt: T0 }))
     expect((await apply('wh_1', [updated(subscription(), T0)])).outcomes).toEqual(['refused'])
+  })
+})
+
+describe('what a person must look at', () => {
+  /** The alerts scheduled so far, as they are raised. */
+  const alerts = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.name.includes('alerts')).map(job => (job.args[0] as { alert: { kind: string, key: string, period: string, message: string, data: Record<string, unknown> } }).alert))
+
+  test('a paid order that gave nobody anything raises the alert, and names nobody', async () => {
+    const stranger = { ...paid(order({ subscriptionId: null, reason: 'purchase' }), T0), entityId: 'not-an-entity' } as Event
+    expect((await apply('wh_1', [stranger])).outcomes).toEqual(['refused'])
+    const [alert] = await alerts()
+    expect(alert).toMatchObject({ kind: 'needs_attention', key: 'needs_attention:billing_delivery', data: { cause: 'billing_delivery' } })
+    expect(JSON.stringify(alert)).not.toMatch(/not-an-entity|cus_1|ord_1|wh_1/)
+  })
+
+  test('so does an order the provider could not be read about', async () => {
+    await apply('wh_1', [], { unreadable: [{ providerType: 'order.paid', objectId: 'ord_1', kind: 'order' }] })
+    expect((await alerts()).map(alert => alert.key)).toEqual(['needs_attention:billing_delivery'])
+  })
+
+  test('a subscription\'s refused state, a free order, an erased buyer\'s and a rebuild raise none', async () => {
+    const lost = (patch: Partial<ProviderOrder>, entityId = 'not-an-entity') => ({ ...paid(order({ subscriptionId: null, reason: 'purchase', ...patch }), T0), entityId }) as Event
+    await t.run(async ctx => ctx.db.insert('billingDeletions', { entityId: 'erased', at: T0 }))
+    await apply('wh_1', [{ ...updated(subscription(), T0), entityId: 'not-an-entity' } as Event])
+    await apply('wh_2', [lost({ amount: 0 })])
+    await apply('wh_3', [lost({}, 'erased')])
+    await apply('wh_4', [lost({})], { quiet: true })
+    expect(await alerts()).toEqual([])
+  })
+
+  test('an effect out of attempts raises it once the last one failed', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    await t.run(async (ctx) => {
+      for (const effect of await ctx.db.query('billingEffects').collect()) await ctx.db.patch('billingEffects', effect._id, { attempts: effect.effectId === 'order:polar:ord_1:paid' ? 4 : 0 })
+    })
+    const { leaseUntil, effects: leased } = await t.mutation(api.pipeline.leaseEffects, {})
+    for (const effect of leased) await t.mutation(api.pipeline.settleEffect, { effectId: effect.effectId, leaseUntil, errorCode: 'unexpected' })
+    expect((await alerts()).map(alert => alert.key)).toEqual(['needs_attention:billing_effect'])
   })
 })
 
@@ -743,6 +783,40 @@ describe('the outbox runner', () => {
     // The one run waiting is due no later than the earliest retry.
     const [job] = await t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending'))
     expect(job!.scheduledTime).toBeLessThanOrEqual((await t.query(api.pipeline.nextEffectAt, { provider: 'polar' }))!)
+  })
+
+  describe('a chain of runs that broke', () => {
+    const handle = 'function://;pipeline:nextEffectAt'
+    const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.name.includes('nextEffectAt') && job.state.kind === 'pending').length)
+    /** The run that waited, gone without a next one: as the platform leaves an action it dropped. */
+    const drop = () => t.run(async (ctx) => {
+      const marker = await ctx.db.query('billingEffectRunners').first()
+      await ctx.scheduler.cancel(marker!.scheduledId)
+    })
+
+    test('the hourly pass starts it again for an effect that is due, and for nothing else', async () => {
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      await t.mutation(api.pipeline.scheduleEffectRunner, { handle, at: Date.now() })
+      // The run still waits: the pass leaves it.
+      await t.mutation(internal.maintenance.run, {})
+      expect(await waiting()).toBe(1)
+
+      await drop()
+      expect(await waiting()).toBe(0)
+      await t.mutation(internal.maintenance.run, {})
+      expect(await waiting()).toBe(1)
+
+      // The outbox worked down: nothing is due, so nothing starts.
+      await drop()
+      await runEffects(outbox, { '*': { done: async () => {} } })
+      await t.mutation(internal.maintenance.run, {})
+      expect(await waiting()).toBe(0)
+    })
+
+    test('an app that never sold anything starts nothing', async () => {
+      await t.mutation(internal.maintenance.run, {})
+      expect(await waiting()).toBe(0)
+    })
   })
 
   test('the activity trail\'s event of an effect', () => {

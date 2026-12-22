@@ -786,6 +786,19 @@
       "needs": "billing"
     },
     {
+      "name": "getMemberTicket",
+      "domain": "access",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "29c95363c041b5c5",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "access.memberTickets"
+    },
+    {
       "name": "getModerationStatement",
       "domain": "ai",
       "kind": "query",
@@ -959,6 +972,19 @@
         "access": "user",
         "sensitive": true
       }
+    },
+    {
+      "name": "issueMemberTicket",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "f6904b680319f7ba",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "access.memberTickets"
     },
     {
       "name": "joinWaitlist",
@@ -1493,7 +1519,7 @@
       "domain": "account",
       "kind": "action",
       "visibility": "internal",
-      "args": "784f8d8f2bea9710",
+      "args": "623504b3c87503d2",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "internal"

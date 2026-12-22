@@ -37,8 +37,10 @@ export interface RateLimiterComponents {
  * that makes a billing entity, `accountDelete` an account's own deletion —
  * see the auth domain's route
  * limits — and `passkeySignIn`/
- * `passkeySignInGlobal` the routes anyone may call without a session. The package is passwordless: there are no password limits, and an
- * app that turns passwords on brings its own.
+ * `passkeySignInGlobal` the routes anyone may call without a session. The package is passwordless: in an
+ * app that turns passwords on, the password routes spend these two as well,
+ * and `emailOtpAttempt` per account where a signed-in caller's password is
+ * checked. Override them for tighter ones.
  *
  * The three busiest deployment-wide ceilings, `emailOtpGlobal`, `aiGlobal`
  * and `passkeySignInGlobal`, apply their updates asynchronously
@@ -291,7 +293,8 @@ export const DEFAULT_LIMITS = {
    * and so does each of the package's own `user` and `member` writes
    * (`updateProfile`, `grantConsent`…), keyed by the account, so one
    * session cannot write in a loop. The account's defence spends none
-   * (`revokeSession`, `withdrawConsent`, `chooseStorage`, `exportAccountData`),
+   * (`revokeSession`, `withdrawConsent`, `exportAccountData`, and
+   * `chooseStorage` when it declines everything),
    * so a drained bucket never keeps a person from it. Override it here, or give one function `limit: '<name>'`
    * or `limit: false`.
    */

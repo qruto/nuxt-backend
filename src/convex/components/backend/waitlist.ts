@@ -139,8 +139,8 @@ async function removeEntry(ctx: MutationCtx, entry: Entry): Promise<void> {
 
 // ── Joining ─────────────────────────────────────────────────────────────
 
-/** How many staged joins one address keeps at once: the latest few, so a stranger's never pushes out the person's own. */
-const STAGED_PER_ADDRESS = 5
+/** How many staged joins one address keeps at once: more than `waitlistJoin` lets in while one is kept, so a stranger's never pushes out the person's own. */
+const STAGED_PER_ADDRESS = 200
 
 /**
  * Keep what a join carries until its code checks, under the key the
@@ -163,9 +163,9 @@ export const stage = mutation({
   handler: async (ctx, { email, ...join }) => {
     const address = waitlistEmail(email)
     const now = Date.now()
-    const rows = await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).order('desc').take(20)
+    const rows = await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).order('desc').take(STAGED_PER_ADDRESS)
     for (const [index, row] of rows.entries()) {
-      if (index >= STAGED_PER_ADDRESS - 1 || now - row.createdAt >= WAITLIST_JOIN_TTL_MS) await ctx.db.delete('waitlistJoins', row._id)
+      if (index >= STAGED_PER_ADDRESS - 1 || row.key === join.key || now - row.createdAt >= WAITLIST_JOIN_TTL_MS) await ctx.db.delete('waitlistJoins', row._id)
     }
     await ctx.db.insert('waitlistJoins', { email: address, ...join, createdAt: now })
     return null
@@ -288,7 +288,7 @@ export const verify = mutation({
     const address = waitlistEmail(email)
     const now = Date.now()
     const staged = join
-      ? (await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).order('desc').take(20))
+      ? (await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).order('desc').take(STAGED_PER_ADDRESS))
           .filter(row => row.key === join && now - row.createdAt < WAITLIST_JOIN_TTL_MS)
       : []
     const existing = await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', address)).first()
@@ -651,7 +651,7 @@ export async function markJoined(ctx: MutationCtx, email: string, userId?: strin
  */
 export async function forgetWaitlist(ctx: MutationCtx, email: string): Promise<boolean> {
   const address = waitlistEmail(email)
-  for (const row of await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).take(50)) await ctx.db.delete('waitlistJoins', row._id)
+  for (const row of await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).take(STAGED_PER_ADDRESS)) await ctx.db.delete('waitlistJoins', row._id)
   for (const entry of await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', address)).take(50)) await removeEntry(ctx, entry)
   return false
 }

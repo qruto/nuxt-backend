@@ -4,6 +4,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
 import { useBillingAccess } from '../utils/billing-access'
+import { useDigitalConsent } from '../utils/digital-consent'
 import { createCheckout, notConfigured } from './billing-provider'
 import type { BillingApi, CheckoutItem, CheckoutOptions } from './use-billing'
 
@@ -53,6 +54,10 @@ export interface UseBillingCheckoutLinkReturn {
   softOptIn: ComputedRef<boolean>
   /** The opt-out box's value, sent with the checkout while `softOptIn` is on. */
   emailOptOut: Ref<boolean>
+  /** The digital-content box (`<PricingDigitalConsent>`), unticked at first: while it shows, a pack is sold only once it is ticked. */
+  digitalConsent: Ref<boolean>
+  /** Whether that box shows: the link sells a pack, `appConfig.backend.billing.digitalConsent` is on, and the checkout's options say nothing of the consent themselves. */
+  showsDigitalConsent: ComputedRef<boolean>
   /** `true` while the person's billing access is read. */
   isLoading: ComputedRef<boolean>
   /** `true` once it has been read: `canManage` and `softOptIn` are the server's. */
@@ -80,11 +85,14 @@ export function useBillingCheckoutLink(item: MaybeRefOrGetter<CheckoutItem>, opt
   const checkout = createCheckout(billing)
   const { canManage, softOptIn, isLoading, isReady } = useBillingAccess(billing.getBilling)
   const emailOptOut = ref(false)
-  const session = useSessionOpener(() => checkout(toValue(item), {
+  const consent = useDigitalConsent(() => canManage.value && toValue(item).pack !== undefined && toValue(options.checkout)?.digitalConsent === undefined)
+  // Async, so an unticked box is a failure of the session like any other.
+  const session = useSessionOpener(async () => checkout(toValue(item), {
     ...toValue(options.checkout),
+    ...consent.option(),
     ...(softOptIn.value ? { emailOptOut: emailOptOut.value } : {}),
   }), options.onError)
-  return { canManage, softOptIn, emailOptOut, isLoading, isReady, ...session }
+  return { canManage, softOptIn, emailOptOut, digitalConsent: consent.agreed, showsDigitalConsent: consent.shows, isLoading, isReady, ...session }
 }
 
 export interface UseBillingPortalLinkOptions {

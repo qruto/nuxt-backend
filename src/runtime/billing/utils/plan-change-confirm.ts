@@ -51,7 +51,7 @@ interface PriceKey { plan: string, interval: PricingInterval | null }
 export const CONFIRMED_PRORATION = 'invoice' satisfies ClientProrationBehavior
 
 /** The labels the words read, the same keys in every group that confirms a switch. */
-type ChangeKey = 'changeTitle' | 'changeNow' | 'changeLater' | 'changeLaterPeriod' | 'changeTrial' | 'changeTrialEnds' | 'changeTrialLater' | 'confirmChange' | 'switchingPlan' | 'keepCurrent'
+type ChangeKey = 'changeTitle' | 'changeNow' | 'changeLater' | 'changeLaterPeriod' | 'changeTrial' | 'changeTrialEnds' | 'changeTrialLater' | 'confirmChange' | 'payChange' | 'switchingPlan' | 'keepCurrent'
 
 /** A component's `t`, as far as the group reads it. */
 export type ChangeTranslate = (key: ChangeKey, params?: Record<string, string | number>) => string
@@ -129,6 +129,8 @@ export interface PlanChangeConfirm {
   shows: ComputedRef<boolean>
   /** When the switch happens and how it settles, in the component's words. */
   when: ComputedRef<string>
+  /** What the button that switches says: that it pays now, where it does (Directive 2011/83/EU, Art. 8(2)). */
+  action: ComputedRef<string>
   /** What the button that opens and closes the group for `target` carries, over its own props. */
   toggleProps: (target: PlanChangeTarget) => Record<string, unknown>
   /** Open the group for a price, focus going back to `from` when it closes. */
@@ -176,7 +178,8 @@ export function createPlanChangeConfirm(options: PlanChangeConfirmOptions): Plan
     }
   }
 
+  const action = computed(() => options.t(change.paysNow.value ? 'payChange' : 'confirmChange'))
   const shows = computed(() => change.target.value !== null && change.applies.value !== null)
 
-  return { options, target: change.target, preview: change.preview, shows, when, toggleProps, open, close, settle: () => change.close() }
+  return { options, target: change.target, preview: change.preview, shows, when, action, toggleProps, open, close, settle: () => change.close() }
 }

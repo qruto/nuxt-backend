@@ -20,31 +20,50 @@ export interface RequestSession {
  */
 const bearerToCookie = bearer().hooks.before[0]!
 
+/** A before-hook as Better Auth keeps it on a plugin. */
+type BeforeHook = typeof bearerToCookie
+
 /**
- * The headers the route will authenticate with. The bearer hook returns the
- * rewritten cookie, and Better Auth applies what a before-hook returns only
- * once every before-hook has run — so a hook that reads the cookie sees the
- * request as it arrived, without the Bearer token's session. Running the same
- * hook here yields the headers the route will see: a token it verifies
- * replaces the session cookie, one it rejects changes nothing.
+ * The before-hooks that move a session token from another header into the
+ * session cookie: the bearer plugin's, and the `cross-domain` plugin's when
+ * the app mounts it (its client sends the cookies in `better-auth-cookie`).
  */
-async function routeHeaders(ctx: AuthHookCtx): Promise<Headers | undefined> {
-  if (!bearerToCookie.matcher(ctx as never)) return ctx.headers
-  const result = await bearerToCookie.handler({ ...ctx, returnHeaders: false } as never) as
-    { context?: { headers?: Headers } } | undefined
-  return result?.context?.headers ?? ctx.headers
+function credentialHooks(ctx: AuthHookCtx): BeforeHook[] {
+  const plugins = ctx.context?.options?.plugins as Array<{ id: string, hooks?: { before?: BeforeHook[] } }> | undefined
+  const crossDomain = plugins?.find(plugin => plugin.id === 'cross-domain')?.hooks?.before?.[0]
+  return crossDomain ? [bearerToCookie, crossDomain] : [bearerToCookie]
 }
 
-/** Whether the request carries a credential: a Bearer token, or the session cookie. */
-function carriesCredential(ctx: AuthHookCtx, headers: Headers | undefined): boolean {
+/**
+ * The headers the route will authenticate with, when one of those hooks
+ * rewrites the cookie; `undefined` when the route reads the request's own.
+ * Better Auth applies what a before-hook returns only once every before-hook
+ * has run, so a hook that reads the cookie sees the request as it arrived,
+ * without the token's session. Running the same hook here yields the headers
+ * the route will see: a token it verifies replaces the session cookie, one
+ * it rejects changes nothing.
+ */
+async function rewrittenHeaders(ctx: AuthHookCtx): Promise<Headers | undefined> {
+  for (const hook of credentialHooks(ctx)) {
+    if (!hook.matcher(ctx as never)) continue
+    const result = await hook.handler({ ...ctx, returnHeaders: false } as never) as { context?: { headers?: Headers } } | undefined
+    if (result?.context?.headers) return result.context.headers
+  }
+  return undefined
+}
+
+/**
+ * Whether the request carries a credential of its own: a Bearer token, or
+ * the session cookie. The cookie is read with the context's own reader, the
+ * one the route reads it with, so no spelling of the header is a session to
+ * one and nothing to the other.
+ */
+function carriesCredential(ctx: AuthHookCtx): boolean {
   const authorization = ctx.request?.headers.get('authorization') || ctx.headers?.get('authorization') || ''
   if (/^bearer\s+\S/i.test(authorization)) return true
-  // Any session-token cookie counts when the context names none: fail closed.
   const name = ctx.context?.authCookies?.sessionToken?.name
-  return (headers?.get('cookie') ?? '').split(';').some((cookie) => {
-    const key = cookie.trim().split('=')[0] ?? ''
-    return name ? key === name : key.endsWith('session_token')
-  })
+  // Any cookie counts when the context names none: fail closed.
+  return name ? ctx.getCookie(name) !== null : Boolean((ctx.headers ?? ctx.request?.headers)?.get('cookie'))
 }
 
 /**
@@ -63,10 +82,10 @@ function carriesCredential(ctx: AuthHookCtx, headers: Headers | undefined): bool
  * Any other failure of the lookup is thrown either way.
  */
 export async function requestSession(ctx: AuthHookCtx, { lenient = false } = {}): Promise<RequestSession | null> {
-  const headers = await routeHeaders(ctx)
+  const rewritten = await rewrittenHeaders(ctx)
   // No credential and no session the context already holds: nobody to read.
-  if (!carriesCredential(ctx, headers) && !(ctx.context as { session?: unknown } | undefined)?.session) return null
-  const resolved = await getSessionFromCtx({ ...ctx, headers } as never) as RequestSession | null
+  if (!rewritten && !carriesCredential(ctx) && !(ctx.context as { session?: unknown } | undefined)?.session) return null
+  const resolved = await getSessionFromCtx({ ...ctx, headers: rewritten ?? ctx.headers } as never) as RequestSession | null
   if (resolved) return resolved
   if (!lenient) throw authRefusal('unauthenticated')
   return null

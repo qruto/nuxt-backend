@@ -266,7 +266,7 @@ describe('env rotate BILLING_WEBHOOK_SECRET, at the billing provider', () => {
   it('refuses when the provider has no endpoint at the deployment, naming the sync that creates it', async () => {
     vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_production')
     await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', { prod: true }, print, clock)
-    expect(lines.at(-1)).toBe(`The billing provider has no webhook endpoint at ${BILLING_ENDPOINT}. Run \`npx nuxt-backend billing sync --env production --yes\` to create it.`)
+    expect(lines.at(-1)).toBe(`The billing provider has no webhook endpoint at ${BILLING_ENDPOINT}. Run \`npx nuxt-backend billing sync --prod --yes\` to create it.`)
   })
 
   it('refuses when the deployment\'s own address cannot be read, or holds no secret yet', async () => {

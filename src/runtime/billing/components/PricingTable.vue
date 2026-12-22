@@ -148,7 +148,7 @@ const table = usePricingTable({
   onToppedUp: pack => emit('topped-up', pack),
   onError: error => emit('error', error),
 })
-const { pricing, billing, credits, setInterval, pending, manages, emailOptOut, showsEmailOptOut, onSale, switchesInterval, switchesCurrency, statusText } = table
+const { pricing, billing, credits, setInterval, pending, manages, digitalConsent, showsDigitalConsent, emailOptOut, showsEmailOptOut, onSale, switchesInterval, switchesCurrency, statusText } = table
 const { t } = table.labels
 const unit = useMeterUnit()
 const resolvedPlans = table.plans
@@ -375,6 +375,10 @@ const busy = table.isLoading
       {{ t('managed', { unit: unit.word(credits.unit.value ?? resolvedPacks[0]?.offer.credits?.unit) }) }}
     </p>
     <template v-if="listsPacks">
+      <PricingDigitalConsent
+        v-if="showsDigitalConsent"
+        v-model="digitalConsent"
+      />
       <slot
         name="packs"
         v-bind="context"

@@ -81,6 +81,8 @@ const SETTINGS_LABELS = {
   changeTrialEnds: '{price} from now on. The switch happens at once and ends your trial, so the first payment is charged now.',
   changeTrialLater: '{price} once your trial ends: the switch happens then.',
   confirmChange: 'Confirm switch',
+  // The same button where the switch charges at once: it names the payment.
+  payChange: 'Switch and pay now',
   switchingPlan: 'Switching the plan…',
   keepCurrent: 'Not now',
   switched: 'The plan is now {plan}.',

@@ -393,3 +393,18 @@ export const forgetFor = internalMutation({
     return { done: strips.length < 50 }
   },
 })
+
+// A deleted workspace's strips go with it (the `'workspace:deleted'` hook of
+// backend.ts): some in each call, which schedules the next one while any are
+// left.
+export const eraseFor = internalMutation({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }): Promise<void> => {
+    const strips = await ctx.db.query('strips').withIndex('by_workspace', q => q.eq('workspaceId', workspaceId)).take(50)
+    for (const strip of strips) {
+      await deleteStrip(ctx, strip)
+      await ctx.db.delete('strips', strip._id)
+    }
+    if (strips.length === 50) await ctx.scheduler.runAfter(0, internal.strips.eraseFor, { workspaceId })
+  },
+})

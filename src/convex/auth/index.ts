@@ -197,10 +197,14 @@ function authApi<DM extends GenericDataModel>(
 /** The `workspaces` options the auth domain reads; the organization plugin's own options pass through none. */
 const WORKSPACE_KEYS = new Set(['invitationExpiresIn', 'canInvite'])
 
+/** The shortest `invitationExpiresIn`: an hour. A length meant in seconds falls under it. */
+const MIN_INVITATION_TTL = 60 * 60 * 1000
+
 /** What replaces an organization plugin option that `workspaces` no longer passes through. */
 const WORKSPACE_REPLACEMENTS: Readonly<Record<string, string>> = {
   organizationHooks: 'its invitation guard is `canInvite`, and its after-hooks are `hooks` of defineBackend',
   onCreate: 'it is `hooks[\'workspace:created\']` of defineBackend',
+  onWorkspaceDeleted: 'it is `hooks[\'workspace:deleted\']` of defineBackend',
   onMemberAdded: 'it is `hooks[\'member:added\']` of defineBackend',
   onMemberRemoved: 'it is `hooks[\'member:removed\']` of defineBackend',
   sendInvitationEmail: 'the `invite` template sends it, yours under `email.templates`',
@@ -215,19 +219,23 @@ const WORKSPACE_REPLACEMENTS: Readonly<Record<string, string>> = {
  */
 function assertWorkspaceOptions(workspaces: unknown): void {
   if (!workspaces || typeof workspaces !== 'object') return
+  const { invitationExpiresIn } = workspaces as { invitationExpiresIn?: number }
+  if (invitationExpiresIn !== undefined && !(Number.isFinite(invitationExpiresIn) && invitationExpiresIn >= MIN_INVITATION_TTL)) {
+    throw new TypeError(`[nuxt-backend] defineBackend({ auth }): \`workspaces.invitationExpiresIn\` is a number of milliseconds, an hour at least, not ${invitationExpiresIn}: \`7 * DAY\`, with \`DAY\` from 'nuxt-backend/server'.`)
+  }
   const unknown = Object.keys(workspaces).filter(key => !WORKSPACE_KEYS.has(key))
   if (unknown.length === 0) return
   const hints = unknown.map(key => WORKSPACE_REPLACEMENTS[key] ? `\`${key}\` (${WORKSPACE_REPLACEMENTS[key]})` : `\`${key}\``)
   throw new TypeError(
     `[nuxt-backend] defineBackend({ auth }): \`workspaces\` does not take ${hints.join(', ')}. It reads ${[...WORKSPACE_KEYS].join(', ')}; `
-    + 'refuse an invitation with `canInvite`, and react to workspace changes with the `\'workspace:created\'`, `\'member:added\'` and `\'member:removed\'` hooks.',
+    + 'refuse an invitation with `canInvite`, and react to workspace changes with the `\'workspace:created\'`, `\'workspace:deleted\'`, `\'member:added\'` and `\'member:removed\'` hooks.',
   )
 }
 
 /**
  * Check what the types cannot: an `authOptions.basePath`, which the auth
- * library's own type takes and the auth domain does not read, and a
- * `workspaces` key it does not read either.
+ * library's own type takes and the auth domain does not read, a
+ * `workspaces` key it does not read either, and an invitation's length.
  */
 function assertSetupOptions(options: unknown): void {
   const given = (options ?? {}) as { workspaces?: unknown, authOptions?: object }
@@ -239,8 +247,8 @@ function assertSetupOptions(options: unknown): void {
 
 /** The cross-component options. */
 function integrationsOf<DM extends GenericDataModel>(options: SetupAuthOptions<DM>): AuthIntegrations<DM> {
-  const { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onMemberAdded, onMemberRemoved, audit, account } = options
-  return { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onMemberAdded, onMemberRemoved, audit, account }
+  const { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account } = options
+  return { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account }
 }
 
 /**
@@ -269,7 +277,7 @@ export function setupAuth<
   options: SetupAuthOptions<DM>,
 ) {
   assertSetupOptions(options)
-  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onUserDeleted: _onUserDeleted, onWorkspaceCreated: _onWorkspaceCreated, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, access, ...buildOptions } = options
+  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onUserDeleted: _onUserDeleted, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, access, ...buildOptions } = options
   const authComponent = createAuthComponent<DM>(components.backend)
   const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), paths: resolveBackendPaths(options.paths) }
 

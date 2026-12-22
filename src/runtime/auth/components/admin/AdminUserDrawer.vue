@@ -20,7 +20,7 @@ const props = defineProps<AdminUserDrawerProps>()
 const view = injectAdminUsersContext('AdminUserDrawer')
 const { labels } = view
 const { t, locale } = labels
-const { role, banReason, banFor } = view
+const { role, banReason, withholdReason, banFor } = view
 
 const detail = computed(() => props.admin.user.value)
 const nameOf = (user: { name?: string | null, email: string }) => user.name || user.email
@@ -174,8 +174,17 @@ const banNote = computed(() => {
                 v-model="banReason"
                 data-admin="input-ban-reason"
                 type="text"
-                maxlength="200"
+                maxlength="500"
+                :required="!withholdReason"
               >
+            </label>
+            <label data-admin="label">
+              <input
+                v-model="withholdReason"
+                data-admin="input-withhold-reason"
+                type="checkbox"
+              >
+              {{ t('user.withholdReason') }}
             </label>
             <label data-admin="label">
               {{ t('user.banFor') }}

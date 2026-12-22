@@ -100,6 +100,24 @@ describe('an app\'s own lastLoginMethod', () => {
   })
 })
 
+describe('the password routes, when an app turns passwords on', () => {
+  it.each(['/sign-in/email', '/sign-up/email', '/request-password-reset', '/reset-password'])('bounds %s per client address, then across the deployment', { timeout: 30_000 }, async (path) => {
+    const flow = await authFlow({ build: { authOptions: { emailAndPassword: { enabled: true } } } })
+    const ask = () => flow.auth.handler(new Request(`${ORIGIN}/api/auth${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'origin': ORIGIN, 'x-forwarded-for': '203.0.113.7' },
+      body: JSON.stringify({ email: ADA, password: 'not-the-password' }),
+    }))
+    const capacity = DEFAULT_LIMITS.passkeySignIn.capacity
+    // Each attempt hashes a password, which is slow on purpose.
+    for (let attempt = 0; attempt < capacity; attempt++) expect((await ask()).status).not.toBe(429)
+    const refused = await ask()
+    expect(refused.status).toBe(429)
+    expect(await refused.json()).toMatchObject({ code: 'rate_limited', limit: 'passkeySignIn' })
+    expect(flow.limiter.total('passkeySignInGlobal')).toBe(capacity)
+  })
+})
+
 describe('the passkey sign-in challenge', () => {
   /** Ask for a challenge as a browser behind `forwardedFor` would. */
   function challenge(flow: Awaited<ReturnType<typeof authFlow>>, forwardedFor: string) {

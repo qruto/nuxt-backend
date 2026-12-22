@@ -138,7 +138,8 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     if (!workspace) throw refused(400, 'BAD_REQUEST', 'MEMBER_NOT_FOUND', 'Member not found')
     if (soleOwner(mock, workspace)) throw refused(400, 'BAD_REQUEST', 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', 'You cannot leave the organization as the only owner')
     mock.state.workspaces = mock.state.workspaces.filter(candidate => candidate !== workspace)
-    if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = null
+    // The session goes on in another workspace of theirs. With none left, the real one makes a personal workspace, which a test adds itself.
+    if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = mock.state.workspaces[0]?.id ?? null
     return memberOf(mock, workspace)
   },
   'organization.getActiveMemberRole': (mock, { query }) => {

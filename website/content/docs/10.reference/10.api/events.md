@@ -62,12 +62,12 @@ const vBackendEvent: VObject<{
 
 ## Types
 
-### AuditOptions
+### EventsOptions
 
 The event trail, the `events` key of `defineBackend`.
 
 ```ts
-type AuditOptions = Omit<SetupAuditOptions, 'notifications' | 'onEvent' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
+type EventsOptions = Omit<SetupAuditOptions, 'notifications' | 'onEvent' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 ```
 
 ### ActivationTask

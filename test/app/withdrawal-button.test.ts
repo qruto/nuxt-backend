@@ -13,7 +13,7 @@ await registerComponents('WithdrawalButton')
 const { default: WithdrawalButton } = await import('../../src/runtime/billing/components/WithdrawalButton.vue')
 
 // <WithdrawalButton> over the backend mock: shown only for a purchase inside
-// its 14 days, "Withdraw from contract here" opens a confirm step, and the
+// its withdrawal period, "Withdraw from contract here" opens a confirm step, and the
 // confirmation is the scaffolded `withdraw` action; then when it was
 // received, or why it failed.
 
@@ -24,7 +24,8 @@ afterEach(() => {
 })
 
 const DAY = 86_400_000
-const long = (at: number) => new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(at)
+/** The last whole day of a period: it ends where that day ends last, at UTC-12. */
+const lastDay = (endsAt: number) => new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'Etc/GMT+12' }).format(endsAt - 1)
 
 /** A billing manager whose Pro purchase is inside its withdrawal period, which ends at `endsAt`. */
 function manager(endsAt = Date.now() + 10 * DAY): MockBackend {
@@ -77,7 +78,7 @@ describe('<WithdrawalButton>', () => {
     manager(endsAt)
     const wrapper = await button()
     expect(part(wrapper, 'root').attributes('data-state')).toBe('idle')
-    expect(part(wrapper, 'period').text()).toBe(`You can withdraw from Pro until ${long(endsAt)}.`)
+    expect(part(wrapper, 'period').text()).toBe(`You can withdraw from Pro until ${lastDay(endsAt)}.`)
     const open = part(wrapper, 'button')
     expect(open.text()).toBe('Withdraw from contract here')
     expect(open.attributes('aria-expanded')).toBe('false')
@@ -97,7 +98,7 @@ describe('<WithdrawalButton>', () => {
     const endsAt = Date.now() + 10 * DAY
     manager(endsAt)
     const text = await inRuntimeLocale('de-DE', async () => part(await button(), 'period').text())
-    expect(text).toBe(`You can withdraw from Pro until ${long(endsAt)}.`)
+    expect(text).toBe(`You can withdraw from Pro until ${lastDay(endsAt)}.`)
   })
 
   it('goes back from the confirm step by its button and by Escape, withdrawing nothing', async () => {

@@ -302,11 +302,11 @@ describe('integrations', () => {
     type Takes<M> = M extends RegisteredMutation<'public', infer Args, infer _Result> ? Args : never
     expectTypeOf<Takes<typeof account.api.cancelAccountDeletion>>().toEqualTypeOf<{ token?: string }>()
     expectTypeOf(account.scheduleDeletion).returns.resolves.toEqualTypeOf<AccountDeletion>()
-    setupAccount(components, { graceMs: 7 * 24 * 60 * 60 * 1000, paths: { keepAccount: '/keep' } })
+    setupAccount(components, { grace: 7 * 24 * 60 * 60 * 1000, paths: { keepAccount: '/keep' } })
     // @ts-expect-error -- the keep page's path comes from nuxt.config, through the generated paths
     setupAccount(components, { keepPath: '/keep' })
     // @ts-expect-error -- the grace period is a number of milliseconds
-    setupAccount(components, { graceMs: '7 days' })
+    setupAccount(components, { grace: '7 days' })
   })
 
   test('notifications, internal since 0.7', () => {

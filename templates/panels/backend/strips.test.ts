@@ -1,6 +1,6 @@
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test } from 'vitest'
-import { api } from './_generated/api'
+import { api, internal } from './_generated/api'
 import schema from './schema'
 
 // The strip functions on convex-test, with every component the scaffold
@@ -28,4 +28,16 @@ test('a strip waits for credits', async () => {
   const strip = await ada.query(api.strips.get, { id })
   expect(strip).toMatchObject({ status: 'queued', jobId: expect.any(String) })
   expect(await ada.query(api.jobs.getJob, { jobId: strip!.jobId! })).toMatchObject({ status: 'queued', charged: 0 })
+})
+
+test('a deleted workspace takes its strips along, and no other\'s', async () => {
+  const t = testApp()
+  const ada = await asUser(t)
+  const grace = await asUser(t)
+  const gone = await ada.mutation(api.strips.create, { idea: 'A cat learns to surf' })
+  const kept = await grace.mutation(api.strips.create, { idea: 'A dog learns to sail' })
+  const { workspaceId } = (await ada.query(api.strips.get, { id: gone }))!
+  await t.mutation(internal.strips.eraseFor, { workspaceId })
+  expect(await ada.query(api.strips.get, { id: gone })).toBeNull()
+  expect(await grace.query(api.strips.get, { id: kept })).toMatchObject({ idea: 'A dog learns to sail' })
 })

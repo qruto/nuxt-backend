@@ -7,7 +7,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventoryTable, deploymentRoutesTable, emailEventsTable, limitsTable, noPersonalDataTable, retentionTable, subprocessorsTable } from './backend.mjs'
+import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventoryTable, deploymentRoutesTable, emailEventsTable, legalPurposesTable, limitsTable, noPersonalDataTable, retentionTable, subprocessorsTable } from './backend.mjs'
 import { billingProvidersTable } from './billing-providers.mjs'
 import { cheatSheet } from './cheat-sheet.mjs'
 import { commandPaths, contractLine, contractRegion, diagnostics, findingIdsSource, reportSchema } from './cli.mjs'
@@ -21,7 +21,7 @@ import { hooksSections } from './hooks.mjs'
 import { capabilitiesPage } from './capabilities.mjs'
 import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable } from './nuxt.mjs'
 import { writeRegion } from './regions.mjs'
-import { RENAME_REGIONS, renamesTable, UPGRADE_PAGE_FILE } from './renames.mjs'
+import { RENAME_REGIONS, renamesTable, RENAMES_PAGE_FILE } from './renames.mjs'
 import { sectionsOf } from './sections.mjs'
 import { sensitiveActionsTable } from './sensitive-actions.mjs'
 import { root } from './source.mjs'
@@ -94,6 +94,7 @@ const ALL = [
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/auth/account/legal.ts', render: subprocessorsTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'browser-storage', source: 'src/convex/auth/account/legal.ts', render: browserStorageTable },
+  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'legal-purposes', source: 'src/convex/auth/account/legal.ts', render: legalPurposesTable },
   // CLI
   ...commandPaths().map(path => ({ file: `${CLI}/index.md`, region: contractRegion(path), source: 'src/cli/contract.ts', render: () => contractLine(path) })),
   { file: `${CLI}/1.diagnostics.md`, region: 'diagnostics', source: 'src/diagnostics/findings/', render: diagnostics },
@@ -101,7 +102,7 @@ const ALL = [
   { file: 'website/shared/docs-routes.ts', region: 'finding-ids', source: 'src/diagnostics/findings/index.ts', render: findingIdsSource },
   { file: 'website/shared/docs-routes.ts', region: 'generated-sections', source: 'scripts/docs-lookups/sections.mjs', render: () => generatedSectionsSource() },
   // Operate
-  ...RENAME_REGIONS.map(([region, section]) => ({ file: UPGRADE_PAGE_FILE, region, source: 'src/guidance/renames/', render: () => renamesTable(section), next: true })),
+  ...RENAME_REGIONS.map(([region, section]) => ({ file: RENAMES_PAGE_FILE, region, source: 'src/guidance/renames/', render: () => renamesTable(section), next: true })),
   // Agents
   { file: 'website/content/docs/01.start/07.agents/index.md', region: 'agent-skills', source: 'src/guidance/skills.ts', render: agentSkillsTable },
   { file: DOCS_MCP_PAGE_FILE, region: 'docs-mcp-tools', source: 'website/shared/docs-mcp.ts', render: docsMcpToolsTable },

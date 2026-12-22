@@ -41,11 +41,30 @@ describe('the line', () => {
       for (let index = 0; index < 2100; index++) await ctx.db.insert('jobs', job('workspace-busy', NOW - 100_000 + index))
       return await ctx.db.insert('jobs', job('workspace-quiet', NOW))
     })
-    const standing = await t.query(api.jobs.standing, { jobId: other, policy: POLICY, pausedAi: false, now: NOW })
-    expect(standing?.position).not.toBeNull()
     const { started } = await t.mutation(api.jobs.pick, { policy: POLICY, pausedAi: false })
     expect(started.map(entry => entry.jobId)).toContain(other)
     expect(started).toHaveLength(2)
+  })
+
+  test('everyone who waits reads their place from what the last pick kept, never the line itself', async () => {
+    const [first, held, next] = await t.run(async ctx => Promise.all([
+      ctx.db.insert('jobs', job('workspace-1', NOW, { args: { idea: 'x'.repeat(10_000) } })),
+      ctx.db.insert('jobs', job('workspace-1', NOW + 1)),
+      ctx.db.insert('jobs', job('workspace-2', NOW + 2)),
+    ]))
+    const standing = (jobId: string) => t.query(api.jobs.standing, { jobId, policy: { ...POLICY, concurrency: 1 }, pausedAi: false, now: NOW })
+    await t.mutation(api.jobs.pick, { policy: { ...POLICY, concurrency: 1 }, pausedAi: false })
+    expect(await t.run(ctx => ctx.db.get('jobs', first!))).toMatchObject({ status: 'running' })
+    expect(await standing(held!)).toEqual({ waitingOn: 'owner', position: null })
+    expect(await standing(next!)).toEqual({ waitingOn: 'line', position: 2 })
+    // One row of ids and times serves every viewer: no job's arguments in it, nor whose it is.
+    const kept = await t.run(ctx => ctx.db.query('jobStarts').collect())
+    expect(kept).toEqual([expect.objectContaining({ starts: [{ jobId: held, held: true }, { jobId: next }] })])
+    // One that joined since has no place until the pick its joining runs.
+    const late = await t.run(ctx => ctx.db.insert('jobs', job('workspace-3', NOW + 3)))
+    expect(await standing(late)).toEqual({ waitingOn: 'line', position: null })
+    await t.mutation(api.jobs.pick, { policy: { ...POLICY, concurrency: 1 }, pausedAi: false })
+    expect(await standing(late)).toEqual({ waitingOn: 'line', position: 3 })
   })
 })
 

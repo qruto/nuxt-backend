@@ -44,7 +44,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
 | `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
 
-Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
+Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailBroadcast`, `EmailContact`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailSegment`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
 
 ## CLI
 

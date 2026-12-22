@@ -63,7 +63,7 @@ arguments. Never print a secret; rotate one with `npx nuxt-backend env rotate`, 
 new `AUTH_SECRET`, which signs everyone out.
 
 Billing in production is its own object set: with the production token and
-`BACKEND_ENVIRONMENT=production`, `npx nuxt-backend billing sync --env production --yes` creates its
+`BACKEND_ENVIRONMENT=production`, `npx nuxt-backend billing sync --prod --yes` creates its
 products, webhook and secret. Only `production` leaves the test modes; a demo or staging app sets
 `sandbox`.
 
@@ -145,8 +145,8 @@ unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 - [Set up preview environments](https://nuxt-backend.dev/docs/ship/deploy/previews): Give every branch a backend of its own: a preview deploy key on your host, the values each preview starts with, and what works there.
 - [Deploy a demo or staging app](https://nuxt-backend.dev/docs/ship/deploy/staging): Run a public demo or a staging copy with BACKEND_ENVIRONMENT=sandbox: the real build, with every provider in its test mode, and what such a deployment refuses.
 - [Self-host and add domains](https://nuxt-backend.dev/docs/ship/deploy/self-hosting): Put your own domain in front of the backend, or run Convex yourself: the one extra address to set, and what to move with it.
-- [Deploy to production](https://nuxt-backend.dev/docs/ship/deploy): Take your app live with `npx nuxt-backend deploy`: what the command does, what stays yours, the build command for your host, the same deploy by hand, and which values live where.
-- [Prepare for launch](https://nuxt-backend.dev/docs/ship/checklist): Run `doctor --prod`, which fails on everything a live app can't do without, then go through the list of what no command can see: auth, email, billing, AI, privacy and the app itself.
+- [Deploy to production](https://nuxt-backend.dev/docs/ship/deploy): Take your app live with npx nuxt-backend deploy: what the command does, what stays yours, the build command for your host, the same deploy by hand, and which values live where.
+- [Prepare for launch](https://nuxt-backend.dev/docs/ship/checklist): Run doctor --prod, which fails on everything a live app can't do without, then go through the list of what no command can see: auth, email, billing, AI, privacy and the app itself.
 - [Tune rate limits](https://nuxt-backend.dev/docs/ship/security/rate-limits): Change the limits the package sets on sign-in codes, invitations, AI calls and writes, add limits for your own functions, and raise the app-wide ceilings before a launch. Reach for `nuxt-backend/server`.
 - [Receive webhooks](https://nuxt-backend.dev/docs/ship/security/webhooks): Point your billing and email providers at your app, know what every answer means, and read the log of deliveries. Each webhook is checked before it counts and runs once. Reach for `nuxt-backend/http`.
 - [Rotate secrets](https://nuxt-backend.dev/docs/ship/security/secrets): Replace the auth secret, the webhook secrets and the provider keys without signing anyone out or losing a webhook, on a schedule or right after a leak.

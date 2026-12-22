@@ -161,7 +161,7 @@ export interface AccessApi {
  * A member's ticket as `getMemberTicket` answers it:
  *
  * - `open`: the app is public, and nobody needs a ticket;
- * - `off`: the program is off now (`memberTickets({ enabled })` said so), or
+ * - `off`: the program is off now (`memberTickets.enabled` said so), or
  *   for this member: one a member ticket admitted holds none, unless `chain`,
  *   and an administrator revoked theirs (until it would have ended);
  * - `none`: the member holds no ticket that works, and may ask for one of
@@ -177,7 +177,7 @@ export type MemberTicket
     | { state: 'none', uses: number }
     | { state: 'issued', token: string, uses: number, left: number, expiresAt: number }
 
-/** Options for `backend.access.memberTickets`. */
+/** The member-ticket program: `memberTickets`, under the `access` key of `defineBackend`. */
 export interface MemberTicketsOptions {
   /** How many new addresses one member's ticket admits. Default `3`. */
   uses?: number
@@ -214,16 +214,6 @@ export interface MemberTicketsApi {
   issueMemberTicket: RegisteredMutation<'public', Record<string, never>, Promise<MemberTicket>>
 }
 
-/** Member tickets, from `backend.access.memberTickets`. */
-export interface MemberTickets {
-  /** How many new addresses one ticket admits. */
-  uses: number
-  /** How long a ticket works, in milliseconds. */
-  lifetime: number
-  /** The functions `backend/backend.ts` deploys. */
-  api: MemberTicketsApi
-}
-
 /** The app's launch access: `backend.access`, from the `access` key of `defineBackend`. */
 export interface Access {
   /** The phases the app goes through, in order. */
@@ -244,27 +234,13 @@ export interface Access {
    * and reserved domains are skipped. Recorded as `access.admitted`.
    */
   admit: (ctx: AccessWriteCtx, input: { emails: string[], label?: string }) => Promise<AdmitResult>
-  /**
-   * Member tickets: while the app is closed, every member can hold one
-   * access link that admits `uses` new addresses for `lifetime`, minted the
-   * first time they ask and read back after, to share with friends. A sign-up
-   * through one is the `member-ticket` ticket, labelled `member:<userId>`,
-   * and is checked against its member then: a banned member's link, or one
-   * while the program is off, admits nobody. Declare it once, in
-   * `backend/backend.ts`, and export the two functions of its `api` there for `useMemberTicket`.
-   * Recorded as `access.invite_created` (label `member`) on each mint. With
-   * `referrals`, each friend a ticket admits is claimed as its member's
-   * referral when their account is made.
-   *
-   * @example
-   * ```ts [backend/backend.ts]
-   * export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets({ uses: 3, lifetime: 60 * DAY }).api
-   * ```
-   */
-  memberTickets: (options?: MemberTicketsOptions) => MemberTickets
   /** The public functions `backend/backend.ts` deploys. */
-  api: AccessApi
-  /** What the auth domain asks while a new address signs up. */
+  api: AccessApi & Partial<MemberTicketsApi>
+  /**
+   * What the auth domain asks while a new address signs up.
+   *
+   * @internal
+   */
   gate: AccessGate
   /**
    * What the waitlist shares with the access it is
@@ -314,6 +290,25 @@ export interface SetupAccessOptions {
    * Default `10`.
    */
   workspaceInvitations?: number | false
+  /**
+   * Member tickets, off by default: while the app is closed, every member can
+   * hold one access link that admits `uses` new addresses for `lifetime`,
+   * minted the first time they ask and read back after, to share with
+   * friends (`useMemberTicket`). A sign-up through one is the
+   * `member-ticket` ticket, labelled `member:<userId>`, and is checked
+   * against its member then: a banned member's link, or one while the program
+   * is off, admits nobody. Recorded as `access.invite_created` (label
+   * `member`) on each mint. With the `referrals` key, each friend a ticket
+   * admits is claimed as its member's referral when their account is made.
+   *
+   * @example
+   * ```ts
+   * import { DAY } from 'nuxt-backend/server'
+   *
+   * memberTickets: { uses: 3, lifetime: 60 * DAY }
+   * ```
+   */
+  memberTickets?: MemberTicketsOptions
   /** The app's audit trail: phase changes, codes, links, invitations and used tickets are recorded on it. */
   audit: Pick<Audit, 'recordBackendEvent'>
   /**
@@ -476,6 +471,28 @@ const usedTicket = (row: { ticket: string, label?: string }): { ticket: AccessTi
   return { ticket, ...(label ? { label } : {}) }
 }
 
+/** How many sign-ups each inviter's workspace invitations admit; 0 turns them off as tickets. */
+function invitationShare(option: SetupAccessOptions['workspaceInvitations']): number {
+  const share = option === false ? 0 : (option ?? WORKSPACE_INVITATIONS)
+  if (!Number.isInteger(share) || share < 0) throw new TypeError('[nuxt-backend] defineBackend({ access }): `workspaceInvitations` is a whole number of zero or more, or false.')
+  return share
+}
+
+/** The member-ticket program with its defaults, its numbers checked. */
+interface MemberProgram {
+  uses: number
+  lifetime: number
+  enabled: MemberTicketsOptions['enabled']
+  chain: boolean
+}
+
+/** What `memberTickets` declares, checked where it is set. */
+function memberProgram({ uses = MEMBER_TICKET_USES, lifetime = MEMBER_TICKET_LIFETIME_MS, enabled, chain = false }: MemberTicketsOptions): MemberProgram {
+  if (!Number.isInteger(uses) || uses < 1 || uses > INVITE_USES_MAX) throw new TypeError(`[nuxt-backend] defineBackend({ access }): \`memberTickets.uses\` is a whole number from 1 to ${INVITE_USES_MAX}.`)
+  if (!Number.isInteger(lifetime) || lifetime < 60_000 || lifetime > MEMBER_TICKET_LIFETIME_MAX_MS) throw new TypeError('[nuxt-backend] defineBackend({ access }): `memberTickets.lifetime` is a whole number of milliseconds, from a minute to a year.')
+  return { uses, lifetime, enabled, chain }
+}
+
 /**
  * Launch your app in phases: early access with a waitlist, then invite
  * only, then public. Existing accounts always sign in. While the app is
@@ -502,9 +519,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   // Checked once, here: the sign-in gate and the waitlist domain both read it.
   const waitlistRule = checkedWaitlistRule(options.waitlist)
   const domains = options.domains ?? []
-  // A workspace invitation's share of sign-ups per inviter; 0 turns them off as tickets.
-  const perInviter = options.workspaceInvitations === false ? 0 : (options.workspaceInvitations ?? WORKSPACE_INVITATIONS)
-  if (!Number.isInteger(perInviter) || perInviter < 0) throw new TypeError('[nuxt-backend] defineBackend({ access }): `workspaceInvitations` is a whole number of zero or more, or false.')
+  const perInviter = invitationShare(options.workspaceInvitations)
   if (!phases.length || phases.some(phase => !ACCESS_PHASES.includes(phase)) || new Set(phases).size !== phases.length) {
     throw new TypeError(`[nuxt-backend] defineBackend({ access }): \`phases\` lists each of ${ACCESS_PHASES.join(', ')} at most once, at least one.`)
   }
@@ -518,8 +533,8 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   const phase: Access['phase'] = async ctx => effectivePhase(await ctx.runQuery(refs.access.getPhase, {}), phases)
   const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: options.rateLimiter as PackagedRateLimiter | undefined })
 
-  /** The member-ticket program, once `memberTickets` declared it: what a sign-up through a member's link is checked against. */
-  let program: { enabled: MemberTicketsOptions['enabled'], chain: boolean } | null = null
+  /** The member-ticket program: what a sign-up through a member's link is checked against. */
+  const program = options.memberTickets && memberProgram(options.memberTickets)
   /**
    * The program as a code's check and a sign-up meet it now, for the
    * component to check a member's ticket against: none while it is off or
@@ -797,21 +812,12 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   })
 
   /**
-   * Member tickets over this access: each one an access link held by its
+   * The functions of member tickets: each one an access link held by its
    * member, whose token is derived from the member and its expiry under the
    * auth secret, so the member reads it back and the database keeps only its
    * hash.
    */
-  const memberTickets: Access['memberTickets'] = (ticketOptions = {}) => {
-    const uses = ticketOptions.uses ?? MEMBER_TICKET_USES
-    const lifetime = ticketOptions.lifetime ?? MEMBER_TICKET_LIFETIME_MS
-    if (!Number.isInteger(uses) || uses < 1 || uses > INVITE_USES_MAX) throw new TypeError(`[nuxt-backend] access.memberTickets: \`uses\` is a whole number from 1 to ${INVITE_USES_MAX}.`)
-    if (!Number.isInteger(lifetime) || lifetime < 60_000 || lifetime > MEMBER_TICKET_LIFETIME_MAX_MS) throw new TypeError('[nuxt-backend] access.memberTickets: `lifetime` is a whole number of milliseconds, from a minute to a year.')
-    // One program per access: a sign-up checks a member's link against it.
-    if (program) throw new TypeError('[nuxt-backend] access.memberTickets: the program is declared once, by one `backend.access.memberTickets(…)` call in backend/backend.ts.')
-    const chain = ticketOptions.chain === true
-    program = { enabled: ticketOptions.enabled, chain }
-
+  const memberTicketsApi = ({ uses, lifetime, enabled, chain }: MemberProgram): MemberTicketsApi => {
     /** The ticket's token, found again: derived under a live secret, checked against the hash its row keeps under any live one. */
     const tokenOf = async (holder: string, row: { tokenHash: string, expiresAt: number }): Promise<string | null> => {
       const live = secrets()
@@ -830,7 +836,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
      */
     const standing = async (ctx: AccessCtx, holder: string): Promise<{ ticket: MemberTicket, stale?: TicketRow }> => {
       if (await phase(ctx) === 'public') return { ticket: { state: 'open' } }
-      if (ticketOptions.enabled && !await ticketOptions.enabled(ctx)) return { ticket: { state: 'off' } }
+      if (enabled && !await enabled(ctx)) return { ticket: { state: 'off' } }
       // One a member ticket admitted brings nobody of its own, unless the app asks for chains.
       if (!chain && (await ctx.runQuery(refs.access.ticketOf, { userId: holder }))?.kind === 'member-ticket') return { ticket: { state: 'off' } }
       const row = await ctx.runQuery(refs.access.memberTicket, { holder })
@@ -886,18 +892,17 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       },
     })
 
-    return { uses, lifetime, api: { getMemberTicket, issueMemberTicket } as unknown as MemberTicketsApi }
+    return { getMemberTicket, issueMemberTicket } as unknown as MemberTicketsApi
   }
 
   return {
     phases,
     phase,
-    memberTickets,
     invites: {
       create: async (ctx, input) => (await createInviteRow(ctx, { ...input, kind: input.kind ?? 'code' }, (await ctx.auth.getUserIdentity())?.subject, 'access.invites.create')).code,
     },
     admit: async (ctx, input) => admitRows(ctx, input, (await ctx.auth.getUserIdentity())?.subject),
-    api: { getAccessPhase, checkInvite, getAdminAccess, setAccessPhase, createInvite, revokeInvite, admitEmails, emailInvitations } as unknown as AccessApi,
+    api: { getAccessPhase, checkInvite, getAdminAccess, setAccessPhase, createInvite, revokeInvite, admitEmails, emailInvitations, ...(program ? memberTicketsApi(program) : {}) } as unknown as Access['api'],
     gate,
     internals: {
       refs,

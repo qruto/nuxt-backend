@@ -72,6 +72,7 @@ const ERROR_LABELS = {
   invalid_input_no_password: 'This app signs in with codes and passkeys: there is no password to reset.',
   invalid_input_comment: 'That comment is too long. Keep it to 500 characters.',
   invalid_input_reason: 'Give a reason.',
+  invalid_input_digitalConsent: 'Tick the box first: your credits arrive at once, so we need your agreement to that.',
   invalid_input_goodFaith: 'Confirm that your report is accurate and made in good faith.',
   // A plan's lifecycle with nothing to act on: what the subscription already is.
   invalid_input_cancel_scheduled: 'This plan is already set to cancel at the end of its period.',

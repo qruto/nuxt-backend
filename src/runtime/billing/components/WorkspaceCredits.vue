@@ -35,6 +35,10 @@ const pending = (key: string) => view.context.value.pending === key
     </p>
     <div data-settings="topup">
       <template v-if="view.context.value.billing.canManage.value">
+        <PricingDigitalConsent
+          v-if="view.context.value.showsDigitalConsent"
+          v-model="view.context.value.digitalConsent.value"
+        />
         <button
           v-for="pack in view.context.value.packs"
           :key="pack.key"

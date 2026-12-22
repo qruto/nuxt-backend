@@ -231,6 +231,14 @@ export const BACKEND_ENV = {
     dotenv: true,
     findings: ['deployment-protection-proof-secret', 'protection-proof', 'bot-protection'],
   },
+  PROTECTION_CLIENT_IP_HEADER: {
+    side: 'app',
+    whenFlagged: true,
+    without: 'the app\'s server takes a visitor\'s address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN\'s address, so visitors share one rate limit per address',
+    values: 'the name of the header your host or CDN always writes the visitor\'s address to. Set it only when every request comes through that host: anyone who reaches the server around it can write the header',
+    example: 'cf-connecting-ip',
+    findings: [],
+  },
   PROTECTION_CHALLENGE_SECRET_KEY: {
     side: 'deployment',
     whenFlagged: true,

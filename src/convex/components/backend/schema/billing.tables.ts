@@ -144,7 +144,7 @@ const vGiftRow = v.object({
   claimingEntityId: v.optional(v.string()),
   claimingUserId: v.optional(v.string()),
   claimingUntil: v.optional(v.number()),
-  // The purchaser's cancellation in flight, until then: no claim starts meanwhile.
+  // The purchaser's cancellation, while it is set: no claim starts until its refund's outcome is known. Until then no second one runs.
   cancelingUntil: v.optional(v.number()),
   claimOrderId: v.optional(v.string()),
   claimedByUserId: v.optional(v.string()),
@@ -364,8 +364,8 @@ export const billingTables = {
     .index('userId', ['userId'])
     .index('customerId', ['customerId'])
     .index('holdsLapseAt', ['holdsLapseAt']),
-  // Welcome credits given, one row per person: the hash of the owner's
-  // address (tags and dots taken out, as the reverse trial keys it, never the
+  // Welcome credits given, one row per person for a year: a hash of the
+  // owner's address under the auth secret (tags and dots taken out, never the
   // address) and the billing entity that got them. A second workspace of the
   // same owner, and an account made again with the same address, get none.
   billingWelcomes: defineTable({
@@ -375,7 +375,8 @@ export const billingTables = {
     at: v.number(),
   })
     .index('address', ['address'])
-    .index('entityId', ['entityId']),
+    .index('entityId', ['entityId'])
+    .index('at', ['at']),
   /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
   billingBenefitMetadata: defineTable({
     benefitId: v.string(),
@@ -790,6 +791,8 @@ export const billingTables = {
   billingEffectRunners: defineTable({
     scheduledId: v.id('_scheduled_functions'),
     at: v.number(),
+    /** The runner, for the hourly check that starts it again when a run died. */
+    handle: v.optional(v.string()),
   }),
 }
 

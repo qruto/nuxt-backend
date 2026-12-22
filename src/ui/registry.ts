@@ -124,6 +124,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'PricingPackCard', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingCancelConfirm', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingChangeConfirm', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
+  part({ name: 'PricingDigitalConsent', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingEmailOptOut', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'BillingCheckoutLink', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'BillingPortalLink', folder: 'billing/components', capability: 'billing' }),

@@ -234,57 +234,57 @@ export interface Standing {
   estimatedWait: number | undefined
 }
 
+/** A start still ahead: whose, when, and whether it waits on its owner's running jobs rather than on the line. */
+export interface ComingStart {
+  jobId: string
+  /** ms since the epoch; absent without an average job length. */
+  at?: number
+  held?: true
+}
+
 /**
- * Where a waiting job stands, from one forward run of the pick: each running
- * job ends the average length after it started, the earliest frees its slot
- * and its owner's count first, and the pick runs after each. A job held by
- * its owner's `perOwner` counts once its owner may start it. Only the first
- * {@link POSITION_HORIZON} starts are worked out.
+ * Where a waiting job stands among the starts ahead ({@link comingStarts}):
+ * past the last one worked out, it is far back in the line.
  */
-export function standingOf(
-  state: PickState & { now: number, averageMs: number | undefined, startedAt: Readonly<Record<string, number>> },
-  jobId: string,
-): Standing | null {
-  const target = state.waiting.find(job => job.id === jobId)
-  if (!target) return null
-  if (state.paused || state.concurrency <= 0) return { waitingOn: 'paused', position: null, estimatedWait: undefined }
-  const ownerRunning = state.running.filter(job => job.owner === target.owner).length
-  const waitingOn: WaitingOn = ownerRunning >= perOwnerOf(state, target) ? 'owner' : 'line'
-  const start = simulateStart(state, jobId)
+export function standingOf(starts: readonly ComingStart[], jobId: string, now: number): Standing {
+  const index = starts.findIndex(start => start.jobId === jobId)
+  const start = starts[index]
   return {
-    waitingOn,
-    position: waitingOn === 'line' && start ? start.order : null,
-    estimatedWait: start && state.averageMs !== undefined ? start.at - state.now : undefined,
+    waitingOn: start?.held ? 'owner' : 'line',
+    position: start && !start.held ? index + 1 : null,
+    estimatedWait: start?.at === undefined ? undefined : Math.max(0, start.at - now),
   }
 }
 
 /**
- * Run the pick ahead, from now: each running job ends the average length
- * (a minute without one) after it started, the earliest frees its slot and
- * its owner's count first, and the pick runs after each. When, and as which
- * start, the job starts; `null` past the horizon.
+ * The next {@link POSITION_HORIZON} starts, in order, from one forward run
+ * of the pick: each running job ends the average length (a minute without
+ * one) after it started, the earliest frees its slot and its owner's count
+ * first, and the pick runs after each. A job held by its owner's `perOwner`
+ * counts once its owner may start it. A pause is left out: the line keeps
+ * its order through one.
  */
-function simulateStart(state: PickState & { now: number, averageMs: number | undefined, startedAt: Readonly<Record<string, number>> }, jobId: string): { order: number, at: number } | null {
+export function comingStarts(state: Omit<PickState, 'paused'> & { now: number, averageMs: number | undefined, startedAt: Readonly<Record<string, number>> }): ComingStart[] {
   const length = state.averageMs ?? MINUTE
+  const jobs = new Map(state.waiting.map(job => [job.id, job]))
+  const isHeld = (job: PickJob) => state.running.filter(other => other.owner === job.owner).length >= perOwnerOf(state, job)
+  const coming: ComingStart[] = []
   let running = state.running.map(job => ({ ...job, endsAt: Math.max(state.now, (state.startedAt[job.id] ?? state.now) + length) }))
   let waiting = [...state.waiting]
   let at = state.now
-  let order = 0
-  while (order < POSITION_HORIZON) {
-    const starts = pickStarts({ ...state, running, waiting })
-    const index = starts.indexOf(jobId)
-    if (index !== -1) return { order: order + index + 1, at }
-    order += starts.length
+  while (coming.length < POSITION_HORIZON && waiting.length > 0) {
+    const starts = pickStarts({ ...state, paused: false, running, waiting })
+    for (const jobId of starts) coming.push({ jobId, ...(state.averageMs === undefined ? {} : { at }), ...(isHeld(jobs.get(jobId)!) ? { held: true as const } : {}) })
     const started = new Set(starts)
     running = [...running, ...waiting.filter(job => started.has(job.id)).map(job => ({ ...job, endsAt: at + length }))]
     waiting = waiting.filter(job => !started.has(job.id))
-    if (running.length === 0) return null
+    if (running.length === 0) break
     // The earliest end frees its slot and its owner's count.
     const next = running.reduce((soonest, job) => (job.endsAt < soonest.endsAt ? job : soonest))
     at = next.endsAt
     running = running.filter(job => job !== next)
   }
-  return null
+  return coming.slice(0, POSITION_HORIZON)
 }
 
 /** A model's limit, as the queue keeps it: the rate it learned and the range it moves in. */

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { setupBilling } from '#hub/billing'
 import { setupReferrals } from '#hub/referrals'
 import { setupEmail } from '#hub/email'
+import { withdrawalEnds } from '../../src/convex/billing/lifecycle'
 import { codeFromInput, DEFAULT_REFERRAL_HOLD_MS, mailboxOf, MIN_REFERRAL_HOLD_MS, monthKey, newShareCode, normalizeShareCode } from '../../src/convex/billing/referrals/rules'
 
 // What a referral program accepts at setup, and the vocabulary every side
@@ -21,11 +22,15 @@ describe('setupReferrals', () => {
     }
   })
 
-  it('holds a reward 30 days by default, never less than the 14-day withdrawal period, and caps nothing', () => {
+  it('holds a reward 30 days by default, never less than the longest withdrawal period, and caps nothing', () => {
     expect(termsOf({})).toEqual({ rewards: {}, holdMs: DEFAULT_REFERRAL_HOLD_MS, caps: { perReferrer: null, perMonth: null } })
     expect(DEFAULT_REFERRAL_HOLD_MS).toBe(30 * DAY)
     expect(termsOf({ hold: DAY }).holdMs).toBe(MIN_REFERRAL_HOLD_MS)
-    expect(MIN_REFERRAL_HOLD_MS).toBe(14 * DAY)
+    // Bought on any hour of a fortnight: the hold outlasts the withdrawal period.
+    for (let hour = 0; hour < 14 * 24; hour++) {
+      const boughtAt = Date.UTC(2026, 10, 2, hour)
+      expect(withdrawalEnds(boughtAt) - boughtAt).toBeLessThanOrEqual(MIN_REFERRAL_HOLD_MS)
+    }
     expect(termsOf({ hold: 45 * DAY, caps: { perReferrer: 1, perMonth: 1_000_000 } })).toMatchObject({ holdMs: 45 * DAY, caps: { perReferrer: 1, perMonth: 1_000_000 } })
   })
 

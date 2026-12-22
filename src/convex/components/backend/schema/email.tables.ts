@@ -133,6 +133,8 @@ export const notificationTables = {
     .index('readAt_at', ['readAt', 'at'])
     // An erased account's name in rows that stay.
     .index('actorId', ['actorId'])
+    // A deleted workspace's, in every inbox.
+    .index('entityId', ['entityId'])
     // An event that records twice notifies once.
     .index('eventId_userId', ['eventId', 'userId'])
     // What the app forgets with the thing they point at: one kind about one target.
@@ -392,7 +394,9 @@ export const inboundTables = {
     .index('emailId_to', ['emailId', 'to'])
     .index('receivedAt', ['receivedAt'])
     .index('userId_receivedAt', ['userId', 'receivedAt'])
-    .index('from_receivedAt', ['from', 'receivedAt']),
+    .index('from_receivedAt', ['from', 'receivedAt'])
+    // A deleted workspace's mail.
+    .index('workspaceId', ['workspaceId']),
   replyAddresses: defineTable({
     token: v.string(),
     userId: v.string(),

@@ -3,6 +3,7 @@ import { v } from 'convex/values'
 import { featureKeyOf } from '../../billing/catalog.js'
 import { currentGrants } from '../../billing/grants.js'
 import {
+  comingStarts,
   DEFAULT_MODEL_LIMIT,
   dedicatedInEffect,
   erred,
@@ -10,7 +11,6 @@ import {
   chargeInFlight,
   pickStarts,
   type PickState,
-  POSITION_HORIZON,
   type QueuePolicy,
   rankOf,
   refundInFlight,
@@ -55,7 +55,7 @@ const vPolicy = v.object({
   plans: v.optional(v.array(v.object({ productId: v.string(), features: v.array(v.string()) }))),
 })
 
-/** How many waiting jobs a pick or a place in line reads, from the front of the line. */
+/** How many waiting jobs a pick reads, from the front of the line. */
 const LINE_WINDOW = 400
 
 /**
@@ -491,9 +491,31 @@ export const pick = mutation({
       started.push({ jobId: id, kind: job.kind, args: job.args })
     }
     if (started.length > 0) await armSweep(ctx)
+    await writeStarts(ctx, policy, row, tiers, { running: [...running, ...waiting.filter(job => starts.includes(job._id)).map(job => ({ ...job, startedAt: now }))], waiting: waiting.filter(job => !starts.includes(job._id)) }, now)
     return { started, waiting: waiting.length - started.length, running: running.length + started.length }
   },
 })
+
+/**
+ * Work out the line's next starts and keep them, for everyone who waits to
+ * read: whatever changes the line runs a pick, so one read of it here
+ * serves them all. The front of the line joins the pick's own window, which
+ * passes over an owner's jobs past what may start for them.
+ */
+async function writeStarts(ctx: MutationCtx, policy: QueuePolicy, row: Doc<'jobQueue'>, tiers: ResolvedTier[], line: { running: Doc<'jobs'>[], waiting: Doc<'jobs'>[] }, now: number): Promise<void> {
+  const front = await ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'queued')).take(LINE_WINDOW)
+  const waiting = [...new Map([...front, ...line.waiting].map(job => [job._id, job])).values()].sort((a, b) => a.score - b.score)
+  const starts = comingStarts({
+    ...pickState(policy, row, tiers, line.running, waiting, false),
+    now,
+    averageMs: row.averageMs,
+    startedAt: Object.fromEntries(line.running.map(job => [job._id, job.startedAt ?? now])),
+  })
+  const kept = await ctx.db.query('jobStarts').first()
+  if (JSON.stringify(kept?.starts ?? []) === JSON.stringify(starts)) return
+  if (kept) await ctx.db.patch('jobStarts', kept._id, { starts })
+  else await ctx.db.insert('jobStarts', { starts })
+}
 
 /**
  * The queue's sweep, every {@link JOB_SWEEP_MS} while it has work, and hourly
@@ -781,27 +803,15 @@ export const get = query({
   },
 })
 
-/** A waiting job's standing: what holds it, its place in line and its wait. */
+/** A waiting job's standing: what holds it, its place in line and its wait, as the last pick worked them out (`jobStarts`). */
 export const standing = query({
   args: { jobId: v.string(), policy: vPolicy, pausedAi: v.boolean(), now: v.number() },
-  returns: v.union(v.null(), v.object({ waitingOn: v.string(), position: v.union(v.number(), v.null()), estimatedWait: v.optional(v.number()) })),
+  returns: v.object({ waitingOn: v.string(), position: v.union(v.number(), v.null()), estimatedWait: v.optional(v.number()) }),
   handler: async (ctx, { jobId, policy, pausedAi, now }) => {
     const row = await queueRow(ctx)
-    const tiers = resolveTiers(policy, row?.tiers)
-    const running = await runningJobs(ctx)
-    const waiting = await waitingJobs(ctx, POSITION_HORIZON)
-    if (!waiting.some(job => job._id === jobId)) {
-      // Past the window read here: far back in the line.
-      return { waitingOn: row?.paused || pausedAi ? 'paused' : 'line', position: null }
-    }
-    const standing = standingOf({
-      ...pickState(policy, row, tiers, running, waiting, pausedAi),
-      now,
-      averageMs: row?.averageMs,
-      startedAt: Object.fromEntries(running.map(job => [job._id, job.startedAt ?? now])),
-    }, jobId)
-    if (!standing) return null
-    return { waitingOn: standing.waitingOn, position: standing.position, ...(standing.estimatedWait === undefined ? {} : { estimatedWait: standing.estimatedWait }) }
+    if (pausedAi || row?.paused || concurrencyOf(policy, row) <= 0) return { waitingOn: 'paused', position: null }
+    const { waitingOn, position, estimatedWait } = standingOf((await ctx.db.query('jobStarts').first())?.starts ?? [], jobId, now)
+    return { waitingOn, position, ...(estimatedWait === undefined ? {} : { estimatedWait }) }
   },
 })
 

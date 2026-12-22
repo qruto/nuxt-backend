@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { action, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { isAcceptedType, sniffContentType, STRIPPABLE_TYPES, stripImageMetadata } from '../../data/files.js'
+import { isAcceptedType, sniffContentType, STRIPPABLE_TYPES, stripImageMetadata, UNCLAIMED_FILE_MS } from '../../data/files.js'
 import { logBackend } from '../../core/log.js'
 import { toHex } from '../../core/tokens.js'
 import { registerQuotaCounters } from './quotas.js'
@@ -219,7 +219,9 @@ export const claim = mutation({
     if (file.size > maxSize) return { invalid: 'too_large' as const }
     const refused = await overQuota(ctx, holder, limits, file.size)
     if (refused) return { refused }
-    await ctx.db.insert('files', { storageId, ...owner, holder, size: file.size, status: 'checking', check, createdAt: Date.now() })
+    // A check that never finishes leaves the file to the maintenance, a day on, like an upload nobody claimed.
+    const now = Date.now()
+    await ctx.db.insert('files', { storageId, ...owner, holder, size: file.size, status: 'checking', check, createdAt: now, expiresAt: now + UNCLAIMED_FILE_MS })
     await count(ctx, holder, 1, file.size)
     await registerQuotaCounters(ctx, counters)
     await ctx.scheduler.runAfter(0, internal.storage.check, { storageId })
@@ -268,6 +270,9 @@ export const check = internalAction({
   },
 })
 
+/** When a claimed upload whose check never finished goes. */
+const unchecked = (record: Doc<'files'>): number => record.createdAt + UNCLAIMED_FILE_MS
+
 /** What a claimed upload's check looks for, while it waits for one. */
 export const pendingCheck = internalQuery({
   args: { storageId: v.id('_storage') },
@@ -306,7 +311,7 @@ export const finishCheck = internalMutation({
     if (await removedOnCheck(ctx, record, outcome)) return null
     const { contentType, size, servedId, sha256 } = outcome
     if (servedId && await ctx.db.system.get('_storage', record.storageId)) await ctx.storage.delete(record.storageId)
-    await ctx.db.patch('files', record._id, { status: 'ready', contentType, size, check: undefined, ...(servedId ? { servedId } : {}), ...(sha256 ? { sha256 } : {}) })
+    await ctx.db.patch('files', record._id, { status: 'ready', contentType, size, check: undefined, ...(record.expiresAt === unchecked(record) ? { expiresAt: undefined } : {}), ...(servedId ? { servedId } : {}), ...(sha256 ? { sha256 } : {}) })
     await count(ctx, record.holder, 0, size - record.size)
     return null
   },
@@ -433,7 +438,8 @@ export const expire = mutation({
     const record = await recordById(ctx, id)
     if (!record) return false
     // The prune reads the index above 0, so a time at or before the epoch is kept as its first millisecond.
-    await ctx.db.patch('files', record._id, { expiresAt: at === null ? undefined : Math.max(at, 1) })
+    const kept = record.status === 'checking' ? unchecked(record) : undefined
+    await ctx.db.patch('files', record._id, { expiresAt: at === null ? kept : Math.max(at, 1) })
     return true
   },
 })
@@ -639,11 +645,8 @@ export async function sweepUnclaimed(ctx: MutationCtx, cutoff: number, cursor: n
 
 // ── Export and erasure ─────────────────────────────────────────────────
 
-/** The most file records one export lists, and one erasure batch reads. */
-const FILES_MAX = 500
-
 /** A file as an account's export lists it: its record, and a link to its bytes while the file is kept. */
-async function exportedFile(ctx: QueryCtx, record: Doc<'files'>) {
+export async function exportedFile(record: Doc<'files'>, ctx: QueryCtx) {
   return {
     storageId: record.storageId,
     contentType: record.contentType ?? null,
@@ -651,23 +654,6 @@ async function exportedFile(ctx: QueryCtx, record: Doc<'files'>) {
     workspaceId: record.workspaceId ?? null,
     createdAt: record.createdAt,
     url: record.status === 'ready' ? await ctx.storage.getUrl(record.servedId ?? record.storageId) : null,
-  }
-}
-
-/**
- * An account's files for its export: the ones it uploaded for itself, and
- * every file of the workspaces it is the only member of; and the links it
- * shared.
- *
- * @internal
- */
-export async function exportFiles(ctx: QueryCtx, userId: string, ownedAlone: readonly string[]) {
-  const own = await ctx.db.query('files').withIndex('userId_workspaceId', q => q.eq('userId', userId).eq('workspaceId', undefined)).take(FILES_MAX)
-  const workspaces = await Promise.all(ownedAlone.map(workspaceId => ctx.db.query('files').withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)).take(FILES_MAX)))
-  const links = await ctx.db.query('shareLinks').withIndex('sharedBy', q => q.eq('sharedBy', userId)).take(FILES_MAX)
-  return {
-    files: await Promise.all([...own, ...workspaces.flat()].map(record => exportedFile(ctx, record))),
-    shareLinks: links.map(({ table, rowId, sharedAt }) => ({ table, rowId, sharedAt })),
   }
 }
 

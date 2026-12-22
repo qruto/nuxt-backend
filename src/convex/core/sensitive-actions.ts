@@ -78,6 +78,8 @@ const VISIT = { recentSignIn: null, impersonation: 'allowed', limit: null } as c
 const SENDS_CODE = { address: 'emailOtp', global: 'emailOtpGlobal' } as const satisfies SensitiveLimit
 /** The limit of a route that checks a code sent to an address. */
 const CHECKS_CODE = { address: 'emailOtpAttempt' } as const satisfies SensitiveLimit
+/** The limits of a route anyone may try a secret on: per client, then the deployment, never per address, so nobody can lock a person out. */
+const SIGNS_IN = { client: 'passkeySignIn', global: 'passkeySignInGlobal' } as const satisfies SensitiveLimit
 
 /** The rows, by key; `SENSITIVE_ACTIONS` publishes them. */
 const ROWS = {
@@ -85,22 +87,23 @@ const ROWS = {
   '/email-otp/send-verification-otp': { ...OWN, limit: SENDS_CODE },
   '/sign-in/email-otp': { ...OWN, limit: CHECKS_CODE },
   '/email-otp/verify-email': { ...OWN, limit: CHECKS_CODE },
-  '/passkey/generate-authenticate-options': { ...OWN, limit: { client: 'passkeySignIn', global: 'passkeySignInGlobal' } },
+  '/passkey/generate-authenticate-options': { ...OWN, limit: SIGNS_IN },
   '/passkey/verify-authentication': OWN,
   // A passkey-only account's way back in: a 100-bit code, bounded like the
   // passkey challenge (per client, then the deployment), never per address,
   // so nobody can lock a person out of their own recovery.
-  '/sign-in/recovery-code': { ...OWN, limit: { client: 'passkeySignIn', global: 'passkeySignInGlobal' } },
+  '/sign-in/recovery-code': { ...OWN, limit: SIGNS_IN },
   // Passwords: off unless the app turns them on (the request guard refuses
   // the code routes while they are).
   '/email-otp/request-password-reset': { ...OWN, limit: SENDS_CODE },
   '/forget-password/email-otp': { ...OWN, limit: SENDS_CODE },
   '/email-otp/reset-password': { ...OWN, limit: CHECKS_CODE },
-  '/sign-in/email': OWN,
-  '/sign-up/email': OWN,
-  '/request-password-reset': OWN,
-  '/reset-password': OWN,
-  '/change-password': STEP_UP,
+  '/sign-in/email': { ...OWN, limit: SIGNS_IN },
+  '/sign-up/email': { ...OWN, limit: SIGNS_IN },
+  '/request-password-reset': { ...OWN, limit: SIGNS_IN },
+  '/reset-password': { ...OWN, limit: SIGNS_IN },
+  '/change-password': { ...STEP_UP, limit: { caller: 'emailOtpAttempt' } },
+  // Not on HTTP: only an app's own server code calls it.
   '/verify-password': OWN,
   // Off: every proof of a mailbox here is a code.
   '/email-otp/check-verification-otp': OWN,
@@ -226,7 +229,8 @@ const ROWS = {
   'backend:grantConsent': { ...OWN, limit: WRITE },
   // Withdrawing, and the storage choice that narrows purposes, spend no `write`: a drained bucket never blocks a way out.
   'backend:withdrawConsent': OWN,
-  'backend:chooseStorage': OWN,
+  // Allowing storage spends one; declining it all is a way out and spends none.
+  'backend:chooseStorage': { ...OWN, limit: WRITE },
   // Finishing the first run, and dismissing the checklist, are the account's own.
   'backend:completeOnboarding': { ...OWN, limit: WRITE },
   'backend:dismissActivation': { ...OWN, limit: WRITE },
@@ -318,6 +322,8 @@ const ROWS = {
   'backend:setAccessPhase': STEP_UP,
   'backend:createInvite': STEP_UP,
   'backend:revokeInvite': STEP_UP,
+  // A member's own link for friends: minted in person, never by a visiting administrator.
+  'backend:issueMemberTicket': { ...OWN, limit: WRITE },
   'backend:admitEmails': STEP_UP,
   'backend:joinWaitlist': { ...VISIT, limit: { address: 'waitlistJoin', global: 'waitlistJoinGlobal' } },
   // The status link is the authorization: it takes its own entry out, once.

@@ -144,7 +144,12 @@ export const history = query({
 
 /** Every row of an account as an export carries it, oldest first. */
 export async function consentRows(ctx: QueryCtx, userId: string): Promise<Array<Omit<Row, '_id' | '_creationTime' | 'userId' | 'emailHash'>>> {
-  return (await rowsOf(ctx, { userId })).reverse().map(({ kind, version, granted, at, source, text, reference }) => ({ kind, version, granted, at, source, ...(text ? { text } : {}), ...(reference ? { reference } : {}) }))
+  return (await rowsOf(ctx, { userId })).reverse().map(exportedConsent)
+}
+
+/** One decision as an export carries it: never the account's id or its address's hash. */
+export function exportedConsent({ kind, version, granted, at, source, text, reference }: Row) {
+  return { kind, version, granted, at, source, ...(text ? { text } : {}), ...(reference ? { reference } : {}) }
 }
 
 /**

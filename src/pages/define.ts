@@ -15,6 +15,8 @@ export interface BackendPageDef<K extends string = string> {
    * search indexes, sitemaps and caches at its path (`pageRouteRules`).
    */
   auth: boolean
+  /** The domain the page belongs to: an app without it mounts no such page. Left out, every app has the page. */
+  capability?: 'billing'
   /**
    * The page guard's rules beyond a sign-in (`definePageMeta({ auth })`):
    * the admin console asks for an administrator, and is `hidden`,

@@ -101,10 +101,10 @@ The provider sells to your customer, so it writes to them about money. Your app 
 | Credits run low, a plan changed, a gift was claimed | Your app, in its [inbox](/docs/build/email/notifications), never by email |
 
 ::warning
-Keep your provider's emails on. Without them people get no receipt, and no warning before they pay again. Which reminders the law asks for depends on where your customers live ([Follow subscription law](/docs/ship/compliance/subscriptions)). This is not legal advice.
+Check that your provider sends its emails, and keep them on. For failed payments, Stripe and Dodo have a switch to turn on, and Creem needs a question to its support. Each provider's page has the step: [Polar](/docs/build/billing/providers/polar#customer-emails), [Stripe](/docs/build/billing/providers/stripe#customer-emails), [Dodo](/docs/build/billing/providers/dodo#customer-emails), [Creem](/docs/build/billing/providers/creem#customer-emails). Without the emails people get no receipt, and no warning before they pay again. Which reminders the law asks for depends on where your customers live ([Follow subscription law](/docs/ship/compliance/subscriptions)). This is not legal advice.
 ::
 
-The gift notice carries no offers, and neither does any other message about a purchase. For marketing, use [announcements](/docs/build/growth/engage/announcements), which go only to people who agreed. You can restyle what your app sends with [email templates](/docs/build/email/templates), and what the provider sends in its dashboard ([Polar](/docs/build/billing/providers/polar#customer-emails)).
+The gift notice carries no offers, and neither does any other message about a purchase. For marketing, use [announcements](/docs/build/growth/engage/announcements), which go only to people who agreed. You can restyle what your app sends with [email templates](/docs/build/email/templates), and what the provider sends in its dashboard.
 
 ## On the activity trail
 

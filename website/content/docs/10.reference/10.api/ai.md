@@ -132,8 +132,8 @@ The functions `ai.chat` returns.
 interface Chat {
   // The caller's threads in the active workspace, newest first
   threads: RegisteredQuery<'public', Record<string, never>, Promise<ChatThread[]>>
-  // One thread's messages, newest first, paginated, with the reply being written
-  messages: RegisteredQuery<'public', { … }, Promise<{ … }>>
+  // One thread's messages, newest first, paginated
+  messages: RegisteredQuery<'public', { … }, Promise<ChatMessagePage>>
   send: RegisteredMutation<'public', { … }, Promise<string>> // Save a message
   // Delete one of the caller's threads, with its messages
   remove: RegisteredMutation<'public', { … }, Promise<null>>
@@ -142,7 +142,7 @@ interface Chat {
 }
 ```
 
-Uses [`ChatThread`](#chatthread), [`ChatMessage`](#chatmessage).
+Uses [`ChatThread`](#chatthread).
 
 ### AiModel
 
@@ -677,8 +677,8 @@ interface ModerationOptions {
   // `escalate`, stand out in the admin console's Moderation tab, and log `ai.content_escalated`
   // as an error, which reaches your error monitoring
   escalate?: readonly string[]
-  // Keep a record of every flagged check, categories only, never the content. Default `{ days:
-  // 183 }`
+  // Keep a record of every flagged check, categories only, never the content. Default `{ ttl: 183
+  // * DAY }`
   log?: false | ModerationLog
 }
 ```

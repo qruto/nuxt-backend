@@ -249,7 +249,7 @@ describe('useAdminDirectory', () => {
   it('runs the admin routes with their own arguments, and opens a visit in a workspace', async () => {
     const admin = inSetup(() => useAdminDirectory({ api }))
     await admin.setRole('ada', 'admin')
-    await admin.ban('ada', { reason: '  Spam ', expiresIn: 86_400 })
+    await admin.ban('ada', { reason: '  Spam ', expiresIn: 86_400_000 })
     await admin.ban('grace')
     await admin.unban('ada')
     await admin.revokeSessions('ada')

@@ -6,15 +6,15 @@ import type { GenericActionCtx, GenericDataModel, GenericMutationCtx } from 'con
 import * as z from 'zod'
 import type { AuthMutationCtx, AuthRateLimitName, CanSignIn, CanSignInInput } from './types.js'
 import { noteRouteBefore, recordRouteEvent } from './audit.js'
-import { notifyEmailChanged } from './notices.js'
+import { notifyBanned, notifyEmailChanged } from './notices.js'
 import { assertCodeBrowser, bindCodeToBrowser, clearCodeCookie, setUnboundCodeCookie } from './code-binding.js'
 import { assertAgeBeforeCode } from './age-gate.js'
 import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
-import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
+import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
 import { markAdministrator } from './administrator.js'
 import { type AuthHookCtx, requestSession, type RequestSession } from './request-session.js'
 import { authRefusal, withRefusals } from './refusals.js'
-import { announceLeaving } from './workspaces.js'
+import { announceLeaving, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 import { logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
@@ -905,7 +905,9 @@ export function makeRequestHooks<DM extends GenericDataModel>(
     })),
     after: createAuthMiddleware(withRefusals(async (ctx) => {
       if (typeof ctx.path === 'string') {
+        await keepLastPasskey(ctx)
         await notifyEmailChanged(runtime, ctx)
+        await notifyBanned(runtime, ctx)
         await bindCodeToBrowser(ctx)
         clearCodeCookie(ctx)
         stableUserHandle(ctx as never)
@@ -914,6 +916,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await revokeSuperseded(ctx as never)
         await recordRouteEvent(runtime, ctx)
         await announceLeaving(runtime, ctx)
+        await reopenWorkspace(runtime, ctx)
       }
       if (consumerAfter) return consumerAfter(ctx)
     })),

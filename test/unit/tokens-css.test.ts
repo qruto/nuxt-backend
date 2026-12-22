@@ -112,11 +112,12 @@ describe('component tokens', () => {
   it('puts every rule of every stylesheet in @layer nuxt-backend, so any app rule outside a layer wins', () => {
     // tokens.css adds one block below every layer: the light default a
     // production build's rewritten light-dark() needs. shared.css adds the
-    // face rules there, so an app's heading face in any layer wins over them.
+    // face rules there, so an app's heading face in any layer wins over them,
+    // and keeps its defaults in a layer inside the package's, below each component's own rules.
     for (const [name, css] of stylesheets) {
       const top = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@layer nuxt-backend-tokens, theme, base, reset, nuxt-backend;/, '')
       const blocks = [...top.matchAll(/^(\S[^{\n]*)\{/gm)].map(match => match[1]!.trim())
-      expect(blocks.filter(block => block !== '@layer nuxt-backend' && !(['core/components/tokens.css', 'core/components/shared.css'].includes(name) && block === '@layer nuxt-backend-tokens')), name).toEqual([])
+      expect(blocks.filter(block => block !== '@layer nuxt-backend' && !(['core/components/tokens.css', 'core/components/shared.css'].includes(name) && block === '@layer nuxt-backend-tokens') && !(name === 'core/components/shared.css' && block === '@layer nuxt-backend.shared')), name).toEqual([])
     }
   })
 
@@ -131,23 +132,10 @@ describe('component tokens', () => {
   })
 
   it('draws a keyboard focus ring on every button and link the components render', () => {
-    const rule = shared.match(/:where\(([^{]*?)\)\s*:where\(button:focus-visible, a:focus-visible\)\s*\{([^}]*)\}/)
+    // The root every component carries, so a new one has the ring from the start.
+    const rule = shared.match(/:where\(\[data-backend\]\) :where\(button:focus-visible, a:focus-visible, summary:focus-visible\) \{([^}]*)\}/)
     expect(rule).not.toBeNull()
-    const [, roots, body] = rule!
-    for (const root of [
-      '[data-auth=\'form\']',
-      '[data-invitation]',
-      '[data-gift=\'banner\']',
-      '[data-credits=\'banner\']',
-      '[data-history=\'root\']',
-      '[data-usage=\'root\']',
-      '[data-pricing=\'table\']',
-      '[data-settings=\'root\']',
-      '[data-profile=\'root\']',
-      '[data-security=\'root\']',
-    ]) {
-      expect(roots, root).toContain(root)
-    }
+    const [, body] = rule!
     expect(body).toContain('outline: 2px solid var(--bk-accent)')
     expect(body).toContain('outline-offset: 2px')
   })

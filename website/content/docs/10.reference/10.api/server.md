@@ -308,7 +308,7 @@ A check-in's status.
 interface CheckInOptions {
   status?: CheckInStatus // Default `ok`
   schedule?: CronSchedule // The job's schedule, `every` an interval or on a `cron` expression
-  durationMs?: number // How long the run took, in milliseconds
+  duration?: number // How long the run took, in milliseconds
 }
 ```
 
@@ -375,6 +375,11 @@ interface BackendHooks {
   'user:deleted'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
   // After a workspace is created
   'workspace:created'?: (ctx: BackendHookCtx, event: {
+    workspace: Omit<Workspace, 'role'>
+    userId: string
+  }) => unknown
+  // After a workspace is deleted, its members and invitations with it
+  'workspace:deleted'?: (ctx: BackendHookCtx, event: {
     workspace: Omit<Workspace, 'role'>
     userId: string
   }) => unknown
@@ -466,7 +471,7 @@ interface BackendOptions {
   email?: EmailOptions // Email: templates, topics, the theme
   // Notifications: which events notify, and on which channels
   notifications?: NotificationsOptions
-  events?: AuditOptions // The event trail
+  events?: EventsOptions // The event trail
   access?: AccessOptions // Launch phases, invites, the waitlist
   flags?: FlagDefinitions // The app's flags, by key
   storage?: StorageOptions // Files: accepted types, sizes, quotas
@@ -479,7 +484,7 @@ interface BackendOptions {
 }
 ```
 
-Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`AuditOptions`](/docs/reference/api/events#auditoptions), [`AccessOptions`](/docs/reference/api/access#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions).
+Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api/access#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions).
 
 ### Backend
 

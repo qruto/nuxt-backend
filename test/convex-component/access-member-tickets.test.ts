@@ -37,8 +37,7 @@ const referrals = setupReferrals(components as never, { billing: setupBilling(co
 
 /** An app whose access runs member tickets, its gate re-exported for the tests. */
 function memberApp(options: Pick<MemberTicketsOptions, 'chain'> = {}, referralProgram: Pick<ReferralsDomain, 'claimFor'> | undefined = undefined) {
-  const access = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit, referrals: () => referralProgram })
-  const memberTickets = access.memberTickets({ uses: 3, lifetime: 60 * DAY, enabled: () => program.on, ...options })
+  const access = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit, referrals: () => referralProgram, memberTickets: { uses: 3, lifetime: 60 * DAY, enabled: () => program.on, ...options } })
   const admission = queryGeneric({
     args: { email: v.string(), code: v.optional(v.string()) },
     handler: async (ctx, input) => access.gate.admission(ctx, input),
@@ -53,7 +52,7 @@ function memberApp(options: Pick<MemberTicketsOptions, 'chain'> = {}, referralPr
   })
   return backendTest(defineSchema({}), {
     './_generated/api.js': () => Promise.resolve({}),
-    './access.js': () => Promise.resolve({ ...access.api, ...memberTickets.api, admission, redeem, attach }),
+    './access.js': () => Promise.resolve({ ...access.api, admission, redeem, attach }),
     './audit.js': () => Promise.resolve(audit.api),
     './referrals.js': () => Promise.resolve(referrals.api),
   })
@@ -367,13 +366,11 @@ describe('a member\'s ticket', () => {
     expect(await without.mutation(checkInvite, { code: token })).toEqual({ status: 'revoked' })
   })
 
-  test('takes uses and a lifetime it can keep, declared once', () => {
-    const fresh = () => setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit })
-    expect(() => fresh().memberTickets({ uses: 0 })).toThrow(/uses/)
-    expect(() => fresh().memberTickets({ uses: 1.5 })).toThrow(/uses/)
-    expect(() => fresh().memberTickets({ lifetime: 400 * DAY })).toThrow(/lifetime/)
-    const access = fresh()
-    expect(access.memberTickets()).toMatchObject({ uses: 3, lifetime: 60 * DAY })
-    expect(() => access.memberTickets()).toThrow(/once/)
+  test('takes uses and a lifetime it can keep', () => {
+    const withTickets = (memberTickets: MemberTicketsOptions) => () => setupAccess(components as never, { audit, memberTickets })
+    expect(withTickets({ uses: 0 })).toThrow(/uses/)
+    expect(withTickets({ uses: 1.5 })).toThrow(/uses/)
+    expect(withTickets({ lifetime: 400 * DAY })).toThrow(/lifetime/)
+    expect(withTickets({})).not.toThrow()
   })
 })

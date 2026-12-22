@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { ChatMessage, ChatThread } from '../../../convex/ai/chat'
+import type { ChatMessage, ChatMessagePage, ChatStreamArgs, ChatThread } from '../../../convex/ai/chat'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
@@ -14,7 +14,7 @@ const PAGE = 20
 /** The chat functions your chat's module exports (`ai.chat`): pass the whole module, as `api.chat`. */
 export interface ChatApiRefs {
   threads: FunctionReference<'query', 'public', Record<string, never>, ChatThread[]>
-  messages: FunctionReference<'query', 'public', { threadId: string, paginationOpts: { numItems: number, cursor: string | null } }, { page: ChatMessage[], isDone: boolean, continueCursor: string }>
+  messages: FunctionReference<'query', 'public', { threadId: string, paginationOpts: { numItems: number, cursor: string | null }, streamArgs?: ChatStreamArgs }, ChatMessagePage>
   send: FunctionReference<'mutation', 'public', { text: string, threadId?: string }, string>
   remove: FunctionReference<'mutation', 'public', { threadId: string }, null>
 }
@@ -51,6 +51,51 @@ export interface UseChatReturn {
   status: ComputedRef<'idle' | 'sending' | 'streaming' | 'error'>
   /** Why the last message failed, as a catalog error whose message is safe to show, else why the threads or the messages could not be read; `null` otherwise. */
   error: ComputedRef<BackendError | null>
+}
+
+/** What the page holds of a reply being written: its message, its text so far, and how far into the stream that is. */
+interface WrittenReply {
+  messageId: string
+  text: string
+  cursor: number
+}
+
+/**
+ * The replies being written in a thread, by their streams: each read asks
+ * for what came after the text already here, so a long reply is read once,
+ * not again from its start at every word. Emptied when `thread` is
+ * `undefined` or another one.
+ */
+function useWrittenReplies(query: ChatApiRefs['messages'], thread: () => string | undefined): ComputedRef<ReadonlyMap<string, WrittenReply>> {
+  const replies = shallowRef<ReadonlyMap<string, WrittenReply>>(new Map())
+  watch(thread, () => {
+    replies.value = new Map()
+  }, { flush: 'sync' })
+  const { data } = useLiveQuery(query, () => {
+    const threadId = thread()
+    if (!threadId) return 'skip'
+    return { threadId, paginationOpts: { numItems: 0, cursor: null }, streamArgs: { cursors: [...replies.value].map(([streamId, { cursor }]) => ({ streamId, cursor })) } }
+  })
+  watch(data, (gained) => {
+    const next = new Map(replies.value)
+    for (const { streamId, messageId, start, end, text } of gained?.streams ?? []) {
+      const held = next.get(streamId) ?? { text: '', cursor: 0 }
+      if (start === held.cursor && end > start) next.set(streamId, { messageId, text: held.text + text, cursor: end })
+    }
+    if ((gained?.streams ?? []).some(({ streamId }) => next.get(streamId) !== replies.value.get(streamId))) replies.value = next
+  }, { immediate: true })
+  return computed(() => replies.value)
+}
+
+/** The saved messages, each reply being written with its text so far; one that ended reads as it was saved. */
+function withReplies(saved: ChatMessage[], written: ReadonlyMap<string, WrittenReply>): ChatMessage[] {
+  const messages = [...saved]
+  for (const { messageId, text } of written.values()) {
+    const index = messages.findIndex(message => message.id === messageId)
+    if (index === -1) messages.push({ id: messageId, role: 'assistant', text, status: 'streaming' })
+    else if (messages[index]!.status === 'streaming') messages[index] = { ...messages[index]!, text }
+  }
+  return messages
 }
 
 /** What a reply that could not be written reads as: the model refused it, and nothing was charged. */
@@ -104,7 +149,11 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
     if (data && threadId.value) landed.value = { threadId: threadId.value, data }
   }, { flush: 'sync' })
   const shown = computed(() => read.data.value ?? (landed.value && landed.value.threadId === threadId.value ? landed.value.data : undefined))
-  const messages = computed(() => (threadId.value ? [...(shown.value?.page ?? [])].reverse() : []))
+  const saved = computed(() => (threadId.value ? [...(shown.value?.page ?? [])].reverse() : []))
+  // A message waiting for its reply, or a reply being written: read only then.
+  const isWriting = computed(() => saved.value.at(-1)?.role === 'user' || saved.value.at(-1)?.status === 'streaming')
+  const written = useWrittenReplies(chat.messages, () => (isWriting.value && signedIn() ? threadId.value : undefined))
+  const messages = computed(() => withReplies(saved.value, written.value))
   const last = computed(() => messages.value.at(-1))
   const failedReply = computed(() => (last.value?.role === 'assistant' && last.value.status === 'failed' ? getBackendError({ name: 'ConvexError', data: FAILED_REPLY }) : null))
   const messageError = computed(() => refused.value ?? failedReply.value)

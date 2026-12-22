@@ -355,7 +355,7 @@ describe('billing\'s launch on production', () => {
     expect(findings['billing-launch']).toMatchObject({ status: 'warn', capability: 'billing', message: expect.stringContaining('holds no BILLING_ACCESS_TOKEN') })
     expect(findings['billing-launch']!.message).toContain('Plans open soon')
     expect(findings['billing-launch']!.fix).toContain('env push --prod')
-    expect(findings['billing-launch']!.fix).toContain('billing sync --env production')
+    expect(findings['billing-launch']!.fix).toContain('billing sync --prod')
     expect(findings['billing-launch']!.fix).toContain('npx convex run --prod backend:startFreePlan')
     for (const id of ['deployment-billing-access-token', 'deployment-billing-webhook-secret', 'billing-access']) {
       expect(findings[id], id).toMatchObject({ status: 'warn', message: expect.stringContaining('billing is not launched yet') })

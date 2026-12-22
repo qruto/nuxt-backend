@@ -119,7 +119,7 @@ export function scaffoldConfig({ config }: { config: object }) {
       ai: {},
       presence: {},
       referrals: { rewards: { referrer: { pack: 'credits500' } } },
-      access: { phases: ['early-access', 'invite-only', 'public'] },
+      access: { phases: ['early-access', 'invite-only', 'public'], memberTickets: {} },
       email: { contact: {} },
       admin: {
         reports: {

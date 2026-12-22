@@ -124,7 +124,8 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
   // as 0): signed out, no billing entity yet (`getCredits` answered null),
   // or none of that name.
   const meter = computed(() => {
-    if (signedOut.value || credits.value === null) return null
+    if (signedOut.value) return auth?.isLoading.value ? undefined : null
+    if (credits.value === null) return null
     const list = credits.value?.meters
     if (list === undefined) return undefined
     const id = toValue(options?.meter)?.trim()
@@ -144,7 +145,7 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
   const topUp = createCheckout(billing)
   const runSync = billing.syncEntitlements ? useAction(billing.syncEntitlements) : null
 
-  const state = combineState({ reads: [read], actions: actions })
+  const state = combineState({ reads: [read], actions: actions, ...(auth ? { session: auth } : {}) })
   return {
     balance: pick('balance'),
     credited: pick('creditedUnits'),

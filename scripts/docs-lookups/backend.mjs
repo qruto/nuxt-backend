@@ -17,7 +17,7 @@ import { BILLING_EVENTS } from '../../src/convex/billing/events.ts'
 import { EMAIL_EVENTS } from '../../src/convex/email/index.ts'
 import { BACKEND_EVENTS, deriveDeliveries, eventReaders } from '../../src/convex/events/catalog.ts'
 import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data.ts'
-import { BROWSER_STORAGE, SUBPROCESSOR_SETUP, SUBPROCESSORS } from '../../src/convex/auth/account/legal.ts'
+import { BROWSER_STORAGE, LEGAL_PURPOSES, SUBPROCESSOR_SETUP, SUBPROCESSORS } from '../../src/convex/auth/account/legal.ts'
 import { CAPABILITIES } from '../../src/convex/core/capabilities/registry.ts'
 import { DEFAULT_LIMITS } from '../../src/convex/core/rate-limit.ts'
 import { UNSUBSCRIBE_ROUTE } from '../../src/convex/email/preferences/index.ts'
@@ -299,7 +299,7 @@ const RETENTION = [
   ['src/convex/billing/checkout.ts', 'DISCOUNT_CODE_REFUSALS', 'Refused discount codes', value => `${value.max} per ${duration(value.windowMs).replace(/^1 /, '')}, per billing entity`],
   ['src/convex/billing/customers.ts', 'TRIAL_HOLD_MS', 'Trial hold', duration],
   ['src/convex/billing/purchase.ts', 'MAX_TRIAL_DAYS', 'Longest trial', value => `${value} days`],
-  ['src/convex/billing/gifts.ts', 'GIFT_LIMIT', 'Gifts per purchaser', value => `${value.max} in ${value.days} days`],
+  ['src/convex/billing/gifts.ts', 'GIFT_LIMIT', 'Gifts per purchaser', value => `${value.rate} in ${duration(value.period)}`],
   ['src/convex/billing/gifts.ts', 'OPEN_CHECKOUT_MS', 'Open gift checkout', duration],
   ['src/convex/components/backend/gifts.ts', 'PENDING_TTL_MS', 'Unpaid gift', duration],
   ['src/convex/components/backend/maintenance.ts', 'MAINTENANCE_INTERVAL_MS', 'Maintenance pass', value => `every ${duration(value).replace(/^1 /, '')}`],
@@ -312,9 +312,10 @@ const RETENTION = [
   ['src/convex/components/backend/maintenance.ts', 'EMAIL_RECORD_RETENTION_MS', 'Email record', value => `${after('its final status')(value)}, unless \`defineBackend({ email: { retention } })\` says otherwise`],
   ['src/convex/components/backend/maintenance.ts', 'ABANDONED_EMAIL_RETENTION_MS', 'Email record with no final status', value => `${after('it was created')(value)}, unless \`defineBackend({ email: { retention } })\` says otherwise`],
   ['src/convex/components/backend/email.ts', 'SECRET_OUTBOX_TTL_MS', 'Secret email (sign-in code)', value => `no record; its message until the provider answers, ${duration(value)} at most`],
-  ['src/convex/components/backend/maintenance.ts', 'EXPIRED_INVITATION_RETENTION_MS', 'Expired invitation', after('expiry')],
+  ['src/convex/components/backend/maintenance.ts', 'EXPIRED_INVITATION_RETENTION_MS', 'Invitation, answered or not', after('expiry')],
+  ['src/convex/components/backend/billing.ts', 'WELCOME_RETENTION_MS', 'Hash that welcome credits were given', after('they were given')],
   ['src/convex/components/backend/access.ts', 'MEMBER_TICKET_RETENTION_MS', 'Ended member ticket', after('it ended')],
-  ['src/convex/auth/account/index.ts', 'DEFAULT_GRACE_MS', 'Deletion grace period', value => `${duration(value)}, unless \`defineBackend({ account: { graceMs } })\` says otherwise`],
+  ['src/convex/auth/account/index.ts', 'DEFAULT_GRACE', 'Deletion grace period', value => `${duration(value)}, unless \`defineBackend({ account: { grace } })\` says otherwise`],
   ['src/convex/components/backend/maintenance.ts', 'AUDIT_EVENT_RETENTION_MS', 'Audit event', after('it was recorded')],
   ['src/convex/components/backend/account.ts', 'ACCOUNT_EXPORT_LINK_MS', 'Account export link', value => `${duration(value)}, then its file is deleted`],
   ['src/convex/components/backend/account.ts', 'ACCOUNT_EXPORTS_PER_DAY', 'Account exports', value => `${value} per account in a day`],
@@ -361,7 +362,7 @@ export function dataInventoryTable() {
     source.keyedBy.map(entry => KEY_WORDS[entry]).join(', ') || 'none',
     `${ERASURE_WORDS[source.erasure]}. ${source.erasureNote}`,
     source.retention,
-    source.exported ? 'Yes' : 'No',
+    `${source.exported ? 'Yes' : 'No'}.${source.leftOut ? ` ${source.exported ? 'Left out: ' : ''}${source.leftOut}` : ''}`,
   ]))
 }
 
@@ -375,6 +376,11 @@ export function subprocessorsTable() {
     processor.agreement ? link(/dpa/i.test(processor.agreement) ? 'DPA' : 'Buyer terms', processor.agreement) : 'Its Services page',
     SUBPROCESSOR_SETUP[key],
   ]))
+}
+
+/** Each purpose the package uses personal data for, with the legal basis the privacy page names. */
+export function legalPurposesTable() {
+  return table(['Key', 'Purpose', 'Basis'], Object.entries(LEGAL_PURPOSES).map(([key, { purpose, basis }]) => [code(key), purpose, code(basis)]))
 }
 
 /** How a stored item is kept, in words. */

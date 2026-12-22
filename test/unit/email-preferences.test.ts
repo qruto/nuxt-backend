@@ -32,13 +32,13 @@ describe('declarations', () => {
     expect(topicsProblem({ news: { name: 'x', description: 'y', subscribedByDefault: true, doubleOptIn: true } })).toMatch(/confirm/)
   })
 
-  test('refuse caps that are not whole numbers or clock times', () => {
-    expect(capsProblem({ perWeek: 3, quietHours: { start: '21:00', end: '08:00' }, sunsetAfterDays: 180 })).toBeNull()
+  test('refuse caps that are out of range or no clock times', () => {
+    expect(capsProblem({ perWeek: 3, quietHours: { start: '21:00', end: '08:00' }, sunsetAfter: 180 * 86_400_000 })).toBeNull()
     expect(capsProblem({ perWeek: 0 })).toMatch(/perWeek/)
     // The cap remembers 50 sends per address: a higher one could never be reached.
     expect(capsProblem({ perWeek: 50 })).toBeNull()
     expect(capsProblem({ perWeek: 70 })).toMatch(/perWeek: a whole number of emails from 1 to 50/)
-    expect(capsProblem({ sunsetAfterDays: 1.5 })).toMatch(/sunsetAfterDays/)
+    expect(capsProblem({ sunsetAfter: 180 })).toMatch(/sunsetAfter/)
     expect(capsProblem({ quietHours: { start: '9pm', end: '08:00' } })).toMatch(/HH:MM/)
     expect(capsProblem({ quietHours: { start: '08:00', end: '08:00' } })).toMatch(/differ/)
     expect(resolveCaps({}).sunsetAfterMs).toBe(180 * 24 * 60 * 60 * 1000)
@@ -97,6 +97,15 @@ describe('the topic footer', () => {
     expect(inLayout.html!.indexOf('data-nb-topic-footer')).toBeLessThan(inLayout.html!.indexOf(LAYOUT_FOOTER_END))
     expect(inLayout.text).toBe('Hi\n\nPanels Ltd, 1 <Example> St\nUnsubscribe: https://app.example.com/unsubscribe?token=a&b')
     expect(withTopicFooter({ html: '<html><body><p>Hi</p></body></html>' }, footer).html).toMatch(/data-nb-topic-footer.*<\/body>/)
+  })
+
+  test('writes an address and a label as they are, dollar signs included', () => {
+    const footer = { address: 'Panels, $& and $1 St', unsubscribeUrl: 'https://app.example.com/unsubscribe', unsubscribeLabel: 'Leave $`' }
+    for (const html of [`<td>Sent by Panels${LAYOUT_FOOTER_END}</td>`, '<html><body><p>Hi</p></body></html>']) {
+      const footed = withTopicFooter({ html }, footer).html!
+      expect(footed).toContain('Panels, $&amp; and $1 St')
+      expect(footed).toContain('>Leave $`</a>')
+    }
   })
 })
 

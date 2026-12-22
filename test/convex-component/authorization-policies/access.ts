@@ -16,5 +16,8 @@ export const accessOptInPolicies: Record<string, Policy> = {
   'backend:setAccessPhase': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:createInvite': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:revokeInvite': { access: 'admin', impersonation: 'refused', recentSignIn: true },
+  // A member's own ticket (`access.memberTickets`), read and minted in person.
+  'backend:getMemberTicket': { access: 'authed', impersonation: 'refused' },
+  'backend:issueMemberTicket': { access: 'authed', impersonation: 'refused' },
   'backend:admitEmails': { access: 'admin', impersonation: 'refused', recentSignIn: true },
 }

@@ -17,7 +17,9 @@ import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces
  * calls for, what it includes, a switch to another plan or billing period
  * that says when it applies and how the period settles before it does, a
  * pause of one to three months from the period's end, and a cancellation
- * that takes one step. Only the workspace's billing managers get the buttons.
+ * that takes one step; and, with `billing.lifecycle.withdrawal` on, the EU
+ * withdrawal button while a purchase is in its withdrawal period. Only the
+ * workspace's billing managers get the buttons.
  */
 defineOptions({ name: 'WorkspaceBilling' })
 const props = defineProps<WorkspaceBillingProps>()
@@ -241,6 +243,8 @@ const benefitsTitle = view.partId('benefits', 'title')
         {{ t('managed') }}
       </p>
     </template>
+    <!-- Outside the plan's own rows: it stays, with its receipt, once the withdrawal ended the plan. It renders nothing outside a withdrawal period, for a member, or with the option off. -->
+    <WithdrawalButton />
     <a
       v-if="view.context.value.pricingPath"
       data-settings="pricing-link"

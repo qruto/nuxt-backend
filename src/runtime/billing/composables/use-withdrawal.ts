@@ -49,10 +49,10 @@ export interface UseWithdrawalReturn {
 
 /**
  * The EU withdrawal window: whether the signed-in billing manager's
- * purchase is still inside the 14 days of the Consumer Rights Directive's
- * Art. 9, until when, and the withdrawal itself, the withdrawal function of
- * its Art. 11a — what `<WithdrawalButton>` is built on, for a section of
- * your own around it. Reads `getWithdrawal`, live, and runs `withdraw`;
+ * purchase is still inside the withdrawal period of the Consumer Rights
+ * Directive's Art. 9 (the 14 days after the purchase day), until when, and
+ * the withdrawal itself, the function its Art. 11a asks for: what
+ * `<WithdrawalButton>` is built on, for a section of your own around it. Reads `getWithdrawal`, live, and runs `withdraw`;
  * the read never throws and the action rejects.
  *
  * @example
@@ -61,7 +61,8 @@ export interface UseWithdrawalReturn {
  * const withdrawal = useWithdrawal()
  * // The app's language, not the visitor's, so the server's HTML and the browser's agree.
  * const { locale } = useLabels('withdrawal')
- * const day = (date: Date) => new Intl.DateTimeFormat(locale.value ?? 'en', { dateStyle: 'long' }).format(date)
+ * // The last whole day: the period ends where that day ends last, at UTC-12.
+ * const day = (date: Date) => new Intl.DateTimeFormat(locale.value ?? 'en', { dateStyle: 'long', timeZone: 'Etc/GMT+12' }).format(date.getTime() - 1)
  * </script>
  * <template>
  *   <section v-if="withdrawal.isOpen.value">
@@ -84,13 +85,14 @@ export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawal
   // The read can't watch the clock, so this does: a period is open until its end.
   const now = useNow({ scheduler: tick => useIntervalFn(tick, 60_000) })
   const period = computed<Withdrawal | null | undefined>(() => {
-    if (signedOut.value || !billing.getWithdrawal || read.error.value) return null
+    if (!billing.getWithdrawal || read.error.value) return null
+    if (signedOut.value) return auth?.isLoading.value ? undefined : null
     if (read.data.value === undefined) return undefined
     const found = read.data.value?.period ?? null
     return found && found.endsAt > now.value.getTime() ? found : null
   })
 
-  const state = combineState({ reads: [read], actions: actions })
+  const state = combineState({ reads: [read], actions: actions, ...(auth ? { session: auth } : {}) })
   return {
     period,
     isOpen: computed(() => period.value != null),

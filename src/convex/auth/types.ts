@@ -194,7 +194,9 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
   /** The app's `'user:deleted'` hook: after an account is deleted, after any consumer `afterDelete`. See {@link OnUserDeleted}. @internal */
   onUserDeleted?: OnUserDeleted<DM>
   /** The app's `'workspace:created'` hook. @internal */
-  onWorkspaceCreated?: WorkspaceHook<WorkspaceCreatedEvent, DM>
+  onWorkspaceCreated?: WorkspaceHook<WorkspaceEvent, DM>
+  /** The app's `'workspace:deleted'` hook. @internal */
+  onWorkspaceDeleted?: WorkspaceHook<WorkspaceEvent, DM>
   /** The app's `'member:added'` hook. @internal */
   onMemberAdded?: WorkspaceHook<WorkspaceMemberEvent, DM>
   /** The app's `'member:removed'` hook. @internal */
@@ -224,8 +226,8 @@ export type AuthAccess = Pick<Access, 'gate'>
 /** Options for the bundled admin plugin (roles, permissions, ban, impersonation). */
 export type AdminPluginOptions = Parameters<typeof admin>[0]
 
-/** What the `'workspace:created'` hook receives: the new workspace and the account that made it, its first owner. */
-export interface WorkspaceCreatedEvent {
+/** What the `'workspace:created'` and `'workspace:deleted'` hooks receive: the workspace, and the account that made it (its first owner) or deleted it. */
+export interface WorkspaceEvent {
   workspace: Omit<Workspace, 'role'>
   userId: string
 }
@@ -258,7 +260,7 @@ export type WorkspaceHook<E, DM extends GenericDataModel = GenericDataModel>
  * roles are the built-in `owner`, `admin` and `member`.
  */
 export interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel> {
-  /** How long an invitation can be accepted, in seconds. Default 48 hours. */
+  /** How long an invitation can be accepted, in milliseconds, an hour at least. Default 48 hours. */
   invitationExpiresIn?: number
   /**
    * Refuse an invitation before it is stored or emailed: `true` to allow,

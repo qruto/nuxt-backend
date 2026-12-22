@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { actionGeneric, componentsGeneric, mutationGeneric, queryGeneric } from 'convex/server'
+import { actionGeneric, componentsGeneric, httpActionGeneric, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_FILE, apiText, functionRow, functionRows, GATES, MANIFEST_FILE, manifestText, neededKeys, readFunctionRows, STATIC_MODULES, validatorHash } from '../../scripts/packaged-api.mjs'
@@ -208,6 +208,8 @@ describe('defineBackend()', () => {
       expect(messageOf(() => fn._handler({}, {})), name).toBe(`[nuxt-backend] ${name} needs the \`admin.reports\` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.`)
     }
     expect(namesNeeding('admin.reports')).toEqual(['appealDecision', 'decideAppeal', 'decideReport', 'flagCrime', 'getAdminReports', 'getAppeal', 'reportContent', 'sendNotice'])
+    expect(namesNeeding('access.memberTickets')).toEqual(['getMemberTicket', 'issueMemberTicket'])
+    for (const name of namesNeeding('access.memberTickets')) expect(thrownBy(() => registered((loaded.api as Record<string, unknown>)[name])._handler({}, {})), name).toEqual(unconfigured('access'))
   })
 
   it('with no billing, an entity made outside the auth routes queues nothing by name', () => {
@@ -294,6 +296,14 @@ describe('the options', () => {
     expect(() => again({ admin: { reports: {} as never } })).toThrow(/`describe` and `hide` are functions/)
   })
 
+  it('`access.memberTickets` turns the ticket functions on, and is checked where it is set', () => {
+    const backend = loaded.defineBackend({ access: { memberTickets: { uses: 5 } } })
+    const { forwarded } = loaded.useBackend('a test')
+    for (const name of namesNeeding('access.memberTickets')) expect(registered((loaded.api as Record<string, unknown>)[name])._handler, name).toBe(forwarded.get(name)!.fn._handler)
+    expect(backend.access).not.toHaveProperty('memberTickets')
+    expect(() => again({ access: { memberTickets: { uses: 0 } } })).toThrow('[nuxt-backend] defineBackend({ access }): `memberTickets.uses` is a whole number from 1')
+  })
+
   it('deploys the contact form only with `email.contact`: without it the public write refuses, naming the key', () => {
     expect(namesNeeding('email.contact')).toEqual(['submitContactMessage'])
     loaded.defineBackend()
@@ -369,7 +379,7 @@ describe('called the way a deployment calls them', () => {
 
 describe('the hooks', () => {
   /** `defineBackend` with `setupAuth` watched: what it was handed. */
-  async function authOptionsFor(hooks: Record<string, unknown> | undefined) {
+  async function authOptionsFor(hooks: Record<string, unknown> | undefined, options: Record<string, unknown> = {}) {
     vi.resetModules()
     const seen: Array<Record<string, unknown>> = []
     vi.doMock('#hub/auth', async (original) => {
@@ -377,8 +387,9 @@ describe('the hooks', () => {
       return { ...real, setupAuth: (components: never, builder: never, options: never) => (seen.push(options), real.setupAuth(components, builder, options)) }
     })
     const { defineBackend } = await import('nuxt-backend/server')
-    defineBackend(hooks ? { hooks } : {})
-    return seen[0] as { onUserCreated?: (ctx: unknown, user: unknown) => Promise<unknown>, onUserDeleted?: (ctx: unknown, user: unknown) => Promise<unknown>, access?: unknown, account?: unknown }
+    defineBackend({ ...options, ...(hooks ? { hooks } : {}) })
+    type Hook = (ctx: unknown, event: unknown) => Promise<unknown>
+    return seen[0] as { onUserCreated?: Hook, onUserDeleted?: Hook, onWorkspaceDeleted?: Hook, onMemberRemoved?: Hook, access?: unknown, account?: unknown }
   }
 
   it('user:created and user:deleted reach auth with the event\'s ctx and user, and what they return is dropped', async () => {
@@ -390,6 +401,29 @@ describe('the hooks', () => {
     await expect(options.onUserDeleted!(ctx, { id: 'u1', email: 'ada@example.com' })).resolves.toBeUndefined()
     expect(created).toHaveBeenCalledExactlyOnceWith(ctx, { id: 'u1', email: 'ada@example.com', name: 'Ada' })
     expect(deleted).toHaveBeenCalledExactlyOnceWith(ctx, { id: 'u1', email: 'ada@example.com' })
+  })
+
+  it('a member who is removed, and everyone of a deleted workspace, leave its own presence room before the app hears', async () => {
+    const heard: string[] = []
+    const ctx = {
+      runQuery: vi.fn(async () => [{ roomId: 'doc:1' }, { roomId: 'workspace:w1' }]),
+      runMutation: vi.fn(async (_ref: unknown, args: Record<string, unknown>) => void heard.push(JSON.stringify(args))),
+    }
+    const note = (name: string) => () => heard.push(name)
+    const options = await authOptionsFor({ 'member:removed': note('removed'), 'workspace:deleted': note('deleted') }, { presence: {} })
+    const workspace = { id: 'w1', name: 'Acme', slug: 'acme' }
+    await options.onMemberRemoved!(ctx, { workspace, userId: 'u1', role: 'member' })
+    // Not in that workspace's room: nothing to leave.
+    await options.onMemberRemoved!(ctx, { workspace: { ...workspace, id: 'w2' }, userId: 'u1', role: 'member' })
+    await options.onWorkspaceDeleted!(ctx, { workspace, userId: 'u1' })
+    expect(heard).toEqual(['{"roomId":"workspace:w1","userId":"u1"}', 'removed', 'removed', '{"roomId":"workspace:w1"}', 'deleted'])
+    // Without a hook of the app's they leave all the same, and a presence component that is not there fails nothing.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const alone = await authOptionsFor(undefined, { presence: {} })
+    ctx.runQuery.mockRejectedValue(new Error('not mounted'))
+    await expect(alone.onMemberRemoved!(ctx, { workspace, userId: 'u1', role: 'member' })).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('presence.leave_failed'), expect.anything())
+    expect(await authOptionsFor(undefined)).not.toHaveProperty('onMemberRemoved')
   })
 
   it('a hook that throws fails the event it runs in', async () => {
@@ -524,6 +558,18 @@ describe('the managed files\' helpers', () => {
   })
 })
 
+describe('a route of the app\'s own', () => {
+  it('goes on the packaged router beside the package\'s', async () => {
+    vi.resetModules()
+    const [{ defineBackend }, { default: http }] = await Promise.all([import('nuxt-backend/server'), import('nuxt-backend/http')])
+    const handler = httpActionGeneric(async () => new Response('mine'))
+    http.route({ path: '/strips/feed', method: 'GET', handler })
+    defineBackend({})
+    expect(http.lookup('/strips/feed', 'GET')?.[0]).toBe(handler)
+    expect(http.lookup('/backend/health', 'GET')?.[0]).toBeTypeOf('function')
+  })
+})
+
 describe('the generated module and its manifest', () => {
   let rows: Awaited<ReturnType<typeof readFunctionRows>>
   beforeAll(async () => {
@@ -551,8 +597,8 @@ describe('the generated module and its manifest', () => {
   })
 
   it('give every function that is not in every app the key it needs, and the forwarder carries it', () => {
-    expect(GATES.map(gate => gate.needs)).toEqual(['billing', 'ai', 'referrals', 'presence', 'admin.reports', 'email.contact'])
-    expect([...new Set(rows.map(row => row.needs))].sort()).toEqual(['admin.reports', 'ai', 'billing', 'email.contact', 'presence', 'referrals', undefined])
+    expect(GATES.map(gate => gate.needs)).toEqual(['billing', 'ai', 'referrals', 'presence', 'admin.reports', 'access.memberTickets', 'email.contact'])
+    expect([...new Set(rows.map(row => row.needs))].sort()).toEqual(['access.memberTickets', 'admin.reports', 'ai', 'billing', 'email.contact', 'presence', 'referrals', undefined])
     for (const gate of GATES) expect(rows.filter(row => row.needs === gate.needs).length, gate.needs).toBeGreaterThan(0)
     expect(rows.filter(row => row.needs === 'admin.reports').every(row => row.domain === 'admin')).toBe(true)
     const text = read(API_FILE)
@@ -568,8 +614,8 @@ describe('the generated module and its manifest', () => {
     const has = (options: Record<string, unknown>, key: string) => key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], options) !== undefined
     const keys = (options: Record<string, unknown>) => GATES.filter(gate => has(options, gate.needs)).map(gate => gate.needs)
     const { needs, whole } = neededKeys(options => instance('getAuthUser', ...keys(options).map(key => `of.${key}`)))
-    expect([...needs]).toEqual([['of.billing', 'billing'], ['of.ai', 'ai'], ['of.referrals', 'referrals'], ['of.presence', 'presence'], ['of.admin.reports', 'admin.reports'], ['of.email.contact', 'email.contact']])
-    expect([...whole.keys()]).toEqual(['getAuthUser', 'of.billing', 'of.ai', 'of.referrals', 'of.presence', 'of.admin.reports', 'of.email.contact'])
+    expect([...needs]).toEqual([['of.billing', 'billing'], ['of.ai', 'ai'], ['of.referrals', 'referrals'], ['of.presence', 'presence'], ['of.admin.reports', 'admin.reports'], ['of.access.memberTickets', 'access.memberTickets'], ['of.email.contact', 'email.contact']])
+    expect([...whole.keys()]).toEqual(['getAuthUser', 'of.billing', 'of.ai', 'of.referrals', 'of.presence', 'of.admin.reports', 'of.access.memberTickets', 'of.email.contact'])
     // One that only two keys together build has no key to name.
     expect(() => neededKeys(options => instance('getAuthUser', ...(has(options, 'ai') && has(options, 'referrals') ? ['getReferredCosts'] : []))))
       .toThrow('[packaged-api] getReferredCosts exists only with several keys of GATES set at once: give it a gate of its own.')

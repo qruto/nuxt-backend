@@ -88,6 +88,7 @@ describe('useWorkspaceSettings', () => {
     backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/small' }))
     const onToppedUp = vi.fn()
     const settings = await read({ onToppedUp })
+    settings.context.value.digitalConsent.value = true
     await settings.context.value.buyPack('gone')
     await settings.context.value.buyPack('small')
     expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ pack: 'small' })])

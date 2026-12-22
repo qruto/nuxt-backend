@@ -52,7 +52,7 @@ export interface UseWithdrawalButtonReturn {
 /**
  * The headless EU withdrawal button `<WithdrawalButton>` renders, over
  * `useWithdrawal()`:
- * shown for a purchase inside its 14 days, to a billing manager, while
+ * shown for a purchase inside its withdrawal period, to a billing manager, while
  * `billing.lifecycle.withdrawal` is on. A confirm step,
  * then the server ends the plan and emails the receipt. A step machine:
  * `confirm` never rejects, and a failed withdrawal stays on the confirm
@@ -71,7 +71,7 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
   const pricing = usePricing({ server: false, enabled: () => period.value?.plan != null })
 
   // In the app's language, else English, as the labels around it: never the visitor's runtime default.
-  const format = (value: number | undefined, time = false) => value === undefined ? '' : formatDate(value, time ? { dateStyle: 'long', timeStyle: 'short' } : { dateStyle: 'long' }, locale.value)
+  const received = (at: number) => formatDate(at, { dateStyle: 'long', timeStyle: 'short' }, locale.value)
 
   return {
     period,
@@ -84,8 +84,9 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
     errorText: computed(() => (failure.value === null ? null : labels.errorMessage(failure.value, t('failed')))),
     text: computed(() => ({
       plan: (period.value?.plan ? pricing.plans.value?.find(plan => plan.key === period.value!.plan)?.name : undefined) ?? period.value?.plan ?? '',
-      until: format(period.value?.endsAt),
-      at: withdrawal.withdrawnAt.value === null ? '' : format(withdrawal.withdrawnAt.value, true),
+      // The last whole day of the period, which ends where the day ends last (UTC-12): the date to act by, wherever the reader is.
+      until: period.value ? formatDate(period.value.endsAt - 1, { dateStyle: 'long', timeZone: 'Etc/GMT+12' }, locale.value) : '',
+      at: withdrawal.withdrawnAt.value === null ? '' : received(withdrawal.withdrawnAt.value),
     })),
     open: () => {
       failure.value = null

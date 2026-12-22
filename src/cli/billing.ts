@@ -75,7 +75,8 @@ export interface BillingSyncCommandOptions {
   /**
    * Write the production deployment whatever the environment synced: a demo
    * or staging app (`BACKEND_ENVIRONMENT=sandbox`) bills in the sandbox from
-   * its production deployment. `deploy --sandbox` syncs it so.
+   * its production deployment. `--prod --env sandbox` and `deploy --sandbox`
+   * sync it so.
    */
   production?: boolean
 }
@@ -121,7 +122,7 @@ export interface BillingSyncDeps {
   balancesLeft?: typeof balancesLeft
   /** Sets one variable on the deployment, through the `env push` engine. */
   setEnv?: (rootDir: string, name: string, value: string) => Promise<void>
-  /** Asked before a sync that writes production because the deployment says it bills there, and no `--env` does. */
+  /** Asked before a sync that writes production: for one that `--prod`, which the contract confirms, does not name. */
   confirm?: () => Promise<void>
   print?: (line: string) => void
 }
@@ -160,7 +161,7 @@ function parseAdopt(raw: string | undefined): Record<string, string> {
 
 /**
  * A deploy key decides which deployment the Convex CLI writes, whatever the
- * flags say. Under `--env production`, a dev or preview key would put the
+ * flags say. Under `--prod`, a dev or preview key would put the
  * secret on that deployment; under sandbox, a production key (a legacy key
  * with no type is one) would replace production's secret, and a project key
  * would write the deployment that key selects rather than the dev one
@@ -176,8 +177,8 @@ function deployKeyRefusal(type: string | null, prod: boolean, deployed: Stage | 
   }
   if (!prod && reachesProduction && !(type === 'prod' && deployed === 'sandbox')) {
     return type === 'prod'
-      ? 'CONVEX_DEPLOY_KEY is a production deploy key, and the Convex CLI follows it whatever the flags say — the sandbox webhook secret would replace production\'s. Unset it for a sandbox sync, or sync production with --env production --yes. (A demo or staging deployment whose BACKEND_ENVIRONMENT is sandbox takes a sandbox sync with its own production key.)'
-      : 'CONVEX_DEPLOY_KEY is a project deploy key, so the Convex CLI would write the deployment that key selects, not the dev deployment .env.local names. Unset it for a sandbox sync, or sync production with --env production --yes.'
+      ? 'CONVEX_DEPLOY_KEY is a production deploy key, and the Convex CLI follows it whatever the flags say — the sandbox webhook secret would replace production\'s. Unset it for a sandbox sync, or sync production with --prod --yes. (A demo or staging deployment whose BACKEND_ENVIRONMENT is sandbox takes a sandbox sync with its own production key.)'
+      : 'CONVEX_DEPLOY_KEY is a project deploy key, so the Convex CLI would write the deployment that key selects, not the dev deployment .env.local names. Unset it for a sandbox sync, or sync production with --prod --yes.'
   }
   return null
 }
@@ -284,7 +285,7 @@ function settleLeftoverFile(leftover: LeftoverProducts, generated: GeneratedIds,
   if (!settled.deleted && settled.pending.length === 0) return
   print(settled.deleted
     ? `[nuxt-backend] Deleted ${leftover.path}: each of its ids is in billing.generated.ts now. Import \`products\` from './billing.generated' in backend.ts.`
-    : `[nuxt-backend] Kept ${leftover.path}: billing.generated.ts has no ${provider} ids for ${settled.pending.join(' or ')} yet. Run \`npx nuxt-backend billing sync${settled.pending.includes('production') ? ' --env production --yes' : ''}\`, and the file is deleted once every environment it names is synced.`)
+    : `[nuxt-backend] Kept ${leftover.path}: billing.generated.ts has no ${provider} ids for ${settled.pending.join(' or ')} yet. Run \`npx nuxt-backend billing sync${settled.pending.includes('production') ? ' --prod --yes' : ''}\`, and the file is deleted once every environment it names is synced.`)
 }
 
 /** Merge this environment's ids for this provider into billing.generated.ts; resolves with its path once written, or null when it held them already. */
@@ -445,16 +446,17 @@ async function refuseBeforeResync(rootDir: string, { environment, prod, provider
 /**
  * `billing sync`, as data: read the deployment it writes, push the catalog,
  * store the webhook endpoint's secret on that deployment (never printed),
- * and write the id map, which the deployment sells from. `--env production`
- * writes the production deployment; sandbox writes the one the Convex CLI
- * selects — the one `.env.local` names.
+ * and write the id map, which the deployment sells from. Production's
+ * catalog goes with the production deployment, and so does any sync under
+ * `production`; else it writes the one the Convex CLI selects, which
+ * `.env.local` names.
  */
 export async function runBillingSync(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps = {}): Promise<BillingSyncRun> {
   const print = deps.print ?? (line => console.log(line))
   const { inputs, deployment, plan } = await resolveSyncTarget(rootDir, options, deps)
   const { environment, prod, accessToken, adopt, provider } = inputs
   const dryRun = options.dryRun === true
-  if (prod && !dryRun && !options.environment) await deps.confirm?.()
+  if (prod && !dryRun) await deps.confirm?.()
   await refuseBeforeResync(rootDir, inputs, dryRun, deps)
   const context: SecretContext = { force: options.force === true, prod, where: deploymentLabel(deployment.url, prod) }
   print(`[nuxt-backend] billing sync → ${provider} ${environment} (${deployment.url ? context.where : 'deployment not readable'})${dryRun ? ' — dry run' : ''}`)
@@ -474,7 +476,7 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
 
 export const billingSync = withContract('billing sync', {
   sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment'],
-  byFlag: { '--env production --yes': ['writes provider accounts', 'writes project files', 'writes production'] },
+  byFlag: { '--prod --yes': ['writes provider accounts', 'writes project files', 'writes production'] },
   data: '`{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value',
   exitCodes: {
     0: 'synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal',
@@ -484,22 +486,28 @@ export const billingSync = withContract('billing sync', {
     4: 'the provider did not answer, or, on Polar, the deployment whose credit balances are checked first',
   },
 }, {
-  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package\'s credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment' },
+  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package\'s credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names' },
   args: {
-    env: { type: 'string', description: 'Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },
+    prod: { type: 'boolean', description: 'Sync the live catalog to the provider\'s production, and write the production deployment', default: false },
+    env: { type: 'string', description: 'The billing environment to sync, where it is not the target\'s own: `--prod --env sandbox` syncs the test catalog for a demo app\'s production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },
     webhook: { type: 'string', description: 'Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)' },
     force: { type: 'boolean', description: 'Store the webhook endpoint\'s secret even over a BILLING_WEBHOOK_SECRET the deployment already holds', default: false },
     adopt: { type: 'string', description: 'Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched' },
   },
   async run({ args, rootDir, json, dryRun, print }): Promise<Outcome<BillingSyncReport>> {
     const run = await runBillingSync(rootDir, {
-      ...(args.env ? { environment: args.env } : {}),
+      ...(args.env || args.prod ? { environment: args.env || 'production' } : {}),
+      production: args.prod,
       dryRun,
       ...(args.webhook ? { webhook: args.webhook } : {}),
       force: args.force,
       ...(args.adopt ? { adopt: args.adopt } : {}),
-    }, { print, confirm: () => confirmProduction({ yes: args.yes, json, command: 'npx nuxt-backend billing sync --env production --yes' }) })
-    return { ...run, deployment: deploymentOf(rootDir, run.data.environment === 'production') }
+    }, {
+      print,
+      // Under --prod the contract asked. A deployment that bills in production is one only once it is read.
+      ...(args.prod ? {} : { confirm: () => confirmProduction({ yes: args.yes, json, command: 'npx nuxt-backend billing sync --prod --yes' }) }),
+    })
+    return { ...run, deployment: deploymentOf(rootDir, args.prod || run.data.environment === 'production') }
   },
 })
 

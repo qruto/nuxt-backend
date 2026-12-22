@@ -1,10 +1,11 @@
 import { createFunctionHandle, makeFunctionReference } from 'convex/server'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
-import { backendError } from '../core/errors.js'
+import { backendError, getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { withCheckoutReturn } from './checkout.js'
-import { adapterCall, type BillingAdapter, notOffered, pricesManyCurrencies } from './adapter.js'
+import { adapterCall, adapterFailure, type BillingAdapter, notOffered, pricesManyCurrencies } from './adapter.js'
 import type { BillingContext } from './context.js'
+import { outcomeUnknown } from './refunds.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { Gift } from './types/records.js'
 
@@ -108,27 +109,64 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /**
-   * Refund a gift's purchase in full at the provider. One it declines at
-   * once throws `refund_refused` and leaves the gift as it was; one it
-   * accepts (done, or still pending) ends the gift, which stays ended
-   * should the refund fail later (`refundFailed`). The key is the
-   * cancellation's attempt: one the provider refused moves it on
-   * (`refuseCancel`), as a key it refused is refused again. A gift over its cap
-   * is voided whatever the refund does: a refusal there is logged for the
-   * operator to refund by hand, so its webhook never loops on it.
+   * Ask the provider to refund a gift's purchase in full. One it accepts may
+   * still be pending; one it takes and fails at once throws
+   * `refund_refused`. The key is the cancellation's attempt: one the
+   * provider refused moves it on (`refuseCancel`), as a key it refused is
+   * refused again.
    */
-  const refund = async (gift: Gift, orderId: string, reason: 'cap' | 'cancel'): Promise<void> => {
+  const askRefund = async (gift: Gift, orderId: string, reason: string): Promise<void> => {
     // A cancellation after a failed refund is a new attempt: under the same key Stripe would answer the failed one again.
     const idempotencyKey = `gift:${gift.id}:refund${gift.refundFailedAt === undefined ? '' : `:${gift.refundFailedAt}`}`
+    const made = await adapter.client().refundOrder({ orderId, reason, idempotencyKey })
+    if (made.status === 'failed') {
+      throw backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${name} declined the gift refund: it failed at once, so nothing was refunded and the gift stays as it was. Its refund on the payment in the ${name} dashboard says why: settle that and cancel again, or refund the purchaser outside ${name}.`)
+    }
+  }
+
+  /**
+   * The refund of a gift over its cap, which is voided whatever the refund
+   * does: a refusal is logged for the operator to refund by hand, so its
+   * webhook never loops on it.
+   */
+  const refundOverCap = async (gift: Gift, orderId: string): Promise<void> => {
     try {
-      const made = await adapterCall('gift refund', () => adapter.client().refundOrder({ orderId, reason: reason === 'cancel' ? 'Gift cancelled by its sender' : 'Gift over its limit', idempotencyKey }))
-      if (made.status === 'failed') {
-        throw backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${name} declined the gift refund: it failed at once, so nothing was refunded and the gift stays as it was. Its refund on the payment in the ${name} dashboard says why: settle that and cancel again, or refund the purchaser outside ${name}.`)
-      }
+      await adapterCall('gift refund', () => askRefund(gift, orderId, 'Gift over its limit'))
     }
     catch (error) {
-      if (reason === 'cancel') throw error
       logBackend('error', 'billing.gift_refund_failed', 'A gift over its limit was voided, but the refund of its purchase failed or went unanswered: check the payment in the provider dashboard, and refund it there if no refund went through.', error)
+    }
+  }
+
+  /** Whether the provider holds a refund of the whole purchase, or `null` when it does not say. */
+  const refundHeld = async (gift: Gift, orderId: string): Promise<boolean | null> => {
+    try {
+      const made = (await adapter.client().listRefunds?.(orderId) ?? []).filter(refund => refund.status !== 'failed')
+      // A provider that adds the tax itself may round by one.
+      return made.length > 0 && made.reduce((sum, refund) => sum + refund.amount, 0) + 1 >= (gift.amount ?? 0)
+    }
+    catch {
+      return null
+    }
+  }
+
+  /**
+   * The refund of a gift its sender cancels. `made` when the provider took
+   * it, now or before (an earlier cancellation that got no answer), and the
+   * gift ends, and stays ended should the refund fail later
+   * (`refundFailed`). `refused` when the provider certainly made none;
+   * `unknown` when nobody can say, so the money may be on its way back.
+   */
+  const refundCancelled = async (gift: Gift, orderId: string): Promise<{ outcome: 'made' } | { outcome: 'refused' | 'unknown', error: Error }> => {
+    try {
+      await askRefund(gift, orderId, 'Gift cancelled by its sender')
+      return { outcome: 'made' }
+    }
+    catch (error) {
+      const held = await refundHeld(gift, orderId)
+      if (held) return { outcome: 'made' }
+      const certain = held === false && (getBackendError(error) !== null || !outcomeUnknown(error))
+      return { outcome: certain ? 'refused' : 'unknown', error: adapterFailure(error, 'gift refund') }
     }
   }
 
@@ -239,7 +277,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
     await voidGift(ctx, gift)
   }
 
-  return { requireSupported, requireEarlierOrder, openCheckout, packCredits, refund, refundFailed, claim, orderPaid, orderReversed }
+  return { requireSupported, requireEarlierOrder, openCheckout, packCredits, refundOverCap, refundCancelled, refundFailed, claim, orderPaid, orderReversed }
 }
 
 export type LedgerGifts = ReturnType<typeof createLedgerGifts>

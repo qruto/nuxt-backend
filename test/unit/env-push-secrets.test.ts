@@ -180,7 +180,7 @@ describe('a failing convex env set', () => {
     expect(envSets()).toEqual([{ name: 'BILLING_WEBHOOK_SECRET', args: ['env', 'set', 'BILLING_WEBHOOK_SECRET'], value: WEBHOOK_SECRET }])
   })
 
-  it('billing sync --env production writes production, on stdin too', async () => {
+  it('billing sync --prod writes production, on stdin too', async () => {
     vi.stubEnv('FAKE_CONVEX_MODE', '')
     vi.stubEnv('FAKE_CONVEX_NAMES', 'BILLING_ACCESS_TOKEN,BACKEND_ENVIRONMENT')
     const lines: string[] = []

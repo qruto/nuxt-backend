@@ -301,7 +301,7 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   // The scaffold declares no consents: a kind it doesn't know is refused past every gate.
   'backend:grantConsent': () => ({ kind: 'terms' }),
   'backend:withdrawConsent': () => ({ kind: 'gallery' }),
-  'backend:chooseStorage': () => ({ purposes: [] }),
+  'backend:chooseStorage': () => ({ purposes: ['analytics'] }),
   // A link's token that names no deletion: the call answers `false`, nobody's account is touched.
   'backend:cancelAccountDeletion': () => ({ token: 'probe-token' }),
   'backend:updateProfile': () => ({ name: 'Probe' }),

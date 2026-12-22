@@ -55,6 +55,7 @@ export interface WireModels {
   'orders': Page<Built<'order'>>
   'organizations': Page<Built<'organization'>>
   'products': Page<Built<'product'>>
+  'refunds': Page<Built<'refund'>>
   'subscriptions': Page<Built<'subscription'>>
   'webhook-endpoints': Page<Built<'endpoint'>>
   'webhook-deliveries': Page<Built<'delivery'>>

@@ -23,6 +23,13 @@ export function adapterProviderOf(env: Record<string, string | undefined>): Adap
 
 const PROVIDER_LABEL: Record<AdapterName, string> = { stripe: 'Stripe Managed Payments', dodo: 'Dodo Payments', creem: 'Creem' }
 
+/** Where the provider's failed-payment emails are turned on: no API says whether they are. */
+const FAILED_PAYMENT_EMAILS: Record<AdapterName, string> = {
+  stripe: 'Turn on "Send emails when card payments fail" in Stripe\'s dashboard, under Billing, Revenue recovery, Emails.',
+  dodo: 'Turn on Subscription Dunning in Dodo\'s dashboard, under Settings, Recovery: it is off until you do.',
+  creem: 'Ask Creem\'s support whether it sends them for your store: its documentation names no switch. If not, send your own from the `billing:event` hook.',
+}
+
 /** What an id at each provider looks like: a Stripe price, a Dodo or a Creem product. */
 const ID_SHAPE: Record<BillingProviderName, { shaped: (id: string) => boolean, what: string }> = {
   polar: { shaped: id => /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id), what: 'a product id (a UUID)' },
@@ -45,7 +52,7 @@ export async function polarIdFindings(rootDir: string, environment: 'sandbox' | 
   const ids = await loadGenerated(rootDir).then(map => map[environment]?.polar?.products ?? {}, () => ({}))
   const misshapen = misshapenIds('polar', ids)
   if (misshapen.length === 0) return []
-  return [finding('billing-adapter-ids', 'fail', `billing.generated.ts names ${misshapen.join(', ')} for Polar in ${environment}: Polar takes ${ID_SHAPE.polar.what}, so their checkout fails.`, `Run \`npx nuxt-backend billing sync${environment === 'production' ? ' --env production' : ''}\` with BILLING_PROVIDER unset (Polar): it writes Polar's own ids.`)]
+  return [finding('billing-adapter-ids', 'fail', `billing.generated.ts names ${misshapen.join(', ')} for Polar in ${environment}: Polar takes ${ID_SHAPE.polar.what}, so their checkout fails.`, `Run \`npx nuxt-backend billing sync${environment === 'production' ? ' --prod' : ''}\` with BILLING_PROVIDER unset (Polar): it writes Polar's own ids.`)]
 }
 
 /** The catalog keys an adapter provider needs an id for: every price of a paid plan still sold, and every pack. */
@@ -108,7 +115,15 @@ export async function adapterBillingFindings(rootDir: string, catalog: Catalog, 
       'Sell more credits as packs, and spend without `allowOverage`, so a spend past the balance is refused (`insufficient_credits`); or bill on Polar.',
     ))
   }
-  return findings
+  // Production only: a sandbox renewal reaches nobody's customer.
+  return prod ? [...findings, ...failedPaymentEmails(catalog, name)] : findings
+}
+
+/** A reminder, where a plan renews: people hear of a failed payment by email from the provider or from nobody. */
+function failedPaymentEmails(catalog: Catalog, name: AdapterName): PreflightFinding[] {
+  const renews = Object.values(catalog.plans ?? {}).some(plan => Object.values(plan.prices).some(Boolean))
+  if (!renews) return []
+  return [finding('billing-customer-emails', 'warn', `Doctor can't read whether ${PROVIDER_LABEL[name]} emails people when a renewal payment fails. The app shows them a notice, and never emails them about it.`, FAILED_PAYMENT_EMAILS[name])]
 }
 
 /** Every product the provider sells has its id in the environment billed, shaped as the provider's. */
@@ -122,7 +137,7 @@ export async function adapterIdFindings(rootDir: string, catalog: Catalog, name:
     return [finding('billing-adapter-ids', 'fail', `${error instanceof Error ? error.message : String(error)}`, 'Fix billing.generated.ts, or delete it and run `npx nuxt-backend billing sync` again.')]
   }
   const shape = ID_SHAPE[name]
-  const hint = `Run \`npx nuxt-backend billing sync${environment === 'production' ? ' --env production' : ''}\`: it creates the products in ${label}'s ${environment === 'production' ? 'live mode' : 'test mode'} and writes their ids to billing.generated.ts.`
+  const hint = `Run \`npx nuxt-backend billing sync${environment === 'production' ? ' --prod' : ''}\`: it creates the products in ${label}'s ${environment === 'production' ? 'live mode' : 'test mode'} and writes their ids to billing.generated.ts.`
   const misshapen = misshapenIds(name, ids)
   if (misshapen.length > 0) {
     return [finding('billing-adapter-ids', 'fail', `billing.generated.ts names ${misshapen.join(', ')} in ${environment}: ${label} takes ${shape.what}, so their checkout fails.`, hint)]

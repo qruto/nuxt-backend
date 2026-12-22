@@ -32,7 +32,7 @@ const MAX_MAINTENANCE_MESSAGE: 280
 
 ### MemberTicketsOptions
 
-Options for `backend.access.memberTickets`.
+The member-ticket program.
 
 ```ts
 interface MemberTicketsOptions {
@@ -82,12 +82,13 @@ interface AccessOptions {
   // How many new addresses one account's workspace invitations admit while the app is closed.
   // Default `10`
   workspaceInvitations?: number | false
+  memberTickets?: MemberTicketsOptions // Member tickets, off by default
   // The waitlist of the `early-access` phase
   waitlist?: WaitlistOptions & Pick<SetupWaitlistOptions, 'questions'>
 }
 ```
 
-Uses [`AccessPhase`](/docs/reference/api/composables#useaccessphase), [`WaitlistOptions`](#waitlistoptions).
+Uses [`AccessPhase`](/docs/reference/api/composables#useaccessphase), [`MemberTicketsOptions`](#memberticketsoptions), [`WaitlistOptions`](#waitlistoptions).
 
 ### PausableService
 

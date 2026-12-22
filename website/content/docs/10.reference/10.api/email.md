@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/email"
-description: "The exports of nuxt-backend/email, as TypeScript: linkBlocks, describeOrigin, forceColorScheme and 39 more."
+description: "The exports of nuxt-backend/email, as TypeScript: linkBlocks, describeOrigin, forceColorScheme and 42 more."
 kind: reference
 navigation:
   title: "nuxt-backend/email"
@@ -75,7 +75,7 @@ const EMAIL_EVENTS: readonly ['email.sent', 'email.delivered', 'email.delivery_d
 Email, the `email` key of `defineBackend`.
 
 ```ts
-type EmailOptions = Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels' | 'onEvent' | 'adminRoles' | 'adminUserIds'>
+type EmailOptions = Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels' | 'audit' | 'onEvent' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 ```
 
 ### NotificationsOptions
@@ -219,6 +219,49 @@ A verified event of the email provider.
 
 ```ts
 type EmailEvent<T extends EmailWebhookEventType = EmailWebhookEventType> = { [K in T]: EmailEventFields<K> }[T]
+```
+
+### EmailSegment
+
+A group of contacts a broadcast goes to.
+
+```ts
+interface EmailSegment {
+  id: string
+  name: string
+  createdAt: number
+}
+```
+
+### EmailContact
+
+One person the provider can send marketing email to.
+
+```ts
+interface EmailContact {
+  id: string
+  email: string
+  firstName: string | null
+  lastName: string | null
+  unsubscribed: boolean // Whether they unsubscribed from every broadcast
+  createdAt: number
+}
+```
+
+### EmailBroadcast
+
+One email to a segment, as `broadcasts.list` answers it.
+
+```ts
+interface EmailBroadcast {
+  id: string
+  name: string // The name it has in the provider's dashboard
+  segmentId: string | null
+  status: 'sent' | 'queued' | 'draft'
+  createdAt: number
+  scheduledAt: number | null // When it is due
+  sentAt: number | null
+}
 ```
 
 ### NotificationEntry
@@ -464,6 +507,8 @@ interface EmailTemplates {
   // Tells the account that a device it had not used before signed in, from where and when, and
   // links to the security page, where that device is signed out
   newDevice: (data: NewDeviceEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  // Tells a person that an administrator banned their account
+  accountBanned: (data: AccountBannedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // Tells the old address that an email change went through
   emailChanged: (data: EmailChangedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // Tells the account that its deletion is scheduled

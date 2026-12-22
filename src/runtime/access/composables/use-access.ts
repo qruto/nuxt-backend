@@ -368,8 +368,8 @@ export interface UseMemberTicketReturn {
   error: ComputedRef<BackendError | null>
 }
 
-/** A ticket function the app does not deploy: `backend.access.memberTickets` makes both, and the app exports them itself. */
-const missingTickets = (name: string) => new Error(`[nuxt-backend] useMemberTicket() needs \`${name}\`. Export it from backend/backend.ts: \`export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets().api\`, or pass an \`{ api }\` that holds it.`)
+/** What a ticket function the provided `api` lacks answers. */
+const missingTickets = (name: string) => missingFunction(name, 'useMemberTicket()', 'access.memberTickets')
 
 /**
  * A member's ticket (`access.memberTickets`), on markup of your own: the

@@ -230,6 +230,18 @@ describe('useAdminUsers', () => {
     expect(backend.callsTo('admin.banUser')).toEqual([{ userId: 'grace' }])
   })
 
+  it('keeps the reason from the person only when asked, and asks again for the next account', async () => {
+    backend.stub('admin.banUser', () => ({ user: {} }))
+    const users = await setup(() => useAdminUsers({ confirm: () => true }))
+    users.open('grace')
+    users.banReason.value = 'Card fraud'
+    users.withholdReason.value = true
+    await users.ban(users.items.value[0]!)
+    expect(backend.callsTo('admin.banUser')).toEqual([{ userId: 'grace', banReason: 'Card fraud', withholdReason: true }])
+    users.open('alan')
+    expect(users.withholdReason.value).toBe(false)
+  })
+
   it('says forbidden before an action\'s own failure, and is not ready, once the list is refused', async () => {
     backend.fail('backend:listAdminUsers', backendError('forbidden', { reason: 'admin_only' }))
     backend.fail('admin.revokeUserSessions', { status: 429, code: 'TOO_MANY_REQUESTS', message: 'Slow down' })

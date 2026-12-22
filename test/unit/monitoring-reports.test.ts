@@ -197,7 +197,7 @@ describe('an envelope', () => {
 describe('reportError and checkIn', () => {
   it('post a report and a check-in to the deployment\'s DSN', async () => {
     expect(await reportError(new Error('boom'), { function: 'digest:send', tags: { job: 'digest' } })).toBe(true)
-    expect(await checkIn('send weekly digest', { schedule: { cron: '15 8 * * 1' }, durationMs: 20 })).toBe(true)
+    expect(await checkIn('send weekly digest', { schedule: { cron: '15 8 * * 1' }, duration: 20 })).toBe(true)
     const [report, check] = posted()
     expect(report!.url).toBe(ENDPOINT)
     expect(report!.lines[2]).toMatchObject({

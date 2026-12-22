@@ -20,13 +20,13 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
 | `useOrders()` | The signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link. |
 | `useUsage()` | Consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider. |
-| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the 14 days of the Consumer Rights Directive's Art. 9, until when, and the withdrawal itself, the withdrawal function of its Art. 11a — what `<WithdrawalButton>` is built on, for a section of your own around it. |
+| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the withdrawal period of the Consumer Rights Directive's Art. 9 (the 14 days after the purchase day), until when, and the withdrawal itself, the function its Art. 11a asks for: what `<WithdrawalButton>` is built on, for a section of your own around it. |
 | `formatMoney()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
 | `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
 | `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
-| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its 14 days, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
+| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its withdrawal period, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
 
 ## Components
 
@@ -39,7 +39,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its 14 days, then a confirm step, "Confirm withdrawal". |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, then a confirm step, "Confirm withdrawal". |
 
 ## Import paths
 
@@ -60,10 +60,11 @@ Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package's credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package's credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
 
 - `--cwd`: Project directory
-- `--env`: Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
+- `--prod`: Sync the live catalog to the provider's production, and write the production deployment
+- `--env`: The billing environment to sync, where it is not the target's own: `--prod --env sandbox` syncs the test catalog for a demo app's production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
 - `--webhook`: Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)
 - `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds
 - `--adopt`: Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched

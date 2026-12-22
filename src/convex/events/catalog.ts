@@ -194,7 +194,7 @@ export const BACKEND_EVENTS = {
     scope: 'account',
     data: { expiresIn: 'number?' },
     channels: [],
-    description: 'An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept.',
+    description: 'An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept here: the email to the person carries it.',
     recordedBy: '`/admin/ban-user`',
   },
   'admin.user_unbanned': {
@@ -490,7 +490,7 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { productId: STRING },
     channels: ['in-app'],
-    description: 'A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription.',
+    description: 'A billing manager (the actor) withdrew from a purchase inside its withdrawal period with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription.',
     recordedBy: '`backend:withdraw`, with `defineBackend({ billing: { lifecycle: { withdrawal: true } } })`',
   },
   'billing.trial_pass_started': {

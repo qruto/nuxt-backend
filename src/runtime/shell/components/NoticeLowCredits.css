@@ -46,6 +46,12 @@
     text-decoration: none;
   }
 
+  /* A row of its own, under the sentence and the button that asked for it. */
+  [data-credits='banner'] > [data-pricing='digital-consent'] {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+
   [data-credits='dismiss'] {
     padding: 0.15rem 0.45rem;
     border-color: transparent;

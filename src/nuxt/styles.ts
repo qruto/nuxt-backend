@@ -32,6 +32,16 @@ export function styledCapabilities(capabilities: BuildCapabilities): Set<UiCapab
 /** Each packaged file's capability, by its path under the runtime folder without the extension. */
 const CAPABILITIES = new Map([...UI_ENTRIES, ...UI_INTERNALS].map(entry => [uiPath(entry), entry.capability]))
 
+/**
+ * The order of the package's layers, as `tokens.css` declares it. It is also
+ * the page's first style: in development Vite adds stylesheets as their
+ * modules run, so a component's can come before the tokens', and Tailwind's
+ * reset would then land above the package's rules.
+ *
+ * @internal
+ */
+export const LAYER_ORDER = '@layer nuxt-backend-tokens, theme, base, reset, nuxt-backend;'
+
 const slashed = (path: string) => path.replaceAll('\\', '/')
 
 /**
@@ -90,7 +100,7 @@ export function hiddenTextRules(css: string): string {
 }
 
 /**
- * Load the tokens and the shared rules ahead of the app's own CSS, and empty
+ * Declare the layer order, load the tokens and the shared rules ahead of the app's own CSS, and empty
  * the stylesheets the app does not use: those of an undetected capability,
  * and every one with `css: false` but for its hidden words, in the client
  * and the server build alike.
@@ -109,5 +119,7 @@ export function registerStyles(css: boolean | undefined, capabilities: BuildCapa
     },
   })
   if (css === false) return
+  const { head } = nuxt.options.app
+  head.style = [{ innerHTML: LAYER_ORDER, tagPriority: 'critical' }, ...head.style ?? []]
   nuxt.options.css.unshift(...UI_SHARED_STYLES.map(style => join(runtimeDir, style.file)))
 }

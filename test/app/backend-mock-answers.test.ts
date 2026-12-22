@@ -67,7 +67,7 @@ describe('the mock\'s workspace answers', () => {
     const workspace = inSetup(() => useWorkspace())
     await workspace.leave()
     expect(backend.state.workspaces.map(entry => entry.id)).toEqual(['ws1'])
-    expect(backend.state.activeWorkspace).toBeNull()
+    expect(backend.state.activeWorkspace).toBe('ws1')
     await expect(workspace.leave('ws-elsewhere')).rejects.toThrow()
     expect(backend.state.workspaces.map(entry => entry.id)).toEqual(['ws1'])
   })

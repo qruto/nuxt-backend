@@ -83,6 +83,10 @@ The actions never throw. A failed step stays where it is, with the reason in `er
 - An address that [can't receive email](/docs/build/email/delivery#addresses-that-stopped) is refused before a code is sent.
 - An administrator visiting the account can't change its address or language.
 
+::note
+**The billing provider keeps the old address.** Receipts and payment emails still go there. Change it for them in the provider's dashboard, on the customer.
+::
+
 ### Change the page
 
 `<ProfileSettings>` has slots for each section: `identity`, `name`, `email`, `language` and `footer`. `:show-identity="false"` hides who is signed in. It emits `name-saved`, `email-changed` and `error`, and its words are the `profile` [labels](/docs/build/ui/customize/labels). [Account components](/docs/reference/components/account#profilesettings) has the details.

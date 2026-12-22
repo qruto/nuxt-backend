@@ -30,7 +30,7 @@ const FLOWS = lifecycleSettings({
   creditsLow: true,
   trialEnding: true,
   checkoutAbandoned: { topic: 'offers' },
-  winBack: { topic: 'offers', days: [7, 30] },
+  winBack: { topic: 'offers', after: [7 * 86_400_000, 30 * 86_400_000] },
   stalled: { topic: 'tips' },
   annualSwitch: { topic: 'offers' },
 }, TOPICS)

@@ -75,7 +75,7 @@ export const KNOWLEDGE_SEARCH = Symbol.for('nuxt-backend.knowledgeSearch')
 export interface Knowledge {
   /** The active workspace's documents, newest first, paginated. */
   documents: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null } }, Promise<{ page: KnowledgeDocument[], isDone: boolean, continueCursor: string }>>
-  /** Add a document from `{ title, text }` or `{ title, storageId }`, optionally under a `key` that replaces the older one, and return its id. */
+  /** Add a document from `{ title, text }` or `{ title, storageId }`, optionally under a `key` that replaces the older one (by whoever may `remove` it), and return its id. */
   add: RegisteredMutation<'public', { title: string, text?: string, storageId?: string, key?: string }, Promise<string>>
   /** Search the active workspace's documents for `{ query, limit? }`. */
   search: RegisteredAction<'public', { query: string, limit?: number }, Promise<{ passages: KnowledgePassage[] }>>
@@ -151,6 +151,7 @@ interface DocumentRow {
 interface DocumentRefs {
   createDocument: FunctionReference<'mutation', 'internal', { store: string, owner: string, addedBy: string, title: string, key?: string, characters: number, remove: string, read: string, namespaces: string, removeNamespace: string }, string>
   getDocument: FunctionReference<'query', 'internal', { documentId: string }, DocumentRow | null>
+  keyAuthors: FunctionReference<'query', 'internal', { store: string, owner: string, key: string }, string[]>
   settleDocument: FunctionReference<'mutation', 'internal', { documentId: string, status: 'ready' | 'failed', entryId?: string }, { replaced: string[] } | null>
   listDocuments: FunctionReference<'query', 'internal', { store: string, owner: string, paginationOpts: { numItems: number, cursor: string | null } }, { page: DocumentRow[], isDone: boolean, continueCursor: string }>
   deleteDocument: FunctionReference<'mutation', 'internal', { documentId: string }, null>
@@ -272,6 +273,11 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       }
     }
 
+    /** Who may take a document away, by `remove` or by adding another under its key: the member who added it, and the workspace's owners and admins. */
+    const requireRemover = async (ctx: MutationCtx, caller: { userId: string }, addedBy: string): Promise<void> => {
+      if (addedBy !== caller.userId) await billing.requireEntity(ctx as never, { access: 'manage', impersonation: 'refused' })
+    }
+
     /**
      * What a failed add left of a document: the entry it made in the
      * namespace, still pending with the passages embedded so far, which a
@@ -353,6 +359,10 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
         if ((args.text === undefined) === (args.storageId === undefined)) throw backendError('invalid_input', { field: 'text' }, '[nuxt-backend] Add a document from `text` or from an upload\'s `storageId`, one of them.')
         const text = args.text === undefined ? undefined : requireText(args.text, 'text')
         const caller = (await entityFor(ctx, 'write'))!
+        if (args.key !== undefined) {
+          const authors = await ctx.runQuery(rows.keyAuthors, { store, owner: caller.owner, key: args.key })
+          for (const addedBy of authors) await requireRemover(ctx, caller, addedBy)
+        }
         // An upload is the caller's own, or their workspace's, and passed its checks.
         if (args.storageId !== undefined && !await ctx.runQuery(storage.url, { storageId: args.storageId, userId: caller.userId })) {
           throw backendError('invalid_input', { field: 'storageId' }, '[nuxt-backend] That upload is not one you can read, or it is still being checked.')
@@ -462,8 +472,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
         const caller = (await entityFor(ctx, 'write'))!
         const row = await ctx.runQuery(rows.getDocument, { documentId })
         if (!row || row.store !== store || row.owner !== caller.owner) throw backendError('forbidden', { reason: 'not_owner' }, '[nuxt-backend] This document is not in your workspace.')
-        // The member who added it may; so may the workspace's owners and admins.
-        if (row.addedBy !== caller.userId) await billing.requireEntity(ctx as never, { access: 'manage', impersonation: 'refused' })
+        await requireRemover(ctx, caller, row.addedBy)
         if (row.entryId) await ctx.runMutation(ragRefs.entries.deleteAsync, { entryId: row.entryId, startOrder: 0 })
         await ctx.runMutation(rows.deleteDocument, { documentId })
         return null

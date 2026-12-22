@@ -217,10 +217,6 @@
       "dup:0277f76a:2", // notifications.ts: the event a scheduled delivery carries ↔ the notifications table
       "dup:32eeccaa:2", // components/backend/waitlist.ts staging a join ↔ the waitlistJoins table
       "dup:1713db46:2", // components/backend/access.ts admit ↔ the accessAdmissions table
-      // getOrders' guard in provider and adapter mode (billing/history.ts,
-      // commerce-history.ts): who asks, then configured or not, then the
-      // throttle. Three calls whose order is the access policy, read in place.
-      "dup:0c44b893:2",
       "dup:83d8481e:2" // a refund as the provider records store it (billing.tables.ts) ↔ as an administrator reads it (billing/validators.ts)
     ]
   },
@@ -303,15 +299,12 @@
       },
       {
         "files": [
-          "src/convex/ai/metering.ts",
-          "src/convex/billing/gifts.ts",
-          "src/convex/billing/webhooks.ts",
-          "src/convex/email/index.ts"
+          "src/convex/ai/metering.ts"
         ],
-        "functions": ["prepare", "handleGiftOrderPaid", "webhookHandler"],
+        "functions": ["prepare"],
         "maxCyclomatic": 22,
         "maxCognitive": 25,
-        "reason": "Fail-closed request handlers: every rejection (missing secret, bad signature, oversized body, unknown event, replay) is an explicit branch with its own status code, per the webhook policy in the docs."
+        "reason": "What a metered call is checked against before it spends: every refusal is an explicit branch with its own error, read in the order it is asked."
       },
       {
         "files": ["src/module.ts"],

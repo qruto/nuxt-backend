@@ -120,7 +120,7 @@ const NUXT_NAMES = new Set(['NuxtPage', 'NuxtLayout', 'NuxtLink', 'NuxtWelcome',
 const AUTH_CLIENT_HOOKS = new Set(['useListOrganizations', 'useActiveOrganization', 'useActiveMember'])
 
 /** Pages that name what no longer exists, or what an upstream package exports, on purpose. */
-const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/changelog', '/docs/operate/releases/stability', '/docs/reference/ecosystem']
+const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/renames', '/docs/operate/releases/changelog', '/docs/operate/releases/stability', '/docs/reference/ecosystem']
 
 /**
  * A page's text as the name pins read it: the Feature map's generated rows

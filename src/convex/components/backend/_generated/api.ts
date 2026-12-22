@@ -22,6 +22,7 @@ import type * as crons from "../crons.js";
 import type * as devices from "../devices.js";
 import type * as email from "../email.js";
 import type * as erasures from "../erasures.js";
+import type * as exports from "../exports.js";
 import type * as flags from "../flags.js";
 import type * as funnel from "../funnel.js";
 import type * as gifts from "../gifts.js";
@@ -77,6 +78,7 @@ const fullApi: ApiFromModules<{
   devices: typeof devices;
   email: typeof email;
   erasures: typeof erasures;
+  exports: typeof exports;
   flags: typeof flags;
   funnel: typeof funnel;
   gifts: typeof gifts;

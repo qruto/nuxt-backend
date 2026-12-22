@@ -183,7 +183,7 @@ describe('nothing names what 0.2 removed', () => {
   // (src/guidance/renames/, and upgrade.md and the wrong-name list of the
   // skill, generated from it), held to the page by
   // test/docs/agent-guidance.test.ts.
-  const record = [contentFile('/docs/operate/releases/upgrade'), contentFile('/docs/operate/releases/changelog'), 'src/guidance/renames/', 'skills/nuxt-backend-upgrade/references/upgrade.md']
+  const record = [contentFile('/docs/operate/releases/upgrade'), contentFile('/docs/operate/releases/renames'), contentFile('/docs/operate/releases/changelog'), 'src/guidance/renames/', 'skills/nuxt-backend-upgrade/references/upgrade.md']
   const offered = (file: string) => read(file).replace(/<!-- generated:wrong-names -->[\s\S]*?<!-- \/generated:wrong-names -->/, '')
   // The playground's app code too: it is what a reader copies from.
   const built = (path: string) => /\/(?:node_modules|\.nuxt|\.output|\.data|_generated)(?:\/|$)/.test(path)

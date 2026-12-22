@@ -1,11 +1,11 @@
 import type { LabelTree } from '../format.js'
 
 /**
- * `<BillingHistory>`: past charges and their invoice links. `title` is empty,
- * so the component renders no heading until an app sets one.
+ * `<BillingHistory>`: past charges and their invoice links. An empty `title`
+ * renders no heading, for an app that writes its own.
  */
 const HISTORY_LABELS = {
-  title: '',
+  title: 'Payments',
   invoice: 'Invoice',
   invoiceOpening: 'Opening the invoice…',
   invoiceFailed: 'Could not open the invoice',

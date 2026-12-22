@@ -13,6 +13,7 @@ import { signingSecret } from '../helpers/secrets'
 import catalogDefinition from '../../templates/panels/backend/billing.catalog'
 import schema from '../../templates/panels/backend/schema'
 import { withoutJobSweep } from '../helpers/job-sweep'
+import { exportedAccount } from '../helpers/account-export'
 
 // templates/panels/backend, the tutorial's app, run as the app runs: its own
 // strips, demo and jobs modules over its backend.ts, on
@@ -427,6 +428,22 @@ describe('templates/panels/backend', () => {
     expect(await t.mutation(internalFn<'mutation'>('strips:forgetFor'), { email: 'nobody@example.com' })).toEqual({ done: true })
   })
 
+  test('a deleted workspace takes its strips and their photos along, and no other\'s', async () => {
+    const photoId = await upload(TEST_IMAGE_PNG)
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const kept = await grace.mutation(fn<'mutation'>('strips:create'), { idea: 'A dog learns to ski' }) as string
+    holdTheClock()
+    await ada.action(fn<'action'>('strips:attachPhoto'), { id, photoId })
+    await drain()
+    const { workspaceId } = await t.run(async ctx => ctx.db.get(id as never)) as unknown as { workspaceId: string }
+    await t.mutation(internalFn<'mutation'>('strips:eraseFor'), { workspaceId })
+    expect(await t.run(async ctx => ctx.db.get(id as never))).toBeNull()
+    expect(await t.query(backend().testing.exists, { id: photoId })).toBe(false)
+    expect(await strip(grace, kept)).toMatchObject({ idea: 'A dog learns to ski' })
+  })
+
   test('a canned idea off the demo is a suggestion, drawn like any other', async () => {
     await seedCache()
     const ada = await withCredits('delivered+suggestion@resend.dev')
@@ -716,7 +733,7 @@ describe('templates/panels/backend as the public demo', () => {
     const imageId = cache[0]!.panels[0]!.imageId
     expect(await stored(imageId)).toBe(true)
     expect(await root.query(fn<'query'>('backend:getFileUrl'), { storageId: imageId })).toBeNull()
-    expect(await t.query(backend().account.exportData, { userId: root.userId })).toMatchObject({ files: [] })
+    expect(await exportedAccount(t, backend(), root.userId)).toMatchObject({ files: [] })
     // Drawn already: a second seed queues nothing.
     expect(await root.mutation(fn<'mutation'>('demo:seed'), {})).toEqual({ queued: 0 })
     // Not for anyone else.

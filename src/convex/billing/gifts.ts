@@ -36,11 +36,11 @@ import { pauseCheck, refusePaused } from '../flags/pauses.js'
 
 export { giftSenderName } from './gift-rules.js'
 
-/** How many gifts one purchaser may buy in a window, unless `defineBackend({ billing: { giftLimit } })` says otherwise. */
-const GIFT_LIMIT = { max: 10, days: 30 } as const
 /** How long a purchaser's open gift checkout counts against their cap: past it, the checkout has expired at the provider. */
 const OPEN_CHECKOUT_MS = 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
+/** How many gifts one purchaser may buy in a window, unless `defineBackend({ billing: { giftLimit } })` says otherwise. */
+const GIFT_LIMIT = { rate: 10, period: 30 * 24 * 60 * 60 * 1000 } as const
 /** How many gifts one address may be sent in a day: nobody floods an inbox. */
 const ADDRESS_LIMIT = 5
 
@@ -70,7 +70,7 @@ export function createGifts(
   // The pause_checkout kill switch: a gift is a purchase, a claim is not.
   const paused = pauseCheck(components.backend)
   // A field left undefined keeps its default.
-  const limit = { max: config.giftLimit?.max ?? GIFT_LIMIT.max, days: config.giftLimit?.days ?? GIFT_LIMIT.days }
+  const limit = { rate: config.giftLimit?.rate ?? GIFT_LIMIT.rate, period: config.giftLimit?.period ?? GIFT_LIMIT.period }
 
   /**
    * The billing entity a person buys a gift from and claims one into: their
@@ -121,23 +121,22 @@ export function createGifts(
     const now = Date.now()
     return ctx.runQuery(gifts.countBought, {
       purchaserUserId,
-      since: now - limit.days * DAY_MS,
+      since: now - limit.period,
       pendingSince: settledOnly ? Number.MAX_SAFE_INTEGER : now - OPEN_CHECKOUT_MS,
       ...(excludeGiftId ? { excludeGiftId } : {}),
     })
   }
 
   /**
-   * Refuse a purchaser who already bought `giftLimit.max` gifts in the
+   * Refuse a purchaser who already bought `giftLimit.rate` gifts in the
    * window, counting the checkouts they still have open: several opened at
    * once can't each slip under the cap and all be paid.
    */
   const requireGiftAllowance = async (ctx: RunQueryCtx, purchaserUserId: string): Promise<void> => {
-    const windowMs = limit.days * DAY_MS
     const { count, oldest } = await giftsBought(ctx, purchaserUserId)
-    if (count < limit.max) return
-    const retryAfter = oldest === null ? undefined : Math.max(0, oldest + windowMs - Date.now())
-    throw backendError('rate_limited', { limit: 'gifts', retryAfter }, `[nuxt-backend] createGiftCheckout: at most ${limit.max} gifts in ${limit.days} days — try again later.`)
+    if (count < limit.rate) return
+    const retryAfter = oldest === null ? undefined : Math.max(0, oldest + limit.period - Date.now())
+    throw backendError('rate_limited', { limit: 'gifts', retryAfter }, `[nuxt-backend] createGiftCheckout: at most ${limit.rate} gifts in ${Math.round(limit.period / DAY_MS)} days — try again later.`)
   }
 
   /**
@@ -474,11 +473,11 @@ export function createGifts(
    */
   const overCap = async (ctx: RunWriteCtx, gift: Gift, order: GiftPaidOrder): Promise<boolean> => {
     const { count } = await giftsBought(ctx, gift.purchaserUserId, { settledOnly: true, excludeGiftId: gift.id })
-    const purchaserFull = count >= limit.max
+    const purchaserFull = count >= limit.rate
     if (!purchaserFull && await giftsSentTo(ctx, gift.recipientEmail, { settledOnly: true, excludeGiftId: gift.id }) < ADDRESS_LIMIT) return false
     if (purchaserFull) logBackend('error', 'billing.gift_over_limit', 'A gift was paid past its purchaser\'s gift limit, so it was refunded instead of delivered.')
     else logBackend('error', 'billing.gift_over_address_limit', 'A gift was paid past its recipient address\'s daily limit, so it was refunded instead of delivered.')
-    if (order.id) await ledgerGifts.refund(gift, order.id, 'cap')
+    if (order.id) await ledgerGifts.refundOverCap(gift, order.id)
     if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) await recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: null, targetId: gift.id })
     return true
   }
@@ -514,7 +513,7 @@ export function createGifts(
     sweepReference,
     registerSweep,
     keepSweep,
-    refundLedger: ledgerGifts.refund,
+    refundCancelled: ledgerGifts.refundCancelled,
   })
 
   /** A paid order in the records that names a gift (the outbox's `order.paid`): fulfilled, or its pack granted to whoever paid when it bought none. */

@@ -23,7 +23,7 @@ import { registerComponents } from '../helpers/register-components'
 // The pages render the public tables by name, as an app's same-named component would replace them.
 await registerComponents('LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration')
 
-let health: { status: string, capabilities: Record<string, string>, merchant?: string } | null = null
+let health: { status: string, capabilities: Record<string, string>, merchant?: string, withdrawal?: true, moderation?: string[] } | null = null
 registerEndpoint(HEALTH_ROUTE, () => health ?? { status: 'failing', capabilities: { data: 'failing' } })
 
 const { appConfig } = vi.hoisted(() => ({ appConfig: { backend: {} as Record<string, unknown> } }))
@@ -65,6 +65,28 @@ describe('the privacy page', () => {
     expect(wrapper.find('[data-storage="lastSignIn"]').attributes('data-consent')).toBe('preferences')
   })
 
+  it('names the purposes in use with the legal basis of each, the app\'s own basis first', async () => {
+    appConfig.backend = { legal: { contact: 'privacy@panels.example', bases: { growth: 'consent', security: false } } }
+    const wrapper = await mountSuspended(LegalDocument, { props: { page: 'privacy' } })
+    const purposes = Object.fromEntries(wrapper.findAll('[data-purpose]').map(row => [row.attributes('data-purpose')!, row.text()]))
+    expect(purposes.account).toContain(LABELS.legal.bases.contract)
+    expect(purposes.growth).toContain(LABELS.legal.bases.consent)
+    expect(purposes).not.toHaveProperty('security')
+    // Neither billing nor AI is in use.
+    expect(purposes).not.toHaveProperty('purchases')
+    expect(purposes).not.toHaveProperty('ai')
+  })
+
+  it('states every right, what a copy leaves out, and how data leaves the EEA', async () => {
+    const wrapper = await mountSuspended(LegalDocument, { props: { page: 'privacy' } })
+    const { rightsAccess, rightsPortable, rightsObject, rightsWithdraw } = LABELS.legal.privacy
+    for (const right of [rightsAccess, rightsPortable, rightsObject, rightsWithdraw]) expect(wrapper.text()).toContain(right)
+    expect(wrapper.text()).toContain('Write to privacy@panels.example to learn which one covers a service')
+
+    appConfig.backend = {}
+    expect((await mountSuspended(LegalDocument, { props: { page: 'privacy' } })).text()).toContain(LABELS.legal.privacy.transfersNoContact)
+  })
+
   it('lists every capability when the health route cannot reach the backend', async () => {
     health = null
     const wrapper = await mountSuspended(LegalDocument, { props: { page: 'privacy' } })
@@ -97,6 +119,26 @@ describe('the other legal pages', () => {
     const wrapper = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
     expect(wrapper.text()).toContain('Polar sells our plans and credits to you as merchant of record')
     expect(wrapper.find('a[href="https://polar.sh/legal/checkout-buyer-terms"]').exists()).toBe(true)
+  })
+
+  it('terms mention the withdrawal button only while the app shows it', async () => {
+    health!.capabilities.billing = 'live'
+    const off = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(off.find('[data-legal="withdrawal"]').exists()).toBe(false)
+    health!.withdrawal = true
+    clearNuxtData('backend-legal-health')
+    const on = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(on.find('[data-legal="withdrawal"]').text()).toBe(LABELS.legal.terms.withdrawal)
+  })
+
+  it('lists the services that check content for the app, and no other', async () => {
+    health!.capabilities.ai = 'live'
+    health!.moderation = ['contentSafety']
+    const wrapper = await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })
+    const listed = wrapper.findAll('[data-processor]').map(row => row.attributes('data-processor'))
+    expect(listed).toContain('contentSafety')
+    expect(listed).not.toContain('secondOpinion')
+    expect(listed).not.toContain('knownAbuse')
   })
 
   it('names the merchant the backend sells through, and links buyer terms only where it knows them', async () => {

@@ -46,3 +46,5 @@ const choose = (event: Event) => props.pricing.setCurrency((event.target as HTML
     </select>
   </label>
 </template>
+
+<style src="./PricingCurrencySelect.css"></style>

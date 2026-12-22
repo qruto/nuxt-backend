@@ -13,6 +13,7 @@ import { useCredits, type UseCreditsReturn } from '../../billing/composables/use
 import { useFeatures } from '../../billing/composables/use-features'
 import { usePricing, type PricingInterval } from '../../billing/composables/use-pricing'
 import { createBillingSection, useWorkspaceBilling, type BillingSection, type PlanSwitchOption, type UseWorkspaceBillingReturn } from '../../billing/components/workspace-billing'
+import { useDigitalConsent } from '../../billing/utils/digital-consent'
 import type { WorkspaceSettingsSection, WorkspaceSettingsSlotContext } from '../components/workspaces/workspace-settings'
 import { useSettingsMessage, type SettingsMessage } from '../utils/settings-message'
 import { workspaceSlug } from '../utils/slug'
@@ -169,9 +170,10 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   })
   const planName = (key: string) => pricing.plans.value?.find(entry => entry.key === key)?.name
   const packName = (key: string) => pricing.packs.value?.find(entry => entry.key === key)?.name
+  const consent = useDigitalConsent(() => packs.value.length > 0 && billing.canManage.value)
   const buyPack = (key: string) => run(`pack:${key}`, () => t('toppingUp'), async () => {
     if (!packName(key)) return
-    await credits.topUp(key, { redirect: true })
+    await credits.topUp(key, { redirect: true, ...consent.option() })
     options.onToppedUp?.(key)
   })
   const refreshCredits = () => run('refresh', () => t('refreshing'), () => credits.refresh())
@@ -253,6 +255,8 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
     switchPlan: section.switchPlan,
     pausePlan: section.pausePlan,
     buyPack,
+    digitalConsent: consent.agreed,
+    showsDigitalConsent: consent.shows.value,
     refreshCredits,
   }))
 

@@ -15,7 +15,7 @@ import { BILLING_EVENTS } from '../../billing/events.js'
 
 export type { LifecycleFlow } from './flows.js'
 
-/** One flow's options: the topic a lifecycle or marketing flow goes under, the app's event that starts it, the days of a win-back. */
+/** One flow's options: the topic a lifecycle or marketing flow goes under, the app's event that starts it, when a win-back's emails go. */
 export interface LifecycleFlowOptions {
   /** The topic (`defineBackend({ email: { topics } })`) a lifecycle or marketing flow goes under: required for them. */
   topic?: string
@@ -23,8 +23,8 @@ export interface LifecycleFlowOptions {
   event?: string
   /** For `activationNudge`: the app's event that says the person created something, which stops the nudge. Default: `firstResult`'s event. */
   until?: string
-  /** For `winBack`: the days after the plan ended each email goes, 1 to 3 of them. Default `[7, 30]`. */
-  days?: number[]
+  /** For `winBack`: how long after the plan ended each email goes, in milliseconds, 1 to 3 of them. Default `[7 * DAY, 30 * DAY]`. */
+  after?: number[]
 }
 
 /**
@@ -38,7 +38,7 @@ export interface LifecycleFlowOptions {
  *   welcome: true,
  *   activationNudge: { topic: 'tips' },
  *   firstResult: { event: 'app.strip_ready' },
- *   winBack: { topic: 'offers', days: [7, 30] },
+ *   winBack: { topic: 'offers', after: [7 * DAY, 30 * DAY] },
  * }
  * ```
  */
@@ -54,13 +54,13 @@ function topicProblem(flow: LifecycleFlow, topic: string | undefined, topics: Em
   return topic && Object.hasOwn(topics, topic) ? null : `${flow} is ${kind} email, so it goes under a topic \`email.topics\` declares: \`${flow}: { topic: '…' }\``
 }
 
-/** What one flow needs beside its topic: the event it starts or stops on, a win-back's days. */
+/** What one flow needs beside its topic: the event it starts or stops on, a win-back's waits. */
 const FLOW_NEEDS: Partial<Record<LifecycleFlow, (options: LifecycleFlowOptions, lifecycle: EmailLifecycle) => string | null>> = {
   firstResult: options => options.event ? null : 'firstResult starts on an event of your own: `firstResult: { event: \'app.strip_ready\' }`',
   activationNudge: (_options, lifecycle) => startEvent(lifecycle, 'until') ? null : 'activationNudge stops once the person creates something: name that event as firstResult\'s `event`, or as `until`',
-  winBack: ({ days }) => days === undefined || (days.length >= 1 && days.length <= 3 && days.every(day => Number.isInteger(day) && day >= 1 && day <= WIN_BACK_MAX_DAYS))
+  winBack: ({ after }) => after === undefined || (after.length >= 1 && after.length <= 3 && after.every(wait => Number.isFinite(wait) && wait >= DAY_MS && wait <= WIN_BACK_MAX_DAYS * DAY_MS))
     ? null
-    : `winBack.days is 1 to 3 whole numbers of days from 1 to ${WIN_BACK_MAX_DAYS}`,
+    : `winBack.after is 1 to 3 numbers of milliseconds, each from a day to ${WIN_BACK_MAX_DAYS} days (\`[7 * DAY, 30 * DAY]\`)`,
 }
 
 /** Why one flow's options cannot run, or `null`. */
@@ -132,7 +132,7 @@ function flowSettingsOf(flow: LifecycleFlow, lifecycle: EmailLifecycle, topics: 
     // A billing event starts lifecycle or marketing email only for people who joined its topic on purpose.
     explicit: definition.kind !== 'transactional' && start.startsWith('billing.'),
     start,
-    delays: flow === 'winBack' && options.days ? options.days.map(day => day * DAY_MS) : [...definition.delays],
+    delays: flow === 'winBack' && options.after ? [...options.after] : [...definition.delays],
     stopOn: flow === 'activationNudge' ? [startEvent(lifecycle, 'until')!] : [...definition.stopOn],
     once: definition.once,
     eventName: flowEventName(flow),

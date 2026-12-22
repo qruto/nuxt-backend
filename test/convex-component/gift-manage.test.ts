@@ -354,16 +354,55 @@ describe('cancelling a gift', () => {
     expect(await refusal(signedInAgo(stranger, 0).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })
   })
 
-  test('leaves the gift as it was when the refund fails, so its recipient can still claim it', async () => {
-    const ada = await purchaser()
-    const gift = await send(ada, 'delivered+friend@resend.dev')
+  /** Have the provider answer the refund's POST with `answer`, given how to carry it out. */
+  const refundAnswers = (answer: (made: () => Promise<Response>) => Response | Promise<Response>) => {
     const route = routeToFake(fake, FAKE)
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init)
-      return request.method === 'POST' && new URL(request.url).pathname.startsWith('/v1/refunds') ? Response.json({ error: 'Unavailable' }, { status: 500 }) : route(request)
+      return request.method === 'POST' && new URL(request.url).pathname.startsWith('/v1/refunds') ? answer(() => route(request)) : route(request)
     })
-    expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
-    vi.stubGlobal('fetch', route)
+    return () => vi.stubGlobal('fetch', route)
+  }
+  const cancel = (caller: Caller, giftId: string) => refusal(signedInAgo(caller, 0).action(fn<'action'>('billing:cancelGift'), { giftId }))
+  const claim = (caller: Caller, giftId: string) => refusal(caller.action(fn<'action'>('billing:claimGift'), { giftId }))
+
+  test('keeps the gift from its recipient while nobody knows whether the refund went through, and may be asked again', async () => {
+    const ada = await purchaser()
+    const gift = await send(ada, 'delivered+friend@resend.dev')
+    const friend = await asUser(t, { email: 'delivered+friend@resend.dev' })
+    const restore = refundAnswers(() => Response.json({ error: 'Unavailable' }, { status: 500 }))
+    expect(await cancel(ada, gift.id)).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
+    // Held for as long as it takes: no time lets it go.
+    expect(await claim(friend, gift.id)).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+    vi.setSystemTime(Date.now() + 2 * DAY)
+    expect(await claim(friend, gift.id)).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+    restore()
+    expect(await cancel(ada, gift.id)).toBeNull()
+    await settle()
+    expect((await sent(ada))![0]).toMatchObject({ status: 'refunded' })
+    expect(Object.values(fake.state.refunds)).toHaveLength(1)
+  })
+
+  test('ends the gift when the refund went through but its answer was lost', async () => {
+    const ada = await purchaser()
+    const gift = await send(ada, 'delivered+friend@resend.dev')
+    deliveries(false)
+    const restore = refundAnswers(async (made) => {
+      await made()
+      throw new TypeError('fetch failed')
+    })
+    expect(await cancel(ada, gift.id)).toBeNull()
+    restore()
+    deliveries(true)
+    expect((await stored(gift.id))!.status).toBe('refunded')
+  })
+
+  test('leaves the gift as it was when the provider refuses the refund, so its recipient can still claim it', async () => {
+    const ada = await purchaser()
+    const gift = await send(ada, 'delivered+friend@resend.dev')
+    const restore = refundAnswers(() => Response.json({ error: 'Forbidden' }, { status: 403 }))
+    expect(await cancel(ada, gift.id)).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
+    restore()
     expect(Object.values(fake.state.refunds)).toEqual([])
     expect((await sent(ada))![0]).toMatchObject({ status: 'delivered' })
     const recipient = await asUser(t, { email: 'delivered+friend@resend.dev' })

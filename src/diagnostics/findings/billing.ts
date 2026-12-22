@@ -27,6 +27,7 @@ export const BILLING_FINDINGS = {
   // `doctor --fix` turns these on at the provider, after you confirm; never off.
   'billing-trial-abuse': { title: 'Trial abuse prevention', fixable: true },
   'billing-portal': { title: 'Customer portal' },
+  // Stripe, Dodo, Creem: no API says whether they email about a failed payment, so --prod reminds of it.
   'billing-customer-emails': { title: 'Customer emails', fixable: true },
   // The provider's own checkout links that sell a catalog product: deleted in its dashboard, never by `doctor --fix`.
   'billing-checkout-links': { title: 'Provider checkout links' },

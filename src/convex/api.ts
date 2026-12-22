@@ -136,6 +136,8 @@ export const getFileUrl: PackagedApi['getFileUrl'] = /* @__PURE__ */ forward('st
 export const getFlags: PackagedApi['getFlags'] = /* @__PURE__ */ forward('flags', 'getFlags', 'query', 'public')
 /** `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. */
 export const getInvoiceUrl: PackagedApi['getInvoiceUrl'] = /* @__PURE__ */ forward('billing', 'getInvoiceUrl', 'action', 'public', 'billing')
+/** `backend:getMemberTicket`: a public query of access, with the `access.memberTickets` key. */
+export const getMemberTicket: PackagedApi['getMemberTicket'] = /* @__PURE__ */ forward('access', 'getMemberTicket', 'query', 'public', 'access.memberTickets')
 /** `backend:getModerationStatement`: a public query of ai, with the `ai` key. */
 export const getModerationStatement: PackagedApi['getModerationStatement'] = /* @__PURE__ */ forward('ai', 'getModerationStatement', 'query', 'public', 'ai')
 /** `backend:getNotificationChannels`: a public query of notifications. */
@@ -166,6 +168,8 @@ export const getWaitlistStatus: PackagedApi['getWaitlistStatus'] = /* @__PURE__ 
 export const getWithdrawal: PackagedApi['getWithdrawal'] = /* @__PURE__ */ forward('billing', 'getWithdrawal', 'query', 'public', 'billing')
 /** `backend:grantConsent`: a public mutation of account. */
 export const grantConsent: PackagedApi['grantConsent'] = /* @__PURE__ */ forward('account', 'grantConsent', 'mutation', 'public')
+/** `backend:issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key. */
+export const issueMemberTicket: PackagedApi['issueMemberTicket'] = /* @__PURE__ */ forward('access', 'issueMemberTicket', 'mutation', 'public', 'access.memberTickets')
 /** `backend:joinWaitlist`: a public action of waitlist. */
 export const joinWaitlist: PackagedApi['joinWaitlist'] = /* @__PURE__ */ forward('waitlist', 'joinWaitlist', 'action', 'public')
 /** `backend:leaveRoom`: a public mutation of presence, with the `presence` key. */

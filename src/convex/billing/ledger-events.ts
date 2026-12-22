@@ -36,6 +36,9 @@ import type { BillingEvent, BillingEventHook } from './types/setup.js'
 // never the delivery, so a handler that keys what it sends by it sends once
 // however often the effect runs.
 
+/** How long the runner waits before its next run when it could not look at the checkouts or the subscriptions: they are due still, and asking at once would loop. */
+const SWEEP_RETRY_MS = 5 * 60 * 1000
+
 /** A record as the component returns it, before it is shaped for the hook. */
 type EffectRecords = Awaited<ReturnType<typeof readEffectRecords>>
 
@@ -306,6 +309,18 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     }
   }
 
+  /** Run one of the runner's sweeps; whether it went through. */
+  const stepOf = async (what: string, sweep: (ctx: RunWriteCtx) => Promise<void>, ctx: RunWriteCtx): Promise<boolean> => {
+    try {
+      await sweep(ctx)
+      return true
+    }
+    catch (error) {
+      logBackend('error', 'billing.effect_failed', `The billing effects runner could not look at the ${what}; it looks again in a few minutes, and runs the effects meanwhile.`, error)
+      return false
+    }
+  }
+
   /** The outbox runner (`backend:runBillingEffects`): one batch, then itself again while effects are due. */
   const runBillingEffects = fn.action('runBillingEffects', {
     policy: { access: 'internal' },
@@ -314,8 +329,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     handler: async (ctx) => {
       // The checkouts past their expiry no provider said expired go first, so their abandonment runs in this batch;
       // then the subscriptions due to change on their own, read back, whose changes join it too.
-      await sweepCheckouts(ctx)
-      await wakeSubscriptions(ctx)
+      // One that throws stops neither the effects nor the next run, which then waits: what it left is due still.
+      const swept = [await stepOf('open checkouts', sweepCheckouts, ctx), await stepOf('subscriptions due to change', wakeSubscriptions, ctx)]
+      const notBefore = swept.includes(false) ? Date.now() + SWEEP_RETRY_MS : 0
       const run = await runEffects({
         lease: limit => ctx.runMutation(pipeline.leaseEffects, { limit }),
         settle: (effectId, leaseUntil, errorCode) => ctx.runMutation(pipeline.settleEffect, { effectId, leaseUntil, ...(errorCode === undefined ? {} : { errorCode }) }),
@@ -325,7 +341,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
         nextAt: () => ctx.runQuery(pipeline.nextEffectAt, { provider: adapter.name }),
         schedule: async (at) => {
           const self = await runnerHandle()
-          if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at })
+          if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at: Math.max(at, notBefore) })
         },
       }, handlersOf(ctx))
       if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts and wait as \`failed\`: fix the cause, which \`billing.effect_failed\` logged at each try, then run \`npx nuxt-backend doctor --fix\` to run them again.`)

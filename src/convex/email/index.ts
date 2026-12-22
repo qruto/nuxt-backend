@@ -9,7 +9,6 @@ import type {
   queryGeneric,
 } from 'convex/server'
 import { type Infer, v } from 'convex/values'
-import { Resend, type CreateContactOptions } from 'resend'
 import { deliveryIdOf, SIGNATURE_HEADER_NAMES } from '../core/webhook-signatures.js'
 import { handleWebhookDelivery, parseSecretList, parseWebhookJson, type WebhookLogRefs, type WebhookVerdict } from '../core/webhook-guard.js'
 import {
@@ -46,6 +45,7 @@ import { createSuppressions, followSuppressionEvent, type SuppressionRefs, type 
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { type AdapterFindOne, createAccessReads, isAdministrator, isAdministratorNow } from '../core/policy.js'
 import { parseAddress } from './inbound/rules.js'
+import { createMarketing, type EmailMarketing } from './marketing.js'
 import { type EmailContactProperty, syncEmailAction } from './sync.js'
 import { createLifecycle, type EmailAutomations, type EmailLifecycle, type EmailLifecycleRunner, flowEmail, lifecycleProblem, lifecycleSettings } from './lifecycle/index.js'
 import { PROVIDER_UNSUBSCRIBE_URL } from './announcements/index.js'
@@ -74,6 +74,7 @@ export type {
 export type { AppLabels, Translate } from '../labels/index.js'
 export type { EmailCaps, EmailTopic, EmailTopics } from './preferences/rules.js'
 export type { EmailLink, EmailPreferencesApi, EmailTopicPreference } from './preferences/index.js'
+export type { EmailBroadcast, EmailContact, EmailSegment } from './marketing.js'
 export type { EmailContactProperty } from './sync.js'
 export type { EmailAutomations, EmailLifecycle } from './lifecycle/index.js'
 export type { Suppression, SuppressionsApi, SuppressionPage } from './suppressions.js'
@@ -93,9 +94,9 @@ export interface EmailComponents {
       // Component functions always surface to the parent app as `internal`
       // references in the generated `ComponentApi`, regardless of how they
       // are registered inside the component.
-      send: FunctionReference<'mutation', 'internal', SendEmailOptions & { retention?: EmailRetention, expiresAt?: number }, string | null>
+      send: FunctionReference<'mutation', 'internal', SendEmailOptions & { retention?: StoredRetention, expiresAt?: number }, string | null>
       /** A send that leaves no record: the `otp` template's codes. */
-      sendSecret: FunctionReference<'mutation', 'internal', SendEmailOptions & { retention?: EmailRetention, expiresAt?: number }, string | null>
+      sendSecret: FunctionReference<'mutation', 'internal', SendEmailOptions & { retention?: StoredRetention, expiresAt?: number }, string | null>
       status: FunctionReference<'query', 'internal', { emailId: string }, Infer<typeof vEmailStatus>>
       get: FunctionReference<'query', 'internal', { emailId: string }, EmailRecord | null>
       cancel: FunctionReference<'mutation', 'internal', { emailId: string }, null>
@@ -352,8 +353,14 @@ export type EmailEvent<T extends EmailWebhookEventType = EmailWebhookEventType> 
  */
 export interface EmailRetention {
   /** After an email's final status (delivered, bounced, failed, cancelled). Default 7 days. */
-  finalizedMs?: number
+  finalized?: number
   /** After an email was created, when it never got a final status. Default 30 days. */
+  abandoned?: number
+}
+
+/** {@link EmailRetention} as the component takes and stores it. */
+interface StoredRetention {
+  finalizedMs?: number
   abandonedMs?: number
 }
 
@@ -403,7 +410,7 @@ export interface SetupEmailOptions {
    * The rules every send under a topic follows, with lifecycle email and the
    * email and push channels of notifications: `perWeek` (no default),
    * `quietHours` in each person's time zone (no default) and
-   * `sunsetAfterDays` (180).
+   * `sunsetAfter` (180 days).
    */
   caps?: EmailCaps
   /**
@@ -425,7 +432,7 @@ export interface SetupEmailOptions {
    *
    * @example
    * ```ts
-   * lifecycle: { welcome: true, activationNudge: { topic: 'tips' }, firstResult: { event: 'app.strip_ready' }, winBack: { topic: 'offers', days: [7, 30] } }
+   * lifecycle: { welcome: true, activationNudge: { topic: 'tips' }, firstResult: { event: 'app.strip_ready' }, winBack: { topic: 'offers', after: [7 * DAY, 30 * DAY] } }
    * ```
    */
   lifecycle?: EmailLifecycle
@@ -503,17 +510,16 @@ export interface SetupEmailOptions {
   /** The contact form (`<ContactForm>`, `submitContactMessage`): where a message is copied when there is no support inbox. */
   contact?: ContactOptions
   /**
-   * The app's rate limiter, for the limits the contact form and
-   * inbound mail spend (`contact`, `contactGlobal`, `inboundMail`,
-   * `inboundMailGlobal`, and `admin` for a reply from the Inbox tab), so
-   * your overrides of them apply. Default: the rate limiter component
-   * mounted as `rateLimiter`, with the package's limits.
+   * The backend's one rate limiter, which `defineBackend` passes: the
+   * contact form and inbound mail spend `contact`, `contactGlobal`,
+   * `inboundMail` and `inboundMailGlobal` of it, and a reply from the
+   * Inbox tab `admin`.
    */
   rateLimiter?: InboundRateLimiter
   /**
-   * The app's events domain: a bounce to an
+   * The app's events domain, which `defineBackend` passes: a bounce to an
    * account's address is recorded through it (`email.bounced`), so it
-   * reaches its `onEvent` too. Without it, on the component's own trail.
+   * reaches the `'event:recorded'` hook too.
    */
   audit?: Pick<Audit, 'recordBackendEvent'>
   /**
@@ -533,28 +539,7 @@ export interface SetupEmailOptions {
   paths?: Partial<BackendPaths>
 }
 
-/**
- * The provider's answer, or `unavailable` (reason `provider_refused`): the
- * provider's own words stay in the error's message, for the log, and never
- * reach a client in production.
- */
-async function unwrap<T>(promise: Promise<{ data: T | null, error: { message: string } | null }>): Promise<T> {
-  const { data, error } = await promise
-  if (error) throw backendError('unavailable', { service: 'email', reason: 'provider_refused' }, `[nuxt-backend] Resend: ${error.message}`)
-  return data as T
-}
-
-type ResendSdk = Resend
-function marketingClient(): ResendSdk {
-  return new Resend(process.env.EMAIL_API_KEY)
-}
-
-/** Where marketing mail comes from when a broadcast names no sender: the marketing sender, else the transactional one, else the provider's onboarding address. */
-function marketingSender(): string {
-  return process.env.EMAIL_MARKETING_FROM || process.env.EMAIL_FROM || 'onboarding@resend.dev'
-}
-
-export interface Email {
+export interface Email extends EmailMarketing {
   /**
    * Ready-made, client-callable functions, which `backend/backend.ts` deploys:
    * `getEmailStatus` (the reactive query behind `useEmailStatus`) and
@@ -735,54 +720,23 @@ export interface Email {
   cancel: (ctx: RunMutationCtx, emailId: string) => Promise<void>
   /**
    * Prune finalized email records (delivered, bounced, cancelled, failed …)
-   * older than `olderThanMs` — default 7 days. Schedules the provider's
+   * older than `olderThan` milliseconds — default 7 days. Schedules the provider's
    * batched cleanup and returns at once. The component's maintenance already
    * runs it every hour with the default, so call it only to keep records for
    * less time.
    */
-  cleanup: (ctx: RunMutationCtx, options?: { olderThanMs?: number }) => Promise<void>
+  cleanup: (ctx: RunMutationCtx, options?: { olderThan?: number }) => Promise<void>
   /**
-   * Prune abandoned email records — created more than `olderThanMs` ago
-   * (default 30 days) and never finalized, e.g. because a delivery webhook
+   * Prune abandoned email records — created more than `olderThan` milliseconds
+   * ago (default 30 days) and never finalized, e.g. because a delivery webhook
    * never arrived. Scheduled like `cleanup`.
    */
-  cleanupAbandoned: (ctx: RunMutationCtx, options?: { olderThanMs?: number }) => Promise<void>
+  cleanupAbandoned: (ctx: RunMutationCtx, options?: { olderThan?: number }) => Promise<void>
   /**
    * Handle an email-provider event webhook from your app's `/email/events`
    * HTTP route (inside an `httpAction`); returns the Response to send back.
    */
   webhookHandler: (ctx: AnyActionCtx, request: Request) => Promise<Response>
-  /**
-   * Marketing segments — the groups a broadcast is sent to. A contact is one
-   * record however many segments it sits in: put it in one at creation
-   * (`contacts.add({ email, segments: [{ id }] })`) or later with `addContact`.
-   */
-  segments: {
-    create: (payload: Parameters<ResendSdk['segments']['create']>[0]) => Promise<unknown>
-    list: () => Promise<unknown>
-    remove: (id: string) => Promise<unknown>
-    /** Put an existing contact (`contactId` or `email`) in a segment. */
-    addContact: (payload: Parameters<ResendSdk['contacts']['segments']['add']>[0]) => Promise<unknown>
-    /** Take a contact out of a segment; the contact itself stays. */
-    removeContact: (payload: Parameters<ResendSdk['contacts']['segments']['remove']>[0]) => Promise<unknown>
-  }
-  /** Marketing contacts: add (subscribe) / list / update / remove (unsubscribe). */
-  contacts: {
-    add: (payload: CreateContactOptions) => Promise<unknown>
-    list: (payload: Parameters<ResendSdk['contacts']['list']>[0]) => Promise<unknown>
-    update: (payload: Parameters<ResendSdk['contacts']['update']>[0]) => Promise<unknown>
-    remove: (payload: Parameters<ResendSdk['contacts']['remove']>[0]) => Promise<unknown>
-  }
-  /**
-   * Marketing broadcasts: create / send (optionally scheduled). A broadcast
-   * with no `from` goes from `EMAIL_MARKETING_FROM`, else `EMAIL_FROM`, else the
-   * provider's onboarding sender: marketing mail keeps to the subdomain apart
-   * from the transactional one when the deployment names it.
-   */
-  broadcasts: {
-    create: (payload: Omit<Parameters<ResendSdk['broadcasts']['create']>[0], 'from'> & { from?: string }) => Promise<unknown>
-    send: (id: string, payload?: Parameters<ResendSdk['broadcasts']['send']>[1]) => Promise<unknown>
-  }
   /**
    * The email part of an account's erasure, which the account domain runs: the
    * address's contact at the provider is removed, with the segments and
@@ -800,13 +754,14 @@ const BOUNCE_RECIPIENTS_MAX = 50
 const SECRET_TEMPLATES: ReadonlySet<string> = new Set<EmailTemplateName>(['otp'])
 
 /** `retention`, refused at setup when a window is not a positive number of milliseconds. */
-function checkedRetention(retention: EmailRetention | undefined): EmailRetention | undefined {
+function checkedRetention(retention: EmailRetention | undefined): StoredRetention {
   for (const [name, value] of Object.entries(retention ?? {})) {
     if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value > 0)) {
       throw new Error(`[nuxt-backend] defineBackend({ email }): \`retention.${name}\` must be a positive number of milliseconds.`)
     }
   }
-  return retention && Object.keys(retention).length > 0 ? retention : undefined
+  const { finalized, abandoned } = retention ?? {}
+  return { ...(finalized === undefined ? {} : { finalizedMs: finalized }), ...(abandoned === undefined ? {} : { abandonedMs: abandoned }) }
 }
 
 /** What the backend component's `email.handleWebhook` answers. */
@@ -866,7 +821,8 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
 
   // Always explicit, `{}` for the defaults: a send without one means no
   // opinion to the component, and leaves the recorded setting alone.
-  const retention = checkedRetention(options.retention) ?? {}
+  const retention = checkedRetention(options.retention)
+  const marketing = createMarketing()
   const topics = options.topics ?? {}
   const problem = (() => {
     const topicProblem = topicsProblem(topics)
@@ -972,12 +928,12 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     await ctx.runMutation(refs.cancel, { emailId })
   }
 
-  const cleanup: Email['cleanup'] = async (ctx, options = {}) => {
-    await ctx.runMutation(refs.cleanup, options)
+  const cleanup: Email['cleanup'] = async (ctx, { olderThan } = {}) => {
+    await ctx.runMutation(refs.cleanup, olderThan === undefined ? {} : { olderThanMs: olderThan })
   }
 
-  const cleanupAbandoned: Email['cleanupAbandoned'] = async (ctx, options = {}) => {
-    await ctx.runMutation(refs.cleanupAbandoned, options)
+  const cleanupAbandoned: Email['cleanupAbandoned'] = async (ctx, { olderThan } = {}) => {
+    await ctx.runMutation(refs.cleanupAbandoned, olderThan === undefined ? {} : { olderThanMs: olderThan })
   }
 
   // A bounce is recorded for the account its address belongs to: the app's
@@ -1196,34 +1152,11 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     cleanup,
     cleanupAbandoned,
     webhookHandler,
-    segments: {
-      create: payload => unwrap(marketingClient().segments.create(payload)),
-      list: () => unwrap(marketingClient().segments.list()),
-      remove: id => unwrap(marketingClient().segments.remove(id)),
-      addContact: payload => unwrap(marketingClient().contacts.segments.add(payload)),
-      removeContact: payload => unwrap(marketingClient().contacts.segments.remove(payload)),
+    ...marketing,
+    forgetContact: async (address) => {
+      if (readProcessEnv('EMAIL_API_KEY')) await marketing.contacts.remove(address)
     },
-    contacts: {
-      add: payload => unwrap(marketingClient().contacts.create(payload)),
-      list: payload => unwrap(marketingClient().contacts.list(payload)),
-      update: payload => unwrap(marketingClient().contacts.update(payload)),
-      remove: payload => unwrap(marketingClient().contacts.remove(payload)),
-    },
-    broadcasts: {
-      create: payload => unwrap(marketingClient().broadcasts.create({ ...payload, from: payload.from ?? marketingSender() } as Parameters<ResendSdk['broadcasts']['create']>[0])),
-      send: (id, payload) => unwrap(marketingClient().broadcasts.send(id, payload)),
-    },
-    forgetContact,
   }
-}
-
-/** Remove an address's contact at the provider; one it does not have is fine (see `Email.forgetContact`). */
-async function forgetContact(email: string): Promise<void> {
-  if (!readProcessEnv('EMAIL_API_KEY')) return
-  const { error } = await marketingClient().contacts.remove({ email: normalizeEmail(email) })
-  const status = (error as { statusCode?: unknown } | null)?.statusCode
-  if (!error || error.name === 'not_found' || status === 404) return
-  throw backendError('unavailable', { service: 'email', reason: 'provider_refused' }, `[nuxt-backend] Resend: ${error.message}`)
 }
 
 function readProcessEnv(name: string): string | undefined {

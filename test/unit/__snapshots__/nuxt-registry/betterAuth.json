@@ -427,6 +427,13 @@
   },
   {
     "addComponent": {
+      "name": "PricingDigitalConsent",
+      "export": "default",
+      "filePath": "<src>/runtime/billing/components/PricingDigitalConsent.vue"
+    }
+  },
+  {
+    "addComponent": {
       "name": "PricingEmailOptOut",
       "export": "default",
       "filePath": "<src>/runtime/billing/components/PricingEmailOptOut.vue"

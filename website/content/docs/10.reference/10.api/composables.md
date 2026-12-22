@@ -177,8 +177,11 @@ interface AdminWorkspaceMember {
 
 // How long a ban lasts, and why
 interface AdminBanOptions {
-  reason?: string // Why, as the administrator words it
-  expiresIn?: number // Seconds until the ban lifts by itself
+  reason?: string // Why, in words for the person
+  // Keep the reason from the person, only when they must not learn it, as in a fraud
+  // investigation
+  withholdReason?: boolean
+  expiresIn?: number // How long until the ban lifts by itself
 }
 
 interface UseAdminDirectoryOptions {
@@ -1486,6 +1489,8 @@ interface UsePricingTableReturn {
   planAction: (plan: ResolvedPlan) => PlanAction
   confirm: CancelConfirm
   change: PlanChangeConfirm
+  digitalConsent: Ref<boolean>
+  showsDigitalConsent: ComputedRef<boolean>
   emailOptOut: Ref<boolean>
   showsEmailOptOut: ComputedRef<boolean>
   offersTrial: (plan: ResolvedPlan) => boolean

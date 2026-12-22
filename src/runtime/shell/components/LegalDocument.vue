@@ -87,10 +87,39 @@ const { t, details, app, paths } = legal
       </section>
       <section data-legal="section">
         <h2 data-legal="title">
+          {{ t('privacy.purposesTitle') }}
+        </h2>
+        <table data-legal="purposes">
+          <thead>
+            <tr>
+              <th scope="col">
+                {{ t('privacy.purpose') }}
+              </th>
+              <th scope="col">
+                {{ t('privacy.basis') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in legal.purposes.value"
+              :key="row.key"
+              :data-purpose="row.key"
+            >
+              <td>{{ t(`purposes.${row.key}.purpose`) }}</td>
+              <td>{{ t(`bases.${row.basis}`) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>{{ t('privacy.required') }}</p>
+      </section>
+      <section data-legal="section">
+        <h2 data-legal="title">
           {{ t('privacy.processorsTitle') }}
         </h2>
         <p>{{ t('privacy.processorsIntro') }}</p>
         <LegalProcessors />
+        <p>{{ details.contact ? t('privacy.transfers', { contact: details.contact }) : t('privacy.transfersNoContact') }}</p>
         <p v-if="paths.subprocessors.value">
           <NuxtLink :to="paths.subprocessors.value">
             {{ t('privacy.processorsLink') }}
@@ -127,6 +156,9 @@ const { t, details, app, paths } = legal
               {{ t('privacy.rightsCorrectLink') }}
             </NuxtLink>
           </li>
+          <li>{{ t('privacy.rightsPortable') }}</li>
+          <li>{{ t('privacy.rightsObject') }}</li>
+          <li>{{ t('privacy.rightsWithdraw') }}</li>
           <li>{{ details.contact ? t('privacy.rightsOther', { contact: details.contact }) : t('privacy.rightsOtherNoContact') }}</li>
           <li>{{ t('privacy.rightsComplain') }}</li>
         </ul>
@@ -169,7 +201,12 @@ const { t, details, app, paths } = legal
             target="_blank"
           >{{ t('terms.merchantLink') }}</a>
         </p>
-        <p>{{ t('terms.withdrawal') }}</p>
+        <p
+          v-if="legal.withdrawal.value"
+          data-legal="withdrawal"
+        >
+          {{ t('terms.withdrawal') }}
+        </p>
       </section>
       <section data-legal="section">
         <h2 data-legal="title">

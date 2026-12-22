@@ -381,7 +381,7 @@ export function createBillingFunctions(
     },
   })
 
-  // The withdrawal button's read: a purchase inside its 14 days, for a billing manager.
+  // The withdrawal button's read: a purchase inside its withdrawal period, for a billing manager.
   const getWithdrawal = fn.query('getWithdrawal', {
     policy: MANAGE,
     args: {},

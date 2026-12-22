@@ -87,17 +87,28 @@ export function arePushKeys(keys: { publicKey?: string, privateKey?: string }): 
   return typeof keys.publicKey === 'string' && typeof keys.privateKey === 'string' && isKey(keys.publicKey, 65, 4) && isKey(keys.privateKey, 32)
 }
 
-/** Whether a subscription reads as one a browser made: an https endpoint, a P-256 key and a 16-byte secret. */
+/** Names that only resolve inside a network or on a machine. */
+const PRIVATE_NAME = /\.(?:localhost|local|localdomain|internal|intranet|private|lan|home|corp|svc|arpa|test|invalid)$/
+
+/**
+ * Whether an address can be a push service's: https on its own port, at a
+ * public name. A browser is handed one by its vendor, and any vendor's
+ * passes, so a new service needs no release. An IP address, a name of the
+ * deployment's own network and a URL with a password are nobody's push
+ * service. The certificate https asks for keeps a public name from
+ * standing in for a private host.
+ */
+function isPublicEndpoint(endpoint: string): boolean {
+  if (endpoint.length > 1024 || !URL.canParse(endpoint)) return false
+  const { protocol, hostname, port, username, password } = new URL(endpoint)
+  // The last label of a name is never a number: an IPv4 address, however it was written, ends in one, an IPv6 one in a bracket.
+  return protocol === 'https:' && port === '' && username === '' && password === '' && /\.[a-z][a-z\d-]*$/.test(hostname) && !PRIVATE_NAME.test(hostname)
+}
+
+/** Whether a subscription reads as one a browser made: a public https endpoint, a P-256 key and a 16-byte secret. */
 export function isPushTarget(target: { endpoint?: unknown, p256dh?: unknown, auth?: unknown }): target is PushTarget {
   if (typeof target.endpoint !== 'string' || typeof target.p256dh !== 'string' || typeof target.auth !== 'string') return false
-  if (target.endpoint.length > 1024 || !target.endpoint.startsWith('https://')) return false
-  try {
-    new URL(target.endpoint)
-  }
-  catch {
-    return false
-  }
-  return isKey(target.p256dh, 65, 4) && isKey(target.auth, 16)
+  return isPublicEndpoint(target.endpoint) && isKey(target.p256dh, 65, 4) && isKey(target.auth, 16)
 }
 
 /** A new VAPID key pair, as `env push` writes it. */
@@ -209,9 +220,12 @@ export function pushOutcome(status: number, retryAfterHeader: string | null, fal
 /**
  * Send one message to one device: encrypt it, sign the request, post it.
  * Never throws for an answer: a network failure reads as `retry`, and a
- * device whose key cannot be encrypted to (no point on the curve) as `gone`.
+ * device whose key cannot be encrypted to (no point on the curve), or whose
+ * endpoint no push service has, as `gone`. A redirect is not followed: no
+ * push service answers one.
  */
 export async function sendPush(target: PushTarget, message: PushMessage, keys: PushKeys, subject: string, options: { fetch?: typeof fetch, fallbackRetryMs?: number, urgency?: 'very-low' | 'low' | 'normal' | 'high' } = {}): Promise<PushOutcome> {
+  if (!isPublicEndpoint(target.endpoint)) return { kind: 'gone' }
   const payload = pushPayload(message)
   if (payload.length > PUSH_PAYLOAD_MAX) return { kind: 'too-large' }
   let body: Uint8Array<ArrayBuffer>
@@ -226,6 +240,7 @@ export async function sendPush(target: PushTarget, message: PushMessage, keys: P
   try {
     const response = await (options.fetch ?? fetch)(target.endpoint, {
       method: 'POST',
+      redirect: 'manual',
       headers: {
         'Authorization': await vapidAuthorization(target.endpoint, keys, subject),
         'Content-Encoding': 'aes128gcm',

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { LABELS } from '#hub/labels'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { labelGroupFiles, labelGroupsIn, registerLabelGroups } from '../../src/nuxt/labels'
 import { englishLabels, setLabelSource } from '../../src/runtime/core/utils/label-registry'
 
@@ -28,6 +29,12 @@ describe('the label groups', () => {
     const sources = (readdirSync(runtime, { recursive: true }) as string[]).filter(file => /\.(?:ts|vue)$/.test(file))
     const importers = sources.filter(file => /^import (?!type )[^\n]*convex\/labels\/index\.js'/m.test(readFileSync(join(runtime, file), 'utf8')))
     expect(importers).toEqual([join('core', 'utils', 'label-fallback.ts')])
+  })
+})
+
+describe('the admin console', () => {
+  it('has a name for every capability its System tab lists', () => {
+    expect(Object.keys(LABELS.admin.system.capabilities).sort()).toEqual([...CAPABILITY_NAMES].sort())
   })
 })
 

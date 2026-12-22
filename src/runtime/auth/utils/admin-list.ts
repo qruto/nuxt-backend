@@ -5,11 +5,11 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { type SettingsMessage, useSettingsMessage } from './settings-message'
 
 /**
- * How long a ban lasts, by the drawer's choice, in seconds; `forever` sends
+ * How long a ban lasts, by the drawer's choice, in milliseconds; `forever` sends
  * no length, so the ban lasts until lifted, or as long as the app's
  * `admin.defaultBanExpiresIn` says when it sets one.
  */
-export const BAN_DURATIONS = { day: 86_400, week: 604_800, month: 2_592_000, forever: 0 } as const
+export const BAN_DURATIONS = { day: 86_400_000, week: 604_800_000, month: 2_592_000_000, forever: 0 } as const
 
 /** What both admin lists share, without markup: the search, the row open, and its actions one at a time. */
 export interface AdminListState {

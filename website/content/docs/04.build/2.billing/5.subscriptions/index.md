@@ -176,6 +176,7 @@ The provider tries the card again for some weeks. Meanwhile:
 
 - `isPastDue` is `true`, and the settings page asks for a new card.
 - Everyone who can pay sees a [notice](/docs/build/ui/app-shell#notices) on every page.
+- The provider emails the person who pays, if [its emails are on](/docs/build/billing/events#who-emails-the-customer). Your app doesn't.
 - The plan keeps its features, but gives no new monthly credits until the payment succeeds.
 
 If every try fails, the plan ends and the workspace goes back to the free plan.

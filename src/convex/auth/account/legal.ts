@@ -109,8 +109,29 @@ export const SUBPROCESSORS = {
   aiGateway: {
     capability: 'ai',
     name: 'The AI gateway the app calls models through: the Convex AI Gateway or the Vercel AI Gateway',
-    processes: 'The prompts and the answers of the AI features a person uses, which the gateway passes to the model\'s provider; never kept by the app past the request.',
+    processes: 'The prompts and the answers of the AI features a person uses, which the gateway passes to the model\'s provider.',
     location: 'The US, or the EU where inference is pinned there.',
+  },
+  // The providers `ai.moderation` names; one of the app's own goes in `legal.processors`.
+  contentSafety: {
+    capability: 'ai',
+    name: 'Microsoft (Azure AI Content Safety)',
+    processes: 'The text and images it checks for sexual content, violence, hate and self-harm, before the app uses or shows them.',
+    location: 'The Azure region of the app\'s own resource; Microsoft is a US company.',
+    agreement: 'https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA',
+  },
+  secondOpinion: {
+    capability: 'ai',
+    name: 'OpenAI (moderation)',
+    processes: 'The text and images the first check was unsure about, to check them again.',
+    location: 'The US, unless the app\'s OpenAI project keeps its data elsewhere.',
+    agreement: 'https://openai.com/policies/data-processing-addendum/',
+  },
+  knownAbuse: {
+    capability: 'ai',
+    name: 'Canadian Centre for Child Protection (Project Arachnid Shield)',
+    processes: 'The images it compares with a list of known child sexual abuse material.',
+    location: 'Canada.',
   },
   monitoring: {
     capability: 'monitoring',
@@ -137,7 +158,79 @@ export const SUBPROCESSOR_SETUP: Readonly<Record<SubprocessorKey, string>> = {
   botCheck: '`PROTECTION_*`',
   webPush: '`PUSH_PUBLIC_KEY` and `PUSH_PRIVATE_KEY`',
   aiGateway: '`defineBackend({ ai: { gateway } })`: the Convex AI Gateway on a paid Convex plan, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`; list the one, or both, your order names',
+  contentSafety: '`defineBackend({ ai: { moderation: { contentSafety: { provider: \'azure\' } } } })`',
+  secondOpinion: '`defineBackend({ ai: { moderation: { secondOpinion: { provider: \'openai\' } } } })`',
+  knownAbuse: '`defineBackend({ ai: { moderation: { knownAbuse: { provider: \'arachnid-shield\' } } } })`',
   monitoring: '`MONITORING_DSN`',
+}
+
+/** The processors that check content, by the `ai.moderation` key that names each. */
+const MODERATION_PROCESSORS = ['contentSafety', 'secondOpinion', 'knownAbuse'] as const satisfies readonly SubprocessorKey[]
+
+/** A processor that checks content. */
+type ModerationProcessorKey = (typeof MODERATION_PROCESSORS)[number]
+
+/** Whether a processor is one that checks content. */
+const isModerationProcessor = (key: SubprocessorKey): key is ModerationProcessorKey => (MODERATION_PROCESSORS as readonly SubprocessorKey[]).includes(key)
+
+/**
+ * The processors a moderation config brings in: each key that names a
+ * provider the package ships. A provider of the app's own is the app's to list.
+ *
+ * @internal
+ */
+export function moderationProcessorsOf(moderation: Partial<Record<ModerationProcessorKey, unknown>> | undefined): ModerationProcessorKey[] {
+  return MODERATION_PROCESSORS.filter(key => [moderation?.[key]].flat().some(entry => typeof entry === 'object' && entry !== null && 'provider' in entry))
+}
+
+/** The legal bases of the GDPR a purpose of the package's rests on (Art. 6(1)(b), (f), (a) and (c)). */
+export type LegalBasis = 'contract' | 'legitimate' | 'consent' | 'obligation'
+
+/** One thing the package uses personal data for. */
+export interface LegalPurpose {
+  /** The capability it belongs to: the privacy page lists it while the app uses that. */
+  capability: CapabilityName
+  /** What for, in a sentence a privacy notice can carry. */
+  purpose: string
+  /** The basis it usually rests on. The app's own choice goes in `legal.bases`. */
+  basis: LegalBasis
+}
+
+/**
+ * What the package uses personal data for, by a neutral key, each with the
+ * legal basis it usually rests on: a starting point for the app's owner,
+ * who decides (GDPR Art. 6 and 13(1)(c)).
+ */
+export const LEGAL_PURPOSES = {
+  account: { capability: 'auth', purpose: 'Your account: signing you in, your profile, your workspaces and the features turned on for you.', basis: 'contract' },
+  security: { capability: 'auth', purpose: 'Keeping accounts safe: your devices, your activity, limits on attempts and checks against bots.', basis: 'legitimate' },
+  proofs: { capability: 'auth', purpose: 'Keeping proof of what you agreed to or withdrew.', basis: 'obligation' },
+  reports: { capability: 'auth', purpose: 'Handling reports about content, our decisions and the appeals.', basis: 'obligation' },
+  optional: { capability: 'auth', purpose: 'Storage the app does not need, such as preferences or a session replay, once you allow it.', basis: 'consent' },
+  files: { capability: 'data', purpose: 'Storing the files you upload.', basis: 'contract' },
+  purchases: { capability: 'billing', purpose: 'Selling you plans and credits, and giving you what you paid for.', basis: 'contract' },
+  purchaseProofs: { capability: 'billing', purpose: 'Keeping proof of purchases, renewals and withdrawals.', basis: 'obligation' },
+  fairUse: { capability: 'billing', purpose: 'Giving trials, welcome credits and referral rewards once per person.', basis: 'legitimate' },
+  serviceEmail: { capability: 'email', purpose: 'Emails about your account, and answers to your messages.', basis: 'contract' },
+  news: { capability: 'email', purpose: 'News and tips by email, on the topics you chose.', basis: 'consent' },
+  notifications: { capability: 'notifications', purpose: 'Telling you what happened, in the app and on the devices you allow.', basis: 'contract' },
+  ai: { capability: 'ai', purpose: 'Running the AI features you use.', basis: 'contract' },
+  aiSafety: { capability: 'ai', purpose: 'Checking content for harm, and keeping what AI costs within limits.', basis: 'legitimate' },
+  monitoring: { capability: 'monitoring', purpose: 'Finding and fixing errors.', basis: 'legitimate' },
+  growth: { capability: 'analytics', purpose: 'Counting how people find the app and how far they get.', basis: 'legitimate' },
+  hosting: { capability: 'hosting', purpose: 'Delivering the app to your browser.', basis: 'legitimate' },
+} as const satisfies Record<string, LegalPurpose>
+
+/** A purpose's key. */
+export type LegalPurposeKey = keyof typeof LEGAL_PURPOSES
+
+/** The purposes of the capabilities in use, each with its basis: the app's where `bases` names one, and none it turned off. */
+export function purposesInUse(inUse: (capability: CapabilityName) => boolean = () => true, bases: Partial<Record<LegalPurposeKey, LegalBasis | false>> = {}): Array<{ key: LegalPurposeKey, basis: LegalBasis }> {
+  return (Object.keys(LEGAL_PURPOSES) as LegalPurposeKey[]).flatMap((key) => {
+    const { capability, basis } = LEGAL_PURPOSES[key]
+    const used = bases[key] ?? basis
+    return used && inUse(capability) ? [{ key, basis: used }] : []
+  })
 }
 
 /** Whether a stored item may be written before the person agrees, or which purpose of the consent manager it waits for. */
@@ -395,9 +488,13 @@ export function isMerchantName(value: unknown): value is MerchantName {
   return typeof value === 'string' && Object.hasOwn(MERCHANTS, value)
 }
 
-/** The processors of the capabilities in use, in list order. */
-export function subprocessorsInUse(inUse: (capability: CapabilityName) => boolean = () => true): SubprocessorKey[] {
-  return (Object.keys(SUBPROCESSORS) as SubprocessorKey[]).filter(key => inUse(SUBPROCESSORS[key].capability))
+/**
+ * The processors of the capabilities in use, in list order. `moderation`
+ * names the ones that check content for this app (the health states them);
+ * without it all of them count, as an unknown capability does.
+ */
+export function subprocessorsInUse(inUse: (capability: CapabilityName) => boolean = () => true, moderation?: readonly string[]): SubprocessorKey[] {
+  return (Object.keys(SUBPROCESSORS) as SubprocessorKey[]).filter(key => inUse(SUBPROCESSORS[key].capability) && (!isModerationProcessor(key) || !moderation || moderation.includes(key)))
 }
 
 /** The stored items of the capabilities in use, and those every build writes, in list order. */

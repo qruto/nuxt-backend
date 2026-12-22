@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { detectCapabilities } from '../../src/nuxt/capabilities'
-import { dropsStylesheet, hiddenTextRules, registerStyles, styledCapabilities } from '../../src/nuxt/styles'
+import { dropsStylesheet, hiddenTextRules, LAYER_ORDER, registerStyles, styledCapabilities } from '../../src/nuxt/styles'
 import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath } from '../../src/ui/registry'
 
 // The package's stylesheets: the tokens and the shared rules load on every
@@ -115,7 +115,7 @@ describe('the package stylesheets', () => {
     it('say so in the build\'s own transform: emptied but for those words, and untouched when styled', () => {
       const transformed = (css: boolean | undefined, sheet: string) => {
         plugins.length = 0
-        registerStyles(css, { billing: true, notifications: true } as never, { resolve: () => runtimeDir } as never, { options: { css: [] } } as never)
+        registerStyles(css, { billing: true, notifications: true } as never, { resolve: () => runtimeDir } as never, { options: { css: [], app: { head: {} } } } as never)
         const code = readFileSync(join(runtimeDir, sheet), 'utf8')
         return plugins[0]!.transform(code, join(runtimeDir, sheet))?.code
       }
@@ -134,6 +134,19 @@ describe('the package stylesheets', () => {
       // Elsewhere, letter case names another file.
       expect(dropsStylesheet(['/App/Runtime'], false, false)('/app/runtime/auth/components/AuthForm.css')).toBe(false)
     })
+  })
+
+  // In development Vite adds a component's stylesheet when its module runs,
+  // which can be before the tokens': the page itself has to set the order.
+  it('declare the layer order as the page\'s first style, as the tokens do, and not with `css: false`', () => {
+    const styles = (css: false | undefined) => {
+      const nuxt = { options: { css: [], app: { head: { style: ['body{}'] } } } }
+      registerStyles(css, { billing: true, notifications: true } as never, { resolve: () => runtimeDir } as never, nuxt as never)
+      return nuxt.options.app.head.style
+    }
+    expect(styles(undefined)).toEqual([{ innerHTML: LAYER_ORDER, tagPriority: 'critical' }, 'body{}'])
+    expect(readFileSync(join(runtimeDir, 'core/components/tokens.css'), 'utf8')).toContain(`\n${LAYER_ORDER}\n`)
+    expect(styles(false)).toEqual(['body{}'])
   })
 
   it('load the stylesheets of the capabilities the build detected', async () => {

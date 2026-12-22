@@ -50,3 +50,5 @@ const pick = (option: 'month' | 'year') => props.pricing.setInterval(option)
     </label>
   </fieldset>
 </template>
+
+<style src="./PricingPeriodSwitch.css"></style>

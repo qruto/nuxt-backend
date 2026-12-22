@@ -453,9 +453,6 @@ export const decideAppeal = mutation({
 /** The most appeals of one decision an erasure reads: `fileAppeal` lets one through. */
 const DECISION_APPEALS_MAX = 10
 
-/** The most reports, and the most decisions, an export lists. */
-const EXPORT_ROWS_MAX = 200
-
 /**
  * An account's part of an erasure, or an address's, one batch of at most
  * `budget` writes. A report, a notice, a decision with its statement of
@@ -516,39 +513,33 @@ async function subjectKey(ctx: QueryCtx, subject: Id<'reportSubjects'> | undefin
 }
 
 /**
- * What an account's export carries of the content duties: the reports it
- * made in a click, and the decisions on content it wrote, each with its
- * statement of reasons and the appeal against it. Never who decided, and
- * never a crime flag. A notice sent from its address is not carried:
- * anyone can type an address into the public form, so an erasure by the
- * address reaches those rows, and an export by the account does not.
- *
- * @internal
+ * A report, or a notice sent from the account's address, as its export
+ * carries it. Never who decided, never a crime flag, and never the name and
+ * signature a notice was sent under: anyone can type an address into the
+ * public form, so those may be someone else's.
  */
-export async function reportRows(ctx: QueryCtx, userId: string) {
-  const reports = await ctx.db.query('reports').withIndex('reporterId_subject_status', q => q.eq('reporterId', userId)).take(EXPORT_ROWS_MAX)
-  const decisions = await ctx.db.query('reportDecisions').withIndex('authorId', q => q.eq('authorId', userId)).take(EXPORT_ROWS_MAX)
+export async function exportedReport(row: Doc<'reports'>, ctx: QueryCtx) {
   return {
-    contentReports: await Promise.all(reports.map(async row => ({
-      subject: await subjectKey(ctx, row.subject),
-      reason: row.reason,
-      details: row.details ?? null,
-      status: row.status,
-      outcome: row.outcome ?? null,
-      createdAt: row.createdAt,
-      closedAt: row.closedAt ?? null,
-    }))),
-    contentDecisions: await Promise.all(decisions.map(async (row) => {
-      const appeal = await ctx.db.query('reportAppeals').withIndex('decision', q => q.eq('decision', row._id)).first()
-      return {
-        subject: await subjectKey(ctx, row.subject),
-        action: row.action,
-        reason: row.reason,
-        ground: row.ground,
-        at: row.at,
-        appeal: appeal ? { text: appeal.text ?? null, status: appeal.status, createdAt: appeal.createdAt, reason: appeal.reason ?? null, closedAt: appeal.closedAt ?? null } : null,
-      }
-    })),
+    subject: await subjectKey(ctx, row.subject),
+    reason: row.reason,
+    details: row.details ?? null,
+    status: row.status,
+    outcome: row.outcome ?? null,
+    createdAt: row.createdAt,
+    closedAt: row.closedAt ?? null,
+  }
+}
+
+/** A decision on content the account wrote, with its statement of reasons and the appeal against it. */
+export async function exportedDecision(row: Doc<'reportDecisions'>, ctx: QueryCtx) {
+  const appeal = await ctx.db.query('reportAppeals').withIndex('decision', q => q.eq('decision', row._id)).first()
+  return {
+    subject: await subjectKey(ctx, row.subject),
+    action: row.action,
+    reason: row.reason,
+    ground: row.ground,
+    at: row.at,
+    appeal: appeal ? { text: appeal.text ?? null, status: appeal.status, createdAt: appeal.createdAt, reason: appeal.reason ?? null, closedAt: appeal.closedAt ?? null } : null,
   }
 }
 

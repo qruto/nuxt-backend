@@ -447,6 +447,10 @@
           "to": "/docs/reference/configuration/environment-variables#every-variable"
         },
         {
+          "name": "PROTECTION_CLIENT_IP_HEADER",
+          "to": "/docs/reference/configuration/environment-variables#every-variable"
+        },
+        {
           "name": "PROTECTION_CHALLENGE_SECRET_KEY",
           "to": "/docs/reference/configuration/environment-variables#every-variable"
         },
@@ -1720,9 +1724,9 @@
       "kind": "Environment variables",
       "items": [
         {
-          "name": "27 in all",
+          "name": "28 in all",
           "to": "/docs/reference/configuration/environment-variables#every-variable",
-          "label": "27 environment variables in all"
+          "label": "28 environment variables in all"
         }
       ]
     },
@@ -2506,6 +2510,10 @@
         },
         {
           "name": "invitations",
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
+        },
+        {
+          "name": "welcomes",
           "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {

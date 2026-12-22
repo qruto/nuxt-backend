@@ -141,12 +141,13 @@ Uses [`Consent`](#consent).
 
 ### AccountErasureTarget
 
-Who an erasure is for: an account.
+What an erasure is for: an account.
 
 ```ts
 interface AccountErasureTarget {
   userId?: string
   email?: string
+  workspaceId?: string
 }
 ```
 
@@ -194,7 +195,7 @@ Workspace options.
 
 ```ts
 interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel> {
-  invitationExpiresIn?: number // How long an invitation can be accepted, in seconds
+  invitationExpiresIn?: number // How long an invitation can be accepted
   // Refuse an invitation before it is stored or emailed
   canInvite?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceInviteInput) => Promise<CanSignInVerdict>
 }
@@ -260,7 +261,7 @@ type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 
 The admin console, the `admin` key of `defineBackend`.
 
 ```ts
-type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'audit' | 'email' | 'paths'>
+type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'audit' | 'email' | 'paths' | 'rateLimiter'>
 ```
 
 ### SensitiveAction

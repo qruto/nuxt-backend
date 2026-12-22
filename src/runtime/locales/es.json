@@ -178,14 +178,14 @@
     "account": {
       "loading": "Cargando…",
       "exportTitle": "Tus datos",
-      "exportNote": "Descarga en un solo archivo todo lo que esta aplicación guarda de tu cuenta. Su enlace funciona durante una hora.",
+      "exportNote": "Descarga una copia de tus datos en un solo archivo. No incluye datos de seguridad, como códigos y claves, ni lo que pertenece a otras personas. Su enlace funciona durante una hora.",
       "export": "Exportar mis datos",
       "exporting": "Preparando tu archivo…",
       "exportReady": "Tu archivo está listo.",
       "download": "Descargar tus datos",
       "expires": "El enlace funciona hasta las {time}.",
       "deleteTitle": "Eliminar cuenta",
-      "deleteNote": "Tu cuenta se elimina tras un periodo de espera, y puedes conservarla hasta entonces. Después no se puede deshacer: se eliminan con ella los espacios de trabajo a los que no pertenece nadie más, tus archivos, tu actividad y tus registros de facturación.",
+      "deleteNote": "Tu cuenta se elimina tras un periodo de espera, y puedes conservarla hasta entonces. Después no se puede deshacer: se eliminan con ella los espacios de trabajo a los que no pertenece nadie más, tus archivos y tu actividad. Algunos registros, como el justificante de una compra, se conservan un tiempo sin tu nombre.",
       "confirmLabel": "Escribe {email} para confirmar",
       "confirmHint": "Tu dirección, exactamente como se muestra.",
       "confirmMismatch": "Esa no es tu dirección. Escríbela exactamente como se muestra.",
@@ -238,6 +238,7 @@
       "title": "Precios",
       "emailNotice": "Te escribiremos sobre las novedades.",
       "emailOptOut": "No quiero recibir correos",
+      "digitalConsent": "Quiero que el acceso empiece de inmediato y entiendo que pierdo mi derecho a desistir de esta compra en cuanto empiece.",
       "description": "Planes y precios.",
       "period": {
         "month": "/mes",
@@ -319,6 +320,7 @@
       "changeTrialLater": "{price} cuando termine tu prueba: el cambio ocurre entonces.",
       "changeGifted": "{price} desde el pago. Tu plan regalado termina en cuanto completes el pago, y el tiempo que le queda no se conserva.",
       "confirmChange": "Confirmar el cambio",
+      "payChange": "Cambiar y pagar ahora",
       "switchingPlan": "Cambiando el plan…",
       "keepCurrent": "Ahora no"
     },
@@ -392,6 +394,7 @@
       "changeTrialEnds": "{price} desde ahora. El cambio es inmediato y termina tu prueba, así que el primer pago se cobra ahora.",
       "changeTrialLater": "{price} cuando termine tu prueba: el cambio ocurre entonces.",
       "confirmChange": "Confirmar el cambio",
+      "payChange": "Cambiar y pagar ahora",
       "switchingPlan": "Cambiando el plan…",
       "keepCurrent": "Ahora no",
       "switched": "Ahora el plan es {plan}.",
@@ -432,7 +435,7 @@
       "refreshing": "Actualizando…"
     },
     "history": {
-      "title": "",
+      "title": "Pagos",
       "invoice": "Factura",
       "invoiceOpening": "Abriendo la factura…",
       "invoiceFailed": "No se pudo abrir la factura",
@@ -450,7 +453,7 @@
       "pageLoading": "Cargando la página…"
     },
     "usage": {
-      "title": "",
+      "title": "Uso",
       "units": "{count} {unit}",
       "empty": "Todavía no hay uso registrado.",
       "loading": "Cargando…",
@@ -949,7 +952,8 @@
         "savingRole": "Guardando…",
         "roleSaved": "Se guardó el rol.",
         "ban": "Bloquear",
-        "banReason": "Motivo (se guarda en la cuenta, nunca en el historial de actividad)",
+        "banReason": "Motivo (el correo a esta persona lo cita)",
+        "withholdReason": "No comunicar el motivo. Solo si debe mantenerse en secreto, como en una investigación de fraude",
         "banFor": "Durante",
         "durations": {
           "day": "Un día",
@@ -957,7 +961,7 @@
           "month": "Treinta días",
           "forever": "Hasta que se levante"
         },
-        "banConfirm": "¿Bloquear a {name}? Se cerrarán todas sus sesiones y no podrá iniciar sesión.",
+        "banConfirm": "¿Bloquear a {name}? Se cerrarán todas sus sesiones, no podrá iniciar sesión y recibirá un correo que se lo comunica.",
         "banning": "Bloqueando…",
         "bannedNote": "Bloqueada. {reason}",
         "bannedUntilNote": "Bloqueada hasta el {date}. {reason}",
@@ -1030,10 +1034,13 @@
           "jobs": "Tareas",
           "billing": "Facturación",
           "email": "Correo",
+          "notifications": "Notificaciones",
           "ai": "IA",
           "protection": "Protección",
           "monitoring": "Monitorización",
-          "flags": "Indicadores"
+          "flags": "Indicadores",
+          "analytics": "Analítica",
+          "hosting": "Alojamiento"
         },
         "missingEnv": "Sin definir: {names}",
         "finding": "Qué corregir",
@@ -1776,6 +1783,12 @@
       "sending": "Enviando…",
       "sent": "Gracias. Hemos recibido tu denuncia y te enviaremos nuestra decisión por correo.",
       "sentAnonymous": "Gracias. Hemos recibido tu denuncia.",
+      "content": {
+        "reason": "¿Por qué lo denuncias?",
+        "details": "¿Algo más? (opcional)",
+        "sent": "Gracias. Una persona de nuestro equipo lo revisará.",
+        "trap": "Deja este campo vacío"
+      },
       "appeal": {
         "title": "Recurrir una decisión",
         "checking": "Comprobando el enlace…",
@@ -1792,12 +1805,6 @@
         "open": "Gracias. Una persona de nuestro equipo está revisando tu recurso y te enviará el resultado por correo.",
         "upheld": "Revisamos tu recurso y mantuvimos nuestra decisión.",
         "reversed": "Revisamos tu recurso y revocamos nuestra decisión."
-      },
-      "content": {
-        "reason": "¿Por qué lo denuncias?",
-        "details": "¿Algo más? (opcional)",
-        "sent": "Gracias. Una persona de nuestro equipo lo revisará.",
-        "trap": "Deja este campo vacío"
       }
     },
     "legal": {
@@ -1825,6 +1832,24 @@
         "director": "Responsable de la publicación: {director}",
         "host": "Alojamiento: {host}"
       },
+      "contactPoints": {
+        "title": "Puntos de contacto",
+        "authorities": "Para las autoridades de los Estados miembros de la UE, la Comisión y la Junta",
+        "users": "Para quienes usan {app}",
+        "languages": "Idiomas en los que respondemos"
+      },
+      "moderation": {
+        "title": "Cómo moderamos el contenido",
+        "review": "Nuestro equipo decide sobre las denuncias y los avisos sobre contenido, y sobre los recursos contra una decisión.",
+        "tools": "Estas herramientas automáticas también revisan el contenido:",
+        "tool": "Herramienta",
+        "checks": "Qué revisa",
+        "decides": "Cómo decide",
+        "decidesAlone": "Por sí sola; si recurres, lo revisa una persona",
+        "flagsOnly": "Marca el contenido para que lo decida una persona"
+      },
+      "version": "Versión {version}",
+      "versionUnset": "Sin versión: declara el consentimiento {kind} en `account.consents`, en backend/backend.ts.",
       "privacy": {
         "intro": "Esta política explica qué guarda {app} sobre ti, durante cuánto tiempo, quién lo trata por nosotros y cómo obtener una copia o pedir que se elimine.",
         "controller": "Nosotros decidimos qué se hace con tus datos personales: somos el responsable del tratamiento.",
@@ -1832,26 +1857,35 @@
         "dataIntro": "Cada parte de la aplicación guarda solo lo que necesita para funcionar para ti, y lo elimina, o lo conserva sin tu nombre, como se indica a continuación.",
         "holds": "Qué guardamos",
         "kept": "Durante cuánto tiempo",
+        "purposesTitle": "Para qué los usamos",
+        "purpose": "Finalidad",
+        "basis": "Base jurídica",
+        "required": "Una cuenta necesita una dirección de correo, y una compra necesita datos de pago. Sin ellos no podemos ofrecértelas.",
         "processorsTitle": "Quién lo trata por nosotros",
         "processorsIntro": "Estos servicios tratan datos personales en nuestro nombre, únicamente para hacer funcionar la aplicación.",
         "processorsLink": "Todos los subencargados, con su acuerdo",
+        "transfers": "Algunos de estos servicios guardan datos fuera del EEE y del Reino Unido, o acceden a ellos desde fuera. La ley exige entonces una garantía, como una decisión de adecuación o las cláusulas contractuales tipo de la Comisión Europea. Escribe a {contact} para saber cuál cubre un servicio, o para pedir una copia.",
+        "transfersNoContact": "Algunos de estos servicios guardan datos fuera del EEE y del Reino Unido, o acceden a ellos desde fuera. La ley exige entonces una garantía, como una decisión de adecuación o las cláusulas contractuales tipo de la Comisión Europea. Contáctanos para saber cuál cubre un servicio, o para pedir una copia.",
         "storageTitle": "Cookies y almacenamiento en tu navegador",
         "storageIntro": "Solo almacenamos lo que la aplicación necesita para funcionar. Todo lo demás espera a que lo permitas, y puedes cambiar de opinión en cualquier momento.",
         "rightsTitle": "Tus derechos",
-        "rightsAccess": "Puedes descargar todo lo que guardamos sobre ti, o eliminar tu cuenta, en tus ajustes de seguridad. Tus datos se eliminan de todos los servicios anteriores cuando termina el periodo de gracia de la eliminación.",
+        "rightsAccess": "En tus ajustes de seguridad puedes descargar una copia de tus datos o eliminar tu cuenta. La copia no incluye datos de seguridad, como códigos y claves, ni lo que pertenece a otras personas. Tras el periodo de espera de una eliminación, borramos tus datos aquí y en los servicios anteriores. Algunos registros, como el justificante de una compra, se conservan sin tu nombre, y un informe de error permanece hasta que vence su plazo.",
         "rightsAccessLink": "Ajustes de seguridad",
         "rightsCorrect": "Puedes corregir tu nombre, tu dirección de correo y tu idioma en tu perfil.",
         "rightsCorrectLink": "Perfil",
+        "rightsPortable": "La copia es un archivo que otros programas pueden leer, así que puedes llevarte tus datos a otro sitio.",
+        "rightsObject": "Puedes oponerte a un uso que se base en nuestro interés legítimo, y pedirnos que limitemos un uso mientras resolvemos una duda sobre él.",
+        "rightsWithdraw": "Puedes retirar en cualquier momento lo que hayas aceptado. Eso no cambia lo que hicimos antes.",
         "rightsOther": "Para cualquier otra cosa, o si no tienes cuenta, escribe a {contact}. Respondemos en el plazo de un mes.",
         "rightsOtherNoContact": "Para cualquier otra cosa, o si no tienes cuenta, contáctanos. Respondemos en el plazo de un mes.",
         "rightsComplain": "También puedes presentar una reclamación ante la autoridad de protección de datos del lugar donde vives o trabajas.",
         "changesTitle": "Cambios",
-        "changes": "Actualizamos esta página cada vez que cambia lo que guardamos."
+        "changes": "Esta página muestra la política en su versión actual."
       },
       "terms": {
         "intro": "Estas condiciones se aplican cuando usas {app}. Al usarla, las aceptas.",
         "accountTitle": "Tu cuenta",
-        "account": "Inicias sesión con un código que te enviamos por correo o con una llave de acceso. Mantén seguros tu cuenta de correo y tus dispositivos: quien los controle puede iniciar sesión como tú.",
+        "account": "Mantén seguros tu cuenta de correo y tus dispositivos: quien los controle puede iniciar sesión como tú.",
         "plansTitle": "Planes y pagos",
         "plans": "Un plan de pago se renueva cada periodo hasta que lo canceles. Puedes cancelarlo en cualquier momento en tus ajustes y conservar el plan hasta el final del periodo que pagaste.",
         "merchant": "{merchant} te vende nuestros planes y créditos como comerciante registrado (merchant of record) y gestiona el pago, los impuestos y las facturas conforme a sus propias condiciones.",
@@ -1859,16 +1893,16 @@
         "withdrawal": "Cuando la ley te concede el derecho a desistir de una compra, tus ajustes muestran cómo hacerlo mientras ese derecho esté vigente.",
         "contentTitle": "Tu contenido",
         "content": "Conservas los derechos sobre lo que creas. Nos concedes lo necesario para almacenarlo y mostrarlo a las personas con las que lo compartes. No subas nada ilegal ni nada que perjudique a otras personas.",
-        "report": "Denuncia el contenido que incumpla la ley o estas condiciones. Una persona revisa cada denuncia, y quien publicó el contenido que restringimos recibe el motivo y la forma de recurrir.",
+        "report": "Denuncia el contenido que incumpla la ley o estas condiciones. Nuestro equipo lo revisa, y quien publicó el contenido que restringimos recibe el motivo y la forma de recurrir.",
         "reportLink": "Denunciar contenido",
         "aiTitle": "Funciones de IA",
         "ai": "Algunas funciones usan modelos de IA. Lo que generan puede ser incorrecto, así que compruébalo antes de confiar en ello.",
         "endTitle": "Finalización",
-        "end": "Puedes eliminar tu cuenta en cualquier momento. Podemos suspender una cuenta que incumpla estas condiciones, y te diremos el motivo.",
+        "end": "Puedes eliminar tu cuenta en cualquier momento. Podemos suspender una cuenta que incumpla estas condiciones. Te enviamos por correo el motivo y la forma de recurrir. Solo nos reservamos el motivo cuando es necesario, como en una investigación de fraude.",
         "privacy": "Cómo tratamos tus datos se explica en nuestra política de privacidad.",
         "contactTitle": "Contacto",
         "contact": "Preguntas sobre estas condiciones: {contact}.",
-        "changes": "Te avisamos antes de que entre en vigor un cambio en estas condiciones.",
+        "changes": "Esta página muestra las condiciones en su versión actual.",
         "disputesTitle": "Reclamaciones",
         "disputes": "Escríbenos primero. Si no podemos resolverlo, puedes llevar la reclamación a nuestro mediador de consumo, sin coste:"
       },
@@ -1885,9 +1919,9 @@
         "standardTitle": "La norma que seguimos",
         "standard": "Nuestro objetivo es cumplir las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.1 en el nivel AA, la parte web de la norma europea EN 301 549.",
         "checkTitle": "Cómo lo comprobamos",
-        "check": "Las páginas de inicio de sesión, cuenta, facturación y administración proceden de un kit de herramientas creado y probado conforme a los niveles A y AA de las WCAG 2.2, con teclado, lector de pantalla y una comprobación automática en colores claros y oscuros. El resto de la aplicación lo probamos nosotros mismos.",
+        "check": "Las páginas de inicio de sesión, cuenta, facturación y administración proceden de un kit de herramientas con pruebas automáticas conforme a los niveles A y AA de las WCAG 2.2, en colores claros y oscuros. Esas pruebas no detectan todos los problemas.",
         "gapsTitle": "Deficiencias conocidas",
-        "gaps": "No conocemos ninguna parte de la aplicación que no cumpla la norma. Si encuentras alguna, avísanos.",
+        "gaps": "Si alguna parte de la aplicación no cumple la norma para ti, avísanos.",
         "reportTitle": "Informar de una barrera",
         "report": "Escríbenos a {contact} contándonos qué intentaste hacer y qué te lo impidió, y te responderemos.",
         "reportNoContact": "Cuéntanos qué intentaste hacer y qué te lo impidió, y te responderemos.",
@@ -1907,10 +1941,69 @@
         "analytics": "Analítica de crecimiento",
         "hosting": "Alojamiento"
       },
+      "purposes": {
+        "account": {
+          "purpose": "Tu cuenta: el inicio de sesión, tu perfil, tus espacios de trabajo y las funciones activadas para ti."
+        },
+        "security": {
+          "purpose": "Proteger las cuentas: tus dispositivos, tu actividad, los límites de intentos y las comprobaciones contra bots."
+        },
+        "proofs": {
+          "purpose": "Conservar la prueba de lo que aceptaste o retiraste."
+        },
+        "reports": {
+          "purpose": "Tramitar las denuncias sobre contenido, nuestras decisiones y los recursos."
+        },
+        "optional": {
+          "purpose": "Almacenamiento que la aplicación no necesita, como preferencias o una grabación de la sesión, cuando lo permites."
+        },
+        "files": {
+          "purpose": "Guardar los archivos que subes."
+        },
+        "purchases": {
+          "purpose": "Venderte planes y créditos, y darte lo que has pagado."
+        },
+        "purchaseProofs": {
+          "purpose": "Conservar la prueba de compras, renovaciones y desistimientos."
+        },
+        "fairUse": {
+          "purpose": "Dar las pruebas, los créditos de bienvenida y las recompensas por recomendación una sola vez por persona."
+        },
+        "serviceEmail": {
+          "purpose": "Correos sobre tu cuenta y respuestas a tus mensajes."
+        },
+        "news": {
+          "purpose": "Novedades y consejos por correo, sobre los temas que elegiste."
+        },
+        "notifications": {
+          "purpose": "Avisarte de lo que ha pasado, en la aplicación y en los dispositivos que permitas."
+        },
+        "ai": {
+          "purpose": "Ejecutar las funciones de IA que usas."
+        },
+        "aiSafety": {
+          "purpose": "Comprobar si el contenido es dañino y mantener limitado lo que cuesta la IA."
+        },
+        "monitoring": {
+          "purpose": "Encontrar y corregir errores."
+        },
+        "growth": {
+          "purpose": "Contar cómo llegan las personas a la aplicación y hasta dónde avanzan."
+        },
+        "hosting": {
+          "purpose": "Entregar la aplicación a tu navegador."
+        }
+      },
+      "bases": {
+        "contract": "Para darte lo que pediste (un contrato)",
+        "legitimate": "Nuestro interés legítimo",
+        "consent": "Tu consentimiento",
+        "obligation": "Una obligación legal"
+      },
       "data": {
         "workspaces": {
           "holds": "Los espacios de trabajo a los que pertenece una cuenta, con su rol en cada uno, y las invitaciones que envió o recibió.",
-          "kept": "Mientras exista la cuenta; una invitación sin respuesta, 30 días después de su caducidad."
+          "kept": "Mientras exista la cuenta; una invitación, con respuesta o sin ella, 30 días después de su caducidad."
         },
         "auth": {
           "holds": "La cuenta: nombre, dirección, idioma, rol en la aplicación y bloqueo, y si completó el primer uso y descartó la lista de activación; sus sesiones con su navegador y dirección de red; sus llaves de acceso; los códigos de inicio de sesión y de cambio de correo pendientes para su dirección, almacenados como hashes con clave.",
@@ -1918,7 +2011,7 @@
         },
         "knownDevices": {
           "holds": "Los dispositivos desde los que la cuenta inició sesión, para las alertas de dispositivo nuevo: un hash con clave del navegador, el sistema y el rango de red de cada dispositivo (nunca la huella en sí), los nombres del navegador y del sistema, cuándo se vio por primera y última vez, y si se alertó de su primer inicio de sesión.",
-          "kept": "Un año después de la última vez que se vio el dispositivo."
+          "kept": "Un año después de la última vez que se vio el dispositivo; que la cuenta ya inició sesión antes, mientras exista la cuenta."
         },
         "access": {
           "holds": "Las invitaciones por dirección que un administrador creó para la dirección, qué invitación dio acceso a la cuenta mientras la aplicación estaba cerrada (el registro de canjes, que nombra al miembro cuya entrada dio acceso a un amigo), los códigos y enlaces que creó como administrador, sus entradas de miembro (un hash de cada enlace, sus usos y su fin), y su entrada en la lista de espera: la dirección, sus respuestas, su posición, su procedencia (el formulario, seguido del utm_source y el utm_campaign de la dirección de la página, que eligió quien creó el enlace y pueden llevar un identificador) y el estado de su contacto para noticias del lanzamiento (el consentimiento para esas noticias consta en el registro de consentimientos).",
@@ -1937,8 +2030,8 @@
           "kept": "Mientras exista la entidad; una marca de eliminación, 30 días."
         },
         "welcomeCredits": {
-          "holds": "Un hash (SHA-256) de la dirección a la que fueron los créditos de bienvenida, su parte local sin etiquetas ni puntos, y la entidad de facturación que los recibió: nunca la dirección.",
-          "kept": "Sin caducidad: se conserva tras un borrado y también cuando la app deja de dar créditos de bienvenida, para que sigan siendo una vez por persona."
+          "holds": "Un hash de la dirección a la que fueron los créditos de bienvenida (sin etiquetas ni puntos), creado con la clave secreta de la aplicación, y la entidad de facturación que los recibió: nunca la dirección.",
+          "kept": "Un año después de darse los créditos."
         },
         "billingProofs": {
           "holds": "Prueba del consentimiento a una suscripción con renovación (el plan, el precio y el intervalo mostrados, la versión de las condiciones, cuándo y quién) y de cada desistimiento en la UE: cuándo y quién.",
@@ -1978,7 +2071,7 @@
         },
         "aiFlags": {
           "holds": "Lo que el clasificador de seguridad marcó en el contenido que envió una cuenta: las categorías, si se rechazó o se escaló, el clasificador, la política y el id y la etapa de la app de lo que se comprobó, nunca el contenido.",
-          "kept": "Los días que la app guarda las marcas (moderation.log.days, 183 por defecto), o ninguno con log: false."
+          "kept": "Los días que la app guarda las marcas (moderation.log.ttl, 183 por defecto), o ninguno con log: false."
         },
         "aiProvenance": {
           "holds": "Con qué se hizo cada imagen generada que almacenaron las tareas de un espacio de trabajo: los modelos, cuándo, y los ids de las filas y archivos a partir de los que se creó, nunca su contenido.",
@@ -2087,8 +2180,20 @@
           "location": "La red propia de cada fabricante de navegadores, principalmente en EE. UU."
         },
         "aiGateway": {
-          "processes": "Las instrucciones y las respuestas de las funciones de IA que usa una persona, que la pasarela transmite al proveedor del modelo; la aplicación nunca las conserva más allá de la solicitud.",
+          "processes": "Las instrucciones y las respuestas de las funciones de IA que usa una persona, que la pasarela transmite al proveedor del modelo.",
           "location": "EE. UU., o la UE cuando la inferencia está fijada allí."
+        },
+        "contentSafety": {
+          "processes": "Los textos y las imágenes que comprueba en busca de contenido sexual, violencia, odio y autolesiones, antes de que la aplicación los use o los muestre.",
+          "location": "La región de Azure del recurso propio de la aplicación; Microsoft es una empresa estadounidense."
+        },
+        "secondOpinion": {
+          "processes": "Los textos y las imágenes sobre los que la primera comprobación tuvo dudas, para revisarlos de nuevo.",
+          "location": "EE. UU., salvo que el proyecto de OpenAI de la aplicación guarde sus datos en otro lugar."
+        },
+        "knownAbuse": {
+          "processes": "Las imágenes que compara con una lista de material conocido de abuso sexual infantil.",
+          "location": "Canadá."
         },
         "monitoring": {
           "processes": "Informes de errores y registros de cron, depurados de direcciones, nombres y credenciales, como mucho con el id de una cuenta; una grabación de sesión enmascarada solo después de que la persona la haya permitido.",
@@ -2174,24 +2279,6 @@
           "why": "Graba, de forma enmascarada, el minuto anterior a un error y el resto de esa visita, para averiguar qué falló.",
           "lasts": "Hasta que se cierra la pestaña."
         }
-      },
-      "version": "Versión {version}",
-      "versionUnset": "Sin versión: declara el consentimiento {kind} en `account.consents`, en backend/backend.ts.",
-      "contactPoints": {
-        "title": "Puntos de contacto",
-        "authorities": "Para las autoridades de los Estados miembros de la UE, la Comisión y la Junta",
-        "users": "Para quienes usan {app}",
-        "languages": "Idiomas en los que respondemos"
-      },
-      "moderation": {
-        "title": "Cómo moderamos el contenido",
-        "review": "Una persona de nuestro equipo decide sobre cada denuncia y cada aviso sobre contenido, y sobre cada recurso contra una decisión.",
-        "tools": "Estas herramientas automáticas también revisan el contenido:",
-        "tool": "Herramienta",
-        "checks": "Qué revisa",
-        "decides": "Cómo decide",
-        "decidesAlone": "Por sí sola; si recurres, lo revisa una persona",
-        "flagsOnly": "Marca el contenido para que lo decida una persona"
       }
     },
     "consent": {
@@ -2660,6 +2747,9 @@
       "invalid_input_passkey_cancelled": "Se cerró la ventana de la llave de acceso. Inténtalo de nuevo o continúa con un código por correo.",
       "invalid_input_no_password": "Esta app inicia sesión con códigos y llaves de acceso: no hay contraseña que restablecer.",
       "invalid_input_comment": "Ese comentario es demasiado largo. Usa como máximo 500 caracteres.",
+      "invalid_input_reason": "Indica un motivo.",
+      "invalid_input_digitalConsent": "Marca primero la casilla: tus créditos llegan de inmediato y necesitamos tu acuerdo para ello.",
+      "invalid_input_goodFaith": "Confirma que tu denuncia es exacta y que la haces de buena fe.",
       "invalid_input_cancel_scheduled": "Este plan ya está programado para cancelarse al final de su periodo.",
       "invalid_input_no_cancel_scheduled": "Este plan no está programado para cancelarse, así que no hay nada que deshacer.",
       "invalid_input_withdrawal_closed": "Ninguna compra sigue dentro de su plazo de desistimiento, así que no hay nada de lo que desistir.",
@@ -2710,9 +2800,7 @@
       "unavailable_protection": "La verificación de seguridad no está disponible ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_push": "Las notificaciones en este dispositivo no están disponibles ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_referrals": "Las invitaciones a amigos no están disponibles ahora mismo. Inténtalo de nuevo en breve.",
-      "unavailable_signups": "Los registros no están disponibles ahora mismo. Inténtalo de nuevo en breve.",
-      "invalid_input_reason": "Indica un motivo.",
-      "invalid_input_goodFaith": "Confirma que tu denuncia es exacta y que la haces de buena fe."
+      "unavailable_signups": "Los registros no están disponibles ahora mismo. Inténtalo de nuevo en breve."
     },
     "email": {
       "layout": {
@@ -2817,6 +2905,17 @@
         "intro": "Se acaba de iniciar sesión en tu cuenta desde un dispositivo que no había usado antes.",
         "warning": "Si no fuiste tú, cierra la sesión de ese dispositivo ahora.",
         "action": "Revisar tus dispositivos"
+      },
+      "accountBanned": {
+        "subject": "Tu cuenta está bloqueada",
+        "intro": "Hemos bloqueado tu cuenta. No puedes iniciar sesión hasta que levantemos el bloqueo.",
+        "introUntil": "Hemos bloqueado tu cuenta. El bloqueo termina el {date}; antes no puedes iniciar sesión.",
+        "reason": "Motivo: {reason}",
+        "withheld": "No podemos decirte el motivo.",
+        "person": "Esta decisión la tomó una persona de nuestro equipo; ninguna herramienta automatizada la tomó.",
+        "contest": "Si crees que es un error, escríbenos y explica por qué. Nuestra política de privacidad indica cómo contactarnos.",
+        "action": "Cómo contactarnos",
+        "redress": "También puedes llevar la decisión ante un tribunal. Si se trata de contenido en una plataforma en la UE, también puede revisarla un órgano certificado de resolución extrajudicial de litigios."
       },
       "passkeyRecovered": {
         "subject": "Se usó tu código de recuperación",

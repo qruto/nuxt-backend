@@ -1,7 +1,9 @@
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, query, type QueryCtx } from './_generated/server.js'
-import { ERASURE_LATE_ROUNDS, ERASURE_LOST_COUNTED, ERASURE_OVERDUE_MS, ERASURE_RETIMED_MS } from '../../core/erasure.js'
+import { needsAttention } from './alerts.js'
+import { accountTables } from './schema/auth.tables.js'
+import { ERASURE_ABANDONED, ERASURE_LATE_ROUNDS, ERASURE_LOST_COUNTED, ERASURE_OVERDUE_MS, ERASURE_RETIMED_MS } from '../../core/erasure.js'
 
 // The app's part of an erasure that gave up on a participant (the billing
 // customer, the email contact, an app's own source): its plan, kept in
@@ -10,21 +12,17 @@ import { ERASURE_LATE_ROUNDS, ERASURE_LOST_COUNTED, ERASURE_OVERDUE_MS, ERASURE_
 // retry would recompute a plan that erases nothing. Public component
 // functions, reachable only through the parent app.
 
-const vFailure = v.object({
-  userId: v.optional(v.string()),
-  email: v.optional(v.string()),
-  deleted: v.array(v.string()),
-  left: v.array(v.string()),
-  done: v.array(v.string()),
-  failed: v.array(v.string()),
-  rounds: v.number(),
-  failedAt: v.number(),
-})
+/** A kept plan as the app reads it: its row, without the name its next call was scheduled under. */
+const vFailure = accountTables.accountErasureFailures.validator.omit('timer')
 
-/** The kept failure of one account's (or one address's) erasure, or `null`. */
-async function failureOf(ctx: QueryCtx, { userId, email }: { userId?: string, email?: string }): Promise<Doc<'accountErasureFailures'> | null> {
+/** Whose erasure: an account's, an address's or a workspace's. */
+const vTarget = vFailure.pick('userId', 'email', 'workspaceId')
+
+/** The kept failure of one account's, address's or workspace's erasure, or `null`. */
+async function failureOf(ctx: QueryCtx, { userId, email, workspaceId }: typeof vTarget.type): Promise<Doc<'accountErasureFailures'> | null> {
   if (userId) return ctx.db.query('accountErasureFailures').withIndex('userId', q => q.eq('userId', userId)).first()
   if (email) return ctx.db.query('accountErasureFailures').withIndex('email', q => q.eq('email', email)).first()
+  if (workspaceId) return ctx.db.query('accountErasureFailures').withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)).first()
   return null
 }
 
@@ -35,19 +33,21 @@ export const keepFailure = mutation({
   args: vFailure.omit('failedAt'),
   returns: v.null(),
   handler: async (ctx, failure) => {
-    if (!failure.userId && !failure.email) return null
+    if (!failure.userId && !failure.email && !failure.workspaceId) return null
     const kept = await failureOf(ctx, failure)
     // A new round, so without a call of its own until `timePlan` names one.
     const row = { ...failure, failedAt: Date.now() }
     if (kept) await ctx.db.replace('accountErasureFailures', kept._id, row)
     else await ctx.db.insert('accountErasureFailures', row)
+    // No round is left to try it.
+    if (failure.rounds > ERASURE_LATE_ROUNDS) await needsAttention(ctx, 'erasure', ERASURE_ABANDONED)
     return null
   },
 })
 
 /** Forget the kept plan once every participant of it finished. */
 export const clearFailure = mutation({
-  args: { userId: v.optional(v.string()), email: v.optional(v.string()) },
+  args: vTarget,
   returns: v.null(),
   handler: async (ctx, target) => {
     const kept = await failureOf(ctx, target)
@@ -56,9 +56,9 @@ export const clearFailure = mutation({
   },
 })
 
-/** The kept plan of one account's (or one address's) erasure, or `null`. */
+/** The kept plan of one account's, address's or workspace's erasure, or `null`. */
 export const failure = query({
-  args: { userId: v.optional(v.string()), email: v.optional(v.string()) },
+  args: vTarget,
   returns: v.union(vFailure, v.null()),
   handler: async (ctx, target) => {
     const kept = await failureOf(ctx, target)
@@ -141,7 +141,7 @@ export const lostPlans = query({
 
 /** Note the call scheduled for a kept plan's next round. */
 export const timePlan = mutation({
-  args: { userId: v.optional(v.string()), email: v.optional(v.string()), timer: v.string() },
+  args: { ...vTarget.fields, timer: v.string() },
   returns: v.null(),
   handler: async (ctx, { timer, ...target }) => {
     const kept = await failureOf(ctx, target)

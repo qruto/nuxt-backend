@@ -196,7 +196,7 @@ export const tables = {
  * of the device's fingerprint (its browser, system and network range),
  * never the fingerprint, so a sign-in from a device the account has not
  * used before is told apart and alerted. Pruned a year after a device was
- * last seen.
+ * last seen; the account's last leaves a row with nothing of the device.
  */
 export const deviceTables = {
   knownDevices: defineTable({
@@ -236,7 +236,7 @@ export const vErasureTimer = v.object({ name: v.string(), setAt: v.number() })
 
 /**
  * Export and erasure (see `account.ts`). `accountErasures` holds an
- * account's erasure while it runs (`account.forget`): the participant it
+ * account's or a workspace's erasure while it runs (`account.forget`): the participant it
  * is at, the workspaces it deletes and the address its email-keyed
  * participants erase by, deleted once the last one finished.
  * `accountExports` holds each data export: the file in the component's
@@ -248,10 +248,14 @@ export const vErasureTimer = v.object({ name: v.string(), setAt: v.number() })
  */
 export const accountTables = {
   accountErasures: defineTable({
-    /** The account's id; absent for an erasure by address alone (`account.forget` with only `email`). */
+    /** The account's id; absent for an erasure by address alone (`account.forget` with only `email`), and for a workspace's. */
     userId: v.optional(v.string()),
     /** The address, lower-cased, for the participants that erase by it. */
     email: v.optional(v.string()),
+    /** The workspace a deleted workspace's erasure is for, alone in `deleted`. */
+    workspaceId: v.optional(v.string()),
+    /** The app's part deletes the provider customer, and then the records it is found by, which this part leaves to it. */
+    appBilling: v.optional(v.boolean()),
     /** The workspaces deleted with the account: its personal one, and any it was the only member of. */
     deleted: v.array(v.string()),
     /** The workspaces the account leaves, others staying. */
@@ -272,6 +276,7 @@ export const accountTables = {
   })
     .index('userId', ['userId'])
     .index('email', ['email'])
+    .index('workspaceId', ['workspaceId'])
     .index('failedAt', ['failedAt']),
   /**
    * The app's part of an erasure (the billing customer, the email contact,
@@ -283,6 +288,7 @@ export const accountTables = {
   accountErasureFailures: defineTable({
     userId: v.optional(v.string()),
     email: v.optional(v.string()),
+    workspaceId: v.optional(v.string()),
     deleted: v.array(v.string()),
     left: v.array(v.string()),
     /** The participants that finished, which a retry skips. */
@@ -297,6 +303,7 @@ export const accountTables = {
   })
     .index('userId', ['userId'])
     .index('email', ['email'])
+    .index('workspaceId', ['workspaceId'])
     .index('failedAt', ['failedAt']),
   accountExports: defineTable({
     userId: v.string(),

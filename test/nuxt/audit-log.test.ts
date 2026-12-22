@@ -184,7 +184,7 @@ describe('<AuditLog>', () => {
       ['An administrator began acting as you', ''],
       ['An administrator signed a session out', 'for you'],
       ['You removed a passkey', 'by an administrator acting for the account'],
-      ['The app: app.nightly_sync', ''],
+      ['The app: app nightly sync', ''],
       ['You joined a workspace as member', ''],
       // Nobody removed someone who left by their own hand.
       ['You left Acme', ''],

@@ -19,11 +19,12 @@ Many names change, and no old one keeps working. Plan some time for the edits. T
 - **No way back.** Once production runs 0.7, it can't return to 0.6. Make a backup, and try it on a development deployment first.
 - **[Convex 1.49 or later](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05).** Install both together: `npm install nuxt-backend@0.7 convex@latest`.
 - **[Setup](https://nuxt-backend.dev/docs/operate/releases/upgrade#one-file-backendts-wires-the-backend).** The options of every `setup…` call move into `defineBackend`, and callbacks move under its `hooks` key. `npx nuxt-backend upgrade` writes the new files and lists those to delete.
+- **[Durations](https://nuxt-backend.dev/docs/operate/releases/upgrade#one-file-backendts-wires-the-backend).** Every option that takes one is in milliseconds. The length of a workspace invitation (`invitationExpiresIn`) and of a ban (`expiresIn`) were in seconds and keep their names, so change the number.
 - **[Hooks](https://nuxt-backend.dev/docs/operate/releases/upgrade#one-file-backendts-wires-the-backend).** `workspace:created` and `member:added` now also run for the workspace made at a first sign-in, and `member:removed` for a member who leaves. Check what yours do, such as sending a welcome email.
 - **[Pages rendered at build time](https://nuxt-backend.dev/docs/ship/security#pages-rendered-at-build-time).** Does such a page load a script from another site, such as a payment form or a chat? Name its host in the `script-src` of your Content-Security-Policy, or the browser refuses it.
 - **[Administrators](https://nuxt-backend.dev/docs/operate/releases/upgrade#one-file-backendts-wires-the-backend).** You name them once, under `admin`. Everyone in `adminRoles` and `adminUserIds` now gets every administrator right, refunds and visits to an account included. Check those lists.
 - **[Imports](https://nuxt-backend.dev/docs/operate/releases/upgrade#nineteen-import-paths-one-per-domain).** One path for each part.
-- **[Exports](https://nuxt-backend.dev/docs/operate/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself).** Many names are shorter, and durations are in milliseconds. What registers functions is now part of `backend`, such as `backend.ai.defineQueue`.
+- **[Exports](https://nuxt-backend.dev/docs/operate/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself).** Many names are shorter, and durations are in milliseconds. What registers functions is now part of `backend`, such as `backend.ai.defineQueue`. `backend.email.segments`, `contacts` and `broadcasts` have types of their own instead of Resend's.
 - **[Functions](https://nuxt-backend.dev/docs/operate/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does).** Packaged functions have new names. Yours use `user`, `member` and `admin`, and must declare what they return.
 - **[Search](https://nuxt-backend.dev/docs/operate/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself).** `backend.search.define` refuses people who are signed out. 0.6 answered anyone, and `access: 'public'` keeps that. A search covers the whole table, so personal data needs a query of your own.
 - **[Billing](https://nuxt-backend.dev/docs/operate/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline).** After the upgrade, run `npx nuxt-backend billing resync`, and for production add `--prod --yes`. It reads the plans and the paid orders back from the provider. Refunds made before the upgrade are not read back, and neither are one-time purchases on Stripe; the credits stay. Plan quotas count from zero. With Stripe, Dodo or Creem, move your product ids to `backend/billing.products.ts` and run `npx nuxt-backend billing sync` first, or your subscribers stay on products the app doesn't know.
@@ -33,7 +34,9 @@ Many names change, and no old one keeps working. Plan some time for the edits. T
 - **[Account deletions](https://nuxt-backend.dev/docs/operate/releases/upgrade#from-06-to-070).** `npx nuxt-backend deploy` picks up the deletions people asked for on 0.6. If you deploy another way, run `npx nuxt-backend upgrade --prod --yes` right after, or those accounts are never erased.
 - **[Composables](https://nuxt-backend.dev/docs/operate/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query).** The subject comes first, then one object of options. `useBilling` reads everything about a plan in one query. Its `subscription` is `null` on the free plan: read `isFree` or `plan` there.
 - **[Components](https://nuxt-backend.dev/docs/operate/releases/upgrade#components-say-what-happened-and-error-carries-the-failure).** Events say what has happened, such as `signed-in` where it was `success`, and `error` carries what failed.
-- **[Commands](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status).** `doctor` replaces `status`, and `email inbox` replaces `inbox`. Check your scripts: the `--json` answers and some exit codes changed, a write to production needs `--yes`, and in CI `doctor --fix` now also changes things at your providers.
+- **[Credit packs](https://nuxt-backend.dev/docs/ship/compliance/subscriptions#digital-content-bought-once).** A buyer ticks a box first: the credits arrive at once, and the right to withdraw ends. Your own markup has to show the box, or turn it off with `billing.digitalConsent: false`.
+- **[Bans](https://nuxt-backend.dev/docs/build/auth/admin#what-an-administrator-may-do).** The person gets an email with your reason and how to contest it. In 0.6 they never saw it, so write it for them. You can withhold it when they must not learn it.
+- **[Commands](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status).** `doctor` replaces `status`, and `email inbox` replaces `inbox`. Check your scripts: the `--json` answers and some exit codes changed, a write to production needs `--yes`, `billing sync` takes `--prod` like the others, and in CI `doctor --fix` now also changes things at your providers.
 - **[Settings](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages).** The `auth` option is gone, and `authRoute` is now `pages.auth`. Rename `NUXT_PUBLIC_CONVEX_SITE_URL` to `NUXT_PUBLIC_BACKEND_SITE_URL`.
 
 Gone, with what to use instead:
@@ -55,6 +58,17 @@ What the stricter checks change for an app is [on the Upgrade page](https://nuxt
 - **Administrator visits**: during a visit to someone's account, an administrator can no longer turn on a share link or cancel a job.
 - **Webhooks**: an email webhook is verified before anything in it is read, and the delivery log keeps codes instead of error messages.
 - **Your own `invite` email**: names arrive without links.
+- **Administrator visits and re-authentication**: the session checks are stricter.
+- **Limits per address** (everyone off Vercel): behind a CDN, [name the header it writes](https://nuxt-backend.dev/docs/ship/security/rate-limits#the-visitors-address).
+- **Passwords** (apps that turned them on): signing in, signing up and resetting a password have a limit.
+- **Recovery codes**: a refused sign-in no longer uses one up. An account that signs in only with passkeys always keeps one.
+- **New-device emails** also reach an account that nobody used for a year.
+- **Knowledge documents** (apps with AI search): only the person who added a document, or an admin, can replace it.
+- **Gifts**: a gift whose refund is still open can't be claimed.
+- **Push notifications** go to public addresses only.
+- **Topic choices for email** stay with their person when someone else signs up with that person's old address.
+- **Referrals**: a mailbox stays referred once, also after the person who referred it deletes their account.
+- **Storage choices**: allowing storage counts against the limit on writes.
 - **Billing links**: they open over HTTPS only, and the opened page can't reach back into your app.
 - **The Convex command line** (everyone who runs `npx convex dev`): `convex` 1.32 to 1.47 has published security advisories that concern your own computer. 0.7 requires 1.49.
 
@@ -67,17 +81,30 @@ What the stricter checks change for an app is [on the Upgrade page](https://nuxt
 - **Trials** are offered only to people who can still have one. The pricing page of 0.6 promised one to everybody on the free plan, and the checkout then asked for the full price. A card declined at the checkout doesn't use the trial up.
 - **A payment that fails** on Dodo is named when the person comes back to your app.
 - **The portal of a workspace** on Polar opens for its admins too. In 0.6 only the owner could open it.
+- **The pricing, gift and referral pages** exist only in an app that sells something. 0.6 served them empty in every app.
 - **The free plan has its name** in `useBilling().plan` with every provider. With Stripe, Dodo and Creem it was `null`.
 - **AI chat** works once deployed. In 0.6 it failed there.
 - **Error reports from your Nuxt server** reach your monitoring service in production. The build dropped the code that sends them.
 - **Credits with Stripe, Dodo or Creem** are right after a switch from monthly to yearly, and end with the plan. A credit pack sold through Stripe is granted once, not twice.
+- **Deleting a workspace** deletes what the package keeps for it, and its customer at the billing provider. 0.6 left all of it behind. Your own tables have the new `workspace:deleted` hook.
+- **Leaving or deleting the workspace you are in** opens another of yours, or a new personal one after your last. 0.6 left you in none until your next sign-in.
+- **Someone removed from a workspace** disappears from its presence room `workspace:<id>` at once.
+- **What needs a person raises an alert**: a payment that gave nobody anything, and an email, gift or erasure that ran out of tries. 0.6 only wrote it in the log.
 - **Events**: your hook for events, now `event:recorded`, hears all of them, those of email, jobs and reports too.
 - **Email webhooks** that arrive twice at the same moment run your code once.
+- **The data export** has what 0.6 left out, such as trials, invitations, devices and AI jobs. Long lists are no longer cut, and the file says when something didn't fit.
+- **The legal pages** state only what the app does. The privacy page now names a legal basis for each purpose, transfers and every right. [Check them](https://nuxt-backend.dev/docs/ship/compliance/privacy#name-your-legal-bases): they are a starting point, not legal advice.
+- **The EU withdrawal period** ends when the last day is over everywhere, and never on a weekend. 0.6 closed it exactly 14 days after the purchase. The withdrawal button is now in the packaged settings, and a referral reward waits 19 days at least, where it was 14.
+- **Old invitations** are deleted 30 days after they expired, also those people answered.
 - **Numbers, dates and prices** read the same on the server and in the browser.
 - **The consent prompt** no longer covers the documents it asks about, and has a way to sign out.
 - **Keyboard and screen readers**: when an action takes its button away, focus moves to what replaced it. A sign-out is announced.
 - **The authenticator app setup** shows a QR code, drawn in the browser.
 - **An app without billing** has a `/settings` page that works, without warnings about missing billing functions.
+- **An upload whose check failed** goes after a day and gives its space back. In 0.6 it counted against the quota for good.
+- **The account data export** works for accounts with large files. Files over 10 MB have their own link.
+- **An AI image** is kept when its file takes no provenance mark. In 0.6 the run failed after you paid for it.
+- **A waitlist answer** is kept when others type the same address in the meantime.
 - **Receiving a gift** offers only the workspaces you own or administer.
 - **The activity trail** shows who left a workspace.
 - **The `/admin` page** opens for everyone you name in `adminRoles` or `adminUserIds`.

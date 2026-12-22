@@ -10,8 +10,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /** How long a reward waits after the first payment unless the program says otherwise: the refund window, 30 days. */
 export const DEFAULT_REFERRAL_HOLD_MS = 30 * DAY_MS
-/** The shortest hold: the EU withdrawal period, 14 days. A shorter one is raised to it. */
-export const MIN_REFERRAL_HOLD_MS = 14 * DAY_MS
+/** The shortest hold: the longest an EU withdrawal period stays open (14 days, a weekend and the time zones: `withdrawalEnds`), 19 days. A shorter one is raised to it. */
+export const MIN_REFERRAL_HOLD_MS = 19 * DAY_MS
 /** The most trial days a program grants the person referred. */
 export const REFERRAL_TRIAL_DAYS_MAX = 30
 /** The most months a program grants a referrer. */

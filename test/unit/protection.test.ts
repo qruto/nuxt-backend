@@ -436,6 +436,20 @@ describe('on the app\'s server', () => {
       expect((await get(shape, CHALLENGE, { 'x-forwarded-for': '203.0.113.9', [CLIENT_ADDRESS_HEADER]: '198.51.100.1;v1.1.forged' })).client).toBeNull()
     })
 
+    it('signs the address the host\'s proxy added, never one the caller wrote before it', async () => {
+      const CHALLENGE = '/api/auth/passkey/generate-authenticate-options'
+      const addressOf = async (headers: Record<string, string>) => readClientAddress(secret, (await get(shape, CHALLENGE, headers)).client as string, 'happy-otter-123.convex.site')
+      expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 203.0.113.9' })).toBe('203.0.113.9')
+      // Past the proxies of a private network, and to the network's own visitor when nobody else is named.
+      expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 203.0.113.9, 10.0.0.4, ::ffff:172.17.0.1' })).toBe('203.0.113.9')
+      expect(await addressOf({ 'x-forwarded-for': '10.0.0.7, 192.168.1.20' })).toBe('192.168.1.20')
+      // A port some proxies add is no part of the address.
+      expect(await addressOf({ 'x-forwarded-for': '203.0.113.9:50124' })).toBe('203.0.113.9')
+      // Behind a CDN, the header it writes is the one read.
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'cf-connecting-ip')
+      expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 104.16.0.1', 'cf-connecting-ip': '203.0.113.9' })).toBe('203.0.113.9')
+    })
+
     it('never forwards a proof the caller wrote', async () => {
       // With a secret, the server's own proof replaces it; without one, it is dropped all the same.
       const signed = await post(shape, SEND, undefined, { [PROOF_HEADER]: 'v1.1.forged' })

@@ -261,6 +261,8 @@ html.light { color-scheme: light; }
   :where(code, pre, kbd, samp) { font-stretch: 87.5%; }
 
   h1, h2, h3 { text-wrap: balance; }
+  /* A long name in a heading breaks on a phone instead of widening the page. */
+  :where(h1, h2, h3) code { overflow-wrap: anywhere; }
   p, li { text-wrap: pretty; }
 
   input, code, pre, time, .font-mono { font-variant-numeric: tabular-nums; }

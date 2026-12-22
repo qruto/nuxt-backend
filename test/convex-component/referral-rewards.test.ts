@@ -73,7 +73,7 @@ const billing = setupBilling(components as never, { email, catalog: CATALOG, pro
 const referrals = setupReferrals(components as never, {
   billing,
   rewards: { referred: { discount: 'friend' }, referrer: { pack: 'credits500' } },
-  hold: 14 * DAY,
+  hold: 19 * DAY,
   caps: { perMonth: 1 },
 })
 /** A program whose rewards the catalog can't back: a discount redeemed by code, and a pack it doesn't sell. */
@@ -81,7 +81,7 @@ const unbacked = setupReferrals(components as never, { billing, rewards: { refer
 /** A program that only attributes sign-ups. */
 const attribution = setupReferrals(components as never, { billing })
 /** A program that pays the referrer in free months of their plan. */
-const months = setupReferrals(components as never, { billing, rewards: { referrer: { months: 1 } }, hold: 14 * DAY })
+const months = setupReferrals(components as never, { billing, rewards: { referrer: { months: 1 } }, hold: 19 * DAY })
 /** A program beside a billing setup with the app's own entity resolver: it can only attribute sign-ups. */
 const ownResolver = setupBilling(components as never, {
   email,
@@ -268,7 +268,7 @@ describe('a refund', () => {
 
     const linus = await friendOf(code, 'linus@example.com')
     const linusOrder = await payPro(linus)
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     await sweep()
     await settle()
     expect(await mine(ada)).toMatchObject({ rewarded: 1 })
@@ -282,7 +282,7 @@ describe('the grant', () => {
   test('of a pack lands in the referrer\'s credits once, however often the sweep runs', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     await sweep()
     await settle()
     const [referral] = (await mine(ada)).referrals
@@ -299,7 +299,7 @@ describe('the grant', () => {
     await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
     await payPro(await friendOf(await codeOf(bob), 'linus@example.com'))
     await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: ada.userId }], update: { banned: true } } } as never)
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     await sweep()
     await settle()
     // One reward a month: Ada's slot, taken and given back, is Bob's.
@@ -316,7 +316,7 @@ describe('the grant', () => {
     const subscription = Object.values(fake.state.subscriptions).find(entry => fake.state.customers[entry.customerId]!.externalId === ada.workspaceId)!
     const renewal = subscription.currentPeriodEnd
     await payPro(await friendOf(await codeOf(ada, 'months'), 'grace@example.com', 'months'))
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     const [referral] = (await mine(ada)).referrals
     await sweep('months', { referralId: referral!.id })
     await settle()
@@ -331,7 +331,7 @@ describe('the grant', () => {
     // This catalog offers neither: no plan with `gift`, no free plan.
     const ada = await asUser(t, { email: 'ada@example.com' })
     await payPro(await friendOf(await codeOf(ada, 'months'), 'grace@example.com', 'months'))
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     const [referral] = (await mine(ada)).referrals
     expect(await refusal(sweep('months', { referralId: referral!.id }))).toMatchObject({ code: 'not_ready', data: { reason: 'no_catalog' } })
     expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
@@ -342,7 +342,7 @@ describe('the grant', () => {
     const bob = await asUser(t, { email: 'bob@example.com' })
     await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
     await payPro(await friendOf(await codeOf(bob), 'linus@example.com'))
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     const [bobs] = (await mine(bob)).referrals
     await sweep('referrals', { referralId: bobs!.id })
     await settle()
@@ -414,7 +414,7 @@ describe('the console and a share page\'s badge', () => {
     expect(view.program).toEqual({
       referred: { kind: 'discount', name: 'A friend\'s welcome', percentOff: 25 },
       referrer: { kind: 'pack', name: '500 credits' },
-      holdDays: 14,
+      holdDays: 19,
       caps: { perReferrer: null, perMonth: 1 },
     })
     // Without a referrer, the program's totals and its top referrers, and no one's history.

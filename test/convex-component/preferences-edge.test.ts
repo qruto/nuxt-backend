@@ -82,7 +82,7 @@ const consentsOf = mutationGeneric({
 })
 const exportOf = mutationGeneric({
   args: { userId: v.string() },
-  handler: async (ctx, { userId }) => ctx.runQuery(components.backend.account.exportData, { userId }),
+  handler: async (ctx, { userId }) => (await ctx.runQuery(components.backend.account.exportData, { userId }))?.data ?? null,
 })
 const forget = mutationGeneric({
   args: { userId: v.optional(v.string()), email: v.optional(v.string()) },
