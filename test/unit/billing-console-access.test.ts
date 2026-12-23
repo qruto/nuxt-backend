@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type BillingComponents, setupBilling, type SetupBillingConfig } from '../../src/convex/integrations/billing'
+import { getBackendError } from '#hub/errors'
+import type { BillingComponents, SetupBillingConfig } from '../../src/convex/billing/types/setup'
+import { setupBilling } from '#hub/billing'
 
-// `getBillingConsole` serves every billing entity's save offers, withdrawals
-// and renewal consent proofs, so it sits behind `refundOrder`'s admin gate,
-// which reads the account's role fresh from the user table, never from the
-// token. Anyone else reads `null`, never an error: the admin console
-// subscribes to it reactively, and a throwing query would be retried on
-// every reconnect.
+// `getAdminBilling` serves every billing entity's save offers, withdrawals
+// and renewal consent proofs, so it is an `admin` function: the one
+// administrator check, by the list `admin` names (`adminRoles`,
+// `adminUserIds`), the account's role read fresh from the user table, never
+// from the token, and in person. Anyone else is refused in words, as every
+// administrator's read is: the console reads `forbidden` from its error.
 
 const lifecycleConsole = 'ref:subscriptions.lifecycleConsole'
 
@@ -18,7 +20,7 @@ const components = {
     billing: {},
     gifts: {},
     subscriptions: { lifecycleConsole },
-    webhooks: { record: 'ref:webhooks.record', find: 'ref:webhooks.find', listRecent: 'ref:webhooks.listRecent' },
+    webhooks: { record: 'ref:webhooks.record', settle: 'ref:webhooks.settle', listRecent: 'ref:webhooks.listRecent' },
   },
 } as unknown as BillingComponents
 
@@ -36,16 +38,18 @@ function read(claims: Record<string, unknown> | null, config: Partial<SetupBilli
     auth: { getUserIdentity: vi.fn(async () => claims) },
     runQuery: vi.fn(async (ref: unknown, _args?: unknown) => ref === lifecycleConsole ? empty : ref === 'ref:findOne' ? stored : null),
   }
-  const handler = (billing.api.getBillingConsole as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler
+  const handler = (billing.api.getAdminBilling as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler
   return { ctx, result: handler(ctx, args) }
 }
 
-describe('getBillingConsole — admin-only', () => {
-  it('answers a signed-out caller null, without reading the records', async () => {
+describe('getAdminBilling: for administrators', () => {
+  const refusal = async (result: Promise<unknown>) => getBackendError(await result.then(() => null, (error: unknown) => error))
+
+  it('asks a signed-out caller to sign in, without reading the records', async () => {
     const { ctx, result } = read(null)
 
-    await expect(result).resolves.toBeNull()
-    expect(ctx.runQuery).not.toHaveBeenCalled()
+    expect(await refusal(result)).toMatchObject({ code: 'unauthenticated' })
+    expect(ctx.runQuery).not.toHaveBeenCalledWith(lifecycleConsole, expect.anything())
   })
 
   it.each([
@@ -56,10 +60,10 @@ describe('getBillingConsole — admin-only', () => {
     ['the admin role in a token, on an account demoted since', admin, { role: 'user' }],
     ['the admin role on a banned account', admin, { role: 'admin', banned: true }],
     ['the admin role in a token, on an account deleted since', admin, null],
-  ])('answers a signed-in member with %s null', async (_, claims, stored) => {
+  ])('refuses a signed-in member with %s, the role read fresh', async (_, claims, stored) => {
     const { ctx, result } = read(claims, {}, {}, stored)
 
-    await expect(result).resolves.toBeNull()
+    expect(await refusal(result)).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(ctx.runQuery).toHaveBeenCalledWith('ref:findOne', { model: 'user', where: [{ field: '_id', value: 'u1' }] })
     expect(ctx.runQuery).not.toHaveBeenCalledWith(lifecycleConsole, expect.anything())
   })
@@ -79,27 +83,19 @@ describe('getBillingConsole — admin-only', () => {
     await expect(read(member, {}, {}, { role: 'admin' }).result).resolves.toEqual(empty)
   })
 
-  it('serves an admin\'s impersonated session', async () => {
-    await expect(read({ ...admin, impersonatedBy: 'admin-2' }).result).resolves.toEqual(empty)
+  it('refuses an administrator\'s visit to someone\'s account: the console is for the administrator in person', async () => {
+    expect(await refusal(read({ ...admin, impersonatedBy: 'admin-2' }).result)).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
   })
 
-  it('defers to a custom requireAdmin gate, a refusal reading as null', async () => {
-    const refuse = vi.fn(async () => {
-      throw new Error('not on the finance team')
-    })
-    const refused = read(admin, { requireAdmin: refuse })
-    await expect(refused.result).resolves.toBeNull()
-    expect(refuse).toHaveBeenCalledWith(refused.ctx)
-    expect(refused.ctx.runQuery).not.toHaveBeenCalled()
-
-    // The gate decides, not the default claim: it may admit a member.
-    await expect(read(member, { requireAdmin: async () => {} }).result).resolves.toEqual(empty)
+  it('refuses 0.6\'s own gate when billing is set up, so no one runs on a gate that no longer holds', () => {
+    expect(() => read(admin, { requireAdmin: async () => {} } as Partial<SetupBillingConfig>)).toThrow(/requireAdmin` is gone in 0\.7\.0.*adminRoles, adminUserIds/)
   })
 
-  it('never asks a custom gate about a signed-out caller', async () => {
-    const admitAll = vi.fn(async () => {})
-
-    await expect(read(null, { requireAdmin: admitAll }).result).resolves.toBeNull()
-    expect(admitAll).not.toHaveBeenCalled()
+  it('takes the one administrators list: the roles and the accounts `admin` names', async () => {
+    // The roles: `finance` is an administrator here, and `admin` is not.
+    await expect(read({ ...member, role: 'finance' }, { adminRoles: ['finance'] }, {}, { role: 'finance' }).result).resolves.toEqual(empty)
+    expect(await refusal(read(admin, { adminRoles: ['finance'] }).result)).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    // An account named by id, whatever its role.
+    await expect(read(member, { adminUserIds: ['u1'] }, {}, { role: 'user' }).result).resolves.toEqual(empty)
   })
 })

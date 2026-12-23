@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, makeFunctionReference } from 'convex/server'
-import { defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import { backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { PERSONAS } from '../../scripts/try/personas.mjs'
 import { fixturePanels } from '../../scripts/try/seeds.mjs'
 import schema from '../../website/backend/schema'
@@ -13,10 +13,10 @@ import schema from '../../website/backend/schema'
 // functions deploy to its cloud and production deployments too, so each
 // function must ask. On a local deployment they give Panels the states the
 // guide walks: a drawn strip with its notification, one in line, one
-// reported, an experiment, an answer, and the canned ideas queued through
+// reported, an answer, and the canned ideas queued through
 // Panels' own internal entry.
 
-const testApp = defineBackendTestApp(schema, import.meta.glob(['../../website/backend/**/*.ts', '../../website/backend/_generated/*.js', '!**/*.d.ts']))
+const testApp = backendTest(schema, import.meta.glob(['../../website/backend/**/*.ts', '../../website/backend/_generated/*.js', '!**/*.d.ts']))
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 
 type Seeded = { key: string, userId: string, workspaceId: string, created: boolean }
@@ -24,7 +24,6 @@ type StripSpec = { authorId: string, authorEmail: string, workspaceId: string, i
 
 const seed = makeFunctionReference<'mutation', { personas: unknown[] }, Seeded[]>('personas:seed')
 const seedStrips = makeFunctionReference<'mutation', { strips: StripSpec[], panels: string[] }, string[]>('personas:seedStrips')
-const seedExperiments = makeFunctionReference<'mutation', { userId: string, keys: string[] }, Array<{ key: string, variant: string }>>('personas:seedExperiments')
 const seedSource = makeFunctionReference<'mutation', { userId: string, answer: string }, string | null>('personas:seedSource')
 const seedCache = makeFunctionReference<'mutation', Record<string, never>, { queued: number }>('demo:seedInternal')
 
@@ -80,7 +79,6 @@ describe('the persona functions', () => {
     await expect(t.mutation(seed, { personas: accounts })).rejects.toThrow(/local deployments only/)
     const strip: StripSpec = { authorId: 'user_1', authorEmail: 'a@b.c', workspaceId: 'ws_1', idea: 'An idea', status: 'queued' }
     await expect(t.mutation(seedStrips, { strips: [strip], panels: [] })).rejects.toThrow(/local deployments only/)
-    await expect(t.mutation(seedExperiments, { userId: 'user_1', keys: ['ideaExamples'] })).rejects.toThrow(/local deployments only/)
     await expect(t.mutation(seedSource, { userId: 'user_1', answer: 'podcast' })).rejects.toThrow(/local deployments only/)
     const users = await t.query(components.backend.adapter.findMany, { model: 'user', paginationOpts: { numItems: 10, cursor: null } } as never) as { page: unknown[] }
     expect(users.page).toEqual([])
@@ -139,18 +137,9 @@ describe('the persona functions', () => {
     expect(reports.subjects.map(subject => [subject.table, subject.id, subject.open])).toEqual([['strips', reported._id, 1]])
   })
 
-  test('put a persona in the experiment once, on the variant its page reads, and keep its answer', async () => {
+  test('keep a persona\'s answer', async () => {
     onLocalDeployment()
     const free = (await seedAccounts()).get('free')!
-    const [assigned] = await t.mutation(seedExperiments, { userId: free.userId, keys: ['ideaExamples'] })
-    expect(assigned).toEqual({ key: 'ideaExamples', variant: expect.stringMatching(/^(plain|examples)$/) })
-    expect(await t.mutation(seedExperiments, { userId: free.userId, keys: ['ideaExamples'] })).toEqual([])
-    // The flag runs for the account alone, and the experiment counts it once.
-    expect((await t.query(components.backend.flags.get, { key: 'ideaExamples' }))?.override).toEqual({ users: [free.userId] })
-    const counts = await t.query(components.backend.funnel.experimentCounts, { experiment: 'ideaExamples', variants: ['plain', 'examples'], kinds: [] })
-    expect(counts.variants.map(variant => [variant.name, variant.exposed])).toEqual([['plain', 0], ['examples', 0]].map(([name]) => [name, name === assigned!.variant ? 1 : 0]))
-    await expect(t.mutation(seedExperiments, { userId: free.userId, keys: ['maintenance'] })).rejects.toThrow(/no experiment/)
-
     expect(await t.mutation(seedSource, { userId: free.userId, answer: 'podcast' })).toBe('podcast')
     // The first answer stays.
     expect(await t.mutation(seedSource, { userId: free.userId, answer: 'friend' })).toBe('podcast')

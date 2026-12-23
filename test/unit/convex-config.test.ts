@@ -2,18 +2,30 @@ import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { definesStream } from '../../src/backend-sources'
 import { convexConfigFinding, fixConvexConfig, readConvexConfigDrift } from '../../src/convex-config'
+import { FORWARDED_ENV } from '../../src/convex/core/forwarded-env'
 import { readBackendHealth } from '../../src/devtools/health'
-import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
+import { MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
-// The convex-config check and its fix, over an app's own files. What the
-// scaffold mounts and routes is read from its templates, so each case
-// starts from the template and takes something away — including the shapes
-// a real file takes: a BOM, CRLF line ends, comments, branches, a syntax
-// error.
+// The convex-config check and its fix, over an app's own files. What an
+// app should mount is read from the managed convex.config.ts. Most cases
+// are of an app's own `convex.config.ts`, the managed one without its
+// marker line: each starts from that text and takes something away,
+// including the shapes a real file takes: a BOM, CRLF line ends, comments,
+// branches, a syntax error.
 
-const CONFIG = BACKEND_FILE_TEMPLATES['convex.config.ts']!
-const HTTP = BACKEND_FILE_TEMPLATES['http.ts']!
+const MANAGED_CONFIG = MANAGED_FILE_TEMPLATES['convex.config.ts']
+const MANAGED_HTTP = MANAGED_FILE_TEMPLATES['http.ts']
+const CONFIG = MANAGED_CONFIG.slice(MANAGED_CONFIG.indexOf('\n') + 1)
+const HTTP = MANAGED_HTTP
+/** An app's own file that forwards the component's env by name, as 0.6 wrote it: every name the component declares. */
+const FORWARDING = CONFIG.replace('app.use(backend, { env: forwardEnv(app.env) })', `app.use(backend, {\n  env: {\n${FORWARDED_ENV.map(name => `    ${name}: app.env.${name},\n`).join('')}  },\n})`)
+
+/** The mounts the file lacks after a fix: none, once it restored them. */
+async function missingMountsAfterFix() {
+  return (await readConvexConfigDrift(root)).missingMounts
+}
 
 let root: string
 
@@ -48,7 +60,27 @@ function installCrons() {
 /** A backend file that schedules jobs at runtime, so the optional crons component is needed. */
 const DIGEST = 'import { Crons } from \'@convex-dev/crons\'\nimport { components } from \'./_generated/api\'\nexport const schedules = new Crons(components.crons)\n'
 
-describe('convex-config', () => {
+describe('convex-config on the 0.7 layout', () => {
+  it('passes for the managed files as they are', async () => {
+    write('backend.ts', 'export * from \'nuxt-backend/api\'\n')
+    write('convex.config.ts', MANAGED_CONFIG)
+    write('http.ts', MANAGED_HTTP)
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [], staleForwards: [], unreadable: [] })
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+    expect(await fixConvexConfig(root)).toEqual([])
+  })
+
+  it('measures an app\'s own convex.config.ts against the managed file, and mounts what it lacks', async () => {
+    write('convex.config.ts', withoutMount(MANAGED_CONFIG, 'workpool'))
+    write('http.ts', MANAGED_HTTP)
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: ['@convex-dev/workpool/convex.config'] })
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount workpool') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workpool'])
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [] })
+  })
+})
+
+describe('convex-config of an app\'s own', () => {
   it('passes for the scaffold as it is', async () => {
     write('convex.config.ts', CONFIG)
     write('http.ts', HTTP)
@@ -57,13 +89,13 @@ describe('convex-config', () => {
   })
 
   it('warns about a mount the scaffold has and the app lacks, and the fix restores the scaffold\'s file', async () => {
-    write('convex.config.ts', withoutMount(withoutMount(CONFIG, 'shardedCounter'), 'workflow'))
+    write('convex.config.ts', withoutMount(withoutMount(CONFIG, 'workpool'), 'workflow'))
     write('http.ts', HTTP)
     const reported = await convexConfigFinding(root)
     expect(reported).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('doctor --fix') })
-    expect(reported.message).toContain('does not mount shardedCounter, workflow')
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted shardedCounter, workflow'])
-    expect(read('convex.config.ts')).toBe(CONFIG)
+    expect(reported.message).toContain('does not mount workflow, workpool')
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workflow, workpool'])
+    expect(await missingMountsAfterFix()).toEqual([])
     // Written through a temporary file, which is gone.
     expect(readdirSync(join(root, 'backend')).filter(file => file.endsWith('.tmp'))).toEqual([])
   })
@@ -77,21 +109,16 @@ describe('convex-config', () => {
     expect(reported.message).toContain('rateLimiter is needed by a backend file')
   })
 
-  it.each([
-    ['setupBilling', 'nuxt-backend/billing', 'polar'],
-    ['setupRateLimiter', 'nuxt-backend/rate-limit', 'rateLimiter'],
-    ['setupWorkflows', 'nuxt-backend/workflows', 'workflow'],
-  ])('fails when a backend file calls %s without the mount it reads', async (helper, from, mount) => {
+  it.each(['backend', 'rateLimiter'])('fails when a backend file calls defineBackend without the %s mount it reads', async (mount) => {
     write('convex.config.ts', withoutMount(CONFIG, mount))
     write('http.ts', HTTP)
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn' })
-    // The helper reads the mount off the `components` object it is passed.
-    write('uses.ts', `import { ${helper} } from '${from}'\nimport { components } from './_generated/api'\nexport const used = ${helper}(components)\n`)
+    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({})\n')
     const reported = await convexConfigFinding(root)
     expect(reported.status).toBe('fail')
     expect(reported.message).toContain(`${mount} is needed by a backend file`)
     expect(await fixConvexConfig(root)).toEqual([`backend/convex.config.ts: mounted ${mount}`])
-    expect(read('convex.config.ts')).toBe(CONFIG)
+    expect(await missingMountsAfterFix()).toEqual([])
   })
 
   it('expects the optional crons component only once a backend file imports Crons from it', async () => {
@@ -109,66 +136,86 @@ describe('convex-config', () => {
   })
 
   it('expects the streaming component only once a backend file defines an ai.stream', async () => {
-    const dir = join(root, 'node_modules/@convex-dev/persistent-text-streaming')
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'package.json'), '{ "name": "@convex-dev/persistent-text-streaming", "version": "0.3.5" }')
     write('convex.config.ts', CONFIG)
     write('http.ts', HTTP)
-    // setupAi alone streams nothing, and neither does another `.stream()`.
-    write('ai.ts', 'import { setupAi } from \'nuxt-backend/ai\'\nimport { components } from \'./_generated/api\'\nexport const ai = setupAi(components, {})\nexport const other = agent.stream({ prompt: \'Hi\' })\n')
+    // The setup alone streams nothing, and neither does a comment or an agent of the AI SDK.
+    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({ ai: {} })\n// const echo = backend.ai.stream({ name: \'echo\' })\nexport const other = agent.stream({ prompt: \'Hi\' })\n')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    write('echo.ts', 'import { ai } from \'./ai\'\nexport const { start, body } = ai.stream({ name: \'echo\', meter: false, args: {}, handler: async () => {} })\n')
+    write('echo.ts', 'import { backend } from \'./backend\'\nexport const { start, body } = backend.ai.stream({ name: \'echo\', meter: false, args: {}, handler: async () => {} })\n')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('persistentTextStreaming is needed by a backend file') })
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted persistentTextStreaming'])
-    expect(read('convex.config.ts')).toContain('app.use(persistentTextStreaming)\n')
+    expect(read('convex.config.ts')).toContain('app.use(workpool)\napp.use(persistentTextStreaming)\n')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+  })
+
+  it.each([
+    ['taken off the capability', 'const { stream } = backend.ai\nexport const { start, body } = stream({ allow: \'guests\', name: \'echo\' })\n'],
+    ['taken off it under another name', 'const { stream: define } = backend.ai\nexport const { start, body } = define({ name: \'echo\' })\n'],
+    ['taken off the backend', 'const { ai: { stream: define } } = backend\nexport const { start, body } = define({ name: \'echo\' })\n'],
+    ['kept under another name', 'const define = backend.ai.stream\nexport const { start, body } = define({ name: \'echo\' })\n'],
+    ['of a capability under another name', 'const tools = backend.ai\nconst { stream } = tools\nexport const { start, body } = stream({ name: \'echo\' })\n'],
+  ])('expects the streaming component for an ai.stream %s', (_, code) => {
+    write('echo.ts', `import { backend } from './backend'\n${code}`)
+    expect(definesStream(root)).toBe(true)
+  })
+
+  it.each([
+    ['an agent of the AI SDK', 'export const answer = async () => { const { stream } = await agent.stream({ prompt: \'Hi\' }); return stream }\n'],
+    ['a stream read from a call', 'const { stream } = ai.read()\nexport const body = stream\n'],
+    ['a comment', '// const { stream } = backend.ai\n'],
+  ])('expects no streaming component for %s', (_, code) => {
+    write('echo.ts', code)
+    expect(definesStream(root)).toBe(false)
   })
 
   it('keeps a BOM and CRLF line ends', async () => {
-    write('convex.config.ts', `\uFEFF${withoutMount(CONFIG, 'shardedCounter').replace(/\n/g, '\r\n')}`)
-    write('http.ts', HTTP)
-    await fixConvexConfig(root)
-    expect(read('convex.config.ts')).toBe(`\uFEFF${CONFIG.replace(/\n/g, '\r\n')}`)
-  })
-
-  it('keeps a comment on the line it annotates', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'shardedCounter')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter) // counts')
-      .replace('import rateLimiter from \'@convex-dev/rate-limiter/convex.config\'', 'import rateLimiter from \'@convex-dev/rate-limiter/convex.config\' // counts'))
+    write('convex.config.ts', `\uFEFF${withoutMount(CONFIG, 'workpool').replace(/\n/g, '\r\n')}`)
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
-    expect(fixed).toContain('app.use(rateLimiter) // counts\napp.use(shardedCounter)\n')
-    expect(fixed).toContain('import rateLimiter from \'@convex-dev/rate-limiter/convex.config\' // counts\nimport shardedCounter from \'@convex-dev/sharded-counter/convex.config\'\n')
+    expect(fixed.startsWith('\uFEFF')).toBe(true)
+    expect(fixed.replace(/\r\n/g, '')).not.toContain('\n')
+    expect(await missingMountsAfterFix()).toEqual([])
+  })
+
+  it('keeps a comment on the line it annotates', async () => {
+    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
+      .replace('app.use(workflow)', 'app.use(workflow) // counts')
+      .replace('import workflow from \'@convex-dev/workflow/convex.config\'', 'import workflow from \'@convex-dev/workflow/convex.config\' // counts'))
+    write('http.ts', HTTP)
+    await fixConvexConfig(root)
+    const fixed = read('convex.config.ts')
+    expect(fixed).toContain('app.use(workflow) // counts\napp.use(workpool)\n')
+    expect(fixed).toContain('import workflow from \'@convex-dev/workflow/convex.config\' // counts\nimport workpool from \'@convex-dev/workpool/convex.config\'\n')
   })
 
   it('counts a mount inside a branch as mounted', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'shardedCounter')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\nif (process.env.MIGRATE) {\n  app.use(shardedCounter)\n}')
-      .replace('import rateLimiter', 'import shardedCounter from \'@convex-dev/sharded-counter/convex.config\'\nimport rateLimiter'))
+    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
+      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\nif (process.env.MIGRATE) {\n  app.use(workpool)\n}')
+      .replace('import rateLimiter', 'import workpool from \'@convex-dev/workpool/convex.config\'\nimport rateLimiter'))
     write('http.ts', HTTP)
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
     expect(await fixConvexConfig(root)).toEqual([])
   })
 
   it('leaves alone a component mounted under the scaffold\'s name from another file, and says why', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'shardedCounter')
-      .replace('import rateLimiter', 'import shardedCounter from \'./sharded-counter.config\'\nimport rateLimiter')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\napp.use(shardedCounter)'))
+    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
+      .replace('import rateLimiter', 'import workpool from \'./workpool.config\'\nimport rateLimiter')
+      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\napp.use(workpool)'))
     write('http.ts', HTTP)
     const before = read('convex.config.ts')
     const reported = await convexConfigFinding(root)
     expect(reported.status).toBe('warn')
-    expect(reported.message).toContain('shardedCounter is left alone')
-    expect(reported.message).toContain('./sharded-counter.config')
+    expect(reported.message).toContain('workpool is left alone')
+    expect(reported.message).toContain('./workpool.config')
     expect(await fixConvexConfig(root)).toEqual([])
     expect(read('convex.config.ts')).toBe(before)
   })
 
   it('leaves alone an import that is never mounted, and says why', async () => {
-    write('convex.config.ts', CONFIG.replace('app.use(shardedCounter)\n', ''))
+    write('convex.config.ts', CONFIG.replace('app.use(workpool)\n', ''))
     write('http.ts', HTTP)
-    expect((await convexConfigFinding(root)).message).toContain('imports it as shardedCounter but no `use(shardedCounter)` was found')
+    expect((await convexConfigFinding(root)).message).toContain('imports it as workpool but no `use(workpool)` was found')
     expect(await fixConvexConfig(root)).toEqual([])
   })
 
@@ -194,79 +241,71 @@ describe('convex-config', () => {
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
     expect(fixed).toContain('import rateLimiter from "@convex-dev/rate-limiter/convex.config";')
-    expect(fixed).toContain('project.use(workflow);\nproject.use(workpool);\n\nexport default project;')
+    expect(fixed).toContain('project.use(workpool);\n\nexport default project;')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
   it('picks another name when the scaffold\'s is taken', async () => {
-    write('convex.config.ts', `${withoutMount(CONFIG, 'shardedCounter')}\nconst shardedCounter = 1\n`)
+    write('convex.config.ts', `${withoutMount(CONFIG, 'workpool')}\nconst workpool = 1\n`)
     write('http.ts', HTTP)
     await fixConvexConfig(root)
-    expect(read('convex.config.ts')).toContain('import shardedCounter2 from \'@convex-dev/sharded-counter/convex.config\'')
-    expect(read('convex.config.ts')).toContain('app.use(shardedCounter2)')
+    expect(read('convex.config.ts')).toContain('import workpool2 from \'@convex-dev/workpool/convex.config\'')
+    expect(read('convex.config.ts')).toContain('app.use(workpool2)')
   })
 
   it('reports a file that does not parse, never crashes, and never writes it', async () => {
-    const broken = `${withoutMount(CONFIG, 'shardedCounter')}\nconst = ;\n`
+    const broken = `${withoutMount(CONFIG, 'workpool')}\nconst = ;\n`
     write('convex.config.ts', broken)
     write('http.ts', HTTP)
     const reported = await convexConfigFinding(root)
     expect(reported.status).toBe('warn')
-    expect(reported.message).toContain('Could not check the mounts and routes: backend/convex.config.ts')
+    expect(reported.message).toContain('Could not check the mounts: backend/convex.config.ts')
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: left as it is — it does not parse'])
     expect(read('convex.config.ts')).toBe(broken)
     await expect(readBackendHealth(root)).resolves.toMatchObject({ mounts: [] })
   })
 
-  it('adds a route group http.ts does not register, with its import, where the scaffold has them', async () => {
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP.replace('import { ai } from \'./ai\'\n', '').replace('  ai,\n', '').replace('  billing,\n', ''))
-    const reported = await convexConfigFinding(root)
-    expect(reported.message).toContain('passes no billing, ai to registerBackendRoutes')
-    expect(await fixConvexConfig(root)).toEqual(['backend/http.ts: registered billing, ai'])
-    expect(read('http.ts')).toBe(HTTP)
-  })
-
-  it('keeps a comment on a route group\'s line', async () => {
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP.replace('import { ai } from \'./ai\'\n', '').replace('  ai,\n', '').replace('  email,\n', '  email, // delivery events\n'))
-    await fixConvexConfig(root)
-    expect(read('http.ts')).toContain('  email, // delivery events\n  ai,\n})')
-  })
-
-  it('forwards an env name the scaffold forwards to the backend component, on the app\'s own name', async () => {
-    const forwarded = '    MONITORING_DSN: app.env.MONITORING_DSN,\n'
-    expect(CONFIG).toContain(forwarded)
-    write('convex.config.ts', CONFIG.replace(forwarded, ''))
+  it('names a name the component declares that an env object written out by name lacks, and doctor --fix forwards it in its place', async () => {
+    const without = FORWARDING.replace('    MONITORING_DSN: app.env.MONITORING_DSN,\n', '')
+    write('convex.config.ts', without)
     write('http.ts', HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: ['MONITORING_DSN'] })
-    const reported = await convexConfigFinding(root)
-    expect(reported).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('doctor --fix') })
-    expect(reported.message).toContain('does not forward MONITORING_DSN to the backend component')
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: ['MONITORING_DSN'], staleForwards: [] })
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not forward MONITORING_DSN to the backend component') })
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: forwarded MONITORING_DSN'])
-    expect(read('convex.config.ts')).toBe(CONFIG)
-    // Another name for the app, and a mount missing too: both come back, the forward on that name.
-    write('convex.config.ts', withoutMount(CONFIG.replace(forwarded, ''), 'workpool').replace(/\bapp\b/g, 'project'))
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workpool', 'backend/convex.config.ts: forwarded MONITORING_DSN'])
-    expect(read('convex.config.ts')).toBe(CONFIG.replace(/\bapp\b/g, 'project'))
+    expect(read('convex.config.ts')).toBe(FORWARDING)
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+  })
+
+  it('forwards several missing names on the app\'s own name, each after the one before it', async () => {
+    const config = FORWARDING.replace(/\bapp\b/g, 'project')
+    write('convex.config.ts', config.replace('    EMAIL_FROM: project.env.EMAIL_FROM,\n', '').replace('    BACKEND_ENVIRONMENT: project.env.BACKEND_ENVIRONMENT,\n', ''))
+    write('http.ts', HTTP)
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: forwarded BACKEND_ENVIRONMENT, EMAIL_FROM'])
+    expect(read('convex.config.ts')).toBe(config)
+  })
+
+  it('asks nothing of a mount that forwards through forwardEnv', async () => {
+    write('convex.config.ts', CONFIG)
+    write('http.ts', HTTP)
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [], staleForwards: [] })
   })
 
   it('names a forward 0.2.0 removed, which the push fails on, and doctor --fix deletes the scaffold\'s own line', async () => {
     const stale = '    EMAIL_TEST_MODE: app.env.EMAIL_TEST_MODE,\n'
-    write('convex.config.ts', CONFIG.replace('    EMAIL_API_KEY:', stale + '    EMAIL_API_KEY:'))
+    write('convex.config.ts', FORWARDING.replace('    EMAIL_API_KEY:', stale + '    EMAIL_API_KEY:'))
     write('http.ts', HTTP)
     expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [], staleForwards: ['EMAIL_TEST_MODE'] })
     const reported = await convexConfigFinding(root)
     expect(reported).toMatchObject({ status: 'fail', fixHint: expect.stringContaining('doctor --fix` to delete the EMAIL_TEST_MODE line') })
     expect(reported.message).toContain('still forwards EMAIL_TEST_MODE, which 0.2.0 removed (BACKEND_ENVIRONMENT replaces them)')
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: deleted the forwarded EMAIL_TEST_MODE, which 0.2.0 removed'])
-    expect(read('convex.config.ts')).toBe(CONFIG)
+    expect(read('convex.config.ts')).toBe(FORWARDING)
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
   it('deletes several stale forwards, on the app\'s own name, with a comment on the line', async () => {
     const lines = '    MONITORING_ENVIRONMENT: project.env.MONITORING_ENVIRONMENT, // old\n    EMAIL_TEST_MODE: project.env.EMAIL_TEST_MODE,\n'
-    const config = CONFIG.replace(/\bapp\b/g, 'project')
+    const config = FORWARDING.replace(/\bapp\b/g, 'project')
     write('convex.config.ts', config.replace('    EMAIL_API_KEY:', lines + '    EMAIL_API_KEY:'))
     write('http.ts', HTTP)
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: deleted the forwarded MONITORING_ENVIRONMENT, EMAIL_TEST_MODE, which 0.2.0 removed'])
@@ -275,27 +314,23 @@ describe('convex-config', () => {
 
   it('leaves a stale forward the app wrote another way to its owner, and says so', async () => {
     const stale = '    EMAIL_TEST_MODE: \'true\',\n'
-    write('convex.config.ts', CONFIG.replace('    EMAIL_API_KEY:', stale + '    EMAIL_API_KEY:'))
+    write('convex.config.ts', FORWARDING.replace('    EMAIL_API_KEY:', stale + '    EMAIL_API_KEY:'))
     write('http.ts', HTTP)
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: left the forwarded EMAIL_TEST_MODE as it is — written another way than NAME: app.env.NAME; delete it by hand'])
     expect(read('convex.config.ts')).toContain(stale)
   })
 
-  it('leaves a backend mount that forwards no env object alone: that app forwards on purpose', async () => {
-    write('convex.config.ts', CONFIG.replace(/app\.use\(backend, \{\n {2}env: \{\n[\s\S]*?\n {2}\},\n\}\)/, 'app.use(backend)'))
-    write('http.ts', HTTP)
-    expect(read('convex.config.ts')).toContain('app.use(backend)\n')
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [] })
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-  })
-
-  it('leaves an http.ts that does not call registerBackendRoutes alone', async () => {
+  it('expects the presence component once defineBackend has the `presence` key, and mounts it', async () => {
+    mkdirSync(join(root, 'node_modules/@convex-dev/presence'), { recursive: true })
+    writeFileSync(join(root, 'node_modules/@convex-dev/presence/package.json'), '{ "name": "@convex-dev/presence", "version": "0.3.0" }\n')
     write('convex.config.ts', CONFIG)
-    write('http.ts', 'import { httpRouter } from \'convex/server\'\n\nexport default httpRouter()\n')
-    const drift = await readConvexConfigDrift(root)
-    expect(drift).toMatchObject({ routerFound: false, missingRoutes: [] })
-    expect((await convexConfigFinding(root)).message).toContain('does not call registerBackendRoutes')
-    expect(await fixConvexConfig(root)).toEqual([])
+    write('http.ts', HTTP)
+    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({})\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({ presence: {} })\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('does not mount presence') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted presence'])
+    expect(read('convex.config.ts')).toContain('app.use(presence)')
   })
 
   it('lists the app\'s own mounts beside the scaffold\'s', async () => {
@@ -303,7 +338,7 @@ describe('convex-config', () => {
     write('http.ts', HTTP)
     const { mounts } = await readConvexConfigDrift(root)
     expect(mounts.at(-1)).toEqual({ from: '@convex-dev/presence/convex.config', name: 'presence', mounted: true, scaffold: false })
-    expect(mounts.find(mount => mount.name === 'rateLimiter')).toMatchObject({ mounted: true, scaffold: true })
+    expect(mounts.find(mount => mount.name === 'workpool')).toMatchObject({ mounted: true, scaffold: true })
   })
 
   it('reads Crons only from an import, in any file of the functions directory', async () => {
@@ -353,20 +388,20 @@ describe('convex-config', () => {
   })
 
   it('keeps every line end of a file that mixes CRLF and LF', async () => {
-    const lines = withoutMount(CONFIG, 'shardedCounter').split('\n')
+    const lines = withoutMount(CONFIG, 'workpool').split('\n')
     const mixed = lines.map((line, index) => index % 3 === 0 ? `${line}\r` : line).join('\n')
     write('convex.config.ts', mixed)
     write('http.ts', HTTP)
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted shardedCounter'])
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workpool'])
     const fixed = read('convex.config.ts')
     // Removing the two added lines gives back the original, byte for byte.
-    const added = ['import shardedCounter from \'@convex-dev/sharded-counter/convex.config\'', 'app.use(shardedCounter)']
+    const added = ['import workpool from \'@convex-dev/workpool/convex.config\'', 'app.use(workpool)']
     expect(fixed.split('\n').filter(line => !added.includes(line.replace(/\r$/, ''))).join('\n')).toBe(mixed)
   })
 
   it('writes through a symlink to the real file, and keeps its mode', async () => {
     mkdirSync(join(root, 'shared'))
-    writeFileSync(join(root, 'shared/convex.config.ts'), withoutMount(CONFIG, 'shardedCounter'))
+    writeFileSync(join(root, 'shared/convex.config.ts'), withoutMount(CONFIG, 'workpool'))
     chmodSync(join(root, 'shared/convex.config.ts'), 0o640)
     // What the file system kept of it: Windows keeps only the read-only bit.
     const mode = statSync(join(root, 'shared/convex.config.ts')).mode & 0o777
@@ -374,7 +409,7 @@ describe('convex-config', () => {
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     expect(lstatSync(join(root, 'backend/convex.config.ts')).isSymbolicLink()).toBe(true)
-    expect(readFileSync(join(root, 'shared/convex.config.ts'), 'utf-8')).toBe(CONFIG)
+    expect(readFileSync(join(root, 'shared/convex.config.ts'), 'utf-8')).toContain('app.use(workpool)')
     expect(statSync(join(root, 'shared/convex.config.ts')).mode & 0o777).toBe(mode)
     expect(readdirSync(join(root, 'shared')).filter(file => file.endsWith('.tmp'))).toEqual([])
   })

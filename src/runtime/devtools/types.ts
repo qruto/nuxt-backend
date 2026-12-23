@@ -19,17 +19,17 @@ export interface DevtoolsBillingSnapshot {
   isLoading: boolean
   /** Provider status (`active`, `trialing`, `past_due`, `paused`, …); absent on the free plan. */
   status?: string
-  /** The active subscription's product id. */
-  productId?: string
-  /** That product's name, from the configured products. */
-  productName?: string
+  /** The plan held, by its catalog key: the free plan's without a subscription. */
+  plan?: string
+  /** The interval its price bills at; `null` for the free plan and a gifted one. */
+  interval?: string | null
   /** The subscription ends when the paid period does. */
   cancelAtPeriodEnd: boolean
   isPaused: boolean
   /** End of the trial, ms since epoch. */
   trialEnd?: number
-  /** The product a plan change scheduled for the next period switches to. */
-  pendingProductId?: string
+  /** The plan a change scheduled for the next period switches to, by its catalog key. */
+  pendingPlan?: string
   /** Every subscription on record, ended ones included. */
   subscriptions?: number
 }
@@ -69,7 +69,7 @@ export interface DevtoolsWorkspaceSnapshot {
   workspaces?: number
 }
 
-/** One recent webhook delivery (the admin-only `getWebhookDeliveries` row). */
+/** One recent webhook delivery (the admin-only `listAdminWebhooks` row). */
 export interface DevtoolsWebhookDeliverySnapshot {
   service: string
   deliveryId: string
@@ -85,6 +85,8 @@ export interface DevtoolsWebhookDeliverySnapshot {
   count?: number
   /** When an administrator last had the provider send it again. */
   replayedAt?: number
+  /** Whether its provider can send it again from the app. */
+  canReplay: boolean
 }
 
 /** The last replay the panel asked for: on its way, sent, or refused with why. */
@@ -99,9 +101,9 @@ export interface DevtoolsWebhookReplaySnapshot {
 /**
  * What the delivery feed answered. `readable`: the caller is an admin and
  * `webhooks` holds the log. `admins-only`: it answered `null`, as it does for
- * anyone `requireAdmin` does not admit (signed out included), so `webhooks`
- * stays empty. `unavailable`: the app has no `backend/webhooks.ts`
- * exporting `getWebhookDeliveries`.
+ * anyone who is no administrator (signed out included), so `webhooks`
+ * stays empty. `unavailable`: the app's api is not generated yet
+ * exporting `listAdminWebhooks`.
  */
 export type DevtoolsWebhookFeed = 'readable' | 'admins-only' | 'unavailable'
 
@@ -217,7 +219,7 @@ export interface BackendDevtoolsSnapshot {
   /** Absent until the panel first opens and the feed answers. */
   webhookFeed?: DevtoolsWebhookFeed
   config: DevtoolsConfigSnapshot
-  /** Scaffolded function modules (`backend/<name>.ts`) the composables bind to and the app lacks. */
+  /** The domains every app has (`auth`, `email`, `webhooks`) whose functions the app's `api` lacks. */
   missingNamespaces: string[]
   /** `null` while the base module's bridge is absent. */
   connection: DevtoolsConnectionState | null
@@ -246,7 +248,7 @@ export interface DevtoolsBridgeRequests {
   request(section: DevtoolsOnDemandSection): void
   /** Track one email's delivery status, replacing the previous lookup. */
   lookupEmail(emailId: string): void
-  /** Ask a delivery's provider to send it again, as the signed-in administrator (`replayWebhookDelivery`); the outcome lands in `webhookReplay`. */
+  /** Ask a delivery's provider to send it again, as the signed-in administrator (`replayWebhook`); the outcome lands in `webhookReplay`. */
   replayWebhook(service: string, deliveryId: string): void
 }
 

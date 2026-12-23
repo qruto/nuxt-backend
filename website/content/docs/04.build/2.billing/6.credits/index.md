@@ -1,89 +1,62 @@
 ---
 title: Sell credits and top-ups
-description: "Prepaid credits on provider meters: read balances with useCredits, sell packs as top-ups, warn before the balance runs out, and offer the right pack when a call is refused for lack of credits."
+description: "Charge for what people use: give credits with a plan, sell more in packs, show the balance, and offer the right pack when someone runs out."
 kind: how-to
 capability: billing
 demo: true
 playground: /playground/settings
-api: /docs/reference/api/use-credits
-source: src/runtime/vue/composables/use-credits.ts
+api: /docs/reference/api/composables#usecredits
+source: src/runtime/billing/composables/use-credits.ts
 navigation:
   icon: i-lucide-coins
 ---
 
-Credits let you charge for what people use: a generated strip, a render, an export. You sell them in packs, any plan (the [free plan](/docs/build/billing/catalog#the-free-plan) included) can grant an allowance every cycle, and your server spends them per action ([Spend credits in your functions](/docs/build/billing/credits/spending)).
+A credit is one unit of what you sell: a generated page, a render, an export. Plans give some each month, packs add more, and your functions [spend them](/docs/build/billing/credits/spending).
 
-- **Polar does natively:** meters that count usage events, and a Credits benefit that tops up a meter balance, once for a pack and every cycle for a plan, with optional rollover (checked on 2026-10-25).
-- **The package adds:** packs and allowances declared in the [catalog](/docs/build/billing/catalog), a reactive balance in the `backend` component, a low-balance notice, and the pack that covers what a refused call needed.
+Both come from your [catalog](/docs/build/billing/catalog):
 
-A **credit pack** is a one-time product whose credit benefit tops up a **meter balance**, and a plan grants credits every cycle the same way.
+```ts [backend/billing.catalog.ts]
+meters: { credits: {} },
+plans: {
+  studio: { name: 'Studio', prices: { month: 1200 }, credits: { meter: 'credits', units: 400 } },
+},
+packs: {
+  credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } },
+},
+```
 
 ::demo-credits
 
 ## Read the balance and buy a pack
 
-`useCredits()` reads one meter's balance, live, and `topUp()` opens a checkout for a pack:
-
 ```vue [app/pages/credits.vue]
 <script setup lang="ts">
-const { products } = useBilling()
-const credits = useCredits({ meter: 'credits' })   // a catalog meter key (or a raw meter id); default: the entity's first meter
+const { balance, topUp } = useCredits({ meter: 'credits' })
+const { canManage } = useBilling()
 </script>
 
 <template>
-  <p>{{ credits.balance.value ?? '…' }} left · {{ credits.credited.value }} credited · {{ credits.consumed.value }} used</p>
-  <button v-if="products?.credits500" type="button" @click="credits.topUp(products.credits500.id)">Buy 500 credits</button>
-  <button type="button" @click="credits.refresh()">Refresh</button>
+  <p>{{ balance ?? '…' }} left</p>
+  <button v-if="canManage" type="button" @click="topUp('credits100')">
+    Buy 100 credits
+  </button>
 </template>
 ```
 
-::field-group
-  :::field{name="balance / credited / consumed" type="ComputedRef<number | undefined>"}
-  The meter's remaining, granted and consumed units: `undefined` while loading or when the read failed, `0` when the meter has no grants yet, the workspace no billing record, or nobody is signed in.
-  :::
+The balance is live: it goes down as functions spend and up when a payment arrives. `topUp` opens the [checkout](/docs/build/billing/subscriptions/checkout) for a pack.
 
-  :::field{name="overage" type="ComputedRef<number | undefined>"}
-  Units consumed past what was credited: what a pay-as-you-go meter has run up this cycle, which the provider will invoice. `0` for a meter still in prepaid credit.
-  :::
+| Field | What it says |
+|---|---|
+| `balance` | What is left. `undefined` while it loads or if it can't be read, so never show that as zero |
+| `credited`, `consumed` | What came in, and what was used |
+| `cycle`, `expiresAtCycleEnd` | When the plan's period ends, and whether the rest is lost then |
+| `overage` | What was used [past the balance](#usage-past-the-balance) |
 
-  :::field{name="cycle" type="ComputedRef<{ start?, end? } | null | undefined>"}
-  The billing period the credited units belong to: the granting subscription's current period, since a meter has no period of its own in the provider's model. `null` for credits bought as a one-time pack, which have no cycle.
-  :::
-
-  :::field{name="expiresAtCycleEnd" type="ComputedRef<boolean | undefined>"}
-  Whether the remaining balance is lost at `cycle.end`. `true` only when every benefit crediting the meter is known not to roll over: a pack bought on top of a plan's monthly allowance keeps its credits, so that balance never reads as expiring. The provider reports rollover on the benefit, which the syncs that refresh benefit metadata read, so an unknown rollover reads as `false` rather than a guess.
-  :::
-
-  :::field{name="meterId" type="ComputedRef<string | undefined>"}
-  The resolved provider meter id. Pass it to a raw `spendCredits({ meterId })` if you don't name meters.
-  :::
-
-  :::field{name="unit" type="ComputedRef<MeterUnit | undefined>"}
-  What the meter counts, as the catalog's `meters.<key>.unit` names it (`{ one: 'page', other: 'pages' }`); `undefined` without one. The packaged labels say it in place of "credits" ([Name the unit a meter counts](/docs/build/billing/catalog#name-the-unit-a-meter-counts)).
-  :::
-
-  :::field{name="isLoading / isPending" type="ComputedRef<boolean>"}
-  `isLoading` is `true` until the balances have loaded (`false` once the read failed); `isPending` while `topUp` or `refresh` runs.
-  :::
-
-  :::field{name="error" type="ComputedRef<BackendError | null>"}
-  Why the last action failed, else why the balances could not be read, else `null`, as [Composable conventions](/docs/reference/nuxt/conventions) describes. The balance read never throws; the actions reject with the failure and keep it here.
-  :::
-
-  :::field{name="topUp(productIds, options?)"}
-  A checkout for the pack or packs, with the same `CheckoutOptions` as `useBilling().checkout`. Opens in a new tab unless `redirect: true`.
-  :::
-
-  :::field{name="refresh()"}
-  Runs `syncEntitlements` to read the provider's state again, throttled by the `billingSync` limit when a `rateLimiter` is configured. Rejects with the package's setup sentence when the backend does not export it.
-  :::
-::
-
-Balances arrive through the `benefit_grant.*` and `customer.state_changed` webhooks, so a balance updates on its own after a top-up. `refresh()` is the on-demand fallback, and what keeps a deployment without `BILLING_WEBHOOK_SECRET` usable, such as a local one the provider's webhooks can't reach. To buy a pack for someone else, see [Send and receive gifts](/docs/build/growth/offers/gifts).
+The settings page already shows the balance, the packs and the usage.
 
 ## Warn before the balance runs out
 
-The low-balance notice nudges a top-up once the balance falls under `appConfig.backend.billing.lowCreditsThreshold` (10 by default). Its button buys the smallest pack on sale that covers the gap to the threshold (`usePricing().packFor`), and only a member who buys credits for the workspace sees it.
+Your app shows a notice when the balance drops below ten, with a button for the pack that fits. Change the number:
 
 ```ts [app/app.config.ts]
 export default defineAppConfig({
@@ -93,39 +66,11 @@ export default defineAppConfig({
 })
 ```
 
-The low-credits notice of [`<BackendNotices>`](/docs/build/ui/notices), placed once in your layout, says when the balance runs low, with no code of yours: "20 credits left.", or "20 pages left." for a meter whose catalog entry names its unit. `<UsageHistory meter="credits" />` renders the consumption history from `useUsage()`, the provider's own event log, since the package keeps no usage ledger.
-
-## Grant credits every month on a yearly plan
-
-Polar can run a plan's meter on its own cycle, separate from the billing interval: its meter cycle (`meter_interval` on the product, released 2026-10-21, checked on 2026-10-25). A yearly plan then charges once a year and grants its credits every month. Declare it with `meterCycle` on the plan:
-
-```ts [backend/billing.catalog.ts]
-plans: {
-  creator: {
-    name: 'Creator',
-    prices: { month: 1200, year: 12000 },
-    credits: { meter: 'credits', units: 500 },   // 500 a month, on both prices
-    meterCycle: 'month',                          // the yearly price grants monthly too
-  },
-},
-```
-
-`billing sync` sets the meter cycle on the plan's yearly product. At the end of each meter period, Polar does three things:
-
-1. It invoices the period's usage past the allowance as a separate order, when the plan has a [usage price](/docs/build/billing/subscriptions/overage).
-2. It resets the customer's meters.
-3. It grants the Credits benefit again, carrying unused credits over when the benefit has `rollover`.
-
-What changes for your app:
-
-- **The yearly card reads per month.** `/pricing` shows "500 credits / month" on both prices, and `useCredits().cycle` is the meter period, not the year.
-- **A switch to monthly no longer waits for the year's end.** Nothing was granted ahead, so a yearly subscriber changes plans like any other.
-- **A failed payment pauses the cycle.** While the subscription is past due, Polar invoices nothing, resets nothing and grants nothing. Usage keeps being recorded, and the first period after recovery is invoiced and granted in one go.
-- **Meter periods never end mid-renewal.** At renewal, the last period is invoiced with the base price, and the meter cycle starts again from the new billing period.
+It is one of the [app notices](/docs/build/ui/app-shell#notices), and only people who can buy see it.
 
 ## Out of credits
 
-A call refused for `insufficient_credits` carries `need` and `balance` ([Errors](/docs/reference/backend/errors#insufficient_credits)). Offer the smallest pack that covers the difference: `usePricing().packFor(need - balance)` picks it from the live prices.
+When a function needs more than is left, it refuses with `insufficient_credits`, and says how much was needed:
 
 ```vue [app/components/OutOfCredits.vue]
 <script setup lang="ts">
@@ -137,50 +82,123 @@ const pack = computed(() => packFor(props.need - props.balance, 'credits'))
 </script>
 
 <template>
-  <p role="alert">This generation needs {{ need }} credits, and {{ balance }} are left.</p>
-  <button v-if="canManage && pack" type="button" @click="topUp(pack.productId)">Buy {{ pack.name }}</button>
-  <NuxtLink v-else to="/pricing">See plans and credit packs</NuxtLink>
+  <p role="alert">
+    This needs {{ need }} credits, and you have {{ balance }}.
+  </p>
+  <button v-if="canManage && pack" type="button" @click="topUp(pack.key)">
+    Buy {{ pack.name }}
+  </button>
+  <NuxtLink v-else to="/pricing">
+    See plans and packs
+  </NuxtLink>
 </template>
 ```
 
-Read the refusal with `getBackendError(error)` where the call fails, and render the component when its `code` is `insufficient_credits`. A member who buys no credits for the workspace gets the link to the pricing page instead of a checkout.
+`packFor` finds the smallest pack that is enough. Get `need` and `balance` from the error with [`getBackendError(error)`](/docs/reference/backend/errors#insufficient_credits).
 
-## The settings page
+## When credits arrive and expire
 
-`<WorkspaceSettings>` (the `/settings` page) renders a credits section over these composables: the balance, the packs from `appConfig.backend.billing.packs`, and a top-up button per pack. Replace it through its `credits` slot.
+| Credits from | Arrive | Expire |
+|---|---|---|
+| The free plan | Each calendar month | When the next month's arrive |
+| A monthly plan | With each payment | When the next period's arrive |
+| A yearly plan | All twelve months at once, when the year is paid | When the year ends |
+| A pack | When it is paid | Never |
+| [Welcome credits](/docs/build/billing/catalog#welcome-credits) | Once, at the start | Never |
 
-The demo's [settings page](/playground/settings) shows the balance, the packs and the usage history.
+With `rollover: true` in a plan's `credits`, what is left stays. While a payment is failing, a plan gives no new credits.
 
-## What happens when…
+### Grant credits every month on a yearly plan
 
-- **A spend finds too few credits.** It is refused as [`insufficient_credits`](/docs/reference/backend/errors#insufficient_credits) with `need` and `balance`, and nothing is charged: see [Out of credits](#out-of-credits).
-- **A top-up's webhook is late.** The balance reads the last state Polar reported. The return from checkout refreshes it once, and `refresh()` pulls it on demand.
-- **The balance can't be read.** `balance` stays `undefined` and `error` says why. Nothing on the page offers a spend it can't check.
-- **A pack is refunded with its benefits.** A refund with `revokeBenefits` revokes the pack's grant, and its credits leave the balance with the `benefit_grant.revoked` delivery ([Refunds](/docs/build/billing/subscriptions/orders#refunds)).
+A whole year of credits at once is a lot to hand out, and easy to use up in a week. `meterCycle: 'month'` spreads them:
 
-## Limits
+```ts [backend/billing.catalog.ts]
+creator: {
+  name: 'Creator',
+  prices: { month: 1200, year: 12000 },
+  credits: { meter: 'credits', units: 500 },
+  meterCycle: 'month', // 500 each month, also for those who pay by the year
+},
+```
 
-- **No auto top-up.** A balance grows only when someone buys a pack.
-- **No transfers.** Credits stay with the billing entity that holds them. A gift buys a pack for someone else instead ([Send, receive and manage gifts](/docs/build/growth/offers/gifts)).
-- **Rollover is a benefit setting.** A changed rollover applies only to credits granted after the change (Polar, checked on 2026-10-25).
-- **Credits are not money.** They are units of service on a Polar meter, never a stored value the app holds.
+It works with every provider. On Polar, set it before the first sync of the yearly price, as Polar can't change it later.
+
+## Usage past the balance
+
+Normally work stops at zero. If it can't, let people on one plan go on and pay for the extra at the end of the month. This needs [Polar](/docs/build/billing/providers/polar), the only provider here that bills it.
+
+Give the plan a price for each extra credit, and a feature to recognise it by:
+
+```ts [backend/billing.catalog.ts]
+plans: {
+  studio: {
+    name: 'Studio',
+    prices: { month: 2900 },
+    credits: { meter: 'credits', units: 500 },
+    usage: [{ meter: 'credits', unitAmount: 5, cap: 5000 }], // 5 cents a credit, 50.00 at most
+    features: ['overage'],
+  },
+},
+features: { overage: { description: 'Go on past your credits' } },
+```
+
+Then allow it when you spend:
+
+```ts [backend/chapters.ts]
+import { v } from 'convex/values'
+import { internal } from './_generated/api'
+import { backend, member } from './backend'
+
+export const generateChapter = member.action({
+  args: { storyId: v.id('stories') },
+  returns: v.null(),
+  handler: async (ctx, { storyId }) => {
+    const reservation = await backend.billing.reserveCredits(ctx, {
+      meter: 'credits',
+      value: 10,
+      allowOverage: await backend.billing.hasFeature(ctx, 'overage'),
+    })
+    try {
+      await ctx.runAction(internal.chapters.write, { storyId })
+      await backend.billing.settleSpend(ctx, reservation)
+    }
+    catch (error) {
+      await backend.billing.releaseSpend(ctx, reservation)
+      throw error
+    }
+    return null
+  },
+})
+```
+
+Someone who used 520 of 500 credits pays for 20. Show them where they stand with `useCredits().overage`, so the bill is no surprise.
+
+::warning
+Allow it only for plans with a `usage` price. Without one the balance goes below zero and nobody pays. And `cap` limits the bill, not the use: past it your customer goes on for free. To stop them, refuse in your own function.
+::
+
+## Good to know
+
+- **Nobody is charged on their own.** There is no automatic top-up.
+- **Credits stay where they are.** They can't be moved to another workspace or paid out. To give some to someone else, sell them as a [gift](/docs/build/growth/offers/gifts).
+- **A refund takes the order's credits back**, in the same share as the money and as far as they are still there ([Credits after a refund](/docs/build/billing/subscriptions/orders#credits-after-a-refund)).
+- **A balance that doesn't move after paying** means the webhook didn't arrive. `refresh()` reads it from the provider.
+- **Pages rather than credits?** [Name the unit](/docs/build/billing/catalog#name-the-unit-a-meter-counts) once, and every component says it.
 
 ## Test it
 
-`createBackendMock` from `nuxt-backend/test-utils` answers the balance read, so a page renders each state with no deployment:
-
 ```ts [test/app/credits.test.ts]
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import CreditsPage from '~/pages/credits.vue'
 
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 test('the page shows what is left', async () => {
-  createBackendMock({
+  mockBackend({
     queries: {
-      'billing:getCredits': { meters: [{ meterId: 'meter_1', name: 'credits', consumedUnits: 480, creditedUnits: 500, balance: 20 }] },
+      'backend:getCredits': { meters: [{ meterId: 'credits', name: 'credits', consumedUnits: 480, creditedUnits: 500, balance: 20 }] },
     },
   })
   const page = await mountSuspended(CreditsPage)
@@ -188,12 +206,11 @@ test('the page shows what is left', async () => {
 })
 ```
 
-On Polar's sandbox, buy a pack on `/pricing` with the test card `4242 4242 4242 4242` and watch the balance move ([Develop with real sandboxes](/docs/develop/sandboxes#billing-on-polars-sandbox)).
+Then buy a pack on `/pricing` with your provider's [test card](/docs/test/sandboxes#billing-in-a-sandbox), and watch the balance move.
 
 ## Related
 
-- [Polar](/docs/services/polar): the account, the sandbox and its test card.
-- [Spend credits in your functions](/docs/build/billing/credits/spending): `spendCredits`, reserve, run and settle, and refunds on a sum meter.
-- [Choose a pricing model](/docs/build/billing/pricing-models#prepaid-credits): packs, allowances and usage beyond the plan.
-- [Meter an AI action](/docs/build/ai/metered-actions): AI calls that spend credits, with rate limits and budgets.
-- [`useCredits` reference](/docs/reference/api/use-credits): every field and option.
+- [Spend credits in your functions](/docs/build/billing/credits/spending): the server side.
+- [Meter an AI action](/docs/build/ai/metered-actions): model calls that spend credits.
+- [Show orders, invoices and usage](/docs/build/billing/subscriptions/orders): where the credits went.
+- [`useCredits`](/docs/reference/api/composables#usecredits): every field and option.

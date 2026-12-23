@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { backendHealth, deploymentLayerContext, readHealthHints } from '../../src/convex/integrations/health'
-import { registerBackendRoutes } from '../../src/convex/integrations/http'
-import { BACKEND_ENV } from '../../src/env-registry'
-import { CAPABILITY_NAMES } from '../../src/capabilities'
+import { backendHealth, deploymentLayerContext, readHealthHints } from '../../src/convex/core/health'
+import { registerBackendRoutes } from '#hub/routes'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 
 // The backend's own health route: every app capability's state, detected from
 // the env the deployment holds with the registry's own detect. The public
@@ -84,6 +84,16 @@ describe('the health route', () => {
     expect((await backendHealth(ctxOf(null), request())).merchant).toBeUndefined()
   })
 
+  it('states what the legal pages print of the configuration: the withdrawal button while the app sells, and the services that check content', async () => {
+    const facts = { withdrawal: true, moderation: ['contentSafety'] }
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, BILLING_ACCESS_TOKEN: 't' })
+    expect(await backendHealth(ctxOf(null), request(), undefined, undefined, facts)).toMatchObject(facts)
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD })
+    const unsold = await backendHealth(ctxOf(null), request(), undefined, undefined, { withdrawal: true, moderation: [] })
+    expect(unsold).not.toHaveProperty('withdrawal')
+    expect(unsold).not.toHaveProperty('moderation')
+  })
+
   it('adds the app\'s own report: a DSN its server sees makes monitoring live', async () => {
     deploymentEnv({ CONVEX_CLOUD_URL: CLOUD })
     expect((await backendHealth(ctxOf(null), request('?monitoring=1'))).capabilities.monitoring).toBe('live')
@@ -115,11 +125,13 @@ describe('the health route', () => {
     expect(await backendHealth(ctxOf(passkey), request(), authWith({ role: 'admin', passkeyOnly: true }))).toHaveProperty('detail')
   })
 
-  it('reads an admin by the roles the app counts as admin', async () => {
+  it('reads an administrator by the roles and the ids the app names', async () => {
     deploymentEnv({ CONVEX_CLOUD_URL: CLOUD })
     const session = { subject: 'user-1', sessionId: 's1' }
     expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'owner' }))).not.toHaveProperty('detail')
-    expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'owner' }), ['owner', 'admin'])).toHaveProperty('detail')
+    expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'owner' }), { roles: ['owner', 'admin'], userIds: [] })).toHaveProperty('detail')
+    expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'user' }), { roles: ['admin'], userIds: ['user-1'] })).toHaveProperty('detail')
+    expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'user' }), { roles: ['admin'], userIds: ['user-2'] })).not.toHaveProperty('detail')
   })
 
   it('gives anyone the detail on a deployment named development, a cloud one too, and a loopback URL alone is no proof', async () => {
@@ -151,7 +163,7 @@ describe('the health route', () => {
       email: { webhookHandler: vi.fn() },
       ai: { httpHandler: vi.fn(), corsOrigin: 'https://app.test' },
     }
-    registerBackendRoutes(http as never, { ...options, adminRoles: ['owner'] })
+    registerBackendRoutes(http as never, { ...options, administrators: { roles: ['owner'], userIds: [] } })
     const routes = http.route.mock.calls.map(([spec]) => `${(spec as { method: string }).method} ${(spec as { path: string }).path}`)
     expect(routes).toContain('GET /backend/health')
   })

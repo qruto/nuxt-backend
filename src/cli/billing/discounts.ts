@@ -1,11 +1,9 @@
-import type { Polar } from '@polar-sh/sdk'
-import { discountsCreate } from '@polar-sh/sdk/funcs/discountsCreate.js'
-import { discountsList } from '@polar-sh/sdk/funcs/discountsList.js'
-import { discountsUpdate } from '@polar-sh/sdk/funcs/discountsUpdate.js'
-import { type BillingCatalog, type CatalogDiscount, DISCOUNT_CODE, discountMonths, discountProductKeys, freePlanOf, packPricesByCurrency, planPricesByCurrency, pricedIntervals } from '../../convex/catalog'
-import type { BillingCatalogDiscount } from '../../convex/integrations/billing/types/records'
-import { type DiscountLimitTarget, readPerCustomerLimit, writePerCustomerLimit } from './discount-limit'
-import { listAllPages, MANAGED_BY, type CatalogIds, type SyncLogEntry } from './provider'
+import { type Catalog, type CatalogDiscount, DISCOUNT_CODE, discountMonths, discountProductKeys, freePlanOf, packPricesByCurrency, planPricesByCurrency, pricedIntervals } from '../../convex/billing/catalog'
+import type { Discount } from '../../convex/billing/types/records'
+import type { DiscountTerms, HeldDiscount } from '../../convex/billing/providers/objects'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import { BillingHttpError } from '../../convex/billing/providers/types'
+import type { ProviderIds, SyncLogEntry } from './provider'
 
 // The catalog's promotions against the provider's discounts, for `billing
 // sync`. Each discount is found by its managed tag, reading the whole list
@@ -16,60 +14,27 @@ import { listAllPages, MANAGED_BY, type CatalogIds, type SyncLogEntry } from './
 // any (the type, the duration) is drift: retire the key and declare the new
 // terms under another. Nothing is ended unless the catalog retires it.
 
-type DiscountPayload = Parameters<typeof discountsCreate>[1]
-type DiscountPatch = Parameters<typeof discountsUpdate>[1]['discountUpdate']
-
-/** A discount as the provider lists it, with the fields the sync reads. */
-interface LiveDiscount {
-  id: string
-  name: string
-  code: string | null
-  type: string
-  basisPoints?: number
-  amounts?: Record<string, number>
-  duration: string
-  durationInMonths?: number
-  startsAt: Date | null
-  endsAt: Date | null
-  maxRedemptions: number | null
-  redemptionsCount: number
-  products: Array<{ id: string }>
-  metadata: Record<string, unknown>
-  createdAt: Date
-}
-
-/** What one catalog discount asks of the provider, in its terms. */
-interface WantedDiscount {
-  name: string
-  code: string | null
-  type: 'percentage' | 'fixed'
-  basisPoints?: number
-  amounts?: Record<string, number>
-  duration: 'once' | 'forever' | 'repeating'
-  months?: number
-  startsAt: Date | null
-  endsAt: Date | null
-  maxRedemptions: number | null
+/** What one catalog discount asks of the provider: its terms, and how often one customer may redeem it. */
+interface WantedDiscount extends DiscountTerms {
   perCustomer: number | null
-  productIds: string[]
 }
 
 const refuse = (key: string, message: string): never => {
   throw new Error(`[nuxt-backend] billing sync: discount '${key}' ${message}`)
 }
 
-/** A catalog date as a `Date`; `null` when unset. */
-function dateOf(key: string, field: string, value: string | Date | undefined): Date | null {
+/** A catalog date in Unix milliseconds; `null` when unset. */
+function timeOf(key: string, field: string, value: string | Date | undefined): number | null {
   if (value === undefined) return null
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) refuse(key, `has a \`${field}\` that is no date: ${String(value)}.`)
-  return date
+  const time = new Date(value).getTime()
+  if (Number.isNaN(time)) refuse(key, `has a \`${field}\` that is no date: ${String(value)}.`)
+  return time
 }
 
 const isWhole = (value: unknown, min = 1): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min
 
 /** A plan or pack named by a discount's scope, refused when the catalog has no such one or does not sell it. */
-function requireScope(key: string, discount: CatalogDiscount, catalog: BillingCatalog): void {
+function requireScope(key: string, discount: CatalogDiscount, catalog: Catalog): void {
   const { plans = [], packs = [], interval } = discount.products ?? {}
   if (plans.length + packs.length === 0) refuse(key, 'applies to nothing: list the `plans` or `packs` it is for in `products` — a discount never applies to every product.')
   const free = freePlanOf(catalog)?.[0]
@@ -99,7 +64,7 @@ function requireAmount(key: string, discount: CatalogDiscount): void {
 }
 
 /** Refuse a duration the provider does not take, or one that would discount a whole year. */
-function requireDuration(key: string, discount: CatalogDiscount, catalog: BillingCatalog): void {
+function requireDuration(key: string, discount: CatalogDiscount, catalog: Catalog): void {
   const { duration } = discount
   const months = discountMonths(duration)
   if (duration !== 'once' && duration !== 'forever' && !isWhole(months)) refuse(key, 'needs a `duration` of \'once\', \'forever\' or { months } (a whole number of months).')
@@ -117,7 +82,7 @@ function requireDuration(key: string, discount: CatalogDiscount, catalog: Billin
  *
  * @internal
  */
-export function refuseInvalidDiscounts(catalog: BillingCatalog): void {
+export function refuseInvalidDiscounts(catalog: Catalog): void {
   const codes = new Map<string, string>()
   for (const [key, discount] of Object.entries(catalog.discounts ?? {})) {
     if (discount.retired) continue
@@ -151,13 +116,13 @@ function requireLimits(key: string, discount: CatalogDiscount): void {
   for (const field of ['maxRedemptions', 'perCustomer'] as const) {
     if (discount[field] !== undefined && !isWhole(discount[field])) refuse(key, `needs \`${field}\` as a whole number above 0.`)
   }
-  const startsAt = dateOf(key, 'startsAt', discount.startsAt)
-  const endsAt = dateOf(key, 'endsAt', discount.endsAt)
-  if (startsAt && endsAt && endsAt <= startsAt) refuse(key, 'ends before it starts.')
+  const startsAt = timeOf(key, 'startsAt', discount.startsAt)
+  const endsAt = timeOf(key, 'endsAt', discount.endsAt)
+  if (startsAt !== null && endsAt !== null && endsAt <= startsAt) refuse(key, 'ends before it starts.')
 }
 
 /** The currencies a product is priced in: a plan's or a pack's, lower-case; `currency` for one priced in the catalog's. */
-function productCurrencies(catalog: BillingCatalog, discount: CatalogDiscount, currency: string | undefined): Set<string | undefined> {
+function productCurrencies(catalog: Catalog, discount: CatalogDiscount, currency: string | undefined): Set<string | undefined> {
   const { plans = [], packs = [] } = discount.products ?? {}
   return new Set([
     ...plans.flatMap(plan => planPricesByCurrency(catalog.plans![plan]!, currency).map(([code]) => code)),
@@ -166,7 +131,7 @@ function productCurrencies(catalog: BillingCatalog, discount: CatalogDiscount, c
 }
 
 /** A fixed discount's amount per currency, refused unless it names every currency its products are priced in. */
-function fixedAmounts(key: string, catalog: BillingCatalog, discount: CatalogDiscount, currency: string | undefined): Record<string, number> {
+function fixedAmounts(key: string, catalog: Catalog, discount: CatalogDiscount, currency: string | undefined): Record<string, number> {
   const amountOff = (discount as { amountOff: number | Record<string, number> }).amountOff
   const priced = productCurrencies(catalog, discount, currency)
   if (typeof amountOff === 'number') {
@@ -190,74 +155,44 @@ function fixedAmounts(key: string, catalog: BillingCatalog, discount: CatalogDis
  *
  * @internal
  */
-export function refuseUnpricedDiscounts(catalog: BillingCatalog, currency: string | undefined): void {
+export function refuseUnpricedDiscounts(catalog: Catalog, currency: string | undefined): void {
   for (const [key, discount] of Object.entries(catalog.discounts ?? {})) {
     if (!discount.retired && (discount as { amountOff?: unknown }).amountOff !== undefined) fixedAmounts(key, catalog, discount, currency)
   }
 }
 
 /** What one catalog discount asks of the provider. */
-function wantedOf(key: string, discount: CatalogDiscount, catalog: BillingCatalog, currency: string | undefined, ids: CatalogIds): WantedDiscount {
+function wantedOf(key: string, discount: CatalogDiscount, catalog: Catalog, currency: string | undefined, ids: ProviderIds): WantedDiscount {
   const months = discountMonths(discount.duration)
   const percentOff = (discount as { percentOff?: number }).percentOff
   return {
     name: discount.name,
     code: discount.code ?? null,
-    ...(percentOff === undefined
-      ? { type: 'fixed' as const, amounts: fixedAmounts(key, catalog, discount, currency) }
-      : { type: 'percentage' as const, basisPoints: Math.round(percentOff * 100) }),
+    percentOff: percentOff === undefined ? null : Math.round(percentOff * 100) / 100,
+    amountOff: percentOff === undefined ? fixedAmounts(key, catalog, discount, currency) : null,
     duration: months === undefined ? discount.duration as 'once' | 'forever' : 'repeating',
-    ...(months === undefined ? {} : { months }),
-    startsAt: dateOf(key, 'startsAt', discount.startsAt),
-    endsAt: dateOf(key, 'endsAt', discount.endsAt),
+    months: months ?? null,
+    startsAt: timeOf(key, 'startsAt', discount.startsAt),
+    endsAt: timeOf(key, 'endsAt', discount.endsAt),
     maxRedemptions: discount.maxRedemptions ?? null,
     perCustomer: discount.perCustomer ?? null,
     productIds: discountProductKeys(discount, catalog).flatMap(product => ids.products[product] ?? []),
   }
 }
 
-/** The create payload of a wanted discount, tagged with its key. */
-function createPayload(key: string, wanted: WantedDiscount): DiscountPayload {
-  const base = {
-    name: wanted.name,
-    code: wanted.code,
-    startsAt: wanted.startsAt,
-    endsAt: wanted.endsAt,
-    maxRedemptions: wanted.maxRedemptions,
-    products: wanted.productIds,
-    duration: wanted.duration,
-    ...(wanted.months === undefined ? {} : { durationInMonths: wanted.months }),
-    metadata: { managedBy: MANAGED_BY, key },
-  }
-  return wanted.type === 'percentage'
-    ? { ...base, type: 'percentage', basisPoints: wanted.basisPoints! }
-    : { ...base, type: 'fixed', amounts: wanted.amounts! }
-}
-
-const time = (date: Date | null | undefined) => (date ? new Date(date).getTime() : null)
-const sameAmounts = (a: Record<string, number> | undefined, b: Record<string, number> | undefined) =>
+const sameAmounts = (a: Record<string, number> | null, b: Record<string, number> | null) =>
   JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort())
-
-/** One field a discount's patch sets: the provider's name for it, its value, and the catalog's name for it in the log. */
-interface PatchedField {
-  field: keyof DiscountPatch
-  value: unknown
-  label: string
-}
 
 const sortedIds = (ids: string[]) => [...ids].sort().join()
 
-/** The fields the catalog moved that may always change: name, code, dates, cap and products. */
-function mutableChanges(live: LiveDiscount, wanted: WantedDiscount): PatchedField[] {
-  const fields: Array<[keyof DiscountPatch, boolean, unknown]> = [
-    ['name', live.name !== wanted.name, wanted.name],
-    ['code', live.code !== wanted.code, wanted.code],
-    ['startsAt', time(live.startsAt) !== time(wanted.startsAt), wanted.startsAt],
-    ['endsAt', time(live.endsAt) !== time(wanted.endsAt), wanted.endsAt],
-    ['maxRedemptions', live.maxRedemptions !== wanted.maxRedemptions, wanted.maxRedemptions],
-    ['products', sortedIds(live.products.map(product => product.id)) !== sortedIds(wanted.productIds), wanted.productIds],
-  ]
-  return fields.filter(([, changed]) => changed).map(([field, , value]) => ({ field, value, label: field }))
+/** The terms that may always change, each with the catalog's name for it in the log. */
+const MUTABLE_TERMS = { name: 'name', code: 'code', startsAt: 'startsAt', endsAt: 'endsAt', maxRedemptions: 'maxRedemptions', productIds: 'products' } as const
+
+/** The terms the catalog moved that may always change: name, code, dates, cap and products. */
+function mutableChanges(live: HeldDiscount, wanted: WantedDiscount): Array<keyof typeof MUTABLE_TERMS> {
+  return (Object.keys(MUTABLE_TERMS) as Array<keyof typeof MUTABLE_TERMS>).filter(term => term === 'productIds'
+    ? sortedIds(live.productIds) !== sortedIds(wanted.productIds)
+    : live[term] !== wanted[term])
 }
 
 /**
@@ -265,19 +200,21 @@ function mutableChanges(live: LiveDiscount, wanted: WantedDiscount): PatchedFiel
  * redeemed the discount: its amount and its months, each with what the
  * drift says of it.
  */
-function termChanges(live: LiveDiscount, wanted: WantedDiscount): Array<PatchedField & { says: string }> {
-  const changes: Array<PatchedField & { says: string }> = []
-  if (wanted.type === 'percentage' && live.basisPoints !== wanted.basisPoints) {
-    changes.push({ field: 'basisPoints', value: wanted.basisPoints, label: 'percentOff', says: `${(live.basisPoints ?? 0) / 100}% off, catalog says ${wanted.basisPoints! / 100}%` })
+function termChanges(live: HeldDiscount, wanted: WantedDiscount): Array<{ term: 'percentOff' | 'amountOff' | 'months', says: string }> {
+  const changes: ReturnType<typeof termChanges> = []
+  if (wanted.percentOff !== null && live.percentOff !== wanted.percentOff) {
+    changes.push({ term: 'percentOff', says: `${live.percentOff}% off, catalog says ${wanted.percentOff}%` })
   }
-  if (wanted.type === 'fixed' && !sameAmounts(live.amounts, wanted.amounts)) {
-    changes.push({ field: 'amounts', value: wanted.amounts, label: 'amountOff', says: `takes off ${JSON.stringify(live.amounts ?? {})}, catalog says ${JSON.stringify(wanted.amounts)}` })
+  if (wanted.amountOff !== null && !sameAmounts(live.amountOff, wanted.amountOff)) {
+    changes.push({ term: 'amountOff', says: `takes off ${JSON.stringify(live.amountOff ?? {})}, catalog says ${JSON.stringify(wanted.amountOff)}` })
   }
-  if (wanted.months !== undefined && live.durationInMonths !== wanted.months) {
-    changes.push({ field: 'durationInMonths', value: wanted.months, label: 'months', says: `lasts ${live.durationInMonths ?? '?'} months, catalog says ${wanted.months}` })
+  if (wanted.months !== null && live.months !== wanted.months) {
+    changes.push({ term: 'months', says: `lasts ${live.months ?? '?'} months, catalog says ${wanted.months}` })
   }
   return changes
 }
+
+const kindOf = ({ percentOff }: DiscountTerms) => percentOff === null ? 'fixed' : 'percentage'
 
 /**
  * How a live discount differs from the catalog's: the patch that brings
@@ -285,17 +222,18 @@ function termChanges(live: LiveDiscount, wanted: WantedDiscount): Array<PatchedF
  * changes a type or a duration, and keeps the amount and the months once
  * the discount is redeemed.
  */
-function compare(live: LiveDiscount, wanted: WantedDiscount): { patch: DiscountPatch, fields: string[], drift: string[] } {
+function compare(live: HeldDiscount, wanted: WantedDiscount): { patch: Partial<DiscountTerms>, fields: string[], drift: string[] } {
   const fixed = [
-    live.type === wanted.type ? null : `a ${live.type} discount, catalog says ${wanted.type}`,
+    kindOf(live) === kindOf(wanted) ? null : `a ${kindOf(live)} discount, catalog says ${kindOf(wanted)}`,
     live.duration === wanted.duration ? null : `lasts ${live.duration}, catalog says ${wanted.duration}`,
   ].filter((entry): entry is string => entry !== null)
   const terms = fixed.length > 0 ? [] : termChanges(live, wanted)
-  const redeemed = live.redemptionsCount > 0
-  const changes = [...mutableChanges(live, wanted), ...(redeemed ? [] : terms)]
+  const redeemed = live.redemptions > 0
+  const mutable = mutableChanges(live, wanted)
+  const patched = [...mutable, ...(redeemed ? [] : terms.map(change => change.term))]
   return {
-    patch: Object.fromEntries(changes.map(change => [change.field, change.value])) as DiscountPatch,
-    fields: changes.map(change => change.label),
+    patch: Object.fromEntries(patched.map(term => [term, wanted[term]])),
+    fields: [...mutable.map(term => MUTABLE_TERMS[term]), ...(redeemed ? [] : terms.map(change => change.term))],
     drift: [...fixed, ...(redeemed ? terms.map(change => change.says) : [])],
   }
 }
@@ -306,25 +244,22 @@ function compare(live: LiveDiscount, wanted: WantedDiscount): { patch: DiscountP
  *
  * @internal
  */
-export function discountTerms(live: LiveDiscount): BillingCatalogDiscount {
-  const iso = (date: Date | null) => (date ? new Date(date).toISOString() : undefined)
-  const startsAt = iso(live.startsAt)
-  const endsAt = iso(live.endsAt)
+export function discountTerms(live: HeldDiscount): Discount {
   return {
     id: live.id,
     name: live.name,
     ...(live.code ? { code: live.code } : {}),
-    ...(live.type === 'percentage' ? { percentOff: (live.basisPoints ?? 0) / 100 } : { amountOff: live.amounts ?? {} }),
-    duration: live.duration as BillingCatalogDiscount['duration'],
-    ...(live.duration === 'repeating' && live.durationInMonths !== undefined ? { months: live.durationInMonths } : {}),
-    ...(startsAt ? { startsAt } : {}),
-    ...(endsAt ? { endsAt } : {}),
-    productIds: live.products.map(product => product.id),
+    ...(live.percentOff === null ? { amountOff: live.amountOff ?? {} } : { percentOff: live.percentOff }),
+    duration: live.duration,
+    ...(live.duration === 'repeating' && live.months !== null ? { months: live.months } : {}),
+    ...(live.startsAt === null ? {} : { startsAt: new Date(live.startsAt).toISOString() }),
+    ...(live.endsAt === null ? {} : { endsAt: new Date(live.endsAt).toISOString() }),
+    productIds: live.productIds,
   }
 }
 
 /** Whether a managed discount was retired: ended, its code freed, tagged so the key finds it no more. */
-const isRetiredTag = (metadata: Record<string, unknown>) => metadata.retired === true
+const isRetired = (discount: HeldDiscount) => discount.metadata.retired === true
 
 /** What a public promotion lacks to keep it from running without limit. */
 function openEnded(discount: CatalogDiscount): string[] {
@@ -336,11 +271,9 @@ function openEnded(discount: CatalogDiscount): string[] {
 }
 
 export interface DiscountSyncContext {
-  client: Polar
-  /** Where the per-customer limit's raw calls go. */
-  limitTarget: DiscountLimitTarget
+  provider: Pick<PolarProvider, 'discounts'>
   /** The products' ids, written by the sync before the discounts. */
-  ids: CatalogIds
+  ids: ProviderIds
   currency: string | undefined
   dryRun: boolean
   adopt: Record<string, string>
@@ -356,13 +289,13 @@ export interface DiscountSyncContext {
  *
  * @internal
  */
-export async function syncDiscounts(catalog: BillingCatalog, context: DiscountSyncContext): Promise<void> {
-  const { client, ids } = context
+export async function syncDiscounts(catalog: Catalog, context: DiscountSyncContext): Promise<void> {
+  const { provider, ids } = context
   const now = Date.now()
-  const listed = await listAllPages(page => discountsList(client, { limit: 100, page })) as unknown as LiveDiscount[]
-  const managed = listed.filter(discount => discount.metadata?.managedBy === MANAGED_BY)
-  const live = (key: string) => managed.filter(discount => discount.metadata.key === key && !isRetiredTag(discount.metadata))
-  const recorded: Record<string, BillingCatalogDiscount> = {}
+  const listed = await provider.discounts.list()
+  const managed = listed.filter(discount => discount.managed)
+  const live = (key: string) => managed.filter(discount => discount.key === key && !isRetired(discount))
+  const recorded: Record<string, Discount> = {}
   // Retired first: a retired discount frees the code a new key may take over.
   const entries = Object.entries(catalog.discounts ?? {}).sort(([, a], [, b]) => Number(Boolean(b.retired)) - Number(Boolean(a.retired)))
   for (const [key, discount] of entries) {
@@ -375,7 +308,7 @@ export async function syncDiscounts(catalog: BillingCatalog, context: DiscountSy
 }
 
 /** Record an adopted discount's terms under its key, as it is; say so when the provider has no such id. */
-function adoptDiscount(key: string, listed: LiveDiscount[], recorded: Record<string, BillingCatalogDiscount>, { adopt, log }: DiscountSyncContext): void {
+function adoptDiscount(key: string, listed: HeldDiscount[], recorded: Record<string, Discount>, { adopt, log }: DiscountSyncContext): void {
   const adopted = listed.find(item => item.id === adopt[key])
   if (adopted) recorded[key] = discountTerms(adopted)
   log.push(adopted
@@ -387,11 +320,11 @@ function adoptDiscount(key: string, listed: LiveDiscount[], recorded: Record<str
  * One catalog discount: the newest the provider has for its key kept in
  * line, or a new one, its per-customer limit set, and its terms recorded.
  */
-async function syncDiscount(key: string, discount: CatalogDiscount, found: LiveDiscount[], catalog: BillingCatalog, recorded: Record<string, BillingCatalogDiscount>, context: DiscountSyncContext, now: number): Promise<void> {
+async function syncDiscount(key: string, discount: CatalogDiscount, found: HeldDiscount[], catalog: Catalog, recorded: Record<string, Discount>, context: DiscountSyncContext, now: number): Promise<void> {
   const { ids, currency, log } = context
   const wanted = wantedOf(key, discount, catalog, currency, ids)
   if (found.length > 1) log.push({ action: 'warn', kind: 'discount', key, note: `${found.length} discounts at the provider carry this key: the newest is kept in line, the others are left as they are` })
-  const existing = found.sort((a, b) => time(b.createdAt)! - time(a.createdAt)!)[0]
+  const existing = found.sort((a, b) => b.createdAt - a.createdAt)[0]
   // A product with no id yet (a dry run's would-create) can't be named, and
   // the provider reads a discount for no products as one for every product.
   const unsynced = discountProductKeys(discount, catalog).filter(product => !ids.products[product])
@@ -409,26 +342,25 @@ async function syncDiscount(key: string, discount: CatalogDiscount, found: LiveD
 }
 
 /** Report each managed discount whose key left the catalog: it stays redeemable, and nothing ends it but a retirement. */
-function reportLeftKeys(catalog: BillingCatalog, managed: LiveDiscount[], log: SyncLogEntry[]): void {
+function reportLeftKeys(catalog: Catalog, managed: HeldDiscount[], log: SyncLogEntry[]): void {
   const known = new Set(Object.keys(catalog.discounts ?? {}))
   for (const discount of managed) {
-    const key = typeof discount.metadata.key === 'string' ? discount.metadata.key : ''
-    if (key && !known.has(key) && !isRetiredTag(discount.metadata)) {
+    const { key } = discount
+    if (key && !known.has(key) && !isRetired(discount)) {
       log.push({ action: 'drift', kind: 'discount', key, id: discount.id, note: 'managed remotely but no longer in the catalog: it stays redeemable until it is retired (`retired: true`) or ended at the provider' })
     }
   }
 }
 
 /** Create a discount the provider has none of for its key; on a dry run, only say so. */
-async function createDiscount(key: string, wanted: WantedDiscount, { client, dryRun, log }: DiscountSyncContext): Promise<LiveDiscount | undefined> {
+async function createDiscount(key: string, { perCustomer: _limit, ...terms }: WantedDiscount, { provider, dryRun, log }: DiscountSyncContext): Promise<HeldDiscount | undefined> {
   if (dryRun) {
     log.push({ action: 'would-create', kind: 'discount', key })
     return undefined
   }
-  const created = await discountsCreate(client, createPayload(key, wanted))
-  if (!created.ok) throw created.error
-  log.push({ action: 'created', kind: 'discount', key, id: created.value.id })
-  return created.value as unknown as LiveDiscount
+  const created = await provider.discounts.upsert({ key, ...terms })
+  log.push({ action: 'created', kind: 'discount', key, id: created.id })
+  return created
 }
 
 /**
@@ -436,11 +368,11 @@ async function createDiscount(key: string, wanted: WantedDiscount, { client, dry
  * may not. A later end on a public discount that has started is a new
  * promotion, not the same one running longer: said, and patched.
  */
-async function updateDiscount(key: string, existing: LiveDiscount, wanted: WantedDiscount, { client, dryRun, log }: DiscountSyncContext, now: number): Promise<LiveDiscount> {
+async function updateDiscount(key: string, existing: HeldDiscount, wanted: WantedDiscount, { provider, dryRun, log }: DiscountSyncContext, now: number): Promise<HeldDiscount> {
   const { patch, fields, drift } = compare(existing, wanted)
-  const started = (time(existing.startsAt) ?? time(existing.createdAt)!) <= now
-  const liveEnd = time(existing.endsAt)
-  const wantedEnd = time(wanted.endsAt)
+  const started = (existing.startsAt ?? existing.createdAt) <= now
+  const liveEnd = existing.endsAt
+  const wantedEnd = wanted.endsAt
   if (wanted.code && started && liveEnd !== null && (wantedEnd === null || wantedEnd > liveEnd)) {
     log.push({ action: 'warn', kind: 'discount', key, note: `its end moves from ${new Date(liveEnd).toISOString()} to ${wantedEnd === null ? 'never' : new Date(wantedEnd).toISOString()} after it started: a deadline that moves is not a real one — announce the later end as a new promotion` })
   }
@@ -455,10 +387,9 @@ async function updateDiscount(key: string, existing: LiveDiscount, wanted: Wante
     log.push({ action: 'would-update', kind: 'discount', key, id: existing.id, note: fields.join(', ') })
     return existing
   }
-  const updated = await discountsUpdate(client, { id: existing.id, discountUpdate: patch })
-  if (!updated.ok) throw updated.error
+  const updated = await provider.discounts.upsert({ id: existing.id, key, ...patch })
   log.push({ action: 'updated', kind: 'discount', key, id: existing.id, note: fields.join(', ') })
-  return updated.value as unknown as LiveDiscount
+  return updated
 }
 
 /**
@@ -466,7 +397,7 @@ async function updateDiscount(key: string, existing: LiveDiscount, wanted: Wante
  * and tag it retired, so its key finds it no more. Whoever redeemed it
  * keeps it for its duration.
  */
-async function retireDiscount(key: string, found: LiveDiscount[], { client, dryRun, log }: DiscountSyncContext, now: number): Promise<void> {
+async function retireDiscount(key: string, found: HeldDiscount[], { provider, dryRun, log }: DiscountSyncContext, now: number): Promise<void> {
   if (found.length === 0) {
     log.push({ action: 'exists', kind: 'discount', key, note: 'retired' })
     return
@@ -476,37 +407,34 @@ async function retireDiscount(key: string, found: LiveDiscount[], { client, dryR
       log.push({ action: 'would-archive', kind: 'discount', key, id: discount.id, note: 'would end now and free its code' })
       continue
     }
-    const ended = time(discount.endsAt)
-    const updated = await discountsUpdate(client, {
+    await provider.discounts.upsert({
       id: discount.id,
-      discountUpdate: {
-        ...(ended === null || ended > now ? { endsAt: new Date(now) } : {}),
-        code: null,
-        metadata: { ...discount.metadata as Record<string, string | number | boolean>, managedBy: MANAGED_BY, key, retired: true },
-      },
+      key,
+      ...(discount.endsAt === null || discount.endsAt > now ? { endsAt: now } : {}),
+      code: null,
+      metadata: { ...discount.metadata, retired: true },
     })
-    if (!updated.ok) throw updated.error
     log.push({ action: 'archived', kind: 'discount', key, id: discount.id, note: 'ended, its code freed; whoever redeemed it keeps it for its duration' })
   }
 }
 
 /**
- * Set the per-customer limit through the raw helper when it differs (on a
+ * Set the per-customer limit, a read and a write of its own, when it differs (on a
  * dry run, only say so); a failure is said, not thrown.
  */
-async function alignPerCustomer(key: string, id: string, wanted: number | null, { limitTarget, dryRun, log }: DiscountSyncContext): Promise<void> {
+async function alignPerCustomer(key: string, id: string, wanted: number | null, { provider, dryRun, log }: DiscountSyncContext): Promise<void> {
   try {
-    const current = await readPerCustomerLimit(limitTarget, id)
+    const current = await provider.discounts.customerLimit(id)
     if (current === wanted) return
     if (dryRun) {
       log.push({ action: 'would-update', kind: 'discount', key, id, note: `per-customer limit ${current ?? 'none'} → ${wanted ?? 'none'}` })
       return
     }
-    await writePerCustomerLimit(limitTarget, id, wanted)
+    await provider.discounts.setCustomerLimit(id, wanted)
     log.push({ action: 'updated', kind: 'discount', key, id, note: wanted === null ? 'per-customer limit lifted' : `at most ${wanted} per customer` })
   }
   catch (error) {
-    log.push({ action: 'warn', kind: 'discount', key, id, note: `the per-customer limit could not be read or set (${error instanceof Error ? error.message : String(error)}): set it in the provider's dashboard` })
+    log.push({ action: 'warn', kind: 'discount', key, id, note: `the per-customer limit could not be read or set (${error instanceof BillingHttpError && error.statusCode > 0 ? `the provider answered ${error.statusCode}` : 'the provider did not answer'}): set it in the provider's dashboard` })
   }
 }
 
@@ -517,7 +445,7 @@ async function alignPerCustomer(key: string, id: string, wanted: number | null, 
  *
  * @internal
  */
-export function scopedForeverDiscounts(catalog: BillingCatalog): string[] {
+export function scopedForeverDiscounts(catalog: Catalog): string[] {
   const sold = Object.entries(catalog.plans ?? {}).filter(([key, plan]) => !plan.retired && key !== freePlanOf(catalog)?.[0]).map(([key]) => key)
   return Object.entries(catalog.discounts ?? {})
     .filter(([, discount]) => !discount.retired && discount.duration === 'forever')

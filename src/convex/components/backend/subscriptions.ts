@@ -1,18 +1,18 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server.js'
-import { vRenewalConsent, vSaveOfferTerms } from './schema.js'
+import { vBillingProvider, vRenewalConsent, vSaveOfferTerms } from './schema.js'
 
 // The billing lifecycle's own records: the cancel flow's save
 // offers, the renewal consent proof, what was sent once (an annual reminder,
 // an abandoned checkout's hand-off) and the withdrawals. The app's
-// `setupBilling` decides; these only keep what it decided, each write
+// the billing domain decides; these only keep what it decided, each write
 // checked and taken once.
 
 /** How long an offer stays open after the cancel flow made it: the flow is one sitting. */
 export const SAVE_OFFER_OPEN_MS = 60 * 60 * 1000
 
 /** A confirmed consent proof, as an administrator reads it. */
-const vConsentProof = vRenewalConsent.omit('checkoutId', 'entityId', 'createdAt', 'consentedAt').extend({ consentedAt: v.number() })
+const vConsentProof = vRenewalConsent.omit('checkoutId', 'entityId', 'createdAt', 'consentedAt', 'keepUntil').extend({ consentedAt: v.number() })
 
 const vOfferRow = v.object({
   id: v.string(),
@@ -100,7 +100,7 @@ export const releaseOffer = mutation({
 
 /** The renewal consent a checkout showed, kept as it is made and confirmed when its subscription arrives. */
 export const recordConsent = mutation({
-  args: vRenewalConsent.omit('createdAt', 'subscriptionId', 'consentedAt'),
+  args: vRenewalConsent.omit('createdAt', 'subscriptionId', 'consentedAt', 'keepUntil'),
   returns: v.null(),
   handler: async (ctx, args) => {
     const existing = await ctx.db.query('billingRenewalConsents').withIndex('checkoutId', q => q.eq('checkoutId', args.checkoutId)).first()
@@ -109,14 +109,23 @@ export const recordConsent = mutation({
   },
 })
 
-/** The subscription a checkout started arrived: its consent proof is confirmed, with the time it was given. Answers whether one was. */
+/**
+ * The subscription a checkout started arrived: its consent proof is
+ * confirmed, with the time it was given, and with what each renewal
+ * charges as the provider holds the subscription, where the records keep
+ * it (a pipeline provider's, named by `provider`): a code or a trial on
+ * the checkout leaves the catalog's price, which was kept as it opened,
+ * wrong. Answers whether one was.
+ */
 export const confirmConsent = mutation({
-  args: { checkoutId: v.string(), subscriptionId: v.string(), at: v.number() },
+  args: { checkoutId: v.string(), subscriptionId: v.string(), at: v.number(), provider: v.optional(vBillingProvider) },
   returns: v.boolean(),
-  handler: async (ctx, { checkoutId, subscriptionId, at }) => {
+  handler: async (ctx, { checkoutId, subscriptionId, at, provider }) => {
     const row = await ctx.db.query('billingRenewalConsents').withIndex('checkoutId', q => q.eq('checkoutId', checkoutId)).first()
     if (!row || row.consentedAt !== undefined) return false
-    await ctx.db.patch('billingRenewalConsents', row._id, { subscriptionId, consentedAt: at })
+    const subscription = provider ? await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', subscriptionId)).unique() : null
+    const charged = subscription?.amount != null && subscription.currency ? { amount: subscription.amount, currency: subscription.currency } : {}
+    await ctx.db.patch('billingRenewalConsents', row._id, { subscriptionId, consentedAt: at, ...charged })
     return true
   },
 })
@@ -162,17 +171,6 @@ export const markOnce = mutation({
     if (row) await ctx.db.patch('billingLifecycleMarks', row._id, { at: now })
     else await ctx.db.insert('billingLifecycleMarks', { key, at: now })
     return true
-  },
-})
-
-/** Give a mark back: the step it stood for failed after it was taken. */
-export const unmark = mutation({
-  args: { key: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { key }) => {
-    const row = await ctx.db.query('billingLifecycleMarks').withIndex('key', q => q.eq('key', key)).first()
-    if (row) await ctx.db.delete('billingLifecycleMarks', row._id)
-    return null
   },
 })
 

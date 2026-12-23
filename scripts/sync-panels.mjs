@@ -9,7 +9,7 @@
 // template is a Nuxt 4 app (`app/` + `backend/`); the site keeps the flat
 // layout (pages/, components/ … at its root), so `app/<x>` lands at
 // `website/<x>` and `backend/<x>` at `website/backend/<x>`, byte for byte,
-// with three exceptions:
+// with four exceptions:
 //
 // - `app/layouts/default.vue` becomes `layouts/panels.vue`: the site's
 //   default layout is the docs', and its nuxt.config gives every
@@ -18,7 +18,9 @@
 //   the other pages keep their paths and the site's `pages:extend` hook
 //   mounts them under /playground (website/shared/panels.ts);
 // - `backend/routes.ts` says `base = '/playground'`, where the site mounts
-//   the pages, so the links the backend writes open there.
+//   the pages, so the links the backend writes open there;
+// - `backend/convex.config.ts` also mounts the sharded counter the docs
+//   demos' counter (`backend/counter.ts`, the site's own) counts with.
 //
 // What only the template has (its config, its root component, its
 // stylesheet, its tests) is never copied; what only the site has (its
@@ -64,8 +66,9 @@ export const TEMPLATE_ONLY = [
   // The catalog's ids for the template's own Polar organization; the site
   // syncs its own (`billing sync`), and owns the file.
   /^backend\/billing\.generated\.ts$/,
-  // The pages' paths, which the module writes from each app's `backend.pages`.
-  /^backend\/paths\.generated\.ts$/,
+  // The paths, brand and labels, which the module writes from each app's
+  // nuxt.config and app.config.
+  /^backend\/config\.generated\.ts$/,
   // Tests run against the template (vitest.config.ts there); the site has no
   // runner for them, and Convex would push nothing from them anyway.
   /\.test\.ts$/,
@@ -75,15 +78,14 @@ export const TEMPLATE_ONLY = [
  * Site files the sync never writes nor removes. Its config and its own
  * pages, the docs demos' counter (`::demo-counter`), the try kit's seeding
  * functions, and what is generated for the site's own deployment and config
- * (codegen, the billing ids, the pages' paths the module writes from
- * `backend.pages`). components/ is the docs' too: only the files Panels has
+ * (codegen, the billing ids, the config the module writes from its
+ * nuxt.config and app.config). components/ is the docs' too: only the files Panels has
  * are written there.
  */
 export const OWNED = [
   /^nuxt\.config\.ts$/,
   /^app\.config\.ts$/,
   /^pages\/login\.vue$/,
-  /^pages\/__parts\.vue$/,
   /^pages\/\[\[lang\]\]\//,
   /^pages\/playground\/offline\.vue$/,
   /^middleware\/playground-offline\.global\.ts$/,
@@ -92,7 +94,7 @@ export const OWNED = [
   /^backend\/counter\.ts$/,
   /^backend\/personas\.ts$/,
   /^backend\/billing\.generated\.ts$/,
-  /^backend\/paths\.generated\.ts$/,
+  /^backend\/config\.generated\.ts$/,
 ]
 
 /** The site's folders the sync owns: a file there that is neither synced nor owned is stale. */
@@ -132,6 +134,21 @@ export function mountRoutes(text) {
   return lines.join('\n')
 }
 
+/** The component the site mounts beside Panels' own: the sharded counter its docs demos' counter counts with. */
+export const SITE_MOUNT = { local: 'shardedCounter', from: '@convex-dev/sharded-counter/convex.config' }
+
+/** The site's backend/convex.config.ts: the template's, with {@link SITE_MOUNT} imported after its last import and used after its last mount. */
+export function mountSiteComponents(text) {
+  const lines = text.split('\n')
+  const lastIndex = pattern => lines.findLastIndex(line => pattern.test(line))
+  const imported = lastIndex(/^import /)
+  const used = lastIndex(/^app\.use\(/)
+  if (imported === -1 || used === -1) throw new Error('templates/panels/backend/convex.config.ts must import its components and mount them with app.use(…), one a line')
+  lines.splice(used + 1, 0, `app.use(${SITE_MOUNT.local})`)
+  lines.splice(imported + 1, 0, `import ${SITE_MOUNT.local} from '${SITE_MOUNT.from}'`)
+  return lines.join('\n')
+}
+
 /** Every synced site path → the content it must have. */
 export function expected() {
   const files = FOLDERS.flatMap(({ from }) => walkDir(join(SOURCE, from)).map(file => `${from}/${file}`)).sort()
@@ -142,7 +159,7 @@ export function expected() {
     if (isOwned(target)) throw new Error(`templates/panels/${file} would overwrite website/${target}, which the site owns`)
     if (want.has(target)) throw new Error(`two template files land on website/${target}`)
     const text = readFileSync(join(SOURCE, file), 'utf8')
-    want.set(target, file === 'backend/routes.ts' ? mountRoutes(text) : text)
+    want.set(target, file === 'backend/routes.ts' ? mountRoutes(text) : file === 'backend/convex.config.ts' ? mountSiteComponents(text) : text)
   }
   return want
 }

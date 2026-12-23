@@ -3,9 +3,9 @@ import { reactive } from 'vue'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
-import { backendError } from '../../src/convex/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
-import { forgetInvite, keptInvite } from '../../src/runtime/vue/utils/kept-invite'
+import { backendError } from '#hub/errors'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import { forgetInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 import { registerComponents } from '../helpers/register-components'
 
 // The page an access link opens, `/invite`: the test app has no pages, so
@@ -14,7 +14,7 @@ const route = reactive<{ path: string, fullPath: string, params: Record<string, 
 mockNuxtImport('useRoute', () => () => route)
 
 await registerComponents('InviteRedeem')
-const { default: InviteRedeem } = await import('../../src/runtime/vue/components/auth/InviteRedeem.vue')
+const { default: InviteRedeem } = await import('../../src/runtime/access/components/InviteRedeem.vue')
 
 // <InviteRedeem> over the backend mock, built on useInvite: a link's token
 // checked on arrival, a code typed by hand when no link brought one that
@@ -30,12 +30,12 @@ beforeEach(() => {
   Object.assign(route, { query: {} })
   window.history.replaceState(null, '', '/invite')
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
-function backendWith(options: { phase?: string, user?: Record<string, unknown>, valid?: string[] } = {}): BackendMock {
-  const backend = createBackendMock({ ...(options.user ? { user: options.user } : {}), queries: { 'access:getAccessPhase': { phase: options.phase ?? 'early-access' } } })
+function backendWith(options: { phase?: string, user?: Record<string, unknown>, valid?: string[] } = {}): MockBackend {
+  const backend = mockBackend({ ...(options.user ? { user: options.user } : {}), queries: { 'backend:getAccessPhase': { phase: options.phase ?? 'early-access' } } })
   const valid = options.valid ?? [TOKEN]
-  backend.stub('access:checkInvite', (args: { code: string }) => ({ status: valid.includes(args.code) ? 'valid' : 'unknown' }))
+  backend.stub('backend:checkInvite', (args: { code: string }) => ({ status: valid.includes(args.code) ? 'valid' : 'unknown' }))
   return backend
 }
 
@@ -54,7 +54,7 @@ describe('the invite page', () => {
     const backend = backendWith()
     window.history.replaceState(null, '', `/invite#${TOKEN}`)
     const wrapper = await page()
-    expect(backend.callsTo('access:checkInvite')).toEqual([{ code: TOKEN }])
+    expect(backend.callsTo('backend:checkInvite')).toEqual([{ code: TOKEN }])
     expect(window.location.hash).toBe('')
     expect(state(wrapper)).toBe('valid')
     expect(part(wrapper, 'invite-continue').attributes('href')).toBe('/login')
@@ -66,7 +66,7 @@ describe('the invite page', () => {
     const backend = backendWith({ valid: ['7KQ2M-XW9PA'] })
     const wrapper = await page()
     expect(state(wrapper)).toBe('blank')
-    expect(backend.callsTo('access:checkInvite')).toEqual([])
+    expect(backend.callsTo('backend:checkInvite')).toEqual([])
     expect(part(wrapper, 'invite-status').text()).toBe('Open the invite link you were given, or enter its code.')
     expect(part(wrapper, 'invite-waitlist').find('a').attributes('href')).toBe('/waitlist')
     const input = part(wrapper, 'input-invite-code')
@@ -80,7 +80,7 @@ describe('the invite page', () => {
     await part(wrapper, 'input-invite-code').setValue(' 7KQ2M-XW9PA ')
     await part(wrapper, 'invite-form').trigger('submit')
     await flushPromises()
-    expect(backend.callsTo('access:checkInvite')).toEqual([{ code: 'nope' }, { code: '7KQ2M-XW9PA' }])
+    expect(backend.callsTo('backend:checkInvite')).toEqual([{ code: 'nope' }, { code: '7KQ2M-XW9PA' }])
     expect(state(wrapper)).toBe('valid')
     expect(part(wrapper, 'invite-form').exists()).toBe(false)
     expect(keptInvite()).toBe('7KQ2M-XW9PA')
@@ -101,7 +101,7 @@ describe('the invite page', () => {
     expect(part(dead, 'invite-form').exists()).toBe(true)
     dead.unmount()
 
-    backend.fail('access:checkInvite', backendError('rate_limited'))
+    backend.fail('backend:checkInvite', backendError('rate_limited'))
     window.history.replaceState(null, '', `/invite#${TOKEN}`)
     const failed = await page()
     expect(state(failed)).toBe('error')
@@ -114,7 +114,7 @@ describe('the invite page', () => {
     window.history.replaceState(null, '', `/invite#${TOKEN}`)
     const wrapper = await page()
     expect(state(wrapper)).toBe('member')
-    expect(backend.callsTo('access:checkInvite')).toEqual([])
+    expect(backend.callsTo('backend:checkInvite')).toEqual([])
     expect(keptInvite()).toBeNull()
     // A bearer token: never in an address bar they copy, whoever holds the session.
     expect(window.location.hash).toBe('')
@@ -129,7 +129,7 @@ describe('the invite page', () => {
     window.history.replaceState(null, '', `/invite#${TOKEN}`)
     const wrapper = await page()
     expect(state(wrapper)).toBe('checking')
-    expect(backend.callsTo('access:checkInvite')).toEqual([])
+    expect(backend.callsTo('backend:checkInvite')).toEqual([])
     // Off the address before the session is known: out of the history and of an error report's URL.
     expect(window.location.hash).toBe('')
     wrapper.unmount()
@@ -137,7 +137,7 @@ describe('the invite page', () => {
     const reloaded = await page()
     backend.state.isLoading = false
     await flushPromises()
-    expect(backend.callsTo('access:checkInvite')).toEqual([{ code: TOKEN }])
+    expect(backend.callsTo('backend:checkInvite')).toEqual([{ code: TOKEN }])
     expect(state(reloaded)).toBe('valid')
   })
 

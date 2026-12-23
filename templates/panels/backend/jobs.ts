@@ -1,7 +1,5 @@
-import { defineJobQueue } from 'nuxt-backend/ai'
-import { MINUTE } from 'nuxt-backend/rate-limit'
-import { components } from './_generated/api'
-import { ai } from './ai'
+import { MINUTE } from 'nuxt-backend/server'
+import { backend } from './backend'
 
 // The generation queue. Each job runs on Convex's Workflow component, so a
 // deploy or a restart picks it up after its last finished step.
@@ -10,8 +8,7 @@ import { ai } from './ai'
 //   ten-minute head start.
 // - `models` sets where the image model's limit starts: the queue halves it
 //   on a 429 and grows it back on success.
-export const jobs = defineJobQueue(components, {
-  ai,
+export const jobs = backend.ai.defineQueue({
   perOwner: 1,
   tiers: {
     priority: { feature: 'priority_queue', headStart: 10 * MINUTE },
@@ -23,4 +20,4 @@ export const jobs = defineJobQueue(components, {
 })
 
 // The functions behind useJob() and the admin console's Queue tab.
-export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs.api
+export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs

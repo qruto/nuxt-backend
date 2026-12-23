@@ -1,6 +1,7 @@
 import { paginationOptsValidator, paginationResultValidator } from 'convex/server'
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
+import { vSuppression, vSuppressionOrigin } from '../../email/validators.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 
 /**
@@ -24,8 +25,6 @@ export const LIFTED_SUPPRESSION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
 /** The most rows one admin page lists. */
 const PAGE_MAX = 100
-
-export const vSuppressionOrigin = v.union(v.literal('bounce'), v.literal('complaint'), v.literal('manual'), v.literal('dropped'))
 
 /** An address as the copy keys it. */
 export function suppressionKey(email: string): string {
@@ -84,12 +83,6 @@ export const isSuppressed = query({
     const row = await rowOf(ctx, email)
     return Boolean(row && row.liftedAt === undefined)
   },
-})
-
-const vSuppression = v.object({
-  email: v.string(),
-  origin: vSuppressionOrigin,
-  suppressedAt: v.number(),
 })
 
 /** The addresses suppressed now, newest first, a page at a time. */

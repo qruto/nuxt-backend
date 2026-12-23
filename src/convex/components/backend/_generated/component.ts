@@ -228,7 +228,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { userId: string },
-        any,
+        null | {
+          data: any;
+          email: string;
+          lists: Array<string>;
+          ownedAlone: Array<string>;
+        },
         Name
       >;
       exportStatus: FunctionReference<
@@ -262,14 +267,20 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       forget: FunctionReference<
         "mutation",
         "internal",
-        { email?: string; userId?: string },
+        {
+          appBilling?: boolean;
+          email?: string;
+          forward?: string;
+          userId?: string;
+          workspaceId?: string;
+        },
         { deleted: Array<string>; email?: string; left: Array<string> },
         Name
       >;
       forgetDue: FunctionReference<
         "mutation",
         "internal",
-        { userId: string },
+        { appBilling?: boolean; forward?: string; userId: string },
         | { deleted: Array<string>; email?: string; left: Array<string> }
         | null
         | { deletesAt: number; postponed: Array<string> },
@@ -285,7 +296,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       reportFailure: FunctionReference<
         "mutation",
         "internal",
-        { attempts: number; source: string },
+        { attempts: number; forward?: string; source: string },
         null,
         Name
       >;
@@ -293,7 +304,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { graceMs: number; tokenHash: string; userId: string },
-        { created: boolean; deletesAt: number; requestedAt: number },
+        { deletesAt: number; requestedAt: number; timer: string | null },
         Name
       >;
       soleOwnerships: FunctionReference<
@@ -3409,6 +3420,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Array<string>,
         Name
       >;
+      keyAuthors: FunctionReference<
+        "query",
+        "internal",
+        { key: string; owner: string; store: string },
+        Array<string>,
+        Name
+      >;
       listDocuments: FunctionReference<
         "query",
         "internal",
@@ -3723,6 +3741,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             type: string;
           };
           forward?: string;
+          late?: { at: number; overtaken: boolean };
           notify?: { channels: Array<"app" | "email" | "push">; link?: string };
         },
         { deliveries: { email: boolean; inApp: boolean }; id: string },
@@ -3747,30 +3766,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       claimWelcome: FunctionReference<
         "mutation",
         "internal",
-        { address: string; entityId: string },
+        { address: string; entityId: string; previous?: Array<string> },
         boolean,
         Name
       >;
       clear: FunctionReference<"mutation", "internal", {}, null, Name>;
-      clearPendingSpends: FunctionReference<
-        "mutation",
-        "internal",
-        { userId: string },
-        null,
-        Name
-      >;
-      credit: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount: number;
-          externalId?: string;
-          meterId: string;
-          userId: string;
-        },
-        null,
-        Name
-      >;
       debit: FunctionReference<
         "mutation",
         "internal",
@@ -3816,7 +3816,20 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       finalize: FunctionReference<
         "mutation",
         "internal",
-        { externalId: string; finalAmount?: number; userId: string },
+        {
+          externalId: string;
+          finalAmount?: number;
+          spend?: {
+            amount: number;
+            meterId: string;
+            mirror?: {
+              provider: "polar" | "stripe" | "dodo" | "creem";
+              runner: string;
+            };
+            name: string;
+          };
+          userId: string;
+        },
         {
           balance: number;
           balanceBefore: number;
@@ -3824,18 +3837,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           released: number;
           settled: boolean;
         },
-        Name
-      >;
-      getBenefitMetadata: FunctionReference<
-        "query",
-        "internal",
-        { benefitIds: Array<string> },
-        Array<{
-          benefitId: string;
-          description?: string;
-          metadata: Record<string, string | number | boolean>;
-          updatedAt: number;
-        }>,
         Name
       >;
       getByUser: FunctionReference<
@@ -3851,6 +3852,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             licenseKey?: string;
             metadata?: Record<string, string | number | boolean>;
+            name?: string;
             repository?: string;
             type: string;
           }>;
@@ -3871,31 +3873,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { entityId: string; ownerUserId: string },
-        null,
-        Name
-      >;
-      noteSubscriptionState: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          state: null | { ended: boolean; ending: boolean; status: string };
-          subscriptionId: string;
-          userId: string;
-        },
-        null,
-        Name
-      >;
-      quotaKeys: FunctionReference<
-        "query",
-        "internal",
-        { userId: string },
-        Array<string>,
-        Name
-      >;
-      recordQuotaKey: FunctionReference<
-        "mutation",
-        "internal",
-        { key: string; userId: string },
         null,
         Name
       >;
@@ -3934,13 +3911,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         | { reserved: false; retryAfter: number },
         Name
       >;
-      settle: FunctionReference<
-        "mutation",
-        "internal",
-        { externalId: string; finalAmount?: number; userId: string },
-        null,
-        Name
-      >;
       subscriptionChanges: FunctionReference<
         "query",
         "internal",
@@ -3953,15 +3923,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
-      swapSubscriptionState: FunctionReference<
-        "mutation",
+      trialLeft: FunctionReference<
+        "query",
         "internal",
-        {
-          state: { ended: boolean; ending: boolean; status: string };
-          subscriptionId: string;
-          userId: string;
-        },
-        null | { ended: boolean; ending: boolean; status: string },
+        { entityId: string; holdMs: number; ownerUserId: string },
+        boolean,
         Name
       >;
       upsert: FunctionReference<
@@ -3976,6 +3942,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             licenseKey?: string;
             metadata?: Record<string, string | number | boolean>;
+            name?: string;
             repository?: string;
             type: string;
           }>;
@@ -3994,286 +3961,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      upsertBenefitMetadata: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          entries: Array<{
-            benefitId: string;
-            description?: string;
-            metadata: Record<string, string | number | boolean>;
-          }>;
-        },
-        null,
-        Name
-      >;
       userByCustomer: FunctionReference<
         "query",
         "internal",
         { customerId: string },
         string | null,
-        Name
-      >;
-    };
-    commerce: {
-      customerOf: FunctionReference<
-        "query",
-        "internal",
-        { entityId: string; provider: string },
-        string | null,
-        Name
-      >;
-      disputeOrder: FunctionReference<
-        "mutation",
-        "internal",
-        { orderId: string },
-        {
-          amount: number;
-          createdAt: number;
-          currency: string;
-          entityId: string;
-          orderId: string;
-          productId?: string;
-          provider: string;
-          refundedAmount: number;
-          status: "paid" | "refunded" | "partially_refunded" | "disputed";
-          subscriptionId?: string;
-          taxAmount?: number;
-        } | null,
-        Name
-      >;
-      entityOfCustomer: FunctionReference<
-        "query",
-        "internal",
-        { customerId: string; provider: string },
-        string | null,
-        Name
-      >;
-      failRefund: FunctionReference<
-        "mutation",
-        "internal",
-        { amount?: number; orderId: string; refundId: string },
-        {
-          order: {
-            amount: number;
-            createdAt: number;
-            currency: string;
-            entityId: string;
-            orderId: string;
-            productId?: string;
-            provider: string;
-            refundedAmount: number;
-            status: "paid" | "refunded" | "partially_refunded" | "disputed";
-            subscriptionId?: string;
-            taxAmount?: number;
-          };
-          restored: number;
-          undone: boolean;
-        } | null,
-        Name
-      >;
-      forgetEntity: FunctionReference<
-        "mutation",
-        "internal",
-        { entityId: string },
-        null,
-        Name
-      >;
-      getOrder: FunctionReference<
-        "query",
-        "internal",
-        { orderId: string },
-        {
-          amount: number;
-          createdAt: number;
-          currency: string;
-          entityId: string;
-          orderId: string;
-          productId?: string;
-          provider: string;
-          refundedAmount: number;
-          status: "paid" | "refunded" | "partially_refunded" | "disputed";
-          subscriptionId?: string;
-          taxAmount?: number;
-        } | null,
-        Name
-      >;
-      grantCredits: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount: number;
-          cycleEnd?: number;
-          cycleStart?: number;
-          externalId: string;
-          keep?: Array<string>;
-          meterId: string;
-          orderId?: string;
-          paidBy?: { since: number; subscriptionId: string };
-          rollover: boolean;
-          source: "plan" | "pack" | "grant";
-          userId: string;
-        },
-        { balance: number; granted: boolean },
-        Name
-      >;
-      grantedTo: FunctionReference<
-        "query",
-        "internal",
-        { externalId: string },
-        string | null,
-        Name
-      >;
-      holdReversal: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount?: number;
-          kind: "refund" | "dispute";
-          orderId: string;
-          refundId?: string;
-        },
-        boolean,
-        Name
-      >;
-      lapseSubscriptionGrants: FunctionReference<
-        "mutation",
-        "internal",
-        { subscriptionId: string; userId: string },
-        number,
-        Name
-      >;
-      linkCustomer: FunctionReference<
-        "mutation",
-        "internal",
-        { customerId: string; entityId: string; provider: string },
-        null,
-        Name
-      >;
-      linkGrants: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          externalIds: Array<string>;
-          from?: number;
-          orderId: string;
-          until?: number;
-          userId: string;
-        },
-        null,
-        Name
-      >;
-      listOrders: FunctionReference<
-        "query",
-        "internal",
-        {
-          entityId: string;
-          paginationOpts: {
-            cursor: string | null;
-            endCursor?: string | null;
-            id?: number;
-            maximumBytesRead?: number;
-            maximumRowsRead?: number;
-            numItems: number;
-          };
-        },
-        {
-          continueCursor: string;
-          isDone: boolean;
-          page: Array<{
-            amount: number;
-            createdAt: number;
-            currency: string;
-            entityId: string;
-            orderId: string;
-            productId?: string;
-            provider: string;
-            refundedAmount: number;
-            status: "paid" | "refunded" | "partially_refunded" | "disputed";
-            subscriptionId?: string;
-            taxAmount?: number;
-          }>;
-        },
-        Name
-      >;
-      recordOrder: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount: number;
-          currency: string;
-          entityId: string;
-          orderId: string;
-          productId?: string;
-          provider: string;
-          subscriptionId?: string;
-          taxAmount?: number;
-        },
-        boolean,
-        Name
-      >;
-      refundAttempt: FunctionReference<
-        "mutation",
-        "internal",
-        { orderId: string; refused?: number },
-        number,
-        Name
-      >;
-      refundOrder: FunctionReference<
-        "mutation",
-        "internal",
-        { amount?: number; orderId: string; refundId: string },
-        {
-          counted: boolean;
-          order: {
-            amount: number;
-            createdAt: number;
-            currency: string;
-            entityId: string;
-            orderId: string;
-            productId?: string;
-            provider: string;
-            refundedAmount: number;
-            status: "paid" | "refunded" | "partially_refunded" | "disputed";
-            subscriptionId?: string;
-            taxAmount?: number;
-          };
-        } | null,
-        Name
-      >;
-      revokeGrant: FunctionReference<
-        "mutation",
-        "internal",
-        { externalId: string; userId: string },
-        number,
-        Name
-      >;
-      revokeOrderGrants: FunctionReference<
-        "mutation",
-        "internal",
-        { orderId: string; userId: string },
-        number,
-        Name
-      >;
-      setPlanState: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          activeProductIds: Array<string>;
-          benefits: Array<{
-            benefitId: string;
-            files?: number;
-            grantedAt?: number;
-            id: string;
-            licenseKey?: string;
-            metadata?: Record<string, string | number | boolean>;
-            repository?: string;
-            type: string;
-          }>;
-          customerId?: string;
-          userId: string;
-        },
-        null,
         Name
       >;
     };
@@ -4371,6 +4063,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          forward?: string;
           owner: string;
           spendLimitUsd?: number;
           usage: {
@@ -4503,7 +4196,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "action",
         "internal",
         { body: string; headers: Record<string, string> },
-        { body: string; status: number; type?: string },
+        {
+          body: string;
+          deliveryId?: string;
+          lease?: number;
+          status: number;
+          type?: string;
+        },
         Name
       >;
       inbox: FunctionReference<
@@ -4606,14 +4305,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       clearFailure: FunctionReference<
         "mutation",
         "internal",
-        { email?: string; userId?: string },
+        { email?: string; userId?: string; workspaceId?: string },
         null,
         Name
       >;
       failure: FunctionReference<
         "query",
         "internal",
-        { email?: string; userId?: string },
+        { email?: string; userId?: string; workspaceId?: string },
         {
           deleted: Array<string>;
           done: Array<string>;
@@ -4623,6 +4322,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           left: Array<string>;
           rounds: number;
           userId?: string;
+          workspaceId?: string;
         } | null,
         Name
       >;
@@ -4639,6 +4339,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           left: Array<string>;
           rounds: number;
           userId?: string;
+          workspaceId?: string;
         }>,
         Name
       >;
@@ -4653,8 +4354,73 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           left: Array<string>;
           rounds: number;
           userId?: string;
+          workspaceId?: string;
         },
         null,
+        Name
+      >;
+      lost: FunctionReference<
+        "query",
+        "internal",
+        { timer: string },
+        { deletions: number; due: number; retries: number },
+        Name
+      >;
+      lostDeletions: FunctionReference<
+        "query",
+        "internal",
+        { timer: string },
+        Array<{ deletesAt: number; userId: string }>,
+        Name
+      >;
+      lostPlans: FunctionReference<
+        "query",
+        "internal",
+        { timer: string },
+        Array<{
+          deleted: Array<string>;
+          done: Array<string>;
+          email?: string;
+          failed: Array<string>;
+          failedAt: number;
+          left: Array<string>;
+          rounds: number;
+          userId?: string;
+          workspaceId?: string;
+        }>,
+        Name
+      >;
+      timeDeletion: FunctionReference<
+        "mutation",
+        "internal",
+        { timer: string; userId: string },
+        null,
+        Name
+      >;
+      timePlan: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          email?: string;
+          timer: string;
+          userId?: string;
+          workspaceId?: string;
+        },
+        null,
+        Name
+      >;
+    };
+    exports: {
+      exportPage: FunctionReference<
+        "query",
+        "internal",
+        {
+          cursor: string | null;
+          list: string;
+          numItems: number;
+          person: { email: string; ownedAlone: Array<string>; userId: string };
+        },
+        { continueCursor: string; isDone: boolean; page: Array<any> },
         Name
       >;
     };
@@ -4678,7 +4444,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             plans?: Array<string>;
             rollout?: number;
             users?: Array<string>;
-            winner?: string;
             workspaces?: Array<string>;
           };
           updatedAt: number;
@@ -4697,7 +4462,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             plans?: Array<string>;
             rollout?: number;
             users?: Array<string>;
-            winner?: string;
             workspaces?: Array<string>;
           };
           updatedAt: number;
@@ -4715,7 +4479,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             plans?: Array<string>;
             rollout?: number;
             users?: Array<string>;
-            winner?: string;
             workspaces?: Array<string>;
           };
         },
@@ -4724,36 +4487,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       >;
     };
     funnel: {
-      experimentCounts: FunctionReference<
-        "query",
-        "internal",
-        { experiment: string; kinds: Array<string>; variants: Array<string> },
-        {
-          startedAt: number | null;
-          variants: Array<{
-            exposed: number;
-            kinds: Record<string, number>;
-            name: string;
-          }>;
-        },
-        Name
-      >;
-      expose: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          by: "user" | "workspace";
-          experiment: string;
-          goal?: string;
-          guardrails: Array<string>;
-          subject: string;
-          userId: string;
-          variant: string;
-          variants: Array<string>;
-        },
-        { exposed: boolean; variant: string },
-        Name
-      >;
       recordSource: FunctionReference<
         "mutation",
         "internal",
@@ -4863,9 +4596,15 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           plan: string;
           rewardId?: string;
           startedAt: number;
-          subscriptionId?: string;
           trial?: true;
         } | null,
+        Name
+      >;
+      adoptLegacyPass: FunctionReference<
+        "mutation",
+        "internal",
+        { endsAt: number; giftId: string; startedAt: number },
+        boolean,
         Name
       >;
       beginCancel: FunctionReference<
@@ -4927,21 +4666,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           more: boolean;
           tasks: Array<{
             giftId: string;
-            kind:
-              | "deliver"
-              | "remind"
-              | "schedule_return"
-              | "end_pass"
-              | "pass_notice";
+            kind: "deliver" | "remind" | "end_pass" | "pass_notice";
           }>;
         },
-        Name
-      >;
-      endCancel: FunctionReference<
-        "mutation",
-        "internal",
-        { giftId: string },
-        null,
         Name
       >;
       get: FunctionReference<
@@ -4976,9 +4703,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           passEndedAt?: number;
           passEndsAt?: number;
           passNoticedAt?: number;
-          passReturnScheduledAt?: number;
           passStartedAt?: number;
-          passSubscriptionId?: string;
           plan?: string;
           productIds: Array<string>;
           purchaserEmail?: string;
@@ -5027,9 +4752,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           passEndedAt?: number;
           passEndsAt?: number;
           passNoticedAt?: number;
-          passReturnScheduledAt?: number;
           passStartedAt?: number;
-          passSubscriptionId?: string;
           plan?: string;
           productIds: Array<string>;
           purchaserEmail?: string;
@@ -5044,6 +4767,19 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           reverseTrial?: boolean;
           status: string;
         } | null,
+        Name
+      >;
+      legacyPasses: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<{
+          endsAt?: number;
+          giftId: string;
+          months?: number;
+          startedAt: number;
+          subscriptionId: string;
+        }>,
         Name
       >;
       listByEmail: FunctionReference<
@@ -5078,9 +4814,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           passEndedAt?: number;
           passEndsAt?: number;
           passNoticedAt?: number;
-          passReturnScheduledAt?: number;
           passStartedAt?: number;
-          passSubscriptionId?: string;
           plan?: string;
           productIds: Array<string>;
           purchaserEmail?: string;
@@ -5129,9 +4863,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           passEndedAt?: number;
           passEndsAt?: number;
           passNoticedAt?: number;
-          passReturnScheduledAt?: number;
           passStartedAt?: number;
-          passSubscriptionId?: string;
           plan?: string;
           productIds: Array<string>;
           purchaserEmail?: string;
@@ -5182,6 +4914,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           billingOrderId?: string;
           currency?: string;
           giftId: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
         },
         null,
         Name
@@ -5203,8 +4936,15 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       notePass: FunctionReference<
         "mutation",
         "internal",
-        { giftId: string; step: "return_scheduled" | "noticed" | "ended" },
+        { giftId: string; step: "noticed" | "ended" },
         boolean,
+        Name
+      >;
+      pauseCancel: FunctionReference<
+        "mutation",
+        "internal",
+        { giftId: string; until: number },
+        null,
         Name
       >;
       personalEntity: FunctionReference<
@@ -5217,7 +4957,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       refuseCancel: FunctionReference<
         "mutation",
         "internal",
-        { giftId: string },
+        { giftId: string; until: number },
         null,
         Name
       >;
@@ -5249,13 +4989,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
-      setDiscount: FunctionReference<
-        "mutation",
-        "internal",
-        { discountId: string; giftId: string },
-        boolean,
-        Name
-      >;
       setRecipient: FunctionReference<
         "mutation",
         "internal",
@@ -5277,8 +5010,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           endsAt: number;
           entityId: string;
           giftId: string;
-          returnFrom: number;
-          subscriptionId: string;
+          startedAt: number;
           until: number;
           userId: string;
         },
@@ -5294,9 +5026,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           months: number;
           plan: string;
           productId: string;
-          returnFrom: number;
           rewardId: string;
-          subscriptionId: string;
           userId: string;
         },
         boolean,
@@ -5311,8 +5041,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           entityId: string;
           plan: string;
           productId: string;
-          returnFrom: number;
-          subscriptionId: string;
           userId: string;
         },
         boolean,
@@ -5455,13 +5183,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         any,
         Name
       >;
-      chargeTried: FunctionReference<
-        "mutation",
-        "internal",
-        { at?: number; jobId: string; outcome: "retry" | "given_up" },
-        boolean,
-        Name
-      >;
       chargeWaits: FunctionReference<
         "mutation",
         "internal",
@@ -5554,6 +5275,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5625,6 +5347,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5637,20 +5360,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           };
         },
         any,
-        Name
-      >;
-      oweCharge: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          again?: boolean;
-          at: number;
-          givenUp?: boolean;
-          jobId: string;
-          metadata?: Record<string, string>;
-          price: number;
-        },
-        boolean,
         Name
       >;
       oweRefund: FunctionReference<
@@ -5668,6 +5377,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5696,6 +5406,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5762,6 +5473,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5815,6 +5527,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5826,11 +5539,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             }>;
           };
         },
-        null | {
-          estimatedWait?: number;
-          position: number | null;
-          waitingOn: string;
-        },
+        { estimatedWait?: number; position: number | null; waitingOn: string },
         Name
       >;
       touch: FunctionReference<
@@ -5838,6 +5547,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           attempt?: boolean;
+          forward?: string;
           jobId: string;
           lastError?: string;
           progress?: { done: number; label?: string; total: number };
@@ -5859,6 +5569,119 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { visitor: string },
         number,
+        Name
+      >;
+    };
+    ledger: {
+      carryMeters: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          carry: Array<{
+            from: string;
+            packs: Array<{
+              productId: string;
+              rollover: boolean;
+              units: number;
+            }>;
+            plans: Array<{
+              cycleEnd?: number;
+              cycleStart: number;
+              externalId?: string;
+              paidBy?: { since: number; subscriptionId: string };
+              rollover: boolean;
+              units: number;
+            }>;
+            to: string;
+          }>;
+          known: Array<string>;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          userId: string;
+        },
+        { carried: boolean; left: Array<string> },
+        Name
+      >;
+      forgetEntity: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string },
+        null,
+        Name
+      >;
+      grantCredits: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          adopts?: string;
+          amount: number;
+          cycleEnd?: number;
+          cycleStart?: number;
+          externalId: string;
+          keep?: Array<string>;
+          meterId: string;
+          orderId?: string;
+          paidBy?: { since: number; subscriptionId: string };
+          pass?: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
+          rollover: boolean;
+          source: "plan" | "pack" | "grant";
+          userId: string;
+        },
+        { adopted?: boolean; balance: number; granted: boolean },
+        Name
+      >;
+      grantedTo: FunctionReference<
+        "query",
+        "internal",
+        { externalId: string },
+        string | null,
+        Name
+      >;
+      lapsePass: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string; giftId?: string },
+        null,
+        Name
+      >;
+      lapseSubscription: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          entityId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          subscriptionId: string;
+        },
+        null,
+        Name
+      >;
+      revokeGrant: FunctionReference<
+        "mutation",
+        "internal",
+        { externalId: string; userId: string },
+        number,
+        Name
+      >;
+      setPlanState: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          activeProductIds: Array<string>;
+          benefits: Array<{
+            benefitId: string;
+            files?: number;
+            grantedAt?: number;
+            id: string;
+            licenseKey?: string;
+            metadata?: Record<string, string | number | boolean>;
+            name?: string;
+            repository?: string;
+            type: string;
+          }>;
+          customerId?: string;
+          userId: string;
+        },
+        null,
         Name
       >;
     };
@@ -6208,6 +6031,437 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    pipeline: {
+      applyDelivery: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          catalog: {
+            credits: Array<{
+              meterId: string;
+              productId: string;
+              rollover: boolean;
+              source: "plan" | "pack";
+              units: number;
+            }>;
+            free: Array<string>;
+          };
+          deliveryId: string;
+          events: Array<
+            | {
+                entityId: null | string;
+                free?: boolean;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                source: "delivery" | "read";
+                subscription: {
+                  amount: null | number;
+                  cancelAtPeriodEnd: boolean;
+                  checkoutKey?: string;
+                  currency: null | string;
+                  currentPeriodEnd: null | number;
+                  currentPeriodStart: number;
+                  customerId: string;
+                  endedAt: null | number;
+                  entityId: null | string;
+                  id: string;
+                  pendingChange: null | {
+                    appliesAt: number;
+                    productId: string;
+                  };
+                  productId: string;
+                  resumesAt: null | number;
+                  status:
+                    | "incomplete"
+                    | "trialing"
+                    | "active"
+                    | "past_due"
+                    | "paused"
+                    | "ended";
+                  trialEnd: null | number;
+                  updatedAt: null | number;
+                };
+                type: "subscription.updated";
+                version: number;
+              }
+            | {
+                entityId: null | string;
+                free?: boolean;
+                history?: boolean;
+                order: {
+                  amount: number;
+                  checkoutId: null | string;
+                  checkoutKey?: string;
+                  currency: string;
+                  customerId: string;
+                  entityId: null | string;
+                  id: string;
+                  invoiceNumber: null | string;
+                  metadata: Record<string, string>;
+                  paidAt: number;
+                  periodEnd: null | number;
+                  periodStart: null | number;
+                  productId: null | string;
+                  reason:
+                    | "purchase"
+                    | "subscription_create"
+                    | "subscription_cycle"
+                    | "subscription_update";
+                  subscriptionId: null | string;
+                  taxAmount: null | number;
+                  updatedAt: null | number;
+                };
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                source: "delivery" | "read";
+                subscription?: {
+                  entityId: null | string;
+                  free?: boolean;
+                  provider: "polar" | "stripe" | "dodo" | "creem";
+                  source: "delivery" | "read";
+                  subscription: {
+                    amount: null | number;
+                    cancelAtPeriodEnd: boolean;
+                    checkoutKey?: string;
+                    currency: null | string;
+                    currentPeriodEnd: null | number;
+                    currentPeriodStart: number;
+                    customerId: string;
+                    endedAt: null | number;
+                    entityId: null | string;
+                    id: string;
+                    pendingChange: null | {
+                      appliesAt: number;
+                      productId: string;
+                    };
+                    productId: string;
+                    resumesAt: null | number;
+                    status:
+                      | "incomplete"
+                      | "trialing"
+                      | "active"
+                      | "past_due"
+                      | "paused"
+                      | "ended";
+                    trialEnd: null | number;
+                    updatedAt: null | number;
+                  };
+                  version: number;
+                };
+                type: "order.paid";
+                version: number;
+              }
+            | {
+                free?: boolean;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                refund: {
+                  amount: number;
+                  createdAt: number;
+                  currency: string;
+                  id: string;
+                  kind: "refund" | "dispute";
+                  orderId: null | string;
+                  reason: null | string;
+                  status: "pending" | "succeeded" | "failed";
+                  updatedAt: null | number;
+                };
+                source: "delivery" | "read";
+                type: "order.refunded" | "order.disputed";
+                version: number;
+              }
+            | {
+                customerId: string;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                type: "customer.deleted";
+              }
+            | {
+                amount?: null | number;
+                checkoutId: string;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                type: "checkout.expired";
+              }
+            | {
+                checkoutId: string;
+                orderId: null | string;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                type: "checkout.completed";
+              }
+            | {
+                id: string;
+                kind: "subscription" | "order" | "refund";
+                productId?: string;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                type: "refetch";
+              }
+          >;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          quiet?: boolean;
+          reads?: Array<
+            | {
+                entityId: null | string;
+                free?: boolean;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                source: "delivery" | "read";
+                subscription: {
+                  amount: null | number;
+                  cancelAtPeriodEnd: boolean;
+                  checkoutKey?: string;
+                  currency: null | string;
+                  currentPeriodEnd: null | number;
+                  currentPeriodStart: number;
+                  customerId: string;
+                  endedAt: null | number;
+                  entityId: null | string;
+                  id: string;
+                  pendingChange: null | {
+                    appliesAt: number;
+                    productId: string;
+                  };
+                  productId: string;
+                  resumesAt: null | number;
+                  status:
+                    | "incomplete"
+                    | "trialing"
+                    | "active"
+                    | "past_due"
+                    | "paused"
+                    | "ended";
+                  trialEnd: null | number;
+                  updatedAt: null | number;
+                };
+                type: "subscription.updated";
+                version: number;
+              }
+            | {
+                entityId: null | string;
+                free?: boolean;
+                history?: boolean;
+                order: {
+                  amount: number;
+                  checkoutId: null | string;
+                  checkoutKey?: string;
+                  currency: string;
+                  customerId: string;
+                  entityId: null | string;
+                  id: string;
+                  invoiceNumber: null | string;
+                  metadata: Record<string, string>;
+                  paidAt: number;
+                  periodEnd: null | number;
+                  periodStart: null | number;
+                  productId: null | string;
+                  reason:
+                    | "purchase"
+                    | "subscription_create"
+                    | "subscription_cycle"
+                    | "subscription_update";
+                  subscriptionId: null | string;
+                  taxAmount: null | number;
+                  updatedAt: null | number;
+                };
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                source: "delivery" | "read";
+                subscription?: {
+                  entityId: null | string;
+                  free?: boolean;
+                  provider: "polar" | "stripe" | "dodo" | "creem";
+                  source: "delivery" | "read";
+                  subscription: {
+                    amount: null | number;
+                    cancelAtPeriodEnd: boolean;
+                    checkoutKey?: string;
+                    currency: null | string;
+                    currentPeriodEnd: null | number;
+                    currentPeriodStart: number;
+                    customerId: string;
+                    endedAt: null | number;
+                    entityId: null | string;
+                    id: string;
+                    pendingChange: null | {
+                      appliesAt: number;
+                      productId: string;
+                    };
+                    productId: string;
+                    resumesAt: null | number;
+                    status:
+                      | "incomplete"
+                      | "trialing"
+                      | "active"
+                      | "past_due"
+                      | "paused"
+                      | "ended";
+                    trialEnd: null | number;
+                    updatedAt: null | number;
+                  };
+                  version: number;
+                };
+                type: "order.paid";
+                version: number;
+              }
+            | {
+                free?: boolean;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                refund: {
+                  amount: number;
+                  createdAt: number;
+                  currency: string;
+                  id: string;
+                  kind: "refund" | "dispute";
+                  orderId: null | string;
+                  reason: null | string;
+                  status: "pending" | "succeeded" | "failed";
+                  updatedAt: null | number;
+                };
+                source: "delivery" | "read";
+                type: "order.refunded" | "order.disputed";
+                version: number;
+              }
+          >;
+          receivedAt: number;
+          runEffects?: string;
+          type?: string;
+          unreadable?: Array<{
+            kind?: "subscription" | "order" | "refund";
+            objectId: null | string;
+            providerType: string;
+          }>;
+        },
+        {
+          claimed: boolean;
+          duplicate: boolean;
+          effects: number;
+          outcomes: Array<
+            | "applied"
+            | "unchanged"
+            | "stale"
+            | "final"
+            | "free"
+            | "refetch"
+            | "refused"
+          >;
+          refetch: Array<{
+            id: string;
+            kind: "subscription" | "order" | "refund";
+          }>;
+        },
+        Name
+      >;
+      deferWake: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          at: number;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          subscriptionId: string;
+        },
+        null,
+        Name
+      >;
+      dueWakes: FunctionReference<
+        "query",
+        "internal",
+        { limit?: number; provider: "polar" | "stripe" | "dodo" | "creem" },
+        Array<{ subscriptionId: string; wakeAt: number }>,
+        Name
+      >;
+      leaseEffects: FunctionReference<
+        "mutation",
+        "internal",
+        { limit?: number },
+        {
+          effects: Array<{
+            attempts: number;
+            createdAt: number;
+            data: Record<string, string | number | boolean | null>;
+            done: Array<string>;
+            effectId: string;
+            entityId: string;
+            kind: string;
+            orderId?: string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            refundId?: string;
+            subscriptionId?: string;
+          }>;
+          leaseUntil: number;
+        },
+        Name
+      >;
+      markEffectStep: FunctionReference<
+        "mutation",
+        "internal",
+        { effectId: string; leaseUntil: number; step: string },
+        null,
+        Name
+      >;
+      nextEffectAt: FunctionReference<
+        "query",
+        "internal",
+        { provider: "polar" | "stripe" | "dodo" | "creem" },
+        number | null,
+        Name
+      >;
+      retryFailedEffects: FunctionReference<
+        "mutation",
+        "internal",
+        { limit?: number },
+        { more: boolean; retried: number },
+        Name
+      >;
+      scheduleEffectRunner: FunctionReference<
+        "mutation",
+        "internal",
+        { at: number; handle: string },
+        null,
+        Name
+      >;
+      settleCheckout: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          amount?: null | number;
+          key: string;
+          orderId?: null | string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          quiet?: boolean;
+          status: "completed" | "expired" | "unread";
+        },
+        boolean,
+        Name
+      >;
+      settleEffect: FunctionReference<
+        "mutation",
+        "internal",
+        { effectId: string; errorCode?: string; leaseUntil: number },
+        boolean,
+        Name
+      >;
+      sweepCheckouts: FunctionReference<
+        "mutation",
+        "internal",
+        { provider: "polar" | "stripe" | "dodo" | "creem" },
+        {
+          due: Array<{
+            checkoutId: string;
+            createdAt: number;
+            entityId: string;
+            key: string;
+            productId: string;
+          }>;
+          expired: number;
+        },
+        Name
+      >;
+      unreadableDeliveries: FunctionReference<
+        "query",
+        "internal",
+        { limit?: number; since: number },
+        Array<{
+          deliveryId: string;
+          objects: string;
+          receivedAt: number;
+          type?: string;
+        }>,
+        Name
+      >;
+    };
     preferences: {
       choose: FunctionReference<
         "mutation",
@@ -6382,7 +6636,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           }>;
           userId?: string;
         },
-        boolean,
+        null | { retryAfter: number },
         Name
       >;
     };
@@ -6420,6 +6674,470 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { endpoint: string; userId: string },
         boolean,
+        Name
+      >;
+    };
+    quotas: {
+      claim: FunctionReference<
+        "mutation",
+        "internal",
+        { amount: number; key: string; limit: number; userId: string },
+        { claimed: boolean; used: number },
+        Name
+      >;
+      release: FunctionReference<
+        "mutation",
+        "internal",
+        { amount: number; key: string; userId: string },
+        number,
+        Name
+      >;
+      usage: FunctionReference<
+        "query",
+        "internal",
+        { userId: string },
+        { claimed: Record<string, number>; stored: Record<string, number> },
+        Name
+      >;
+    };
+    records: {
+      askRefund: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          amount: number;
+          key: string;
+          orderId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          reason: null | string;
+          requestedBy: string;
+        },
+        | { state: "asked" | "nothing_left" }
+        | { state: "waiting"; until?: number }
+        | { amount: number; key: string; state: "unknown" },
+        Name
+      >;
+      carriedCustomer: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        string | null,
+        Name
+      >;
+      checkoutOf: FunctionReference<
+        "query",
+        "internal",
+        { key: string },
+        null | {
+          checkoutId: null | string;
+          createdAt: number;
+          entityId: string;
+          openedBy: null | string;
+          productId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          status: string;
+        },
+        Name
+      >;
+      customerEntities: FunctionReference<
+        "query",
+        "internal",
+        { customerId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        Array<{ entityId: string; kind: "user" | "workspace" }>,
+        Name
+      >;
+      customerOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        null | string,
+        Name
+      >;
+      dropCheckout: FunctionReference<
+        "mutation",
+        "internal",
+        { key: string },
+        null,
+        Name
+      >;
+      effectRecords: FunctionReference<
+        "query",
+        "internal",
+        {
+          orderId?: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          refundId?: string;
+          subscriptionId?: string;
+        },
+        {
+          order: null | {
+            amount: number;
+            checkoutId: null | string;
+            currency: string;
+            customerId: string;
+            entityId: string;
+            invoiceFile?: string;
+            invoiceNumber: null | string;
+            metadata: Record<string, string>;
+            orderId: string;
+            paidAt: number;
+            periodEnd: null | number;
+            periodStart: null | number;
+            productId: null | string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            providerUpdatedAt: number;
+            reason:
+              | "purchase"
+              | "subscription_create"
+              | "subscription_cycle"
+              | "subscription_update";
+            refundedAmount: number;
+            refundsRefused?: number;
+            status: "paid" | "refunded" | "partially_refunded" | "disputed";
+            subscriptionId: null | string;
+            taxAmount: null | number;
+          };
+          refund: null | {
+            amount: number;
+            counted: number;
+            createdAt: number;
+            currency: string;
+            entityId: null | string;
+            kind: "refund" | "dispute";
+            orderId: null | string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            providerUpdatedAt: number;
+            reason: null | string;
+            refundId: string;
+            requestedBy?: string;
+            status: "pending" | "succeeded" | "failed";
+          };
+          subscription: null | {
+            activated: boolean;
+            amount: null | number;
+            cancelAtPeriodEnd: boolean;
+            createdAt: number;
+            currency: null | string;
+            currentPeriodEnd: null | number;
+            currentPeriodStart: number;
+            customerId: string;
+            endedAt: null | number;
+            entityId: string;
+            free: boolean;
+            pendingChange: null | { appliesAt: number; productId: string };
+            productId: string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            providerUpdatedAt: number;
+            resumesAt: null | number;
+            status:
+              | "incomplete"
+              | "trialing"
+              | "active"
+              | "past_due"
+              | "paused"
+              | "ended";
+            subscriptionId: string;
+            trialEnd: null | number;
+          };
+        },
+        Name
+      >;
+      entityContact: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        null | { email: string; kind: "user" | "workspace" },
+        Name
+      >;
+      invoiceFilesOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<string>,
+        Name
+      >;
+      keepInvoice: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          file: string;
+          orderId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null | string,
+        Name
+      >;
+      markMirrored: FunctionReference<
+        "mutation",
+        "internal",
+        { externalIds: Array<string>; refused?: boolean },
+        null,
+        Name
+      >;
+      mirrorDrift: FunctionReference<
+        "query",
+        "internal",
+        { before: number },
+        { mirrored: boolean; oldestAt: number | null; pending: number },
+        Name
+      >;
+      openCheckout: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          entityId: string;
+          fingerprint: string;
+          key: string;
+          openedBy?: string;
+          productId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        | {
+            checkoutId: string;
+            createdAt: number;
+            key: string;
+            kind: "reuse";
+            url: string;
+          }
+        | { kind: "busy"; retryAfter: number }
+        | { kind: "open" },
+        Name
+      >;
+      openCheckoutOf: FunctionReference<
+        "query",
+        "internal",
+        {
+          entityId: string;
+          openedBy: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null | { expiresAt: number; productId: string; url: string },
+        Name
+      >;
+      orderOf: FunctionReference<
+        "query",
+        "internal",
+        { orderId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        null | {
+          amount: number;
+          checkoutId: null | string;
+          currency: string;
+          customerId: string;
+          entityId: string;
+          invoiceFile?: string;
+          invoiceNumber: null | string;
+          metadata: Record<string, string>;
+          orderId: string;
+          paidAt: number;
+          periodEnd: null | number;
+          periodStart: null | number;
+          productId: null | string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          providerUpdatedAt: number;
+          reason:
+            | "purchase"
+            | "subscription_create"
+            | "subscription_cycle"
+            | "subscription_update";
+          refundedAmount: number;
+          refundsRefused?: number;
+          status: "paid" | "refunded" | "partially_refunded" | "disputed";
+          subscriptionId: null | string;
+          taxAmount: null | number;
+        },
+        Name
+      >;
+      ordersOf: FunctionReference<
+        "query",
+        "internal",
+        {
+          entityId: string;
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            amount: number;
+            checkoutId: null | string;
+            currency: string;
+            customerId: string;
+            entityId: string;
+            invoiceFile?: string;
+            invoiceNumber: null | string;
+            metadata: Record<string, string>;
+            orderId: string;
+            paidAt: number;
+            periodEnd: null | number;
+            periodStart: null | number;
+            productId: null | string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            providerUpdatedAt: number;
+            reason:
+              | "purchase"
+              | "subscription_create"
+              | "subscription_cycle"
+              | "subscription_update";
+            refundedAmount: number;
+            refundsRefused?: number;
+            status: "paid" | "refunded" | "partially_refunded" | "disputed";
+            subscriptionId: null | string;
+            taxAmount: null | number;
+          }>;
+        },
+        Name
+      >;
+      recordCheckout: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          checkoutId: string;
+          entityId: string;
+          expiresAt: null | number;
+          key: string;
+          openedBy?: string;
+          productId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          runEffects?: string;
+          url: string;
+        },
+        null,
+        Name
+      >;
+      refundNotMade: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          key: string;
+          newKey: boolean;
+          orderId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null,
+        Name
+      >;
+      revenueRows: FunctionReference<
+        "query",
+        "internal",
+        { meterIds: Array<string>; since: number; until: number },
+        {
+          checkouts: Array<{ completed: boolean; createdAt: number }>;
+          orders: Array<{
+            amount: number;
+            currency: string;
+            paidAt: number;
+            reason: string;
+            refundedAmount: number;
+            taxAmount: null | number;
+          }>;
+          subscriptions: Array<{
+            amount: null | number;
+            createdAt: number;
+            currency: null | string;
+            endedAt: null | number;
+            free: boolean;
+            productId: string;
+            status: string;
+          }>;
+          truncated: Array<string>;
+          usage: Array<{ amount: number; at: number; meterId: string }>;
+        },
+        Name
+      >;
+      settleCustomer: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          customerId: string;
+          entityId: string;
+          known: boolean;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null,
+        Name
+      >;
+      subscriptionsOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<{
+          activated: boolean;
+          amount: null | number;
+          cancelAtPeriodEnd: boolean;
+          createdAt: number;
+          currency: null | string;
+          currentPeriodEnd: null | number;
+          currentPeriodStart: number;
+          customerId: string;
+          endedAt: null | number;
+          entityId: string;
+          free: boolean;
+          pendingChange: null | { appliesAt: number; productId: string };
+          productId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          providerUpdatedAt: number;
+          resumesAt: null | number;
+          status:
+            | "incomplete"
+            | "trialing"
+            | "active"
+            | "past_due"
+            | "paused"
+            | "ended";
+          subscriptionId: string;
+          trialEnd: null | number;
+        }>,
+        Name
+      >;
+      unmirroredUsage: FunctionReference<
+        "query",
+        "internal",
+        { limit: number },
+        Array<{
+          amount: number;
+          at: number;
+          customerId: string;
+          externalId: string;
+          meterId: string;
+          name: string;
+        }>,
+        Name
+      >;
+      usageOf: FunctionReference<
+        "query",
+        "internal",
+        {
+          meterId?: string;
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+          since?: number;
+          until?: number;
+          userId: string;
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            amount: number;
+            at: number;
+            externalId: string;
+            meterId: string;
+            name: string;
+          }>;
+        },
         Name
       >;
     };
@@ -6805,13 +7523,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             kind: "report" | "notice";
             notifier: { email: string | null; name: string | null } | null;
             reason:
+              | "illegal"
+              | "intimate"
+              | "child_abuse"
               | "abuse"
               | "sexual"
               | "violence"
               | "spam"
-              | "intimate"
-              | "child_abuse"
-              | "illegal"
               | "other";
             signature: string | null;
             url: string | null;
@@ -6828,13 +7546,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               kind: "report" | "notice";
               notifier: { email: string | null; name: string | null } | null;
               reason:
+                | "illegal"
+                | "intimate"
+                | "child_abuse"
                 | "abuse"
                 | "sexual"
                 | "violence"
                 | "spam"
-                | "intimate"
-                | "child_abuse"
-                | "illegal"
                 | "other";
               signature: string | null;
               url: string | null;
@@ -6929,13 +7647,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
-      quotaUsage: FunctionReference<
-        "query",
-        "internal",
-        { holder: string },
-        Record<string, number>,
-        Name
-      >;
       release: FunctionReference<
         "mutation",
         "internal",
@@ -7007,7 +7718,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       confirmConsent: FunctionReference<
         "mutation",
         "internal",
-        { at: number; checkoutId: string; subscriptionId: string },
+        {
+          at: number;
+          checkoutId: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
+          subscriptionId: string;
+        },
         boolean,
         Name
       >;
@@ -7178,13 +7894,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         } | null,
         Name
       >;
-      unmark: FunctionReference<
-        "mutation",
-        "internal",
-        { key: string },
-        null,
-        Name
-      >;
       withdrawalOf: FunctionReference<
         "query",
         "internal",
@@ -7313,7 +8022,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { id: string },
-        null,
+        boolean,
         Name
       >;
       lookup: FunctionReference<
@@ -7424,27 +8133,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "handler_error"
             | "duplicate"
             | "oversized"
-            | "missing_secret";
+            | "missing_secret"
+            | "unreadable"
+            | "refused"
+            | "stale"
+            | "unverified";
           receivedAt: number;
           replayedAt?: number;
           type?: string;
-        } | null,
-        Name
-      >;
-      find: FunctionReference<
-        "query",
-        "internal",
-        { deliveryId: string; service: string },
-        {
-          outcome:
-            | "ok"
-            | "invalid_signature"
-            | "unknown_type"
-            | "handler_error"
-            | "duplicate"
-            | "oversized"
-            | "missing_secret";
-          receivedAt: number;
         } | null,
         Name
       >;
@@ -7456,6 +8152,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           count?: number;
           deliveryId: string;
           note?: string;
+          objects?: string;
           outcome:
             | "ok"
             | "invalid_signature"
@@ -7463,7 +8160,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "handler_error"
             | "duplicate"
             | "oversized"
-            | "missing_secret";
+            | "missing_secret"
+            | "unreadable"
+            | "refused"
+            | "stale"
+            | "unverified";
           receivedAt: number;
           replayedAt?: number;
           service: string;
@@ -7483,7 +8184,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           deliveryId: string;
-          note?: string;
+          note?:
+            | "handler_threw"
+            | "verify_threw"
+            | "tracking_failed"
+            | "component_secret_missing"
+            | "component_refused"
+            | "in_flight"
+            | "outside_window"
+            | "unreadable_object"
+            | "entity_refused";
           outcome:
             | "ok"
             | "invalid_signature"
@@ -7491,7 +8201,34 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "handler_error"
             | "duplicate"
             | "oversized"
-            | "missing_secret";
+            | "missing_secret"
+            | "unreadable"
+            | "refused"
+            | "stale"
+            | "unverified";
+          service: string;
+          type?: string;
+        },
+        null,
+        Name
+      >;
+      settle: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          deliveryId: string;
+          lease: number;
+          note?:
+            | "handler_threw"
+            | "verify_threw"
+            | "tracking_failed"
+            | "component_secret_missing"
+            | "component_refused"
+            | "in_flight"
+            | "outside_window"
+            | "unreadable_object"
+            | "entity_refused";
+          outcome: "ok" | "unknown_type" | "handler_error";
           service: string;
           type?: string;
         },

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ConvexError } from 'convex/values'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 const user = ref<Record<string, unknown> | null>({ email: 'ada@example.com', emailVerified: false })
 
@@ -67,12 +68,12 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
   }),
 }))
 
-const { useAuthSession: useAuth } = await import('../../src/runtime/vue/utils/auth-session')
-const { useEmailChange } = await import('../../src/runtime/vue/composables/use-email-change')
-const { usePasskeys } = await import('../../src/runtime/vue/composables/use-passkeys')
-const { useTwoFactor } = await import('../../src/runtime/vue/composables/use-two-factor')
-const { useSessions, describeUserAgent } = await import('../../src/runtime/vue/composables/use-sessions')
-const { unwrapAuth } = await import('../../src/runtime/vue/utils/auth-result')
+const { useAuthSession: useAuth } = await import('#hub/auth-session')
+const { useEmailChange } = await import('../../src/runtime/auth/composables/use-email-change')
+const { usePasskeys } = await import('../../src/runtime/auth/composables/use-passkeys')
+const { useTwoFactor } = await import('../../src/runtime/auth/composables/use-two-factor')
+const { useSessions, describeUserAgent } = await import('../../src/runtime/auth/composables/use-sessions')
+const { unwrapAuth } = await import('../../src/runtime/auth/utils/auth-result')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
 function inSetup<T>(runner: () => T): T {
@@ -289,7 +290,6 @@ describe('useSessions', () => {
     expect(sessions.sessions.value).toBeUndefined()
     expect(sessions.isLoading.value).toBe(true)
     expect(sessions.error.value).toBeNull()
-    expect(sessions.listError.value).toBeNull()
     authLoading.value = false
     await nextTick()
     expect(sessions.sessions.value?.map(session => session.id)).toEqual(['s-current', 's-other'])
@@ -323,16 +323,62 @@ describe('useSessions', () => {
     revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
     await sessions.revoke('s-other').catch(() => {})
     expect(sessions.error.value?.code).toBe('rate_limited')
-    // The read's own failure stays apart, for a list that says why it is empty.
-    expect(sessions.listError.value?.code).toBe('unauthenticated')
     await sessions.revoke('s-other')
     expect(sessions.error.value?.code).toBe('unauthenticated')
+  })
+
+  it('says why the list is gone once its read fails after an action did, never the older failure', async () => {
+    const sessions = withSessions()
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    sessionRows.value = new ConvexError({ code: 'unavailable', service: 'backend', reason: 'unexpected' })
+    await nextTick()
+    expect(sessions.sessions.value).toBeUndefined()
+    expect(sessions.error.value?.code).toBe('unavailable')
+  })
+
+  it('keeps an action\'s newer failure while the read re-emits the failure it already had', async () => {
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    const sessions = withSessions()
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    // The same failure again, as a new object: the read is still failing, nothing new happened to it.
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    await nextTick()
+    expect(sessions.error.value?.code).toBe('rate_limited')
+  })
+
+  it('clears the read\'s failure once it recovers, and takes over again only when it fails anew', async () => {
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    const sessions = withSessions()
+    expect(sessions.error.value?.code).toBe('unauthenticated')
+    sessionRows.value = rows
+    await nextTick()
+    expect(sessions.error.value).toBeNull()
+    expect(sessions.sessions.value?.map(session => session.id)).toEqual(['s-current', 's-other'])
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    sessionRows.value = new ConvexError({ code: 'unavailable', service: 'backend', reason: 'unexpected' })
+    await nextTick()
+    expect(sessions.error.value?.code).toBe('unavailable')
   })
 
   it('says what to export when revokeSession is missing', async () => {
     const sessions = withSessions({ listSessions: 'auth:listSessions' } as never)
     await expect(sessions.revoke('s-other')).rejects.toThrow('needs `revokeSession`')
-    expect(sessions.error.value?.message).toContain('[nuxt-backend] Revoking a session needs `revokeSession`')
+    // Production words it for a person; development says what to export.
+    expect(sessions.error.value?.message).toBe('Something went wrong.')
+    diagnostics.enabled = true
+    try {
+      await expect(sessions.revoke('s-other')).rejects.toThrow('needs `revokeSession`')
+      expect(sessions.error.value?.message).toContain('[nuxt-backend] useSessions() needs `revokeSession`, which backend/backend.ts deploys')
+    }
+    finally {
+      diagnostics.enabled = false
+    }
   })
 
   it('puts a failed read in error instead of throwing', () => {
@@ -395,7 +441,8 @@ describe('useSessions', () => {
 
     client.revokeOtherSessions.mockResolvedValueOnce({ error: { message: 'nope' } })
     await expect(sessions.revokeOthers()).rejects.toThrow('nope')
-    expect(sessions.error.value?.message).toBe('nope')
+    // The auth client's own text stays on what was thrown; `error` words it for the person.
+    expect(sessions.error.value?.message).toBe('Something went wrong.')
 
     client.revokeOtherSessions.mockResolvedValueOnce({ error: { status: 429, statusText: 'Too Many Requests', message: 'Too many requests', retryAfter: 5000 } })
     await expect(sessions.revokeOthers()).rejects.toThrow()
@@ -462,6 +509,33 @@ describe('useEmailChange', () => {
     expect(onChanged).toHaveBeenCalledWith('ada@new.example')
   })
 
+  it('drops a step on its way on reset: no longer pending, and its late answer moves nothing', async () => {
+    const change = inSetup(() => useEmailChange())
+    change.newEmail.value = 'ada@new.example'
+    await change.start()
+    let release!: (answer: { data: unknown, error: unknown }) => void
+    client.emailOtp.requestEmailChange.mockImplementationOnce(() => new Promise((resolve) => {
+      release = resolve
+    }))
+    change.otp.value = '111111'
+    const confirming = change.confirmCurrent()
+    expect(change.isPending.value).toBe(true)
+    change.reset()
+    expect(change.isPending.value).toBe(false)
+    release({ data: { status: true }, error: null })
+    await confirming
+    expect([change.step.value, change.isPending.value, change.error.value]).toEqual(['enter-email', false, null])
+  })
+
+  it('clears a failure on clearError(), where the form clears it as the person types', async () => {
+    const change = inSetup(() => useEmailChange())
+    change.newEmail.value = 'ADA@example.com'
+    await change.start()
+    expect(change.error.value?.code).toBe('invalid_input')
+    change.clearError()
+    expect(change.error.value).toBeNull()
+  })
+
   it('sends nothing for the current address or one validateEmail refuses', async () => {
     const change = inSetup(() => useEmailChange({ validateEmail: email => email.endsWith('@acme.com') || 'Use your Acme address.' }))
     change.newEmail.value = 'ADA@example.com'
@@ -483,7 +557,8 @@ describe('useEmailChange', () => {
     client.emailOtp.requestEmailChange.mockResolvedValueOnce({ data: null, error: { status: 400, message: 'Invalid OTP', statusText: 'Bad Request' } })
     await expect(change.confirmCurrent()).resolves.toBeUndefined()
     expect(change.step.value).toBe('confirm-current')
-    expect(change.error.value?.message).toBe('Invalid OTP')
+    // A body without a code is no refusal the catalog knows: its text is the auth client's, not the person's.
+    expect(change.error.value?.message).toBe('Something went wrong.')
     expect(change.isPending.value).toBe(false)
 
     client.emailOtp.requestEmailChange.mockResolvedValueOnce({ data: null, error: { status: 429, retryAfter: 61_000, statusText: 'Too Many Requests' } })

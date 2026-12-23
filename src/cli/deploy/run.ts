@@ -1,16 +1,18 @@
 import { randomBytes } from 'node:crypto'
-import type { CapabilityName } from '../../capabilities/types'
-import type { BackendEnvironment } from '../../convex/environment'
-import { isLoopbackUrl } from '../../convex/loopback'
-import { siteFromCloudUrl } from '../../convex/urls'
-import type { PreflightFinding } from '../../findings/types'
-import type { BillingSyncCommandOptions, BillingSyncReport } from '../billing'
+import type { CapabilityName } from '../../convex/core/capabilities/types'
+import type { Stage } from '../../convex/core/environment'
+import { isLoopbackUrl } from '../../convex/core/loopback'
+import { siteFromCloudUrl } from '../../convex/core/urls'
+import type { PreflightFinding } from '../../diagnostics/findings'
+import type { BillingSyncCommandOptions, BillingSyncRun } from '../billing'
+import { CommandFailure, type Failure, failureOf } from '../failure'
 import type { EmailSyncReport } from '../email'
+import { countOf, describeLost, type ErasuresReport } from '../erasures'
 import type { DataReport, DeploymentMigrations } from '../upgrade/data'
 import type { PoolsReport } from '../upgrade/pools'
 import type { DeployAsk } from '../ask'
 import type { EmailWebhookResult } from './email-webhook'
-import { BUILD_COMMAND, type DeployHost } from './host'
+import { BUILD_COMMAND, DEPLOY_COMMAND, type DeployHost } from './host'
 
 // `nuxt-backend deploy`, as data: each step of the first deploy the package
 // can take, under the capability it belongs to. Every step looks before it
@@ -31,13 +33,13 @@ export interface DeployStep {
   detail: string
 }
 
-/** What `deploy --json` prints. */
+/** What `deploy` did, or would do. */
 export interface DeployReport {
-  dryRun: boolean
   /** What production's `BACKEND_ENVIRONMENT` is, or becomes. */
   environment: 'production' | 'sandbox'
   /** The app's host: the linked Vercel project, or another one written by hand. */
   host: DeployHost['kind']
+  /** Each step, in order. */
   steps: DeployStep[]
   /** `doctor --prod`'s outcome; null when it did not run. */
   doctor: { pass: number, warn: number, fail: number, failing: string[] } | null
@@ -48,7 +50,7 @@ export interface DeployBackend {
   /** Production's env names; null when it cannot be reached. */
   envNames: () => Promise<string[] | null>
   /** Production's `BACKEND_ENVIRONMENT`; null when unreadable or none of the four kinds. */
-  environment: () => Promise<BackendEnvironment | null>
+  environment: () => Promise<Stage | null>
   /** Create the project's default production deployment. */
   create: () => Promise<void>
   /** Set one name on production, the value on stdin. */
@@ -68,11 +70,11 @@ export interface DeployDeps {
   ask?: DeployAsk
   /** The shell's env: where a key only you hold comes from without a terminal. Never `.env.local`, which holds development's. */
   env: Readonly<Record<string, string | undefined>>
-  billingSync: (options: BillingSyncCommandOptions) => Promise<{ exitCode: 0 | 1, report: BillingSyncReport | null, refusal?: string }>
+  billingSync: (options: BillingSyncCommandOptions) => Promise<BillingSyncRun>
   emailWebhook: (apiKey: string, url: string, options: { dryRun: boolean }) => Promise<EmailWebhookResult>
-  /** Production's own `email sync` (`email:syncEmail`, with its key): the topics, segments, contact properties and flows. `null` when production has no `email:syncEmail`. Absent: the step is skipped. */
+  /** Production's own `email sync` (`backend:syncEmail`, with its key): the topics, segments, contact properties and flows. `null` when production has no `backend:syncEmail`. Absent: the step is skipped. */
   emailSync?: (options: { dryRun: boolean }) => Promise<EmailSyncReport | null>
-  /** Production's data migrations and workpool backfill, as `upgrade --prod --yes` runs them (a dry run reads where they stand). Absent: the step is skipped. */
+  /** Production's data migrations, its workpool backfill and the account deletions an earlier release scheduled, as `upgrade --prod --yes` runs them (a dry run reads where they stand). Absent: the step is skipped. */
   migrate?: (options: { dryRun: boolean }) => Promise<DeploymentMigrations>
   /** `doctor --prod`'s findings. */
   doctor: () => Promise<PreflightFinding[]>
@@ -116,6 +118,8 @@ interface DeployState {
   options: DeployOptions
   deps: DeployDeps
   steps: DeployStep[]
+  /** What failed, and what waits on a person. */
+  errors: Failure[]
   /** Production's env names, with the ones this run set. */
   names: Set<string>
   environment: 'production' | 'sandbox'
@@ -129,8 +133,10 @@ interface DeployState {
   stopped: boolean
 }
 
-function record(state: DeployState, step: DeployStep): void {
+/** Report a step: one that failed is an error, and so is one `why` says waits on a person. */
+function record(state: DeployState, step: DeployStep, why?: Partial<Failure>): void {
   state.steps.push(step)
+  if (step.outcome === 'failed' || why?.kind === 'person') state.errors.push({ code: step.id, message: `${step.title}: ${step.detail}`, ...why })
   state.deps.print(formatStep(step))
   if (step.outcome === 'failed' && ['deployment', 'environment'].includes(step.id)) state.stopped = true
 }
@@ -181,16 +187,16 @@ async function deploymentStep(state: DeployState): Promise<void> {
   }
   const create = ask && YES.test(await ask('Production does not answer. Create the project\'s production deployment, and make it the default? Say yes only when the project has none yet (y/N): '))
   if (!create) {
-    return record(state, { ...base, outcome: 'failed', detail: 'production does not answer: check your Convex login (npx convex login) and the network, and run deploy again. When the project has no production deployment yet, run deploy at a terminal and say yes, or create it with npx convex deployment create --type prod --default.' })
+    return record(state, { ...base, outcome: 'failed', detail: 'production does not answer: check your Convex login (npx convex login) and the network, and run deploy again. When the project has no production deployment yet, run deploy at a terminal and say yes, or create it with npx convex deployment create --type prod --default.' }, { kind: 'person', fix: 'npx convex login' })
   }
   try {
     await backend.create()
   }
   catch (error) {
-    return record(state, { ...base, outcome: 'failed', detail: `could not create the production deployment (${error instanceof Error ? error.message : String(error)}). Sign in with npx convex login, link the project in this folder (npx nuxt-backend dev does once), and run deploy again.` })
+    return record(state, { ...base, outcome: 'failed', detail: `could not create the production deployment (${error instanceof Error ? error.message : String(error)}). Sign in with npx convex login, link the project in this folder (npx nuxt-backend dev does once), and run deploy again.` }, { kind: 'person', fix: 'npx convex login' })
   }
   names = await backend.envNames()
-  if (!names) return record(state, { ...base, outcome: 'failed', detail: 'created the production deployment, and it does not answer yet: run deploy again.' })
+  if (!names) return record(state, { ...base, outcome: 'failed', detail: 'created the production deployment, and it does not answer yet: run deploy again.' }, { kind: 'unanswered', fix: DEPLOY_COMMAND })
   state.names = new Set(names)
   record(state, { ...base, outcome: 'done', detail: 'created the project\'s production deployment' })
 }
@@ -230,7 +236,7 @@ async function siteUrlStep(state: DeployState): Promise<void> {
   const { env, ask } = state.deps
   const given = env.SITE_URL || env.NUXT_SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') || (ask ? await ask('The app\'s public origin (SITE_URL), such as https://app.example.com: ') : '')
   if (!given) {
-    return record(state, { ...base, outcome: 'skipped', detail: 'needs the app\'s public origin: run deploy at a terminal, or with SITE_URL=https://… in the shell. The backend push waits for it.' })
+    return record(state, { ...base, outcome: 'skipped', detail: 'needs the app\'s public origin: run deploy at a terminal, or with SITE_URL=https://… in the shell. The backend push waits for it.' }, { kind: 'person', fix: `SITE_URL=https://app.example.com ${DEPLOY_COMMAND}` })
   }
   const origin = productionOrigin(given)
   if (!origin) return record(state, { ...base, outcome: 'failed', detail: `"${given}" is not an https origin off this machine, which production's SITE_URL must be.` })
@@ -256,7 +262,7 @@ async function providerKeyStep(state: DeployState, name: keyof typeof PROVIDER_K
   const value = env[name] || (ask ? await ask(`Paste ${label}${set ? ' to sync with (production has one; Enter to skip)' : ' (Enter to skip)'}: `, { secret: true }) : '')
   if (value) state[field] = value
   if (set) return record(state, { ...base, outcome: 'unchanged', detail: `${name} is set on production${value ? '' : `; the steps that call the provider need it here too: give it in the shell as ${name}, or at a terminal`}` })
-  if (!value) return record(state, { ...base, outcome: 'skipped', detail: `needs ${label}: in a terminal deploy asks for it; elsewhere set ${name} in the shell, and run deploy again` })
+  if (!value) return record(state, { ...base, outcome: 'skipped', detail: `needs ${label}: in a terminal deploy asks for it; elsewhere set ${name} in the shell, and run deploy again` }, { kind: 'person', fix: `npx nuxt-backend open ${capability} --prod` })
   await writeStep(state, base, name, value, 'set on production')
 }
 
@@ -270,7 +276,7 @@ async function protectionStep(state: DeployState): Promise<void> {
   const { host } = state.deps
   const deployed = state.names.has('PROTECTION_PROOF_SECRET')
   if (host.kind !== 'vercel') {
-    return record(state, { ...base, outcome: 'skipped', detail: deployed ? 'set on production; off Vercel nothing signs a proof, so set it on your host by hand or rely on the challenge keys' : 'off Vercel nothing signs a proof: set the challenge keys instead (/docs/services/bot-protection)' })
+    return record(state, { ...base, outcome: 'skipped', detail: deployed ? 'set on production; off Vercel nothing signs a proof, so set it on your host by hand or rely on the challenge keys' : 'off Vercel nothing signs a proof: set the challenge keys instead (/docs/build/auth/sign-in/bots)' })
   }
   if (state.hostNames === null) return record(state, { ...base, outcome: 'skipped', detail: 'the Vercel project\'s env could not be read (vercel env ls production): check your Vercel login and run deploy again' })
   const onHost = state.hostNames!.includes('PROTECTION_PROOF_SECRET')
@@ -319,6 +325,11 @@ function providerFailure(error: unknown, key: string): string {
   return message.split(key).join('[redacted]').replace(/\s+/g, ' ').trim()
 }
 
+/** Whether a provider did not answer, or said no: what tells a step to run again from one to fix. */
+function kindOf(error: unknown): Partial<Failure> {
+  return { kind: failureOf(error).kind === 'unanswered' ? 'unanswered' : 'failed' }
+}
+
 /** 8. The billing catalog, synced to the environment production bills in, with its webhook and products; resolves with the id map it rewrote, if any. */
 async function billingStep(state: DeployState): Promise<string | null> {
   const base = { id: 'billing-catalog', capability: 'billing', title: 'The billing catalog' } as const
@@ -327,22 +338,23 @@ async function billingStep(state: DeployState): Promise<string | null> {
     return null
   }
   const environment = state.environment === 'sandbox' ? 'sandbox' : 'production'
-  let synced: Awaited<ReturnType<DeployDeps['billingSync']>>
+  let synced: BillingSyncRun
   try {
     synced = await state.deps.billingSync({ environment, production: true, accessToken: state.billingToken, dryRun: state.options.dryRun })
   }
   catch (error) {
-    record(state, { ...base, outcome: 'failed', detail: `${providerFailure(error, state.billingToken)}: check the billing access token and the network, and run deploy again` })
+    const said = providerFailure(error, state.billingToken)
+    if (failureOf(error).code === 'credits-not-carried') {
+      record(state, { ...base, outcome: 'skipped', detail: said }, { kind: 'person', fix: 'npx nuxt-backend billing resync --prod --yes' })
+      return null
+    }
+    record(state, { ...base, outcome: 'failed', detail: error instanceof CommandFailure ? said : `${said}: check the billing access token and the network, and run deploy again` }, kindOf(error))
     return null
   }
-  const { exitCode, report, refusal } = synced
-  if (!report) {
-    record(state, { ...base, outcome: 'failed', detail: refusal ?? 'billing sync failed' })
-    return null
-  }
-  const detail = `synced to Polar's ${environment === 'sandbox' ? 'sandbox' : 'production'}; webhook ${report.webhook.action}, secret ${report.webhook.secret}; products ${report.products.status}`
-  record(state, { ...base, outcome: exitCode !== 0 ? 'failed' : state.options.dryRun ? 'planned' : 'done', detail: report.webhook.note ? `${detail} (${report.webhook.note})` : detail })
-  return report.generated
+  const { generated, webhook } = synced.data
+  const detail = `synced to Polar's ${environment === 'sandbox' ? 'sandbox' : 'production'}; webhook ${webhook.action}, secret ${webhook.secret}`
+  record(state, { ...base, outcome: synced.errors.length > 0 ? 'failed' : state.options.dryRun ? 'planned' : 'done', detail: webhook.note ? `${detail} (${webhook.note})` : detail })
+  return generated
 }
 
 /**
@@ -368,24 +380,24 @@ async function catalogIdsStep(state: DeployState, generated: string | null): Pro
 const MIGRATE_BY_HAND = 'npx nuxt-backend upgrade --prod --yes'
 
 /**
- * What production's data migrations and workpool backfill came to, as a
- * step's outcome: `deploy`'s and `deploy --build`'s. Migrations that go on
+ * What production's data migrations, its workpool backfill and the account
+ * deletions scheduled again came to, as a step's outcome: `deploy`'s and `deploy --build`'s. Migrations that go on
  * on the deployment's scheduler are done for the deploy. Only a migration
  * that reports it failed fails the step: it needs a person. A production
- * that did not answer, or a pool that refused the backfill, skips it with
+ * that did not answer, or that refused the backfill or a deletion, skips it with
  * the command that finishes it, since the backend was pushed already and
  * failing would hold back nothing but the app (`deploy --build`'s build).
  */
-export function migrationsOutcome({ data, pools }: DeploymentMigrations, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
-  if (dryRun) return { outcome: 'planned', detail: `${plannedMigrations(data)}, then start the workpool backfill on every pool` }
+export function migrationsOutcome({ data, pools, erasures }: DeploymentMigrations, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
+  if (dryRun) return { outcome: 'planned', detail: `${plannedMigrations(data)}, then start the workpool backfill on every pool${plannedErasures(erasures)}` }
   const failed = failedMigrations(data)
   if (failed) return { outcome: 'failed', detail: `${failed}: fix it, then run ${MIGRATE_BY_HAND}` }
-  const unfinished = unfinishedMigrations({ data, pools })
+  const unfinished = unfinishedMigrations({ data, pools, erasures })
   if (unfinished) return migrationsUnanswered(unfinished)
-  return { outcome: 'done', detail: `${migratedDetail(data)}; ${backfillDetail(pools)}` }
+  return { outcome: 'done', detail: `${migratedDetail(data)}; ${backfillDetail(pools)}; ${erasuresDetail(erasures)}` }
 }
 
-/** The step when production did not answer the migrations, or a pool refused the backfill: skipped, with what to run. */
+/** The step when production did not answer the migrations, or refused the backfill or a deletion: skipped, with what to run. */
 export function migrationsUnanswered(reason: string): Pick<DeployStep, 'outcome' | 'detail'> {
   return { outcome: 'skipped', detail: `${reason}: the deploy goes on; run ${MIGRATE_BY_HAND} to finish them` }
 }
@@ -400,6 +412,12 @@ function plannedMigrations(data: DataReport): string {
   return 'would run the package\'s data migrations once the backend is pushed'
 }
 
+/** What a dry run would do about the account deletions: nothing to say while none lost its call. */
+function plannedErasures(erasures: ErasuresReport): string {
+  if (erasures.state === 'pending') return `, then ${describeLost(erasures)}`
+  return erasures.state === 'needs-push' ? ', then schedule again, once the backend is pushed, the account deletions its release leaves without a call' : ''
+}
+
 /** The migrations that report they failed, each with why, or undefined. */
 function failedMigrations(data: DataReport): string | undefined {
   const failed = data.migrations.filter(migration => migration.state === 'failed')
@@ -407,10 +425,11 @@ function failedMigrations(data: DataReport): string | undefined {
   return failed.map(migration => `${migration.name} failed${migration.error ? ` (${migration.error})` : ''}`).join(', ')
 }
 
-/** Why the migrations or the backfill did not finish though none failed, or undefined: production did not answer, or a pool refused. */
-function unfinishedMigrations({ data, pools }: DeploymentMigrations): string | undefined {
+/** Why the migrations, the backfill or the account deletions did not finish though no migration failed, or undefined: production did not answer, or refused one. */
+function unfinishedMigrations({ data, pools, erasures }: DeploymentMigrations): string | undefined {
   if (data.state === 'failed' || data.state === 'needs-push' || data.state === 'skipped') return data.reason ?? 'production did not answer the data migrations'
   if (pools.state === 'failed') return `the workpool backfill was refused by ${pools.failed.map(pool => `${pool.component} (${pool.reason})`).join(', ')}`
+  if (erasures.state === 'failed' || erasures.state === 'needs-push') return `the account deletions an earlier release scheduled were not all scheduled again (${erasures.reason})`
   return undefined
 }
 
@@ -428,9 +447,15 @@ function backfillDetail(pools: PoolsReport): string {
   return 'no pool needs the workpool backfill'
 }
 
+/** Where the account deletions ended. */
+function erasuresDetail(erasures: ErasuresReport): string {
+  if (erasures.state === 'rescheduled') return `${countOf(erasures.deletions, 'account deletion')} and ${countOf(erasures.retries, 'erasure retry', 'erasure retries')} scheduled again`
+  return 'every account deletion has its call'
+}
+
 /**
- * 9b. Production's data migrations and the workpool backfill, after the
- * last push: what a new version asks of a deployment that holds data, so
+ * 9b. Production's data migrations, the workpool backfill and the account
+ * deletions an earlier release scheduled, after the last push: what a new version asks of a deployment that holds data, so
  * the deploy leaves no `upgrade --prod --yes` to remember.
  */
 async function migrationsStep(state: DeployState): Promise<void> {
@@ -450,7 +475,7 @@ async function migrationsStep(state: DeployState): Promise<void> {
 /** Production's `/email/events` endpoint, or null while its HTTP origin is not known. */
 async function emailEndpoint(state: DeployState): Promise<string | null> {
   const url = state.url ?? (state.options.dryRun ? await state.deps.backend.url() : null)
-  const site = state.deps.env.NUXT_PUBLIC_CONVEX_SITE_URL || (url ? siteFromCloudUrl(url) : null)
+  const site = state.deps.env.NUXT_PUBLIC_BACKEND_SITE_URL || (url ? siteFromCloudUrl(url) : null)
   return site ? `${site.replace(/\/+$/, '')}/email/events` : null
 }
 
@@ -472,13 +497,13 @@ async function emailWebhookStep(state: DeployState): Promise<void> {
   const base = { id: 'email-webhook', capability: 'email', title: 'The email webhook' } as const
   if (!state.emailKey) return record(state, { ...base, outcome: 'skipped', detail: 'needs the email API key here: give it at a terminal, or as EMAIL_API_KEY in the shell' })
   const endpoint = await emailEndpoint(state)
-  if (!endpoint) return record(state, { ...base, outcome: 'skipped', detail: 'production\'s HTTP origin is not known yet: run deploy again once the backend is pushed, or set NUXT_PUBLIC_CONVEX_SITE_URL for a custom domain' })
+  if (!endpoint) return record(state, { ...base, outcome: 'skipped', detail: 'production\'s HTTP origin is not known yet: run deploy again once the backend is pushed, or set NUXT_PUBLIC_BACKEND_SITE_URL for a custom domain' })
   let result: EmailWebhookResult
   try {
     result = await state.deps.emailWebhook(state.emailKey, endpoint, { dryRun: state.options.dryRun })
   }
   catch (error) {
-    return record(state, { ...base, outcome: 'failed', detail: `${error instanceof Error ? error.message : String(error)} (a key restricted to sending cannot manage webhooks)` })
+    return record(state, { ...base, outcome: 'failed', detail: `${error instanceof Error ? error.message : String(error)} (a key restricted to sending cannot manage webhooks)` }, kindOf(error))
   }
   if (state.options.dryRun) return record(state, { ...base, outcome: 'planned', detail: `${result.action === 'exists' ? 'found' : 'would create'} the webhook at ${endpoint}` })
   await storeEmailSecret(state, base, endpoint, result)
@@ -487,7 +512,7 @@ async function emailWebhookStep(state: DeployState): Promise<void> {
 /** The app's production env on the host: the backend URL, the deploy key its build pushes with, and the bot check's half. */
 /**
  * 11. Production's `email sync`: the topics, the accounts' segment, the
- * contact properties and the lifecycle flows `backend/email.ts` declares,
+ * contact properties and the lifecycle flows `backend/backend.ts` declares,
  * made at the email provider with production's own key, once the backend
  * that declares them is pushed. The webhook is the step before's.
  */
@@ -500,14 +525,14 @@ async function emailSyncStep(state: DeployState): Promise<void> {
     report = await state.deps.emailSync({ dryRun: state.options.dryRun })
   }
   catch (error) {
-    return record(state, { ...base, outcome: 'failed', detail: `${error instanceof Error ? error.message : String(error)}: run npx nuxt-backend email sync --prod` })
+    return record(state, { ...base, outcome: 'failed', detail: `${error instanceof Error ? error.message : String(error)}: run npx nuxt-backend email sync --prod --yes` }, kindOf(error))
   }
   record(state, { ...base, ...emailSyncOutcome(report, state.options.dryRun) })
 }
 
 /** What production's email sync did, or would do, as a step's outcome. */
 function emailSyncOutcome(report: EmailSyncReport | null, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
-  if (!report) return { outcome: 'skipped', detail: 'production has no email:syncEmail: backend/email.ts predates 0.2.0 (npx nuxt-backend upgrade)' }
+  if (!report) return { outcome: 'skipped', detail: 'production has no syncEmail function: the backend it holds predates it (npx nuxt-backend upgrade, then deploy)' }
   if (report.key !== 'full') return { outcome: 'failed', detail: report.key === 'missing' ? 'EMAIL_API_KEY is not set on production' : 'EMAIL_API_KEY may only send: topics, segments and flows need a full-access key' }
   const changed = report.log.filter(entry => entry.action !== 'exists').map(entry => `${entry.kind} ${entry.key}`)
   if (dryRun) return { outcome: 'planned', detail: changed.length ? `would make ${changed.join(', ')}` : 'nothing to change' }
@@ -581,6 +606,18 @@ const ENV_STEPS: Array<(state: DeployState) => Promise<void>> = [
 ]
 
 /**
+ * What the run ends with. A key nobody gave stops it only where `doctor
+ * --prod` fails without it: an app that sells nothing needs no billing
+ * token. The gate's own failure waits on the same person.
+ */
+function deployErrors({ errors, stopped }: DeployState): Failure[] {
+  if (stopped) return errors
+  const waits = errors.some(error => error.kind === 'person')
+  if (!errors.some(error => error.code === 'gate')) return errors.filter(error => error.kind !== 'person')
+  return errors.map(error => error.code === 'gate' && waits ? { ...error, kind: 'person' } : error)
+}
+
+/**
  * Take production from nothing to a passing `doctor --prod`: link or create
  * the deployment, push its env, push the backend, sync the billing catalog
  * (and push again when that wrote new ids), run the data migrations on it,
@@ -588,8 +625,8 @@ const ENV_STEPS: Array<(state: DeployState) => Promise<void>> = [
  * gate. A step that needs what another could not get is skipped and says
  * so; the next run picks it up.
  */
-export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promise<{ exitCode: 0 | 1, report: DeployReport }> {
-  const state: DeployState = { options, deps, steps: [], names: new Set(), environment: options.sandbox ? 'sandbox' : 'production', stopped: false }
+export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promise<{ data: DeployReport, errors: Failure[] }> {
+  const state: DeployState = { options, deps, steps: [], errors: [], names: new Set(), environment: options.sandbox ? 'sandbox' : 'production', stopped: false }
   let doctor: DeployReport['doctor'] = null
   await deploymentStep(state)
   if (!state.stopped) await environmentStep(state)
@@ -604,6 +641,5 @@ export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promi
     await appEnvStep(state)
     doctor = await gateStep(state)
   }
-  const report: DeployReport = { dryRun: options.dryRun, environment: state.environment, host: deps.host.kind, steps: state.steps, doctor }
-  return { exitCode: state.steps.some(step => step.outcome === 'failed') ? 1 : 0, report }
+  return { data: { environment: state.environment, host: deps.host.kind, steps: state.steps, doctor }, errors: deployErrors(state) }
 }

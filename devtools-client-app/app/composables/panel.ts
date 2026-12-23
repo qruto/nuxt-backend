@@ -92,7 +92,7 @@ export function usePanel() {
 }
 
 /**
- * Open a backend source file (e.g. `billing.ts`) in the editor, through the
+ * Open a backend source file (e.g. `backend.ts`) in the editor, through the
  * dev server's own open-in-editor endpoint. The name is resolved inside the
  * functions directory first; nothing else can be opened.
  */

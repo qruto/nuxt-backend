@@ -1,12 +1,11 @@
 import { createHash, createHmac } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lastLoginMethod } from 'better-auth/plugins'
-import { resolveSignInMethod as publicResolver } from '../../src/convex/client/index'
-import { defaultLastLoginMethod, resolveSignInMethod } from '../../src/convex/client/plugins'
-import { STORAGE_COOKIE } from '../../src/convex/consent-rules'
-import { LAST_SIGN_IN_COOKIE } from '../../src/convex/constants'
-import { DEFAULT_LIMITS } from '../../src/convex/integrations/rate-limit'
-import { CLIENT_ADDRESS_HEADER, CLIENT_IP_HEADER, signClientAddress } from '../../src/convex/proof'
+import { defaultLastLoginMethod } from '../../src/convex/auth/plugins'
+import { STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
+import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
+import { DEFAULT_LIMITS } from 'nuxt-backend/server'
+import { CLIENT_ADDRESS_HEADER, CLIENT_IP_HEADER, signClientAddress } from '../../src/convex/core/proof'
 import { authFlow, ORIGIN, SECRET } from '../helpers/auth-flow'
 
 // How a person last signed in, against real Better Auth through its routes:
@@ -88,12 +87,6 @@ describe('the last sign-in method', () => {
     expect(plugin.options).toMatchObject({ storeInDatabase: true, cookieName: LAST_SIGN_IN_COOKIE })
     expect(plugin.options).not.toHaveProperty('customResolveMethod')
   })
-
-  it('keeps the deprecated resolver working: a code sign-in, and nothing else', () => {
-    expect(resolveSignInMethod({ path: '/sign-in/email-otp' })).toBe('email-otp')
-    expect(resolveSignInMethod({ path: '/passkey/verify-authentication' })).toBeNull()
-    expect(publicResolver).toBe(resolveSignInMethod)
-  })
 })
 
 describe('an app\'s own lastLoginMethod', () => {
@@ -105,11 +98,23 @@ describe('an app\'s own lastLoginMethod', () => {
     expect(setCookie(response, LAST_SIGN_IN_COOKIE)).toBeUndefined()
     expect(flow.db.user!.find(row => row.id === userId)).toMatchObject({ lastLoginMethod: 'email-otp' })
   })
+})
 
-  it('still records a code sign-in with the deprecated resolver passed', async () => {
-    const flow = await authFlow({ build: { authOptions: { plugins: [lastLoginMethod({ storeInDatabase: true, customResolveMethod: publicResolver, beforeStoreCookie: () => false })] } } })
-    const { userId } = await flow.signInWithCode(ADA)
-    expect(flow.db.user!.find(row => row.id === userId)).toMatchObject({ lastLoginMethod: 'email-otp' })
+describe('the password routes, when an app turns passwords on', () => {
+  it.each(['/sign-in/email', '/sign-up/email', '/request-password-reset', '/reset-password'])('bounds %s per client address, then across the deployment', { timeout: 30_000 }, async (path) => {
+    const flow = await authFlow({ build: { authOptions: { emailAndPassword: { enabled: true } } } })
+    const ask = () => flow.auth.handler(new Request(`${ORIGIN}/api/auth${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'origin': ORIGIN, 'x-forwarded-for': '203.0.113.7' },
+      body: JSON.stringify({ email: ADA, password: 'not-the-password' }),
+    }))
+    const capacity = DEFAULT_LIMITS.passkeySignIn.capacity
+    // Each attempt hashes a password, which is slow on purpose.
+    for (let attempt = 0; attempt < capacity; attempt++) expect((await ask()).status).not.toBe(429)
+    const refused = await ask()
+    expect(refused.status).toBe(429)
+    expect(await refused.json()).toMatchObject({ code: 'rate_limited', limit: 'passkeySignIn' })
+    expect(flow.limiter.total('passkeySignInGlobal')).toBe(capacity)
   })
 })
 

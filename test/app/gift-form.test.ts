@@ -3,35 +3,35 @@ import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { clearNuxtData, useRouter, useState } from '#app'
-import { backendError } from '../../src/convex/errors'
-import type { PricedPlan, Pricing } from '../../src/convex/integrations/billing/types/records'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
-import { useGiftForm, type UseGiftFormReturn } from '../../src/runtime/vue/composables/use-gift-form'
+import { backendError } from '#hub/errors'
+import type { Plan, Pricing } from '#hub/billing-records'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import { useGiftForm, type UseGiftFormReturn } from '../../src/runtime/billing/composables/use-gift-form'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
 import { serverRender } from '../helpers/server-render'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/vue/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 
 await registerComponents('GiftForm')
-const { default: GiftForm } = await import('../../src/runtime/vue/components/billing/GiftForm.vue')
+const { default: GiftForm } = await import('../../src/runtime/billing/components/GiftForm.vue')
 
 // The gift form over the backend mock: a credit pack or a plan pass whose
 // lengths are the plan's gift lengths at their live prices, the recipient,
-// a note and a day, the purchaser's checkout (`giftCheckout`), a visitor
+// a note and a day, the purchaser's checkout (`createGiftCheckout`), a visitor
 // signed in and brought back with the choice kept, and the return from a
 // paid checkout (`?sent=1`).
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 beforeEach(() => {
   clearNuxtData()
   useState('backend:pricing:currency').value = null
 })
 
 const length = (months: number, amount: number) => ({ months, amount, currency: 'usd', monthly: amount / months })
-const PRO: PricedPlan = {
+const PRO: Plan = {
   key: 'pro',
   name: 'Pro',
   description: null,
@@ -56,9 +56,9 @@ const PRICING: Pricing = {
   currencies: ['usd'],
 }
 
-function backend(signedIn = true): BackendMock {
-  const mock = createBackendMock({ ...(signedIn ? { user: {} } : {}), queries: { 'billing:getPricing': PRICING, 'billing:getReceivedGifts': [], 'billing:getSentGifts': [] } })
-  mock.stub('billing:giftCheckout', () => ({ url: 'https://checkout.example.com/gift' }))
+function backend(signedIn = true): MockBackend {
+  const mock = mockBackend({ ...(signedIn ? { user: {} } : {}), queries: { 'backend:getPricing': PRICING, 'backend:listGifts': [] } })
+  mock.stub('backend:createGiftCheckout', () => ({ url: 'https://checkout.example.com/gift' }))
   return mock
 }
 
@@ -127,7 +127,7 @@ describe('useGiftForm', () => {
     gift.message.value = '  Happy reading!  '
     gift.deliverOn.value = '2099-12-24'
     await expect(gift.send()).resolves.toBe(true)
-    expect(mock.callsTo('billing:giftCheckout')).toEqual([expect.objectContaining({
+    expect(mock.callsTo('backend:createGiftCheckout')).toEqual([expect.objectContaining({
       plan: 'pro',
       months: 3,
       recipientEmail: 'friend@example.com',
@@ -146,12 +146,12 @@ describe('useGiftForm', () => {
     gift.months.value = 12
     await expect(gift.send()).resolves.toBe(false)
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe(`/login?redirect=${encodeURIComponent('/gifts?plan=pro&months=12')}`))
-    expect(mock.callsTo('billing:giftCheckout')).toEqual([])
+    expect(mock.callsTo('backend:createGiftCheckout')).toEqual([])
   })
 
   it('keeps a refusal in `error`, naming its field, and never rejects', async () => {
     const mock = backend()
-    mock.fail('billing:giftCheckout', backendError('invalid_input', { field: 'recipientEmail' }, 'Not that address.'))
+    mock.fail('backend:createGiftCheckout', backendError('invalid_input', { field: 'recipientEmail' }, 'Not that address.'))
     const gift = await form()
     gift.recipientEmail.value = 'me@example.com'
     await expect(gift.send()).resolves.toBe(false)
@@ -175,11 +175,11 @@ describe('useGiftForm', () => {
     }
     // A server render: setup runs before the pricing arrives, watchers never
     // fire after it, and the page renders once the pricing is there.
-    delete mock.state.queries['billing:getPricing']
+    delete mock.state.queries['backend:getPricing']
     const server = await serverRender(defineComponent({
       async setup() {
         const gift = useGiftForm()
-        mock.state.queries['billing:getPricing'] = PRICING
+        mock.state.queries['backend:getPricing'] = PRICING
         await vi.waitFor(() => expect(gift.isLoading.value).toBe(false))
         return () => h('p', choiceText(gift))
       },
@@ -219,7 +219,7 @@ describe('useGiftForm', () => {
       gift.deliverOn.value = '2099-01-16'
       await gift.send()
       // 09:00 in Tokyo, later that day.
-      expect(mock.callsTo('billing:giftCheckout')).toEqual([expect.objectContaining({ deliverAt: Date.parse('2099-01-16T00:00:00.000Z') })])
+      expect(mock.callsTo('backend:createGiftCheckout')).toEqual([expect.objectContaining({ deliverAt: Date.parse('2099-01-16T00:00:00.000Z') })])
     })
   })
 
@@ -232,7 +232,7 @@ describe('useGiftForm', () => {
       gift.deliverOn.value = '2099-01-20'
       await gift.send()
       // 09:00 in Honolulu on the 20th, not 09:00 UTC, which is 23:00 there on the 19th.
-      expect(mock.callsTo('billing:giftCheckout')).toEqual([expect.objectContaining({ deliverAt: Date.parse('2099-01-20T19:00:00.000Z') })])
+      expect(mock.callsTo('backend:createGiftCheckout')).toEqual([expect.objectContaining({ deliverAt: Date.parse('2099-01-20T19:00:00.000Z') })])
     })
   })
 
@@ -274,7 +274,7 @@ describe('<GiftForm>', () => {
 
   it('marks the field a refusal names, described by the alert, and tells its listener', async () => {
     const mock = backend()
-    mock.fail('billing:giftCheckout', backendError('invalid_input', { field: 'recipientEmail' }, 'That address cannot receive a gift.'))
+    mock.fail('backend:createGiftCheckout', backendError('invalid_input', { field: 'recipientEmail' }, 'That address cannot receive a gift.'))
     const wrapper = await mounted()
     await part(wrapper, 'input-recipient').setValue('me@example.com')
     await part(wrapper, 'form').trigger('submit')
@@ -284,7 +284,7 @@ describe('<GiftForm>', () => {
     const input = part(wrapper, 'input-recipient')
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(input.attributes('aria-describedby')).toBe(alert.attributes('id'))
-    expect(wrapper.emitted('error')).toEqual([[alert.text()]])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: alert.text() })]])
   })
 
   it('asks a visitor to sign in to send, and says a paid gift is on its way', async () => {

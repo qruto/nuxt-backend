@@ -59,21 +59,6 @@ The module registers about thirty components of its own, auto-imported in every 
 
 Apps add tabs of their own to the admin console ([Add your own admin tabs](/docs/build/auth/admin/custom-tabs)).
 
-## Names from before 0.2.0
-
-The previews of `main` before `0.2.0` had these components. Each one's job is the name beside it now:
-
-| Was | Its job now |
-|---|---|
-| `RoleBoundary` | `<Gate role>` |
-| `OrganizationBoundary` | `<Gate workspace>` |
-| `FeatureBoundary` | `<Gate feature>` |
-| `QuotaBoundary` | `<Gate quota>` |
-| `ImpersonationBanner` | The `impersonation` notice of `<BackendNotices>` |
-| `MaintenanceBanner` | The `maintenance` notice of `<BackendNotices>` |
-| `CreditsLowBanner` | The `low-credits` notice of `<BackendNotices>` |
-| `GiftClaimBanner` | The `gift` notice of `<BackendNotices>` |
-
 ## The component contract
 
 Every packaged component:
@@ -96,40 +81,40 @@ Generated from the contract's rows, which the contract tests render every compon
 
 | Component | Family | Labels | Slots | Events | States |
 |---|---|---|---|---|---|
-| `<AuthForm>` | `data-auth` | `auth` | `header`, `choose`, `request-code`, `verify-code`, `passkey-offer`, `recover`, `waitlisted`, `invite-code`, `age`, `two-factor`, `undeliverable`, `error`, `footer` | `success`, `error`, `step` | ready, request-code, verify-code, two-factor, passkey-offer, recover, waitlisted, invite-code, age, undeliverable, pending, error |
+| `<AuthForm>` | `data-auth` | `auth` | `header`, `choose`, `request-code`, `verify-code`, `passkey-offer`, `recover`, `waitlisted`, `invite-code`, `age`, `two-factor`, `undeliverable`, `error`, `footer` | `signed-in`, `error`, `step-changed` | ready, request-code, verify-code, two-factor, passkey-offer, recover, waitlisted, invite-code, age, undeliverable, pending, error |
 | `<ConsentPrompt>` | `data-consent` | `consent` | `consent`, `footer` | `granted`, `error` | ready, age, storage, pending, error |
 | `<WaitlistForm>` | `data-waitlist` | `waitlist` | `join`, `verify`, `status` | `joined`, `signed-in`, `left`, `error` | ready, verify-code, waitlisted, pending, error |
 | `<ProfileSettings>` | `data-profile` | `profile` | `identity`, `name`, `email`, `language`, `preferences`, `footer` | `name-saved`, `email-changed`, `error` | ready, confirm-current, pending, error |
-| `<SecuritySettings>` | `data-security` | `security` | `passkeys`, `passkey`, `twoFactor`, `sessions`, `session`, `alerts`, `danger`, `footer` | `passkey-added`, `passkey-removed`, `two-factor-enabled`, `two-factor-disabled`, `session-revoked`, `sessions-revoked`, `signed-out`, `error` | ready, loading, pending, error |
+| `<SecuritySettings>` | `data-security` | `security` | `passkeys`, `passkey`, `two-factor`, `sessions`, `session`, `alerts`, `danger`, `footer` | `passkey-added`, `passkey-removed`, `two-factor-enabled`, `two-factor-disabled`, `session-revoked`, `sessions-revoked`, `signed-out`, `error` | ready, loading, pending, error |
 | `<AcceptInvitation>` | `data-invitation` | `invitation` | `loading`, `ready`, `accepted`, `declined`, `missing`, `error` | `accepted`, `declined`, `error` | loading, ready, pending, accepted, declined, missing, error |
-| `<PricingTable>` | `data-pricing` | `pricing` | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `packs`, `pack`, `portal`, `error`, `footer` | `update:interval`, `checkout`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` | loading, empty, soon, ready, yearly, currencies, promotion, pending, confirm-cancel, error, refused |
+| `<PricingTable>` | `data-pricing` | `pricing` | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `packs`, `pack`, `portal`, `error`, `footer` | `update:interval`, `checkout-opened`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` | loading, empty, soon, ready, yearly, currencies, promotion, pending, confirm-cancel, error, refused |
 | `<BillingCheckoutLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
 | `<BillingPortalLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
-| `<BillingHistory>` | `data-history` | `history` | `header`, `loading`, `empty`, `order`, `pager`, `error`, `footer` | `invoice`, `error` | loading, empty, ready, pending, error |
+| `<BillingHistory>` | `data-history` | `history` | `header`, `loading`, `empty`, `order`, `pager`, `error`, `footer` | `invoice-opened`, `error` | loading, empty, ready, pending, error |
 | `<UsageHistory>` | `data-usage` | `usage` | `header`, `loading`, `empty`, `event`, `pager`, `error`, `footer` | none | loading, empty, ready, pending, error |
 | `<AccountData>` | `data-account` | `account` | `export`, `delete`, `error`, `footer` | `exported`, `scheduled`, `kept`, `error` | ready, loading, pending, error, refused, scheduled |
 | `<AuditLog>` | `data-audit` | `audit` | `header`, `loading`, `empty`, `event`, `pager`, `error`, `footer` | none | loading, empty, ready, pending, error, refused |
 | `<AdminUsers>` | `data-admin` | `admin` | `header`, `loading`, `empty`, `user`, `pager`, `error`, `footer` | `role-changed`, `banned`, `unbanned`, `sessions-revoked`, `impersonated`, `error` | loading, empty, ready, pending, error, refused |
 | `<AdminWorkspaces>` | `data-admin` | `admin` | `header`, `loading`, `empty`, `workspace`, `pager`, `error`, `footer` | `impersonated`, `error` | loading, empty, ready, pending, error, refused |
 | `<UpgradePrompt>` | `data-upgrade` | `upgrade` | `default`, `message`, `action` | `dismissed` | loading, ready, refused |
-| `<CancelFlow>` | `data-cancel-flow` | `cancelFlow` | `question`, `offer`, `confirm`, `end` | `close`, `canceled`, `kept`, `error` | ready, pending, offered, done, error, confirm-cancel |
+| `<CancelFlow>` | `data-cancel-flow` | `cancelFlow` | `question`, `offer`, `confirm`, `end` | `closed`, `canceled`, `kept`, `error` | ready, pending, offered, done, error, confirm-cancel |
 | `<WithdrawalButton>` | `data-withdrawal` | `withdrawal` | none | `withdrawn`, `error` | refused |
-| `<GiftForm>` | `data-gift` | `gift` | none | `checkout`, `error` | ready, loading, empty, pending, error, sent |
+| `<GiftForm>` | `data-gift` | `gift` | none | `checkout-opened`, `error` | ready, loading, empty, pending, error, sent |
 | `<GiftList>` | `data-gift` | `gift` | none | none | ready, loading, empty, error |
 | `<ReferralCard>` | `data-referral` | `referral` | none | `copied`, `shared`, `error` | ready, loading, error, refused |
 | `<WorkspaceSettings>` | `data-settings` | `settings` | `workspaces`, `workspace`, `create`, `billing`, `credits`, `footer` | `workspace-created`, `workspace-switched`, `plan-canceled`, `plan-uncanceled`, `plan-resumed`, `change-canceled`, `plan-changed`, `plan-paused`, `topped-up`, `error` | ready, loading, pending, error, refused, trialing, past-due, paused, canceling, changing, confirm-cancel |
-| `<Gate>` | `data-quota` | `quota` | `default`, `fallback`, `placeholder`, `error` | none | loading, ready, refused, error |
+| `<Gate>` | `data-quota` | `quota` | `default`, `fallback`, `loading`, `error` | none | loading, ready, refused, error |
 | `<BackendNotices>` | none: only your slots | none | `impersonation`, `maintenance`, `past-due`, `deletion`, `low-credits`, `gift`, `announcement` | none | empty, ready |
-| `<AccessDenied>` | `data-access` | `access` | `title`, `message`, `actions` | `signed-out`, `error` | ready, pending, error |
-| `<ReauthenticateDialog>` | `data-reauthenticate` | `reauthenticate` | `choose`, `verify-code`, `error`, `footer` | `reauthenticated`, `cancelled`, `error`, `step` | empty, ready, verify-code, pending, error |
+| `<AccessDenied>` | `data-access` | `access` | `header`, `default`, `footer` | `signed-out`, `error` | ready, pending, error |
+| `<ReauthenticateDialog>` | `data-reauthenticate` | `reauthenticate` | `choose`, `verify-code`, `error`, `footer` | `reauthenticated`, `canceled`, `error`, `step-changed` | empty, ready, verify-code, pending, error |
 | `<ConnectionStatus>` | `data-connection` | `connection` | `default` | none | empty, ready |
 | `<UploadField>` | `data-upload` | `upload` | `default`, `file`, `error` | `update:modelValue`, `error` | ready, uploading, claiming, done, refused, error |
 | `<NotificationInbox>` | `data-notifications` | `notifications` | `notification`, `empty` | none | ready, loading, empty, error, pending, refused |
 | `<ContactForm>` | `data-contact` | `contact` | `fields`, `sent`, `error` | `sent`, `error` | ready, pending, sent, error, refused |
 | `<AppShell>` | `data-shell` | `shell` | `brand`, `nav`, `actions`, `default` | none | ready, loading, refused |
-| `<OnboardingFlow>` | `data-onboarding` | `onboarding` | `profile`, `workspace`, `teammates`, `plan` | `done`, `step` | ready, workspace, teammates, plan, pending, done, error |
+| `<OnboardingFlow>` | `data-onboarding` | `onboarding` | `profile`, `workspace`, `teammates`, `plan` | `completed`, `step-changed` | ready, workspace, teammates, plan, pending, done, error |
 | `<ActivationChecklist>` | `data-activation` | `activation` | `task`, `congratulations` | `dismissed`, `completed` | ready, loading, empty, pending, done, refused |
-| `<HowDidYouHear>` | `data-source` | `source` | `option` | `done`, `error` | ready, loading, pending, error, done, answered, refused |
+| `<HowDidYouHear>` | `data-source` | `source` | `option` | `answered`, `error` | ready, loading, pending, error, done, answered, refused |
 | `<AiLabel>` | `data-ai-label` | `ai` | `default` | none | ready, done |
 | `<LegalProcessors>` | `data-legal` | `legal` | none | none | ready |
 | `<LegalStorage>` | `data-legal` | `legal` | none | none | ready |
@@ -146,7 +131,7 @@ A notice shows nothing when it has nothing to say (empty): what stays is an empt
 
 Each component has a section on its family's page: the page that renders it, its props, its slots, events and states, and its accessibility guarantee. The table below is generated from the module's registry; the forms have a page of their own.
 
-<!-- generated:families (pnpm docs:lookups, from src/nuxt/registry.ts) -->
+<!-- generated:families (pnpm docs:lookups, from src/nuxt/registry/) -->
 
 | Component | Page | What it is |
 |---|---|---|
@@ -155,7 +140,7 @@ Each component has a section on its family's page: the page that renders it, its
 | [`<ReauthenticateDialog>`](/docs/reference/components/account#reauthenticatedialog) | Account | "Confirm it's you": the dialog a sensitive action opens when the server refuses it as `reauthentication_required`. |
 | [`<ProfileSettings>`](/docs/reference/components/account#profilesettings) | Account | Account profile: identity chrome (avatar initials, verification / role / workspace badges), display-name editing, the email change, by a code from each address, and, with `@nuxtjs/i18n` and two locales or more, the person's language, which their emails are written in. |
 | [`<SecuritySettings>`](/docs/reference/components/account#securitysettings) | Account | Everything that guards the account: passkey management (add / inline rename / remove), active device sessions (revoke one / revoke others), the latest sign-ins from a new device (each signs its session out while it lasts), and signing this browser out. |
-| [`<ConsentPrompt>`](/docs/reference/components/account#consentprompt) | Account | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `setupAccount({ consents })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
+| [`<ConsentPrompt>`](/docs/reference/components/account#consentprompt) | Account | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `defineBackend({ account: { consents } })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
 | [`<OnboardingFlow>`](/docs/reference/components/account#onboardingflow) | Account | The first run a new account sees once, at `/welcome`: a few short steps. |
 | [`<ActivationChecklist>`](/docs/reference/components/account#activationchecklist) | Account | The first tasks that lead to value, with progress, for a page of your app: the tasks `defineActivation` declares, each ticked off when its event is recorded, "2 of 4 done", a link per open task and a Dismiss button. |
 | [`<HowDidYouHear>`](/docs/reference/components/account#howdidyouhear) | Account | One optional question after sign-up: "How did you hear about us?". |
@@ -163,16 +148,16 @@ Each component has a section on its family's page: the page that renders it, its
 | [`<WorkspaceSettings>`](/docs/reference/components/workspaces#workspacesettings) | Workspaces and admin | Workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
 | [`<AcceptInvitation>`](/docs/reference/components/workspaces#acceptinvitation) | Workspaces and admin | Accept/decline UI for a workspace-invitation link (`/accept-invitation?id=<invitationId>` — the URL invitation emails point at). |
 | [`<AuditLog>`](/docs/reference/components/workspaces#auditlog) | Workspaces and admin | The activity trail as a list, a page at a time: the signed-in account's own (`scope="mine"`, the default), the active workspace's for its owners and admins (`scope="workspace"`), or every event for administrators (`scope="all"`). |
-| [`<PricingTable>`](/docs/reference/components/billing#pricingtable) | Billing | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, the scaffolded `getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
+| [`<PricingTable>`](/docs/reference/components/billing#pricingtable) | Billing | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, which reads `backend:getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
 | [`<BillingCheckoutLink>`](/docs/reference/components/billing#billingcheckoutlink) | Billing | A link that opens a checkout for the caller's billing entity. |
-| [`<BillingPortalLink>`](/docs/reference/components/billing#billingportallink) | Billing | A link that opens the billing customer portal for the caller's billing entity, through the app's `generateCustomerPortalUrl`, on click. |
-| [`<BillingHistory>`](/docs/reference/components/billing#billinghistory) | Billing | The customer's past charges with their invoice links — every row read live from the billing provider (this package stores no order ledger), so what renders is what the provider will show on the invoice. |
-| [`<UsageHistory>`](/docs/reference/components/billing#usagehistory) | Billing | Metered consumption, event by event, straight from the provider's events API — the same records that drew the credit balance down. |
+| [`<BillingPortalLink>`](/docs/reference/components/billing#billingportallink) | Billing | A link that opens the billing customer portal for the caller's billing entity, through the app's `createPortal`, on click. |
+| [`<BillingHistory>`](/docs/reference/components/billing#billinghistory) | Billing | The customer's past charges with their invoice links — every row read from the records the backend keeps of every paid order. |
+| [`<UsageHistory>`](/docs/reference/components/billing#usagehistory) | Billing | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | [`<UpgradePrompt>`](/docs/reference/components/billing#upgradeprompt) | Billing | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | [`<CancelFlow>`](/docs/reference/components/billing#cancelflow) | Billing | Cancelling takes one step; a save offer is one optional step. |
-| [`<WithdrawalButton>`](/docs/reference/components/billing#withdrawalbutton) | Billing | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its 14 days, then a confirm step, "Confirm withdrawal". |
+| [`<WithdrawalButton>`](/docs/reference/components/billing#withdrawalbutton) | Billing | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, then a confirm step, "Confirm withdrawal". |
 | [`<GiftForm>`](/docs/reference/components/billing#giftform) | Billing | The gift form: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient's email, a note and a delivery day, then the purchaser's own checkout (`useGifts().send`). |
-| [`<GiftList>`](/docs/reference/components/billing#giftlist) | Billing | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund behind a recent sign-in. |
+| [`<GiftList>`](/docs/reference/components/billing#giftlist) | Billing | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund, asked first and behind a recent sign-in. |
 | [`<ReferralCard>`](/docs/reference/components/billing#referralcard) | Billing | A person's referral link, with copy and share buttons and the disclosure of the reward: the link is `/r/<code>` on this site, made the first time the card is read. |
 | [`<AdminUsers>`](/docs/reference/components/workspaces#adminusers) | Workspaces and admin | Every account of the app, for its administrators: a search by address, a page at a time (`AdminUsersTable`), and a drawer with one account in full (`AdminUserDrawer`): its role, its ban, its device sessions and workspaces, and "Impersonate". |
 | [`<AdminWorkspaces>`](/docs/reference/components/workspaces#adminworkspaces) | Workspaces and admin | Every workspace of the app, read-only, for its administrators: a search by name, a page at a time (`AdminWorkspacesTable`), and a drawer with one workspace's members and open invitations (`AdminWorkspaceDrawer`). |
@@ -180,15 +165,15 @@ Each component has a section on its family's page: the page that renders it, its
 | [`<BackendNotices>`](/docs/reference/components/shell#backendnotices) | Shell, gates and notices | One region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements. |
 | [`<AccessDenied>`](/docs/reference/components/shell#accessdenied) | Shell, gates and notices | What a signed-in person sees when a page is not open to them: the page guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`) on the module's error page or your app's `error.vue`, or a refusal of your own. |
 | [`<ConnectionStatus>`](/docs/reference/components/shell#connectionstatus) | Shell, gates and notices | The live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile. |
-| [`<UploadField>`](/docs/reference/components/shell#uploadfield) | Shell, gates and notices | A labelled file field that uploads through the upload URL `setupStorage` mints, then calls `claim`, where the deployment checks the file. |
+| [`<UploadField>`](/docs/reference/components/shell#uploadfield) | Shell, gates and notices | A labelled file field that uploads through the upload URL the storage domain mints, then calls `claim`, where the deployment checks the file. |
 | [`<NotificationInbox>`](/docs/reference/components/shell#notificationinbox) | Shell, gates and notices | What the app told a person, in the app: a button whose accessible name carries the unread count, and the list it opens on the browser's own popover, newest first. |
 | [`<ContactForm>`](/docs/reference/components/shell#contactform) | Shell, gates and notices | A contact form for visitors, and a feedback form for signed-in people: the same component. |
-| [`<AppShell>`](/docs/reference/components/shell#appshell) | Shell, gates and notices | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it. |
+| [`<AppShell>`](/docs/reference/components/shell#appshell) | Shell, gates and notices | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it, and the "Confirm it's you" dialog of a sensitive action once one needs it. |
 | [`<AiLabel>`](/docs/reference/components/shell#ailabel) | Shell, gates and notices | The visible "AI-generated" label the EU AI Act (Art. 50) asks for, beside an image or a text a model made. |
 | [`<LegalProcessors>`](/docs/reference/components/shell#legalprocessors) | Shell, gates and notices | The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. |
 | [`<LegalStorage>`](/docs/reference/components/shell#legalstorage) | Shell, gates and notices | Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. |
 | [`<LegalDetail>`](/docs/reference/components/shell#legaldetail) | Shell, gates and notices | One of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator. |
-| [`<LegalVersion>`](/docs/reference/components/shell#legalversion) | Shell, gates and notices | The version of one of your documents, as `setupAccount({ consents })` declares it in `backend/account.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
+| [`<LegalVersion>`](/docs/reference/components/shell#legalversion) | Shell, gates and notices | The version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
 | [`<LegalContactPoints>`](/docs/reference/components/shell#legalcontactpoints) | Shell, gates and notices | The single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`. |
 | [`<LegalModeration>`](/docs/reference/components/shell#legalmoderation) | Shell, gates and notices | How content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person. |
 
@@ -233,5 +218,3 @@ These come from `nuxt-convex-module` and follow its guarantees, not the contract
 | `<Authenticated>`, `<Unauthenticated>`, `<AuthLoading>`, `<AuthRefreshing>` | The auth-state gates: each renders only your slot |
 | `<AuthBoundary>` | The session-expiry boundary: it renders only your slots |
 | `<StorageImage>` | The base module's `<ConvexImage>` under a neutral name: an `<img>` with the attributes you pass, `alt` included, and your `default` (while the URL loads) and `missing` slots. It has no words of its own, so the `alt` text is yours |
-
-In development, `<ConvexImage>`, `<CheckoutLink>` and `<CustomerPortalLink>` still render their replacement and warn once, naming it; a production build does not know those names.

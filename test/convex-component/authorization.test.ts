@@ -2,10 +2,10 @@
 
 import { beforeEach, describe, expect, test } from 'vitest'
 import { convexTest } from 'convex-test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { api } from '../../src/convex/components/backend/_generated/api'
-import { type AuthorizationCtx, createAuthorization } from '../../src/convex/integrations/authorization'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api } from '#hub/component-api'
+import { type AuthorizationCtx, createAuthorization } from '../../src/convex/core/authorization'
 
 // Run the backend component as the root app (same pattern as billing.test.ts)
 // so the adapter functions operate on the real schema — this validates the

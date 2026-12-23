@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 import { describe, expect, test } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, queryGeneric } from 'convex/server'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupAuth } from '../../src/convex/client'
-import { setupEmail } from '../../src/convex/integrations/email'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupAuth } from '#hub/auth'
+import { setupEmail } from '#hub/email'
 
 // The signed-in account, as the scaffold's `getAuthUser` and an app's own
 // `authComponent.safeGetAuthUser` read it: through the caller's session.
@@ -14,7 +14,7 @@ const { getAuthUser, authComponent } = setupAuth(components as never, queryGener
 const safeUser = queryGeneric({ args: {}, handler: async ctx => (await authComponent.safeGetAuthUser(ctx as never)) ?? null })
 const headers = queryGeneric({ args: {}, handler: async ctx => [...(await authComponent.getHeaders(ctx as never)).keys()] })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './auth.js': () => Promise.resolve({ getAuthUser, safeUser, headers, clientUser: authComponent.clientApi().getAuthUser }),
 })

@@ -1,12 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Nuxt } from '@nuxt/schema'
-import { resolveFunctionsDir } from './scaffold'
+import { resolveFunctionsDir } from './functions-dir'
 
 // Single source of truth for functions-dir resolution (convex.json →
 // existing `backend/` → existing `convex/` → `backend`), shared with the
 // scaffolder so aliases, type fallbacks, and generated files always agree.
-export { resolveFunctionsDir } from './scaffold'
 
 /** Whether `convex dev` has emitted the generated `api` module. */
 export function hasGeneratedApi(rootDir: string, functionsDir: string = resolveFunctionsDir(rootDir)): boolean {
@@ -22,7 +21,7 @@ export function hasGeneratedApi(rootDir: string, functionsDir: string = resolveF
  * `api` rather than hiding namespaces it could not see.
  *
  * Codegen's runtime `api` is `anyApi`, a proxy that answers every name, so
- * it can't tell an app without `backend/access.ts` from one with it. This
+ * it can't tell an app without `backend/jobs.ts` from one with it. This
  * list can.
  */
 export function generatedModules(rootDir: string, functionsDir: string = resolveFunctionsDir(rootDir)): string[] | null {
@@ -65,9 +64,9 @@ export function getBackendAliases(rootDir: string, runtimeDir?: string): Record<
     // file imports from (src/cli/eject.ts): the package's, not the app's.
     ...(runtimeDir
       ? {
-          '#backend/a11y': join(runtimeDir, 'vue/a11y'),
-          '#backend/parts': join(runtimeDir, 'vue/parts'),
-          '#backend/runtime': join(runtimeDir, 'vue'),
+          '#backend/a11y': join(runtimeDir, 'core/a11y'),
+          '#backend/parts': join(runtimeDir, 'parts'),
+          '#backend/runtime': runtimeDir,
         }
       : {}),
     '#backend': backendDir,

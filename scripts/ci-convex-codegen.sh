@@ -41,8 +41,15 @@ for generated in "${generated_files[@]}"; do
   rm -f "backend/_generated/$generated"
 done
 
-CONVEX_AGENT_MODE=anonymous "$convex" dev --once --typecheck disable \
-  || echo "convex dev --once exited $? (expected: the push needs env vars this deployment does not have)"
+# The CLI looks its local backend up on GitHub, which sometimes refuses a CI
+# runner: with nothing generated, try again.
+for wait in 20 60 0; do
+  CONVEX_AGENT_MODE=anonymous "$convex" dev --once --typecheck disable \
+    || echo "convex dev --once exited $? (expected: the push needs env vars this deployment does not have)"
+  if [ -f backend/_generated/api.d.ts ] || [ "$wait" = 0 ]; then break; fi
+  echo "::warning::codegen wrote nothing, trying again in ${wait}s"
+  sleep "$wait"
+done
 
 for generated in "${generated_files[@]}"; do
   if [ ! -f "backend/_generated/$generated" ]; then
@@ -52,9 +59,7 @@ done
 if grep -q 'AnyApi' backend/_generated/api.d.ts; then
   echo "::error::backend/_generated/api.d.ts is the untyped placeholder — the component-aware codegen phase did not run"; exit 1
 fi
-# An app on Convex Auth (examples/convex-auth) mounts no `backend` component.
-if grep -q 'nuxt-backend/convex.config' backend/convex.config.ts \
-  && ! grep -q 'nuxt-backend/_generated/component' backend/_generated/api.d.ts; then
+if ! grep -q 'nuxt-backend/_generated/component' backend/_generated/api.d.ts; then
   echo "::error::backend/_generated/api.d.ts does not type components.backend against the package's ComponentApi"; exit 1
 fi
 # A new file codegen wrote counts as a difference too: `git diff` alone only

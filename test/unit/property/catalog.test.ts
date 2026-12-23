@@ -1,8 +1,8 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { collectBillingFindings, type BillingOrganizationState } from '../../../src/cli/billing/doctor'
-import { type BillingCatalog, type CatalogPack, type CatalogPlan, pricedIntervals } from '../../../src/convex/catalog'
-import type { PreflightFinding } from '../../../src/findings/types'
+import { type Catalog, type CatalogPack, type CatalogPlan, pricedIntervals } from '#hub/catalog'
+import type { PreflightFinding } from '../../../src/diagnostics/findings'
 
 // Property tests (fast-check) for how doctor reads a billing catalog against
 // the provider organization's settings (`collectBillingFindings`). Catalogs
@@ -43,7 +43,7 @@ const pack: fc.Arbitrary<CatalogPack> = fc.record({
   credits: grant,
 })
 
-const catalog: fc.Arbitrary<BillingCatalog> = fc.record({
+const catalog: fc.Arbitrary<Catalog> = fc.record({
   meters: fc.dictionary(meterKey, fc.constant({}), { maxKeys: 4 }),
   plans: fc.dictionary(fc.constantFrom('free', 'pro', 'team', 'scale'), plan, { maxKeys: 4 }),
   packs: fc.dictionary(fc.constantFrom('credits100', 'credits500', 'boost'), pack, { maxKeys: 3 }),
@@ -58,9 +58,7 @@ const state: fc.Arbitrary<BillingOrganizationState> = fc.record({
   preventTrialAbuse: fc.boolean(),
   customerEmailsOff: fc.constant([]),
   portal: fc.record({ updatePlan: fc.boolean(), pause: fc.boolean() }),
-  benefitTypeByKey: fc.dictionary(featureKey, fc.constantFrom('feature_flag', 'custom', 'meter_credit')),
-  memberModel: fc.boolean(),
-  membersReadable: fc.boolean(),
+  featureKindByKey: fc.dictionary(featureKey, fc.constantFrom('flag', 'note', 'credits')),
   productByKey: fc.constant({}),
 })
 
@@ -116,22 +114,21 @@ describe('collectBillingFindings', () => {
       const sold = plans.filter(([, item]) => !item.retired)
       const offered = sold.reduce((count, [, item]) => count + pricedIntervals(item).length, 0)
       const features = Object.keys(declared.features ?? {})
-      const grantsCredits = [...plans, ...entries(declared.packs)].some(([, product]) => (product as CatalogPlan).credits)
       const status = (warn: boolean) => (warn ? 'warn' : 'pass')
 
       expect(only(findings, 'billing-multiple-subscriptions').status).toBe(status(settings.allowMultipleSubscriptions && offered > 1))
       expect(only(findings, 'billing-proration').status).toBe(status(offered > 1 && settings.prorationBehavior === 'next_period'))
-      expect(only(findings, 'billing-benefit-grace').status).toBe(status(settings.benefitRevocationGracePeriod > 0 && (features.length > 0 || grantsCredits)))
+      expect(only(findings, 'billing-feature-grace').status).toBe(status(settings.benefitRevocationGracePeriod > 0 && features.length > 0))
       expect(only(findings, 'billing-trial-abuse').status).toBe(status(sold.some(([, item]) => item.trial) && !settings.preventTrialAbuse))
       expect(only(findings, 'billing-portal').status).toBe(status(offered > 1 && !settings.portal.updatePlan))
       if (features.length > 0) {
-        const legacy = features.filter(key => settings.benefitTypeByKey[key] === 'custom')
-        expect(only(findings, 'billing-feature-benefits').status).toBe(status(legacy.length > 0))
+        const legacy = features.filter(key => settings.featureKindByKey[key] === 'note')
+        expect(only(findings, 'billing-feature-flags').status).toBe(status(legacy.length > 0))
       }
       else {
-        expect(findings.map(found => found.id)).not.toContain('billing-feature-benefits')
+        expect(findings.map(found => found.id)).not.toContain('billing-feature-flags')
       }
-      expect(findings.some(found => found.id === 'billing-gift-twins')).toBe(entries(declared.packs).length > 0)
+      expect(findings.some(found => found.id === 'billing-gift-products')).toBe(sold.some(([, item]) => (item.gift?.months.length ?? 0) > 0))
     }))
   })
 

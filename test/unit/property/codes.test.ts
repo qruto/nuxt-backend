@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { keyedCodeHash } from '../../../src/convex/client/codes'
+import { keyedCodeHash } from '../../../src/convex/auth/codes'
 
 // Property tests (fast-check) for how a one-time code is stored: an
 // HMAC-SHA-256 of `email-otp:<code>` keyed by AUTH_SECRET, hex. Checked

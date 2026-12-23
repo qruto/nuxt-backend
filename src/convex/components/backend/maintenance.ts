@@ -2,23 +2,26 @@ import { v } from 'convex/values'
 import { components, internal } from './_generated/api.js'
 import type { Doc, TableNames } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, query } from './_generated/server.js'
-import { logBackend } from '../../log.js'
+import { logBackend } from '../../core/log.js'
+import { vBillingProvider } from './schema.js'
+import { lapseHolds, WELCOME_RETENTION_MS } from './billing.js'
 import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { checksIn, scheduleHeartbeat } from './monitoring.js'
 import { pruneJoins, retryMirrors, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
 import { MEMBER_TICKET_RETENTION_MS } from './access.js'
-import { UNCLAIMED_FILE_MS } from '../../files.js'
-import { INBOUND_RETENTION_MS, REPLY_ADDRESS_RETENTION_MS } from '../../inbound-rules.js'
+import { UNCLAIMED_FILE_MS } from '../../data/files.js'
+import { INBOUND_RETENTION_MS, REPLY_ADDRESS_RETENTION_MS } from '../../email/inbound/rules.js'
 import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from './jobs.js'
 import { ALERT_RETENTION_MS } from './alerts.js'
 import { AI_COST_RETENTION_MS } from './costs.js'
-import { KNOWN_DEVICE_RETENTION_MS } from './devices.js'
+import { keepSignedInBefore, KNOWN_DEVICE_RETENTION_MS } from './devices.js'
 import { LIFTED_SUPPRESSION_RETENTION_MS } from './suppressions.js'
 import { pruneExpired, sweepUnclaimed } from './storage.js'
 import { ANNOUNCEMENT_RETENTION_MS, pruneAnnouncements } from './announcements.js'
 import { LIFECYCLE_RUN_RETENTION_MS, pruneLifecycleRuns } from './lifecycle.js'
-import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../notifications.js'
+import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../email/notifications/rules.js'
 import { pruneDecisions } from './reports.js'
+import { reviveRunner } from './pipeline.js'
 
 /**
  * The component's own housekeeping. Its cron (`crons.ts`) starts a pass every
@@ -86,14 +89,14 @@ const STUCK_AI_REQUEST_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 /**
  * A sent email's record (status, recipients, body) is deleted this long
  * after it was finalized: delivered, bounced, failed or cancelled. An app
- * changes it with `setupEmail({ retention })`.
+ * changes it with `defineBackend({ email: { retention } })`.
  */
 export const EMAIL_RECORD_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
 /**
  * An email record that never reached a final status (no delivery event
  * arrived) is deleted this long after it was created. An app changes it
- * with `setupEmail({ retention })`.
+ * with `defineBackend({ email: { retention } })`.
  */
 export const ABANDONED_EMAIL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -104,8 +107,11 @@ export const ABANDONED_EMAIL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
  */
 export const AUDIT_EVENT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 
-/** An invitation nobody answered is kept this long after it expired, so it can still show as expired. */
+/** An invitation is kept this long after it expired, so an unanswered one can still show as expired and a settled one (accepted, rejected or canceled) in the list of whoever sent it. */
 const EXPIRED_INVITATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+
+/** Every status an invitation has. */
+const INVITATION_STATUSES = ['pending', 'accepted', 'rejected', 'canceled'] as const
 
 /** An export's record is deleted a day after it was made, its file with it if its expiry never ran; the export limit counts it until then. */
 export const ACCOUNT_EXPORT_RETENTION_MS = 24 * 60 * 60 * 1000
@@ -119,8 +125,13 @@ export const FAILED_ERASURE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 /** A billing entity's deletion mark is kept this long after the erasure that set it. */
 export const BILLING_DELETION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
-/** California's automatic renewal law: proof of a renewing subscription's consent, kept three years. A withdrawal's record is kept as long. */
+/**
+ * California's automatic renewal law: the proof of a renewing
+ * subscription's consent is kept three years, or one year after the
+ * contract ended where that is later. A withdrawal's record is kept three.
+ */
 export const RENEWAL_CONSENT_RETENTION_MS = 3 * 365 * 24 * 60 * 60 * 1000
+export const ENDED_CONTRACT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 
 /** A consent proof whose checkout never started a subscription goes after two days: the checkout expired. */
 const UNCONFIRMED_CONSENT_RETENTION_MS = 2 * 24 * 60 * 60 * 1000
@@ -166,35 +177,61 @@ const BATCH_BYTES_RESERVE = 4 * 1024 * 1024
  */
 export const BATCH_TRANSACTION_LIMITS = { bytesRead: 8 * 1024 * 1024, bytesWritten: 8 * 1024 * 1024, documentsRead: 16_000, documentsWritten: 8_000 }
 
+/** Delete one row, unless `before` keeps it. One that cannot be deleted is logged and skipped. */
+async function removeRow<Table extends TableNames>(ctx: MutationCtx, table: Table, row: Doc<Table>, before?: (row: Doc<Table>) => Promise<'kept' | undefined>): Promise<'pruned' | 'kept' | 'skipped'> {
+  try {
+    if (await before?.(row) === 'kept') return 'kept'
+    await ctx.db.delete(table, row._id)
+    return 'pruned'
+  }
+  catch (error) {
+    logBackend('error', 'maintenance.task_failed', `Maintenance could not delete a ${table} row; it is skipped.`, error)
+    return 'skipped'
+  }
+}
+
 /**
  * Delete what `queries` yield from `table`, one after another, up to
  * {@link MAINTENANCE_BATCH} rows, stopping early while the transaction's
  * byte budget runs low; a row that cannot be deleted is skipped (and
- * logged). More may be left when the batch stopped short, unless nothing in
- * it could be deleted: then the task stops rather than read the same rows
- * forever.
+ * logged). `before` runs first on each row, and answers `'kept'` for one it
+ * moved out of the query's range instead. More may be left when the batch
+ * stopped short, unless it got nothing out of the way: then the task stops
+ * rather than read the same rows forever.
  */
-async function remove<Table extends TableNames>(ctx: MutationCtx, table: Table, queries: Array<AsyncIterable<Doc<Table>>>, before?: (row: Doc<Table>) => Promise<void>): Promise<Batch> {
+async function remove<Table extends TableNames>(ctx: MutationCtx, table: Table, queries: Array<AsyncIterable<Doc<Table>>>, before?: (row: Doc<Table>) => Promise<'kept' | undefined>): Promise<Batch> {
+  const rows = { pruned: 0, kept: 0, skipped: 0 }
   let seen = 0
-  let pruned = 0
   let cut = false
   for (const query of queries) {
     for await (const row of query) {
-      try {
-        await before?.(row)
-        await ctx.db.delete(table, row._id)
-        pruned++
-      }
-      catch (error) {
-        logBackend('error', 'maintenance.task_failed', `Maintenance could not delete a ${table} row; it is skipped.`, error)
-      }
+      rows[await removeRow(ctx, table, row, before)]++
       const metrics = await ctx.meta.getTransactionMetrics()
       cut = ++seen >= MAINTENANCE_BATCH || metrics.bytesRead.remaining < BATCH_BYTES_RESERVE || metrics.bytesWritten.remaining < BATCH_BYTES_RESERVE
       if (cut) break
     }
     if (cut) break
   }
-  return { pruned, done: !cut || pruned === 0 }
+  return { pruned: rows.pruned, done: !cut || rows.pruned + rows.kept === 0 }
+}
+
+/**
+ * Whether a consent proof past its three years stays, and until when: a
+ * running subscription's is looked at again in a year, an ended one's goes
+ * a year after its end. A subscription no longer in the records (erased
+ * with its account) ended before now, so its proof stays one year more, once.
+ */
+async function keepRunningConsent(ctx: MutationCtx, row: Doc<'billingRenewalConsents'>, now: number): Promise<'kept' | undefined> {
+  const { subscriptionId } = row
+  const found = subscriptionId === undefined
+    ? []
+    : await Promise.all(vBillingProvider.members.map(({ value: provider }) => ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', subscriptionId)).unique()))
+  const subscription = found.find(entry => entry !== null)
+  if (!subscription && row.keepUntil !== undefined) return
+  const keepUntil = (subscription?.endedAt ?? now) + ENDED_CONTRACT_RETENTION_MS
+  if (keepUntil <= now) return
+  await ctx.db.patch('billingRenewalConsents', row._id, { keepUntil })
+  return 'kept'
 }
 
 /**
@@ -219,8 +256,12 @@ export const MAINTENANCE_TASKS = {
       .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - window))))
   },
 
-  invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', [ctx.db.query('invitation')
-    .withIndex('status_expiresAt', q => q.eq('status', 'pending').lt('expiresAt', startedAt - EXPIRED_INVITATION_RETENTION_MS))]),
+  invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', INVITATION_STATUSES.map(status => ctx.db.query('invitation')
+    .withIndex('status_expiresAt', q => q.eq('status', status).lt('expiresAt', startedAt - EXPIRED_INVITATION_RETENTION_MS)))),
+
+  // A welcome grant's digest, a year on.
+  welcomes: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingWelcomes', [ctx.db.query('billingWelcomes')
+    .withIndex('at', q => q.lt('at', startedAt - WELCOME_RETENTION_MS))]),
 
   // The audit trail, a year back.
   auditEvents: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'auditEvents', [ctx.db.query('auditEvents')
@@ -289,6 +330,9 @@ export const MAINTENANCE_TASKS = {
   // with its record, its served copy and its count.
   expiredFiles: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => pruneExpired(ctx, startedAt, MAINTENANCE_BATCH),
 
+  // Credits a crashed run still holds, back on their balance once the hold lapsed.
+  creditHolds: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => lapseHolds(ctx, startedAt, MAINTENANCE_BATCH),
+
   // The job queue's finished jobs, dead letters included, 30 days on. A
   // guest's done job stays counted in its browser's `guestTries`.
   jobs: async (ctx: MutationCtx, startedAt: number) => {
@@ -305,16 +349,16 @@ export const MAINTENANCE_TASKS = {
   aiCosts: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'aiCosts', [ctx.db.query('aiCosts')
     .withIndex('by_day_and_who', q => q.lt('day', startedAt - AI_COST_RETENTION_MS))]),
 
-  // What the safety classifier flagged, once the days the app keeps them (`moderation.log.days`) are over.
+  // What the safety classifier flagged, once the days the app keeps them (`moderation.log.ttl`) are over.
   aiFlags: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'aiFlags', [ctx.db.query('aiFlags')
     .withIndex('by_expiresAt', q => q.lt('expiresAt', startedAt))]),
 
   aiCostDays: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'aiCostDays', [ctx.db.query('aiCostDays')
     .withIndex('by_day_and_shard', q => q.lt('day', startedAt - AI_COST_RETENTION_MS))]),
 
-  // The devices an account signed in from, a year after each was last seen.
+  // The devices an account signed in from, a year after each was last seen; the last leaves a bare row.
   knownDevices: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'knownDevices', [ctx.db.query('knownDevices')
-    .withIndex('lastSeenAt', q => q.lt('lastSeenAt', startedAt - KNOWN_DEVICE_RETENTION_MS))]),
+    .withIndex('lastSeenAt', q => q.lt('lastSeenAt', startedAt - KNOWN_DEVICE_RETENTION_MS))], async row => keepSignedInBefore(ctx, row)),
 
   // A suppression the provider lifted, a week on: a late event from before the lift no longer comes.
   suppressions: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'suppressions', [ctx.db.query('suppressions')
@@ -345,12 +389,14 @@ export const MAINTENANCE_TASKS = {
     .withIndex('at', q => q.lt('at', startedAt - BILLING_DELETION_RETENTION_MS))]),
 
   // The billing lifecycle's records, each past its own window: consent
-  // proofs three years after the consent (a day or two for a checkout that
-  // started nothing), withdrawals three years, save offers and once-marks two.
+  // proofs three years after the consent or one after the contract ended,
+  // the later of the two (two days for a checkout that started nothing),
+  // withdrawals three years, save offers and once-marks two.
   billingConsents: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingRenewalConsents', [
     ctx.db.query('billingRenewalConsents').withIndex('consentedAt_createdAt', q => q.eq('consentedAt', undefined).lt('createdAt', startedAt - UNCONFIRMED_CONSENT_RETENTION_MS)),
-    ctx.db.query('billingRenewalConsents').withIndex('consentedAt_createdAt', q => q.gt('consentedAt', 0).lt('consentedAt', startedAt - RENEWAL_CONSENT_RETENTION_MS)),
-  ]),
+    ctx.db.query('billingRenewalConsents').withIndex('keepUntil_consentedAt', q => q.eq('keepUntil', undefined).gt('consentedAt', 0).lt('consentedAt', startedAt - RENEWAL_CONSENT_RETENTION_MS)),
+    ctx.db.query('billingRenewalConsents').withIndex('keepUntil_consentedAt', q => q.gt('keepUntil', 0).lte('keepUntil', startedAt)),
+  ], async row => row.consentedAt === undefined ? undefined : await keepRunningConsent(ctx, row, startedAt)),
 
   billingWithdrawals: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingWithdrawals', [ctx.db.query('billingWithdrawals')
     .withIndex('at', q => q.lt('at', startedAt - RENEWAL_CONSENT_RETENTION_MS))]),
@@ -430,6 +476,8 @@ export const run = internalMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const now = Date.now()
+    // Its own error: an app that dropped billing has no runner to start, and the housekeeping goes on.
+    await reviveRunner(ctx, now).catch(error => logBackend('error', 'billing.effect_failed', 'The billing effects runner stopped, and could not be started again.', error))
     const tasks: TaskName[] = []
     for (const task of Object.keys(MAINTENANCE_TASKS) as TaskName[]) {
       if (await startTask(ctx, task, now)) tasks.push(task)

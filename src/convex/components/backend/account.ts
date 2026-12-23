@@ -3,27 +3,31 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc, Id, TableNames } from './_generated/dataModel.js'
 import { action, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { ACCOUNT_DATA_SOURCES, type AccountDataSourceKey } from '../../account-data.js'
-import { backendError } from '../../errors.js'
-import { logBackend } from '../../log.js'
+import { ACCOUNT_DATA_SOURCES, type AccountDataSourceKey } from '../../auth/account/data.js'
+import { backendError } from '../../core/errors.js'
+import { ERASURE_ABANDONED } from '../../core/erasure.js'
+import { logBackend } from '../../core/log.js'
+import { needsAttention } from './alerts.js'
 import { ERASURE_BATCH, forgetBatch, pseudonym } from './audit.js'
-import { consentRows, forgetConsents } from './consents.js'
-import { forgetInbound, inboundRows } from './inbound.js'
-import { eraseReports, reportRows } from './reports.js'
+import { forgetConsents } from './consents.js'
+import { EXPORT_LISTS } from './exports.js'
+import { forgetInbound } from './inbound.js'
+import { eraseReports } from './reports.js'
 import { forgetAccess } from './access.js'
-import { forgetReferrals, referralRows } from './referrals.js'
+import { exportReferral, forgetReferrals } from './referrals.js'
 import { forgetFlagTargets } from './flags.js'
 import { forgetFunnel } from './funnel.js'
-import { isDelivered } from './gifts.js'
 import { BATCH_TRANSACTION_LIMITS } from './maintenance.js'
-import { eraseNotifications, exportNotifications } from './notifications.js'
-import { erasePushSubscriptions, exportPushSubscriptions } from './push.js'
+import { eraseNotifications } from './notifications.js'
+import { erasePushSubscriptions } from './push.js'
 import { forgetDevices } from './devices.js'
 import { forgetSuppression } from './suppressions.js'
 import { eraseAnnouncements } from './announcements.js'
 import { eraseLifecycle } from './lifecycle.js'
+import { abandonedEffectId } from './pipeline.js'
 import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
-import { eraseFiles, exportFiles } from './storage.js'
+import { eraseFiles } from './storage.js'
+import { writeEvent } from './trail.js'
 import { zipSync } from 'fflate'
 
 /**
@@ -41,7 +45,7 @@ import { zipSync } from 'fflate'
  * `account.erasure_failed`, records the event for administrators, and
  * resumes when `forget` runs for the account again. The provider's part
  * (the billing customer, the email contact) and the app's own tables run
- * in the app (`setupAccount`).
+ * in the app (the account domain).
  *
  * `startExport`, `exportData`, `storeExport` and `exportStatus` are an
  * export's: a file in the component's storage behind a link that expires,
@@ -60,11 +64,15 @@ export const ACCOUNT_EXPORTS_PER_DAY = 3
 /** How long an export's link works, after which its file is deleted. */
 export const ACCOUNT_EXPORT_LINK_MS = 60 * 60 * 1000
 
-/** The most input bytes one zip part of an export's files holds. */
-const PART_BYTES = 16 * 1024 * 1024
+/**
+ * The most input bytes one zip part of an export's files holds. An action
+ * has 64 MiB of memory, and a part takes four times its size while it is
+ * made: its files read and unpacked, the zip, and the zip stored.
+ */
+const PART_BYTES = 8 * 1024 * 1024
 
-/** The largest file that is bundled into a zip part: a bigger one keeps its own link only. */
-const BUNDLE_FILE_MAX = 32 * 1024 * 1024
+/** The largest file that is bundled into a zip part, on its own when it is over {@link PART_BYTES}: a bigger one keeps its own link only. */
+const BUNDLE_FILE_MAX = 10 * 1024 * 1024
 
 /** The most zip parts one export has. */
 const EXPORT_PARTS_MAX = 200
@@ -74,9 +82,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The most memberships an erasure reads to decide which workspaces go: far more than a person holds. */
 const MEMBERSHIPS_MAX = 500
-
-/** The most activity rows an export carries: the newest ones. */
-const EXPORT_ACTIVITY_MAX = 1000
 
 /** The step after the last participant: the erasure's own row goes. */
 const DONE = 'done'
@@ -125,6 +130,40 @@ async function forgetTrialPasses(ctx: MutationCtx, gone: Set<string>, rewrite: (
     if (budget.spent) return
     const passes = await ctx.db.query('billingGifts').withIndex('claimedEntityId_passEndedAt', q => q.eq('claimedEntityId', entityId)).take(budget.left)
     for (const gift of passes.filter(row => row.reverseTrial || row.status === 'reward')) await rewrite(gift, {})
+  }
+}
+
+/**
+ * The account in the billing records of the entities that stay, a
+ * workspace it leaves: where it opened a checkout or asked for a refund,
+ * its id becomes the pseudonym, in the abandonment it left in the outbox
+ * too. A rewritten row leaves the index, so each batch reads from the start.
+ */
+async function forgetBillingActor(ctx: MutationCtx, userId: string, alias: string, budget: Budget): Promise<void> {
+  const steps = [
+    async (count: number) => {
+      const rows = await ctx.db.query('billingCheckouts').withIndex('openedBy', q => q.eq('openedBy', userId)).take(count)
+      for (const row of rows) {
+        await ctx.db.patch('billingCheckouts', row._id, { openedBy: alias })
+        const effect = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', abandonedEffectId(row.key))).first()
+        if (effect) await ctx.db.patch('billingEffects', effect._id, { data: { ...effect.data, openedBy: alias } })
+      }
+      return rows.length
+    },
+    async (count: number) => {
+      const rows = await ctx.db.query('billingReversals').withIndex('requestedBy', q => q.eq('requestedBy', userId)).take(count)
+      for (const row of rows) await ctx.db.patch('billingReversals', row._id, { requestedBy: alias })
+      return rows.length
+    },
+    async (count: number) => {
+      const rows = await ctx.db.query('billingOrders').withIndex('openedBy', q => q.eq('openedBy', userId)).take(count)
+      for (const row of rows) await ctx.db.patch('billingOrders', row._id, { openedBy: alias, metadata: { ...row.metadata, openedBy: alias } })
+      return rows.length
+    },
+  ]
+  for (const step of steps) {
+    if (budget.spent) return
+    budget.left -= await step(budget.left)
   }
 }
 
@@ -238,8 +277,8 @@ export const ERASURE_PARTICIPANTS = {
   // The consent ledger: the account's rows and the rows kept by its address.
   consents: async (ctx, { userId, email }) => await forgetConsents(ctx, { ...(userId ? { userId } : {}), ...(email ? { email } : {}) }),
 
-  // The contact messages and the mail the account sent, and the reply addresses made for it.
-  inbound: async (ctx, { userId, email }) => await forgetInbound(ctx, { ...(userId ? { userId } : {}), ...(email ? { email } : {}) }),
+  // The contact messages and the mail the account sent, the reply addresses made for it, and the mail to a workspace that goes.
+  inbound: async (ctx, { userId, email, deleted }) => await forgetInbound(ctx, { ...(userId ? { userId } : {}), ...(email ? { email } : {}), workspaces: deleted }),
 
   // The content duties' records stay, without the person: a notice from the
   // address loses its sender, and the account's id becomes the pseudonym
@@ -249,7 +288,11 @@ export const ERASURE_PARTICIPANTS = {
   // The share code and the referrals of the account.
   referrals: async (ctx, { userId }) => (userId ? await forgetReferrals(ctx, userId) : false),
 
-  // The billing cache of every entity that goes with the account, and the trial it used.
+  // The billing records of every entity that goes with the account, and the
+  // trial it used; in those of an entity that stays, the pseudonym is who acted.
+  // The app's part finds the provider customer, its subscriptions and its
+  // invoice files by three of them, however late a retry runs: it deletes
+  // those itself once the provider answered.
   billing: async (ctx, erasure) => {
     const budget = new Budget()
     for (const entityId of entitiesOf(erasure)) {
@@ -258,12 +301,23 @@ export const ERASURE_PARTICIPANTS = {
       await budget.remove(ctx, 'billingDiscountAttempts', () => ctx.db.query('billingDiscountAttempts').withIndex('userId', q => q.eq('userId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingQuotaKeys', () => ctx.db.query('billingQuotaKeys').withIndex('userId_key', q => q.eq('userId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingSaveOffers', () => ctx.db.query('billingSaveOffers').withIndex('entityId_madeAt', q => q.eq('entityId', entityId)).take(budget.left))
+      await budget.remove(ctx, 'billingCreditGrants', () => ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(budget.left))
+      if (!erasure.appBilling) {
+        await budget.remove(ctx, 'billingCustomers', () => ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
+        await budget.remove(ctx, 'billingSubscriptions', () => ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(budget.left))
+        await budget.remove(ctx, 'billingOrders', () => ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).take(budget.left))
+      }
+      await budget.remove(ctx, 'billingReversals', () => ctx.db.query('billingReversals').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
+      await budget.remove(ctx, 'billingCheckouts', () => ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(budget.left))
+      await budget.remove(ctx, 'billingEffects', () => ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
+      await budget.remove(ctx, 'billingUsage', () => ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', entityId)).take(budget.left))
+      // What 0.6's adapters kept, until the 0.7.0 data migrations delete it.
       await budget.remove(ctx, 'billingCommerceCustomers', () => ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingCommerceOrders', () => ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
-      await budget.remove(ctx, 'billingCreditGrants', () => ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(budget.left))
     }
     const { userId } = erasure
     if (userId) await budget.remove(ctx, 'billingTrials', () => ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', userId)).take(budget.left))
+    if (userId) await forgetBillingActor(ctx, userId, erasure.alias, budget)
     return budget.spent
   },
 
@@ -318,17 +372,16 @@ export const ERASURE_PARTICIPANTS = {
   // rewritten row leaves the index, so each batch reads from the start.
   billingProofs: async (ctx, erasure) => {
     const { userId, alias } = erasure
-    if (!userId) return false
     const budget = new Budget()
     const gone = new Set(entitiesOf(erasure))
     const forget = (row: { userId?: string, entityId: string }) => ({
-      ...(row.userId === userId ? { userId: alias } : {}),
+      ...(userId && row.userId === userId ? { userId: alias } : {}),
       ...(gone.has(row.entityId) ? { entityId: alias } : {}),
     })
     for (const table of ['billingRenewalConsents', 'billingWithdrawals'] as const) {
       // The account's rows, then the rows of each entity that goes.
       const reads = [
-        () => ctx.db.query(table).withIndex('userId', q => q.eq('userId', userId)),
+        ...(userId ? [() => ctx.db.query(table).withIndex('userId', q => q.eq('userId', userId))] : []),
         ...[...gone].map(entityId => () => ctx.db.query(table).withIndex('entityId', q => q.eq('entityId', entityId))),
       ]
       for (const read of reads) {
@@ -342,10 +395,10 @@ export const ERASURE_PARTICIPANTS = {
     return budget.spent
   },
 
-  aiRequests: async (ctx, { userId }) => {
-    if (!userId) return false
+  aiRequests: async (ctx, { userId, deleted }) => {
     const budget = new Budget()
-    await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('userId', q => q.eq('userId', userId)).take(budget.left))
+    if (userId) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('userId', q => q.eq('userId', userId)).take(budget.left))
+    for (const entityId of deleted) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left))
     return budget.spent
   },
 
@@ -485,8 +538,8 @@ export const ERASURE_PARTICIPANTS = {
   // The account's own record goes, its id a pseudonym in the rows that stay (audit.ts).
   audit: async (ctx, { userId, alias }) => userId ? await forgetBatch(ctx, userId, alias) : false,
 
-  flags: async (ctx, { userId }) => {
-    if (userId) await forgetFlagTargets(ctx, userId)
+  flags: async (ctx, erasure) => {
+    await forgetFlagTargets(ctx, entitiesOf(erasure))
     return false
   },
 
@@ -510,8 +563,8 @@ export const ERASURE_PARTICIPANTS = {
   // The account's topic choices and the sending rules' counts, by the account and by its address.
   emailPreferences: async (ctx, { userId, email }) => forgetEmailContact(ctx, { userId, email }),
 
-  // The notifications for the account are deleted; its id becomes the pseudonym in the ones it caused for others.
-  notifications: async (ctx, { userId, alias }) => eraseNotifications(ctx, { userId, alias }, ERASURE_BATCH),
+  // The notifications for the account are deleted, and everyone's about a workspace that goes; its id becomes the pseudonym in the ones it caused for others.
+  notifications: async (ctx, { userId, alias, deleted }) => eraseNotifications(ctx, { userId, alias, deleted }, ERASURE_BATCH),
 
   // The devices the account allowed web push on.
   pushSubscriptions: async (ctx, { userId }) => erasePushSubscriptions(ctx, userId, ERASURE_BATCH),
@@ -586,9 +639,8 @@ async function markDeleting(ctx: MutationCtx, entityId: string): Promise<void> {
  * Record a participant that used up its retries on the audit trail, for
  * administrators: the account is gone, so the row names none.
  */
-async function recordFailure(ctx: MutationCtx, source: string, attempts: number): Promise<void> {
-  const id = await ctx.db.insert('auditEvents', { type: 'account.erasure_failed', data: { source, attempts }, at: Date.now() })
-  logBackend('info', 'audit.recorded', `account.erasure_failed ${id}`)
+async function recordFailure(ctx: MutationCtx, source: string, attempts: number, forward: string | undefined): Promise<void> {
+  await writeEvent(ctx, { type: 'account.erasure_failed', data: { source, attempts } }, forward)
 }
 
 /**
@@ -615,9 +667,17 @@ const SOLE_OWNER_POSTPONE_MS = 24 * 60 * 60 * 1000
 
 const vPlan = v.object({ deleted: v.array(v.string()), left: v.array(v.string()), email: v.optional(v.string()) })
 
+/** Whose erasure: an account's, an address's, or a workspace's. */
+interface Target { userId?: string, email?: string, workspaceId?: string }
+
+/** What the app hands every erasure it starts: its `'event:recorded'` hook's handle, and whether its own part forgets the provider customer. */
+const vAppPart = { forward: v.optional(v.string()), appBilling: v.optional(v.boolean()) }
+type AppPart = { forward?: string, appBilling?: boolean }
+
 /**
- * Start an account's erasure, or one by address for someone without an
- * account (`email` alone): every participant of the component's, in
+ * Start an account's erasure, one by address for someone without an
+ * account (`email` alone), or a workspace's (`workspaceId` alone), which
+ * goes with everything of it, whoever its members were: every participant of the component's, in
  * batches, each scheduling the next. Returns the workspaces that go with
  * the account and the ones it leaves, and the address it erases by, which
  * the app's own part (the provider customers, the email contact) needs. Idempotent: run again for an account whose
@@ -625,21 +685,23 @@ const vPlan = v.object({ deleted: v.array(v.string()), left: v.array(v.string())
  * a failing participant, it resumes there.
  */
 export const forget = mutation({
-  args: { userId: v.optional(v.string()), email: v.optional(v.string()) },
+  args: { userId: v.optional(v.string()), email: v.optional(v.string()), workspaceId: v.optional(v.string()), ...vAppPart },
   returns: vPlan,
-  handler: async (ctx, { userId, email }) => {
+  handler: async (ctx, { userId, email, workspaceId, ...app }) => {
     const address = email?.trim().toLowerCase() || undefined
-    if (!userId && !address) throw backendError('invalid_input', { field: 'userId' }, '[nuxt-backend] account.forget: pass the account\'s `userId`, or the `email` of someone without an account.')
-    return erase(ctx, userId, address)
+    if (workspaceId ? userId || address : !userId && !address) throw backendError('invalid_input', { field: 'userId' }, '[nuxt-backend] account.forget: pass the account\'s `userId`, the `email` of someone without an account, or a `workspaceId` alone.')
+    return erase(ctx, { userId, email: address, workspaceId }, app)
   },
 })
 
 /** Start an erasure, or answer the plan of the one under way (a stopped one resumes). */
-async function erase(ctx: MutationCtx, userId: string | undefined, address: string | undefined): Promise<typeof vPlan.type> {
-  const running = userId
-    ? await ctx.db.query('accountErasures').withIndex('userId', q => q.eq('userId', userId)).first()
-    : await ctx.db.query('accountErasures').withIndex('email', q => q.eq('email', address)).first()
-  return running ? await resume(ctx, running) : await start(ctx, userId, address)
+async function erase(ctx: MutationCtx, target: Target, app: AppPart): Promise<typeof vPlan.type> {
+  const { userId, email, workspaceId } = target
+  const erasures = ctx.db.query('accountErasures')
+  const running = await (userId
+    ? erasures.withIndex('userId', q => q.eq('userId', userId))
+    : workspaceId ? erasures.withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)) : erasures.withIndex('email', q => q.eq('email', email))).first()
+  return running ? await resume(ctx, running, app) : await start(ctx, target, app)
 }
 
 /** How far ahead of its time a deletion may run, for the clock of a scheduled call that fires a moment early. */
@@ -657,11 +719,11 @@ const DUE_TOLERANCE_MS = 1000
  * ownership moved or the others left.
  */
 export const forgetDue = mutation({
-  args: { userId: v.string() },
+  args: { userId: v.string(), ...vAppPart },
   returns: v.union(vPlan, v.null(), v.object({ postponed: v.array(v.string()), deletesAt: v.number() })),
-  handler: async (ctx, { userId }) => {
+  handler: async (ctx, { userId, ...app }) => {
     const running = await ctx.db.query('accountErasures').withIndex('userId', q => q.eq('userId', userId)).first()
-    if (running) return resume(ctx, running)
+    if (running) return resume(ctx, running, app)
     const deletion = await ctx.db.query('accountDeletions').withIndex('userId', q => q.eq('userId', userId)).first()
     if (!deletion || deletion.deletesAt > Date.now() + DUE_TOLERANCE_MS) return null
     const blocked = await soleOwned(ctx, userId)
@@ -670,34 +732,37 @@ export const forgetDue = mutation({
       await ctx.db.patch('accountDeletions', deletion._id, { deletesAt })
       return { postponed: blocked, deletesAt }
     }
-    return erase(ctx, userId, undefined)
+    return erase(ctx, { userId }, app)
   },
 })
 
 /** An erasure under way answers its plan; one that stopped at a failing participant runs again from it. */
-async function resume(ctx: MutationCtx, running: Erasure): Promise<typeof vPlan.type> {
+async function resume(ctx: MutationCtx, running: Erasure, { forward }: AppPart): Promise<typeof vPlan.type> {
   if (running.failedAt !== undefined) {
-    await ctx.db.patch('accountErasures', running._id, { attempts: 0, failedAt: undefined, error: undefined })
+    await ctx.db.patch('accountErasures', running._id, { attempts: 0, failedAt: undefined, error: undefined, forward })
     await ctx.scheduler.runAfter(0, internal.account.sweep, { erasureId: running._id })
   }
   return { deleted: running.deleted, left: running.left, ...(running.email ? { email: running.email } : {}) }
 }
 
 /** Decide what goes with the account, mark its billing entities, and start the sweep. */
-async function start(ctx: MutationCtx, userId: string | undefined, address: string | undefined): Promise<typeof vPlan.type> {
+async function start(ctx: MutationCtx, { userId, email, workspaceId }: Target, { forward, appBilling }: AppPart): Promise<typeof vPlan.type> {
   const id = userId ? ctx.db.normalizeId('user', userId) : null
   const user = id ? await ctx.db.get('user', id) : null
-  const plan = userId ? await planOf(ctx, userId) : { deleted: [], left: [] }
+  const plan = userId ? await planOf(ctx, userId) : { deleted: workspaceId ? [workspaceId] : [], left: [] }
   // Before any provider call: a subscription that ends meanwhile starts no free plan.
   for (const entityId of entitiesOf({ userId, ...plan })) await markDeleting(ctx, entityId)
   // The address its email-keyed participants erase by: the one given, else the account's.
-  const erasedEmail = address ?? user?.email.trim().toLowerCase()
+  const erasedEmail = email ?? user?.email.trim().toLowerCase()
   const erasureId = await ctx.db.insert('accountErasures', {
     ...(userId ? { userId } : {}),
     ...(erasedEmail ? { email: erasedEmail } : {}),
+    ...(workspaceId ? { workspaceId } : {}),
+    ...(appBilling ? { appBilling } : {}),
     ...plan,
     step: STEPS[0]!,
     attempts: 0,
+    ...(forward ? { forward } : {}),
     alias: pseudonym(),
     startedAt: Date.now(),
   })
@@ -745,8 +810,9 @@ export const sweep = internalMutation({
         return null
       }
       await ctx.db.patch('accountErasures', erasureId, { attempts, error: message, failedAt: Date.now() })
-      logBackend('error', 'account.erasure_failed', `An account's erasure stopped at its ${erasure.step} participant after ${attempts} tries; run account.forget for the account again.`, error)
-      await recordFailure(ctx, erasure.step, attempts)
+      logBackend('error', 'account.erasure_failed', `An account's erasure stopped at its ${erasure.step} participant after ${attempts} tries; run backend.account.forget for the account again.`, error)
+      await recordFailure(ctx, erasure.step, attempts, erasure.forward)
+      await needsAttention(ctx, 'erasure', ERASURE_ABANDONED)
       return null
     }
     if (!more) await ctx.db.patch('accountErasures', erasureId, { step: nextStep(erasure.step), attempts: 0, error: undefined })
@@ -761,11 +827,11 @@ export const sweep = internalMutation({
  * administrators.
  */
 export const reportFailure = mutation({
-  args: { source: v.string(), attempts: v.number() },
+  args: { source: v.string(), attempts: v.number(), forward: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { source, attempts }) => {
-    logBackend('error', 'account.erasure_failed', `An account's erasure gave up on its ${source} participant after ${attempts} tries; run its erasure again.`)
-    await recordFailure(ctx, source, attempts)
+  handler: async (ctx, { source, attempts, forward }) => {
+    logBackend('error', 'account.erasure_failed', `An account's erasure gave up on its ${source} participant after ${attempts} tries; its plan is kept and tried again later.`)
+    await recordFailure(ctx, source, attempts, forward)
     return null
   },
 })
@@ -795,21 +861,23 @@ const vDeletion = v.object({ requestedAt: v.number(), deletesAt: v.number() })
  * Schedule an account's deletion, or answer the one already scheduled: the
  * clock does not restart, but the keep token is replaced, so the email the
  * app sends again carries a link that works. `tokenHash` is the SHA-256 of
- * the token in the "keep my account" link.
+ * the token in the "keep my account" link. `timer` is the function the end
+ * of its grace period is scheduled on: `null` for a new one, which the app
+ * schedules and notes (`erasures.timeDeletion`).
  */
 export const requestDeletion = mutation({
   args: { userId: v.string(), graceMs: v.number(), tokenHash: v.string() },
-  returns: v.object({ ...vDeletion.fields, created: v.boolean() }),
+  returns: v.object({ ...vDeletion.fields, timer: v.union(v.string(), v.null()) }),
   handler: async (ctx, { userId, graceMs, tokenHash }) => {
     const existing = await ctx.db.query('accountDeletions').withIndex('userId', q => q.eq('userId', userId)).first()
     if (existing) {
       await ctx.db.patch('accountDeletions', existing._id, { tokenHash })
-      return { requestedAt: existing.requestedAt, deletesAt: existing.deletesAt, created: false }
+      return { requestedAt: existing.requestedAt, deletesAt: existing.deletesAt, timer: existing.timer?.name ?? null }
     }
     const requestedAt = Date.now()
     const deletesAt = requestedAt + graceMs
     await ctx.db.insert('accountDeletions', { userId, requestedAt, deletesAt, tokenHash })
-    return { requestedAt, deletesAt, created: true }
+    return { requestedAt, deletesAt, timer: null }
   },
 })
 
@@ -872,16 +940,6 @@ export const startExport = mutation({
   },
 })
 
-/** The account's funnel row (`null` before the funnel counted it) and the experiment variants it saw first. */
-async function exportFunnel(ctx: QueryCtx, userId: string) {
-  const person = await ctx.db.query('funnelPeople').withIndex('userId', q => q.eq('userId', userId)).unique()
-  const exposures = await ctx.db.query('experimentExposures').withIndex('userId', q => q.eq('userId', userId)).take(MEMBERSHIPS_MAX)
-  return {
-    funnel: person ? exported(person) : null,
-    experiments: exposures.map(({ experiment, variant, at }) => ({ experiment, variant, at })),
-  }
-}
-
 /** A row as an export carries it: its own fields, without the store's. */
 function exported<T extends { _id: unknown, _creationTime: unknown }>(row: T): Omit<T, '_id' | '_creationTime'> {
   const { _id, _creationTime, ...fields } = row
@@ -889,107 +947,34 @@ function exported<T extends { _id: unknown, _creationTime: unknown }>(row: T): O
 }
 
 /**
- * The gifts sent to an address that are its recipient's to see, as
- * `gifts.listByEmail` reads them (paid or claimed, and delivered): without
- * the purchaser's account, address and billing (entity, customer, order,
- * gift product, what they paid), or the claim discount.
- */
-async function giftsReceived(ctx: QueryCtx, email: string) {
-  const rows: Array<Doc<'billingGifts'>> = []
-  for (const status of ['paid', 'claimed'] as const) {
-    rows.push(...(await ctx.db.query('billingGifts').withIndex('recipientEmail_status', q => q.eq('recipientEmail', email).eq('status', status)).take(MEMBERSHIPS_MAX)).filter(isDelivered))
-  }
-  return rows.map(({ discountId: _discount, purchaserEmail: _email, purchaserUserId: _user, purchaserEntityId: _entity, billingCustomerId: _customer, billingOrderId: _order, giftProductId: _product, amount: _amount, currency: _currency, ...gift }) => exported(gift))
-}
-
-/**
- * What an adapter provider (Stripe, Dodo, Creem) left here for the account's
- * billing entities: their customer ids there, their paid orders and the
- * credit grants those made. Empty on Polar, which keeps all three itself.
- */
-async function commerceRows(ctx: QueryCtx, entities: readonly string[]) {
-  const each = async <T>(read: (entityId: string) => Promise<T[]>) => (await Promise.all(entities.map(read))).flat()
-  return {
-    billingCustomers: (await each(entityId => ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(MEMBERSHIPS_MAX))).map(exported),
-    billingOrders: (await each(entityId => ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(MEMBERSHIPS_MAX))).map(exported),
-    billingCreditGrants: (await each(entityId => ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(MEMBERSHIPS_MAX))).map(exported),
-  }
-}
-
-/**
- * What the component keeps of an account, for its export: the account,
- * its sessions, sign-in accounts and passkeys, its workspaces and
- * invitations, the gifts it bought and was sent, the billing
- * cache of its personal workspace (or of the account, billed on its own),
- * its own activity (the newest {@link EXPORT_ACTIVITY_MAX} events), and how
- * the growth funnel counts it (its row and the experiments' variants it saw),
- * with the workspaces it is the only member of (`ownedAlone`), whose
- * provider records the app adds.
- * Never a code, a token or a secret: what those rows hold is left out.
+ * What the component keeps of an account once, for its export: the
+ * account, its share code and the referral that brought it, how the growth
+ * funnel counts it, a deletion waiting out its grace period and its email
+ * choices; with the workspaces it is the only member of (`ownedAlone`),
+ * whose records are its own, and the names of the lists the app reads next
+ * (`exports.exportPage`). `null` for an account that is gone.
  */
 export const exportData = query({
   args: { userId: v.string() },
-  returns: v.any(),
+  returns: v.union(v.null(), v.object({ email: v.string(), ownedAlone: v.array(v.string()), lists: v.array(v.string()), data: v.any() })),
   handler: async (ctx, { userId }) => {
     const id = ctx.db.normalizeId('user', userId)
     const user = id ? await ctx.db.get('user', id) : null
     if (!user) return null
-    const email = user.email.trim().toLowerCase()
-    const workspaces = await Promise.all((await membershipsOf(ctx, userId)).map(async (member) => {
-      const workspaceId = ctx.db.normalizeId('organization', member.organizationId)
-      const workspace = workspaceId ? await ctx.db.get('organization', workspaceId) : null
-      return { id: member.organizationId, name: workspace?.name ?? null, slug: workspace?.slug ?? null, role: member.role, joinedAt: member.createdAt }
-    }))
-    const plan = await planOf(ctx, userId)
-    const entities = entitiesOf({ userId, deleted: plan.deleted })
+    const { recoveryCodeHash: _recovery, ...account } = user
+    const funnel = await ctx.db.query('funnelPeople').withIndex('userId', q => q.eq('userId', userId)).unique()
+    const deletion = await ctx.db.query('accountDeletions').withIndex('userId', q => q.eq('userId', userId)).first()
     return {
-      account: exported(user),
-      // The workspaces the account is the only member of: their billing records are the account's own.
-      ownedAlone: plan.deleted,
-      sessions: (await ctx.db.query('session').withIndex('userId', q => q.eq('userId', userId)).take(MEMBERSHIPS_MAX))
-        .map(({ token: _token, ...session }) => exported(session)),
-      signInMethods: (await ctx.db.query('account').withIndex('userId', q => q.eq('userId', userId)).take(MEMBERSHIPS_MAX))
-        .map(({ accessToken: _a, refreshToken: _r, idToken: _i, password: _p, ...row }) => exported(row)),
-      passkeys: (await ctx.db.query('passkey').withIndex('userId', q => q.eq('userId', userId)).take(MEMBERSHIPS_MAX))
-        .map(({ publicKey: _key, credentialID: _credential, counter: _counter, ...passkey }) => exported(passkey)),
-      // Whether the authenticator app is on, never its secret or its backup codes.
-      authenticatorApps: (await ctx.db.query('twoFactor').withIndex('userId', q => q.eq('userId', userId)).take(MEMBERSHIPS_MAX))
-        .map(({ secret: _secret, backupCodes: _codes, ...row }) => exported(row)),
-      workspaces,
-      consents: await consentRows(ctx, userId),
-      ...await inboundRows(ctx, userId),
-      // The ticket that admitted the account (the redemption ledger), and its share code and referrals.
-      accessTickets: (await ctx.db.query('accessRedemptions').withIndex('userId', q => q.eq('userId', userId)).take(MEMBERSHIPS_MAX)).map(({ inviteId: _invite, inviterId: _inviter, ...row }) => exported(row)),
-      ...await referralRows(ctx, userId),
-      invitationsSent: (await ctx.db.query('invitation').withIndex('inviterId', q => q.eq('inviterId', userId)).take(MEMBERSHIPS_MAX)).map(exported),
-      invitationsReceived: (await ctx.db.query('invitation').withIndex('email', q => q.eq('email', email)).take(MEMBERSHIPS_MAX)).map(exported),
-      // The recipient's own account and workspace ids are theirs, not the purchaser's, as the sent-gift listing keeps them.
-      giftsBought: (await ctx.db.query('billingGifts').withIndex('purchaserUserId_createdAt', q => q.eq('purchaserUserId', userId)).take(MEMBERSHIPS_MAX))
-        .map(({ discountId: _discount, claimedByUserId: _claimer, claimedEntityId: _claimed, claimingUserId: _claiming, claimingEntityId: _claimingEntity, ...gift }) => exported(gift)),
-      giftsReceived: await giftsReceived(ctx, email),
-      billing: (await Promise.all(entities.map(entityId => ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', entityId)).first())))
-        .filter(row => row !== null)
-        .map(row => exported(row)),
-      ...await commerceRows(ctx, entities),
-      // A deletion waiting out its grace period, when there is one.
-      deletion: await ctx.db.query('accountDeletions').withIndex('userId', q => q.eq('userId', userId)).first().then(row => row ? { requestedAt: row.requestedAt, deletesAt: row.deletesAt } : null),
-      activity: (await ctx.db.query('auditEvents').withIndex('subjectId_at', q => q.eq('subjectId', userId)).order('desc').take(EXPORT_ACTIVITY_MAX)).map(exported),
-      // How the growth funnel counts it: its attribution, its answer and the steps it reached; the variants it saw first.
-      ...await exportFunnel(ctx, userId),
-      // Its files, each with a link to its bytes, and the links it shared.
-      ...await exportFiles(ctx, userId, plan.deleted),
-      // The content it reported in a click, and the decisions on content it wrote, with their appeals.
-      ...await reportRows(ctx, userId),
-      // What the app told it, and whether it was read.
-      ...await exportNotifications(ctx, userId),
-      ...await exportPushSubscriptions(ctx, userId),
-      ...await exportEmailPreferences(ctx, userId),
-      // Its chat threads and the knowledge documents it added: the app reads
-      // their messages and passages through each row's handle.
-      chats: (await ctx.db.query('aiThreads').withIndex('userId', q => q.eq('userId', userId)).take(EXPORT_ACTIVITY_MAX))
-        .map(({ _id, _creationTime, remove: _remove, ...thread }) => thread),
-      knowledge: (await ctx.db.query('aiDocuments').withIndex('addedBy', q => q.eq('addedBy', userId)).take(EXPORT_ACTIVITY_MAX))
-        .map(({ _id, _creationTime, remove: _remove, namespaces: _namespaces, removeNamespace: _removeNamespace, ...document }) => ({ id: _id, ...document })),
+      email: user.email.trim().toLowerCase(),
+      ownedAlone: (await planOf(ctx, userId)).deleted,
+      lists: Object.keys(EXPORT_LISTS),
+      data: {
+        account: exported(account),
+        ...await exportReferral(ctx, userId),
+        funnel: funnel ? exported(funnel) : null,
+        deletion: deletion ? { requestedAt: deletion.requestedAt, deletesAt: deletion.deletesAt } : null,
+        ...await exportEmailPreferences(ctx, userId),
+      },
     }
   },
 })
@@ -1079,13 +1064,14 @@ export const bundleFiles = action({
     for (const file of files) {
       if (parts.length >= EXPORT_PARTS_MAX) break
       if (file.size > BUNDLE_FILE_MAX) continue
+      // Before the next file is read: the memory never holds a full part and a file besides.
+      if (bytes > 0 && bytes + file.size > PART_BYTES) await flush()
       const blob = await ctx.storage.get(file.storageId as Id<'_storage'>)
       if (!blob) continue
       const data = new Uint8Array(await blob.arrayBuffer())
-      if (bytes > 0 && bytes + data.byteLength > PART_BYTES) await flush()
       entries[file.name] = data
       names.push(file.name)
-      bytes += data.byteLength
+      bytes += file.size
     }
     await flush()
     return parts

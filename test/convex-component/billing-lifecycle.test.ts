@@ -2,50 +2,53 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import { convexTest, type TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import schema from '../../src/convex/components/backend/schema'
-import { MAINTENANCE_TASKS, RENEWAL_CONSENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
+import type { Catalog } from '#hub/catalog'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import schema from '#hub/component-schema'
+import { ENDED_CONTRACT_RETENTION_MS, MAINTENANCE_TASKS, RENEWAL_CONSENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
 import { SAVE_OFFER_OPEN_MS } from '../../src/convex/components/backend/subscriptions'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import type { Billing, Subscription } from '#hub/billing-records'
 
 // The billing lifecycle (LIFECYCLE): the component's own records, taken once
-// each, and the reverse trial end to end on the fake provider: a new
-// workspace starts on the plan's pass with no card, one address starts one,
-// and the gift sweep tells it three days before and returns it to the free
-// plan at its end.
+// each, and the reverse trial on the fake provider: billing sync makes
+// nothing for it, and a new workspace holds the plan for the trial's days on
+// the app's own records, then is on the free plan.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4752'
+// https: a checkout's page is refused on any other scheme.
+const FAKE = 'https://127.0.0.1:4752'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
 
-const CATALOG: BillingCatalog = {
+// The catalog the scaffold's billing.catalog.ts holds in this suite, hoisted for its mock.
+const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
     free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 20 } },
     pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], trial: { interval: 'day', count: 14, pass: true } },
   },
   features: { priority: { description: 'Priority support' } },
-}
+} as Catalog }))
+
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { free: product('free'), pro: product('pro') },
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
-        passes: { pro: { pass: product('pro-pass'), months: {}, trialDays: 14 } },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
-      },
+      } },
     },
   }
 })
@@ -57,7 +60,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'lifecycle-suite-secret-0123456789abcdefghijklmnop')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })
@@ -116,7 +119,7 @@ describe('the lifecycle records', () => {
     expect(await t.query(q('withdrawalOf'), { subscriptionId: 'sub_1' })).toEqual({ at: withdrawal.at, userId: 'u1' })
   })
 
-  test('a consent proof is confirmed by its subscription, and deleted three years after; one that started nothing after two days', async () => {
+  test('a consent proof is confirmed by its subscription; one that started nothing is deleted after two days', async () => {
     const t = component()
     const proof = { entityId: 'org_1', userId: 'u1', productId: 'prod_pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, termsVersion: '2026-10-01' }
     await t.mutation(m('recordConsent'), { ...proof, checkoutId: 'co_kept' })
@@ -127,8 +130,41 @@ describe('the lifecycle records', () => {
     expect(await t.query(q('consents'), { entityId: 'org_1' })).toEqual([{ ...kept, subscriptionId: 'sub_1', consentedAt: Date.now() }])
     await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, Date.now() + 3 * DAY))
     expect((await t.run(ctx => ctx.db.query('billingRenewalConsents').collect())).map(row => row.checkoutId)).toEqual(['co_kept'])
-    await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, Date.now() + RENEWAL_CONSENT_RETENTION_MS + DAY))
-    expect(await t.run(ctx => ctx.db.query('billingRenewalConsents').collect())).toEqual([])
+  })
+
+  test('a consent proof stays while its subscription runs, then until three years after the consent or one after the end', async () => {
+    const t = component()
+    const start = Date.now()
+    const year = ENDED_CONTRACT_RETENTION_MS
+    const proof = { entityId: 'org_1', productId: 'prod_pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1 }
+    for (const name of ['long', 'short', 'erased']) {
+      await t.mutation(m('recordConsent'), { ...proof, checkoutId: `co_${name}` })
+      await t.mutation(m('confirmConsent'), { checkoutId: `co_${name}`, subscriptionId: `sub_${name}`, at: start })
+    }
+    const subscription = { provider: 'stripe' as const, customerId: 'cus_1', entityId: 'org_1', productId: 'prod_pro', status: 'active' as const, cancelAtPeriodEnd: false, currentPeriodStart: start, currentPeriodEnd: null, trialEnd: null, endedAt: null, amount: 2900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: start, createdAt: start }
+    const ended = (at: number) => ({ status: 'ended' as const, endedAt: at })
+    const ids = await t.run(async ctx => ({
+      long: await ctx.db.insert('billingSubscriptions', { ...subscription, subscriptionId: 'sub_long' }),
+      short: await ctx.db.insert('billingSubscriptions', { ...subscription, subscriptionId: 'sub_short', ...ended(start + year / 2) }),
+    }))
+    const sweep = async (at: number) => {
+      await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, at))
+      return (await t.run(ctx => ctx.db.query('billingRenewalConsents').collect())).map(row => row.checkoutId)
+    }
+    const threeYears = start + RENEWAL_CONSENT_RETENTION_MS
+    // The plan that ended in its first year: its three years are the later date.
+    expect(await sweep(threeYears - DAY)).toEqual(['co_long', 'co_short', 'co_erased'])
+    expect(await sweep(threeYears + DAY)).toEqual(['co_long', 'co_erased'])
+    // A second pass on the same day reads neither kept proof again.
+    expect(await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, threeYears + DAY))).toEqual({ pruned: 0, done: true })
+    // Four years on, the running plan's proof is still there; the one whose subscription left the records had its year.
+    expect(await sweep(threeYears + year + 2 * DAY)).toEqual(['co_long'])
+    // It ends five years in, and the proof goes a year later, not before.
+    const end = start + 5 * year
+    await t.run(ctx => ctx.db.patch('billingSubscriptions', ids.long, ended(end)))
+    expect(await sweep(end + 30 * DAY)).toEqual(['co_long'])
+    expect(await sweep(end + year - DAY)).toEqual(['co_long'])
+    expect(await sweep(end + year + DAY)).toEqual([])
   })
 })
 
@@ -182,7 +218,7 @@ describe('the reverse trial', () => {
     })
     vi.stubGlobal('fetch', routeToFake(fake, FAKE))
     fake.ensureEndpoint(ENDPOINT, SECRET)
-    ids = (await syncBillingCatalog(CATALOG, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
+    ids = (await syncBillingCatalog(CATALOG, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
     await fake.idle()
   })
 
@@ -192,48 +228,38 @@ describe('the reverse trial', () => {
     vi.unstubAllGlobals()
   })
 
-  type Current = { productId: string, free?: true, pass?: { plan: string, endsAt: number, trial?: true } } | null
-  const current = (caller: Awaited<ReturnType<typeof asUser>>) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<Current>
-  const startFree = (entityId: string) => t.action(internalFn('billing:startFreePlan'), { entityId })
-  const sweep = () => t.action(internalFn('billing:runGiftSweep'), { op: 'sweep' })
+  type Current = Subscription | null
+  const current = async (caller: Awaited<ReturnType<typeof asUser>>): Promise<Current> => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing | null)?.subscription ?? null
+  const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
   const drain = async () => {
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     await fake.idle()
   }
 
-  test('billing sync records the trial\'s pass and its length, and the plan sells with no trial of its own', async () => {
-    expect(ids.passes?.pro).toEqual({ pass: expect.any(String), months: {}, trialDays: 14 })
+  test('billing sync makes nothing for the trial, and the plan sells with no trial of its own', async () => {
+    expect(ids.passes).toBeUndefined()
+    expect(Object.keys(fake.state.products).length).toBe(2)
     const pro = Object.values(fake.state.products).find(product => product.id === ids.products.pro)!
     expect(pro.trialInterval ?? null).toBeNull()
   })
 
-  test('starts a new workspace on the plan\'s pass for 14 days, once per address, and returns it to the free plan', async () => {
+  test('holds the plan on a new workspace for the trial\'s days, asking the provider nothing, then the free plan', async () => {
     const ana = await asUser(t, { email: 'delivered@resend.dev' })
-    const startedAt = Date.now()
     await startFree(ana.workspaceId!)
+    const held = (await current(ana))!
+    expect(held).toMatchObject({ plan: 'pro', pass: { plan: 'pro', trial: true } })
+    expect(held.pass!.endsAt - held.pass!.startedAt).toBeLessThanOrEqual(14 * DAY)
+    expect(held.pass!.endsAt - held.pass!.startedAt).toBeGreaterThan(14 * DAY - 1000)
+    expect(await t.query(components.backend.gifts.activePass, { entityId: ana.workspaceId! })).toMatchObject({ plan: 'pro', trial: true, endsAt: held.pass!.endsAt })
+    expect(await ana.query(fn<'query'>('backend:getCredits'), {})).toEqual({ meters: [expect.objectContaining({ name: 'credits', balance: 500 })] })
+    expect(Object.keys(fake.state.subscriptions)).toEqual([])
+    // Its day: the gift sweep ends it, and the workspace is on the free plan.
+    vi.setSystemTime(held.pass!.endsAt + 1000)
+    await t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
     await drain()
-    const row = await current(ana)
-    expect(row).toMatchObject({ productId: ids.passes!.pro!.pass, pass: { plan: 'pro', trial: true } })
-    expect(Math.abs(row!.pass!.endsAt - (startedAt + 14 * DAY))).toBeLessThan(5000)
-    expect(Object.values(fake.state.orders)).toEqual([])
-
-    // The same address with a plus tag and a dot gets none.
-    const again = await asUser(t, { email: 'deli.vered+second@resend.dev' })
-    await startFree(again.workspaceId!)
-    await drain()
-    expect(await current(again)).toMatchObject({ productId: ids.products.free, free: true })
-
-    // Three days before its end the workspace is told, then it returns to the free plan.
-    const endsAt = row!.pass!.endsAt
-    await sweep()
-    await fake.idle()
-    vi.setSystemTime(endsAt - 2 * DAY)
-    await sweep()
-    const [trial] = await t.query(components.backend.gifts.listByPurchaser, { purchaserUserId: '' })
-    expect(trial).toMatchObject({ plan: 'pro', reverseTrial: true, passNoticedAt: expect.any(Number) })
-    vi.setSystemTime(endsAt + 1000)
-    await sweep()
-    await fake.idle()
-    expect(await current(ana)).toMatchObject({ productId: ids.products.free, free: true })
+    expect(await current(ana)).toBeNull()
+    expect(await t.query(components.backend.gifts.activePass, { entityId: ana.workspaceId! })).toBeNull()
+    expect(await ana.query(fn<'query'>('backend:getCredits'), {})).toEqual({ meters: [expect.objectContaining({ name: 'credits', balance: 20 })] })
+    expect(Object.keys(fake.state.subscriptions)).toEqual([])
   })
 })

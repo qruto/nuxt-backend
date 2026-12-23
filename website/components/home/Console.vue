@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue'
 import { CONSOLE_DETENTS, CONSOLE_GLYPH, CONSOLE_PHONE_ROWS, consoleCommand, consoleSummary, consoleTranscript, foldsOnPhone, typedRows, type ConsoleLine } from '~~/shared/console'
+import { HOME_FINDINGS } from '~~/shared/home'
 
 /**
- * The console: turn the dial to an app layer and the LCD types what
- * `npx nuxt-backend doctor --only <layer>` prints for a configured app
+ * The console: turn the dial to a capability and the LCD types what
+ * `npx nuxt-backend doctor --only <capability>` prints for a configured app
  * (shared/console.ts). The page renders the whole transcript. Typing never
  * moves anything: the untyped rest of each row keeps its place, invisible,
  * so the LCD has the size of the whole transcript from the first character.
@@ -19,9 +20,9 @@ import { CONSOLE_DETENTS, CONSOLE_GLYPH, CONSOLE_PHONE_ROWS, consoleCommand, con
  * in place and nothing else moves. The fold is visual only: the transcript
  * a screen reader reads is always whole, and from `sm` up nothing folds.
  */
-const layer = ref(CONSOLE_DETENTS[0]!.layer)
-const detent = computed(() => CONSOLE_DETENTS.find(entry => entry.layer === layer.value)!)
-const options = CONSOLE_DETENTS.map(({ layer, label }) => ({ value: layer, label }))
+const capability = ref(CONSOLE_DETENTS[0]!.capability)
+const detent = computed(() => CONSOLE_DETENTS.find(entry => entry.capability === capability.value)!)
+const options = CONSOLE_DETENTS.map(entry => ({ value: entry.capability, label: entry.label }))
 
 type Tone = 'command' | ConsoleLine['status'] | 'hint' | 'summary-ok' | 'summary-warn'
 interface Row { tone: Tone, text: string }
@@ -93,7 +94,7 @@ onMounted(() => {
 
 // What a turn of the dial says to assistive technology, once per turn.
 const said = ref('')
-watch(layer, () => {
+watch(capability, () => {
   observer?.disconnect()
   type()
   said.value = `${consoleCommand(detent.value)}: ${consoleSummary(detent.value.lines)}`
@@ -119,9 +120,10 @@ onBeforeUnmount(() => {
           class="font-display text-3xl font-bold [font-stretch:112%] sm:text-4xl"
         />
         <p class="text-(--ink-dim) text-pretty">
-          Turn the dial: each detent runs <code class="whitespace-nowrap">doctor --only</code> for one
-          app layer and shows what your terminal prints for an app that is set
-          up, warnings and their fixes included.
+          <code>doctor</code> checks your secrets, webhooks, provider settings and more, and can report
+          {{ HOME_FINDINGS.all }} findings. With <code>--prod</code>, {{ HOME_FINDINGS.failProduction }} of them
+          fail the run instead of warning. Turn the dial for what your terminal prints for one capability of an app that
+          is set up.
         </p>
       </div>
 
@@ -135,7 +137,7 @@ onBeforeUnmount(() => {
           >
             <template
               v-for="(row, index) in rows"
-              :key="`${layer}-${index}`"
+              :key="`${capability}-${index}`"
             >
               <!-- Where a phone folds the transcript: the rows it leaves out. -->
               <div
@@ -189,10 +191,10 @@ onBeforeUnmount(() => {
         </template>
         <template #dial>
           <Dial
-            v-model="layer"
+            v-model="capability"
             :options="options"
             :controls="lcdId"
-            label="Layer"
+            label="Capability"
           />
         </template>
         <template #keys>

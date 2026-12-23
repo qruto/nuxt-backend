@@ -4,10 +4,10 @@ import { captcha } from 'better-auth/plugins'
 import { createApp, toPlainHandler, toWebHandler, type App } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { probeProof, protectionFindings, type ProtectionDoctorInput } from '../../src/cli/protection'
-import { getBackendError } from '../../src/convex/errors'
-import { verifyHuman } from '../../src/convex/integrations/functions'
-import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, PROOF_HEADER, readClientAddress, type ProofTarget, proofVisitor, signProof as signProofFor, signVisitor, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS, verifyProof as verifyProofFor, VISITOR_METHOD, withVisitor } from '../../src/convex/proof'
-import { provenVisitor, requestVisitor } from '../../src/convex/visitor'
+import { getBackendError } from '#hub/errors'
+import { verifyHuman } from 'nuxt-backend/server'
+import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, PROOF_HEADER, readClientAddress, type ProofTarget, proofVisitor, signProof as signProofFor, signVisitor, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS, verifyProof as verifyProofFor, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
+import { provenVisitor, requestVisitor } from '../../src/convex/core/visitor'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
 // Bot protection end to end, with every provider stood in for and no
@@ -27,7 +27,7 @@ const OTHER_SITE = 'https://brave-fox-456.convex.site'
 // BotID's server SDK and Nitro's runtime config, for the app's server.
 const checkBotId = vi.fn()
 vi.mock('botid/server', () => ({ checkBotId }))
-const runtimeConfig = { public: { backend: { authRoute: '/api/auth', challengeSiteKey: '', botDetection: true }, convex: { siteUrl: SITE } } }
+const runtimeConfig = { public: { backend: { pages: { auth: '/api/auth' }, challengeSiteKey: '', botDetection: true }, convex: { siteUrl: SITE } } }
 vi.mock('nitropack/runtime', () => ({
   useRuntimeConfig: () => runtimeConfig,
 }))
@@ -436,6 +436,20 @@ describe('on the app\'s server', () => {
       expect((await get(shape, CHALLENGE, { 'x-forwarded-for': '203.0.113.9', [CLIENT_ADDRESS_HEADER]: '198.51.100.1;v1.1.forged' })).client).toBeNull()
     })
 
+    it('signs the address the host\'s proxy added, never one the caller wrote before it', async () => {
+      const CHALLENGE = '/api/auth/passkey/generate-authenticate-options'
+      const addressOf = async (headers: Record<string, string>) => readClientAddress(secret, (await get(shape, CHALLENGE, headers)).client as string, 'happy-otter-123.convex.site')
+      expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 203.0.113.9' })).toBe('203.0.113.9')
+      // Past the proxies of a private network, and to the network's own visitor when nobody else is named.
+      expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 203.0.113.9, 10.0.0.4, ::ffff:172.17.0.1' })).toBe('203.0.113.9')
+      expect(await addressOf({ 'x-forwarded-for': '10.0.0.7, 192.168.1.20' })).toBe('192.168.1.20')
+      // A port some proxies add is no part of the address.
+      expect(await addressOf({ 'x-forwarded-for': '203.0.113.9:50124' })).toBe('203.0.113.9')
+      // Behind a CDN, the header it writes is the one read.
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'cf-connecting-ip')
+      expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 104.16.0.1', 'cf-connecting-ip': '203.0.113.9' })).toBe('203.0.113.9')
+    })
+
     it('never forwards a proof the caller wrote', async () => {
       // With a secret, the server's own proof replaces it; without one, it is dropped all the same.
       const signed = await post(shape, SEND, undefined, { [PROOF_HEADER]: 'v1.1.forged' })
@@ -573,7 +587,7 @@ describe('on the app\'s server', () => {
     /** The policy nuxt-security hands the hook, after the plugin ran. */
     async function policy(csp: Record<string, unknown>, siteKey: string) {
       runtimeConfig.public.backend.challengeSiteKey = siteKey
-      const { default: plugin } = await import('../../src/runtime/server/protection/csp')
+      const { default: plugin } = await import('../../src/runtime/server/security-policy')
       let run: ((rules: Record<string, unknown>) => void) | undefined
       plugin({ hooks: { hook: (_name, fn) => (run = fn) } })
       const rules = { '/**': { headers: { contentSecurityPolicy: csp } } }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import AiLabel from '../../src/runtime/vue/components/shell/AiLabel.vue'
+import AiLabel from '../../src/runtime/ai/components/AiLabel.vue'
 
 // <AiLabel>: the label alone, and with a provenance record a button that
 // opens its details as a native popover: the models, the date, and a link
@@ -27,13 +27,13 @@ describe('<AiLabel>', () => {
     expect(details.attributes('popover')).toBe('auto')
     expect(wrapper.find('[data-ai-label="models"]').text()).toBe('Made with openai/gpt-5-mini and google/gemini-3.1-flash-image-preview')
     expect(wrapper.find('[data-ai-label="date"]').text()).toMatch(/^Made on .*2026/)
-    expect(wrapper.find('[data-ai-label="verify"]').attributes('href')).toBe('https://contentcredentials.org/verify?source=https%3A%2F%2Fexample.com%2Fpanel%201.png')
+    expect(wrapper.find('[data-ai-label="verify"]').attributes('href')).toBe('https://verify.contentauthenticity.org/?source=https%3A%2F%2Fexample.com%2Fpanel%201.png')
   })
 
   it('never sends a signed URL or the page to the verifier', () => {
     const wrapper = mount(AiLabel, { props: { provenance, src: 'https://panels.example.com/storage/kg2abc?expires=1793000000&signature=abc123' } })
     const verify = wrapper.find('[data-ai-label="verify"]')
-    expect(verify.attributes('href')).toBe('https://contentcredentials.org/verify')
+    expect(verify.attributes('href')).toBe('https://verify.contentauthenticity.org/')
     expect(verify.attributes('rel')).toBe('noreferrer')
   })
 

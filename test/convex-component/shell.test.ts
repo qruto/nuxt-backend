@@ -2,11 +2,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAccount } from '../../src/convex/integrations/account'
-import { defineActivation, setupAudit } from '../../src/convex/integrations/audit'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAccount } from '#hub/account'
+import { defineActivation } from 'nuxt-backend/events'
+import { setupAudit } from '#hub/audit'
 
 // The app shell's backend: the first run's mark on the account, and the
 // activation checklist, whose tasks tick off from the events the audit trail
@@ -28,7 +29,7 @@ const recorder = mutationGeneric({
   handler: async (ctx, { event }) => audit.recordBackendEvent(ctx as never, event),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './account.js': () => Promise.resolve({ ...account.api }),
   './audit.js': () => Promise.resolve({ ...audit.api, recorder }),
@@ -201,8 +202,8 @@ describe('defineActivation', () => {
   const task = (key: string, extra: Record<string, unknown> = {}) => ({ key, label: `Task ${key}`, done: 'app.did_it', ...extra })
 
   test('takes three to seven tasks and keeps their order', () => {
-    expect(defineActivation([task('a'), task('b'), task('c')]).tasks.map(entry => entry.key)).toEqual(['a', 'b', 'c'])
-    expect(defineActivation(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(key => task(key))).tasks).toHaveLength(7)
+    expect(defineActivation([task('a'), task('b'), task('c')]).map(entry => entry.key)).toEqual(['a', 'b', 'c'])
+    expect(defineActivation(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(key => task(key)))).toHaveLength(7)
   })
 
   test.each([
@@ -221,6 +222,6 @@ describe('defineActivation', () => {
   })
 
   test('accepts an https link and a path', () => {
-    expect(defineActivation([task('a', { to: '/studio' }), task('b', { to: 'https://example.com/guide' }), task('c')]).tasks).toHaveLength(3)
+    expect(defineActivation([task('a', { to: '/studio' }), task('b', { to: 'https://example.com/guide' }), task('c')])).toHaveLength(3)
   })
 })

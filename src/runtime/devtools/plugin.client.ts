@@ -2,17 +2,18 @@ import type { FunctionReference } from 'convex/server'
 import { type App, computed, effectScope, watchEffect } from 'vue'
 import { defineNuxtPlugin, useAppConfig } from '#app'
 import { useConvex, useQuery } from 'nuxt-convex-module/client'
-import { featureKeyOf } from '../../convex/catalog.js'
-import { useAuthSession } from '../vue/utils/auth-session'
-import { useBilling, type BillingApi } from '../vue/composables/use-billing'
-import { useFeatures } from '../vue/composables/use-features'
-import { useWorkspace } from '../vue/composables/use-workspace'
+import { featureKeyOf } from '../../convex/billing/catalog.js'
+import { useAuthSession } from '../auth/utils/auth-session'
+import { useBilling, type BillingApi } from '../billing/composables/use-billing'
+import { useFeatures } from '../billing/composables/use-features'
+import { useWorkspace } from '../auth/composables/use-workspace'
 import type { BackendAppConfigInput } from '../config'
-import { useApiNamespace } from '../vue/utils/namespace'
-import { failureOf } from '../vue/utils/backend-error'
+import { withoutWarning, useApiNamespace } from '../core/utils/namespace'
+import { failureOf } from '../core/utils/backend-error'
+import { useLiveQuery } from '../core/utils/live-query'
 import { createBackendDevtoolsBridge } from './bridge'
 import { createOnDemandSections } from './on-demand'
-import { patchWebhookFeed } from './webhook-feed'
+import { patchWebhookFeed, webhookFeedAnswer } from './webhook-feed'
 import type {
   BackendDevtoolsBridge,
   BackendDevtoolsBridgeHost,
@@ -21,8 +22,8 @@ import type {
   DevtoolsWebhookDeliverySnapshot,
 } from './types'
 
-/** The scaffolded function modules the composables bind to by name. */
-const SCAFFOLDED_NAMESPACES = ['auth', 'billing', 'email', 'webhooks'] as const
+/** The domains every app has, whose functions the composables call. Billing is a key an app may leave out. */
+const PACKAGED_NAMESPACES = ['auth', 'email', 'webhooks'] as const
 
 /** How many recent webhook deliveries the panel lists. */
 const DELIVERY_LIMIT = 50
@@ -34,16 +35,16 @@ declare global {
 }
 
 // The delivery feed and its replay ride the webhooks namespace (the
-// scaffolded `webhooks.ts` re-exports them). Admin-only: the feed is `null`
-// for anyone else, and a replay is refused.
+// packaged functions of `backend.ts` hold them). Admin-only: the feed and a
+// replay refuse anyone else as `forbidden`.
 interface DevtoolsWebhooksNamespace {
-  getWebhookDeliveries?: FunctionReference<
+  listAdminWebhooks?: FunctionReference<
     'query',
     'public',
     { limit?: number },
-    DevtoolsWebhookDeliverySnapshot[] | null
+    DevtoolsWebhookDeliverySnapshot[]
   >
-  replayWebhookDelivery?: FunctionReference<'action', 'public', { service: 'billing' | 'email', deliveryId: string }, { replayedAt: number }>
+  replayWebhook?: FunctionReference<'action', 'public', { service: 'billing' | 'email', deliveryId: string }, { replayedAt: number }>
 }
 
 /** The slice of the base module's bridge this plugin reads (version-checked). */
@@ -135,7 +136,7 @@ export default defineNuxtPlugin({
 
           const auth = useAuthSession()
           const appConfig = useAppConfig() as { backend?: BackendAppConfigInput }
-          bridge.patch('missingNamespaces', SCAFFOLDED_NAMESPACES.filter(name => useApiNamespace(name) === undefined))
+          bridge.patch('missingNamespaces', PACKAGED_NAMESPACES.filter(name => useApiNamespace(name) === undefined))
 
           // Every read is optional-chained: a missing namespace or a signed-out
           // session degrades a section, never the plugin.
@@ -223,8 +224,7 @@ export default defineNuxtPlugin({
  * context and a detached effect scope.
  */
 function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
-  const billing = useBilling()
-  const features = useFeatures()
+  const { billing, features } = withoutWarning('billing', () => ({ billing: useBilling(), features: useFeatures() }))
   const workspace = useWorkspace()
 
   // All meters (useCredits narrows to a single one) come straight from the
@@ -235,25 +235,21 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
     ? useQuery(namespace.getCredits)
     : computed(() => undefined)
   const webhooks = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')
-  const deliveries = webhooks?.getWebhookDeliveries
-    ? useQuery(webhooks.getWebhookDeliveries, { limit: DELIVERY_LIMIT })
+  const deliveries = webhooks?.listAdminWebhooks
+    ? useLiveQuery(webhooks.listAdminWebhooks, { limit: DELIVERY_LIMIT })
     : undefined
 
   watchEffect(() => {
     const subscription = billing.subscription.value
-    const productId = subscription?.productId
-    const product = productId
-      ? Object.values(billing.products.value ?? {}).find(entry => entry?.id === productId)
-      : undefined
     patch('billing', {
       isLoading: billing.isLoading.value,
       status: subscription?.status,
-      productId,
-      productName: product?.name,
+      plan: billing.plan.value ?? undefined,
+      interval: subscription?.interval,
       cancelAtPeriodEnd: billing.cancelAtPeriodEnd.value,
       isPaused: billing.isPaused.value,
       trialEnd: billing.trialEnd.value?.getTime(),
-      pendingProductId: billing.pendingChange.value?.productId,
+      pendingPlan: billing.pendingChange.value?.plan,
       subscriptions: billing.subscriptions.value?.length,
     })
   })
@@ -300,7 +296,7 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
   watchEffect(() => {
     // Only once the feed has answered: its first value is the baseline the
     // activity log compares later deliveries against.
-    const rows = deliveries.value
+    const rows = webhookFeedAnswer(deliveries.data.value, deliveries.error.value)
     if (rows !== undefined) patchWebhookFeed(patch, rows)
   })
 }
@@ -313,10 +309,10 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
  * for and the panel cannot.
  */
 function replayWebhook(patch: BackendDevtoolsBridgeHost['patch'], service: string, deliveryId: string): void {
-  const replay = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')?.replayWebhookDelivery
+  const replay = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')?.replayWebhook
   const settle = (state: 'pending' | 'done' | 'error', message?: string) => patch('webhookReplay', { service, deliveryId, state, ...(message ? { message } : {}) })
   if (!replay || (service !== 'billing' && service !== 'email')) {
-    settle('error', 'backend/webhooks.ts does not export replayWebhookDelivery.')
+    settle('error', 'The app\'s api has no replayWebhook: keep `export * from \'nuxt-backend/api\'` in backend/backend.ts.')
     return
   }
   const convex = useConvex()

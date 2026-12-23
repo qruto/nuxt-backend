@@ -13,13 +13,13 @@ const appConfig = reactive<{ backend?: Record<string, unknown> }>({})
 const subscription = ref<Record<string, unknown> | null | undefined>(undefined)
 const billing = {
   subscription,
+  plan: computed(() => (subscription.value === undefined ? undefined : subscription.value?.plan ?? 'free')),
   subscriptions: ref<unknown[] | undefined>(undefined),
-  products: ref<Record<string, { id: string, name: string } | undefined> | undefined>(undefined),
   isLoading: computed(() => subscription.value === undefined),
   cancelAtPeriodEnd: ref(false),
   isPaused: ref(false),
   trialEnd: ref<Date | null>(null),
-  pendingChange: ref<{ productId: string, appliesAt: Date } | null>(null),
+  pendingChange: ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null),
 }
 const features = {
   isLoading: ref(false),
@@ -49,15 +49,18 @@ vi.mock('#app', async importOriginal => ({
 const convexAction = vi.fn(async (_ref: unknown, _args: unknown): Promise<unknown> => ({ replayedAt: 1 }))
 vi.mock('nuxt-convex-module/client', () => ({
   useQuery: (query: { rows: unknown }) => ref(query.rows),
+  // The delivery feed's read, through useLiveQuery: it has answered.
+  useQuery_experimental: ({ query }: { query: { rows: unknown } }) => ref({ status: 'success', data: query.rows }),
   useConvex: () => ({ action: convexAction }),
 }))
-vi.mock('../../src/runtime/vue/utils/namespace', () => ({
+vi.mock('../../src/runtime/core/utils/namespace', () => ({
   useApiNamespace: (name: string) => namespaces.get(name),
+  withoutWarning: <T>(_name: string, setup: () => T) => setup(),
 }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => auth }))
-vi.mock('../../src/runtime/vue/composables/use-billing', () => ({ useBilling: () => billing }))
-vi.mock('../../src/runtime/vue/composables/use-features', () => ({ useFeatures: () => features }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
+vi.mock('../../src/runtime/billing/composables/use-billing', () => ({ useBilling: () => billing }))
+vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
 
 // A live query in the real composable: the rows are there as soon as it is created.
 const sessions = {
@@ -70,11 +73,11 @@ const sessions = {
 }
 const emailStatus = ref<{ status: string } | null | undefined>(undefined)
 const emailError = ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null)
-vi.mock('../../src/runtime/vue/composables/use-sessions', async importOriginal => ({
+vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useSessions: () => sessions,
 }))
-vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({
+vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({
   usePasskeys: () => ({
     passkeys: ref([{ id: 'sentinel-passkey-id', name: 'Laptop', deviceType: 'multiDevice', backedUp: true, createdAt: '2026-09-03T00:00:00.000Z' }]),
     isLoading: ref(false),
@@ -82,14 +85,14 @@ vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({
     refresh: vi.fn(async () => {}),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({
+vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({
   // A claim is the recipient's own click: the panel gets no way to make one.
   useGifts: () => {
     const received = ref([{ status: 'paid' }, { status: 'claimed' }, { status: 'claimed' }])
-    return { received, unclaimed: computed(() => received.value.filter(gift => gift.status === 'paid')) }
+    return { received, isLoading: ref(false), unclaimed: computed(() => received.value.filter(gift => gift.status === 'paid')) }
   },
 }))
-vi.mock('../../src/runtime/vue/composables/use-notifications', () => ({
+vi.mock('../../src/runtime/email/composables/use-notifications', () => ({
   // The inbox's first page: what the panel lists, with the channels each went out on.
   useNotifications: () => ({
     items: ref([{ id: 'sentinel-notification-id', type: 'auth.passkey_added', title: 'A passkey was added', body: null, link: '/security', at: 1_790_000_000_000, read: false, channels: ['app'], actor: { kind: 'you', name: 'Ada' }, workspace: null, data: {} }]),
@@ -98,7 +101,7 @@ vi.mock('../../src/runtime/vue/composables/use-notifications', () => ({
     error: ref(null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-email-status', () => ({
+vi.mock('../../src/runtime/email/composables/use-email-status', () => ({
   useEmailStatus: () => ({
     data: emailStatus,
     status: computed(() => emailStatus.value?.status),
@@ -142,11 +145,10 @@ beforeEach(() => {
     getCredits: { rows: { meters: [{ meterId: 'm1', name: 'credits', balance: 7, creditedUnits: 10, consumedUnits: 3 }] } },
   })
   namespaces.set('webhooks', {
-    getWebhookDeliveries: { rows: [{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 5 }] },
+    listAdminWebhooks: { rows: [{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 5, canReplay: true }] },
   })
   appConfig.backend = { brand: { name: 'Acme' }, billing: { plans: [{ key: 'pro' }], packs: [{ key: 'credits500' }] } }
-  subscription.value = { status: 'active', productId: 'prod_pro' }
-  billing.products.value = { pro: { id: 'prod_pro', name: 'Pro' } }
+  subscription.value = { status: 'active', plan: 'pro', interval: 'month' }
   billing.subscriptions.value = [{}, {}]
 })
 
@@ -156,7 +158,7 @@ afterEach(() => {
 })
 
 describe('the DevTools bridge plugin', () => {
-  it('publishes a version 3 bridge: what the app holds at once, the rest on the panel\'s first visit', () => {
+  it('publishes a version 3 bridge: what the app holds at once, the rest on the panel\'s first visit', async () => {
     const bridge = install()
     expect(bridge.version).toBe(3)
 
@@ -173,13 +175,17 @@ describe('the DevTools bridge plugin', () => {
     bridge.activate()
     const snapshot = bridge.getSnapshot()
     expect(snapshot.active).toBe(true)
-    expect(snapshot.billing).toMatchObject({ isLoading: false, status: 'active', productId: 'prod_pro', productName: 'Pro', cancelAtPeriodEnd: false, isPaused: false, subscriptions: 2 })
+    expect(snapshot.billing).toMatchObject({ isLoading: false, status: 'active', plan: 'pro', interval: 'month', cancelAtPeriodEnd: false, isPaused: false, subscriptions: 2 })
     expect(snapshot.entitlements).toEqual({ isLoading: false, features: ['priority_support'], plans: ['prod_pro'], quotas: [{ key: 'projects', limit: 10, used: 4 }, { key: 'exports', limit: 'unlimited', used: 2 }] })
     expect(snapshot.credits).toEqual([{ meterId: 'm1', name: 'credits', balance: 7, credited: 10, consumed: 3 }])
     expect(snapshot.workspace).toEqual({ available: true, id: 'w1', name: 'Acme', role: 'owner', workspaces: 2, members: 3, pendingInvitations: 1 })
-    expect(snapshot.webhooks).toEqual([{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', note: undefined, receivedAt: 5 }])
+    expect(snapshot.webhooks).toEqual([{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', note: undefined, receivedAt: 5, canReplay: true }])
     // Loading what was already true is not activity.
     expect(snapshot.activity).toEqual([])
+    // Without a subscription, the free plan is the plan.
+    subscription.value = null
+    await nextTick()
+    expect(bridge.getSnapshot().billing).toMatchObject({ status: undefined, plan: 'free' })
   })
 
   it('names who signed in and out: a session whose user is still loading has not settled', async () => {
@@ -222,8 +228,8 @@ describe('the DevTools bridge plugin', () => {
   })
 
   it('replays a delivery as the signed-in administrator, the outcome in the snapshot', async () => {
-    const replay = { name: 'webhooks:replayWebhookDelivery' }
-    namespaces.set('webhooks', { ...namespaces.get('webhooks') as object, replayWebhookDelivery: replay })
+    const replay = { name: 'webhooks:replayWebhook' }
+    namespaces.set('webhooks', { ...namespaces.get('webhooks') as object, replayWebhook: replay })
     const bridge = install()
     bridge.replayWebhook('billing', 'd1')
     expect(bridge.getSnapshot().webhookReplay).toEqual({ service: 'billing', deliveryId: 'd1', state: 'pending' })
@@ -235,7 +241,7 @@ describe('the DevTools bridge plugin', () => {
     await vi.waitFor(() => expect(bridge.getSnapshot().webhookReplay).toMatchObject({ service: 'email', deliveryId: 'msg_1', state: 'error', message: expect.any(String) }))
   })
 
-  it('names the scaffolded function modules the app is missing', () => {
+  it('names the domains whose functions the app is missing', () => {
     namespaces.delete('email')
     expect(install().getSnapshot().missingNamespaces).toEqual(['email'])
   })

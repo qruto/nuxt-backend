@@ -1,9 +1,10 @@
 import { runConvex } from '../convex-cli'
-import type { EmailPosture, EmailProviderReadout } from '../convex/email-posture'
-import { isLoopbackUrl } from '../convex/loopback'
-import type { BackendEnvironment } from '../convex/environment'
-import { deploymentBackendEnvironment, deploymentFlags, deploymentSiteOrigin } from '../env-push'
-import { finding, type FindingGroup, type PreflightFinding } from '../findings'
+import type { EmailPosture, EmailProviderReadout } from '../convex/email/posture'
+import { isLoopbackUrl } from '../convex/core/loopback'
+import type { Stage } from '../convex/core/environment'
+import { deploymentBackendEnvironment, deploymentSiteOrigin } from '../env-push'
+import { readDeployedProvider, type DeployedProvider } from './billing/target'
+import { finding, type FindingGroup, type PreflightFinding } from '../diagnostics/findings'
 
 // doctor --prod's posture half: what production's env names alone cannot
 // say. Three values read off the deployment, none of them secret:
@@ -20,13 +21,13 @@ type Read<T> = T | 'unset' | 'unread'
 /** What `doctor --prod` reads off production beyond its env names. */
 export interface ProductionPosture {
   /** `BACKEND_ENVIRONMENT`, as the backend tells it apart. */
-  environment: Read<BackendEnvironment>
+  environment: Read<Stage>
   /** `SITE_URL`'s origin: the site the live probes check. */
   siteOrigin: Read<{ origin: string } | 'malformed'>
   /** The deployment's own email facts (`posture:email`). */
   email: Read<EmailPosture>
   /** `BILLING_PROVIDER`, the merchant production sells through: no secret. */
-  billingProvider: Read<string>
+  billingProvider: DeployedProvider
 }
 
 /** Whether a value is a provider readout `posture:email` reports. */
@@ -61,16 +62,6 @@ async function readEmailPosture(rootDir: string): Promise<Read<EmailPosture>> {
   }
 }
 
-/** A plain value off production (`convex env get --prod`); null when the read failed. */
-async function productionValue(rootDir: string, name: string): Promise<string | null> {
-  try {
-    return (await runConvex(rootDir, ['env', 'get', ...deploymentFlags({ prod: true }), name])).stdout.trim() || null
-  }
-  catch {
-    return null
-  }
-}
-
 /** A value read only when production lists its name, and only when a wanted check needs it. */
 async function readListed<T>(names: readonly string[], name: string, wanted: boolean, read: () => Promise<T | null>): Promise<Read<T>> {
   if (!wanted || !names.includes(name)) return 'unset'
@@ -86,10 +77,11 @@ export async function readProductionPosture(rootDir: string, names: readonly str
   const target = { prod: true }
   const probes = (['auth', 'site', 'monitoring'] as const).some(wants)
   const [environment, siteOrigin, email, billingProvider] = await Promise.all([
-    readListed(names, 'BACKEND_ENVIRONMENT', (['deployment', 'email', 'billing'] as const).some(wants), () => deploymentBackendEnvironment(rootDir, target)),
+    // Always: it settles each capability's state, whatever `--only` names, so a sandbox production never reads as live.
+    readListed(names, 'BACKEND_ENVIRONMENT', true, () => deploymentBackendEnvironment(rootDir, target)),
     readListed(names, 'SITE_URL', probes, () => deploymentSiteOrigin(rootDir, target)),
     wants('email') ? readEmailPosture(rootDir) : 'unset' as const,
-    readListed(names, 'BILLING_PROVIDER', wants('billing'), () => productionValue(rootDir, 'BILLING_PROVIDER')),
+    wants('billing') ? readDeployedProvider(rootDir, names, true) : 'unset' as const,
   ])
   return { environment, siteOrigin, email, billingProvider }
 }
@@ -106,14 +98,14 @@ function environmentFinding(posture: ProductionPosture): PreflightFinding {
     case 'production':
       return finding('deployment-backend-environment', 'pass', 'BACKEND_ENVIRONMENT is production: mail reaches real inboxes and billing bills live.')
     case 'sandbox':
-      return finding('deployment-backend-environment', 'warn', 'BACKEND_ENVIRONMENT is sandbox on production, on purpose: it runs in production mode on the providers\' test modes, so mail reaches only the email provider\'s test addresses and checkout takes test cards, and nobody pays.', 'For a live product: verify the sending domain, run npx nuxt-backend billing sync --env production, then npx convex env set --prod BACKEND_ENVIRONMENT production')
+      return finding('deployment-backend-environment', 'warn', 'BACKEND_ENVIRONMENT is sandbox on production, on purpose: it runs in production mode on the providers\' test modes, so mail reaches only the email provider\'s test addresses and checkout takes test cards, and nobody pays.', 'For a live product: verify the sending domain, run npx nuxt-backend billing sync --prod --yes, then npx convex env set --prod BACKEND_ENVIRONMENT production')
     case 'development':
     case 'preview':
-      return finding('deployment-backend-environment', 'fail', `BACKEND_ENVIRONMENT is ${environment} on production: every provider stays in its test mode${environment === 'development' ? ', local origins are trusted and sign-in codes are logged' : ''}.`, 'Set it: npx convex env set --prod BACKEND_ENVIRONMENT production (npx nuxt-backend env push --prod --force BACKEND_ENVIRONMENT derives it).')
+      return finding('deployment-backend-environment', 'fail', `BACKEND_ENVIRONMENT is ${environment} on production: every provider stays in its test mode${environment === 'development' ? ', local origins are trusted and sign-in codes are logged' : ''}.`, 'Set it: npx convex env set --prod BACKEND_ENVIRONMENT production (npx nuxt-backend env push --prod --yes --force BACKEND_ENVIRONMENT derives it).')
     case 'unread':
       return finding('deployment-backend-environment', 'warn', 'BACKEND_ENVIRONMENT is set on production, and its value could not be read as development, preview, sandbox or production: the backend keeps every provider in its test mode on any other value.', 'Check it: npx convex env get --prod BACKEND_ENVIRONMENT')
     default:
-      return finding('deployment-backend-environment', 'fail', 'BACKEND_ENVIRONMENT is not set on production, so every provider stays in its test mode: mail reaches only the email provider\'s test addresses, checkout takes test cards, and nobody else can get a sign-in code.', 'Run npx nuxt-backend env push --prod: it derives production. A deliberate demo or staging app sets it to sandbox instead, which doctor reports as a warning.')
+      return finding('deployment-backend-environment', 'fail', 'BACKEND_ENVIRONMENT is not set on production, so every provider stays in its test mode: mail reaches only the email provider\'s test addresses, checkout takes test cards, and nobody else can get a sign-in code.', 'Run npx nuxt-backend env push --prod --yes: it derives production. A deliberate demo or staging app sets it to sandbox instead, which doctor reports as a warning.')
   }
 }
 

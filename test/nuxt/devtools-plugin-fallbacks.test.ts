@@ -16,13 +16,13 @@ const ready = { auth: true }
 const subscription = ref<Record<string, unknown> | null>(null)
 const billing = {
   subscription,
+  plan: ref<string | null>(null),
   subscriptions: ref<unknown[] | undefined>(undefined),
-  products: ref(undefined),
   isLoading: computed(() => false),
   cancelAtPeriodEnd: ref(false),
   isPaused: ref(false),
   trialEnd: ref<Date | null>(new Date(Date.UTC(2026, 11, 1))),
-  pendingChange: ref<{ productId: string, appliesAt: Date } | null>({ productId: 'prod_team', appliesAt: new Date(0) }),
+  pendingChange: ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>({ plan: 'team', interval: 'month', appliesAt: new Date(0) }),
 }
 const features = {
   isLoading: ref(false),
@@ -45,28 +45,28 @@ vi.mock('nuxt-convex-module/client', () => ({
   useQuery: (query: { rows: unknown }) => ref(query.rows),
   useConvex: () => ({ action: vi.fn() }),
 }))
-vi.mock('../../src/runtime/vue/utils/namespace', () => ({ useApiNamespace: (name: string) => namespaces.get(name) }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({
+vi.mock('../../src/runtime/core/utils/namespace', () => ({ useApiNamespace: (name: string) => namespaces.get(name), withoutWarning: <T>(_name: string, setup: () => T) => setup() }))
+vi.mock('#hub/auth-session', () => ({
   useAuthSession: () => {
     // What the base module's session composable throws before its client exists.
     if (!ready.auth) throw new Error('No Convex client: no deployment URL yet.')
     return auth
   },
 }))
-vi.mock('../../src/runtime/vue/composables/use-billing', () => ({ useBilling: () => billing }))
-vi.mock('../../src/runtime/vue/composables/use-features', () => ({ useFeatures: () => features }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({
+vi.mock('../../src/runtime/billing/composables/use-billing', () => ({ useBilling: () => billing }))
+vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({
   useWorkspace: () => ({ current: ref(null), members: ref([]), role: ref(null), workspaces: ref([]) }),
 }))
 // The on-demand sections' composables, never asked for here.
-vi.mock('../../src/runtime/vue/composables/use-sessions', async importOriginal => ({
+vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useSessions: vi.fn(),
 }))
-vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({ usePasskeys: vi.fn() }))
-vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({ useGifts: vi.fn() }))
-vi.mock('../../src/runtime/vue/composables/use-notifications', () => ({ useNotifications: vi.fn() }))
-vi.mock('../../src/runtime/vue/composables/use-email-status', () => ({ useEmailStatus: vi.fn() }))
+vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: vi.fn() }))
+vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: vi.fn() }))
+vi.mock('../../src/runtime/email/composables/use-notifications', () => ({ useNotifications: vi.fn() }))
+vi.mock('../../src/runtime/email/composables/use-email-status', () => ({ useEmailStatus: vi.fn() }))
 // No Vue DevTools listening: its API refuses.
 vi.mock('@vue/devtools-api', () => ({
   setupDevtoolsPlugin: () => {
@@ -154,11 +154,11 @@ describe('the DevTools bridge plugin, before the app is all there', () => {
 })
 
 describe('the DevTools panel on an app without what a section reads', () => {
-  it('names every scaffolded function module as missing, and shows the content config as empty', () => {
+  it('names every domain without functions as missing, but not billing, a key an app may leave out, and shows the content config as empty', () => {
     const { app } = fakeNuxtApp()
     plugin.setup(app)
     const snapshot = published()!.getSnapshot()
-    expect(snapshot.missingNamespaces).toEqual(['auth', 'billing', 'email', 'webhooks'])
+    expect(snapshot.missingNamespaces).toEqual(['auth', 'email', 'webhooks'])
     expect(snapshot.config).toEqual({ brand: { name: undefined, logo: undefined }, plans: [], packs: [] })
     expect(snapshot.identity).toEqual({ available: true, isLoading: false, isAuthenticated: false, email: undefined, name: undefined, id: undefined })
   })
@@ -173,7 +173,7 @@ describe('the DevTools panel on an app without what a section reads', () => {
     expect(snapshot.credits).toEqual([])
     expect(snapshot.workspace).toEqual({ available: false })
     expect(snapshot.entitlements).toEqual({ isLoading: false, features: [], plans: [], quotas: [{ key: 'seats', limit: 5, used: 2, description: 'Team members' }] })
-    expect(snapshot.billing).toMatchObject({ status: undefined, productName: undefined, trialEnd: Date.UTC(2026, 11, 1), pendingProductId: 'prod_team', subscriptions: undefined })
+    expect(snapshot.billing).toMatchObject({ status: undefined, plan: undefined, interval: undefined, trialEnd: Date.UTC(2026, 11, 1), pendingPlan: 'team', subscriptions: undefined })
   })
 
   it('refuses a replay the app cannot run, saying why, for an unknown service too', () => {
@@ -181,9 +181,9 @@ describe('the DevTools panel on an app without what a section reads', () => {
     plugin.setup(app)
     const bridge = published()!
     bridge.replayWebhook('billing', 'd1')
-    expect(bridge.getSnapshot().webhookReplay).toEqual({ service: 'billing', deliveryId: 'd1', state: 'error', message: 'backend/webhooks.ts does not export replayWebhookDelivery.' })
+    expect(bridge.getSnapshot().webhookReplay).toEqual({ service: 'billing', deliveryId: 'd1', state: 'error', message: 'The app\'s api has no replayWebhook: keep `export * from \'nuxt-backend/api\'` in backend/backend.ts.' })
 
-    namespaces.set('webhooks', { replayWebhookDelivery: { name: 'webhooks:replayWebhookDelivery' } })
+    namespaces.set('webhooks', { replayWebhook: { name: 'webhooks:replayWebhook' } })
     bridge.replayWebhook('sms', 'd2')
     expect(bridge.getSnapshot().webhookReplay).toMatchObject({ service: 'sms', state: 'error' })
   })

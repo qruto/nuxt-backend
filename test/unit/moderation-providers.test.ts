@@ -1,11 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getBackendError } from '../../src/convex/errors'
-import { arachnidShield, azureContentSafety, azureReading, imageSize, openAiReading, TEST_MODERATION_PROVIDERS } from '../../src/convex/integrations/ai/moderation-providers'
-import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/integrations/ai/moderation-taxonomy'
+import { getBackendError } from '#hub/errors'
+import { arachnidShield, azureContentSafety, azureReading, imageSize, type ModerationProvider, openaiModeration, openAiReading } from '../../src/convex/ai/moderation-providers'
+import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/ai/moderation-taxonomy'
+import { installTestDoubles } from '../../src/convex/ai/doubles'
 
 // The providers' answers in the shared categories: each scale normalised to
 // 0–1, and a category a provider cannot judge kept apart from one it judged
 // safe, so a blind spot never reads as a pass.
+
+/** Azure's answer to a check: every category it was asked for, at 0 unless named. */
+const severities = (found: Record<string, unknown> = {}) => Object.entries({ Hate: 0, SelfHarm: 0, Sexual: 0, Violence: 0, ...found }).map(([category, severity]) => ({ category, severity })) as Array<{ category: string, severity: number }>
+
+/** Every category OpenAI scores, with whether it reads it in an image. */
+const OPENAI = { 'sexual': true, 'sexual/minors': false, 'violence': true, 'violence/graphic': true, 'self-harm': true, 'self-harm/intent': true, 'self-harm/instructions': true, 'hate': false, 'hate/threatening': false, 'illicit': false, 'illicit/violent': false }
+/** OpenAI's answer for one input: a score for each category, 0 unless named, and the input types each applied to. */
+const openAiResult = (input: 'text' | 'image', scores: Record<string, unknown> = {}) => ({
+  category_scores: { ...Object.fromEntries(Object.keys(OPENAI).map(name => [name, 0])), ...scores } as Record<string, number>,
+  category_applied_input_types: Object.fromEntries(Object.entries(OPENAI).map(([name, image]) => [name, input === 'text' || image ? [input] : []])) as Record<string, string[]>,
+})
 
 describe('Azure AI Content Safety\'s severities', () => {
   it('reads an image\'s 0, 2, 4, 6 as sixths and text\'s 0 to 7 as sevenths, sexual from 4 and suggestive below it', () => {
@@ -14,13 +26,13 @@ describe('Azure AI Content Safety\'s severities', () => {
     expect(image.scores.suggestive).toEqual({ score: 0, supported: true })
     expect(image.scores.violence?.score).toBeCloseTo(2 / 6)
     expect(image.codes).toEqual(['Sexual:6', 'Violence:2'])
-    const text = azureReading([{ category: 'Sexual', severity: 3 }], 'text')
+    const text = azureReading(severities({ Sexual: 3 }), 'text')
     expect(text.scores.sexual).toEqual({ score: 0, supported: true })
     expect(text.scores.suggestive?.score).toBeCloseTo(3 / 7)
   })
 
   it('never judges minors, weapons or drugs: it is no check for abuse material', () => {
-    const reading = azureReading([], 'image')
+    const reading = azureReading(severities(), 'image')
     for (const category of ['minors_sexual', 'weapons', 'drugs'] as const) expect(reading.scores[category]).toEqual({ score: 0, supported: false })
   })
 
@@ -35,15 +47,15 @@ describe('Azure AI Content Safety\'s severities', () => {
 
   it('calls the endpoint without the slashes it ends in', async () => {
     const urls: string[] = []
-    fakes[TEST_MODERATION_PROVIDERS] = (_provider: string, request: { url: string }) => {
+    installTestDoubles({ moderation: (_provider: string, request: { url: string }) => {
       urls.push(request.url)
-      return { categoriesAnalysis: [] }
-    }
+      return { categoriesAnalysis: severities() }
+    } })
     try {
       await azureContentSafety({ region: 'francecentral' }).check({ text: 'A fox', images: [] }, { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com///', CONTENT_SAFETY_KEY: 'key' })
     }
     finally {
-      Reflect.deleteProperty(fakes, TEST_MODERATION_PROVIDERS)
+      installTestDoubles({ moderation: undefined })
     }
     expect(urls).toEqual(['https://x.cognitiveservices.azure.com/contentsafety/text:analyze?api-version=2024-09-01'])
   })
@@ -56,11 +68,7 @@ describe('Azure AI Content Safety\'s severities', () => {
 
 describe('OpenAI\'s moderation scores', () => {
   it('judges a category only for the input types it applied to: an image\'s sexual/minors is unjudged, never safe', () => {
-    const result = {
-      categories: { 'sexual': true, 'sexual/minors': false },
-      category_scores: { 'sexual': 0.9, 'sexual/minors': 0, 'violence': 0.1, 'hate': 0 },
-      category_applied_input_types: { 'sexual': ['image'], 'sexual/minors': [], 'violence': ['image'], 'hate': [] },
-    }
+    const result = { categories: { 'sexual': true, 'sexual/minors': false }, ...openAiResult('image', { sexual: 0.9, violence: 0.1 }) }
     const reading = openAiReading(result, 'image')
     expect(reading.scores.sexual).toEqual({ score: 0.9, supported: true })
     expect(reading.scores.minors_sexual).toEqual({ score: 0, supported: false })
@@ -68,15 +76,17 @@ describe('OpenAI\'s moderation scores', () => {
     expect(reading.codes).toEqual(['sexual'])
   })
 
-  it('judges every category in text when the answer names no input types', () => {
-    expect(openAiReading({ category_scores: { 'sexual/minors': 0.4 } }, 'text').scores.minors_sexual).toEqual({ score: 0.4, supported: true })
+  it('judges every category in text', () => {
+    const reading = openAiReading(openAiResult('text', { 'sexual/minors': 0.4 }), 'text')
+    expect(reading.scores.minors_sexual).toEqual({ score: 0.4, supported: true })
+    expect(Object.values(reading.scores).every(score => score.supported)).toBe(true)
   })
 })
 
 describe('combining readings', () => {
   it('takes the highest score among the providers that could judge a category, and keeps one no provider could judge unjudged', () => {
-    const azure = azureReading([{ category: 'Sexual', severity: 4 }], 'image')
-    const openai = openAiReading({ category_scores: { sexual: 0.2 }, category_applied_input_types: { sexual: ['image'] } }, 'image')
+    const azure = azureReading(severities({ Sexual: 4 }), 'image')
+    const openai = openAiReading(openAiResult('image', { sexual: 0.2 }), 'image')
     const combined = combineReadings([azure, openai])
     expect(combined.sexual?.score).toBeCloseTo(4 / 6)
     expect(combined.minors_sexual).toEqual({ score: 0, supported: false })
@@ -135,7 +145,6 @@ describe('an image\'s size, from its header', () => {
 
 const IMAGE = { bytes: new Uint8Array([0x89, 0x50, 0x4E, 0x47]), mediaType: 'image/png' }
 const KEY = { KNOWN_ABUSE_KEY: 'org:secret' }
-const fakes = globalThis as Record<symbol, unknown>
 
 /** What a check threw, as the backend's refusal reads it. */
 async function refusalOf(check: Promise<unknown>) {
@@ -145,21 +154,80 @@ async function refusalOf(check: Promise<unknown>) {
 
 describe('Project Arachnid Shield', () => {
   afterEach(() => {
-    Reflect.deleteProperty(fakes, TEST_MODERATION_PROVIDERS)
+    installTestDoubles({ moderation: undefined })
   })
 
   it('clears an image on an explicit no-match only, and matches csam and harmful-abusive-material', async () => {
     for (const [classification, result] of [['no-known-match', { matched: false }], ['csam', { matched: true, code: 'csam' }], ['harmful-abusive-material', { matched: true, code: 'harmful-abusive-material' }]] as const) {
-      fakes[TEST_MODERATION_PROVIDERS] = () => ({ classification })
+      installTestDoubles({ moderation: () => ({ classification }) })
       expect(await arachnidShield().match(IMAGE, KEY)).toEqual(result)
     }
   })
 
   it('refuses the content as unchecked on a missing or unknown classification, never as clear', async () => {
     for (const answer of [{}, { classification: 'maybe' }, { data: { classification: 'no-known-match' } }, null]) {
-      fakes[TEST_MODERATION_PROVIDERS] = () => answer
+      installTestDoubles({ moderation: () => answer })
       expect(await refusalOf(arachnidShield().match(IMAGE, KEY))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     }
+  })
+})
+
+describe('an answer without what was asked for', () => {
+  const AZURE_ENV = { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com', CONTENT_SAFETY_KEY: 'key' }
+  const OPENAI_ENV = { SECOND_OPINION_KEY: 'key' }
+  /** A check of some text and one of an image, each with the provider answering `answer`. */
+  const checks = (provider: ModerationProvider, env: Record<string, string>, answer: unknown) => {
+    installTestDoubles({ moderation: () => answer })
+    return [{ text: 'A fox', images: [] }, { images: [IMAGE] }].map(input => refusalOf(provider.check(input, env)))
+  }
+  const UNCHECKED = { code: 'unavailable', data: { reason: 'provider_refused' } }
+
+  afterEach(() => {
+    installTestDoubles({ moderation: undefined })
+  })
+
+  it('names the categories it wants from Azure', async () => {
+    const bodies: unknown[] = []
+    installTestDoubles({ moderation: (_provider: string, request: { body: unknown }) => {
+      bodies.push(request.body)
+      return { categoriesAnalysis: severities() }
+    } })
+    await azureContentSafety({ region: 'francecentral' }).check({ text: 'A fox', images: [IMAGE] }, AZURE_ENV)
+    expect(bodies).toHaveLength(2)
+    for (const body of bodies) expect(body).toMatchObject({ categories: ['Hate', 'SelfHarm', 'Sexual', 'Violence'] })
+  })
+
+  it('from Azure refuses the content as unchecked, never as clean', async () => {
+    for (const answer of [null, {}, { categoriesAnalysis: null }, { categoriesAnalysis: [] }, { categoriesAnalysis: severities().filter(entry => entry.category !== 'Sexual') }, ...[undefined, null, '4', Number.NaN, -1].map(Sexual => ({ categoriesAnalysis: severities({ Sexual }) }))]) {
+      for (const refused of checks(azureContentSafety({ region: 'francecentral' }), AZURE_ENV, answer)) expect(await refused, JSON.stringify(answer)).toMatchObject(UNCHECKED)
+    }
+  })
+
+  it('from OpenAI refuses the content as unchecked, never as clean', async () => {
+    for (const answer of [null, {}, { results: [] }, { results: [null] }, { results: [{}] }]) {
+      for (const refused of checks(openaiModeration(), OPENAI_ENV, answer)) expect(await refused, JSON.stringify(answer)).toMatchObject(UNCHECKED)
+    }
+    for (const input of ['text', 'image'] as const) {
+      const whole = openAiResult(input)
+      const unread = [
+        { category_scores: whole.category_scores },
+        { category_applied_input_types: whole.category_applied_input_types },
+        // Judged, by its own account, and no score that says so.
+        ...[undefined, null, '0.4', Number.NaN, -1].map(sexual => openAiResult(input, { sexual })),
+        // One score of the several a category is read from.
+        openAiResult(input, { 'self-harm/intent': undefined }),
+        // A category OpenAI reads in both, answered as if it read neither.
+        { ...whole, category_applied_input_types: { ...whole.category_applied_input_types, violence: [] } },
+      ]
+      for (const result of unread) expect(() => openAiReading(result as never, input), JSON.stringify(result)).toThrow(/openai-moderation .*unchecked/)
+    }
+  })
+
+  it('reads a whole answer, the categories OpenAI never reads in an image unjudged', async () => {
+    for (const result of checks(openaiModeration(), OPENAI_ENV, { results: [openAiResult('text')] }).slice(0, 1)) expect(await result).toBeNull()
+    const image = openAiReading(openAiResult('image'), 'image')
+    for (const category of ['minors_sexual', 'hate', 'weapons', 'drugs'] as const) expect(image.scores[category]).toEqual({ score: 0, supported: false })
+    for (const category of ['sexual', 'violence', 'self_harm'] as const) expect(image.scores[category]).toEqual({ score: 0, supported: true })
   })
 })
 

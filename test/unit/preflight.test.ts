@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { backendEnv } from '../../src/convex/app'
-import { collectPreflightFindings, formatPreflightSummary, needsSetup, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../../src/preflight'
+import { env } from 'nuxt-backend/app'
+import { collectPreflightFindings, formatPreflightSummary, needsSetup, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../../src/diagnostics/preflight'
 
 function byId(findings: PreflightFinding[], id: string): PreflightFinding {
   const finding = findings.find(f => f.id === id)
@@ -20,12 +20,12 @@ const fullEnv = {
 }
 
 describe('deployment env contract', () => {
-  it('names every backendEnv var exactly once across the required and optional tiers', () => {
+  it('names every env var exactly once across the required and optional tiers', () => {
     // `env push`, `doctor`, and the DevTools env tab iterate these two lists —
-    // a var declared in `backendEnv` but missing here is silently never
+    // a var declared in `env` but missing here is silently never
     // pushed or reported.
     const tiers = [...REQUIRED_DEPLOYMENT_ENV, ...Object.keys(OPTIONAL_DEPLOYMENT_ENV)].sort()
-    expect(tiers).toEqual(Object.keys(backendEnv).sort())
+    expect(tiers).toEqual(Object.keys(env).sort())
     expect(new Set(tiers).size).toBe(tiers.length)
   })
 
@@ -46,6 +46,16 @@ describe('collectPreflightFindings', () => {
     const finding = byId(findings, 'backend-site-url')
     expect(finding.status).toBe('warn')
     expect(finding.fixHint).toContain('NUXT_PUBLIC_BACKEND_URL')
+  })
+
+  it('names 0.6\'s NUXT_PUBLIC_CONVEX_SITE_URL, which nothing reads, and the name to set, though a site URL derives', () => {
+    const env = { ...fullEnv, NUXT_PUBLIC_CONVEX_SITE_URL: 'https://api.example.com' }
+    const finding = byId(collectPreflightFindings({ env, siteUrlConfigured: true }), 'backend-site-url')
+    expect(finding.status).toBe('warn')
+    expect(finding.message).toContain('https://api.example.com')
+    expect(finding.fixHint).toContain('Rename NUXT_PUBLIC_CONVEX_SITE_URL to NUXT_PUBLIC_BACKEND_SITE_URL')
+    // Once the new name is set too, the old one is a leftover nothing reads.
+    expect(byId(collectPreflightFindings({ env: { ...env, NUXT_PUBLIC_BACKEND_SITE_URL: 'https://api.example.com' }, siteUrlConfigured: true }), 'backend-site-url').status).toBe('pass')
   })
 
   it.each([

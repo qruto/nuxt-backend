@@ -13,21 +13,21 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** A project whose `backend/account.ts` holds `source`; none for `undefined`. */
-function project(source?: string): string {
+/** A project whose `backend/backend.ts` holds `source`; none for `undefined`. */
+function project(source?: string, file = 'backend.ts'): string {
   const dir = mkdtempSync(join(tmpdir(), 'consent-doctor-'))
   dirs.push(dir)
   if (source !== undefined) {
     mkdirSync(join(dir, 'backend'))
-    writeFileSync(join(dir, 'backend', 'account.ts'), source)
+    writeFileSync(join(dir, 'backend', file), source)
   }
   return dir
 }
 
 const account = (consents: string) => `
-import { setupAccount } from 'nuxt-backend/account'
-import { components } from './_generated/api'
-export const account = setupAccount(components, { audit, ${consents} })
+import { defineBackend } from 'nuxt-backend/server'
+import { config } from './config.generated'
+export const backend = defineBackend({ ...config, account: { ${consents} } })
 `
 
 describe('the consent documents finding', () => {
@@ -50,6 +50,7 @@ describe('the consent documents finding', () => {
     expect(found).toMatchObject({ id: 'consent-urls', status: 'warn', message: expect.stringContaining('terms, privacy have no `url`') })
     expect(found!.message).not.toContain('gallery-rules')
     expect(found!.fixHint).toContain('/terms')
+    expect(found!.fixHint).toContain('defineBackend({ account: { consents } })')
   })
 
   it('reads a url that is an expression as present, and leaves what it cannot read alone', async () => {
@@ -59,7 +60,7 @@ describe('the consent documents finding', () => {
     expect(await consentFindings(project('this is not typescript {'), { prod: true })).toEqual([])
   })
 
-  it('runs under --prod only, and only for an app with backend/account.ts', async () => {
+  it('runs under --prod only, and only for an app with backend/backend.ts', async () => {
     const dir = project(account(`consents: { terms: { version: '1', required: true } }`))
     expect(await consentFindings(dir, { prod: false })).toEqual([])
     expect(await consentFindings(project(), { prod: true })).toEqual([])

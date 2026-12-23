@@ -3,16 +3,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deployKeyOf } from '../../src/cli/deploy'
-import { buildCmd, PREVIEW_PRODUCT_SYNC, runBuild } from '../../src/cli/deploy/build'
+import { buildCmd, runBuild } from '../../src/cli/deploy/build'
 import { EMAIL_WEBHOOK_EVENTS, ensureEmailWebhook, type EmailWebhookClient } from '../../src/cli/deploy/email-webhook'
 import { buildCommandAdvice, deployHost, vercelEnvNames, type DeployHost } from '../../src/cli/deploy/host'
 import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/package-manager'
 import { migrationsOutcome, productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
 import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
-import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/package-migrations'
-import { ALL_EMAIL_EVENTS } from '../../src/convex/integrations/email'
-import type { BackendEnvironment } from '../../src/convex/environment'
-import { finding } from '../../src/findings'
+import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
+import { EMAIL_EVENTS } from 'nuxt-backend/email'
+import type { Stage } from '../../src/convex/core/environment'
+import { refusal } from '../../src/cli/failure'
+import { finding } from '../../src/diagnostics/findings'
+import { ended } from '../helpers/cli-outcome'
 
 // `nuxt-backend deploy` against stand-ins for Convex, Vercel and the two
 // providers: what each step writes, what a second run leaves alone, and that
@@ -24,12 +26,16 @@ const EMAIL_KEY = 're_secret-key'
 const WEBHOOK_SECRET = 'whsec_secret'
 const DEPLOY_KEY = 'prod:happy-otter-123|secret-deploy-key'
 
+/** No account deletion lost its call. */
+const NONE_LOST: DeploymentMigrations['erasures'] = { state: 'none', deletions: 0, due: 0, retries: 0, sweeps: [] }
+
 /** Production's migrations, each in `state` (a failed one with its error), and the workpool backfill started on the app's pool. */
-function migrated(state: PackageMigrationStatus['state'] = 'done', pools: DeploymentMigrations['pools'] = { state: 'started', pools: ['workpool'], failed: [] }): DeploymentMigrations {
+function migrated(state: PackageMigrationStatus['state'] = 'done', pools: DeploymentMigrations['pools'] = { state: 'started', pools: ['workpool'], failed: [] }, erasures = NONE_LOST): DeploymentMigrations {
   const overall = state === 'done' ? 'done' : state === 'failed' ? 'failed' : state
   return {
     data: { deployment: 'production', state: overall, migrations: PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state, processed: 0, ...(state === 'failed' ? { error: 'a row did not parse' } : {}) })) },
     pools,
+    erasures,
   }
 }
 
@@ -38,11 +44,12 @@ function unanswered(): DeploymentMigrations {
   return {
     data: { deployment: 'production', state: 'failed', reason: 'the production deployment did not answer: convex run timed out', migrations: PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state: 'pending', processed: 0 })) },
     pools: { state: 'skipped', pools: [], failed: [], reason: 'the production deployment did not answer: convex run timed out' },
+    erasures: { ...NONE_LOST, state: 'failed', reason: 'the production deployment\'s account deletions could not be read' },
   }
 }
 
 /** A production deployment in memory: its env, and every call the run made. */
-function fakeProduction({ exists = true, names = [] as string[], environment = undefined as BackendEnvironment | null | undefined } = {}) {
+function fakeProduction({ exists = true, names = [] as string[], environment = undefined as Stage | null | undefined } = {}) {
   const env = new Map<string, string>(names.map(name => [name, 'kept']))
   if (environment !== undefined) env.set('BACKEND_ENVIRONMENT', environment ?? 'unreadable')
   let created = exists
@@ -54,7 +61,7 @@ function fakeProduction({ exists = true, names = [] as string[], environment = u
       envNames: async () => created ? [...env.keys()] : null,
       environment: async () => {
         const value = env.get('BACKEND_ENVIRONMENT')
-        return value === 'unreadable' ? null : (value as BackendEnvironment)
+        return value === 'unreadable' ? null : (value as Stage)
       },
       create: async () => {
         calls.create++
@@ -92,15 +99,12 @@ function fakeHost(kind: DeployHost['kind'] = 'vercel', names: string[] = []) {
 function deps(production: ReturnType<typeof fakeProduction>, overrides: Partial<DeployDeps> = {}) {
   const printed: string[] = []
   const billingSync = vi.fn<DeployDeps['billingSync']>(async options => ({
-    exitCode: 0,
-    report: {
+    errors: [],
+    data: {
       environment: options.environment as 'sandbox' | 'production',
-      dryRun: options.dryRun === true,
-      deployment: PROD_URL,
       log: [],
       generated: null,
       webhook: { url: 'https://happy-otter-123.convex.site/billing/events', action: 'created', secret: 'stored' },
-      products: { status: 'synced' },
     },
   }))
   const emailWebhook = vi.fn<DeployDeps['emailWebhook']>(async (_key, _url, { dryRun }) => dryRun ? { action: 'would-create' } : { action: 'created', secret: WEBHOOK_SECRET })
@@ -135,14 +139,29 @@ function deps(production: ReturnType<typeof fakeProduction>, overrides: Partial<
 /** A person at a terminal, answering the question whether to create production. */
 const createAnswer = (answer: string) => vi.fn(async (question: string) => question.includes('Create the project\'s production deployment') ? answer : '')
 
+/** A run as the command ends it. */
+async function deployed(...args: Parameters<typeof runDeploy>) {
+  const { data, ...end } = await ended(runDeploy(...args))
+  return { ...end, report: data! }
+}
+
 const outcomes = (report: DeployReport) => Object.fromEntries(report.steps.map(step => [step.id, step.outcome]))
 
 describe('nuxt-backend deploy', () => {
+  it('skips the catalog while 0.6\'s credit balances are not carried over, and migrates', async () => {
+    const run = deps(fakeProduction({ exists: true }))
+    run.billingSync.mockRejectedValueOnce(refusal('0.6 left credit balances on Polar\'s meters.', { code: 'credits-not-carried' }))
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
+    expect(outcomes(report)).toMatchObject({ 'backend': 'done', 'billing-catalog': 'skipped', 'data-migrations': 'done' })
+    expect(report.steps.find(step => step.id === 'billing-catalog')?.detail).toContain('0.6 left credit balances')
+    expect(exitCode).toBe(0)
+  })
+
   it('takes a project with no production deployment to a passing doctor --prod', async () => {
     const production = fakeProduction({ exists: false })
     const { host, added } = fakeHost()
     const run = deps(production, { host, ask: createAnswer('y') })
-    const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
 
     expect(exitCode).toBe(0)
     expect(production.calls.create).toBe(1)
@@ -186,7 +205,7 @@ describe('nuxt-backend deploy', () => {
   it('prints no value it handles', async () => {
     const production = fakeProduction({ exists: false })
     const run = deps(production, { ask: createAnswer('yes') })
-    const { report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     const output = `${run.printed.join('\n')}\n${JSON.stringify(report)}`
     for (const secret of [BILLING_TOKEN, EMAIL_KEY, WEBHOOK_SECRET, DEPLOY_KEY, production.env.get('AUTH_SECRET')!, production.env.get('PROTECTION_PROOF_SECRET')!]) {
       expect(output).not.toContain(secret)
@@ -197,7 +216,7 @@ describe('nuxt-backend deploy', () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN', 'EMAIL_API_KEY', 'EMAIL_WEBHOOK_SECRET', 'PROTECTION_PROOF_SECRET'], environment: 'production' })
     const { host, added } = fakeHost('vercel', ['NUXT_PUBLIC_BACKEND_URL', 'CONVEX_DEPLOY_KEY', 'PROTECTION_PROOF_SECRET'])
     const run = deps(production, { host, emailWebhook: async () => ({ action: 'exists', secret: WEBHOOK_SECRET }) })
-    const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
 
     expect(exitCode).toBe(0)
     expect(production.calls.set).toEqual([])
@@ -212,8 +231,8 @@ describe('nuxt-backend deploy', () => {
   it('creates no production deployment unless a person says the project has none', async () => {
     for (const ask of [undefined, createAnswer(''), createAnswer('n')]) {
       const production = fakeProduction({ exists: false })
-      const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, deps(production, ask ? { ask } : {}).deps)
-      expect(exitCode).toBe(1)
+      const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, deps(production, ask ? { ask } : {}).deps)
+      expect(exitCode).toBe(3)
       expect(production.calls.create).toBe(0)
       expect(report.steps.map(step => step.id)).toEqual(['deployment'])
       expect(report.steps[0]!.detail).toContain('npx convex deployment create --type prod --default')
@@ -223,7 +242,7 @@ describe('nuxt-backend deploy', () => {
   it('keeps a sandbox: deploy never makes a demo live on its own', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'sandbox' })
     const run = deps(production)
-    const { report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(production.env.get('BACKEND_ENVIRONMENT')).toBe('sandbox')
     expect(report.environment).toBe('sandbox')
     expect(run.billingSync).toHaveBeenCalledWith(expect.objectContaining({ environment: 'sandbox', production: true }))
@@ -232,7 +251,7 @@ describe('nuxt-backend deploy', () => {
   it('sets sandbox on purpose with --sandbox, and syncs to the test modes', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const run = deps(production)
-    const { report } = await runDeploy({ dryRun: false, sandbox: true }, run.deps)
+    const { report } = await deployed({ dryRun: false, sandbox: true }, run.deps)
     expect(production.env.get('BACKEND_ENVIRONMENT')).toBe('sandbox')
     expect(run.billingSync).toHaveBeenCalledWith(expect.objectContaining({ environment: 'sandbox' }))
     // The demo's visitors read their sign-in codes off the page: the dev inbox opts in.
@@ -242,12 +261,12 @@ describe('nuxt-backend deploy', () => {
 
   it('publishes the dev inbox on a sandbox alone, and leaves one already set', async () => {
     const live = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
-    const { report } = await runDeploy({ dryRun: false, sandbox: false }, deps(live).deps)
+    const { report } = await deployed({ dryRun: false, sandbox: false }, deps(live).deps)
     expect(live.env.has('EMAIL_DEV_INBOX')).toBe(false)
     expect(outcomes(report)).not.toHaveProperty('dev-inbox')
 
     const demo = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL', 'EMAIL_DEV_INBOX'], environment: 'sandbox' })
-    const again = await runDeploy({ dryRun: false, sandbox: true }, deps(demo).deps)
+    const again = await deployed({ dryRun: false, sandbox: true }, deps(demo).deps)
     expect(outcomes(again.report)['dev-inbox']).toBe('unchanged')
     expect(demo.calls.set).not.toContain('EMAIL_DEV_INBOX')
   })
@@ -255,7 +274,7 @@ describe('nuxt-backend deploy', () => {
   it('never guesses at a BACKEND_ENVIRONMENT it cannot read: it stops', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET'], environment: null })
     const run = deps(production)
-    const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(exitCode).toBe(1)
     expect(report.steps.map(step => step.id)).toEqual(['deployment', 'environment'])
     expect(production.calls.set).toEqual([])
@@ -265,7 +284,7 @@ describe('nuxt-backend deploy', () => {
     const production = fakeProduction({ exists: false })
     const { host, added } = fakeHost()
     const run = deps(production, { host })
-    const { exitCode, report } = await runDeploy({ dryRun: true, sandbox: false }, run.deps)
+    const { exitCode, report } = await deployed({ dryRun: true, sandbox: false }, run.deps)
     expect(exitCode).toBe(0)
     expect(production.calls).toEqual({ create: 0, push: 0, keys: 0, set: [] })
     expect(added.size).toBe(0)
@@ -277,7 +296,7 @@ describe('nuxt-backend deploy', () => {
   it('names a step that waits on a key only you hold, and skips it, without a terminal', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const run = deps(production, { env: {} })
-    const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(exitCode).toBe(0)
     expect(outcomes(report)).toMatchObject({ 'billing-token': 'skipped', 'email-key': 'skipped', 'billing-catalog': 'skipped', 'email-webhook': 'skipped' })
     expect(report.steps.find(step => step.id === 'billing-token')?.detail).toContain('BILLING_ACCESS_TOKEN')
@@ -288,7 +307,7 @@ describe('nuxt-backend deploy', () => {
     const production = fakeProduction({ names: ['AUTH_SECRET'], environment: 'production' })
     const ask = vi.fn(async (question: string) => question.includes('SITE_URL') ? 'https://demo.example.com/' : question.includes('billing') ? BILLING_TOKEN : '')
     const run = deps(production, { env: {}, ask })
-    const { report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(production.env.get('SITE_URL')).toBe('https://demo.example.com')
     expect(production.env.get('BILLING_ACCESS_TOKEN')).toBe(BILLING_TOKEN)
     expect(ask).toHaveBeenCalledWith(expect.stringContaining('production billing access token'), { secret: true })
@@ -298,7 +317,7 @@ describe('nuxt-backend deploy', () => {
   it('refuses a SITE_URL production cannot take', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET'], environment: 'production' })
     const run = deps(production, { env: { SITE_URL: 'http://localhost:3000' } })
-    const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(exitCode).toBe(1)
     expect(outcomes(report)).toMatchObject({ 'site-url': 'failed', 'backend': 'skipped' })
   })
@@ -306,7 +325,7 @@ describe('nuxt-backend deploy', () => {
   it('names what to set on a host other than Vercel', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const run = deps(production, { host: fakeHost('other').host })
-    const { report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     const appEnv = report.steps.find(step => step.id === 'app-env')!
     expect(appEnv.outcome).toBe('skipped')
     expect(appEnv.detail).toContain(`NUXT_PUBLIC_BACKEND_URL=${PROD_URL}`)
@@ -321,8 +340,8 @@ describe('nuxt-backend deploy', () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const generated = '/app/backend/billing.generated.ts'
     const run = deps(production)
-    run.billingSync.mockImplementationOnce(async options => ({ exitCode: 0, report: { environment: 'production', dryRun: options.dryRun === true, deployment: PROD_URL, log: [], generated, webhook: { url: null, action: 'exists', secret: 'kept' }, products: { status: 'synced' } } }))
-    const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    run.billingSync.mockImplementationOnce(async () => ({ errors: [], data: { environment: 'production', log: [], generated, webhook: { url: null, action: 'exists', secret: 'kept' } } }))
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(exitCode).toBe(0)
     expect(production.calls.push).toBe(2)
     const ids = report.steps.find(step => step.id === 'billing-ids')!
@@ -333,14 +352,14 @@ describe('nuxt-backend deploy', () => {
 
   it('pushes once when the id map already held the ids, and leaves the push to the next run when the first could not go', async () => {
     const unchanged = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
-    const first = await runDeploy({ dryRun: false, sandbox: false }, deps(unchanged).deps)
+    const first = await deployed({ dryRun: false, sandbox: false }, deps(unchanged).deps)
     expect(unchanged.calls.push).toBe(1)
     expect(first.report.steps.some(step => step.id === 'billing-ids')).toBe(false)
 
     const waiting = fakeProduction({ names: ['AUTH_SECRET'], environment: 'production' })
     const run = deps(waiting, { env: { BILLING_ACCESS_TOKEN: BILLING_TOKEN } })
-    run.billingSync.mockImplementationOnce(async () => ({ exitCode: 0, report: { environment: 'production', dryRun: false, deployment: PROD_URL, log: [], generated: '/app/backend/billing.generated.ts', webhook: { url: null, action: 'exists', secret: 'kept' }, products: { status: 'skipped' } } }))
-    const { report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    run.billingSync.mockImplementationOnce(async () => ({ errors: [], data: { environment: 'production', log: [], generated: '/app/backend/billing.generated.ts', webhook: { url: null, action: 'exists', secret: 'kept' } } }))
+    const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(waiting.calls.push).toBe(0)
     expect(outcomes(report)).toMatchObject({ 'backend': 'skipped', 'billing-ids': 'skipped' })
   })
@@ -348,7 +367,7 @@ describe('nuxt-backend deploy', () => {
   it('fails when doctor --prod fails', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const run = deps(production, { doctor: async () => [finding('site-https', 'fail', 'No HTTPS.', 'Serve the site over HTTPS.')] })
-    const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(exitCode).toBe(1)
     expect(report.doctor).toEqual({ pass: 0, warn: 0, fail: 1, failing: ['site-https'] })
     expect(run.printed.join('\n')).toContain('✗ HTTPS and HSTS: No HTTPS.')
@@ -364,24 +383,24 @@ describe('the data migrations on deploy', () => {
       pushedBefore = production.calls.push
       return migrated()
     })
-    const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
+    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(exitCode).toBe(0)
     expect(run.migrate).toHaveBeenCalledWith({ dryRun: false })
     expect(pushedBefore).toBe(1)
     const step = report.steps.find(entry => entry.id === 'data-migrations')!
-    expect(step).toMatchObject({ capability: 'data', outcome: 'done', detail: 'every data migration done; the workpool backfill started on workpool' })
+    expect(step).toMatchObject({ capability: 'data', outcome: 'done', detail: 'every data migration done; the workpool backfill started on workpool; every account deletion has its call' })
   })
 
   it('read where they stand on a dry run, and wait for a push that did not go', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const dry = deps(production)
     dry.migrate.mockImplementationOnce(async () => migrated('pending', { state: 'pending', pools: [], failed: [] }))
-    const planned = await runDeploy({ dryRun: true, sandbox: false }, dry.deps)
+    const planned = await deployed({ dryRun: true, sandbox: false }, dry.deps)
     expect(dry.migrate).toHaveBeenCalledWith({ dryRun: true })
     expect(planned.report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'planned', detail: expect.stringContaining(`would run ${PACKAGE_MIGRATIONS[0]!.name}`) })
 
     const waiting = deps(fakeProduction({ names: ['AUTH_SECRET'], environment: 'production' }), { env: {} })
-    const skipped = await runDeploy({ dryRun: false, sandbox: false }, waiting.deps)
+    const skipped = await deployed({ dryRun: false, sandbox: false }, waiting.deps)
     expect(outcomes(skipped.report)).toMatchObject({ 'backend': 'skipped', 'data-migrations': 'skipped' })
     expect(waiting.migrate).not.toHaveBeenCalled()
   })
@@ -389,7 +408,7 @@ describe('the data migrations on deploy', () => {
   it('fail the deploy when one fails, naming it, and leave the rest running', async () => {
     const failing = deps(fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' }))
     failing.migrate.mockImplementationOnce(async () => migrated('failed'))
-    const failed = await runDeploy({ dryRun: false, sandbox: false }, failing.deps)
+    const failed = await deployed({ dryRun: false, sandbox: false }, failing.deps)
     expect(failed.exitCode).toBe(1)
     expect(failed.report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'failed', detail: expect.stringMatching(new RegExp(`^${PACKAGE_MIGRATIONS[0]!.name} failed \\(a row did not parse\\).*: fix it, then run npx nuxt-backend upgrade --prod --yes$`)) })
     // The gate still runs: the rest of the deploy is not held back.
@@ -397,16 +416,25 @@ describe('the data migrations on deploy', () => {
     expect(migrationsOutcome(migrated('running', { state: 'none', pools: [], failed: [] }), false)).toMatchObject({ outcome: 'done', detail: expect.stringContaining('still running on production\'s scheduler') })
   })
 
+  it('say which account deletions were scheduled again, plan them on a dry run, and skip the step when production refuses', () => {
+    const lost = { ...NONE_LOST, deletions: 2, due: 1, retries: 1 }
+    const outcome = (erasures: DeploymentMigrations['erasures'], dryRun = false) => migrationsOutcome(migrated('done', undefined, erasures), dryRun)
+    expect(outcome({ ...lost, state: 'rescheduled' })).toMatchObject({ outcome: 'done', detail: expect.stringContaining('; 2 account deletions and 1 erasure retry scheduled again') })
+    expect(outcome({ ...lost, state: 'pending' }, true)).toMatchObject({ outcome: 'planned', detail: expect.stringContaining('1 account whose deletion date has passed is erased for good now; 1 account is erased on its deletion date') })
+    expect(outcome({ ...NONE_LOST, state: 'needs-push', reason: 'older' }, true).detail).toContain('once the backend is pushed, the account deletions')
+    expect(outcome({ ...lost, state: 'failed', reason: 'offline' })).toMatchObject({ outcome: 'skipped', detail: expect.stringMatching(/not all scheduled again \(offline\): .*upgrade --prod --yes/) })
+  })
+
   it('skip the step, and fail nothing, when production does not answer them or a pool refuses the backfill', async () => {
     const quiet = deps(fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' }))
     quiet.migrate.mockImplementationOnce(async () => unanswered())
-    const run = await runDeploy({ dryRun: false, sandbox: false }, quiet.deps)
+    const run = await deployed({ dryRun: false, sandbox: false }, quiet.deps)
     expect(run.exitCode).toBe(0)
     expect(run.report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'skipped', detail: 'the production deployment did not answer: convex run timed out: the deploy goes on; run npx nuxt-backend upgrade --prod --yes to finish them' })
 
     const throwing = deps(fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' }))
     throwing.migrate.mockRejectedValueOnce(new Error('convex run exited with code 1'))
-    expect((await runDeploy({ dryRun: false, sandbox: false }, throwing.deps)).report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('convex run exited with code 1') })
+    expect((await deployed({ dryRun: false, sandbox: false }, throwing.deps)).report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('convex run exited with code 1') })
 
     expect(migrationsOutcome(migrated('done', { state: 'failed', pools: [], failed: [{ component: 'workpool', reason: 'boom' }] }), false)).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('workpool (boom)') })
     expect(migrationsOutcome({ ...migrated(), data: { deployment: 'production', state: 'needs-push', reason: 'production runs an older backend', migrations: [] } }, false).outcome).toBe('skipped')
@@ -439,13 +467,11 @@ describe('deploy --build', () => {
   })
 
   it('fills a preview\'s env inside the push, where the preview exists', async () => {
-    const { production, convexDeploy, printed, run } = build({ CONVEX_DEPLOY_KEY: 'preview:team:app|secret', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' })
+    const { production, convexDeploy, run } = build({ CONVEX_DEPLOY_KEY: 'preview:team:app|secret', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' })
     expect(await run()).toBe(0)
     expect(production.calls.set).toEqual([])
     expect(convexDeploy).toHaveBeenCalledWith(['deploy', '--cmd', 'npx nuxt-backend env push --preview --site-url "https://$VERCEL_BRANCH_URL" && npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
     expect(buildCmd(true, {})).toBe('npx nuxt-backend env push --preview && npm run build')
-    // No billing token in the build: no product sync, which would be refused and fail the build.
-    expect(printed.join('\n')).toContain('the preview\'s products are not loaded')
   })
 
   it('names a deployment made outside Git by its own URL', () => {
@@ -453,15 +479,11 @@ describe('deploy --build', () => {
     expect(buildCmd(true, { VERCEL_URL: 'app-abc123.vercel.app', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' })).toContain('"https://$VERCEL_BRANCH_URL"')
   })
 
-  it('loads a new preview\'s products when the build holds the billing token', async () => {
+  it('runs nothing after a preview\'s push for its products: it sells from the catalog and billing.generated.ts it carries', async () => {
     const { convexDeploy, printed, run } = build({ CONVEX_DEPLOY_KEY: 'preview:team:app|secret', BILLING_ACCESS_TOKEN: 'polar_oat_sandbox' })
     expect(await run()).toBe(0)
-    expect(convexDeploy).toHaveBeenCalledWith(['deploy', '--cmd', 'npx nuxt-backend env push --preview && npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL', '--preview-run', PREVIEW_PRODUCT_SYNC])
+    expect(convexDeploy).toHaveBeenCalledWith(['deploy', '--cmd', 'npx nuxt-backend env push --preview && npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
     expect(printed).toEqual([])
-    // Production loads its products through deploy's billing sync, never here.
-    const production = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY, BILLING_ACCESS_TOKEN: 'polar_oat_live' }, ['AUTH_SECRET', 'SITE_URL'])
-    expect(await production.run()).toBe(0)
-    expect(production.convexDeploy).toHaveBeenCalledWith(expect.not.arrayContaining(['--preview-run']))
   })
 
   it.each([
@@ -481,7 +503,7 @@ describe('deploy --build', () => {
     expect(await prod.run()).toBe(0)
     expect(prod.migrate).toHaveBeenCalledTimes(1)
     expect(prod.migrate.mock.invocationCallOrder[0]).toBeGreaterThan(prod.convexDeploy.mock.invocationCallOrder[0]!)
-    expect(prod.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool'])
+    expect(prod.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool; every account deletion has its call'])
 
     const failing = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
     failing.migrate.mockImplementationOnce(async () => migrated('failed'))
@@ -513,18 +535,16 @@ describe('deploy --build', () => {
 
   it('refuses a build with no deploy key, or a dev one', async () => {
     for (const env of [{}, { CONVEX_DEPLOY_KEY: 'dev:happy-otter-123|secret' }] as Record<string, string>[]) {
-      const { convexDeploy, printed, run } = build(env)
-      expect(await run()).toBe(1)
+      const { convexDeploy, run } = build(env)
+      await expect(run()).rejects.toMatchObject({ failure: { kind: 'refused', message: expect.stringContaining('a production or preview CONVEX_DEPLOY_KEY') } })
       expect(convexDeploy).not.toHaveBeenCalled()
-      expect(printed.join('\n')).toContain('deploy --build refused')
     }
   })
 
   it('stops when no origin names the first SITE_URL', async () => {
-    const { convexDeploy, printed, run } = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET'])
-    expect(await run()).toBe(1)
+    const { convexDeploy, run } = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET'])
+    await expect(run()).rejects.toThrow('no SITE_URL')
     expect(convexDeploy).not.toHaveBeenCalled()
-    expect(printed.join('\n')).toContain('no SITE_URL')
   })
 })
 
@@ -581,7 +601,7 @@ describe('the email webhook', () => {
   const url = 'https://happy-otter-123.convex.site/email/events'
 
   it('subscribes to the catalog the backend route accepts', () => {
-    expect([...EMAIL_WEBHOOK_EVENTS]).toEqual([...ALL_EMAIL_EVENTS])
+    expect([...EMAIL_WEBHOOK_EVENTS]).toEqual([...EMAIL_EVENTS])
   })
 
   it('finds the endpoint before it creates one', async () => {
@@ -624,7 +644,8 @@ describe('the host', () => {
     mkdirSync(join(rootDir, '.vercel'))
     writeFileSync(join(rootDir, '.vercel', 'project.json'), '{}')
     expect(deployHost(rootDir).kind).toBe('vercel')
-    expect(buildCommandAdvice(rootDir)).toContain('npx convex deploy')
+    // The package's own command: a plain `convex deploy` runs no data migrations.
+    expect(buildCommandAdvice(rootDir)).toContain('ships the backend first: npx nuxt-backend deploy --build (')
     writeFileSync(join(rootDir, 'vercel.json'), JSON.stringify({ buildCommand: 'npx nuxt-backend deploy --build' }))
     expect(buildCommandAdvice(rootDir)).toBeNull()
   })

@@ -31,7 +31,7 @@ const kindLabel = computed(() => props.kind ? KIND[props.kind] : undefined)
     >{{ kindLabel }}</span>
     <NuxtLink
       v-if="props.status === 'experimental'"
-      to="/docs/ship/releases/stability#the-experimental-tier"
+      to="/docs/operate/releases/stability#the-experimental-tier"
       class="stamp slot slot-xs inline-flex items-center gap-1.5 px-2.5 py-1.5 text-(--warn)!"
     >
       <Led tone="warn" />
@@ -58,7 +58,7 @@ const kindLabel = computed(() => props.kind ? KIND[props.kind] : undefined)
     </NuxtLink>
     <NuxtLink
       v-else-if="props.status === 'deprecated'"
-      to="/docs/ship/releases/stability#deprecation"
+      to="/docs/operate/releases/stability#deprecation"
       class="stamp slot slot-xs inline-flex items-center gap-1.5 px-2.5 py-1.5 text-(--err)!"
     >
       <Led tone="err" />

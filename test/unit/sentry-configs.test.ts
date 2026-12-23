@@ -7,6 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const sdk = vi.hoisted(() => ({
   init: vi.fn(),
+  captured: [] as Array<{ error: unknown, hint: unknown }>,
+  /** The callback `onNuxtReady` was given: the page is ready and idle when it runs. */
+  ready: undefined as undefined | (() => void),
+  hooks: new Map<string, (error: unknown, instance?: unknown, info?: string) => void>(),
   /** `serveTunnelIntegration`, or `undefined` as an SDK before 11.10 has it. */
   serveTunnel: undefined as undefined | ((options?: { allowedDsns?: string[] }) => unknown),
   monitoring: { dsn: 'https://key@o7.ingest.monitor.test/42', environment: 'production', tunnel: true } as Record<string, unknown>,
@@ -14,22 +18,30 @@ const sdk = vi.hoisted(() => ({
 
 vi.mock('@sentry/nuxt', () => ({
   init: sdk.init,
+  captureException: (error: unknown, hint: unknown) => void sdk.captured.push({ error, hint }),
   consoleLoggingIntegration: () => ({ name: 'ConsoleLogs' }),
   // Read when the config loads: the factory runs once for the file.
   get serveTunnelIntegration() {
     return sdk.serveTunnel
   },
 }))
-vi.mock('#imports', () => ({ useRuntimeConfig: () => ({ public: { backend: { monitoring: sdk.monitoring } } }) }))
+vi.mock('#imports', () => ({
+  useRuntimeConfig: () => ({ app: { baseURL: '/', buildAssetsDir: '/_nuxt/', cdnURL: '' }, public: { backend: { monitoring: sdk.monitoring } } }),
+  defineNuxtPlugin: (plugin: unknown) => plugin,
+  isNuxtError: (error: unknown) => typeof error === 'object' && error !== null && '__nuxt_error' in error,
+  onNuxtReady: (run: () => void) => void (sdk.ready = run),
+}))
 vi.mock('nuxt/server', () => ({ useRuntimeConfig: () => ({ public: { backend: { monitoring: sdk.monitoring } } }) }))
 
 /** The options the config file at `path` passed to `init`, loaded fresh. */
-async function initOf(file: 'client' | 'server'): Promise<Record<string, unknown>> {
+async function initOf(file: 'client' | 'server' | 'idle server'): Promise<Record<string, unknown>> {
   vi.resetModules()
   sdk.init.mockClear()
   await (file === 'client'
     ? import('../../src/runtime/monitoring/sdk/sentry.client.config')
-    : import('../../src/runtime/monitoring/sdk/sentry.server.config'))
+    : file === 'server'
+      ? import('../../src/runtime/monitoring/sdk/sentry.server.config')
+      : import('../../src/runtime/monitoring/sdk/idle/sentry.server.config'))
   expect(sdk.init).toHaveBeenCalledOnce()
   return sdk.init.mock.calls[0]![0] as Record<string, unknown>
 }
@@ -38,6 +50,9 @@ const names = (options: Record<string, unknown>) => (options.integrations as { n
 
 afterEach(() => {
   sdk.serveTunnel = undefined
+  sdk.captured = []
+  sdk.ready = undefined
+  sdk.hooks.clear()
   sdk.monitoring = { dsn: 'https://key@o7.ingest.monitor.test/42', environment: 'production', tunnel: true }
 })
 
@@ -60,8 +75,60 @@ describe('the package\'s server config', () => {
     expect(names(options)).toContain('ServeTunnel')
   })
 
+  it('starts the same from the config directory of a browser that starts the SDK at idle', async () => {
+    const { integrations: idle, ...idleOptions } = await initOf('idle server')
+    const { integrations, ...options } = await initOf('server')
+    // Its scrubbing hooks are new functions each time the module loads: compared by what they carry.
+    expect(JSON.stringify(idleOptions)).toBe(JSON.stringify(options))
+    expect(names({ integrations: idle })).toEqual(names({ integrations }))
+  })
+
   it('starts on an SDK before 11.10, which has no tunnel to serve', async () => {
     const options = await initOf('server')
     expect(names(options)).not.toContain('ServeTunnel')
+  })
+})
+
+describe('when the package\'s browser config starts the SDK', () => {
+  it('at idle only when the build drops the SDK\'s tracing', async () => {
+    const { startsAtIdle } = await import('../../src/nuxt/monitoring')
+    const nuxt = (sentry?: unknown) => ({ options: { sentry } }) as unknown as Parameters<typeof startsAtIdle>[0]
+    expect(startsAtIdle(nuxt({ bundleSizeOptimizations: { excludeTracing: true } }))).toBe(true)
+    expect(startsAtIdle(nuxt({ bundleSizeOptimizations: { excludeDebugStatements: true } }))).toBe(false)
+    expect(startsAtIdle(nuxt())).toBe(false)
+  })
+})
+
+describe('the package\'s browser start at idle', () => {
+  it('starts the SDK once the page is ready, and reports what failed before and after', async () => {
+    const page = new EventTarget()
+    vi.stubGlobal('window', page)
+    vi.resetModules()
+    sdk.init.mockClear()
+    const { default: plugin } = await import('../../src/runtime/monitoring/sdk/idle.client')
+    const { withSdk } = await import('../../src/runtime/monitoring/sdk/handoff')
+    const handed = new Promise(resolve => withSdk(resolve))
+    const nuxtApp = { hook: (name: string, run: (error: unknown, instance?: unknown, info?: string) => void) => void sdk.hooks.set(name, run) }
+    ;(plugin as unknown as { setup: (app: typeof nuxtApp) => void }).setup(nuxtApp)
+    expect(sdk.init).not.toHaveBeenCalled()
+    const early = new Error('before the SDK ran')
+    const thrown = new Error('thrown by the page')
+    sdk.hooks.get('vue:error')!(early, {}, 'render function')
+    sdk.hooks.get('app:error')!({ __nuxt_error: true, status: 404 })
+    page.dispatchEvent(Object.assign(new Event('error'), { error: thrown }))
+    sdk.ready!()
+    // The package's plugins get the SDK once it started.
+    expect(await handed).toHaveProperty('init', sdk.init)
+    expect(sdk.init).toHaveBeenCalledOnce()
+    // A missing page is the app working as designed, as the SDK's own plugin reads it.
+    expect(sdk.captured.map(({ error }) => error)).toEqual([early, thrown])
+    expect(sdk.captured[0]!.hint).toMatchObject({ captureContext: { contexts: { nuxt: { info: 'render function' } } }, mechanism: { handled: false } })
+    const later = new Error('after it ran')
+    sdk.hooks.get('app:error')!(later)
+    expect(sdk.captured.map(({ error }) => error)).toEqual([early, thrown, later])
+    // The SDK's global handlers take the page's errors from here.
+    page.dispatchEvent(Object.assign(new Event('error'), { error: new Error('the SDK\'s') }))
+    expect(sdk.captured).toHaveLength(3)
+    vi.unstubAllGlobals()
   })
 })

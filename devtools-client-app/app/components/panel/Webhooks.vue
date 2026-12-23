@@ -154,7 +154,7 @@ const secrets = computed(() => {
           </td>
           <td class="py1">
             <NButton
-              v-if="row.count === undefined"
+              v-if="row.canReplay"
               n="xs"
               icon="carbon-renew"
               :disabled="replaying(row)"

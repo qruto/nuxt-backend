@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { UI_ENTRIES } from '../../src/ui/registry'
+import * as analytics from '../../src/nuxt/registry/analytics'
+import * as auth from '../../src/nuxt/registry/auth'
+import * as billing from '../../src/nuxt/registry/billing'
+import * as data from '../../src/nuxt/registry/data'
+import * as email from '../../src/nuxt/registry/email'
+import * as ai from '../../src/nuxt/registry/ai'
+import * as flags from '../../src/nuxt/registry/flags'
+import * as jobs from '../../src/nuxt/registry/jobs'
+import * as notifications from '../../src/nuxt/registry/notifications'
+import * as protection from '../../src/nuxt/registry/protection'
+import * as ui from '../../src/nuxt/registry/ui'
+
+// One registered headless composable per public component: `use<ComponentName>`,
+// or the public domain composable its logic already is, as the registry
+// names it (`headless`).
+
+const registered = new Set([analytics, auth, billing, data, email, ai, flags, jobs, notifications, protection, ui]
+  .flatMap(module => Object.values(module))
+  .filter((value): value is ReadonlyArray<{ name: string }> => Array.isArray(value))
+  .flat()
+  .map(entry => entry.name))
+const components = UI_ENTRIES.filter(entry => entry.kind === 'component')
+
+describe('headless composables', () => {
+  it.each(components.map(entry => [entry.name, entry] as const))('<%s> has one, registered', (_name, entry) => {
+    expect(registered.has(entry.headless ?? `use${entry.name}`)).toBe(true)
+  })
+
+  it('names a mapping only where `use<ComponentName>` is not the composable', () => {
+    expect(components.filter(entry => entry.headless === `use${entry.name}`).map(entry => entry.name)).toEqual([])
+  })
+})

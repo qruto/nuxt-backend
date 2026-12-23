@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe('spawnConvex', () => {
   it('runs the project\'s convex in the project, argv verbatim, and resolves with its exit code', async () => {
-    const { spawnConvex } = await import('../../src/convex-cli')
+    const { spawnConvex } = await import('#hub/convex-cli')
     const out = join(rootDir, 'seen.json')
     expect(await spawnConvex(rootDir, ['report', out, '--prod', 'a "quoted" $HOME; arg'])).toBe(0)
     expect(JSON.parse(readFileSync(out, 'utf8'))).toMatchObject({ args: ['report', out, '--prod', 'a "quoted" $HOME; arg'], cwd: rootDir })
@@ -62,7 +62,7 @@ describe('spawnConvex', () => {
   })
 
   it('hands the child the env it is given, and the process env otherwise', async () => {
-    const { spawnConvex } = await import('../../src/convex-cli')
+    const { spawnConvex } = await import('#hub/convex-cli')
     const out = join(rootDir, 'seen.json')
     vi.stubEnv('SPAWN_MARKER', 'from-the-shell')
     try {
@@ -78,13 +78,13 @@ describe('spawnConvex', () => {
 
   // A shell reports a run its Ctrl-C ended as 130; any other signal is a failure.
   it.skipIf(process.platform === 'win32')('reads a child a SIGINT ended as 130, and one another signal ended as 1', async () => {
-    const { spawnConvex } = await import('../../src/convex-cli')
+    const { spawnConvex } = await import('#hub/convex-cli')
     expect(await spawnConvex(rootDir, ['signal', 'SIGINT'])).toBe(130)
     expect(await spawnConvex(rootDir, ['signal', 'SIGTERM'])).toBe(1)
   })
 
   it('stops passing stop signals on once the child is gone, whether it ran or never started', async () => {
-    const { spawnConvex } = await import('../../src/convex-cli')
+    const { spawnConvex } = await import('#hub/convex-cli')
     const before = [process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')]
     await spawnConvex(rootDir, ['exit', '0'])
     await expect(spawnConvex(join(rootDir, 'gone'), ['dev'])).rejects.toMatchObject({ code: 'ENOENT' })
@@ -92,7 +92,7 @@ describe('spawnConvex', () => {
   })
 
   it('rejects up front, without spawning, when convex is not installed', async () => {
-    const { spawnConvex } = await import('../../src/convex-cli')
+    const { spawnConvex } = await import('#hub/convex-cli')
     resolver.absent = true
     await expect(spawnConvex(rootDir, ['dev'])).rejects.toThrow('The `convex` package is not installed')
   })

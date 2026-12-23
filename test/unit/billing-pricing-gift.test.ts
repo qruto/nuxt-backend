@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { buildPricing, type PricingSources } from '../../src/convex/integrations/billing/pricing'
+import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
 
 // What a pricing read adds to a plan from the generated ids, pure: each gift
 // length at its purchase product's live price, and the free plan's welcome
 // credits. The same read on the fake provider is in
 // test/convex-component/billing-welcome-credits.test.ts.
 
-/** A product row as the products table keeps it. */
-function row(id: string, amount: number, fields: Record<string, unknown> = {}) {
-  return { id, name: id, isRecurring: false, isArchived: false, prices: [{ amountType: 'fixed', isArchived: false, priceAmount: amount, priceCurrency: 'usd' }], ...fields }
+type Row = Parameters<typeof buildPricing>[0][number]
+
+/** A product of the catalog bought once, such as a gift. */
+function row(id: string, amount: number, fields: Partial<Row> = {}): Row {
+  return { id, key: id, name: id, description: null, interval: null, archived: false, trial: null, prices: [{ currency: 'usd', amount }], features: [], quotas: {}, credits: null, ...fields }
 }
-const monthly = (id: string, amount: number, fields: Record<string, unknown> = {}) => row(id, amount, { isRecurring: true, recurringInterval: 'month', ...fields })
+const monthly = (id: string, amount: number) => row(id, amount, { interval: 'month' })
 
 const sources = (extra: Partial<PricingSources> = {}): PricingSources => ({
   products: { free: 'p_free', pro: 'p_pro' },
@@ -18,12 +20,12 @@ const sources = (extra: Partial<PricingSources> = {}): PricingSources => ({
   hidden: new Set(),
   meterNames: new Map(),
   free: 'free',
-  passes: { pro: { pass: 'p_pass', months: { 1: 'p_g1', 3: 'p_g3', 12: 'p_g12' } } },
+  passes: { pro: { months: { 1: 'p_g1', 3: 'p_g3', 12: 'p_g12' } } },
   ...extra,
 })
 
 describe('a priced plan\'s gift', () => {
-  it('lists each length on sale at its live price, shortest first, with what it saves', () => {
+  it('lists each length on sale at its price, shortest first, with what it saves', () => {
     const rows = [monthly('p_free', 0), monthly('p_pro', 1000), row('p_g12', 10000), row('p_g1', 1000), row('p_g3', 3000)]
     const pro = buildPricing(rows, sources()).plans.find(plan => plan.key === 'pro')!
     expect(pro.gift).toEqual({
@@ -36,7 +38,7 @@ describe('a priced plan\'s gift', () => {
   })
 
   it('leaves out a length whose product is archived or not loaded, and saves nothing against another currency', () => {
-    const rows = [monthly('p_pro', 1000), row('p_g1', 1000, { isArchived: true }), row('p_g3', 2500, { prices: [{ amountType: 'fixed', isArchived: false, priceAmount: 2500, priceCurrency: 'eur' }] })]
+    const rows = [monthly('p_pro', 1000), row('p_g1', 1000, { archived: true }), row('p_g3', 2500, { prices: [{ currency: 'eur', amount: 2500 }] })]
     expect(buildPricing(rows, sources()).plans.find(plan => plan.key === 'pro')!.gift).toEqual({ lengths: [{ months: 3, amount: 2500, currency: 'eur', monthly: 2500 / 3 }] })
   })
 

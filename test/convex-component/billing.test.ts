@@ -2,10 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { api } from '../../src/convex/components/backend/_generated/api'
-import { PENDING_CREDIT_TTL_MS } from '../../src/convex/constants'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api } from '#hub/component-api'
 
 // Run the backend component as the root app: its schema (which owns the
 // `billingEntitlements` table) plus its own module glob. `convex-test` strips
@@ -184,7 +183,7 @@ describe('spend reservations (reserve → settle / release)', () => {
     await t.mutation(api.billing.debit, { userId: 'u1', meterId: 'm1', amount: 1, externalId: 'r1' })
     await t.mutation(api.billing.debit, { userId: 'u1', meterId: 'm1', amount: 1, externalId: 's1' })
     await t.mutation(api.billing.release, { userId: 'u1', externalId: 'r1' })
-    await t.mutation(api.billing.settle, { userId: 'u1', externalId: 's1' })
+    await t.mutation(api.billing.finalize, { userId: 'u1', externalId: 's1' })
     const row = await t.query(api.billing.getByUser, { userId: 'u1' })
     expect(row?.meters[0]).toMatchObject({ balance: 1, consumedUnits: 1 })
   })
@@ -227,7 +226,7 @@ describe('spend reservations (reserve → settle / release)', () => {
     const row = await t.query(api.billing.getByUser, { userId: 'u1' })
     expect(row?.meters[0]).toMatchObject({ balance: 3, consumedUnits: 2 })
     // After settling, provider truth stands as-is on the next refresh.
-    await t.mutation(api.billing.settle, { userId: 'u1', externalId: 'inflight' })
+    await t.mutation(api.billing.finalize, { userId: 'u1', externalId: 'inflight' })
     await t.mutation(api.billing.upsert, {
       userId: 'u1',
       activeProductIds: [],
@@ -291,12 +290,10 @@ describe('amounts the cache refuses', () => {
     ['negative', -1],
     ['NaN', Number.NaN],
     ['infinite', Number.POSITIVE_INFINITY],
-  ])('settle and finalize refuse a %s finalAmount and keep the reservation', async (_label, finalAmount) => {
+  ])('finalize refuses a %s finalAmount and keeps the reservation', async (_label, finalAmount) => {
     await seed()
     await t.mutation(api.billing.debit, { userId: 'u1', meterId: 'm1', amount: 4, externalId: 'held' })
 
-    await expect(t.mutation(api.billing.settle, { userId: 'u1', externalId: 'held', finalAmount }))
-      .rejects.toThrow(/billing\.settle: `finalAmount` must be a finite number of zero or more/)
     await expect(t.mutation(api.billing.finalize, { userId: 'u1', externalId: 'held', finalAmount }))
       .rejects.toThrow(/billing\.finalize: `finalAmount` must be a finite number of zero or more/)
     expect(await meter()).toMatchObject({ balance: 6, consumedUnits: 4 })
@@ -313,58 +310,9 @@ describe('amounts the cache refuses', () => {
     expect(await t.mutation(api.billing.finalize, { userId: 'u1', externalId: 'free', finalAmount: 0 }))
       .toMatchObject({ settled: true, released: 4, balance: 10 })
   })
-
-  test.each([
-    ['negative', -5],
-    ['zero', 0],
-    ['NaN', Number.NaN],
-    ['infinite', Number.POSITIVE_INFINITY],
-  ])('credit refuses a %s amount and writes nothing', async (_label, amount) => {
-    await seed()
-
-    await expect(t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount }))
-      .rejects.toThrow(/billing\.credit: `amount` must be a finite number above zero/)
-    expect(await meter()).toMatchObject({ balance: 10, consumedUnits: 0 })
-  })
 })
 
-describe('credits ahead of the provider (component)', () => {
-  const synced = (meters: Array<{ meterId: string, consumedUnits: number, creditedUnits: number, balance: number }>) =>
-    t.mutation(api.billing.upsert, { userId: 'u1', activeProductIds: [], benefits: [], meters })
-  const meters = async () => (await t.query(api.billing.getByUser, { userId: 'u1' }))?.meters
-
-  afterEach(() => vi.useRealTimers())
-
-  test('a credit under a key lands once, and adds a meter the cache does not list yet', async () => {
-    await synced([])
-    await t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount: 8, externalId: 'welcome:u1' })
-    await t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount: 8, externalId: 'welcome:u1' })
-    expect(await meters()).toEqual([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 0, balance: 8 }])
-  })
-
-  test('a provider read that does not count it yet takes nothing back, until its window has passed', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    await synced([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 500, balance: 500 }])
-    await t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount: 8, externalId: 'welcome:u1' })
-    // The provider has not applied the event: the read still says 500.
-    await synced([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 500, balance: 500 }])
-    expect((await meters())![0]).toMatchObject({ balance: 508, consumedUnits: 0 })
-    // A read that counts it, and more, wins.
-    await synced([{ meterId: 'm1', consumedUnits: -8, creditedUnits: 530, balance: 538 }])
-    expect((await meters())![0]).toMatchObject({ balance: 538 })
-    // Once the window has passed, the provider's word is the balance again.
-    vi.setSystemTime(Date.now() + PENDING_CREDIT_TTL_MS + 1)
-    await synced([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 500, balance: 500 }])
-    expect((await meters())![0]).toMatchObject({ balance: 500 })
-  })
-
-  test('a meter the provider does not list yet stays while its credit is pending', async () => {
-    await synced([])
-    await t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount: 8, externalId: 'welcome:u1' })
-    await synced([])
-    expect(await meters()).toEqual([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 0, balance: 8 }])
-  })
-
+describe('welcome grants (component)', () => {
   test('a person\'s welcome grant is claimed once: again by the same entity, never by another', async () => {
     expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-ada', entityId: 'ws_1' })).toBe(true)
     expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-ada', entityId: 'ws_1' })).toBe(true)
@@ -372,24 +320,17 @@ describe('credits ahead of the provider (component)', () => {
     expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-grace', entityId: 'ws_2' })).toBe(true)
   })
 
+  test('a grant hashed under an older auth secret is still the person\'s, and moves to the current one', async () => {
+    await t.mutation(api.billing.claimWelcome, { address: 'hash-under-old', entityId: 'ws_1' })
+    expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-under-new', previous: ['hash-under-old'], entityId: 'ws_2' })).toBe(false)
+    // The rotation ended: only the current secret's hash is asked.
+    expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-under-new', entityId: 'ws_2' })).toBe(false)
+  })
+
   test('a welcome grant is never claimed for an entity an erasure is deleting, so nothing names it after the erasure', async () => {
     await t.run(ctx => ctx.db.insert('billingDeletions', { entityId: 'ws_gone', at: Date.now() }))
     expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-ada', entityId: 'ws_gone' })).toBe(false)
     expect(await t.run(ctx => ctx.db.query('billingWelcomes').collect())).toEqual([])
-  })
-})
-
-describe('benefit metadata snapshots', () => {
-  test('upsert + read round trip, patched in place', async () => {
-    await t.mutation(api.billing.upsertBenefitMetadata, {
-      entries: [{ benefitId: 'ben_1', metadata: { key: 'premium' } }],
-    })
-    await t.mutation(api.billing.upsertBenefitMetadata, {
-      entries: [{ benefitId: 'ben_1', metadata: { key: 'premium-renamed' } }],
-    })
-    const rows = await t.query(api.billing.getBenefitMetadata, { benefitIds: ['ben_1', 'missing'] })
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ benefitId: 'ben_1', metadata: { key: 'premium-renamed' } })
   })
 })
 
@@ -503,22 +444,6 @@ describe('scheduled subscription changes (component)', () => {
 
     await t.mutation(api.billing.deleteByUser, { userId: 'org-1' })
     expect(await read('sub_1', 'sub_2')).toMatchObject([{ subscriptionId: 'sub_2' }])
-  })
-
-  test('judges a subscription\'s next state against the one noted before any delivery saved it', async () => {
-    const active = { status: 'active', ending: false, ended: false }
-    const note = (subscriptionId: string, state: typeof active | null) => t.mutation(api.billing.noteSubscriptionState, { subscriptionId, userId: 'org-1', state })
-    const swap = (subscriptionId: string, state: typeof active) => t.mutation(api.billing.swapSubscriptionState, { subscriptionId, userId: 'org-1', state })
-    // The first delivery of a new subscription notes none; one that read the row it saved notes nothing over that, so its start is still news.
-    await note('sub_1', null)
-    await note('sub_1', active)
-    expect(await swap('sub_1', active)).toBeNull()
-    expect(await swap('sub_1', { ...active, status: 'past_due' })).toStrictEqual(active)
-    // A plan change recorded before states were noted keeps it, and the first note fills the state in.
-    await t.mutation(api.billing.recordSubscriptionChange, { ...change(100, 'prod_team'), subscriptionId: 'sub_2' })
-    await note('sub_2', active)
-    expect(await swap('sub_2', active)).toStrictEqual(active)
-    expect(await read('sub_2')).toMatchObject([{ pendingChange: { productId: 'prod_team' }, modifiedAt: 100 }])
   })
 
   test('finds a subscription past the hundredth one an entity ever held', async () => {

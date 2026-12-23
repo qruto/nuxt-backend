@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getFunctionName, type FunctionReference } from 'convex/server'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
-import { deletionGuardsOf, entityListenersOf, type EntityCreatedListener } from '../../src/convex/client/entities'
-import { registerBackendRoutes } from '../../src/convex/integrations/http'
+import { syncBillingCatalog } from '#hub/billing-sync'
+import { deletionGuardsOf, entityListenersOf, type EntityCreatedListener } from '../../src/convex/auth/entities'
+import { registerBackendRoutes } from '#hub/routes'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
-import { freePlanOf, isFreePlan, type BillingCatalog } from '../../src/convex/catalog'
-import { isFreePlanEvent } from '../../src/convex/integrations/billing/events'
-import { buildPricing, type PricingSources } from '../../src/convex/integrations/billing/pricing'
-import { parseBillingEvent } from '../../src/convex/integrations/billing/provider-events'
-import { verifyWebhookSignature } from '../../src/convex/webhook-signatures'
-import { foldFreePlanDeliveries } from '../../src/runtime/devtools/webhook-feed'
-import { currencyOfCountry, visitorCurrency } from '../../src/runtime/vue/utils/currency'
-import { freePlanWebhooks } from '../fixtures/free-plan-webhooks'
+import { freePlanOf, isFreePlan, type Catalog } from '#hub/catalog'
+import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
+import { currencyOfCountry, visitorCurrency } from '../../src/runtime/billing/utils/currency'
 import { authFlow } from '../helpers/auth-flow'
 
 // The free plan as a real subscription and prices in several currencies, as
@@ -22,12 +17,12 @@ import { authFlow } from '../helpers/auth-flow'
 
 const BASE = 'http://127.0.0.1:4791'
 
-const sync = (catalog: BillingCatalog, dryRun = false) =>
-  syncBillingCatalog(catalog, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun, adopt: {} })
+const sync = (catalog: Catalog, dryRun = false) =>
+  syncBillingCatalog(catalog, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun, adopt: {} })
 
 describe('the free plan in the catalog', () => {
   it('is the one plan priced at nothing, never a retired one', () => {
-    const catalog: BillingCatalog = {
+    const catalog: Catalog = {
       plans: {
         legacy: { name: 'Old free', prices: { month: 0 }, retired: true },
         free: { name: 'Free', prices: { month: 0 } },
@@ -54,7 +49,7 @@ describe('billing sync of a free plan and of prices in several currencies', () =
     vi.unstubAllGlobals()
   })
 
-  it.each<[string, BillingCatalog, string]>([
+  it.each<[string, Catalog, string]>([
     ['two free plans', { plans: { free: { name: 'Free', prices: { month: 0 } }, hobby: { name: 'Hobby', prices: { month: 0 } } } }, 'are all free plans'],
     ['a yearly free price', { plans: { free: { name: 'Free', prices: { month: 0, year: 0 } } } }, 'priced once, by the month'],
     ['a free plan in several currencies', { plans: { free: { name: 'Free', prices: { usd: { month: 0 }, eur: { month: 0 } } } } }, 'priced once, by the month'],
@@ -86,7 +81,8 @@ describe('billing sync of a free plan and of prices in several currencies', () =
     const product = fake.state.products[ids.plans!.free!.month!]!
     expect(product).toMatchObject({ recurringInterval: 'month', trialInterval: null })
     expect(product.prices.map(price => [price.amountType, price.priceAmount, price.priceCurrency])).toEqual([['fixed', 0, 'usd']])
-    expect(product.benefitIds).toHaveLength(1)
+    // Its credits are the credit ledger's: the product carries no benefit.
+    expect(product.benefitIds).toEqual([])
   })
 
   it('records no free plan for a retired one, nor before its product exists', async () => {
@@ -95,13 +91,13 @@ describe('billing sync of a free plan and of prices in several currencies', () =
   })
 
   it('prices each product in every currency, and adds a currency to products that exist', async () => {
-    const single: BillingCatalog = {
+    const single: Catalog = {
       meters: { credits: {} },
       plans: { pro: { name: 'Pro', prices: { month: 2900, year: 29000 } } },
       packs: { credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } } },
     }
     await sync(single)
-    const both: BillingCatalog = {
+    const both: Catalog = {
       ...single,
       plans: { pro: { name: 'Pro', prices: { usd: { month: 2900, year: 29000 }, eur: { month: 2700, year: 27000 } } } },
       packs: { credits500: { ...single.packs!.credits500!, price: { usd: 4000, eur: 3600 } } },
@@ -111,7 +107,6 @@ describe('billing sync of a free plan and of prices in several currencies', () =
       ['pro', 'adds its price in eur'],
       ['pro:year', 'adds its price in eur'],
       ['credits500', 'adds its price in eur'],
-      // The gift twin follows the pack's live prices, once the pack has them.
     ])
     const { ids, log } = await sync(both)
     expect(ids.currency).toBe('usd')
@@ -120,8 +115,8 @@ describe('billing sync of a free plan and of prices in several currencies', () =
     expect(prices(ids.products.credits500!)).toEqual(['4000 usd', '3600 eur'])
     // The existing prices kept: nobody's order or subscription moves.
     expect(fake.state.products[ids.products.pro!]!.prices.every(price => !price.isArchived)).toBe(true)
-    expect(log).toContainEqual(expect.objectContaining({ action: 'updated', key: 'credits500-gift', note: 'priced 4000 usd, the pack is 4000 usd, 3600 eur' }))
-    expect(prices(ids.gifts!.credits500!)).toEqual(['4000 usd', '3600 eur'])
+    // A gift buys the pack itself: no twin to bring along.
+    expect(log.some(entry => entry.key === 'credits500-gift')).toBe(false)
     // Then nothing is left to add, and an amount changed in one currency is drift.
     const again = await sync({ ...both, packs: { credits500: { ...both.packs!.credits500!, price: { usd: 4000, eur: 3900 } } } })
     expect(again.log.filter(entry => entry.action === 'updated')).toEqual([])
@@ -131,17 +126,20 @@ describe('billing sync of a free plan and of prices in several currencies', () =
 
 type Row = Parameters<typeof buildPricing>[0][number]
 
-/** A product row priced in each of `prices` (currency → amount). */
+/** A plan's monthly product priced in each of `prices` (currency → amount). */
 function row(id: string, prices: Record<string, number>, fields: Partial<Row> = {}): Row {
   return {
     id,
+    key: id,
     name: id,
     description: null,
-    isRecurring: true,
-    isArchived: false,
-    recurringInterval: 'month',
-    prices: Object.entries(prices).map(([currency, amount]) => ({ amountType: 'fixed', isArchived: false, priceAmount: amount, priceCurrency: currency })),
-    benefits: [],
+    interval: 'month',
+    archived: false,
+    trial: null,
+    prices: Object.entries(prices).map(([currency, amount]) => ({ currency, amount })),
+    features: [],
+    quotas: {},
+    credits: null,
     ...fields,
   }
 }
@@ -160,7 +158,7 @@ describe('the pricing read in the visitor\'s currency', () => {
   const rows = [
     row('p_free', { usd: 0 }),
     row('p_pro', { usd: 2900, eur: 2700 }),
-    row('p_pack', { usd: 4000, eur: 3600 }, { isRecurring: false, recurringInterval: null }),
+    row('p_pack', { usd: 4000, eur: 3600 }, { interval: null }),
   ]
 
   it('prices every product in the currency asked for, and lists the currencies', () => {
@@ -183,7 +181,7 @@ describe('the pricing read in the visitor\'s currency', () => {
   })
 
   it('reads a plan at nothing everywhere as free, its key aside', () => {
-    const pricing = buildPricing([row('p_old', { usd: 0 }, { isArchived: true })], sources({ products: { old: 'p_old' }, free: undefined }))
+    const pricing = buildPricing([row('p_old', { usd: 0 }, { archived: true })], sources({ products: { old: 'p_old' }, free: undefined }))
     expect(pricing.plans[0]).toMatchObject({ key: 'old', free: true, retired: true })
   })
 })
@@ -209,45 +207,6 @@ describe('the visitor\'s currency', () => {
     expect(['AT', 'BG', 'HR', 'IE'].map(currencyOfCountry)).toEqual(['eur', 'eur', 'eur', 'eur'])
     expect(currencyOfCountry('XX')).toBeUndefined()
     expect(currencyOfCountry(undefined)).toBeUndefined()
-  })
-})
-
-describe('the free plan\'s deliveries', () => {
-  it('are signed for the endpoint, parse as the SDK reads them, and are all about the free plan', async () => {
-    const { deliveries, secret } = await freePlanWebhooks()
-    const types = deliveries.map(delivery => delivery.type)
-    expect(types).toEqual(expect.arrayContaining(['subscription.created', 'subscription.active', 'order.created', 'order.paid', 'benefit_grant.cycled', 'subscription.revoked']))
-    for (const delivery of deliveries) {
-      expect(verifyWebhookSignature([secret], delivery.body, delivery.headers, { legacyKey: true }), delivery.type).toBe(true)
-      const event = parseBillingEvent(delivery.body)
-      expect(event.type).toBe(delivery.type)
-      // Every subscription and order event of it: the free plan's, never a charge.
-      if (/^(?:subscription|order)\./.test(delivery.type)) expect(isFreePlanEvent(event), delivery.type).toBe(true)
-    }
-    // No order at its start: the provider makes none for a subscription without a checkout.
-    expect(types.indexOf('order.created')).toBeGreaterThan(types.indexOf('subscription.active'))
-  })
-
-  it('tells a paid plan\'s events apart', () => {
-    expect(isFreePlanEvent({ type: 'subscription.active', data: { amount: 2900 } })).toBe(false)
-    expect(isFreePlanEvent({ type: 'order.paid', data: { totalAmount: 0, subscriptionId: null } })).toBe(false)
-    expect(isFreePlanEvent({ type: 'order.paid', data: { total_amount: 0, subscription_id: 'sub_1' } })).toBe(true)
-    expect(isFreePlanEvent({ type: 'customer.updated', data: {} })).toBe(false)
-  })
-
-  it('fold into one row a run in DevTools, as a tally does', () => {
-    const row = (deliveryId: string, fields: Partial<Parameters<typeof foldFreePlanDeliveries>[0][number]> = {}) => ({ service: 'billing', deliveryId, outcome: 'ok', receivedAt: Number(deliveryId), ...fields })
-    expect(foldFreePlanDeliveries([
-      row('6', { type: 'order.paid', note: 'free plan' }),
-      row('5', { type: 'order.paid', note: 'free plan' }),
-      row('4', { type: 'order.created', note: 'free plan' }),
-      row('3', { type: 'order.paid' }),
-      row('2', { type: 'subscription.updated', note: 'free plan' }),
-    ])).toEqual([
-      row('6', { note: 'free plan', count: 3, type: undefined }),
-      row('3', { type: 'order.paid' }),
-      row('2', { type: 'subscription.updated', note: 'free plan' }),
-    ])
   })
 })
 
@@ -294,9 +253,10 @@ describe('the billing entities the auth routes make', () => {
     const listener = vi.fn(async () => {
       order.push('billing')
     })
-    const flow = await authFlow({ runtime: { entityCreated: () => [listener] }, build: { workspaces: { onCreate: appHook } } })
+    const flow = await authFlow({ runtime: { entityCreated: () => [listener], onWorkspaceCreated: appHook } })
     const grace = await flow.signedIn('grace@example.com')
-    // Her session's personal workspace was told of already.
+    // Her account was told of already: a person is no workspace, so the app's hook stayed silent.
+    expect(order).toEqual(['billing'])
     order.length = 0
     const api = (flow.auth as unknown as { api: { createOrganization: (input: { body: Record<string, unknown> }) => Promise<{ id: string }> } }).api
     const created = await api.createOrganization({ body: { name: 'Acme', slug: 'acme', userId: grace.userId } })

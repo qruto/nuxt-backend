@@ -1,0 +1,728 @@
+import type { FunctionHandle } from 'convex/server'
+import { type Infer, v } from 'convex/values'
+import { wakeAtOf } from '../../billing/pipeline/apply.js'
+import type { ApplyDeliveryArgs, Effect, LedgerMove, OrderRow, RefundRow, SubscriptionRow } from '../../billing/pipeline/apply.js'
+import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../billing/pipeline/deliver.js'
+import type { BillingProviderName } from '../../billing/providers/types.js'
+import { logBackend } from '../../core/log.js'
+import type { WebhookNote } from '../../core/webhook-notes.js'
+import type { Doc } from './_generated/dataModel.js'
+import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
+import { needsAttention } from './alerts.js'
+import { grantCreditsIn, lapseSubscriptionIn, reversedOf, takeBack } from './ledger.js'
+import { billingEffectFields, vBillingProvider } from './schema.js'
+import { claimOf, logDelivery } from './webhooks.js'
+
+// The one mutation a verified billing delivery runs through
+// (pipeline/apply.ts `ApplyDeliveryArgs`): in one transaction it checks the
+// claim, decides with `planDelivery` over the billing tables, and writes
+// the rows, the customers' links, the ledger moves, the effects and the
+// claim, or, when an event asks for a read first, nothing at all. The HTTP
+// action reads what it asks for from the provider and calls it again.
+
+const vPendingChange = v.union(v.null(), v.object({ productId: v.string(), appliesAt: v.number() }))
+const vNullableNumber = v.union(v.null(), v.number())
+const vNullableString = v.union(v.null(), v.string())
+
+/** A subscription as an adapter reads one (providers/records.ts `ProviderSubscription`). */
+const vSubscription = v.object({
+  id: v.string(),
+  customerId: v.string(),
+  entityId: vNullableString,
+  checkoutKey: v.optional(v.string()),
+  productId: v.string(),
+  status: v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended')),
+  cancelAtPeriodEnd: v.boolean(),
+  currentPeriodStart: v.number(),
+  currentPeriodEnd: vNullableNumber,
+  trialEnd: vNullableNumber,
+  endedAt: vNullableNumber,
+  amount: vNullableNumber,
+  currency: vNullableString,
+  pendingChange: vPendingChange,
+  resumesAt: vNullableNumber,
+  updatedAt: vNullableNumber,
+})
+
+/** A paid order as an adapter reads one (`ProviderOrder`). */
+const vOrder = v.object({
+  id: v.string(),
+  customerId: v.string(),
+  entityId: vNullableString,
+  checkoutKey: v.optional(v.string()),
+  productId: vNullableString,
+  subscriptionId: vNullableString,
+  checkoutId: vNullableString,
+  reason: v.union(v.literal('purchase'), v.literal('subscription_create'), v.literal('subscription_cycle'), v.literal('subscription_update')),
+  amount: v.number(),
+  taxAmount: vNullableNumber,
+  currency: v.string(),
+  invoiceNumber: vNullableString,
+  periodStart: vNullableNumber,
+  periodEnd: vNullableNumber,
+  paidAt: v.number(),
+  metadata: v.record(v.string(), v.string()),
+  updatedAt: vNullableNumber,
+})
+
+/** A refund or a dispute as an adapter reads one (`Refund`). */
+const vRefund = v.object({
+  id: v.string(),
+  kind: v.union(v.literal('refund'), v.literal('dispute')),
+  orderId: vNullableString,
+  status: v.union(v.literal('pending'), v.literal('succeeded'), v.literal('failed')),
+  amount: v.number(),
+  currency: v.string(),
+  reason: vNullableString,
+  createdAt: v.number(),
+  updatedAt: vNullableNumber,
+})
+
+const stated = { provider: vBillingProvider, version: v.number(), source: v.union(v.literal('delivery'), v.literal('read')), free: v.optional(v.boolean()) }
+const vSubscriptionState = v.object({ type: v.literal('subscription.updated'), subscription: vSubscription, entityId: vNullableString, ...stated })
+
+/** A state of a delivery, or the provider's answer to a refetch (`ApplicableEvent`). */
+const vApplicableEvent = v.union(
+  vSubscriptionState,
+  v.object({ type: v.literal('order.paid'), order: vOrder, entityId: vNullableString, history: v.optional(v.boolean()), subscription: v.optional(v.object({ subscription: vSubscription, entityId: vNullableString, ...stated })), ...stated }),
+  v.object({ type: v.union(v.literal('order.refunded'), v.literal('order.disputed')), refund: vRefund, ...stated }),
+)
+
+/** One event of a delivery (`DeliveredEvent`). */
+const vDeliveredEvent = v.union(
+  vApplicableEvent,
+  v.object({ type: v.literal('customer.deleted'), provider: vBillingProvider, customerId: v.string() }),
+  v.object({ type: v.literal('checkout.expired'), provider: vBillingProvider, checkoutId: v.string(), amount: v.optional(v.union(v.null(), v.number())) }),
+  v.object({ type: v.literal('checkout.completed'), provider: vBillingProvider, checkoutId: v.string(), orderId: vNullableString }),
+  v.object({ type: v.literal('refetch'), provider: vBillingProvider, kind: v.union(v.literal('subscription'), v.literal('order'), v.literal('refund')), id: v.string(), productId: v.optional(v.string()) }),
+)
+
+/** What a product grants when its order is paid: the catalog's credits, resolved by the app. */
+const vProductCredits = v.object({
+  productId: v.string(),
+  meterId: v.string(),
+  units: v.number(),
+  /** A plan's period, which the next period's grant replaces, or a pack's, which stays. */
+  source: v.union(v.literal('plan'), v.literal('pack')),
+  rollover: v.boolean(),
+})
+
+const vOutcome = v.union(v.literal('applied'), v.literal('unchanged'), v.literal('stale'), v.literal('final'), v.literal('free'), v.literal('refetch'), v.literal('refused'))
+
+/** The mutation's answer (`ApplyDeliveryResult`). */
+const vApplyDeliveryResult = v.object({
+  duplicate: v.boolean(),
+  outcomes: v.array(vOutcome),
+  effects: v.number(),
+  refetch: v.array(v.object({ kind: v.union(v.literal('subscription'), v.literal('order'), v.literal('refund')), id: v.string() })),
+  claimed: v.boolean(),
+})
+
+/** The catalog as the mutation reads it: the free products, and what each product's paid order grants. */
+type Catalog = { free: string[], credits: Array<Infer<typeof vProductCredits>> }
+
+/** A billing entity the app's own records hold: a user, a workspace, or one a provider's customer was linked to before. `null` for none. */
+export async function entityKind(ctx: { db: QueryCtx['db'] }, entityId: string): Promise<'user' | 'workspace' | null> {
+  const user = ctx.db.normalizeId('user', entityId)
+  if (user && await ctx.db.get('user', user)) return 'user'
+  const workspace = ctx.db.normalizeId('organization', entityId)
+  if (workspace && await ctx.db.get('organization', workspace)) return 'workspace'
+  const linked = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).first()
+  return linked?.kind ?? null
+}
+
+/** Strip a document to its row: the fields `planDelivery` compares. */
+function rowOf<Row>(doc: Record<string, unknown> | null, drop: readonly string[]): Row | null {
+  if (!doc) return null
+  const row: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(doc)) if (!key.startsWith('_') && !drop.includes(key)) row[key] = value
+  return row as Row
+}
+
+/** The billing tables of one provider, as `planDelivery` reads them. */
+function tableStore(ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, kinds: Map<string, 'user' | 'workspace'>): DeliveryStore {
+  const subscription = (id: string) => ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', id)).unique()
+  const order = (id: string) => ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', id)).unique()
+  const refund = (id: string) => ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', id)).unique()
+  return {
+    claimed: async deliveryId => await claimOf(ctx, 'billing', deliveryId) !== null,
+    subscription: async id => rowOf<SubscriptionRow>(await subscription(id), ['createdAt', 'wakeAt']),
+    order: async id => rowOf<OrderRow>(await order(id), ['refundsRefused', 'invoiceFile', 'openedBy']),
+    refund: async id => rowOf<RefundRow>(await refund(id), ['requestedBy']),
+    heldRefunds: async (orderId) => {
+      const held = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+      return held.flatMap(row => row.entityId === null ? [rowOf<RefundRow>(row, ['requestedBy'])!] : [])
+    },
+    linked: async (customerId) => {
+      const links = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).collect()
+      return links.map(link => link.entityId)
+    },
+    opened: async (checkoutKey) => {
+      const checkout = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', checkoutKey)).first()
+      return checkout?.provider === provider ? checkout.entityId : null
+    },
+    credited: async (orderId, entityIds) => {
+      for (const entityId of entityIds) if (await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', entityId).eq('orderId', orderId)).first()) return entityId
+      return null
+    },
+    holds: async (entityId) => {
+      const kind = await entityKind(ctx, entityId)
+      if (kind) kinds.set(entityId, kind)
+      return kind !== null
+    },
+    effectHeld: async effectId => await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first() !== null,
+  }
+}
+
+/**
+ * Who opened an order's checkout, as the order is first stored. A renewal's
+ * metadata repeats the checkout's, so it names who opened that one years
+ * before: no longer, once that account was erased.
+ */
+async function openerOf(ctx: MutationCtx, metadata: OrderRow['metadata']): Promise<{ metadata: OrderRow['metadata'], openedBy?: string }> {
+  const { openedBy, ...rest } = metadata
+  if (openedBy === undefined) return { metadata }
+  const opener = ctx.db.normalizeId('user', openedBy)
+  return opener && !await ctx.db.get('user', opener) ? { metadata: rest } : { metadata, openedBy }
+}
+
+/** The `providerUpdatedAt` of a refund the app asked for and no delivery has brought yet: older than any of the provider's. */
+export const NOT_DELIVERED = 0
+
+/**
+ * The row an administrator's request left for a refund seen for the first
+ * time (records.ts `askRefund`): the one of its order and its amount, which
+ * a provider that adds the tax itself may round by one. It says who asked.
+ * `null` for a refund made at the provider, and for a dispute.
+ */
+async function refundAsked(ctx: MutationCtx, { provider, orderId, kind, amount }: RefundRow): Promise<Doc<'billingReversals'> | null> {
+  if (orderId === null || kind !== 'refund') return null
+  const rows = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+  return rows.find(row => row.providerUpdatedAt === NOT_DELIVERED && Math.abs(row.amount - amount) <= 1) ?? null
+}
+
+/** Write the rows in place of the stored ones, keeping the tables' own fields (`createdAt`, `requestedBy`; rule 21). */
+async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes: DeliveryWrites, now: number): Promise<number | null> {
+  let wake: number | null = null
+  for (const row of writes.subscriptions) {
+    const at = await writeSubscription(ctx, provider, row, now)
+    if (at !== undefined) wake = Math.min(wake ?? at, at)
+  }
+  for (const row of writes.orders) {
+    const stored = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', row.orderId)).unique()
+    await (stored ? ctx.db.patch('billingOrders', stored._id, row) : ctx.db.insert('billingOrders', { ...row, ...await openerOf(ctx, row.metadata) }))
+    if (row.checkoutId !== null && stored?.checkoutId !== row.checkoutId) await completeCheckout(ctx, provider, row.checkoutId, row.orderId, now)
+  }
+  for (const row of writes.refunds) {
+    const stored = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', row.refundId)).unique() ?? await refundAsked(ctx, row)
+    await (stored ? ctx.db.patch('billingReversals', stored._id, row) : ctx.db.insert('billingReversals', row))
+  }
+  return wake
+}
+
+/** The checkout an order was paid through, completed: what the revenue view counts as converted. */
+async function completeCheckout(ctx: MutationCtx, provider: BillingProviderName, checkoutId: string, orderId: string | null, now: number): Promise<void> {
+  const checkout = await ctx.db.query('billingCheckouts').withIndex('provider_checkoutId', q => q.eq('provider', provider).eq('checkoutId', checkoutId)).first()
+  if (checkout && checkout.status !== 'completed') await ctx.db.patch('billingCheckouts', checkout._id, { status: 'completed', completedAt: now, ...(orderId === null ? {} : { orderId }) })
+}
+
+/** A subscription's row, with the time it next changes on its own (`wakeAt`) and, on first sight, `createdAt`. Answers that time. */
+async function writeSubscription(ctx: MutationCtx, provider: BillingProviderName, row: SubscriptionRow, now: number): Promise<number | undefined> {
+  const stored = await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', row.subscriptionId)).unique()
+  const wakeAt = wakeAtOf(row, now) ?? undefined
+  if (stored) await ctx.db.patch('billingSubscriptions', stored._id, { ...row, wakeAt })
+  else await ctx.db.insert('billingSubscriptions', { ...row, createdAt: now, ...(wakeAt === undefined ? {} : { wakeAt }) })
+  return wakeAt
+}
+
+/** How long a subscription read at its `wakeAt` that the provider has not moved on yet waits for the next read. */
+const WAKE_RETRY_MS = 60 * 60_000
+/** How long after its change was due a subscription the provider never moved on is read: then it waits for a delivery. */
+const WAKE_GIVE_UP_MS = 3 * 86_400_000
+
+/** The subscriptions of `provider` due to change on their own by now (a trial's end, a pause's), the earliest first: what the outbox runner reads. */
+export const dueWakes = query({
+  args: { provider: vBillingProvider, limit: v.optional(v.number()) },
+  returns: v.array(v.object({ subscriptionId: v.string(), wakeAt: v.number() })),
+  handler: async (ctx, { provider, limit = 20 }) => {
+    // The provider's own rows alone: one a provider switch left behind is never read, and never stands before them.
+    const rows = await ctx.db.query('billingSubscriptions').withIndex('provider_wakeAt', q => q.eq('provider', provider).gt('wakeAt', 0).lte('wakeAt', Date.now())).take(Math.min(Math.max(Math.trunc(limit), 1), 50))
+    return rows.map(row => ({ subscriptionId: row.subscriptionId, wakeAt: row.wakeAt! }))
+  },
+})
+
+/**
+ * A subscription read at its `wakeAt` (`at`) that still wakes then, or
+ * earlier: the provider has not moved it on yet, or the read failed. Its
+ * next read waits an hour, so the runner does not read it on every run.
+ */
+export const deferWake = mutation({
+  args: { provider: vBillingProvider, subscriptionId: v.string(), at: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { provider, subscriptionId, at }) => {
+    const row = await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', subscriptionId)).unique()
+    // Moved on already (the read wrote a later time, or none).
+    if (row?.wakeAt === undefined || row.wakeAt > at) return null
+    const now = Date.now()
+    // What the row itself says is due: nothing more (a pause's paid period is over, and it waits to be resumed), or a change the provider is late with.
+    const due = wakeAtOf(rowOf<SubscriptionRow>(row, ['createdAt', 'wakeAt'])!, now)
+    const wakeAt = due === null || now - due > WAKE_GIVE_UP_MS ? undefined : Math.max(due, now + WAKE_RETRY_MS)
+    await ctx.db.patch('billingSubscriptions', row._id, { wakeAt })
+    return null
+  },
+})
+
+const DAY_MS = 86_400_000
+
+/** The grants an order paid for, of its entity. */
+function orderGrants(ctx: MutationCtx, entityId: string, orderId: string) {
+  return ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', entityId).eq('orderId', orderId)).collect()
+}
+
+/** The order the grant of a ledger move names: its credits are keyed by the provider and the order. */
+const grantKey = (provider: BillingProviderName, orderId: string, meterId: string): string => `order:${provider}:${orderId}:${meterId}`
+
+/**
+ * Move the credit ledger as a delivery's changes ask (`LedgerMove`), in the
+ * same transaction. A plan's grant replaces the meter's open plan grant; a
+ * refund takes back the order's grants in the share of what was paid, a
+ * dispute all of them, and either gives them back when it fails or is won,
+ * down to what the order's other refunds hold.
+ */
+async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, { entityId, move }: { entityId: string, move: LedgerMove }): Promise<void> {
+  if (move.kind === 'order.grant') return grantOrder(ctx, provider, catalog, entityId, move)
+  if (move.kind === 'plan.lapse') return lapseSubscriptionIn(ctx, provider, entityId, move.subscriptionId)
+  return moveOrderGrants(ctx, provider, entityId, move)
+}
+
+/** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, a pack's for good. */
+async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, entityId: string, move: Extract<LedgerMove, { kind: 'order.grant' }>): Promise<void> {
+  const period = move.periodStart === null ? {} : { cycleStart: move.periodStart, ...(move.periodEnd === null ? {} : { cycleEnd: move.periodEnd }) }
+  // A gift's purchase grants its pack to nobody until the gift is claimed; one that bought no gift is granted by the gift's handler (billing/ledger-gifts.ts).
+  const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
+  const gift = order?.metadata.giftId !== undefined
+  for (const credit of catalog.credits.filter(entry => entry.productId === move.productId && entry.units > 0 && !(gift && entry.source === 'pack'))) {
+    const forSubscription = credit.source === 'plan' && move.subscriptionId ? { subscriptionId: move.subscriptionId } : {}
+    await grantCreditsIn(ctx, { userId: entityId, meterId: credit.meterId, amount: credit.units, externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, provider, orderId: move.orderId, ...forSubscription, ...period })
+  }
+  if (move.subscriptionId !== null && move.periodStart !== null) await payMonths(ctx, entityId, move.subscriptionId, move.orderId, move.periodStart, move.periodEnd)
+}
+
+/**
+ * Name an order that lands after the months it pays for as their payer: a
+ * yearly plan's months the cycle granted in its period before the order
+ * was recorded, so a refund or a dispute of it takes them back. A day's
+ * slack before the period, as the cycle reads it.
+ */
+async function payMonths(ctx: MutationCtx, entityId: string, subscriptionId: string, orderId: string, periodStart: number, periodEnd: number | null): Promise<void> {
+  // The subscription's grants in the period alone: a yearly plan's twelve months at most, and a day's slack.
+  const months = ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId).gte('at', periodStart - DAY_MS).lt('at', periodEnd ?? Number.MAX_SAFE_INTEGER))
+  for await (const grant of months) {
+    if (grant.userId === entityId && grant.source === 'plan' && grant.orderId === undefined && grant.closed === undefined) await ctx.db.patch('billingCreditGrants', grant._id, { orderId })
+  }
+}
+
+/** Bring what is taken back of each grant of an order to what its refunds and disputes hold now, the one that moved counted. */
+async function moveOrderGrants(ctx: MutationCtx, provider: BillingProviderName, entityId: string, move: Extract<LedgerMove, { kind: 'order.revoke' | 'order.restore' }>): Promise<void> {
+  const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
+  if (!order) return
+  const reversed = await reversedOf(ctx, order)
+  for (const grant of await orderGrants(ctx, entityId, move.orderId)) await takeBack(ctx, grant, reversed, move.kind === 'order.restore')
+}
+
+/** Insert the delivery's new effects into the outbox, each once by its id. */
+async function writeEffects(ctx: MutationCtx, effects: Effect[], now: number): Promise<void> {
+  for (const effect of effects) {
+    const { id, ...rest } = effect
+    await ctx.db.insert('billingEffects', { effectId: id, ...rest, status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now })
+  }
+}
+
+/**
+ * What the delivery's events say of a customer or a checkout: a customer
+ * deleted at the provider, a checkout that expired unpaid, or one paid that
+ * its order does not name. Answers how many effects it wrote: an abandoned
+ * checkout's, unless `quiet`.
+ */
+async function writeNotices(ctx: MutationCtx, provider: BillingProviderName, events: ApplyDeliveryArgs['events'], now: number, quiet: boolean): Promise<number> {
+  let written = 0
+  for (const event of events) {
+    if (event.type === 'customer.deleted') await deleteCustomerLink(ctx, provider, event.customerId, now)
+    if (event.type === 'checkout.expired') written += Number(await expireCheckoutById(ctx, provider, event.checkoutId, now, quiet, event.amount ?? null))
+    if (event.type === 'checkout.completed') await completeCheckout(ctx, provider, event.checkoutId, event.orderId, now)
+  }
+  return written
+}
+
+/** A customer the provider deleted: its link to each entity marked, once. */
+async function deleteCustomerLink(ctx: MutationCtx, provider: BillingProviderName, customerId: string, now: number): Promise<void> {
+  const links = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).collect()
+  for (const link of links) if (link.deletedAt === undefined) await ctx.db.patch('billingCustomers', link._id, { deletedAt: now })
+}
+
+/** The checkout the provider said expired, by its id: {@link expireCheckout}, when the app opened it. */
+async function expireCheckoutById(ctx: MutationCtx, provider: BillingProviderName, checkoutId: string, now: number, quiet: boolean, amount: number | null): Promise<boolean> {
+  const checkout = await ctx.db.query('billingCheckouts').withIndex('provider_checkoutId', q => q.eq('provider', provider).eq('checkoutId', checkoutId)).first()
+  return checkout ? expireCheckout(ctx, checkout, now, quiet, amount) : false
+}
+
+/** How long past its expiry a checkout no provider said expired is held open: its paid order's delivery may still be on the way. */
+export const CHECKOUT_EXPIRY_GRACE_MS = 15 * 60_000
+
+/** The outbox id of a checkout's abandonment, by the checkout's key. */
+export const abandonedEffectId = (key: string): string => `checkout.abandoned:${key}`
+
+/**
+ * Mark an open checkout expired, and put its abandonment into the outbox
+ * (`checkout.abandoned`, once by its key, with what it would have charged
+ * where the provider said: `amount`), unless `quiet`, it charged nothing (a
+ * code made it free), or the entity completed a checkout of the same
+ * product since it opened: a buyer who opened a second one and paid it
+ * abandoned nothing. Answers whether it wrote the effect.
+ */
+async function expireCheckout(ctx: MutationCtx, checkout: Doc<'billingCheckouts'>, now: number, quiet: boolean, amount: number | null): Promise<boolean> {
+  if (checkout.status !== 'open') return false
+  await ctx.db.patch('billingCheckouts', checkout._id, { status: 'expired' })
+  const paid = await ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', checkout.entityId).eq('productId', checkout.productId).eq('status', 'completed')).order('desc').first()
+  const effectId = abandonedEffectId(checkout.key)
+  if (quiet || amount === 0 || (paid && paid._creationTime > checkout._creationTime) || await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()) return false
+  await ctx.db.insert('billingEffects', { effectId, kind: 'checkout.abandoned', provider: checkout.provider, entityId: checkout.entityId, data: { checkoutId: checkout.checkoutId ?? null, productId: checkout.productId, openedBy: checkout.openedBy ?? null, amount }, status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now })
+  return true
+}
+
+/** How long a checkout being opened holds the same one back: a provider call's worst case. Past it, the attempt is taken as lost (its action crashed), and its `opening` row goes. */
+export const CHECKOUT_OPENING_MS = 30_000
+/** How long a checkout whose provider could not be read waits for the next read. */
+const CHECKOUT_RECHECK_MS = 60 * 60_000
+/** How long past its expiry a checkout the provider could never be asked about is held: then it is called abandoned unread. */
+const CHECKOUT_GIVE_UP_MS = 3 * 86_400_000
+/** How many open checkouts one run of the sweep hands back to be read: the rest wait for the next run, which the runner schedules at once. */
+const CHECKOUT_READS = 20
+
+/**
+ * The outbox runner's sweep of the checkouts, before it leases: the
+ * `opening` rows of attempts that never finished, deleted by age; the open
+ * checkouts past their expiry and its grace (Dodo and Creem send no event
+ * that one expired), a batch at a time. Those of another provider (a
+ * provider switch left them) are expired quietly, as no one can ask about
+ * them now; those of `provider` the provider could not be read about
+ * {@link CHECKOUT_GIVE_UP_MS} past their expiry are called abandoned unread. The rest of
+ * `provider`'s are answered, for the runner to ask the provider how each
+ * stands before it is called abandoned ({@link settleCheckout}): a buyer
+ * who paid where no order named the checkout abandoned nothing.
+ */
+export const sweepCheckouts = mutation({
+  args: { provider: vBillingProvider },
+  returns: v.object({ expired: v.number(), due: v.array(v.object({ key: v.string(), checkoutId: v.string(), entityId: v.string(), productId: v.string(), createdAt: v.number() })) }),
+  handler: async (ctx, { provider }) => {
+    const now = Date.now()
+    for (const row of await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'opening').lte('expiresAt', now)).take(100)) {
+      if (row.createdAt + CHECKOUT_OPENING_MS <= now) await ctx.db.delete('billingCheckouts', row._id)
+    }
+    const rows = await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'open').lte('expiresAt', now - CHECKOUT_EXPIRY_GRACE_MS)).take(100)
+    let expired = 0
+    const due: Array<{ key: string, checkoutId: string, entityId: string, productId: string, createdAt: number }> = []
+    for (const row of rows) {
+      if (row.provider !== provider || !row.checkoutId) await expireCheckout(ctx, row, now, true, null)
+      else if ((row.lapsedAt ?? row.expiresAt) + CHECKOUT_GIVE_UP_MS <= now) expired += Number(await expireCheckout(ctx, row, now, false, null))
+      else if (due.length < CHECKOUT_READS) due.push({ key: row.key, checkoutId: row.checkoutId, entityId: row.entityId, productId: row.productId, createdAt: row.createdAt })
+    }
+    return { expired, due }
+  },
+})
+
+/**
+ * What the provider said of an open checkout (`key`), when the sweep, a
+ * return or a reuse asked: `completed` (by `orderId`, where it said),
+ * `expired` (abandoned, unless `quiet` or it charged nothing: `amount`),
+ * or `unread`: the provider could not be asked, and it is asked again in
+ * an hour. Answers whether it wrote an abandonment.
+ */
+export const settleCheckout = mutation({
+  args: { provider: vBillingProvider, key: v.string(), status: v.union(v.literal('completed'), v.literal('expired'), v.literal('unread')), orderId: v.optional(vNullableString), amount: v.optional(v.union(v.null(), v.number())), quiet: v.optional(v.boolean()) },
+  returns: v.boolean(),
+  handler: async (ctx, { provider, key, status, orderId, amount, quiet }) => {
+    const row = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
+    if (row?.provider !== provider || row.status !== 'open') return false
+    const now = Date.now()
+    if (status === 'completed') {
+      await ctx.db.patch('billingCheckouts', row._id, { status: 'completed', completedAt: now, ...(orderId ? { orderId } : {}) })
+      return false
+    }
+    if (status === 'expired') return expireCheckout(ctx, row, now, quiet === true, amount ?? null)
+    // Past the sweep's reach until the next read, and never handed out again meanwhile: a reuse asks the provider first.
+    await ctx.db.patch('billingCheckouts', row._id, { expiresAt: now + CHECKOUT_RECHECK_MS - CHECKOUT_EXPIRY_GRACE_MS, lapsedAt: row.lapsedAt ?? row.expiresAt })
+    return false
+  },
+})
+
+/**
+ * Apply a verified billing delivery: `ApplyDeliveryArgs` in,
+ * `ApplyDeliveryResult` out (pipeline/apply.ts). `type` is the provider's
+ * event name for the delivery log; `catalog` is what the app's catalog says
+ * of the products; `runEffects` the handle of the app's outbox runner,
+ * scheduled when effects went into the outbox.
+ */
+export const applyDelivery = mutation({
+  args: {
+    provider: vBillingProvider,
+    deliveryId: v.string(),
+    receivedAt: v.number(),
+    type: v.optional(v.string()),
+    events: v.array(vDeliveredEvent),
+    reads: v.optional(v.array(vApplicableEvent)),
+    unreadable: v.optional(v.array(v.object({ providerType: v.string(), objectId: vNullableString, kind: v.optional(v.union(v.literal('subscription'), v.literal('order'), v.literal('refund'))) }))),
+    catalog: v.object({ free: v.array(v.string()), credits: v.array(vProductCredits) }),
+    runEffects: v.optional(v.string()),
+    /** A rebuild (`billing resync`): the rows and the ledger are written, and nothing goes into the outbox, as nothing happened that the app has not heard. */
+    quiet: v.optional(v.boolean()),
+  },
+  returns: vApplyDeliveryResult,
+  handler: async (ctx, { provider, type, catalog, runEffects, quiet, ...delivery }) => {
+    const kinds = new Map<string, 'user' | 'workspace'>()
+    const free = new Set(catalog.free)
+    const { result, writes } = await planDelivery(tableStore(ctx, provider, kinds), { service: 'billing', provider, ...delivery }, productId => free.has(productId))
+    if (!writes) return result
+    const now = Date.now()
+    const wake = await writeRows(ctx, provider, writes, now)
+    for (const { customerId, entityId } of writes.links) await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: kinds.get(entityId) ?? 'user', createdAt: now })
+    for (const move of writes.ledger) await moveLedger(ctx, provider, catalog, move)
+    if (!quiet) await writeEffects(ctx, writes.effects, now)
+    const noticed = await writeNotices(ctx, provider, delivery.events, now, quiet === true)
+    if (!quiet && writes.effects.length + noticed > 0 && runEffects) await scheduleRunner(ctx, runEffects, now)
+    // A subscription that changes on its own later (a trial's end) is read then: the runner waits for it.
+    if (wake !== null && runEffects) await scheduleRunner(ctx, runEffects, wake)
+    const logged = deliveryNote(result.outcomes, writes)
+    if (logged.outcome === 'refused') {
+      logBackend('warn', 'billing.delivery_refused', `A delivery from ${provider} (${type ?? 'billing'}, ${delivery.deliveryId}) was refused: the app's records do not show which billing entity it is for, so nobody got anything. If it was sold through a payment link or in the dashboard, refund it there, and open the checkout from the app instead. For an account deleted since, nothing is left to do.`)
+    }
+    if (!quiet && await paidForNothing(ctx, delivery, result.outcomes)) {
+      await needsAttention(ctx, 'billing_delivery', `Someone paid at ${provider} and got nothing: the app could not tell whose order it is, or could not read it. Find it in the admin console's Webhooks tab, then give them what they bought, or refund it at ${provider}.`)
+    }
+    await logDelivery(ctx, { service: 'billing', sender: provider, deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...logged }, now)
+    return result
+  },
+})
+
+/** Whether a delivery was a paid order that gave nobody anything: refused, though not for an entity deleted since, or unreadable. */
+async function paidForNothing(ctx: MutationCtx, { events, reads = [], unreadable = [] }: Pick<ApplyDeliveryArgs, 'events' | 'reads' | 'unreadable'>, outcomes: string[]): Promise<boolean> {
+  if (unreadable.some(event => event.kind === 'order')) return true
+  const refused = events.some((event, index) => outcomes[index] === 'refused' && (event.type === 'order.paid' || (event.type === 'refetch' && event.kind === 'order')))
+  if (!refused) return false
+  for (const event of [...events, ...reads]) {
+    if (event.type !== 'order.paid' || event.order.amount <= 0) continue
+    const { entityId } = event
+    if (!entityId || !await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entityId)).first()) return true
+  }
+  return false
+}
+
+/**
+ * What the delivery log records of a delivery that wrote: `ok`, its claim;
+ * `unreadable`, with the objects it could not read in a field of their
+ * own; `refused` (S15). Neither of the last two is a claim. Notes are
+ * codes (S9).
+ */
+function deliveryNote(outcomes: string[], writes: DeliveryWrites): { outcome: 'ok' | 'unreadable' | 'refused', note?: WebhookNote, objects?: string } {
+  if (writes.unreadable.length > 0) {
+    return { outcome: 'unreadable', note: 'unreadable_object', objects: writes.unreadable.map(event => `${event.providerType} ${event.objectId ?? '(no id)'}`).join(', ') }
+  }
+  if (outcomes.includes('refused')) return { outcome: 'refused', note: 'entity_refused' }
+  return { outcome: 'ok' }
+}
+
+/**
+ * The billing deliveries the adapter could not read since `since`, newest
+ * first, with the objects they named: the doctor's finding (rule 18). The
+ * log keeps 30 days.
+ */
+export const unreadableDeliveries = query({
+  args: { since: v.number(), limit: v.optional(v.number()) },
+  returns: v.array(v.object({ deliveryId: v.string(), type: v.optional(v.string()), objects: v.string(), receivedAt: v.number() })),
+  handler: async (ctx, { since, limit = 50 }) => {
+    const rows = await ctx.db
+      .query('webhookDeliveries')
+      .withIndex('service_outcome_receivedAt', q => q.eq('service', 'billing').eq('outcome', 'unreadable').gte('receivedAt', since))
+      .order('desc')
+      .take(Math.min(Math.max(Math.trunc(limit), 1), 200))
+    return rows.map(row => ({ deliveryId: row.deliveryId, ...(row.type === undefined ? {} : { type: row.type }), objects: row.objects ?? '', receivedAt: row.receivedAt }))
+  },
+})
+
+/**
+ * When a failed effect runs again, by the attempts it took so far: 30 s,
+ * 2 min, 10 min, 1 h. The fifth failed attempt leaves it `failed` for the
+ * doctor, about 1 h 13 min after its first: {@link retryFailedEffects} puts
+ * it back.
+ */
+const BACKOFF_MS = [30_000, 2 * 60_000, 10 * 60_000, 60 * 60_000]
+
+/** How often the outbox runs an effect before it is marked `failed`. */
+const EFFECT_ATTEMPTS = BACKOFF_MS.length + 1
+
+/** How long a runner holds what it leased: an action's own limit. Past it, a runner that died has let go and another takes the effects. */
+const LEASE_MS = 10 * 60_000
+
+const vEffectRow = v.object({
+  ...billingEffectFields,
+  done: v.array(v.string()),
+  attempts: v.number(),
+  createdAt: v.number(),
+})
+
+/**
+ * Lease a batch of the outbox: the pending effects due now, oldest due
+ * first, each held by this runner until `leaseUntil`. A leased effect is
+ * not due again until the lease runs out, so a second runner skips it; the
+ * runner settles each one under the lease it took.
+ */
+export const leaseEffects = mutation({
+  args: { limit: v.optional(v.number()) },
+  returns: v.object({ leaseUntil: v.number(), effects: v.array(vEffectRow) }),
+  handler: async (ctx, { limit = 50 }) => {
+    const now = Date.now()
+    const leaseUntil = now + LEASE_MS
+    const rows = await ctx.db
+      .query('billingEffects')
+      .withIndex('status_nextAttemptAt', q => q.eq('status', 'pending').lte('nextAttemptAt', now))
+      .take(Math.min(Math.max(Math.trunc(limit), 1), 100))
+    for (const row of rows) await ctx.db.patch('billingEffects', row._id, { leaseUntil, nextAttemptAt: leaseUntil })
+    const effects = rows.map(({ effectId, kind, provider, entityId, subscriptionId, orderId, refundId, data, attempts, createdAt, done = [] }) => ({
+      effectId, kind, provider, entityId, data, attempts, createdAt, done,
+      ...(subscriptionId === undefined ? {} : { subscriptionId }),
+      ...(orderId === undefined ? {} : { orderId }),
+      ...(refundId === undefined ? {} : { refundId }),
+    }))
+    return { leaseUntil, effects }
+  },
+})
+
+/**
+ * Settle one run of a leased effect: `done`, or one more attempt counted
+ * with why it failed, the next one due after {@link BACKOFF_MS}, and `failed` once
+ * {@link EFFECT_ATTEMPTS} ran. Answers whether it is still pending. An
+ * effect no longer held under `leaseUntil` (settled, or taken by another
+ * runner once the lease ran out) is left as it is.
+ */
+export const settleEffect = mutation({
+  args: { effectId: v.string(), leaseUntil: v.number(), errorCode: v.optional(v.string()) },
+  returns: v.boolean(),
+  handler: async (ctx, { effectId, leaseUntil, errorCode }) => {
+    const row = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()
+    if (!row || row.status !== 'pending' || row.leaseUntil !== leaseUntil) return false
+    const now = Date.now()
+    const attempts = row.attempts + 1
+    if (errorCode === undefined) {
+      await ctx.db.patch('billingEffects', row._id, { status: 'done', attempts, leaseUntil: undefined, errorCode: undefined, doneAt: now })
+      return false
+    }
+    const failed = attempts >= EFFECT_ATTEMPTS
+    if (failed) await needsAttention(ctx, 'billing_effect', 'Something a payment owed (an email, a grant, your `billing:event` hook) failed five times and waits. The `billing.effect_failed` lines of the log say why: fix it, then run `npx nuxt-backend doctor --fix`.')
+    await ctx.db.patch('billingEffects', row._id, failed
+      ? { status: 'failed', attempts, leaseUntil: undefined, errorCode }
+      : { attempts, leaseUntil: undefined, errorCode, nextAttemptAt: now + BACKOFF_MS[attempts - 1]! })
+    return !failed
+  },
+})
+
+/**
+ * Put a batch of the effects that ran out of tries back to pending, as if
+ * new: due now, their attempts counted from 0, oldest first. The steps that
+ * finished stay noted, so each resumes at the one that failed. Answers how
+ * many it put back, and whether more may wait: the caller asks again, then
+ * runs the runner (`runBillingEffects`), which works the outbox down and
+ * schedules itself. Nothing else runs a failed effect: `nuxt-backend
+ * doctor --fix` calls this once the cause is fixed.
+ */
+export const retryFailedEffects = mutation({
+  args: { limit: v.optional(v.number()) },
+  returns: v.object({ retried: v.number(), more: v.boolean() }),
+  handler: async (ctx, { limit = 100 }) => {
+    const batch = Math.min(Math.max(Math.trunc(limit), 1), 100)
+    const now = Date.now()
+    const rows = await ctx.db.query('billingEffects').withIndex('status_nextAttemptAt', q => q.eq('status', 'failed')).take(batch)
+    for (const row of rows) await ctx.db.patch('billingEffects', row._id, { status: 'pending', attempts: 0, nextAttemptAt: now, leaseUntil: undefined, errorCode: undefined })
+    return { retried: rows.length, more: rows.length === batch }
+  },
+})
+
+/**
+ * Note a step of a leased effect's handlers as finished, so a retry of the
+ * effect skips it. A step under a lease no longer held is not noted: the
+ * runner that holds the effect now runs it as its own.
+ */
+export const markEffectStep = mutation({
+  args: { effectId: v.string(), leaseUntil: v.number(), step: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { effectId, leaseUntil, step }) => {
+    const row = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()
+    if (!row || row.status !== 'pending' || row.leaseUntil !== leaseUntil) return null
+    const done = row.done ?? []
+    if (!done.includes(step)) await ctx.db.patch('billingEffects', row._id, { done: [...done, step] })
+    return null
+  },
+})
+
+/**
+ * Run the outbox runner at `at`, or keep the run already waiting when it is
+ * due no later: one chain of runs, whoever asks. A waiting run due later is
+ * canceled for this one; a run that already started is no waiting run, so
+ * a delivery during it schedules the next.
+ */
+export async function scheduleRunner(ctx: MutationCtx, handle: string, at: number): Promise<void> {
+  const marker = await ctx.db.query('billingEffectRunners').first()
+  const waiting = marker ? await ctx.db.system.get('_scheduled_functions', marker.scheduledId) : null
+  if (marker && waiting?.state.kind === 'pending') {
+    if (marker.at <= at) return
+    await ctx.scheduler.cancel(marker.scheduledId)
+  }
+  const scheduledId = await ctx.scheduler.runAt(Math.max(at, Date.now()), handle as FunctionHandle<'action'>, {})
+  if (marker) await ctx.db.patch('billingEffectRunners', marker._id, { scheduledId, at, handle })
+  else await ctx.db.insert('billingEffectRunners', { scheduledId, at, handle })
+}
+
+/**
+ * Start the outbox runner again when its chain of runs broke: an action runs
+ * at most once, so a run the platform dropped, or one that threw before it
+ * scheduled the next, would leave paid orders' effects waiting for the next
+ * delivery. The hourly maintenance asks. One read where billing never ran;
+ * nothing starts while a run waits or works, nor while no effect is due.
+ */
+export async function reviveRunner(ctx: MutationCtx, now: number): Promise<void> {
+  const marker = await ctx.db.query('billingEffectRunners').first()
+  if (!marker?.handle) return
+  const run = (await ctx.db.system.get('_scheduled_functions', marker.scheduledId))?.state.kind
+  if (run === 'pending' || run === 'inProgress') return
+  const due = () => ctx.db.query('billingEffects').withIndex('status_nextAttemptAt', q => q.eq('status', 'pending').lte('nextAttemptAt', now)).first()
+  if (run === 'failed' || await due()) await scheduleRunner(ctx, marker.handle, now)
+}
+
+/** Schedule the outbox runner (`handle`) at `at`, unless a run already waits for that time or sooner: what a runner asks once it is done. */
+export const scheduleEffectRunner = mutation({
+  args: { handle: v.string(), at: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { handle, at }) => {
+    await scheduleRunner(ctx, handle, at)
+    return null
+  },
+})
+
+/**
+ * When the next pending effect is due, or `null` with none: when the runner
+ * is to run again. A leased effect counts at its lease's end: a runner that
+ * died lets it go then, and the one chain of runs ({@link scheduleRunner})
+ * takes it up; a runner that lives settles it before.
+ */
+export const nextEffectAt = query({
+  args: { provider: vBillingProvider },
+  returns: v.union(v.number(), v.null()),
+  handler: async (ctx, { provider }) => {
+    const next = await ctx.db.query('billingEffects').withIndex('status_nextAttemptAt', q => q.eq('status', 'pending')).first()
+    // An open checkout is the runner's to expire past its grace: the first one due among those not yet expired.
+    const open = await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'open')).first()
+    // And a subscription of the provider's due to change on its own, read then: another provider's is never read (see `dueWakes`).
+    const waking = await ctx.db.query('billingSubscriptions').withIndex('provider_wakeAt', q => q.eq('provider', provider).gt('wakeAt', 0)).first()
+    const times = [next?.nextAttemptAt, open && open.expiresAt + CHECKOUT_EXPIRY_GRACE_MS, waking?.wakeAt].filter((at): at is number => typeof at === 'number')
+    return times.length > 0 ? Math.min(...times) : null
+  },
+})

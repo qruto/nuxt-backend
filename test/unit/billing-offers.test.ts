@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { getBackendError } from '../../src/convex/errors'
-import { createCatalogDiscounts, offerOf, promotionOf, refusedDiscount } from '../../src/convex/integrations/billing/discounts'
-import { buildPricing, type PricingSources } from '../../src/convex/integrations/billing/pricing'
-import type { BillingCatalogDiscount } from '../../src/convex/integrations/billing/types/records'
+import { getBackendError } from '#hub/errors'
+import { createCatalogDiscounts, offerOf, promotionOf } from '../../src/convex/billing/discounts'
+import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
+import type { Discount } from '#hub/billing-records'
 
 // What a promotion takes off a price, which provider refusals are a
 // discount's, what a pricing page may show of a promotion, how a checkout
@@ -10,8 +10,8 @@ import type { BillingCatalogDiscount } from '../../src/convex/integrations/billi
 // prices with no figure, a year that saves nothing, credits on a meter the
 // catalog does not name, and a deployment with no catalog yet.
 
-const percent = (percentOff: number): BillingCatalogDiscount => ({ id: 'd_pct', name: 'Percent', percentOff, duration: 'once', productIds: ['prod_pro'] })
-const flat = (amountOff: Record<string, number>): BillingCatalogDiscount => ({ id: 'd_flat', name: 'Flat', amountOff, duration: 'once', productIds: ['prod_pack'] })
+const percent = (percentOff: number): Discount => ({ id: 'd_pct', name: 'Percent', percentOff, duration: 'once', productIds: ['prod_pro'] })
+const flat = (amountOff: Record<string, number>): Discount => ({ id: 'd_flat', name: 'Flat', amountOff, duration: 'once', productIds: ['prod_pack'] })
 
 describe('offerOf', () => {
   it('takes a percentage off, rounded to the cent', () => {
@@ -28,15 +28,6 @@ describe('offerOf', () => {
     expect(offerOf(flat({ usd: 500 }), 2000, 'eur')).toBeUndefined()
     expect(offerOf(percent(0), 2900, 'usd')).toBeUndefined()
     expect(offerOf(percent(20), 0, 'usd')).toBeUndefined()
-  })
-})
-
-describe('refusedDiscount', () => {
-  it('is a provider refusal that names the discount, and no other', () => {
-    expect(refusedDiscount({ detail: [{ loc: ['body', 'discount_id'], msg: 'Discount has ended' }] })).toBe(true)
-    expect(refusedDiscount({ detail: [{ loc: ['body', 'products'] }, { loc: 'discount_id' }] })).toBe(false)
-    expect(refusedDiscount({ detail: 'Discount has ended' })).toBe(false)
-    expect(refusedDiscount(null)).toBe(false)
   })
 })
 
@@ -96,47 +87,51 @@ type Row = Parameters<typeof buildPricing>[0][number]
 
 const row = (id: string, fields: Partial<Row> = {}): Row => ({
   id,
+  key: id,
   name: id,
   description: null,
-  isRecurring: false,
-  isArchived: false,
-  prices: [{ amountType: 'fixed', isArchived: false, priceAmount: 1000, priceCurrency: 'usd' }],
+  interval: null,
+  archived: false,
+  trial: null,
+  prices: [{ currency: 'usd', amount: 1000 }],
+  features: [],
+  quotas: {},
+  credits: null,
   ...fields,
 })
 const sources = (products: Record<string, string> | undefined, extra: Partial<PricingSources> = {}): PricingSources =>
   ({ products, retired: new Set(), hidden: new Set(), meterNames: new Map([['m_credits', 'credits']]), ...extra })
 
 describe('buildPricing at its edges', () => {
-  it('shows a free price as nothing, and leaves out a product whose fixed price has no amount', () => {
+  it('shows a free price as nothing, and leaves out a product with no price', () => {
     const pricing = buildPricing([
-      row('p_free', { isRecurring: true, recurringInterval: 'month', prices: [{ amountType: 'free', isArchived: false, priceCurrency: 'usd' }] }),
-      row('p_broken', { isRecurring: true, recurringInterval: 'month', prices: [{ amountType: 'fixed', isArchived: false, priceCurrency: 'usd' }] }),
-      row('pack_broken', { prices: [{ amountType: 'fixed', isArchived: false }] }),
-    ], sources({ hobby: 'p_free', broken: 'p_broken', pack: 'pack_broken' }))
+      row('p_free', { interval: 'month', prices: [{ currency: 'usd', amount: 0 }] }),
+      row('p_unpriced', { interval: 'month', prices: [] }),
+      row('pack_unpriced', { prices: [] }),
+    ], sources({ hobby: 'p_free', unpriced: 'p_unpriced', pack: 'pack_unpriced' }))
     expect(pricing.plans.map(plan => [plan.key, plan.free, plan.prices.month?.amount])).toEqual([['hobby', true, 0]])
     expect(pricing.packs).toEqual([])
   })
 
   it('says nothing is saved when the year costs as much as twelve months, or more', () => {
     const pricing = buildPricing([
-      row('p_month', { isRecurring: true, recurringInterval: 'month', prices: [{ amountType: 'fixed', isArchived: false, priceAmount: 1000, priceCurrency: 'usd' }] }),
-      row('p_year', { isRecurring: true, recurringInterval: 'year', prices: [{ amountType: 'fixed', isArchived: false, priceAmount: 12_000, priceCurrency: 'usd' }] }),
+      row('p_month', { interval: 'month' }),
+      row('p_year', { interval: 'year', prices: [{ currency: 'usd', amount: 12_000 }] }),
     ], sources({ 'pro': 'p_month', 'pro:year': 'p_year' }))
     expect(pricing.plans[0]!.prices.year).not.toHaveProperty('savings')
   })
 
   it('shows credits on a meter the catalog does not name without a meter, and compares packs on it as one meter', () => {
-    const credits = (units: unknown, meterId?: unknown) => [{ type: 'meter_credit', description: 'credits', properties: { units, rollover: true, meterId } }]
+    const credits = (units: number) => ({ meter: 'm_elsewhere', units, rollover: true })
     const pricing = buildPricing([
-      row('small', { prices: [{ amountType: 'fixed', isArchived: false, priceAmount: 1000, priceCurrency: 'usd' }], benefits: credits(100, 'm_elsewhere') }),
-      row('big', { prices: [{ amountType: 'fixed', isArchived: false, priceAmount: 1500, priceCurrency: 'usd' }], benefits: credits(300) }),
-      row('odd', { benefits: credits('lots', 'm_credits') }),
-    ], sources({ small: 'small', big: 'big', odd: 'odd' }))
-    const [small, big, odd] = pricing.packs
+      row('small', { credits: credits(100) }),
+      row('big', { prices: [{ currency: 'usd', amount: 1500 }], credits: credits(300) }),
+      row('none'),
+    ], sources({ small: 'small', big: 'big', none: 'none' }))
+    const [small, big, none] = pricing.packs
     expect(small!.credits).toEqual({ units: 100, rollover: true })
     expect(big).toMatchObject({ credits: { units: 300, rollover: true }, isBestValue: true, lessPerCredit: 50 })
-    // Units that are no number are no credits to show.
-    expect(odd).not.toHaveProperty('credits')
+    expect(none).not.toHaveProperty('credits')
   })
 
   it('reads a deployment with no catalog yet as nothing on sale', () => {

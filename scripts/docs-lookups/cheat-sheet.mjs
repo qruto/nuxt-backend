@@ -1,14 +1,13 @@
 /**
  * Reference › Cheat sheet: one scannable page, from the same registries as
  * the rest of the reference: every composable with its return shape (its
- * `Use<Name>Return` interface), every setup helper, CLI command and flag,
+ * `Use<Name>Return` interface), every backend helper, CLI command and flag,
  * env name and error code. Its Markdown twin is an agent's quick lookup.
  */
-import { main } from '../../src/cli/main.ts'
 import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract.ts'
-import { BACKEND_ENV } from '../../src/env-registry.ts'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { setupHelpers } from './backend.mjs'
-import { commandPaths } from './cli.mjs'
+import { CLI, commandPaths } from './cli.mjs'
 import { errorSummary } from './errors.mjs'
 import { blocks, code, codes, link, table } from './markdown.mjs'
 import { returnShape } from './nuxt.mjs'
@@ -27,7 +26,7 @@ function composables() {
 
 /** A command's flags as they are typed: `--force`, `--no-agents`, `[address]`, `<event>` (a required positional). */
 function flagsOf(path) {
-  const command = path.split(' ').reduce((node, name) => node.subCommands[name], main)
+  const command = path.split(' ').reduce((node, name) => node.subCommands[name], CLI)
   return Object.entries(command.args ?? {})
     .filter(([name]) => name !== 'cwd')
     .map(([name, arg]) => arg.type === 'positional' ? (arg.required ? `<${name}>` : `[${name}]`) : arg.type === 'boolean' && arg.default === true ? `--no-${name}` : `--${name}`)
@@ -47,7 +46,7 @@ export function cheatSheet() {
   return blocks(
     '## Composables',
     composables(),
-    '## Setup helpers',
+    '## Backend helpers',
     table(['Helper', 'Import'], setupHelpers().map(({ name, path }) => [code(name), code(path)])),
     '## CLI',
     commands(),

@@ -1,0 +1,256 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Catalog } from '#hub/catalog'
+import { adapterGiftProducts, adapterProducts, syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
+import { adapterOf, catalogProductOf } from '../../src/convex/billing/adapter'
+import { deliveryCatalogOf } from '../../src/convex/billing/ledger-cycle'
+import type { BillingProvider, ProductWrite, ProviderProduct, WebhookEndpoint } from '../../src/convex/billing/providers/provider'
+import { STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
+
+// `billing sync` on Stripe, Dodo and Creem, against a fake provider catalog:
+// nothing here reaches a provider.
+
+const CATALOG: Catalog = {
+  currency: 'usd',
+  meters: { credits: {} },
+  plans: {
+    free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } },
+    pro: { name: 'Pro', prices: { usd: { month: 1200, year: 12000 }, eur: { month: 1100 } }, trial: { interval: 'week', count: 2 }, credits: { meter: 'credits', units: 400 } },
+    legacy: { name: 'Legacy', prices: { month: 900 }, retired: true },
+  },
+  packs: { credits100: { name: '100 credits', price: { usd: 500, eur: 450 }, credits: { meter: 'credits', units: 100 } } },
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+/** A provider catalog in memory: what it holds, and each write it took. */
+function fakeProvider(held: ProviderProduct[] = [], webhooks = true, endpoint: WebhookEndpoint | null = null) {
+  const writes: string[] = []
+  let next = 0
+  const client = {
+    catalog: {
+      list: async () => held.map(product => ({ ...product })),
+      upsert: async (product: Omit<ProviderProduct, 'id' | 'archived'> & { id?: string }) => {
+        const id = product.id ?? `prod_${++next}`
+        writes.push(`upsert ${product.key} ${id}`)
+        return { ...product, id, archived: false }
+      },
+      archive: async (id: string) => void writes.push(`archive ${id}`),
+    },
+    ...(webhooks
+      ? { webhooks: {
+          find: async () => endpoint,
+          ensure: async (url: string) => (writes.push(`webhook ${url}`), { id: endpoint?.id ?? 'we_1', secret: endpoint ? null : 'whsec_made_up' }),
+        } }
+      : {}),
+  } as unknown as BillingProvider
+  return { client, writes }
+}
+
+const options = (provider: 'stripe' | 'dodo' | 'creem', extra: { dryRun?: boolean, adopt?: Record<string, string>, webhookUrl?: string } = {}) =>
+  ({ rootDir: '.', environment: 'sandbox' as const, accessToken: 'test_key', dryRun: false, adopt: {}, provider, ...extra })
+
+describe('what the catalog sells on a provider of one currency a product', () => {
+  it('is each paid price still sold and each pack, in the catalog\'s currency, none with a trial: the checkout carries it', () => {
+    expect(adapterProducts(CATALOG)).toEqual([
+      { key: 'pro', name: 'Pro', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null },
+      { key: 'pro:year', name: 'Pro', interval: 'year', prices: [{ currency: 'usd', amount: 12000 }], trialDays: null },
+      { key: 'credits100', name: '100 credits', interval: null, prices: [{ currency: 'usd', amount: 500 }], trialDays: null },
+    ])
+  })
+})
+
+/** The catalog with pro offered as a gift for 3 and 12 months, and the retired plan for one (never made). */
+const GIFTED: Catalog = {
+  ...CATALOG,
+  plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, gift: { months: [12, 3] } } },
+}
+
+describe('a plan\'s gift products on a provider of one currency a product', () => {
+  it('is one one-time product per length, at the months\' price in the catalog\'s currency, the yearly price for 12', () => {
+    expect(adapterGiftProducts(GIFTED, 'stripe')).toEqual([
+      { plan: 'pro', months: 3, wanted: { key: 'pro-gift-3', name: 'Pro (3 months, gift)', interval: null, prices: [{ currency: 'usd', amount: 3600 }], trialDays: null } },
+      { plan: 'pro', months: 12, wanted: { key: 'pro-gift-12', name: 'Pro (12 months, gift)', interval: null, prices: [{ currency: 'usd', amount: 12000 }], trialDays: null } },
+    ])
+    expect(adapterGiftProducts({ ...GIFTED, plans: { ...GIFTED.plans, pro: { ...GIFTED.plans!.pro!, gift: { months: [1] } } } }, 'dodo').map(({ wanted }) => wanted.name)).toEqual(['Pro (1 month, gift)'])
+  })
+
+  it('is nothing on Creem, and nothing for a catalog with no gift or a reverse trial alone', () => {
+    expect(adapterGiftProducts(GIFTED, 'creem')).toEqual([])
+    expect(adapterGiftProducts(CATALOG, 'stripe')).toEqual([])
+    expect(adapterGiftProducts({ ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, trial: { count: 14, pass: true } } } }, 'dodo')).toEqual([])
+  })
+})
+
+describe('syncAdapterCatalog', () => {
+  it('makes a plan\'s gift products and lists them under passes, outside products, and archives nothing', async () => {
+    const { client, writes } = fakeProvider()
+    const result = await syncAdapterCatalog(GIFTED, options('stripe'), client)
+    expect(writes).toEqual(['upsert pro prod_1', 'upsert pro:year prod_2', 'upsert credits100 prod_3', 'upsert pro-gift-3 prod_4', 'upsert pro-gift-12 prod_5'])
+    expect(result.ids.passes).toEqual({ pro: { months: { 3: 'prod_4', 12: 'prod_5' } } })
+    expect(result.ids.products).not.toHaveProperty('pro-gift-3')
+    expect(result.ids).not.toHaveProperty('gifts')
+    // A second run finds them by key and writes nothing.
+    const again = fakeProvider([
+      { id: 'prod_g3', key: 'pro-gift-3', name: 'Pro (3 months, gift)', archived: false, interval: null, prices: [{ currency: 'usd', amount: 3600 }], trialDays: null },
+      { id: 'prod_g12', key: 'pro-gift-12', name: 'Pro (12 months, gift)', archived: false, interval: null, prices: [{ currency: 'usd', amount: 12000 }], trialDays: null },
+    ])
+    const second = await syncAdapterCatalog(GIFTED, options('dodo'), again.client)
+    expect(again.writes.filter(write => write.includes('gift'))).toEqual([])
+    expect(second.ids.passes).toEqual({ pro: { months: { 3: 'prod_g3', 12: 'prod_g12' } } })
+  })
+
+  it('makes no gift product on Creem, and no pass product for a reverse trial on any provider', async () => {
+    const creem = fakeProvider()
+    const result = await syncAdapterCatalog(GIFTED, options('creem'), creem.client)
+    expect(creem.writes.some(write => write.includes('gift'))).toBe(false)
+    expect(result.ids).not.toHaveProperty('passes')
+    const reverse: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, trial: { count: 14, pass: true } } } }
+    const stripe = fakeProvider()
+    const trial = await syncAdapterCatalog(reverse, options('stripe'), stripe.client)
+    expect(stripe.writes.some(write => write.includes('pass'))).toBe(false)
+    expect(trial.ids).not.toHaveProperty('passes')
+  })
+
+  it('refuses a gift the catalog cannot sell, before anything is written', async () => {
+    const { client, writes } = fakeProvider()
+    const noFree: Catalog = { ...GIFTED, plans: { pro: GIFTED.plans!.pro! } }
+    await expect(syncAdapterCatalog(noFree, options('dodo'), client)).rejects.toThrow('needs a free plan for a pass to return to')
+    expect(writes).toEqual([])
+  })
+
+  it('says why the provider refused a product, not only its status', async () => {
+    vi.stubGlobal('fetch', async (_url: URL, init?: RequestInit) => init?.method === 'POST'
+      ? Response.json({ status: 400, message: 'billing_period required for payment_type of recurring' }, { status: 400 })
+      : Response.json({ items: [], pagination: { next_page: null } }))
+    await expect(syncAdapterCatalog(CATALOG, options('creem'))).rejects.toThrow('billing_period required for payment_type of recurring')
+  })
+
+  it('creates what is missing, archives a retired plan\'s product, and returns the ids by catalog key', async () => {
+    const legacy: ProviderProduct = { id: 'prod_legacy', key: 'legacy', name: 'Legacy', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 900 }], trialDays: null }
+    const { client, writes } = fakeProvider([legacy])
+    const result = await syncAdapterCatalog(CATALOG, options('dodo'), client)
+    // The retired plan's product stays under its key: its subscribers still read their plan.
+    expect(result.ids.products).toEqual({ 'pro': 'prod_1', 'pro:year': 'prod_2', 'credits100': 'prod_3', 'legacy': 'prod_legacy' })
+    expect(writes).toEqual(['upsert pro prod_1', 'upsert pro:year prod_2', 'upsert credits100 prod_3', 'archive prod_legacy'])
+    expect(result.log.map(entry => `${entry.action} ${entry.key}`)).toEqual(['created pro', 'created pro:year', 'created credits100', 'archived legacy'])
+  })
+
+  it('leaves a product that matches alone, brings a drifted one in line, and takes the id the provider answers', async () => {
+    const pro: ProviderProduct = { id: 'price_old', key: 'pro', name: 'Pro', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1000 }], trialDays: null }
+    const year: ProviderProduct = { id: 'price_year', key: 'pro:year', name: 'Pro', archived: false, interval: 'year', prices: [{ currency: 'usd', amount: 12000 }], trialDays: null }
+    const { client, writes } = fakeProvider([pro, year])
+    const result = await syncAdapterCatalog(CATALOG, options('stripe'), client)
+    expect(result.log.find(entry => entry.key === 'pro:year')).toMatchObject({ action: 'exists', id: 'price_year' })
+    expect(result.log.find(entry => entry.key === 'pro')).toMatchObject({ action: 'updated', note: 'price 1000 usd' })
+    expect(writes).toContain('upsert pro price_old')
+  })
+
+  it('counts a product\'s own trial as drift, and takes it off: it would run for every buyer, a used trial or not', async () => {
+    const year: ProviderProduct = { id: 'prod_year', key: 'pro:year', name: 'Pro', archived: false, interval: 'year', prices: [{ currency: 'usd', amount: 12000 }], trialDays: 14 }
+    const { client, writes } = fakeProvider([year])
+    const result = await syncAdapterCatalog(CATALOG, options('creem'), client)
+    expect(result.log.find(entry => entry.key === 'pro:year')).toMatchObject({ action: 'updated', note: 'trial 14 days' })
+    expect(writes).toContain('upsert pro:year prod_year')
+  })
+
+  it('adopts a product by id, and on a dry run writes nothing', async () => {
+    const mine: ProviderProduct = { id: 'prod_mine', key: null, name: 'Pro', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null }
+    const { client, writes } = fakeProvider([mine])
+    const result = await syncAdapterCatalog(CATALOG, options('dodo', { dryRun: true, adopt: { pro: 'prod_mine' }, webhookUrl: 'https://app.example.com/billing/events' }), client)
+    expect(writes).toEqual([])
+    // It would take the catalog key, so the next run finds it by key.
+    expect(result.log[0]).toMatchObject({ action: 'would-update', key: 'pro', note: 'key none' })
+    expect(result.log.map(entry => entry.action)).toEqual(['would-update', 'would-create', 'would-create', 'would-create'])
+    expect(result.ids.products).toEqual({ pro: 'prod_mine' })
+    expect(result.webhook).toBeUndefined()
+  })
+
+  it('makes the webhook endpoint where the API can, and says to add it in the dashboard on Creem', async () => {
+    const url = 'https://app.example.com/billing/events'
+    const stripe = await syncAdapterCatalog(CATALOG, options('stripe', { webhookUrl: url }), fakeProvider().client)
+    expect(stripe.webhook).toEqual({ id: 'we_1', secret: 'whsec_made_up', created: true })
+    const creem = await syncAdapterCatalog(CATALOG, options('creem', { webhookUrl: url }), fakeProvider([], false).client)
+    expect(creem.webhook).toBeUndefined()
+    expect(creem.log.at(-1)).toMatchObject({ action: 'warn', kind: 'webhook', note: expect.stringContaining('dashboard') })
+  })
+
+  it('reads the endpoint the provider holds on a dry run, so billing check finds no difference in it', async () => {
+    const url = 'https://app.example.com/billing/events'
+    const held: WebhookEndpoint = { id: 'we_9', enabled: true, events: [...STRIPE_WEBHOOK_EVENTS], secret: null }
+    const { client, writes } = fakeProvider([], true, held)
+    const dry = await syncAdapterCatalog(CATALOG, options('stripe', { dryRun: true, webhookUrl: url }), client)
+    expect(dry.log.at(-1)).toEqual({ action: 'exists', kind: 'webhook', key: url, id: 'we_9' })
+    expect(writes).toEqual([])
+    const off = await syncAdapterCatalog(CATALOG, options('stripe', { dryRun: true, webhookUrl: url }), fakeProvider([], true, { ...held, enabled: false, events: STRIPE_WEBHOOK_EVENTS.slice(1) }).client)
+    expect(off.log.at(-1)).toMatchObject({ action: 'would-update', kind: 'webhook', id: 'we_9', note: expect.stringContaining(`turned off at the provider, so it receives nothing; not subscribed to ${STRIPE_WEBHOOK_EVENTS[0]}`) })
+  })
+
+  it('keeps an endpoint it found, and reports its secret only where the provider reveals it', async () => {
+    const url = 'https://app.example.com/billing/events'
+    const { client, writes } = fakeProvider([], true, { id: 'we_9', enabled: true, events: [...STRIPE_WEBHOOK_EVENTS], secret: null })
+    const result = await syncAdapterCatalog(CATALOG, options('stripe', { webhookUrl: url }), client)
+    expect(result.webhook).toEqual({ id: 'we_9', secret: undefined, created: false })
+    expect(result.log.at(-1)).toEqual({ action: 'exists', kind: 'webhook', key: url, id: 'we_9' })
+    expect(writes).toContain(`webhook ${url}`)
+  })
+
+  it('finds its own product by the id the last sync wrote, where another app in the same account has one of the same key', async () => {
+    const pro: ProviderProduct = { id: 'prod_theirs', key: 'pro', name: 'Pro, the other app\'s', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 5000 }], trialDays: null }
+    const { client, writes } = fakeProvider([pro, { ...pro, id: 'prod_ours', name: 'Pro', prices: [{ currency: 'usd', amount: 1200 }] }])
+    const { ids } = await syncAdapterCatalog(CATALOG, { ...options('dodo'), previous: { products: { pro: 'prod_ours' }, meters: {} } }, client)
+    expect(ids.products.pro).toBe('prod_ours')
+    expect(writes.filter(write => write.startsWith('upsert pro '))).toEqual([])
+  })
+
+  it('keeps a retired plan\'s ids, a sync later too, so its subscribers keep their plan, its features and credits (review of A3b1)', async () => {
+    const legacy: ProviderProduct = { id: 'price_legacy', key: 'legacy', name: 'Legacy', archived: true, interval: 'month', prices: [{ currency: 'usd', amount: 900 }], trialDays: null }
+    const first = await syncAdapterCatalog(CATALOG, options('stripe'), fakeProvider([legacy]).client)
+    expect(first.ids.products.legacy).toBe('price_legacy')
+    // The provider no longer lists it: the map the last sync wrote still has it.
+    const second = await syncAdapterCatalog(CATALOG, { ...options('stripe'), previous: first.ids }, fakeProvider([]).client)
+    expect(second.ids.products.legacy).toBe('price_legacy')
+    const adapter = adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: second.ids } } }, 'stripe', 'sandbox', 'k')!
+    expect(catalogProductOf(adapter.catalog, adapter.ids, 'price_legacy')).toMatchObject({ kind: 'plan', key: 'legacy', interval: 'month' })
+    expect(adapter.products.find(row => row.id === 'price_legacy')).toMatchObject({ archived: true, key: 'legacy' })
+  })
+
+  it('keeps the id a Stripe price change replaced as superseded, read as the same plan, with its credits, never sold (review of A3b1)', async () => {
+    const pro: ProviderProduct = { id: 'price_old', key: 'pro', name: 'Pro', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1000 }], trialDays: null }
+    const { client } = fakeProvider([pro])
+    // Stripe answers a new price for a changed amount.
+    const stripe = { ...client, catalog: { ...client.catalog, upsert: async (product: ProductWrite & { id?: string }) => ({ ...product, id: product.id === 'price_old' ? 'price_new' : `price_${product.key}`, archived: false }) } } as BillingProvider
+    const first = await syncAdapterCatalog(CATALOG, options('stripe'), stripe)
+    expect(first.ids.products.pro).toBe('price_new')
+    expect(first.ids.superseded).toEqual({ price_old: 'pro' })
+    // The next run lists the new price only, and carries the old one forward from the map.
+    const second = await syncAdapterCatalog(CATALOG, { ...options('stripe'), previous: first.ids }, fakeProvider(adapterProducts(CATALOG).map(product => ({ ...product, prices: product.prices as ProviderProduct['prices'], id: first.ids.products[product.key]!, archived: false }))).client)
+    expect(second.ids.superseded).toEqual({ price_old: 'pro' })
+    const adapter = adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: second.ids } } }, 'stripe', 'sandbox', 'k')!
+    expect(catalogProductOf(adapter.catalog, adapter.ids, 'price_old')).toMatchObject({ kind: 'plan', key: 'pro', interval: 'month' })
+    const old = adapter.products.find(row => row.id === 'price_old')
+    expect(old).toMatchObject({ archived: true, key: 'pro' })
+    const { features, quotas, credits } = adapter.products.find(row => row.id === 'price_new')!
+    expect(old).toMatchObject({ features, quotas, credits })
+    expect(deliveryCatalogOf(adapter, undefined).credits.filter(grant => grant.productId === 'price_old' || grant.productId === 'price_new').map(grant => grant.units)).toEqual([400, 400])
+    // Not for sale: only the new price is the key's.
+    expect(adapter.ids.products?.pro).toBe('price_new')
+    expect(Object.values(adapter.ids.products ?? {})).not.toContain('price_old')
+  })
+
+  it('says on a dry run that a Stripe price change makes a new id and keeps existing subscribers on the old price (review of A3b1)', async () => {
+    const pro: ProviderProduct = { id: 'price_old', key: 'pro', name: 'Pro', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1000 }], trialDays: null }
+    const stripe = await syncAdapterCatalog(CATALOG, options('stripe', { dryRun: true }), fakeProvider([pro]).client)
+    expect(stripe.log.find(entry => entry.key === 'pro')!.note).toMatch(/^price 1000 usd; a new price makes a new id: existing subscribers stay on the old price/)
+    const dodo = await syncAdapterCatalog(CATALOG, options('dodo', { dryRun: true }), fakeProvider([{ ...pro, id: 'pdt_pro' }]).client)
+    expect(dodo.log.find(entry => entry.key === 'pro')!.note).toBe('price 1000 usd')
+  })
+
+  it('writes the catalog key onto a product it adopts, the same product kept, so the next run finds it by key (review of A3b1)', async () => {
+    const mine: ProviderProduct = { id: 'pdt_mine', key: null, name: 'Pro', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null }
+    const { client, writes } = fakeProvider([mine])
+    const result = await syncAdapterCatalog(CATALOG, options('dodo', { adopt: { pro: 'pdt_mine' } }), client)
+    expect(writes[0]).toBe('upsert pro pdt_mine')
+    expect(result.ids.products.pro).toBe('pdt_mine')
+    expect(result.ids.superseded).toBeUndefined()
+  })
+})

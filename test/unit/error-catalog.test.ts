@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { APIError } from 'better-auth/api'
 import { ConvexError } from 'convex/values'
 import { describe, expect, it } from 'vitest'
-import { authRefusal } from '../../src/convex/client/refusals'
-import { BACKEND_ERRORS, backendError, type BackendErrorCode, getBackendError, translateBackendError } from '../../src/convex/errors'
-import { createTranslate, LABELS } from '../../src/convex/labels'
+import { authRefusal } from '../../src/convex/auth/refusals'
+import { BACKEND_ERRORS, backendError, type BackendErrorCode, getBackendError, translateBackendError } from '#hub/errors'
+import { createTranslate, LABELS } from '#hub/labels'
 
 // The error catalog against everything that leans on it: every refusal the
 // package throws names a code the catalog holds, every code has a label, a
@@ -98,11 +98,11 @@ describe('the catalog', () => {
     // Any ConvexError outside the catalog's own module, whatever its argument;
     // an APIError by its status name, since `authRefusal` builds its own from a table.
     const bare = files.flatMap(({ path, text }) => [...text.replace(/^\s*(?:\*|\/\/).*$/gm, '').matchAll(/new (ConvexError)\b|new (APIError)\(\s*'(\w+)'/g)]
-      .filter(([, convex]) => !(convex && path === 'src/convex/errors.ts'))
+      .filter(([, convex]) => !(convex && path === 'src/convex/core/errors.ts'))
       .map(([, convex, api, status]) => convex ? `${path}: ConvexError` : `${path}: ${api}(${status})`))
     expect(bare).toEqual([
       // The 404s of routes that are off.
-      'src/convex/client/guards.ts: APIError(NOT_FOUND)',
+      'src/convex/auth/guards.ts: APIError(NOT_FOUND)',
     ])
   })
 
@@ -254,6 +254,9 @@ describe('getBackendError', () => {
       expect(label({ code: 'unavailable', service: 'email', reason }), reason).not.toMatch(/try again/i)
     }
     expect(label({ code: 'unavailable', service: 'email', reason: 'test_mode' })).toMatch(/this address can't receive mail here/)
+    // A domain without its key in defineBackend has nothing to do with email.
+    expect(label({ code: 'unavailable', service: 'email', reason: 'unconfigured' })).toBe('This app can\'t send email yet.')
+    for (const service of ['billing', 'ai', 'referrals', 'admin']) expect(label({ code: 'unavailable', service, reason: 'unconfigured' }), service).toBe('This isn\'t set up on this app yet.')
   })
 
   it('is null for anything that is not a refusal', () => {

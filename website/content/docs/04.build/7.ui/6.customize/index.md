@@ -1,28 +1,29 @@
 ---
-title: Customization ladder
-description: "The seven rungs for changing the packaged UI, from mounting it as is to ejecting its source: tokens, labels, slots, swapping a part, headless composables and eject, loading no package CSS at all, and why there is no unstyled component layer."
+title: Customize
+description: "Seven ways to change the packaged UI, from three lines of CSS to owning the source, how to pick one, and how to copy a file into your app."
 kind: concept
 capability: ui
+source: src/cli/eject.ts
 navigation:
   title: Overview
   icon: i-lucide-palette
 ---
 
-The packaged UI follows the pattern the Vue and React communities settled on: styled defaults you can mount as they are, headless state you can build any markup on, and source you can copy in when you want to own it outright. Between those three sit the small steps: tokens, labels, slots and swapping one part. You climb only as far as a change needs, and everything you did not touch keeps upgrading with the package.
+You can change everything the package shows. Start with the lightest way that does the job, because whatever you don't take over keeps improving when you upgrade.
 
-## The model
+## Pick a way
 
-| Rung | Reach for it when | You own | The package keeps | Page |
-|---|---|---|---|---|
-| 1. Mount | the defaults fit | nothing | everything | [Packaged pages](/docs/build/ui/pages) |
-| 2. Tokens | the colours, corners or surfaces are not yours | a few CSS custom properties | markup, behaviour, words | [Restyle with tokens](/docs/build/ui/customize/tokens) |
-| 3. Labels | a word, the plan copy or the language is not yours | copy in app config or i18n messages | markup and behaviour | [Change copy and labels](/docs/build/ui/customize/labels), [Translate the UI](/docs/build/ui/customize/translation) |
-| 4. Slots | one region of one placement should differ | that region, with the state it receives | every other region | [Customize with slots](/docs/build/ui/customize/slots) |
-| 5. Swap a part | one part should differ everywhere, packaged pages included | a component named like the part | the pages and the other parts | [Swap a part](/docs/build/ui/customize/parts) |
-| 6. Headless | none of the packaged markup fits | all the markup | state, actions, bindings and accessibility helpers | [Build on the composables](/docs/build/ui/customize/headless) |
-| 7. Eject | you want the source itself | a copy of the part, page or email, stamped with its version | the composables underneath | [Eject a part, page or email](/docs/build/ui/customize/eject) |
+| You want to change | Use | What becomes yours |
+|---|---|---|
+| Nothing | The [packaged pages](/docs/build/ui/pages) | Nothing. |
+| Colors, corners, fonts | [Tokens](/docs/build/ui/customize/tokens) | A few CSS variables. |
+| Words, or the language | [Labels](/docs/build/ui/customize/labels) and [translation](/docs/build/ui/customize/translation) | The text. |
+| One region, in one place | [A slot](/docs/build/ui/customize/parts#one-place-only) | That region. |
+| One region, everywhere | [A part](/docs/build/ui/customize/parts) | A component with the part's name. |
+| All the markup | [The composables](/docs/build/ui/customize/headless) | The whole page. State, actions and accessibility attributes still come from the package. |
+| The source itself | [Eject](#eject) | A copy of the file. |
 
-`css: false` in the module options sits beside the ladder: it loads no package CSS at all. The components keep their markup, `data-*` hooks and behaviour, and your stylesheet does the rest. Use it when your design system styles everything, or when you build only on the composables.
+To style everything with your own CSS, load none of the package's:
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({
@@ -31,55 +32,56 @@ export default defineNuxtConfig({
 })
 ```
 
+The components keep their markup, their `data-*` attributes and their behavior.
+
+## Eject
+
+`eject` copies a packaged file into your app, for you to edit:
+
+```bash
+npx nuxt-backend eject PricingPlanCard
+```
+
+| You want | Command | Where it goes |
+|---|---|---|
+| A part or a component | `npx nuxt-backend eject AuthForm` | `app/components/AuthForm.vue`, with its CSS |
+| A page | `npx nuxt-backend eject page:pricing` | `app/pages/pricing.vue`, with its sign-in rule if it has one. A page that you [moved](/docs/build/ui/pages#move-a-page) goes to its own address |
+| An email | `npx nuxt-backend eject email:invite` | `backend/emails/invite.ts` |
+
+`npx nuxt-backend eject --list` prints every name, and marks the ones you already have.
+
+Your copy is used right away in place of the packaged one. An email is also listed under `email: { templates }` in `backend.ts`. The command does that for you. If it can't read your `defineBackend` call, it prints the line to add ([Change one email](/docs/build/email/templates#change-one-email)).
+
+A parameter in an address is written the way Nuxt names files: `page:referral`, at `/r/:code`, becomes `app/pages/r/[code].vue`. If no file name can give the address, such as `/r/:code(\d+)`, the command says so and writes nothing.
+
+Some pages are only a frame around a component that you can't eject: `admin`, `accessibility`, `invite`, `keepAccount`, `privacy`, `referral`, `report`, `subprocessors`, `terms`, `unsubscribe` and `waitlist`. Their copy lets you change what is around it. To change what is inside, use labels, or build the page with [the composables](/docs/build/ui/customize/headless). For the admin console, `AdminUsers` and `AdminWorkspaces` are [components of their own](/docs/build/auth/admin#build-your-own-admin-page).
+
+An existing file is never overwritten, unless you add `--force`. To go back, delete your copy.
+
+### Keep it up to date
+
+The first line of the copy says which version it came from. `npx nuxt-backend upgrade` compares, and tells you when the original has changed:
+
+```text
+Ejected files
+  PricingPlanCard      0.7.0 → 0.8.0      2 upstream changes
+                       npx nuxt-backend upgrade --diff PricingPlanCard
+```
+
+The second command shows the changes. Copy over the ones you want, then write the new version in the first line of your file. Your copy imports what it needs from `#backend/runtime`, which [may change in any release](/docs/reference/nuxt/import-aliases#files-of-the-package). Nothing edits your copy for you, so fixes, also for security and accessibility, reach it only this way. The old version is downloaded from jsDelivr, so this needs the network.
+
 ## Why it works this way
 
-A packaged page carries more than its looks: who may press which button, what a refusal says, where focus goes, what a busy button announces. Each rung moves one of those duties from the package to you, and no more. A token keeps all of them with the package; a slot hands you one region; a swapped part hands you one part everywhere; a headless page hands you the markup but keeps the state and the accessibility attributes in its bindings. Only eject hands you the source, and even then `upgrade` tells you what changed upstream.
+A component does more than look good. It decides who may press a button, says what went wrong, and tells a screen reader what changed. Each step down the table hands you one more of these jobs. That is why the lightest one is usually the best one.
 
-The styled defaults are `.vue` components, and their CSS sits in one cascade layer, `@layer nuxt-backend`, with the tokens on `:root` in the lowest one, `@layer nuxt-backend-tokens`. Any rule of yours outside that layer wins without a specificity fight, and the package CSS loads only for the capabilities your app uses.
+There is no separate set of unstyled components. They would still fix the markup for you, so they rarely fit a design system better than `css: false` or the composables.
 
-**Why there is no unstyled component layer.** Libraries used to ship three tiers: styled components, unstyled components with the same markup, and hooks. The middle tier has been dropped across the ecosystem. Clerk deprecated its headless Clerk Elements in favour of hooks, Supabase stopped maintaining its Auth UI and moved to a copy-in registry, and Better Auth UI and shadcn-vue install through registries too (checked on 2026-10-25). An unstyled component still fixes your markup, so it rarely fits a design system better than a styled one with `css: false`, and it doubles what must stay accessible. nuxt-backend ships the two ends that hold up, styled defaults and headless composables with bindings, plus `eject` for copy-in source.
-
-## What it is not
-
-- **Not tied to a UI library.** The package depends on none and works next to any of them; there is no theme bridge for a particular kit. Put your library's components in slots, swapped parts or headless pages.
-- **Not a fork.** Nothing below eject copies source, so an upgrade reaches every rung you did not take.
-- **Not a page builder.** Packaged pages are fixed compositions of parts. A page with a different structure is your own page, built on the components or the composables.
-
-The [Roadmap](/docs/start/roadmap) lists what waits for later releases.
+The package doesn't depend on a UI library. Use the one you like in slots, parts and pages of your own.
 
 ## What this means for you
 
-- Start by mounting the packaged pages, and take the lowest rung that does the job.
-- Before a slot, check whether a token or a label says it; before swapping a part, check whether a slot does.
-- When you take a rung from slots upward, keep that region's [accessibility](/docs/build/ui/accessibility#what-a-replacement-must-keep), and on your own page its [guard](/docs/build/auth/access/pages).
-- Run `npx nuxt-backend doctor`: it names every app component or composable that shares a name with one of the package's, so you see which parts you swapped.
-
-::card-group
-  :::card{icon="i-lucide-paintbrush" title="Restyle with tokens" to="/docs/build/ui/customize/tokens"}
-  `--bk-*` tokens on `:root` in `@layer nuxt-backend-tokens`, and the `data-*` state hooks.
-  :::
-
-  :::card{icon="i-lucide-type" title="Change copy and labels" to="/docs/build/ui/customize/labels"}
-  `appConfig.backend`: the plan catalog copy, the brand and every label.
-  :::
-
-  :::card{icon="i-lucide-languages" title="Translate the UI" to="/docs/build/ui/customize/translation"}
-  `@nuxtjs/i18n` messages for every packaged page and component.
-  :::
-
-  :::card{icon="i-lucide-puzzle" title="Customize with slots" to="/docs/build/ui/customize/slots"}
-  Keep a packaged component and replace one region.
-  :::
-
-  :::card{icon="i-lucide-replace" title="Swap a part" to="/docs/build/ui/customize/parts"}
-  A component named like a part replaces it everywhere; your own page replaces a packaged one.
-  :::
-
-  :::card{icon="i-lucide-code" title="Build on the composables" to="/docs/build/ui/customize/headless"}
-  State, actions and bindings for your own markup, with `#backend/a11y`.
-  :::
-
-  :::card{icon="i-lucide-log-out" title="Eject a part, page or email" to="/docs/build/ui/customize/eject"}
-  Copy the source into your app with a version stamp, and upgrade it with a diff.
-  :::
-::
+- Mount the packaged pages first, and change them later.
+- Before you fill a slot, check whether a token or a label is enough.
+- From slots on, [accessibility](/docs/build/ui/accessibility#what-a-replacement-must-keep) is yours for the region you replace.
+- A page of your own needs its own [sign-in rule](/docs/build/auth/access/pages).
+- `npx nuxt-backend doctor` lists every component of yours that replaces a packaged one.

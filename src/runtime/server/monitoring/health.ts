@@ -1,6 +1,6 @@
 import { defineEventHandler, getRequestHeader, setResponseStatus, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
 import { convexBetterAuthNuxt } from 'nuxt-convex-module/better-auth/server'
-import { DEFAULT_HEALTH_PATH } from '../../../convex/constants.js'
+import { DEFAULT_HEALTH_PATH } from '../../../convex/core/constants.js'
 import { readSiteUrl } from '../site-url'
 
 // `/api/backend/health`: the app's health for uptime checks. Every app

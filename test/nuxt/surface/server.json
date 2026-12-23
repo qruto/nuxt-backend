@@ -1,0 +1,41 @@
+{
+  "entry": "./server",
+  "source": "src/convex/server.ts",
+  "kind": "convex",
+  "exports": [
+    "BACKEND_ERRORS",
+    "DAY",
+    "DEFAULT_LIMITS",
+    "HOUR",
+    "MINUTE",
+    "MONITORING_TAGS",
+    "SECOND",
+    "backendError",
+    "checkIn",
+    "defineBackend",
+    "getBackendError",
+    "isReportable",
+    "reportError",
+    "verifyHuman",
+    "withCheckIn",
+    "withReporting"
+  ],
+  "types": [
+    "Backend",
+    "BackendError",
+    "BackendErrorCode",
+    "BackendErrorData",
+    "BackendHooks",
+    "BackendOptions",
+    "CheckInOptions",
+    "CronSchedule",
+    "FunctionDeclaration",
+    "LimitsOptions",
+    "Policy",
+    "Register",
+    "ReportErrorOptions",
+    "RetentionOptions",
+    "User",
+    "Workspace"
+  ]
+}

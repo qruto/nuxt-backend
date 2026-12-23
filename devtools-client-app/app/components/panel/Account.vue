@@ -48,18 +48,10 @@ const day = (time: number | undefined) => time ? new Date(time).toLocaleDateStri
       <NButton
         n="xs"
         icon="carbon-launch"
-        title="Open auth.ts in the editor"
-        @click="openBackendFile('auth.ts')"
+        title="Open backend.ts in the editor"
+        @click="openBackendFile('backend.ts')"
       >
-        auth.ts
-      </NButton>
-      <NButton
-        n="xs"
-        icon="carbon-launch"
-        title="Open functions.ts in the editor"
-        @click="openBackendFile('functions.ts')"
-      >
-        functions.ts
+        backend.ts
       </NButton>
     </span>
   </NCard>
@@ -172,10 +164,10 @@ const day = (time: number | undefined) => time ? new Date(time).toLocaleDateStri
       <NButton
         n="xs"
         icon="carbon-launch"
-        title="Open notifications.ts in the editor"
-        @click="openBackendFile('notifications.ts')"
+        title="Open backend.ts in the editor"
+        @click="openBackendFile('backend.ts')"
       >
-        notifications.ts
+        backend.ts
       </NButton>
     </template>
     <div

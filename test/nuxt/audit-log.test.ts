@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConvexError } from 'convex/values'
 import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { AuditEntry, AuditPage } from '../../src/convex/integrations/audit'
+import type { AuditEntry, AuditPage } from 'nuxt-backend/events'
+import AUDIT_LABELS from '../../src/convex/labels/groups/audit'
 
 // useAuditLog and <AuditLog> over a stand-in for the three reads of
 // `backend/audit.ts`: pages by cursor, each scope its own query, a scope
@@ -30,14 +32,14 @@ vi.mock('nuxt-convex-module/client', async original => ({
   }),
 }))
 
-const { useAuditLog } = await import('../../src/runtime/vue/composables/use-audit-log')
+const { useAuditLog } = await import('../../src/runtime/events/composables/use-audit-log')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AuditLog')
-const { default: AuditLog } = await import('../../src/runtime/vue/components/workspaces/AuditLog.vue')
+const { default: AuditLog } = await import('../../src/runtime/events/components/AuditLog.vue')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
-const api = { listActivity: 'audit:listActivity', listWorkspaceActivity: 'audit:listWorkspaceActivity', listAllActivity: 'audit:listAllActivity' } as never
+const api = { listActivity: 'audit:listActivity', listWorkspaceActivity: 'audit:listWorkspaceActivity', listAdminActivity: 'audit:listAdminActivity' } as never
 const AT = Date.parse('2026-10-19T10:00:00.000Z')
 
 const me = { kind: 'you', id: 'u_me', name: 'Ada' } as const
@@ -80,7 +82,7 @@ describe('useAuditLog', () => {
     const log = inSetup(() => useAuditLog({ api, scope, limit: 2 }))
 
     expect(log.events.value?.map(event => event.id)).toEqual(['e2', 'e1'])
-    expect([log.page.value, log.hasMore.value, log.hasPrevious.value]).toEqual([1, true, false])
+    expect([log.page.value, log.hasMore.value, log.hasPrevious.value, log.isReady.value]).toEqual([1, true, false, true])
     await log.next()
     expect(log.events.value?.map(event => event.id)).toEqual(['e0'])
     expect([log.page.value, log.hasMore.value, log.hasPrevious.value]).toEqual([2, false, true])
@@ -96,7 +98,7 @@ describe('useAuditLog', () => {
     await nextTick()
     expect(log.page.value).toBe(1)
     expect(log.events.value?.map(event => event.id)).toEqual(['w1'])
-    expect(asked.some(({ query }) => query === 'audit:listAllActivity')).toBe(false)
+    expect(asked.some(({ query }) => query === 'audit:listAdminActivity')).toBe(false)
   })
 
   it('goes back to the first page when another workspace is made active, or another account signs in', async () => {
@@ -119,25 +121,34 @@ describe('useAuditLog', () => {
 
   it('reads nothing signed out, an empty list for a scope the caller may not read, and a failure into error', async () => {
     authenticated.value = false
-    pages.set('audit:listAllActivity@', null)
+    // The administrators' scope refuses in words; a person's answers `null`.
+    pages.set('audit:listAdminActivity@', new ConvexError({ code: 'forbidden', reason: 'admin_only' }))
     const scope = ref<'mine' | 'all'>('all')
     const log = inSetup(() => useAuditLog({ api, scope }))
     expect(log.events.value).toEqual([])
     expect(asked).toEqual([])
-
-    expect(log.isRefused.value).toBe(false)
+    expect(log.error.value).toBeNull()
 
     authenticated.value = true
     await nextTick()
     expect(log.events.value).toEqual([])
-    expect(log.isRefused.value).toBe(true)
-    expect(log.error.value).toBeNull()
+    expect(log.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(log.isReady.value).toBe(false)
 
     pages.set('audit:listActivity@', new Error('read failed'))
     scope.value = 'mine'
     await nextTick()
     expect(log.events.value).toBeUndefined()
     expect(log.error.value).not.toBeNull()
+  })
+
+  it('reads the workspace trail\'s null for a member who manages nothing as forbidden, for its workspace role', async () => {
+    pages.set('audit:listWorkspaceActivity@', null)
+    const log = inSetup(() => useAuditLog({ api, scope: 'workspace' }))
+    await nextTick()
+    expect(log.events.value).toEqual([])
+    expect(log.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'workspace_role' } })
+    expect(log.isReady.value).toBe(false)
   })
 })
 
@@ -158,6 +169,9 @@ describe('<AuditLog>', () => {
         entry('5', { type: 'auth.passkey_removed', impersonated: true }),
         entry('6', { type: 'app.nightly_sync', actor: { kind: 'app', id: null, name: null }, subject: null }),
         entry('7', { type: 'workspace.invitation_accepted', workspace: { id: 'w2', name: null }, data: { role: 'member' } }),
+        entry('8', { type: 'workspace.member_removed', workspace: acme }),
+        entry('9', { type: 'workspace.member_removed', actor: grace, subject: grace, workspace: acme }),
+        entry('10', { type: 'workspace.member_removed', actor: grace, workspace: acme }),
       ],
       isDone: true,
       continueCursor: '',
@@ -170,11 +184,23 @@ describe('<AuditLog>', () => {
       ['An administrator began acting as you', ''],
       ['An administrator signed a session out', 'for you'],
       ['You removed a passkey', 'by an administrator acting for the account'],
-      ['The app: app.nightly_sync', ''],
+      ['The app: app nightly sync', ''],
       ['You joined a workspace as member', ''],
+      // Nobody removed someone who left by their own hand.
+      ['You left Acme', ''],
+      ['Grace left Acme', ''],
+      ['Grace removed you from Acme', ''],
     ])
     expect(wrapper.find('[data-audit="header"]').text()).toBe('Recent activity')
     expect(wrapper.find('time').attributes('datetime')).toBe('2026-10-19T10:00:00.000Z')
+  })
+
+  // The reader is often the actor: "You reached their first result" is about someone else.
+  it('words every event so that it reads with a name and with "You" alike', () => {
+    const sentences = (tree: object): string[] => Object.values(tree).flatMap(value => (typeof value === 'string' ? [value] : sentences(value as object)))
+    const acted = sentences(AUDIT_LABELS.events).filter(sentence => sentence.startsWith('{actor} '))
+    expect(acted.length).toBeGreaterThan(50)
+    expect(acted.filter(sentence => /^\{actor\} (?:was|is|has) |\bthem(?:selves)?\b|\btheir (?!low mark)/.test(sentence))).toEqual([])
   })
 
   it('reads a workspace\'s activity with its members\' names, under its own title, in the labels it is given', async () => {

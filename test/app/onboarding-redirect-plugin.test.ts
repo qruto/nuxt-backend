@@ -3,7 +3,7 @@ import { shallowRef, type ShallowRef } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
-import { createBackendMock, resetBackendMock } from '../../src/runtime/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 
 // The onboarding-redirect plugin file on the test's own Nuxt app, over the
 // backend mock: when it starts the redirect (on the first page that asks for
@@ -24,7 +24,7 @@ interface StandIn {
 const router = vi.hoisted(() => ({ starting: false, standIn: undefined as unknown }))
 mockNuxtImport('useRouter', original => () => (router.starting ? router.standIn : (original as () => unknown)()))
 
-const { default: plugin } = await import('../../src/runtime/vue/plugins/onboarding-redirect')
+const { default: plugin } = await import('../../src/runtime/plugins/onboarding-redirect')
 
 const page = (path: string, guarded = false): Route => ({ path, fullPath: path, matched: guarded ? [{ meta: { auth: true } }] : [] })
 const config = () => useRuntimeConfig().public as Record<string, unknown>
@@ -65,13 +65,13 @@ async function navigate(standIn: StandIn, to: Route, from: Route, failure?: unkn
 beforeEach(() => {
   original = config().backend
   // A new account, a minute old, that has not been through the first run.
-  const backend = createBackendMock({ user: { createdAt: new Date(Date.now() - 60_000) } })
-  backend.state.queries['account:getOnboarding'] = { onboardedAt: null }
-  backend.state.queries['account:getConsents'] = { consents: [], missing: [], storage: null, minimumAge: null }
+  const backend = mockBackend({ user: { createdAt: new Date(Date.now() - 60_000) } })
+  backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
+  backend.state.queries['backend:getConsents'] = { consents: [], missing: [], storage: null, minimumAge: null }
 })
 afterEach(() => {
   config().backend = original
-  resetBackendMock()
+  mockBackend().reset()
 })
 
 describe('the onboarding-redirect plugin', { timeout: 20_000 }, () => {

@@ -3,14 +3,14 @@ import { join, relative as nativeRelative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
-import { backendTestAliases } from '../../src/runtime/test-utils/aliases'
+import { backendVitest } from '../../src/runtime/test-utils/vitest'
 // The production redirect check, by path: what the login page calls under the aliases too.
 import { resolveAuthRedirect } from '../../node_modules/nuxt-convex-module/dist/runtime/better-auth/vue/redirect.js'
 
 /** A path relative to `from`, `/`-separated on every platform, as the assertions and messages name it. */
 const relative = (from: string, to: string): string => nativeRelative(from, to).split(sep).join('/')
 
-// backendTestAliases() swaps modules for every importer in a test project:
+// backendVitest() swaps modules for every importer in a test project:
 // the package's runtime and an app's own code alike. Each stand-in must
 // therefore export every name of the module it replaces, and the runtime
 // may import nothing from an aliased specifier that its stand-in lacks, in
@@ -18,7 +18,8 @@ const relative = (from: string, to: string): string => nativeRelative(from, to).
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const runtime = join(root, 'src/runtime')
-const aliases = backendTestAliases()
+const preset = backendVitest().config()
+const aliases = preset.resolve.alias
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
@@ -29,7 +30,7 @@ function walk(dir: string): string[] {
 const SWAPPED: Record<string, { stand: string, real: () => Promise<Record<string, unknown>> }> = {
   'nuxt-convex-module/client': { stand: 'client.ts', real: () => import(/* @vite-ignore */ aliases['#backend-test-utils/base-client']!) },
   'nuxt-convex-module/vue': { stand: 'client.ts', real: () => import(/* @vite-ignore */ aliases['#backend-test-utils/base-client']!) },
-  '#convex/auth-client': { stand: 'auth-client.ts', real: () => import('../../src/runtime/vue/auth-client') },
+  '#convex/auth-client': { stand: 'auth-client.ts', real: () => import('../../src/runtime/auth/client/auth-client') },
 }
 
 /** A stand-in's export names: its own, and every name of the module an `export *` passes through. */
@@ -111,7 +112,15 @@ describe('the import scan', () => {
   })
 })
 
-describe('backendTestAliases', () => {
+describe('backendVitest', () => {
+  // Installed, Vitest would externalize the package, and Node would load
+  // `nuxt-backend/test` as it ships: its `import.meta.glob` left
+  // untransformed, and the official components' TypeScript test kits it
+  // registers unread.
+  it('inlines the package, so Vite transforms nuxt-backend/test where it is installed', () => {
+    expect(preset.test.server.deps.inline).toEqual(['nuxt-backend'])
+  })
+
   it('names the stand-ins and the base module\'s real entry, every one existing, forward-slashed', () => {
     expect(Object.keys(aliases).sort()).toEqual([
       '#backend-test-utils/base-client',
@@ -176,7 +185,7 @@ describe('the private names the stand-ins import', () => {
 
 // The session state the base module keeps between tests (its cached token
 // and session subscription) is reset through its public testing export, not
-// a file reached by path: resetBackendMock() calls it.
+// a file reached by path: the mock's reset() calls it.
 describe('the reset of the base module\'s session state', () => {
   it('comes from nuxt-convex-module/testing, which the base module exports', () => {
     const manifest = JSON.parse(readFileSync(realpathSync(join(root, 'node_modules/nuxt-convex-module/package.json')), 'utf8')) as { exports: Record<string, unknown> }

@@ -6,8 +6,8 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import vue from '@vitejs/plugin-vue'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { STORAGE_COOKIE } from '../../src/convex/consent-rules'
-import { LAST_SIGN_IN_COOKIE } from '../../src/convex/constants'
+import { STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
+import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { authFlow, SECRET } from '../helpers/auth-flow'
 
 // Passkey autofill (WebAuthn conditional mediation) in a real Chromium,
@@ -59,6 +59,7 @@ beforeAll(async () => {
       alias: [
         { find: '#imports', replacement: fixture('imports.ts') },
         { find: 'nuxt-convex-module/better-auth/client', replacement: fixture('base-auth.ts') },
+        { find: 'nuxt-convex-module/app', replacement: fixture('base-app.ts') },
       ],
     },
     build: {

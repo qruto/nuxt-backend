@@ -4,13 +4,13 @@ import type * as Base from 'nuxt-convex-module/client'
 import * as base from '#backend-test-utils/base-client'
 import { provideMockOnCurrentApp } from './install.js'
 
-// What `backendTestAliases()` puts in place of `nuxt-convex-module/client`
+// What `backendVitest()` puts in place of `nuxt-convex-module/client`
 // (and `/vue`): the base module's own entry, every export of it, with each
 // composable that reads the client, the function tree or the auth state
 // first providing the mock on the calling component's app. The composables
 // themselves are the real ones over the mock's client (install.ts). A
 // plain `mount()` whose tree calls one of these gets the mock this way;
-// `mountSuspended` gets it from the Nuxt app, and `backendMockProvides()`
+// `mountSuspended` gets it from the Nuxt app, and the mock's `provides()`
 // covers any other plain mount. Typed against the public entry, so the
 // declarations an app sees resolve.
 

@@ -2,17 +2,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { backendError } from '../../src/convex/errors'
-import { createBackendMock, type BackendMock } from '../../src/runtime/test-utils'
-import ActivationChecklist from '../../src/runtime/vue/components/account/ActivationChecklist.vue'
-import { useActivation } from '../../src/runtime/vue/composables/use-activation'
+import { backendError } from '#hub/errors'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import ActivationChecklist from '../../src/runtime/events/components/ActivationChecklist.vue'
+import { useActivation } from '../../src/runtime/events/composables/use-activation'
 
 // The activation checklist over the backend mock: the tasks and the
 // progress as `getActivation` reads them, the links of the open ones, a
 // label that is a key in the person's language, dismissing for good, the
 // congratulation shown once, and an administrator's read-only view.
 
-let backend: BackendMock
+let backend: MockBackend
 
 interface Task { key: string, label: string, to: string | null, scope: string, done: boolean, doneAt: number | null }
 const task = (key: string, label: string, extra: Partial<Task> = {}): Task => ({ key, label, to: null, scope: 'person', done: false, doneAt: null, ...extra })
@@ -28,10 +28,10 @@ const OPEN = [
 ]
 
 beforeEach(() => {
-  backend = createBackendMock({ user: {} })
-  backend.state.queries['audit:getActivation'] = view(OPEN)
-  backend.stub('audit:dismissActivation', () => {
-    backend.state.queries['audit:getActivation'] = { ...(backend.state.queries['audit:getActivation'] as object), isDismissed: true }
+  backend = mockBackend({ user: {} })
+  backend.state.queries['backend:getActivation'] = view(OPEN)
+  backend.stub('backend:dismissActivation', () => {
+    backend.state.queries['backend:getActivation'] = { ...(backend.state.queries['backend:getActivation'] as object), isDismissed: true }
     return null
   })
 })
@@ -65,13 +65,17 @@ describe('<ActivationChecklist>', () => {
   })
 
   it('dismisses for good on a press, and stays away', async () => {
-    const wrapper = await mountSuspended(ActivationChecklist)
+    const wrapper = await mountSuspended(ActivationChecklist, { attachTo: document.body })
     await flushPromises()
+    ;(wrapper.find('[data-activation="dismiss"]').element as HTMLElement).focus()
     await wrapper.find('[data-activation="dismiss"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('audit:dismissActivation')).toHaveLength(1)
+    expect(backend.callsTo('backend:dismissActivation')).toHaveLength(1)
     expect(wrapper.emitted('dismissed')).toHaveLength(1)
     expect(wrapper.find('[data-activation="root"]').exists()).toBe(false)
+    // The list went with its button: focus stays where it was, not at the top of the page.
+    expect(document.activeElement).not.toBe(document.body)
+    expect(wrapper.element.parentElement!.contains(document.activeElement)).toBe(true)
     wrapper.unmount()
 
     // A later visit shows nothing: it stays dismissed.
@@ -82,14 +86,14 @@ describe('<ActivationChecklist>', () => {
   })
 
   it('renders nothing for an app with no checklist, and for a visitor', async () => {
-    backend.state.queries['audit:getActivation'] = view([])
+    backend.state.queries['backend:getActivation'] = view([])
     const empty = await mountSuspended(ActivationChecklist)
     await flushPromises()
     expect(empty.find('[data-activation="root"]').exists()).toBe(false)
     empty.unmount()
 
     backend.signOut()
-    backend.state.queries['audit:getActivation'] = view(OPEN)
+    backend.state.queries['backend:getActivation'] = view(OPEN)
     const visitor = await mountSuspended(ActivationChecklist)
     await flushPromises()
     expect(visitor.find('[data-activation="root"]').exists()).toBe(false)
@@ -97,14 +101,14 @@ describe('<ActivationChecklist>', () => {
   })
 
   it('congratulates once when every task is done, dismisses itself, and shows nothing after a reload', async () => {
-    backend.state.queries['audit:getActivation'] = view(OPEN.map(entry => ({ ...entry, done: true, doneAt: 1 })))
+    backend.state.queries['backend:getActivation'] = view(OPEN.map(entry => ({ ...entry, done: true, doneAt: 1 })))
     const wrapper = await mountSuspended(ActivationChecklist)
     await flushPromises()
     expect(wrapper.find('[data-activation="congratulations"]').text()).toBe('All done. You finished every first step.')
     expect(wrapper.find('[data-activation="wrapper"] > [data-activation="status"]').text()).toBe('All done. You finished every first step.')
     expect(wrapper.emitted('completed')).toHaveLength(1)
     // It was stamped as dismissed at once, so the next visit starts without it.
-    expect(backend.callsTo('audit:dismissActivation')).toHaveLength(1)
+    expect(backend.callsTo('backend:dismissActivation')).toHaveLength(1)
     // Closing the congratulation takes it off the page.
     await wrapper.find('[data-activation="dismiss"]').trigger('click')
     expect(wrapper.find('[data-activation="root"]').exists()).toBe(false)
@@ -113,12 +117,12 @@ describe('<ActivationChecklist>', () => {
     const reload = await mountSuspended(ActivationChecklist)
     await flushPromises()
     expect(reload.find('[data-activation="root"]').exists()).toBe(false)
-    expect(backend.callsTo('audit:dismissActivation')).toHaveLength(1)
+    expect(backend.callsTo('backend:dismissActivation')).toHaveLength(1)
     reload.unmount()
   })
 
   it('shows an administrator\'s visit the progress read-only, with no way to dismiss or follow a task', async () => {
-    backend.state.queries['audit:getActivation'] = view(OPEN, { readOnly: true })
+    backend.state.queries['backend:getActivation'] = view(OPEN, { readOnly: true })
     const wrapper = await mountSuspended(ActivationChecklist)
     await flushPromises()
     expect(wrapper.find('[data-activation="read-only"]').text()).toBe('You are viewing this account: its checklist cannot be changed.')
@@ -128,15 +132,15 @@ describe('<ActivationChecklist>', () => {
     wrapper.unmount()
 
     // A finished checklist is not stamped dismissed by a visit.
-    backend.state.queries['audit:getActivation'] = view(OPEN.map(entry => ({ ...entry, done: true, doneAt: 1 })), { readOnly: true })
+    backend.state.queries['backend:getActivation'] = view(OPEN.map(entry => ({ ...entry, done: true, doneAt: 1 })), { readOnly: true })
     const finished = await mountSuspended(ActivationChecklist)
     await flushPromises()
-    expect(backend.callsTo('audit:dismissActivation')).toEqual([])
+    expect(backend.callsTo('backend:dismissActivation')).toEqual([])
     finished.unmount()
   })
 
   it('keeps the checklist when dismissing fails, and says why', async () => {
-    backend.fail('audit:dismissActivation', backendError('unavailable', { service: 'backend', reason: 'down' }))
+    backend.fail('backend:dismissActivation', backendError('unavailable', { service: 'backend', reason: 'down' }))
     const wrapper = await mountSuspended(ActivationChecklist)
     await flushPromises()
     await wrapper.find('[data-activation="dismiss"]').trigger('click')
@@ -157,7 +161,7 @@ describe('<ActivationChecklist>', () => {
 
 describe('useActivation', () => {
   it('reads a task\'s label as plain text, or as a label key in the language of the app\'s labels', async () => {
-    backend.state.queries['audit:getActivation'] = view([task('a', 'activation.title'), task('b', 'Upload a photo'), task('c', 'nobody.knows')])
+    backend.state.queries['backend:getActivation'] = view([task('a', 'activation.title'), task('b', 'Upload a photo'), task('c', 'nobody.knows')])
     let activation!: ReturnType<typeof useActivation>
     const wrapper = await mountSuspended(defineComponent({
       setup() {

@@ -32,7 +32,7 @@ export declare const APP_CALLABLE: Record<string, string>
 /** What the package does itself on a billing event, by event. */
 export declare const BILLING_BUILT_IN: Record<string, string>
 
-/** What each route option of `registerBackendRoutes` mounts, by option. */
+/** What each key of `defineBackend`'s `routes` mounts, by key. */
 export declare const DEPLOYMENT_ROUTES: Record<string, [methods: string, calledBy: string, guardedBy: string]>
 
 /** The routes the package mounts, by the tab each belongs to. */

@@ -12,9 +12,9 @@ vi.mock('nuxt-convex-module/client', async original => ({
   useMutation: () => checkCall,
 }))
 
-const { useInvite } = await import('../../src/runtime/vue/composables/use-access')
-const { keptInvite, forgetInvite } = await import('../../src/runtime/vue/utils/kept-invite')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { useInvite } = await import('../../src/runtime/access/composables/use-access')
+const { keptInvite, forgetInvite } = await import('../../src/runtime/access/utils/kept-invite')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
 const provide = { [BackendApiKey as symbol]: { access: { checkInvite: 'access:checkInvite' } } }

@@ -1,4 +1,4 @@
-import type { DevtoolsPanelId } from '../../src/devtools/rpc-types'
+import type { DevtoolsPanelId } from '../../src/convex/core/capabilities/types'
 
 /**
  * The panel's tabs, in order: the ids `DEVTOOLS_PANELS` lists, which the

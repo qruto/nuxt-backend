@@ -1,9 +1,9 @@
-import { flagBucket } from 'nuxt-backend/flags'
 import { v } from 'convex/values'
 import { components } from './_generated/api'
 import { env, internalMutation, type MutationCtx } from './_generated/server'
-import { audit } from './audit'
-import { flags } from './flags'
+import { backend } from './backend'
+
+const { events: audit } = backend
 
 /**
  * The try kit's personas (`pnpm try`, scripts/try/personas.mjs): accounts in
@@ -239,63 +239,6 @@ export const seedStrips = internalMutation({
       created.push(strip.idea)
     }
     return created
-  },
-})
-
-/** How finely a variant split is cut, as `flagBucket` cuts it. */
-const VARIANT_BUCKETS = 10_000
-
-/** The variant an account's bucket lands in, by the weights (equal when none): the one `useExperiment` reads for it. */
-function variantOf(key: string, userId: string, variants: readonly string[], weights: readonly number[] | undefined): string {
-  const shares = weights ?? variants.map(() => 1)
-  const total = shares.reduce((sum, weight) => sum + weight, 0)
-  const bucket = flagBucket(`${key}:variant`, userId)
-  let edge = 0
-  for (const [index, variant] of variants.entries()) {
-    edge += (shares[index]! / total) * VARIANT_BUCKETS
-    if (bucket < edge) return variant
-  }
-  return variants.at(-1)!
-}
-
-/**
- * Put one persona's account in the app's experiments (flags with
- * variants, by account), as an administrator's account target and the
- * account's first read would: the account joins each flag's targets, so the
- * experiment runs for it, and its variant is recorded as exposed, with the
- * `experiment.exposed` event a first `useExperiment` read records. The
- * variant is the one the flag's hash gives the account, so the page shows
- * the same. Returns the experiments it assigned, so a second run adds none.
- */
-export const seedExperiments = internalMutation({
-  args: { userId: v.string(), keys: v.array(v.string()) },
-  returns: v.array(v.object({ key: v.string(), variant: v.string() })),
-  handler: async (ctx, { userId, keys }) => {
-    requireLocalDeployment()
-    const definitions: Record<string, { variants?: readonly string[], weights?: readonly number[], by?: string, goal?: string, guardrails?: readonly string[] }> = flags.definitions
-    const assigned: Array<{ key: string, variant: string }> = []
-    for (const key of keys) {
-      const definition = definitions[key]
-      if (!definition?.variants?.length || definition.by === 'workspace') throw new Error(`${key} is no experiment by account in backend/flags.ts.`)
-      const override = (await ctx.runQuery(components.backend.flags.get, { key }))?.override ?? {}
-      if (!override.users?.includes(userId)) {
-        await ctx.runMutation(components.backend.flags.set, { key, override: { ...override, users: [...override.users ?? [], userId] } })
-      }
-      const exposure = await ctx.runMutation(components.backend.funnel.expose, {
-        experiment: key,
-        subject: userId,
-        userId,
-        variant: variantOf(key, userId, definition.variants, definition.weights),
-        variants: [...definition.variants],
-        by: 'user',
-        ...(definition.goal ? { goal: definition.goal } : {}),
-        guardrails: [...definition.guardrails ?? []],
-      })
-      if (!exposure.exposed) continue
-      await audit.recordBackendEvent(ctx, { type: 'experiment.exposed', actor: { userId }, data: { experiment: key, variant: exposure.variant } })
-      assigned.push({ key, variant: exposure.variant })
-    }
-    return assigned
   },
 })
 

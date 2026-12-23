@@ -1,7 +1,9 @@
 import { type FunctionHandle, paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
-import { featureKeyOf } from '../../catalog.js'
+import { featureKeyOf } from '../../billing/catalog.js'
+import { currentGrants } from '../../billing/grants.js'
 import {
+  comingStarts,
   DEFAULT_MODEL_LIMIT,
   dedicatedInEffect,
   erred,
@@ -9,7 +11,6 @@ import {
   chargeInFlight,
   pickStarts,
   type PickState,
-  POSITION_HORIZON,
   type QueuePolicy,
   rankOf,
   refundInFlight,
@@ -20,7 +21,7 @@ import {
   succeeded,
   throttled,
   tierFor,
-} from '../../jobs-policy.js'
+} from '../../ai/jobs-policy.js'
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from './_generated/server.js'
@@ -29,7 +30,7 @@ import { vJobHold, vJobUsage } from './schema.js'
 import { fileOwnerOf, reown } from './storage.js'
 
 /**
- * The generation queue's rows (`defineJobQueue`, `nuxt-backend/ai`): the
+ * The generation queue's rows (`backend.ai.defineQueue`, `nuxt-backend/ai`): the
  * line, its pick, each job's lease and outcome, the budget windows, the
  * model limits and the administrator's retunes. The app's queue calls these
  * with its policy from `backend/jobs.ts`; the work runs on the app's
@@ -50,9 +51,11 @@ const vPolicy = v.object({
     dedicated: v.optional(v.number()),
     budget: v.optional(v.object({ units: v.number(), period: v.number() })),
   })),
+  /** Which of the tiers' features each product grants, from the app's catalog: the component has none. */
+  plans: v.optional(v.array(v.object({ productId: v.string(), features: v.array(v.string()) }))),
 })
 
-/** How many waiting jobs a pick or a place in line reads, from the front of the line. */
+/** How many waiting jobs a pick reads, from the front of the line. */
 const LINE_WINDOW = 400
 
 /**
@@ -80,20 +83,20 @@ async function writableQueue(ctx: MutationCtx): Promise<Doc<'jobQueue'>> {
 /** The concurrency in effect: the administrator's, else the code's. */
 const concurrencyOf = (policy: QueuePolicy, row: Doc<'jobQueue'> | null): number => row?.concurrency ?? policy.concurrency
 
-/** The features an owner's plan grants now, read from the entitlement cache with each benefit's metadata live. */
-async function featuresOf(ctx: QueryCtx, owner: string): Promise<Set<string>> {
+/**
+ * The features an owner's plan grants now: the plan from the entitlement
+ * cache, its features from `plans`, the catalog's as the app passes them
+ * with its policy. Without them, the features the cache holds.
+ */
+async function featuresOf(ctx: QueryCtx, owner: string, plans: QueuePolicy['plans'] = []): Promise<Set<string>> {
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', owner)).unique()
-  const features = new Set<string>()
-  for (const benefit of row?.benefits ?? []) {
-    const live = await ctx.db.query('billingBenefitMetadata').withIndex('benefitId', q => q.eq('benefitId', benefit.benefitId)).unique()
-    features.add(featureKeyOf({ benefitId: benefit.benefitId, metadata: live?.metadata ?? benefit.metadata }))
-  }
-  return features
+  const sold = new Map(plans.map(({ productId, features }) => [productId, features.map(benefitId => ({ benefitId }))]))
+  return new Set(currentGrants(row, sold).map(featureKeyOf))
 }
 
 /** The tier an owner's plan puts a job in now, and its rank. */
-async function ownerTier(ctx: QueryCtx, tiers: readonly { name: string, feature?: string }[], owner: string): Promise<{ tier?: string, rank: number }> {
-  const features = await featuresOf(ctx, owner)
+async function ownerTier(ctx: QueryCtx, tiers: readonly { name: string, feature?: string }[], owner: string, plans?: QueuePolicy['plans']): Promise<{ tier?: string, rank: number }> {
+  const features = await featuresOf(ctx, owner, plans)
   const tier = tierFor(tiers, feature => features.has(feature))
   return { ...(tier === undefined ? {} : { tier }), rank: rankOf(tiers, tier) }
 }
@@ -230,9 +233,6 @@ const pickWindow = (policy: QueuePolicy, tiers: readonly ResolvedTier[]): number
 const owesRefund = (job: Doc<'jobs'>, status: Doc<'jobs'>['status'], refund: boolean): boolean =>
   refund && job.charged && !job.refunded && (job.price ?? job.cost) > 0 && (status === 'failed' || status === 'canceled')
 
-/** Whether a job ended giving its credits back: failed, or canceled with a refund. It owes no charge. */
-const endedRefunded = (job: Doc<'jobs'>): boolean => job.status === 'failed' || (job.status === 'canceled' && job.cancel?.refund === true)
-
 /** A guest job: one a signed-out visitor started, claimed at sign-up or not. */
 const isGuest = (job: Doc<'jobs'>): boolean => job.visitor !== undefined
 
@@ -305,7 +305,7 @@ export const ownerState = query({
     const tiers = resolveTiers(policy, (await queueRow(ctx))?.tiers)
     return {
       used: window?.used ?? 0,
-      ...await ownerTier(ctx, tiers, owner),
+      ...await ownerTier(ctx, tiers, owner, policy.plans),
       tiers: tiers.map(tier => ({ name: tier.name, ...(tier.feature ? { feature: tier.feature } : {}), ...(tier.budget ? { units: tier.budget.units } : {}) })),
     }
   },
@@ -336,7 +336,7 @@ export const join = mutation({
     const row = wake ? await writableQueue(ctx) : await queueRow(ctx)
     if (row && wake && wake !== row.wake) await ctx.db.patch('jobQueue', row._id, { wake })
     const tiers = resolveTiers(policy, row?.tiers)
-    const placed = job.visitor !== undefined ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner)
+    const placed = job.visitor !== undefined ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner, policy.plans)
     const joinedAt = Date.now()
     const tier = tiers.find(entry => entry.name === (placed as { tier?: string }).tier)
     await armSweep(ctx)
@@ -477,7 +477,7 @@ export const pick = mutation({
     const waiting = await waitingJobs(ctx, pickWindow(policy, tiers))
     for (const job of waiting) {
       if (isGuest(job) || job.tier === undefined || tiers.some(tier => tier.name === job.tier)) continue
-      const placed = await ownerTier(ctx, tiers, job.owner)
+      const placed = await ownerTier(ctx, tiers, job.owner, policy.plans)
       const tier = tiers.find(entry => entry.name === placed.tier)
       await ctx.db.patch('jobs', job._id, { tier: placed.tier, rank: placed.rank, score: scoreOf(job.joinedAt, tier) })
       Object.assign(job, { tier: placed.tier, rank: placed.rank })
@@ -491,9 +491,31 @@ export const pick = mutation({
       started.push({ jobId: id, kind: job.kind, args: job.args })
     }
     if (started.length > 0) await armSweep(ctx)
+    await writeStarts(ctx, policy, row, tiers, { running: [...running, ...waiting.filter(job => starts.includes(job._id)).map(job => ({ ...job, startedAt: now }))], waiting: waiting.filter(job => !starts.includes(job._id)) }, now)
     return { started, waiting: waiting.length - started.length, running: running.length + started.length }
   },
 })
+
+/**
+ * Work out the line's next starts and keep them, for everyone who waits to
+ * read: whatever changes the line runs a pick, so one read of it here
+ * serves them all. The front of the line joins the pick's own window, which
+ * passes over an owner's jobs past what may start for them.
+ */
+async function writeStarts(ctx: MutationCtx, policy: QueuePolicy, row: Doc<'jobQueue'>, tiers: ResolvedTier[], line: { running: Doc<'jobs'>[], waiting: Doc<'jobs'>[] }, now: number): Promise<void> {
+  const front = await ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'queued')).take(LINE_WINDOW)
+  const waiting = [...new Map([...front, ...line.waiting].map(job => [job._id, job])).values()].sort((a, b) => a.score - b.score)
+  const starts = comingStarts({
+    ...pickState(policy, row, tiers, line.running, waiting, false),
+    now,
+    averageMs: row.averageMs,
+    startedAt: Object.fromEntries(line.running.map(job => [job._id, job.startedAt ?? now])),
+  })
+  const kept = await ctx.db.query('jobStarts').first()
+  if (JSON.stringify(kept?.starts ?? []) === JSON.stringify(starts)) return
+  if (kept) await ctx.db.patch('jobStarts', kept._id, { starts })
+  else await ctx.db.insert('jobStarts', { starts })
+}
 
 /**
  * The queue's sweep, every {@link JOB_SWEEP_MS} while it has work, and hourly
@@ -548,11 +570,13 @@ export const touch = mutation({
     lastError: v.optional(v.string()),
     usage: v.optional(vJobUsage),
     progress: v.optional(v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })),
-    /** The app's daily AI spend limit, in US dollars (`setupAi({ spendLimit })`), checked once the usage is added. */
+    /** The app's daily AI spend limit, in US dollars (`defineBackend({ ai: { spendLimit } })`), checked once the usage is added. */
     spendLimitUsd: v.optional(v.number()),
+    /** The app's `'event:recorded'` hook, by its handle, for the event a reached limit records. */
+    forward: v.optional(v.string()),
   },
   returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()) })),
-  handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, spendLimitUsd }) => {
+  handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, spendLimitUsd, forward }) => {
     const job = await jobOf(ctx, jobId)
     if (!job) return null
     const whose = job.userId === undefined ? { owner: job.owner } : { owner: job.owner, userId: job.userId }
@@ -564,7 +588,7 @@ export const touch = mutation({
       usage: usage && addUsage(job.usage, usage),
       progress,
     }))
-    if (usage) await addAiCost(ctx, job, Date.now(), { usage, ...(spendLimitUsd === undefined ? {} : { spendLimitUsd }) })
+    if (usage) await addAiCost(ctx, job, Date.now(), { usage, spendLimitUsd, forward })
     return whose
   },
 })
@@ -622,29 +646,11 @@ export const finish = mutation({
     const refunded = failed || (status === 'canceled' && job.cancel?.refund === true)
     if (refunded) await giveBack(ctx, job)
     if (owesRefund(job, status, refunded)) await ctx.db.patch('jobs', job._id, { refundOwed: 'pending', refundAt: now })
-    const owedDropped = await dropOwedCharge(ctx, job, refunded)
     if (status === 'done') await countDone(ctx, job, now)
     if (job.startedAt !== undefined) await addAiCost(ctx, job, now, { ended: true })
-    return { ...(await ctx.db.get('jobs', job._id))!, refund: refunded, owedDropped }
+    return { ...(await ctx.db.get('jobs', job._id))!, refund: refunded }
   },
 })
-
-/**
- * Drop a charge a job still owes as it ends refunded, failed or canceled
- * with a refund: it made nothing it is charged for, whether the charge is
- * still tried or its tries gave up while the job ran. A done job, or one
- * canceled without a refund, keeps it. Answers whether a charge still
- * tried was dropped: the app lets its hold go, and a try on its way may
- * still land, to be refunded. A given-up one has no try left: its hold
- * went back as it gave up, and its claim goes now, so a retry of the job
- * need not wait for a charge that cannot land.
- */
-async function dropOwedCharge(ctx: MutationCtx, job: Doc<'jobs'>, refunded: boolean): Promise<boolean> {
-  if (!refunded || job.chargeOwed === undefined) return false
-  const pending = job.chargeOwed === 'pending'
-  await ctx.db.patch('jobs', job._id, { chargeOwed: undefined, chargeAt: undefined, ...(pending ? {} : { charging: undefined }) })
-  return pending
-}
 
 /**
  * Cancel a job. A waiting job leaves the line at once and gives its budget
@@ -726,59 +732,13 @@ export const mark = mutation({
     const now = Date.now()
     const owed = job.status !== 'running' && owesRefund({ ...job, charged: true, price }, job.status, job.status === 'failed' || job.cancel?.refund === true)
     // A running job's charge landed: the error an earlier try of it recorded is no longer why anything fails.
-    // An owed charge that lands owes nothing more.
     await ctx.db.patch('jobs', job._id, {
       charged: true,
       ...(price === undefined ? {} : { price }),
       ...(job.status === 'running' ? { error: undefined } : {}),
       ...(owed ? { refundOwed: 'pending' as const, refundAt: now } : {}),
-      chargeOwed: undefined,
-      chargeAt: undefined,
     })
     return { refund: owed }
-  },
-})
-
-/**
- * Owe a running job's charge, for a kind charged by output: the provider
- * refused `job.charge` for now, so the job runs on and its charge is tried
- * again in the background, the first try due at `at`. `givenUp` owes it
- * given up at once instead, with no try due: the provider refused it in a
- * way no try changes (a revoked access token), and an administrator's
- * retry tries it again. `again` owes once more a charge whose tries gave
- * up: that retry, for a job that runs, is done or was canceled without a
- * refund. Answers whether it is owed now; `false` for a job charged
- * already, one that ended before its charge was owed, or one that failed
- * or was refunded since.
- */
-export const oweCharge = mutation({
-  args: { jobId: v.string(), price: v.number(), at: v.number(), metadata: v.optional(v.record(v.string(), v.string())), again: v.optional(v.boolean()), givenUp: v.optional(v.boolean()) },
-  returns: v.boolean(),
-  handler: async (ctx, { jobId, price, at, metadata, again, givenUp }) => {
-    const job = await jobOf(ctx, jobId)
-    if (!job || job.charged) return false
-    if (again ? job.chargeOwed !== 'given_up' || endedRefunded(job) : (job.chargeOwed !== undefined || job.status !== 'running')) return false
-    const owed = givenUp && !again ? { chargeOwed: 'given_up' as const, chargeAt: undefined } : { chargeOwed: 'pending' as const, chargeAt: at }
-    await ctx.db.patch('jobs', job._id, { ...owed, ...(again ? {} : { price, ...(metadata ? { chargeMetadata: metadata } : {}) }) })
-    return true
-  },
-})
-
-/**
- * How an owed charge's try went, when it did not land: `retry` keeps it
- * owed, the next try due at `at`; `given_up` keeps the job uncharged with
- * no try left. Answers whether it was still owed, so a try that lost a race
- * with the job's end does nothing.
- */
-export const chargeTried = mutation({
-  args: { jobId: v.string(), outcome: v.union(v.literal('retry'), v.literal('given_up')), at: v.optional(v.number()) },
-  returns: v.boolean(),
-  handler: async (ctx, { jobId, outcome, at }) => {
-    const job = await jobOf(ctx, jobId)
-    const owed = job?.chargeOwed === 'pending' && !job.charged
-    const next = outcome === 'retry' ? { chargeAt: at ?? Date.now() } : { chargeOwed: 'given_up' as const, chargeAt: undefined }
-    if (owed) await ctx.db.patch('jobs', job._id, next)
-    return owed
   },
 })
 
@@ -843,27 +803,15 @@ export const get = query({
   },
 })
 
-/** A waiting job's standing: what holds it, its place in line and its wait. */
+/** A waiting job's standing: what holds it, its place in line and its wait, as the last pick worked them out (`jobStarts`). */
 export const standing = query({
   args: { jobId: v.string(), policy: vPolicy, pausedAi: v.boolean(), now: v.number() },
-  returns: v.union(v.null(), v.object({ waitingOn: v.string(), position: v.union(v.number(), v.null()), estimatedWait: v.optional(v.number()) })),
+  returns: v.object({ waitingOn: v.string(), position: v.union(v.number(), v.null()), estimatedWait: v.optional(v.number()) }),
   handler: async (ctx, { jobId, policy, pausedAi, now }) => {
     const row = await queueRow(ctx)
-    const tiers = resolveTiers(policy, row?.tiers)
-    const running = await runningJobs(ctx)
-    const waiting = await waitingJobs(ctx, POSITION_HORIZON)
-    if (!waiting.some(job => job._id === jobId)) {
-      // Past the window read here: far back in the line.
-      return { waitingOn: row?.paused || pausedAi ? 'paused' : 'line', position: null }
-    }
-    const standing = standingOf({
-      ...pickState(policy, row, tiers, running, waiting, pausedAi),
-      now,
-      averageMs: row?.averageMs,
-      startedAt: Object.fromEntries(running.map(job => [job._id, job.startedAt ?? now])),
-    }, jobId)
-    if (!standing) return null
-    return { waitingOn: standing.waitingOn, position: standing.position, ...(standing.estimatedWait === undefined ? {} : { estimatedWait: standing.estimatedWait }) }
+    if (pausedAi || row?.paused || concurrencyOf(policy, row) <= 0) return { waitingOn: 'paused', position: null }
+    const { waitingOn, position, estimatedWait } = standingOf((await ctx.db.query('jobStarts').first())?.starts ?? [], jobId, now)
+    return { waitingOn, position, ...(estimatedWait === undefined ? {} : { estimatedWait }) }
   },
 })
 
@@ -1035,7 +983,7 @@ export const requeue = mutation({
     const carried = carry === true && job.charged && !job.refunded
     const row = await queueRow(ctx)
     const tiers = resolveTiers(policy, row?.tiers)
-    const placed = isGuest(job) ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner)
+    const placed = isGuest(job) ? { rank: tiers.length } : await ownerTier(ctx, tiers, job.owner, policy.plans)
     const tier = tiers.find(entry => entry.name === (placed as { tier?: string }).tier)
     const now = Date.now()
     await ctx.db.patch('jobs', job._id, {
@@ -1056,6 +1004,7 @@ export const requeue = mutation({
       price: carried ? job.price : undefined,
       refundOwed: undefined,
       refundAt: undefined,
+      // Fields nothing writes since 0.7, cleared on rows a 0.6 owed charge left.
       chargeOwed: undefined,
       chargeAt: undefined,
       chargeMetadata: undefined,
@@ -1096,7 +1045,8 @@ export const stalled = query({
 })
 
 /**
- * After an owner's plan changed (the entitlement cache's refresh): the
+ * After an owner's plan changed (the entitlement cache's refresh, which has
+ * just written the plan's features from the catalog): the
  * better of each waiting job's tier and the owner's tier now, with the score
  * it gives. Upgrades help waiting jobs at the next pick; a downgrade never
  * worsens one. Guest jobs keep their rank.

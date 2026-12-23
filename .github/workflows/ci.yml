@@ -12,9 +12,13 @@ name: CI
 # The pnpm version, the Node runtime and their action pins are defined once, in
 # .github/actions/setup.
 on:
+  # main, and the next release's line (`release/0.7`; not Release Prepare's
+  # `release/vX.Y.Z`): a push run gives the line's pull requests a base to
+  # compare coverage with.
   push:
     branches:
       - main
+      - 'release/[0-9]*'
   # Every pull request, whatever its base: a stacked pull request targets the
   # branch below it, and each layer is checked on its own before it reaches
   # main. The steps that compare against a base read the pull request's own.
@@ -97,6 +101,8 @@ jobs:
               - 'scripts/check-website-css.mjs'
               - 'scripts/check-website-bundle.mjs'
               - 'scripts/check-website-agents.mjs'
+              - 'scripts/check-website-browser.mjs'
+              - 'scripts/lib/serve-website.mjs'
             src:
               - *shared
               # The DevTools panel ships with the package: `build` generates
@@ -227,19 +233,22 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm run check:manifest
 
-      # The site serves the Panels template under /playground, copied by
-      # scripts/sync-panels.mjs; a template change that was not synced into
-      # website/ fails here.
-      - name: Panels drift
+      # Everything `pnpm generate` writes is committed: the TypeDoc reference,
+      # the docs' generated regions and includes, the Panels copy the site
+      # serves under /playground, the pages registry, the label messages, the
+      # design tables and the agent skills' name lists. Regenerating must leave
+      # no diff and no new file; one means the source and what is committed
+      # disagree. Run `pnpm generate` and commit the result.
+      - name: Generated files drift
         if: ${{ !cancelled() }}
-        run: node scripts/sync-panels.mjs --check
-
-      # Regenerating the TypeDoc reference must produce no diff (and leave no
-      # untracked file under the reference tree). A diff means the doc comments
-      # in the source and the published reference disagree.
-      - name: API reference drift
-        if: ${{ !cancelled() }}
-        run: pnpm run docs:reference:check
+        run: |
+          pnpm run generate
+          git diff --exit-code
+          untracked=$(git ls-files --others --exclude-standard)
+          if [ -n "$untracked" ]; then
+            printf 'pnpm generate wrote files that are not committed:\n%s\n' "$untracked"
+            exit 1
+          fi
 
       # The hand-written docs against the code: every module option documented
       # where options are listed, every middleware name a docs page uses
@@ -323,6 +332,10 @@ jobs:
       # A separate command, because fallow keeps security candidates out of
       # both the default run and the audit gate, so neither would ever report
       # one. Over every file, so a candidate in an untouched one still fails.
+      # Then the `security` Vitest project: the guarantees of
+      # src/guidance/invariants.ts and the authorization probes, on the
+      # Convex component the setup step's `lib` prepare built. Here, so a
+      # docs-only pull request that skips the `test` job still runs it.
       - name: Security candidates (fallow)
         if: ${{ !cancelled() }}
         run: pnpm run test:security
@@ -374,7 +387,7 @@ jobs:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       # `pnpm test` without the projects `static` already runs once (`docs`,
-      # `types`): their results do not depend on the OS or the Node version.
+      # `types`, `types-app`): their results do not depend on the OS or the Node version.
       # Coverage, and the thresholds in vitest.config.ts with it, on Linux
       # only: instrumenting the Windows run would measure the same lines again,
       # slower.
@@ -384,7 +397,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             pnpm run test:coverage
           else
-            pnpm exec vitest --run --project '!e2e' --project '!docs' --project '!types'
+            pnpm exec vitest --run --project '!e2e' --project '!docs' --project '!types' --project '!types-app'
           fi
 
       # Handed to the `coverage` job, which holds the upload credential. This
@@ -701,7 +714,6 @@ jobs:
           start starter smoke_npm templates/starter 3000
           start panels smoke_npm templates/panels 3001
           start advanced smoke_npm examples/advanced 3002
-          start convex-auth smoke_npm examples/convex-auth 3004
           start floors smoke_floors
           start pnpm smoke_pnpm
           start strict-pnpm smoke_strict_pnpm
@@ -838,7 +850,7 @@ jobs:
           if [ "$attested" = 200 ]; then
             echo "::warning::npm now serves unimport@7.0.2's attestation — remove the pin in this step (unjs/unimport#568)."
           fi
-          for app in starter panels advanced convex-auth test-utils; do
+          for app in starter panels advanced test-utils; do
             (
               cd "$RUNNER_TEMP/smoke-$app"
               if [ "$attested" != 200 ]; then
@@ -904,6 +916,15 @@ jobs:
         run: |
           pnpm exec convex codegen --component-dir ../src/convex/components/backend
           git diff --exit-code -- ../src/convex/components/backend/_generated
+
+      # Convex runs `import()` in actions only, and convex-test runs it
+      # anywhere: a query that loads an optional peer that way passes every
+      # test and fails on a deployment. This calls the functions that reach
+      # one (presence, the chat, the knowledge store) on a local deployment of
+      # their own, with no account and no keys.
+      - name: Optional components on a local deployment
+        if: ${{ !cancelled() }}
+        run: pnpm check:convex-runtime
 
       # vue-tsc over the website, with diagnostics from upstream layer sources
       # (Docus ships app code that type-checks against its own peer set)
@@ -971,6 +992,20 @@ jobs:
         if: ${{ !cancelled() }}
         env: *production-shape
         run: node scripts/check-website-agents.mjs
+
+      # Opens that build in a real browser: the homepage, the docs and the
+      # playground have to start, their links have to open in the running app,
+      # and the Content Security Policy may block no script. The checks above
+      # read files and responses, so they pass a page that a browser refuses
+      # to start. The same headless shell as the e2e job.
+      - name: Install Chromium
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright-core install --with-deps --only-shell chromium
+
+      - name: Check the website in a browser
+        if: ${{ !cancelled() }}
+        env: *production-shape
+        run: node scripts/check-website-browser.mjs
 
   # Looks at the dependencies a pull request adds or changes, and fails on a
   # known CVE or a package GitHub has flagged as malicious. pnpm's cooldown only

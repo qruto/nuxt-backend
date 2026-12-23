@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { backendError, getBackendError } from '../../src/convex/errors'
+import { backendError, getBackendError } from '#hub/errors'
 
 // "Confirm it's you": useReauthentication over a stand-in auth client and
 // live connection, and the dialog that drives it. A refused sensitive action
@@ -42,10 +42,10 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
   }),
 }))
 
-const { useReauthentication } = await import('../../src/runtime/vue/composables/use-reauthentication')
+const { useReauthentication } = await import('../../src/runtime/auth/composables/use-reauthentication')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('ReauthenticateDialog')
-const { default: ReauthenticateDialog } = await import('../../src/runtime/vue/components/auth/ReauthenticateDialog.vue')
+const { default: ReauthenticateDialog } = await import('../../src/runtime/auth/components/ReauthenticateDialog.vue')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
 const MARKED = { fetchOptions: { headers: { 'x-backend-reauthenticate': '1' } } }
@@ -173,23 +173,24 @@ describe('useReauthentication', () => {
     expect(refetch).not.toHaveBeenCalled()
   })
 
-  it('refuses at once, as it came, when no prompt is mounted to ask', async () => {
-    // A development build also warns that the dialog is missing.
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  it('refuses at once, saying what to add, when nothing on the page can ask', async () => {
     const { reauth, wrapper } = setup({})
     mounted.push(wrapper)
     const first = refusal()
     const action = vi.fn().mockRejectedValue(first)
-    await expect(reauth.withReauthentication(action)).rejects.toBe(first)
+    const failure = await reauth.withReauthentication(action).catch((error: Error) => error) as Error
+    expect(getBackendError(failure)?.code).toBe('reauthentication_required')
+    expect(failure.message).toContain('<AppShell>')
+    expect(failure.message).toContain('<ReauthenticateDialog />')
+    expect(failure.cause).toBe(first)
     expect(action).toHaveBeenCalledOnce()
     expect(reauth.isRequired.value).toBe(false)
-    await expect(reauth.reauthenticate()).rejects.toMatchObject({ data: {} })
-    warn.mockRestore()
+    await expect(reauth.reauthenticate()).rejects.toThrow('<AppShell>')
 
     // A prompt that came and went leaves nobody to ask either.
     const prompt = setup()
     prompt.wrapper.unmount()
-    await expect(reauth.withReauthentication(vi.fn().mockRejectedValue(first))).rejects.toBe(first)
+    await expect(reauth.withReauthentication(vi.fn().mockRejectedValue(first))).rejects.toThrow('<AppShell>')
   })
 
   it('refuses what waits when the last prompt leaves the page', async () => {
@@ -267,7 +268,7 @@ describe('<ReauthenticateDialog>', () => {
     expect(reauth.isRequired.value).toBe(false)
     expect(wrapper.find('dialog').exists()).toBe(false)
     expect(document.activeElement).toBe(opener.element)
-    expect(wrapper.findComponent(ReauthenticateDialog).emitted('cancelled')).toHaveLength(1)
+    expect(wrapper.findComponent(ReauthenticateDialog).emitted('canceled')).toHaveLength(1)
   })
 
   it('moves focus to the code once one was sent, and to Cancel\'s outcome', async () => {
@@ -292,7 +293,7 @@ describe('<ReauthenticateDialog>', () => {
   })
 
   it('shows the bot check\'s widget inside the dialog when it asks for a click, and gives focus back', async () => {
-    const { challengeAnswer } = await import('../../src/runtime/vue/protection/challenge')
+    const { challengeAnswer } = await import('../../src/runtime/protection/challenge')
     let options!: Record<string, (...args: unknown[]) => void>
     const turnstile = { render: vi.fn((_host: HTMLElement, given: typeof options) => (options = given, 'widget-1')), remove: vi.fn() }
     vi.stubGlobal('turnstile', turnstile)

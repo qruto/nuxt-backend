@@ -2,16 +2,17 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { LABELS } from '../../src/convex/labels'
+import { LABELS } from '#hub/labels'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { labelGroupFiles, labelGroupsIn, registerLabelGroups } from '../../src/nuxt/labels'
-import { englishLabels, registerLabels } from '../../src/runtime/vue/utils/label-registry'
+import { englishLabels, setLabelSource } from '../../src/runtime/core/utils/label-registry'
 
 // The labels load by group: a module that names a group gets it imported and
 // registered (src/nuxt/labels.ts), so a page ships the groups its components
 // read, and nothing in the Vue runtime imports every group at once.
 
 const src = fileURLToPath(new URL('../../src/', import.meta.url))
-const files = labelGroupFiles(join(src, 'convex/label-groups'))
+const files = labelGroupFiles(join(src, 'convex/labels/groups'))
 const groups = new Set(files.keys())
 
 describe('the label groups', () => {
@@ -26,8 +27,14 @@ describe('the label groups', () => {
   it('stay out of the Vue runtime but for the fallback, which an app\'s build empties', () => {
     const runtime = join(src, 'runtime')
     const sources = (readdirSync(runtime, { recursive: true }) as string[]).filter(file => /\.(?:ts|vue)$/.test(file))
-    const importers = sources.filter(file => /^import (?!type )[^\n]*convex\/labels\.js'/m.test(readFileSync(join(runtime, file), 'utf8')))
-    expect(importers).toEqual([join('vue', 'utils', 'label-fallback.ts')])
+    const importers = sources.filter(file => /^import (?!type )[^\n]*convex\/labels\/index\.js'/m.test(readFileSync(join(runtime, file), 'utf8')))
+    expect(importers).toEqual([join('core', 'utils', 'label-fallback.ts')])
+  })
+})
+
+describe('the admin console', () => {
+  it('has a name for every capability its System tab lists', () => {
+    expect(Object.keys(LABELS.admin.system.capabilities).sort()).toEqual([...CAPABILITY_NAMES].sort())
   })
 })
 
@@ -49,14 +56,14 @@ describe('naming a group', () => {
     const out = registerLabelGroups(code, files, '/registry')!
     expect(out.startsWith(code)).toBe(true)
     expect(out).toContain(`import __backendLabels_auth from ${JSON.stringify(files.get('auth'))}`)
-    expect(out).toContain('__backendRegisterLabels("auth", __backendLabels_auth)')
+    expect(out).toContain('__backendSetLabelSource("auth", __backendLabels_auth)')
   })
 })
 
 describe('the registry', () => {
   it('holds every group where nothing loads them one by one, and keeps the first registration', () => {
     expect(englishLabels('pricing')).toBe(LABELS.pricing)
-    registerLabels('pricing', { ...LABELS.pricing, title: 'Other' })
+    setLabelSource('pricing', { ...LABELS.pricing, title: 'Other' })
     expect(englishLabels('pricing')).toBe(LABELS.pricing)
     expect(englishLabels('mine')).toBeUndefined()
   })

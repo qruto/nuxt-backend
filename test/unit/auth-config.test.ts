@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineBackendAuthConfig } from '../../src/convex/auth.config'
+import { defineAuthConfig } from 'nuxt-backend/auth.config'
 
 const originalConvexSiteUrl = process.env.CONVEX_SITE_URL
 
@@ -12,11 +12,11 @@ afterEach(() => {
   process.env.CONVEX_SITE_URL = originalConvexSiteUrl
 })
 
-describe('defineBackendAuthConfig', () => {
+describe('defineAuthConfig', () => {
   it('uses the default auth route', () => {
     process.env.CONVEX_SITE_URL = 'https://example.convex.site'
 
-    const authConfig = defineBackendAuthConfig()
+    const authConfig = defineAuthConfig()
 
     expect(authConfig.providers).toHaveLength(1)
     expect(authConfig.providers[0]).toMatchObject({
@@ -31,8 +31,8 @@ describe('defineBackendAuthConfig', () => {
   it('serves the JWKS under the auth route of the generated paths', () => {
     process.env.CONVEX_SITE_URL = 'https://example.convex.site'
 
-    const authConfig = defineBackendAuthConfig({
-      paths: { authRoute: '/internal/auth' },
+    const authConfig = defineAuthConfig({
+      paths: { auth: '/internal/auth' },
     })
 
     expect(authConfig.providers[0]).toMatchObject({
@@ -40,8 +40,7 @@ describe('defineBackendAuthConfig', () => {
     })
   })
 
-  it('refuses the removed basePath, and a path that is not one', () => {
-    expect(() => defineBackendAuthConfig({ basePath: '/auth' } as never)).toThrow(/backend\.authRoute/)
-    expect(() => defineBackendAuthConfig({ paths: { authRoute: 'auth' } })).toThrow(/paths\.authRoute is "auth"/)
+  it('refuses a path that is not one', () => {
+    expect(() => defineAuthConfig({ paths: { auth: 'auth' } })).toThrow(/paths\.auth is "auth"/)
   })
 })

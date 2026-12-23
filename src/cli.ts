@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { runMain } from 'citty'
-import { main } from './cli/main'
+import { runCli } from './cli/run'
 
-void runMain(main)
+void runCli(process.argv.slice(2))

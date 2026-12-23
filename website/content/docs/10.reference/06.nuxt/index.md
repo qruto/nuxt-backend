@@ -12,7 +12,7 @@ The Nuxt side of the package, by kind.
 
 ::card-group
   :::card{icon="i-lucide-function-square" title="Composables" to="/docs/reference/nuxt/composables"}
-  Signatures for every composable nuxt-backend registers in 0.2.0, by area, with the unit that brings each one the code does not have yet.
+  Every composable the module registers, by area, with its signature.
   :::
 
   :::card{icon="i-lucide-list-checks" title="Composable conventions" to="/docs/reference/nuxt/conventions"}

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 
 // The dev-only plugin that copies what the browser captures to the dev
 // server's local error log (DevTools › Monitoring): a composable's failed
@@ -7,7 +7,7 @@ import { backendError } from '../../src/convex/errors'
 // and never a refusal from the error catalog. The dev server's route is
 // stood in for by `fetch`; nothing leaves the test.
 
-const { default: plugin } = await import('../../src/runtime/vue/plugins/monitoring-log.client')
+const { default: plugin } = await import('../../src/runtime/plugins/monitoring-log.client')
 
 type Listener = (payload: unknown) => void
 const hooks = new Map<string, Listener>()

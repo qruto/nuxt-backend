@@ -5,21 +5,25 @@ import { runCommand } from 'citty'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { main } from '../../src/cli/main'
-import { CAPABILITY_NAMES } from '../../src/capabilities'
+import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
+import { BILLING_PROVIDER_NAMES } from '../../src/convex/billing/providers/types'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
+import { FINDINGS } from '../../src/diagnostics/findings'
+import { TASK_SKILLS } from '../../src/guidance/skills'
+import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { useCopy } from '../../website/composables/useCopy'
 import * as shared from '../../website/shared/console'
-import { APP_CAPABILITY_IDS } from '../../website/shared/docs-capabilities'
-import { HOME_MODULES, HOME_SERVICES, HOME_TRAITS } from '../../website/shared/home'
+import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CAPABILITIES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_TALLY, inWords } from '../../website/shared/home'
 import { CONSOLE_DETENTS, CONSOLE_PHONE_ROWS, consoleCommand, consoleTranscript, foldsOnPhone, INSTALL_COMMAND, typedRows, type ConsoleDetent } from '../../website/shared/console'
 import { SITE } from '../../website/shared/site'
 import { withoutComments } from '../helpers/html'
 import { BACKEND_CALL, namedComponents, reachableComponents, siteComponents } from './components'
-import { contentFile, read, walk } from './helpers'
+import { contentFile, frontmatter, read, walk } from './helpers'
 import { component, homeConsole, lcdRowCount, parts, renderComponent } from './sfc'
 
 // The homepage says what the package does in its own words and shows its
 // CLI's real output, so both are held to the code: each dial detent is what
-// `doctor --only <layer>` prints for a configured app, line for line; the
+// `doctor --only <capability>` prints for a configured app, line for line; the
 // install line is the Quickstart's; and the site's one description is the
 // same everywhere. Nothing on it is live: it never loads the backend
 // client, and its links into the playground leave the client's chunks
@@ -29,29 +33,32 @@ import { component, homeConsole, lcdRowCount, parts, renderComponent } from './s
 // set, its routes mounted, a billing catalog of two
 // plans and a provider that answers.
 const DEPLOYED_ENV = ['AUTH_SECRET', 'SITE_URL', 'BACKEND_ENVIRONMENT', 'EMAIL_API_KEY', 'EMAIL_FROM', 'EMAIL_WEBHOOK_SECRET', 'BILLING_ACCESS_TOKEN', 'BILLING_WEBHOOK_SECRET']
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env') return { stdout: `${DEPLOYED_ENV.join('\n')}\n`, stderr: '' }
     if (args[0] === 'function-spec') return { stdout: JSON.stringify({ url: 'https://happy-otter-123.convex.cloud', functions: [] }), stderr: '' }
-    if (args.includes('auth:authConfig')) return { stdout: JSON.stringify({ paths: { authRoute: '/api/auth', acceptInvitation: '/accept-invitation', keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } }), stderr: '' }
+    if (args.includes('backend:authConfig')) return { stdout: JSON.stringify({ paths: { auth: '/api/auth', acceptInvitation: '/accept-invitation', keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } }), stderr: '' }
     return { stdout: '', stderr: '' }
   }),
 }))
 vi.mock('../../src/cli/billing', async original => ({
   ...await original<typeof import('../../src/cli/billing')>(),
-  readBillingOrganizationState: async () => ({ slug: 'acme', allowMultipleSubscriptions: false, prorationBehavior: 'next_period', benefitRevocationGracePeriod: 0, preventTrialAbuse: true, portal: { updatePlan: true, pause: false }, benefitTypeByKey: {}, memberModel: true, membersReadable: true, customerEmailsOff: [], productByKey: {} }),
+  readBillingOrganizationState: async () => ({ slug: 'acme', allowMultipleSubscriptions: false, prorationBehavior: 'next_period', benefitRevocationGracePeriod: 0, preventTrialAbuse: true, portal: { updatePlan: true, pause: false }, featureKindByKey: {}, memberModel: true, membersReadable: true, customerEmailsOff: [], productByKey: {} }),
 }))
 
 describe('the console', () => {
   let app: string
   // The deployment and the provider are read through the CLI's own env: none
   // from the machine running the tests may stand in for the app's.
-  const MACHINE_ENV = ['NUXT_PUBLIC_CONVEX_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', ...DEPLOYED_ENV]
+  const MACHINE_ENV = ['NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', ...DEPLOYED_ENV]
 
   beforeAll(() => {
     app = mkdtempSync(join(tmpdir(), 'homepage-console-'))
     mkdirSync(join(app, 'backend'))
+    writeFileSync(join(app, 'nuxt.config.mjs'), 'export default {}\n')
     writeFileSync(join(app, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_ACCESS_TOKEN=polar_oat_example\n')
+    // backend.ts turns billing and AI on, so their checks run.
+    writeFileSync(join(app, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\n\nexport const backend = defineBackend({ ...config, billing: {}, ai: {} })\n')
     writeFileSync(join(app, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 1000 } }, team: { name: \'Team\', prices: { month: 3000 } } } }\n')
   })
   afterAll(() => rmSync(app, { recursive: true, force: true }))
@@ -61,29 +68,29 @@ describe('the console', () => {
     vi.restoreAllMocks()
   })
 
-  /** What `npx nuxt-backend doctor --only <layer>` prints for the app, line by line. */
-  async function doctor(layer: string): Promise<string[]> {
+  /** What `npx nuxt-backend doctor --only <capability>` prints for the app, line by line. */
+  async function doctor(capability: string): Promise<string[]> {
     for (const name of MACHINE_ENV) vi.stubEnv(name, undefined)
     // The webhook routes answer the unsigned probe as a mounted route does.
     vi.stubGlobal('fetch', vi.fn(async () => new Response('unsigned', { status: 401 })))
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await runCommand(main, { rawArgs: ['doctor', '--only', layer, '--cwd', app] })
+    await runCommand(main, { rawArgs: ['doctor', '--only', capability, '--cwd', app] })
     return log.mock.calls.map(call => call.join(' ')).join('\n').split('\n')
   }
 
-  it.each(CONSOLE_DETENTS.map(detent => [detent.layer, detent] as const))('%s: shows what `doctor --only` prints, every line in order, and its summary', async (layer, detent) => {
-    expect(CAPABILITY_NAMES).toContain(layer)
-    expect(consoleCommand(detent)).toBe(`npx nuxt-backend doctor --only ${layer}`)
-    expect(consoleTranscript(detent)).toEqual(await doctor(layer))
+  it.each(CONSOLE_DETENTS.map(detent => [detent.capability, detent] as const))('%s: shows what `doctor --only` prints, every line in order, and its summary', async (capability, detent) => {
+    expect(CAPABILITY_NAMES).toContain(capability)
+    expect(consoleCommand(detent)).toBe(`npx nuxt-backend doctor --only ${capability}`)
+    expect(consoleTranscript(detent)).toEqual(await doctor(capability))
   }, 30_000)
 
-  it.each(CONSOLE_DETENTS.map(detent => [detent.layer, detent] as const))('%s: links to docs that exist', (_layer, detent) => {
+  it.each(CONSOLE_DETENTS.map(detent => [detent.capability, detent] as const))('%s: links to docs that exist', (_capability, detent) => {
     expect(() => contentFile(detent.docs)).not.toThrow()
   })
 
-  it('has a detent for each layer a configured app checks clean', () => {
-    expect(CONSOLE_DETENTS.map(detent => detent.layer)).toEqual(['auth', 'billing', 'email', 'ai', 'protection', 'monitoring'])
+  it('has a detent for each capability a configured app checks clean', () => {
+    expect(CONSOLE_DETENTS.map(detent => detent.capability)).toEqual(['auth', 'billing', 'email', 'ai', 'protection', 'monitoring'])
   })
 
   // The untyped rest of every row stays in the page, invisible, so the LCD
@@ -100,14 +107,14 @@ describe('the console', () => {
   })
 })
 
-const detent = (layer: string) => CONSOLE_DETENTS.find(entry => entry.layer === layer)!
+const detent = (capability: string) => CONSOLE_DETENTS.find(entry => entry.capability === capability)!
 
 /** Server-rendered markup without the fragment comments Vue marks it with. */
 const markup = (html: string) => html.split('<!--[-->').join('').split('<!--]-->').join('')
 
-/** The home console rendered with `layer` on the dial, from the page's detents or `from`. */
-async function renderConsole(layer: string, from?: readonly ConsoleDetent[]): Promise<string> {
-  const { root, components } = homeConsole(layer, from)
+/** The home console rendered with `capability` on the dial, from the page's detents or `from`. */
+async function renderConsole(capability: string, from?: readonly ConsoleDetent[]): Promise<string> {
+  const { root, components } = homeConsole(capability, from)
   return markup(await renderComponent(root, {}, components))
 }
 
@@ -137,12 +144,12 @@ describe('the console on a phone', () => {
   it('folds every row past the first six but the summary, and nothing that fits', () => {
     expect(CONSOLE_PHONE_ROWS).toBe(6)
     for (const entry of CONSOLE_DETENTS) {
-      const count = lcdRowCount(entry.layer)
+      const count = lcdRowCount(entry.capability)
       const folded = Array.from({ length: count }, (_, index) => index).filter(index => foldsOnPhone(index, count))
       const expected = count > 7 ? Array.from({ length: count - 7 }, (_, index) => index + 6) : []
-      expect(folded, entry.layer).toEqual(expected)
+      expect(folded, entry.capability).toEqual(expected)
     }
-    expect(CONSOLE_DETENTS.filter(entry => lcdRowCount(entry.layer) > 7).map(entry => entry.layer)).toEqual(['billing', 'email', 'ai'])
+    expect(CONSOLE_DETENTS.filter(entry => lcdRowCount(entry.capability) > 7).map(entry => entry.capability)).toEqual(['billing', 'email', 'ai'])
   })
 
   it('draws a long transcript folded below sm only, with the fold marked above the summary', async () => {
@@ -176,7 +183,7 @@ describe('the console on a phone', () => {
 
   it('folds nothing and draws no key when the transcript fits', async () => {
     // Every detent the page has folds; a short transcript stands in.
-    const short: ConsoleDetent = { layer: 'agents', label: 'Agents', docs: '/docs/develop/agents', lines: [{ id: 'agent-login-path', status: 'pass', title: 'Agent sign-in route', message: 'Agent authorizations and the sign-in page agree on /login.' }] }
+    const short: ConsoleDetent = { capability: 'agents', label: 'Agents', docs: '/docs/start/agents', lines: [{ id: 'agent-login-path', status: 'pass', title: 'Agent sign-in route', message: 'Agent authorizations and the sign-in page agree on /login.' }] }
     const html = await renderConsole('agents', [short])
     expect(lcdRows(html)).toHaveLength(3)
     expect(html).not.toMatch(/max-sm:hidden|Show all/)
@@ -231,12 +238,12 @@ describe('the install line', () => {
   })
 })
 
-// The agents and closing sections are made of the parts the hero and the
-// console are (website/design.md §6): labels are `stamp`s, titles are
+// The other sections are made of the parts the hero and the console
+// are (website/design.md §6): labels are `stamp`s, titles are
 // cut, panels are plaques and wells are slots, with no recipe of their own.
-describe('the sections after the console', () => {
+describe('the sections around the console', () => {
   const LEGACY = ['engraved', 'engraved-sm', 'embossed', 'embossed-sm', 'noise', 'hbtn', 'hbtn--primary', 'eyebrow']
-  it.each(['Modules', 'AllInOne', 'ClosingCta'])('%s has no style block, no hand-rolled label and no legacy recipe', (name) => {
+  it.each(['Capabilities', 'Wiring', 'Providers', 'Agents', 'ClosingCta'])('%s has no style block, no hand-rolled label and no legacy recipe', (name) => {
     const source = read(`website/components/home/${name}.vue`)
     expect(source).not.toMatch(/<style\b|text-transform|\buppercase\b|letter-spacing|tracking-/)
     const classes = [...source.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, list]) => list!.split(/\s+/))
@@ -246,24 +253,105 @@ describe('the sections after the console', () => {
   })
 })
 
-describe('the layers and the services', () => {
-  it('names every app layer of the release, in its order, once', () => {
-    expect(HOME_MODULES.map(module => module.layer)).toEqual(APP_CAPABILITY_IDS)
+describe('the capabilities', () => {
+  it('are every one of the registry, in its order, once', () => {
+    expect(HOME_CAPABILITIES.map(entry => entry.capability)).toEqual(CAPABILITY_NAMES)
   })
 
-  it.each(HOME_MODULES.map(module => [module.layer, module.docs] as const))('%s links to docs that exist', (_layer, docs) => {
-    expect(() => contentFile(docs)).not.toThrow()
+  // The light is the docs page's own status: one that turns experimental,
+  // or stable, turns its plaque with it, and a page ahead of the code has
+  // no light to show.
+  it.each(HOME_CAPABILITIES.map(entry => [entry.capability, entry] as const))('%s links to a docs page of its status', (_capability, { docs, status }) => {
+    const said = frontmatter(read(contentFile(docs))).status
+    expect(said === 'experimental' ? said : 'available').toBe(status)
+    expect(said).not.toBe('planned')
   })
 
-  it('says how many layers and services there are where the hero counts them', () => {
-    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
-    expect(read('website/components/home/Hero.vue')).toContain(`${words[HOME_MODULES.length]} layers · ${words[HOME_SERVICES.length]} services`)
+  it('and the billing providers are counted over the hero\'s title from the registries', () => {
+    expect(HOME_TALLY).toBe(`One module · ${inWords(CAPABILITY_NAMES.length)} capabilities · ${inWords(BILLING_PROVIDER_NAMES.length)} billing providers`)
+    expect(read('website/components/home/Hero.vue')).toContain('<span class="stamp">{{ HOME_TALLY }}</span>')
   })
 })
 
-describe('the all-in-one section', () => {
-  it.each(HOME_TRAITS.map(trait => [trait.title, trait.link.to] as const))('%s links to docs that exist', (_title, to) => {
-    expect(() => contentFile(to)).not.toThrow()
+describe('the wiring', () => {
+  const page = read('website/content/index.md')
+
+  it('shows the starter\'s backend.ts, whole', () => {
+    const shown = page.match(/::home-wiring\n[\s\S]*?```ts \[backend\/backend\.ts\]\n([\s\S]*?)\n```/)?.[1]
+    expect(shown).toBe(read('templates/starter/backend/backend.ts').trimEnd())
+    expect(shown).toContain('defineBackend(config)')
+  })
+
+  it('names every file init writes, once, and one as the app\'s own', () => {
+    expect(HOME_FILES.flatMap(group => group.files).sort()).toEqual(Object.keys(BACKEND_FILE_TEMPLATES).sort())
+    expect(HOME_FILES.find(group => group.owner === 'Yours')?.files).toEqual(['backend.ts'])
+    for (const file of HOME_FILES.find(group => group.owner === 'Managed')!.files) expect(read(`templates/starter/backend/${file}`), file).toMatch(/^\/\/ nuxt-backend: managed/)
+  })
+
+  it('counts the public functions the starter\'s lock lists', () => {
+    const lock = JSON.parse(read('templates/starter/backend/api.lock.json')) as { functions: Record<string, string> }
+    expect(HOME_FUNCTIONS).toBe(Object.keys(lock.functions).length)
+  })
+})
+
+describe('the providers', () => {
+  it('are the registry\'s, and each cell says its value', () => {
+    expect(HOME_PROVIDERS.map(provider => provider.id)).toEqual(BILLING_PROVIDER_NAMES)
+    const values = Object.fromEntries(HOME_PROVIDER_ROWS.map(row => [row.name, row.cells.map(cell => cell.text)]))
+    const of = (pick: (capabilities: (typeof BILLING_CAPABILITIES)['polar']) => string) => BILLING_PROVIDER_NAMES.map(name => pick(BILLING_CAPABILITIES[name]))
+    expect(values).toEqual({
+      'Pause a subscription': of(({ pause }) => ({ 'until-date': 'Until a date', 'until-resumed': 'Until resumed', 'none': 'No' })[pause]),
+      'Refunds': of(({ refunds }) => ({ partial: 'Any amount', full: 'Whole orders', none: 'No' })[refunds]),
+      'Invoices': of(({ invoices }) => ({ link: 'Hosted page', pdf: 'PDF', none: 'By email only' })[invoices]),
+      'Meters at the provider': of(({ meters }) => meters ? 'Yes' : 'No'),
+      'Several currencies': of(({ currencies }) => currencies ? 'Yes' : 'No'),
+    })
+  })
+
+  // Nothing here may read as proven on a provider: the table is the code's
+  // own answer, and the page it links marks what no sandbox has run.
+  it('say the table is what the adapters support, and link the matrix that marks what has not run', () => {
+    const source = read('website/components/home/Providers.vue').replace(/\s+/g, ' ')
+    expect(source).toContain('what each adapter supports in code')
+    expect(source).toContain('to="/docs/build/billing/providers"')
+    expect(frontmatter(read(contentFile('/docs/build/billing/providers'))).status === 'experimental').toBe(source.includes('<span class="stamp">Experimental</span>'))
+  })
+})
+
+describe('the figures and the commands', () => {
+  it('count the doctor\'s findings, and the ones that fail production', () => {
+    const findings = Object.values(FINDINGS)
+    expect(HOME_FINDINGS).toEqual({ all: findings.length, failProduction: findings.filter(finding => finding.prod === 'fail').length })
+  })
+
+  it('count the task skills the package ships', () => {
+    expect(HOME_AGENT_TOOLS.map(tool => tool.body).join(' ')).toContain(`${inWords(TASK_SKILLS.length)} task skills`)
+  })
+
+  // A number typed into a block goes stale with the next release.
+  it('are never typed into a block', () => {
+    for (const file of walk('website/components/home', ['.vue'])) {
+      const template = read(file).split('<template>\n').slice(1).join('')
+      const words = withoutComments(template).replace(/"[^"]*"/g, '').replace(/<[^>]*>|\{\{[^}]*\}\}/g, ' ')
+      expect(words.match(/\b(?:\d+|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi), file).toBeNull()
+    }
+  })
+
+  it('run commands the CLI has', () => {
+    const said = [...walk('website/components/home', ['.vue']).map(file => read(file)), read('website/shared/home.ts')].join('\n')
+    const commands = [...said.matchAll(/npx nuxt-backend ([a-z]+)/g)].map(([, command]) => command!)
+    expect(AGENT_FILES_COMMAND).toBe('npx nuxt-backend init --agents')
+    expect(new Set(commands)).toEqual(new Set(['doctor', 'init', 'mcp']))
+    for (const command of commands) expect(Object.keys(main.subCommands!)).toContain(command)
+  })
+
+  it('link to docs that exist', () => {
+    const links = [
+      ...HOME_AGENT_TOOLS.map(tool => tool.link.to),
+      ...walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/\sto="(\/docs\/[^"]+)"/g)].map(([, to]) => to!)),
+    ]
+    expect(links.length).toBeGreaterThan(8)
+    for (const to of links) expect(() => contentFile(to.split('#')[0]!), to).not.toThrow()
   })
 })
 
@@ -312,7 +400,7 @@ describe('the backend client', () => {
   const blocks = namedComponents(read('website/content/index.md'))
 
   it('is never loaded by the homepage, nor by the chrome around every page', () => {
-    expect(blocks).toEqual(['HomeHero', 'HomeModules', 'HomeConsole', 'HomeAllInOne', 'HomeClosingCta'])
+    expect(blocks).toEqual(['HomeHero', 'HomeCapabilities', 'HomeWiring', 'HomeProviders', 'HomeConsole', 'HomeAgents', 'HomeClosingCta'])
     const reached = reachableComponents([...blocks, ...chrome], components)
     expect([...reached.keys()]).toContain('HomeCommandSlot')
     for (const [name, file] of reached) {

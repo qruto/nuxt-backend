@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type DatabaseHooks, mergeDatabaseHooks } from '../../src/convex/client/hooks'
+import { type DatabaseHooks, mergeDatabaseHooks } from '../../src/convex/auth/hooks'
 
 type BeforeHook = (entity: Record<string, unknown>, ctx: unknown) => Promise<unknown>
 type AfterHook = (entity: Record<string, unknown>, ctx: unknown) => Promise<void>

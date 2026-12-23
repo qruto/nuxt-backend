@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { lastRunPath } from '../../src/analyze/report'
 import type { AnalyzeReport, BundleReport } from '../../src/analyze/types'
-import { COMMAND_CONTRACTS } from '../../src/cli/contract'
+import { COMMAND_CONTRACTS, type Envelope } from '../../src/cli/contract'
 import { main } from '../../src/cli/main'
+// Registers the command's contract, as running it would.
+import '../../src/cli/analyze'
 
 // The analyzer and the Nuxt build, which the command runs: nothing here bundles or builds.
 const measured = vi.hoisted(() => ({ convex: vi.fn(), nuxt: vi.fn() }))
@@ -65,15 +67,15 @@ describe('the analyze command', () => {
 
   it('exits 1 over a budget, and names what is over', async () => {
     await run(['--max-convex', '4MB'])
-    expect(err.join('\n')).toContain('over budget: convex bundle is 5.00 MB, 1.00 MB over --max-convex 4.00 MB')
+    expect(out.join('\n')).toContain('over budget: convex bundle is 5.00 MB, 1.00 MB over --max-convex 4.00 MB')
     expect(process.exitCode).toBe(1)
   })
 
   it('prints the report as one JSON document with --json', async () => {
     await run(['--json', '--only', 'convex'])
-    const printed = JSON.parse(out.join('\n')) as AnalyzeReport
-    expect(printed).toMatchObject({ version: 1, failures: [] })
-    expect(printed.bundles.map(item => item.id)).toEqual(['convex'])
+    const printed = JSON.parse(out.join('\n')) as Envelope<AnalyzeReport>
+    expect(printed).toMatchObject({ ok: true, command: 'analyze', data: { version: 1, failures: [] } })
+    expect(printed.data.bundles.map(item => item.id)).toEqual(['convex'])
     expect(measured.nuxt).not.toHaveBeenCalled()
   })
 
@@ -93,7 +95,7 @@ describe('the analyze command', () => {
     expect(err.join('\n')).toContain('--max-server needs the Nuxt build: drop --only convex')
     await run(['--only', 'nuxt', '--max-convex', '1MB'])
     expect(err.join('\n')).toContain('--max-convex needs the Convex bundle: drop --only nuxt')
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(measured.convex).not.toHaveBeenCalled()
   })
 

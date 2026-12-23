@@ -2,28 +2,175 @@
 
 # Upgrading: renamed and removed names
 
-The names a release renamed, reshaped or removed, under the Upgrade page section that explains
-each, newest first: every composable, component, factory, type and constant the page lists as
-gone, and the calls and options whose shape changed. When code written for an earlier version
-fails on a name, find it in the **Was** column and write what **Now** says; the section's link
-has the reasons and every step. The core skill's `references/renames.json`, in
+The names a release since `0.7.0` renamed, reshaped or removed, under the Upgrade page section
+that explains each, newest first: every composable, component, factory, type and constant the
+page lists as gone, and the calls and options whose shape changed. When code written for an
+earlier version fails on a name, find it in the **Was** column and write what **Now** says; the
+section's link has the reasons and every step. The core skill's `references/renames.json`, in
 `nuxt-backend`, holds the same entries as data.
 
 - **renamed**: the same thing under a new name.
 - **reshaped**: the same name, called or read differently.
 - **removed**: gone. **Now** names what to use instead; a — means nothing replaces it.
 
+An app on `0.2` to `0.6` first makes the edits of the releases it skipped, oldest first, from the
+[Upgrade page as `0.6.0` published it](https://github.com/qruto/nuxt-backend/blob/v0.6.0/website/content/docs/05.ship/6.releases/4.upgrade.md), then the ones here. An app built
+on a preview of `main` before `0.2.0` starts on the
+[Upgrade page as `0.2.1` published it](https://github.com/qruto/nuxt-backend/blob/v0.2.1/website/content/docs/05.ship/6.releases/4.upgrade.md).
+
 `npx nuxt-backend upgrade` rewrites none of this: make each edit in the app's code yourself.
 After it, run `npx nuxt-backend doctor`, and `npx nuxt-backend init --agents` to refresh the app's
 agent files and skills.
 
-## [An idle app makes fewer function calls, and the streaming component is yours to mount](https://nuxt-backend.dev/docs/ship/releases/upgrade#an-idle-app-makes-fewer-function-calls-and-the-streaming-component-is-yours-to-mount)
+## Renamed one for one
 
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `app.use(persistentTextStreaming)` | — | removed | the scaffold no longer mounts it: delete the import and the mount from `backend/convex.config.ts` in an app that never calls `ai.stream`, as the component runs a cron every minute; an app that calls it keeps the mount |
+| Was | Now |
+|---|---|
+| `SetupEmailOptions` | `EmailOptions` |
+| `SetupPresenceOptions` | `PresenceOptions` |
+| `SetupAccessOptions` | `AccessOptions` |
+| `SetupAiConfig` | `AiOptions` |
+| `SetupStorageOptions` | `StorageOptions` |
+| `SetupNotificationsOptions` | `NotificationsOptions` |
+| `SetupBillingConfig` | `BillingOptions` |
+| `SetupReferralsOptions` | `ReferralsOptions` |
+| `SetupAuthOptions` | `AuthOptions` |
+| `SetupAuditOptions` | `EventsOptions` |
+| `SetupAccountOptions` | `AccountOptions` |
+| `SetupAdminOptions` | `AdminOptions` |
+| `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` |
+| `backendTestAliases` | `backendVitest` |
+| `defineBackendAuthConfig` | `defineAuthConfig` |
+| `DefineBackendAuthConfigOptions` | `AuthConfigOptions` |
+| `RetentionSchedule` | `CronSchedule` |
+| `backendEnv` | `env` |
+| `backendEnvironment` | `stage` |
+| `BackendEnvironment` | `Stage` |
+| `RateLimitConfig` | `LimitsOptions` |
+| `checkingIn` | `withCheckIn` |
+| `reportingErrors` | `withReporting` |
+| `BackendCronSchedule` | `CronSchedule` |
+| `defineBackendTestApp` | `backendTest` |
+| `stubBillingProvider` | `stubBilling` |
+| `stubStorageFetch` | `stubStorage` |
+| `BackendTestApp` | `BackendTest` |
+| `BackendTestAppOptions` | `BackendTestOptions` |
+| `StubBillingProviderOptions` | `StubBillingOptions` |
+| `StubStorageFetchOptions` | `StubStorageOptions` |
+| `createBackendMock` | `mockBackend` |
+| `BackendMock` | `MockBackend` |
+| `BackendMockInit` | `MockBackendOptions` |
+| `AuthorizationWorkspace` | `Workspace` |
+| `FunctionUser` | `User` |
+| `FunctionWorkspace` | `Workspace` |
+| `ALL_EMAIL_EVENTS` | `EMAIL_EVENTS` |
+| `AnnouncementsConsole` | `AdminAnnouncements` |
+| `EmailLinkView` | `EmailLink` |
+| `EmailTemplateData` | `EmailData` |
+| `EmailWebhookEvent` | `EmailEvent` |
+| `InboxConsole` | `AdminInbox` |
+| `LiveAnnouncement` | `Announcement` |
+| `SuppressionsPage` | `SuppressionPage` |
+| `AccessConsole` | `AdminAccess` |
+| `WaitlistConsole` | `AdminWaitlist` |
+| `WaitlistEntryRow` | `WaitlistEntry` |
+| `FLAG_TARGETS_MAX` | `MAX_FLAG_TARGETS` |
+| `MAINTENANCE_MESSAGE_MAX` | `MAX_MAINTENANCE_MESSAGE` |
+| `AdminJobView` | `AdminJob` |
+| `AiCosts` | `AdminCosts` |
+| `ChatConfig` | `ChatOptions` |
+| `DefineJobQueueOptions` | `JobQueueOptions` |
+| `JobView` | `Job` |
+| `KnowledgeConfig` | `KnowledgeOptions` |
+| `MeteredActionConfig` | `MeteredActionOptions` |
+| `MeteredStreamConfig` | `MeteredStreamOptions` |
+| `ModerationConfig` | `ModerationOptions` |
+| `ModerationVerdict` | `Moderation` |
+| `SIGNED_URL_TTL_MAX_MS` | `MAX_SIGNED_URL_TTL` |
+| `SIGNED_URL_TTL_MS` | `SIGNED_URL_TTL` |
+| `ShareLinkState` | `ShareLink` |
+| `NotificationsPage` | `NotificationPage` |
+| `SearchConfig` | `SearchOptions` |
+| `WaitlistStatusView` | `WaitlistPlace` |
+| `defineBillingCatalog` | `defineCatalog` |
+| `BillingConsole` | `AdminBilling` |
+| `RevenueReport` | `AdminRevenue` |
+| `ALL_BILLING_EVENTS` | `BILLING_EVENTS` |
+| `BillingCatalog` | `Catalog` |
+| `BillingCatalogDiscount` | `Discount` |
+| `CampaignAttribution` | `Campaign` |
+| `CancelFlowState` | `CancelFlow` |
+| `CheckoutRequest` | `CheckoutOptions` |
+| `ClientProrationBehavior` | `Proration` |
+| `CustomerEntitlements` | `Entitlements` |
+| `GiftRecord` | `Gift` |
+| `PricedPack` | `Pack` |
+| `PricedPlan` | `Plan` |
+| `PricedPlanPrice` | `Price` |
+| `ProrationBehavior` | `Proration` |
+| `QuotaUsage` | `Quota` |
+| `ReferralCodeView` | `ReferralCode` |
+| `ReferralConsole` | `AdminReferrals` |
+| `ReferralEntry` | `Referral` |
+| `RefundCreditsEvent` | `RefundCreditsOptions` |
+| `RefundRequest` | `RefundOrderOptions` |
+| `SpendCreditsEvent` | `SpendCreditsOptions` |
+| `SpendReservation` | `Reservation` |
+| `UsageHistoryOptions` | `UsageOptions` |
+| `WithdrawalPeriod` | `Withdrawal` |
+| `BillingOrder` | `Order` |
+| `ChangePlanRequest` | `ChangePlanOptions` |
+| `CheckoutSession` | `Checkout` |
+| `InvoiceAnswer` | `Invoice` |
+| `ReferralsView` | `Referrals` |
+| `RefundRecord` | `Refund` |
+| `ServerCheckoutOptions` | `CheckoutOptions` |
+| `UpdateSubscriptionOptions` | `ChangePlanOptions` |
+| `DeviceSession` | `Session` |
+| `CampaignTouch` | `Campaign` |
+| `RecordedBackendEvent` | `BackendEvent` |
+| `SourceView` | `Source` |
+| `ConsentView` | `Consent` |
+| `ConsentsView` | `Consents` |
+| `OnboardingState` | `Onboarding` |
+| `StorageChoice` | `CookieChoice` |
+| `AppealView` | `Appeal` |
+| `FunnelReport` | `AdminFunnel` |
+| `ReportsConsole` | `AdminReports` |
+| `WebhookDeliveryRow` | `WebhookDelivery` |
+| `AuthCreatedUser` | `User` |
+| `AuthDeletedUser` | `User` |
+| `WorkspaceHookWorkspace` | `Workspace` |
+| `ActivationView` | `Activation` |
+| `IMPERSONATION_SESSION_SECONDS` | `IMPERSONATION_TTL` |
+| `<CheckoutLink>` | `<BillingCheckoutLink>` |
+| `<CustomerPortalLink>` | `<BillingPortalLink>` |
+| `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` |
+| `NeutralSubscription` | `ProviderSubscription` |
+| `ProviderHttpError` | `BillingHttpError` |
+| `ProviderUnsupportedError` | `BillingUnsupportedError` |
+| `BillingCatalogIds` | `CatalogIds` |
+| `NeutralBillingEvent` | `BillingEvent` |
+| `NeutralOrder` | `ProviderOrder` |
+| `NeutralRefund` | `Refund` |
+| `NeutralSubscriptionStatus` | `SubscriptionStatus` |
+| `ProviderCapabilities` | `BillingCapabilities` |
+| `CommerceProvider` | `BillingProvider` |
+| `CallerRule` | `Policy` |
+| `formatBillingAmount()` | `formatMoney` |
+| `cancelPendingChange()` | `cancelPlanChange` |
+| `useBackendPagePath()` | `usePagePath` |
+| `useAdmin()` | `useAdminDirectory()` |
+| `useAccessAdmin()` | `useAdminAccess` |
+| `useWaitlistAdmin()` | `useAdminWaitlist` |
+| `useFlagAdmin()` | `useAdminFlags` |
+| `useReferralAdmin()` | `useAdminReferrals` |
+| `useAnnouncementsAdmin()` | `useAdminAnnouncements` |
+| `useInboxAdmin()` | `useAdminInbox` |
+| `LegalDetailView` | `UseLegalDetailReturn` |
+| `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
-## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
+## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -32,150 +179,990 @@ agent files and skills.
 | `listByName` | `listByName` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
 | `listSteps` | `listSteps` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
 
-## [The module requires Nuxt 4.7.0](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-requires-nuxt-470)
+## [One file, `backend.ts`, wires the backend](https://nuxt-backend.dev/docs/operate/releases/upgrade#one-file-backendts-wires-the-backend)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `^4.6.2` | `^4.7.0` | reshaped | the module's Nuxt compatibility: Nuxt 4.6 no longer builds with Vite 8.4, so move the app to Nuxt 4.7.0 or later |
+| `setupRateLimiter` | `defineBackend({ limits })` | removed | one shared limiter: your own limits merge into `DEFAULT_LIMITS` through the `limits` option, and `backend.limits.limit(ctx, name)` checks them |
+| `createFunctions` | `backend.functions` | removed | `backend.ts` destructures `user`, `member` and `admin` from `backend.functions`; the builders' limits are the `limits` option |
+| `RegisterBackendRoutesOptions` | `BackendOptions` | removed | custom route paths are the `routes` key of the options |
+| `AuthorizationComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `CreateFunctionsOptions` | `BackendOptions` | removed | the builders' limits are the `limits` key of the options |
+| `FunctionsBilling` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `FunctionsComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `FunctionsRateLimiter` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `RateLimiterComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `authed` | `backend.functions.user` | renamed | a builder is named for the access policy it applies; a file with a `user` of its own imports the builder under another name |
+| `workspace` | `backend.functions.member` | renamed | the builder only: `ctx.workspace` keeps its name |
+| `rateLimits` | `defineBackend({ limits })` | renamed | one `limits` key holds your own limits and names the limit each builder spends |
+| `auth.onUserCreated` | `hooks['user:created']` | renamed | a function `(ctx, user) => …`, where 0.6 took a reference to an internal mutation |
+| `auth.onUserDeleted` | `hooks['user:deleted']` | renamed | a function `(ctx, user) => …`, where 0.6 took a reference to an internal mutation |
+| `defineBackend<DataModel>()(options)` | `defineBackend(options)` | reshaped | one plain call: its types come from `Register`, which `config.generated.ts` augments, and it takes no `components` or builders |
+| `backend/<domain>.ts` | `backend/backend.ts` | removed | the wiring files are gone: `export * from 'nuxt-backend/api'` deploys the functions, and a file's setup options are its domain's key in `defineBackend`; keep a file only for functions of your own |
+| `backend/functions.ts` | `backend/backend.ts` | removed | `backend.ts` destructures `user`, `member` and `admin` from `backend.functions` |
+| `backend/rateLimiter.ts` | `backend/backend.ts` | removed | one shared limiter, set by the `limits` option |
+| `backend/webhooks.ts` | `backend/backend.ts` | removed | its two functions arrive through the star |
+| `backend/convex.config.ts` | `backend/convex.config.ts` | reshaped | managed: `upgrade` writes it with the marker line, the `backend` component, the Convex components it uses and `forwardEnv(app.env)`; delete the marker to own it |
+| `backend/auth.config.ts` | `backend/auth.config.ts` | reshaped | managed: `export default defineAuthConfig(config)`, with the generated `config` |
+| `backend/http.ts` | `backend/http.ts` | reshaped | managed, two lines: `import './backend'` and `export { default } from 'nuxt-backend/http'` |
+| `backend/paths.generated.ts` | `backend/config.generated.ts` | removed | one generated config: `config.paths` |
+| `backend/brand.generated.ts` | `backend/config.generated.ts` | removed | one generated config: `config.brand` |
+| `backend/labels.generated.ts` | `backend/config.generated.ts` | removed | one generated config: `config.labels` |
+| `app.use(persistentTextStreaming)` | — | removed | the component runs a cron every minute, so the managed `convex.config.ts` mounts it only in an app that calls `ai.stream`; in a file of your own, delete the import and the mount unless you stream |
+| `@convex-dev/sharded-counter` | — | removed | quotas keep their counts in the backend component: the managed `convex.config.ts` mounts no `shardedCounter`, so drop the dependency |
+| `workspaces.onCreate` | `hooks['workspace:created']` | renamed | a function `(ctx, { workspace, userId }) => …`; it hears of a person's own workspace too, which 0.6 never told |
+| `workspaces.onMemberAdded` | `hooks['member:added']` | renamed | a function `(ctx, { workspace, userId, role }) => …` |
+| `workspaces.onMemberRemoved` | `hooks['member:removed']` | renamed | a function `(ctx, { workspace, userId, role }) => …`; it hears of a member who leaves too, where 0.6 told of a removal alone |
+| `setupAudit({ onEvent })` | `hooks['event:recorded']` | renamed | a function `(ctx, event) => …` in an action of its own, where 0.6 took a reference to an internal action |
+| `defineJobQueue({ onJobEnd })` | `hooks['job:ended']` | renamed | a function `(ctx, job) => …` in a mutation of its own, for every queue, where 0.6 took a reference: for work outside the database, schedule an action from it |
+| `credits.onCreditsLow` | `hooks['credits:low']` | renamed | a function `(ctx, event) => …`; it needs `ai.credits.lowBalanceThreshold` |
+| `credits.onCreditsExhausted` | `hooks['credits:exhausted']` | renamed | a function `(ctx, event) => …` |
+| `setupEmail({ events })` | `hooks['email:event']` | renamed | one function `(ctx, event) => …` for every verified event: `event.type` narrows `event.data`, and `event.id` is the delivery's signed id |
+| `setupEmail({ onUnknownEvent })` | `hooks['email:event']` | renamed | an event newer than the package reaches the same hook |
+| `setupEmail` | `defineBackend({ email })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAccess` | `defineBackend({ access })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupWaitlist` | `defineBackend({ access: { waitlist } })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupFlags` | `defineBackend({ flags })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupWorkflows` | `backend.workflows` | removed | the workflow manager is `backend.workflows`: `backend.workflows.start(ctx, ref, args)` |
+| `setupAi` | `defineBackend({ ai })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupStorage` | `defineBackend({ storage })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupNotifications` | `defineBackend({ notifications })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `access.memberTickets({ … }).api` | `access: { memberTickets: { … } }` | reshaped | an option of `defineBackend`: `getMemberTicket` and `issueMemberTicket` arrive through `export * from 'nuxt-backend/api'` and refuse as `unavailable` until it is set |
+| `graceMs` | `account: { grace }` | renamed | still in milliseconds |
+| `workspaces.invitationExpiresIn` | `workspaces.invitationExpiresIn` | reshaped | in milliseconds, where it was seconds: `7 * DAY`; under an hour is refused when you push |
+| `retention: { finalizedMs, abandonedMs }` | `email: { retention: { finalized, abandoned } }` | reshaped | still in milliseconds |
+| `email.cleanup(ctx, { olderThanMs })` | `email.cleanup(ctx, { olderThan })` | reshaped | and `cleanupAbandoned`; still in milliseconds |
+| `caps.sunsetAfterDays` | `email: { caps: { sunsetAfter } }` | reshaped | in milliseconds, where it was days: `180 * DAY` |
+| `winBack: { days }` | `email: { lifecycle: { winBack: { after } } }` | reshaped | in milliseconds, where it was days: `[7 * DAY, 30 * DAY]` |
+| `giftLimit: { max, days }` | `billing: { giftLimit: { rate, period } }` | reshaped | the words of every other limit: `{ rate: 10, period: 30 * DAY }` |
+| `moderation: { log: { days } }` | `ai: { moderation: { log: { ttl } } }` | reshaped | in milliseconds, where it was days: `365 * DAY` |
+| `checkIn({ durationMs })` | `checkIn({ duration })` | reshaped | still in milliseconds |
+| `useAdminDirectory().ban(id, { expiresIn })` | `useAdminDirectory().ban(id, { expiresIn })` | reshaped | in milliseconds, where it was seconds |
+| `email.contacts.add(payload)` | `email.contacts.create({ email, segmentIds })` | reshaped | answers `{ id }`; `segmentIds` names the segments to put the person in |
+| `email.segments, email.contacts, email.broadcasts` | `email.segments, email.contacts, email.broadcasts` | reshaped | take and answer the package's own types, where they passed Resend's through: `list` of segments and broadcasts answers an array, `contacts.list({ segmentId, paginationOpts })` a page, `contacts.get(email)` a contact or `null`, and times are in epoch milliseconds; `broadcasts.create` takes `html`, no `react` |
+| `memberTickets({ referrals })` | — | removed | with the `referrals` key set, each friend a member's ticket admits counts as the member's referral by itself |
+| `EmailComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `InboundRateLimiter` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `SetupEmailOptions` | `EmailOptions` | renamed |  |
+| `SetupPresenceOptions` | `PresenceOptions` | renamed |  |
+| `AccessComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `AccessEmail` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `SetupAccessOptions` | `AccessOptions` | renamed |  |
+| `SetupWaitlistOptions` | `WaitlistOptions` | removed | merged into `WaitlistOptions`, the `waitlist` key of the options |
+| `FlagsComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `SetupFlagsOptions` | `Record<string, FlagDefinition>` | removed | the `flags` key takes the flags themselves: `flags: defineFlags({ … })` |
+| `WorkflowComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `AiComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `AiRateLimiter` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `JobQueueComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `SetupAiConfig` | `AiOptions` | renamed |  |
+| `SetupStorageOptions` | `StorageOptions` | renamed |  |
+| `StorageComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `NotificationsComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `NotificationsEmail` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `SetupNotificationsOptions` | `NotificationsOptions` | renamed |  |
+| `setupPresence` | `defineBackend({ presence })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `PresenceComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `PresenceSetup` | `Backend['presence']` | removed | the domain object is `backend.presence` |
+| `setupBilling({ requireAdmin })` | `admin: { adminRoles, adminUserIds }` | removed | billing's administrator functions (`getAdminBilling`, `getAdminRevenue`, `refundOrder`, `getAdminReferrals`, `resolveReferral`) are `admin` policies: the one administrators list decides, the role read fresh, in person, and a refund on a sign-in from the last ten minutes. Name a finance team by its role in `adminRoles`, or its accounts in `adminUserIds` |
+| `setupBilling({ rateLimiter })` | `defineBackend({ limits })` | removed | billing spends the one limiter `defineBackend` builds: `write` per caller on every write, and `billingSync` per billing entity on each call that reaches the provider, always on. Tune either with `limits: { billingSync: { … } }` |
+| `setupBilling` | `defineBackend({ billing })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupReferrals` | `defineBackend({ referrals })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `AccountBillingErasure` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `AccountBillingErasureInput` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `AccountBillingExport` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `BillingAudit` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `BillingComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `BillingEmail` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `BillingRateLimiter` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `ReferralComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `ReferralRefs` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `SetupBillingConfig` | `BillingOptions` | renamed |  |
+| `SetupReferralsOptions` | `ReferralsOptions` | renamed |  |
+| `setupAuth` | `defineBackend({ auth })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAudit` | `defineBackend({ events })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAccount` | `defineBackend({ account })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAdmin` | `defineBackend({ admin })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupWebhooks` | — | removed | the webhook delivery log needs no setup: `listAdminWebhooks` and `replayWebhook` arrive through the star |
+| `adminRoles` | `admin: { adminRoles, adminUserIds }` | renamed | and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue, the health detail, billing's administrator functions, Better Auth's admin plugin and the `admin` builder all read; `email`, `events`, `access`, `ai` and `auth.admin` take neither key |
+| `AuthAccess` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `AuthAccount` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `AuthAudit` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `AuthEmail` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `AuthIntegrations` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `AuthRateLimiter` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `AuthSetupComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `SetupAuthOptions` | `AuthOptions` | renamed |  |
+| `AuditComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `SetupAuditOptions` | `EventsOptions` | renamed |  |
+| `AccountComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `AccountGate` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
+| `SetupAccountOptions` | `AccountOptions` | renamed |  |
+| `AdminComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `SetupAdminOptions` | `AdminOptions` | renamed |  |
+| `SetupAdminReportsOptions` | `ReportsOptions` | removed | merged into `ReportsOptions`, the `reports` key of the options |
+| `SetupWebhooksOptions` | — | removed | the delivery log takes no options |
+| `WebhooksComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
 
-## [A composable falls back when the app lacks its backend file](https://nuxt-backend.dev/docs/ship/releases/upgrade#a-composable-falls-back-when-the-app-lacks-its-backend-file)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `api` | `_generated/api.d.ts` | reshaped | the packaged plugin provides only the modules `_generated/api.d.ts` lists, so a namespace it doesn't list reads as absent and its composable falls back; an app that commits `_generated/` commits it again after adding a backend file |
-
-## [`doctor --fix` asks before it syncs email, and a deploy runs the package's migrations](https://nuxt-backend.dev/docs/ship/releases/upgrade#doctor---fix-asks-before-it-syncs-email-and-a-deploy-runs-the-packages-migrations)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `doctor --fix` | `--yes` | reshaped | the email sync is planned as a dry run and applied on a yes at a terminal or with `--yes`; without either it lists the plan and writes nothing, and a sync that fails fails `doctor --fix` |
-| `npx nuxt-backend upgrade --prod --yes` | `npx nuxt-backend deploy` | reshaped | `deploy` and `deploy --build` run the package's data migrations and the workpool's backfill after a production push; the `upgrade --prod --yes` step after them finds nothing left, and stays only after a deploy that runs `convex deploy` itself |
-
-## [A replaced page follows its shape, and `nuxt dev` serves its modules from a path of their own](https://nuxt-backend.dev/docs/ship/releases/upgrade#a-replaced-page-follows-its-shape-and-nuxt-dev-serves-its-modules-from-a-path-of-their-own)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `/_nuxt/` | `/_dev/` | reshaped | on `nuxt dev`, an app that sets no `app.buildAssetsDir` gets its modules from `/_dev/`, and every module is served `Cache-Control: no-cache` unless the app sets its own in `vite.server.headers`; match `/_dev/` in a dev proxy rule or test matcher |
-| `r/[...slug].vue` | `app/pages/r/[code].vue` | reshaped | only a page of the packaged page's shape replaces it; a catch-all or optional page leaves the packaged page beside it |
-
-## [Plan switches ask first, and prices keep their currency's own digits](https://nuxt-backend.dev/docs/ship/releases/upgrade#plan-switches-ask-first-and-prices-keep-their-currencys-own-digits)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `<PricingTable>` | `proration: 'invoice'` | reshaped | a subscriber's switch asks first and bills the difference at once; a gifted plan's holder checks the new plan out; `usePricing().bind.planAction` switches the same way without asking |
-| `$99.00` | `$99` | reshaped | amounts follow the currency's smallest unit (whole JPY, KRW and the other zero-decimal currencies, thousandths for BHD, JOD, KWD, OMR and TND), a whole amount with no decimals, in the pages and the renewal email alike; 0.3 divided every amount by 100 |
-
-## [An app's own error sentence keeps winning, and the browser's install banner stays](https://nuxt-backend.dev/docs/ship/releases/upgrade#an-apps-own-error-sentence-keeps-winning-and-the-browsers-install-banner-stays)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `errors.unavailable` | `errors.unavailable_<service>` | reshaped | a refusal from a service that is down reads `errors.unavailable_<service>` when no sentence for the reason fits; the app's own labels are searched first, so its `errors.unavailable` keeps winning |
-| `installable` | `backend.installable.browserBanner: false` | reshaped | `useInstallPrompt()` keeps the browser's install event and leaves its own banner showing; `browserBanner: false` stops the banner |
-
-## [Member tickets credit their member as a referral, and tokens leave the address bar](https://nuxt-backend.dev/docs/ship/releases/upgrade#member-tickets-credit-their-member-as-a-referral-and-tokens-leave-the-address-bar)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `access.memberTickets` | `access.memberTickets({ referrals })` | reshaped | pass the app's `setupReferrals` instance for each friend a ticket admits to be claimed as its member's referral, as their account is made |
-| `/waitlist` | `the status email's link` | reshaped | the page keeps a status token in the tab, never in the address, so a bookmark no longer holds a place |
-
-## [A job waits for billing to catch up, and owes a charge the provider refuses for now](https://nuxt-backend.dev/docs/ship/releases/upgrade#a-job-waits-for-billing-to-catch-up-and-owes-a-charge-the-provider-refuses-for-now)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `insufficient_credits` | `not_ready` | reshaped | a job whose first step finds no credit meter or no billing customer yet waits about five minutes, its hold taken, then fails `not_ready` (reason `not_synced` or `no_customer`); only a balance short of the credits fails `insufficient_credits` |
-| `job.charge` | `onOwedCharge` | reshaped | a refusal that may pass (no answer, `408`, `429`, `5xx`, no customer yet) leaves the charge owed: the job ends `done` with `owed`, its credits held, and the queue tries it in the background; any other `4xx` gives it up at once, the job still `done` and its hold back |
-| `NoImageGeneratedError` | `retryable(message)` | reshaped | an empty image answer is tried once more, then fails `provider_refused`; with a finish reason for safety it fails `content_blocked` at once; throw `retryable(message)` to keep four attempts |
-
-## [`billing sync` prices every product in the organization's currency, and attaches the benefits a product lacks](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-sync-prices-every-product-in-the-organizations-currency-and-attaches-the-benefits-a-product-lacks)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `catalog priced in its pinned `currency` alone` | `prices: { usd: { month: 1200 }, eur: { month: 1100 } }` | reshaped | every paid plan and pack carries a price in the organization's default currency, or `billing sync` refuses the catalog before it creates anything; `doctor` names them (`billing-currency`) |
-| `benefit attached to an existing product by hand` | `billing sync` | reshaped | the sync attaches a credit grant or a feature a plan's product lacks, and the provider grants it to its current subscribers; a second credit grant on one meter, and a pack's missing credits, are reported as drift instead |
-
-## [The Better Auth client loads on first use, and a failed server call names its function](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-better-auth-client-loads-on-first-use-and-a-failed-server-call-names-its-function)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `nuxt-convex-module` | `nuxt-convex-module@^0.14.0` | reshaped | the dependency's range; an app that lists the base module itself moves with it |
-| `useBetterAuth().client.$store` | `(await loadAuthClient()).$store` | reshaped | a forwarding client until the auth client loads: calls ($fetch included) and use* hooks work as before; read $store.atoms or a plugin atom on the loaded client |
-| `fetchQuery` | `fetchQuery` | reshaped | a failure's message starts with [CONVEX Q(module:fn)], as fetchMutation's and fetchAction's do; read getBackendError(error) rather than compare the message |
-
-## [The upload field retries a failure, and prepares a file before it uploads](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-upload-field-retries-a-failure-and-prepares-a-file-before-it-uploads)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `useUploadField` | `useUploadField({ claim, prepare })` | reshaped | returns retry and bind.retry; a failure ends in error with Try again, a refusal in refused, and the error slot adds refused and retry |
-
-## [Emails and notifications read the labels app config sets](https://nuxt-backend.dev/docs/ship/releases/upgrade#emails-and-notifications-read-the-labels-app-config-sets)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `setupEmail({ paths, brand })` | `setupEmail({ paths, brand, labels })` | reshaped | import `labels` from `./labels.generated`, which `upgrade` writes; drop the copy `messages` repeated from app config |
-
-## [Moderation verdicts name shared categories](https://nuxt-backend.dev/docs/ship/releases/upgrade#moderation-verdicts-name-shared-categories)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `ai.moderate` | `ai.moderate` | reshaped | `categories` names shared categories (`sexual`, `hate`); the classifier's codes (`S12`) moved to `codes`, beside `scores` and `providers`; `block` and `escalate` take either |
-
-## [A production checkout waits for billing to launch, and welcome credits come from the catalog](https://nuxt-backend.dev/docs/ship/releases/upgrade#a-production-checkout-waits-for-billing-to-launch-and-welcome-credits-come-from-the-catalog)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| ``unavailable` (reason `not_configured`) from a production checkout` | ``unavailable` (reason `not_launched`)` | reshaped | only a sale on a production deployment with no token or no production catalog; every other refusal keeps `not_configured` |
-| ``not_ready` (reason `no_catalog`) from a production checkout` | ``unavailable` (reason `not_launched`)` | reshaped | a production deployment with a token whose catalog `billing sync --env production` never wrote; a sandbox one keeps `no_catalog` |
-| `billing.refundCredits in onUserCreated` | `credits: { meter, units, once: true }` | reshaped | welcome credits on the free plan, granted once per person on the first start, as soon as the reverse trial begins; drop the hand-rolled grant |
-
-## [A job step stops its model calls at its timeout](https://nuxt-backend.dev/docs/ship/releases/upgrade#a-job-step-stops-its-model-calls-at-its-timeout)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `jobs.step` | `jobs.step` | reshaped | a step aborts its model calls at `timeout`, by default 3 minutes or 80% of `stallAfter`; set `timeout` for a longer step, below `stallAfter` |
-
-## [Members bring friends with a ticket of their own, and the waitlist records the campaign](https://nuxt-backend.dev/docs/ship/releases/upgrade#members-bring-friends-with-a-ticket-of-their-own-and-the-waitlist-records-the-campaign)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `access.invites.create with a label per member` | `access.memberTickets({ uses, lifetime })` | reshaped | re-export its `api` (`getMemberTicket`, `issueMemberTicket`) and read it with `useMemberTicket()`; drop the table of links the app kept |
-| `useWaitlist({ source })` | `useWaitlist({ source, campaign })` | reshaped | the address's `utm_source` and `utm_campaign` follow the source; `campaign: false` records the source alone |
-
-## [A job joins on a balance never read](https://nuxt-backend.dev/docs/ship/releases/upgrade#a-job-joins-on-a-balance-never-read)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `jobs.enqueue` | `jobs.enqueue` | reshaped | a balance never read no longer refuses `not_synced`: the job joins, and its first step reads the balance or fails `insufficient_credits`; a balance read with no credit meter is still refused `not_ready` |
-
-## [Report forms send notices, and the legal pages fill your own](https://nuxt-backend.dev/docs/ship/releases/upgrade#report-forms-send-notices-and-the-legal-pages-fill-your-own)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `useMutation(api.admin.reportContent)` | `useReportForm(subject, { mode: 'quick' })` | reshaped | or `useReportForm(subject)` for a notice (DSA Art. 16) through `sendNotice`, with the fields it requires |
-
-## [Browser error reports go through a tunnel on the app's own origin](https://nuxt-backend.dev/docs/ship/releases/upgrade#browser-error-reports-go-through-a-tunnel-on-the-apps-own-origin)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `@sentry/nuxt` | `@sentry/nuxt@^11.10.0` | reshaped | the peer range; an older SDK still reports, straight to the ingest, and the build and `doctor` warn |
-
-## [The packaged UI reads its faces, lines and shadows from tokens](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-packaged-ui-reads-its-faces-lines-and-shadows-from-tokens)
+## [Nineteen import paths, one per domain](https://nuxt-backend.dev/docs/operate/releases/upgrade#nineteen-import-paths-one-per-domain)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `[data-auth='form'], [data-pricing='table'], [data-admin]` | `[data-backend]` | reshaped | the outermost element of every packaged component and page; `<AppShell>` marks its own controls, not its root |
+| `registerBackendRoutes` | `nuxt-backend/http` | removed | the managed `http.ts` re-exports the package's router, `export { default } from 'nuxt-backend/http'`; custom route paths are the `routes` option, and who reads the health detail is the `admin` key's `adminRoles` and `adminUserIds`, where it took its own `adminRoles` |
+| `nuxt-backend/http` | `nuxt-backend/http` | reshaped | exports the router as its default, for the managed `http.ts`; `registerBackendRoutes` is gone |
+| `nuxt-backend/rate-limit` | `nuxt-backend/server` | renamed |  |
+| `nuxt-backend/monitoring` | `nuxt-backend/server` | renamed |  |
+| `nuxt-backend/functions` | `nuxt-backend/server` | renamed | these names only: `BACKEND_ERRORS`, `backendError`, `getBackendError`, `verifyHuman`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `RetentionOptions` |
+| `nuxt-backend/functions` | `nuxt-backend/auth` | renamed | these names only: `SENSITIVE_ACTIONS`, `SensitiveAction` |
+| `nuxt-backend/presence` | `nuxt-backend/data` | renamed |  |
+| `nuxt-backend/search` | `nuxt-backend/data` | renamed |  |
+| `nuxt-backend/flags` | `nuxt-backend/access` | renamed | these names only: `PausableService` |
+| `nuxt-backend/storage` | `nuxt-backend/data` | renamed |  |
+| `nuxt-backend/notifications` | `nuxt-backend/email` | renamed |  |
+| `nuxt-backend/workflows` | `nuxt-backend/email` | renamed | these names only: `EmailSequenceStep` |
+| `nuxt-backend/workflows` | `nuxt-backend/data` | renamed | these names only: `WorkflowId`, `WorkflowStatus` |
+| `nuxt-backend/audit` | `nuxt-backend/events` | renamed |  |
+| `nuxt-backend/account` | `nuxt-backend/auth` | renamed |  |
+| `nuxt-backend/admin` | `nuxt-backend/auth` | renamed | these names only: `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookReplay` |
+| `nuxt-backend/admin` | `nuxt-backend/events` | renamed | these names only: `FunnelStep` |
+| `nuxt-backend/admin` | `nuxt-backend/ai` | renamed | these names only: `ReportReason`, `ReportsOptions` |
 
-## [Passkeys check the person, and a ban says when it ends](https://nuxt-backend.dev/docs/ship/releases/upgrade#passkeys-check-the-person-and-a-ban-says-when-it-ends)
+## [Exports take plainer names, and a `define` takes the thing itself](https://nuxt-backend.dev/docs/operate/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `passkey(...)` | `authenticatorSelection: { userVerification: 'required' }` | reshaped | keep it in a passkey plugin of your own; the package's requires it, and refuses a passkey a security key with no PIN saved under 0.2 |
-| `customResolveMethod: resolveSignInMethod` | — | removed | deprecated, still exported until a later minor release: Better Auth 1.7 names a code sign-in `email-otp` itself |
-| `admin.bannedUserMessage` | `errors.forbidden_banned_until` | reshaped | the refusal carries `until`; word it with the `errors.forbidden_banned` and `errors.forbidden_banned_until` labels, since a message of your own drops `until` |
+| `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` | renamed | milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth` |
+| `backendTestAliases` | `backendVitest` | renamed | one Vitest preset, `plugins: [backendVitest()]`: it sets the aliases and inlines the package |
+| `defineBackendAuthConfig` | `defineAuthConfig` | renamed | takes the generated `config` whole: `export default defineAuthConfig(config)`, which is all the managed `auth.config.ts` says |
+| `DefineBackendAuthConfigOptions` | `AuthConfigOptions` | renamed |  |
+| `AccessDeniedReason` | `AccessDeniedData` | removed | a part of `AccessDeniedData`: read it by indexed access |
+| `InstallableOptions` | `ModuleOptions['installable']` | removed |  |
+| `ModuleRedirectsOptions` | `ModuleOptions['redirects']` | removed |  |
+| `normalizeEmail` | — | removed | a generic helper, no longer exported: keep a copy of your own |
+| `randomToken` | — | removed | a generic helper, no longer exported: keep a copy of your own |
+| `sha256Hex` | — | removed | a generic helper, no longer exported: keep a copy of your own |
+| `AuthorizationCtx` | `QueryCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `BackendErrorArgs` | `Parameters<typeof backendError>` | removed | internal to `backendError` |
+| `BackendErrorPayload` | `BackendError` | removed | `BackendError` is a union by `code`, so its `data` narrows |
+| `RetentionArgs` | — | removed | what a rule's internal mutation takes: internal |
+| `RetentionResult` | — | removed | what a rule's internal mutation returns: read it from the function's return type |
+| `RetentionSchedule` | `CronSchedule` | renamed | one schedule type, for retention and check-ins |
+| `SensitiveLimit` | `SensitiveAction` | removed | a part of `SensitiveAction`: read it by indexed access |
+| `backendEnv` | `env` | renamed | `defineApp({ env })` |
+| `backendEnvironment` | `stage` | renamed | `stage()` answers `development`, `preview`, `sandbox` or `production` |
+| `BackendEnv` | `typeof env` | removed |  |
+| `BackendEnvironment` | `Stage` | renamed |  |
+| `RateLimitConfig` | `LimitsOptions` | renamed | the type of the one `limits` key |
+| `checkingIn` | `withCheckIn` | renamed |  |
+| `reportingErrors` | `withReporting` | renamed |  |
+| `BackendCronSchedule` | `CronSchedule` | renamed |  |
+| `CheckInStatus` | `CheckInOptions['status']` | removed |  |
+| `CronInterval` | `CronSchedule` | removed | a part of `CronSchedule`: read it by indexed access |
+| `defineBackendTestApp` | `backendTest` | renamed | positional, as convex-test's own: `backendTest(schema, modules, options?)` |
+| `stubBillingProvider` | `stubBilling` | renamed |  |
+| `stubStorageFetch` | `stubStorage` | renamed |  |
+| `BackendTestApp` | `BackendTest` | renamed |  |
+| `BackendTestAppOptions` | `BackendTestOptions` | renamed |  |
+| `ComponentTestKit` | `BackendTestOptions` | removed | an option of `BackendTestOptions`: read it by indexed access |
+| `StubBillingProviderOptions` | `StubBillingOptions` | renamed |  |
+| `StubStorageFetchOptions` | `StubStorageOptions` | renamed |  |
+| `TestBillingProvider` | `ReturnType<typeof stubBilling>` | removed |  |
+| `TestFile` | `Parameters<typeof upload>` | removed |  |
+| `TestTimers` | `Parameters<typeof drain>` | removed |  |
+| `TestUsageEvent` | `ReturnType<typeof stubBilling>` | removed | a part of what `stubBilling` returns: read it by indexed access |
+| `createBackendMock` | `mockBackend` | renamed | takes the same options, and returns the mock with its `reset` and `provides` |
+| `BackendMock` | `MockBackend` | renamed |  |
+| `BackendMockCall` | `MockBackend` | removed | a part of `MockBackend`: read it by indexed access |
+| `BackendMockInit` | `MockBackendOptions` | renamed |  |
+| `BackendMockInvitation` | `MockBackendOptions` | removed | a part of `MockBackendOptions`: read it by indexed access |
+| `BackendMockName` | `MockBackend` | removed | the name the mock's methods take: read it from their parameters |
+| `BackendMockState` | `MockBackend` | removed | a part of `MockBackend`: read it by indexed access |
+| `BackendMockUser` | `MockBackendOptions` | removed | a part of `MockBackendOptions`: read it by indexed access |
+| `BackendMockWorkspace` | `MockBackendOptions` | removed | a part of `MockBackendOptions`: read it by indexed access |
+| `defineRetention` | `backend.retention.define(options)` | removed | what registers functions is a method of `backend`: it takes one options object, and is handed no builder |
+| `scheduleRetention` | `backend.retention.schedule(crons, rules)` | removed | a method of `backend`, with the same arguments |
+| `AuthorizationWorkspace` | `Workspace` | renamed | one workspace shape, for `ctx.workspace` and the hooks |
+| `FunctionUser` | `User` | renamed | one user shape, for `ctx.user` and the hooks |
+| `FunctionWorkspace` | `Workspace` | renamed | one workspace shape, for `ctx.workspace` and the hooks |
+| `ExperimentResult` | — | removed | A/B experiments are cut |
+| `ExperimentVariantResult` | — | removed | A/B experiments are cut |
+| `ExperimentVerdict` | — | removed | A/B experiments are cut |
+| `FlagWriteCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `RateInterval` | — | removed | A/B experiments are cut |
+| `flags.variant` | — | removed | A/B experiments are cut: a flag is on or off, read with `flags.isEnabled(ctx, key)` |
+| `FlagDefinition.variants` | — | removed | A/B experiments are cut, and with them a flag's `variants`, `weights`, `goal`, `guardrails` and `discounts`: `defineFlags` refuses each one. Ship the variant you chose, or keep a plain flag |
+| `experiments` | — | removed | A/B experiments are cut: a 0.7.0 data migration deletes each experiment and the counts the funnel kept for it |
+| `experimentKinds` | — | removed | A/B experiments are cut: a 0.7.0 data migration deletes the rows |
+| `experimentExposures` | — | removed | A/B experiments are cut: a 0.7.0 data migration deletes who saw which variant, which an account's export and erasure still read until then |
+| `flagOverrides.override.winner` | — | removed | A/B experiments are cut: a 0.7.0 data migration removes the winner from each flag's override, and the flag functions no longer return it |
+| `experiment.exposed` | — | removed | an event kind no longer recorded: a 0.7.0 data migration deletes the trail's rows, and a person's own activity leaves them out until then |
+| `api.flags.exposeExperiment` | — | removed | A/B experiments are cut |
+| `api.flags.getExperiments` | — | removed | A/B experiments are cut |
+| `ALL_EMAIL_EVENTS` | `EMAIL_EVENTS` | renamed |  |
+| `escapeHtml` | — | removed | a generic helper, no longer exported: `html` escapes what it interpolates |
+| `plainName` | — | removed | a generic helper, no longer exported: keep a copy of your own |
+| `AnnouncementAudience` | `AdminAnnouncements` | removed | a part of `AdminAnnouncements`: read it by indexed access |
+| `AnnouncementBroadcastState` | `AdminAnnouncements` | removed | a part of `AdminAnnouncements`: read it by indexed access |
+| `AnnouncementRow` | `AdminAnnouncements` | removed | a part of `AdminAnnouncements`: read it by indexed access |
+| `AnnouncementsApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `AnnouncementsConsole` | `AdminAnnouncements` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminAnnouncements` |
+| `AppNotificationLabels` | `AppLabels` | removed | a part of `AppLabels`: read it by indexed access |
+| `AppealDecidedEmailData` | `EmailData<'appealDecided'>` | removed | one generic over the template's name |
+| `ClockTime` | `EmailOptions` | removed | an option of `EmailOptions`: read it by indexed access |
+| `ContactEventData` | `EmailEvent<'contact.created'>['data']` | removed | the event is one generic over its type |
+| `ContactOptions` | `EmailOptions['contact']` | removed |  |
+| `ContactTopicsEventData` | `EmailEvent<'contact.topics.updated'>['data']` | removed | the event is one generic over its type |
+| `ContentRestrictedEmailData` | `EmailData<'contentRestricted'>` | removed | one generic over the template's name |
+| `DeletionCanceledEmailData` | `EmailData<'deletionCanceled'>` | removed | one generic over the template's name |
+| `DeletionScheduledEmailData` | `EmailData<'deletionScheduled'>` | removed | one generic over the template's name |
+| `DomainEventData` | `EmailEvent<'domain.created'>['data']` | removed | the event is one generic over its type |
+| `Email` | `Backend['email']` | removed | the domain object is `backend.email` |
+| `EmailAutomations` | `Backend['email']` | removed | a part of `Backend['email']`: read it by indexed access |
+| `EmailBrand` | `EmailRenderContext` | removed | a part of `EmailRenderContext`: read it by indexed access |
+| `EmailCaps` | `EmailOptions` | removed | an option of `EmailOptions`: read it by indexed access |
+| `EmailChangedEmailData` | `EmailData<'emailChanged'>` | removed | one generic over the template's name |
+| `EmailColors` | `EmailTheme` | removed | a part of `EmailTheme`: read it by indexed access |
+| `EmailContactProperty` | `EmailOptions` | removed | an option of `EmailOptions`: read it by indexed access |
+| `EmailEventData` | `EmailEvent<'email.sent'>['data']` | removed | the event is one generic over its type |
+| `EmailFonts` | `EmailTheme` | removed | a part of `EmailTheme`: read it by indexed access |
+| `EmailLifecycle` | `EmailOptions['lifecycle']` | removed |  |
+| `EmailLinkView` | `EmailLink` | renamed | a read's result is the bare noun |
+| `EmailLocalePaths` | `EmailOptions` | removed | an option of `EmailOptions`: read it by indexed access |
+| `EmailMessages` | `EmailOptions` | removed | an option of `EmailOptions`: read it by indexed access |
+| `EmailPreferencesApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `EmailRecord` | `EmailStatus` | removed | the delivery state is `EmailStatus`; the stored record is read from `backend.email`'s own return types |
+| `EmailRetention` | `EmailOptions` | removed | an option of `EmailOptions`: read it by indexed access |
+| `EmailRunCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `EmailScheme` | `EmailTheme` | removed | a part of `EmailTheme`: read it by indexed access |
+| `EmailSyncAction` | — | removed | what `email sync` reports is the `data` of its `--json` envelope |
+| `EmailSyncLogEntry` | — | removed | what `email sync` reports is the `data` of its `--json` envelope |
+| `EmailSyncReport` | — | removed | what `email sync` reports is the `data` of its `--json` envelope |
+| `EmailTemplateData` | `EmailData` | renamed | `EmailData<Name>`, the data a template renders from |
+| `EmailTemplateOverrides` | `EmailOptions['templates']` | removed |  |
+| `EmailTopics` | `EmailOptions['topics']` | removed |  |
+| `EmailWebhookEvent` | `EmailEvent` | renamed | named as `BillingEvent` and `EMAIL_EVENTS` are |
+| `EmailWebhookEventType` | `EmailEvent['type']` | removed |  |
+| `GiftEmailData` | `EmailData<'gift'>` | removed | one generic over the template's name |
+| `GiftPassEndingEmailData` | `EmailData<'giftPassEnding'>` | removed | one generic over the template's name |
+| `InboundOptions` | `EmailOptions['inbound']` | removed |  |
+| `InboundSyncReport` | — | removed | what `email sync` reports is the `data` of its `--json` envelope |
+| `InboxConsole` | `AdminInbox` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminInbox` |
+| `InboxEmailEventData` | `EmailEvent<'inbox.email.received'>['data']` | removed | the event is one generic over its type |
+| `InboxRow` | `AdminInbox` | removed | a part of `AdminInbox`: read it by indexed access |
+| `InviteEmailData` | `EmailData<'invite'>` | removed | one generic over the template's name |
+| `LabelParams` | `Parameters<Translate>[1]` | removed |  |
+| `LifecycleFlow` | `keyof EmailOptions['lifecycle']` | removed |  |
+| `LifecycleFlowOptions` | `EmailOptions['lifecycle']` | removed | an option of `EmailOptions`: read it by indexed access |
+| `LifecycleKind` | `EmailOptions['lifecycle']` | removed | an option of `EmailOptions`: read it by indexed access |
+| `LiveAnnouncement` | `Announcement` | renamed | a read's result is the bare noun |
+| `NewDeviceEmailData` | `EmailData<'newDevice'>` | removed | one generic over the template's name |
+| `NoticeDecidedEmailData` | `EmailData<'noticeDecided'>` | removed | one generic over the template's name |
+| `NoticeReceivedEmailData` | `EmailData<'noticeReceived'>` | removed | one generic over the template's name |
+| `NotificationEmailData` | `EmailData<'notification'>` | removed | one generic over the template's name |
+| `OtpEmailData` | `EmailData<'otp'>` | removed | one generic over the template's name |
+| `OtpPurpose` | `EmailData<'otp'>['purpose']` | removed |  |
+| `PasskeyRecoveredEmailData` | `EmailData<'passkeyRecovered'>` | removed | one generic over the template's name |
+| `PublishAnnouncementInput` | — | removed | the arguments of `publishAnnouncement`: read them from the function |
+| `RenewalReminderEmailData` | `EmailData<'renewalReminder'>` | removed | one generic over the template's name |
+| `ResolvedEmailTheme` | `EmailRenderContext` | removed | a part of `EmailRenderContext`: read it by indexed access |
+| `SuppressionEventData` | `EmailEvent<'suppression.created'>['data']` | removed | the event is one generic over its type |
+| `SuppressionOrigin` | `Suppression` | removed | a part of `Suppression`: read it by indexed access |
+| `SuppressionsApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `SuppressionsPage` | `SuppressionPage` | renamed | a list read is `<Noun>Page`, the noun singular |
+| `TopicConfirmationEmailData` | `EmailData<'topicConfirmation'>` | removed | one generic over the template's name |
+| `TopicEventData` | `EmailEvent<'topic.created'>['data']` | removed | the event is one generic over its type |
+| `TopicSource` | `EmailTopicPreference` | removed | a part of `EmailTopicPreference`: read it by indexed access |
+| `TopicState` | `EmailTopicPreference` | removed | a part of `EmailTopicPreference`: read it by indexed access |
+| `WaitlistAdmittedEmailData` | `EmailData<'waitlistAdmitted'>` | removed | one generic over the template's name |
+| `WaitlistConfirmationEmailData` | `EmailData<'waitlistConfirmation'>` | removed | one generic over the template's name |
+| `WaitlistFriendJoinedEmailData` | `EmailData<'waitlistFriendJoined'>` | removed | one generic over the template's name |
+| `WelcomeEmailData` | `EmailData<'welcome'>` | removed | one generic over the template's name |
+| `WithdrawalReceiptEmailData` | `EmailData<'withdrawalReceipt'>` | removed | one generic over the template's name |
+| `PresenceRoomCheck` | `PresenceOptions` | removed | an option of `PresenceOptions`: read it by indexed access |
+| `Access` | `Backend['access']` | removed | the domain object is `backend.access` |
+| `AccessAdmission` | `AdminAccess` | removed | a part of `AdminAccess`: read it by indexed access |
+| `AccessApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `AccessConsole` | `AdminAccess` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminAccess` |
+| `AccessCtx` | `QueryCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `AccessInvite` | `AdminAccess` | removed | a part of `AdminAccess`: read it by indexed access |
+| `AccessMemberTicket` | `AdminAccess` | removed | a part of `AdminAccess`: read it by indexed access |
+| `AccessWriteCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `AdmitResult` | — | removed | what `admitEmails` returns: read it from the function's return type |
+| `InviteKind` | `AdminAccess` | removed | a part of `AdminAccess`: read it by indexed access |
+| `MemberTickets` | — | removed | member tickets are the `memberTickets` option of `access`, and their functions arrive through `export * from 'nuxt-backend/api'` |
+| `MemberTicketsApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `Waitlist` | `Backend['access']['waitlist']` | removed | the domain object is `backend.access.waitlist` |
+| `WaitlistApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `WaitlistBoostOptions` | `WaitlistOptions['boost']` | removed |  |
+| `WaitlistBoostRule` | — | removed | internal: the rule as the component applies it |
+| `WaitlistConsole` | `AdminWaitlist` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminWaitlist` |
+| `WaitlistEntryRow` | `WaitlistEntry` | renamed |  |
+| `WaitlistQuestions` | `WaitlistOptions['questions']` | removed |  |
+| `WaitlistRule` | — | removed | internal: the rule as the sign-in gate reads it |
+| `WaitlistWaveStanding` | `WaitlistPlace['wave']` | removed |  |
+| `FLAG_TARGETS_MAX` | `MAX_FLAG_TARGETS` | renamed | a ceiling starts with `MAX_` |
+| `MAINTENANCE_MESSAGE_MAX` | `MAX_MAINTENANCE_MESSAGE` | renamed | a ceiling starts with `MAX_`; from `nuxt-backend/access` |
+| `FlagCtx` | `QueryCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `FlagDefinitions` | `Record<string, FlagDefinition>` | removed |  |
+| `FlagRolloutSubject` | `FlagDefinition` | removed | a part of `FlagDefinition`: read it by indexed access |
+| `Flags` | `Backend['flags']` | removed | the domain object is `backend.flags` |
+| `FlagsApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `AdminJobView` | `AdminJob` | renamed | a read's result carries no `View` |
+| `Ai` | `Backend['ai']` | removed | the domain object is `backend.ai` |
+| `AiApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `AiBudget` | `AiOptions['budget']` | removed |  |
+| `AiCosts` | `AdminCosts` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminCosts` |
+| `AiCreditsConfig` | `AiOptions['credits']` | removed |  |
+| `AiGateway` | `AiOptions['gateway']` | removed |  |
+| `AiGuestConfig` | `AiOptions['guest']` | removed |  |
+| `AiSpendLimit` | `AiOptions['spendLimit']` | removed |  |
+| `CategoryScore` | `Moderation` | removed | a part of `Moderation`: read it by indexed access |
+| `ChatConfig` | `ChatOptions` | renamed |  |
+| `ChatReply` | `ChatOptions` | removed | what a finalized cost reads: a parameter of its `cost` |
+| `DefineJobQueueOptions` | `JobQueueOptions` | renamed |  |
+| `FinalizedCost` | `MeteredCost` | removed | one member of `MeteredCost` |
+| `GeneratedImage` | `JobStepContext['storeImage']` | removed | what `ctx.storeImage` takes: its first parameter |
+| `GuestClaim` | `AiOptions['guest']` | removed | an option of `AiOptions`: read it by indexed access |
+| `GuestJobs` | `JobQueueOptions['guest']` | removed |  |
+| `ImageStoreContext` | `JobStepContext` | removed | `storeImage` is on `JobStepContext` and `MeteredContext` |
+| `InferenceRegion` | `AiOptions['inferenceRegion']` | removed |  |
+| `JobModelLimit` | `JobQueueOptions` | removed | an option of `JobQueueOptions`: read it by indexed access |
+| `JobProgress` | `Job` | removed | a part of `Job`: read it by indexed access |
+| `JobProvenance` | `Job` | removed | a part of `Job`: read it by indexed access |
+| `JobRecord` | `Job` | removed | what `jobs.get` reads is a `Job` without `canCancel` |
+| `JobTier` | `JobQueueOptions['tiers']` | removed | an option of `JobQueueOptions`: read it by indexed access |
+| `JobView` | `Job` | renamed | a read's result is the bare noun |
+| `KnowledgeAddCost` | `KnowledgeOptions` | removed | an option of `KnowledgeOptions`: read it by indexed access |
+| `KnowledgeConfig` | `KnowledgeOptions` | renamed |  |
+| `MeteredActionConfig` | `MeteredActionOptions` | renamed |  |
+| `MeteredModel` | `MeteredContext` | removed | what `ctx.model()` returns: read it from `MeteredContext` |
+| `MeteredStreamConfig` | `MeteredStreamOptions` | renamed |  |
+| `MeteredUsage` | `MeteredContext['usage']` | removed |  |
+| `ModelPrice` | `TokenPriceTable[string]` | removed |  |
+| `ModelRoutes` | `AiOptions['routes']` | removed |  |
+| `ModerationConfig` | `ModerationOptions` | renamed | the `moderation` key, which holds the providers too |
+| `ModerationCtx` | `ActionCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `ModerationImage` | `ModerationInput` | removed | a part of `ModerationInput`: read it by indexed access |
+| `ModerationLog` | `ModerationOptions['log']` | removed |  |
+| `ModerationSubject` | `ModerationInput` | removed | a part of `ModerationInput`: read it by indexed access |
+| `ModerationVerdict` | `Moderation` | renamed | what a check returns |
+| `PersonCost` | `AdminCosts` | removed | a part of `AdminCosts`: read it by indexed access |
+| `ProvenanceConfig` | `AiOptions['provenance']` | removed |  |
+| `ProviderInput` | `ModerationProvider` | removed | what a provider of your own is handed: read it from its parameters |
+| `ProviderReading` | `ModerationProvider` | removed | what a provider of your own returns: read it from its return type |
+| `QueueChange` | — | removed | the arguments of `setQueue`: read them from the function |
+| `ReportedCost` | `MeteredCost` | removed | one member of `MeteredCost` |
+| `StepJob` | `JobStepContext['job']` | removed |  |
+| `SIGNED_URL_TTL_MAX_MS` | `MAX_SIGNED_URL_TTL` | renamed | still milliseconds: a duration is in milliseconds and carries no unit, and a ceiling starts with `MAX_` |
+| `SIGNED_URL_TTL_MS` | `SIGNED_URL_TTL` | renamed | still milliseconds: a duration is in milliseconds and carries no unit |
+| `EnabledShareLink` | `ShareableOptions` | removed | what `onEnable` learns: read it from the callback's parameters |
+| `MintedShareLink` | `ShareLink` | removed | a link just minted is a `ShareLink` with its `url` |
+| `ShareCtx` | `QueryCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `ShareLinkState` | `ShareLink` | renamed | a read's result is the bare noun |
+| `ShareMutationCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `Storage` | `Backend['storage']` | removed | the domain object is `backend.storage` |
+| `StorageApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `StorageQuota` | `StorageOptions` | removed | an option of `StorageOptions`: read it by indexed access |
+| `StorageReadCtx` | `QueryCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `StorageWriteCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `UploadSafety` | `AcceptUploadOptions` | removed | an option of `AcceptUploadOptions`: read it by indexed access |
+| `ChannelGate` | `NotificationsOptions` | removed | an option of `NotificationsOptions`: read it by indexed access |
+| `ChannelHandler` | `NotificationsOptions` | removed | an option of `NotificationsOptions`: read it by indexed access |
+| `Delivery` | `NotificationsOptions` | removed | what a channel of your own is handed: read it from the channel's parameters |
+| `ForgottenNotifications` | — | removed | what forgetting an account's notifications returns: read it from the call |
+| `MarkedRead` | — | removed | what `markNotificationsRead` returns: read it from the function's return type |
+| `NotificationAudience` | `NotificationKind` | removed | a part of `NotificationKind`: read it by indexed access |
+| `NotificationDestination` | `NotificationKind` | removed | a part of `NotificationKind`: read it by indexed access |
+| `NotificationEntity` | `NotificationKind` | removed | a part of `NotificationKind`: read it by indexed access |
+| `NotificationFeature` | `NotificationKind` | removed | a part of `NotificationKind`: read it by indexed access |
+| `NotificationParty` | `NotificationEntry` | removed | a part of `NotificationEntry`: read it by indexed access |
+| `NotificationPlan` | — | removed | internal to the notifications' delivery |
+| `Notifications` | `Backend['notifications']` | removed | the domain object is `backend.notifications` |
+| `NotificationsApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `NotificationsPage` | `NotificationPage` | renamed | a list read is `<Noun>Page`, the noun singular |
+| `NotificationsWriteCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `NotifyEvent` | `NotificationsOptions['notify']` | removed | an option of `NotificationsOptions`: read it by indexed access |
+| `NotifyKind` | `NotificationsOptions['notify']` | removed | an option of `NotificationsOptions`: read it by indexed access |
+| `NotifyOptions` | `NotificationsOptions['notify']` | removed |  |
+| `ScheduledDelivery` | — | removed | internal to the notifications' delivery |
+| `defineSearch` | `backend.search.define(options)` | removed | what registers functions is a method of `backend`: it takes one options object, `{ table, index, field }`, and is handed no query builder |
+| `SearchConfig` | `SearchOptions` | renamed | the options of `backend.search.define` |
+| `WaitlistPlace` | `WaitlistPlace` | reshaped | one shape for a person's place in line, 0.6's `WaitlistStatusView`; `token` is set only on what a join returns |
+| `WaitlistStatusView` | `WaitlistPlace` | renamed | what `getWaitlistStatus` reads; `WaitlistStatus` stays the union |
+| `defineEmailSequence` | `backend.email.defineSequence({ args, steps })` | removed | what registers functions is a method of `backend`, under the domain it sends through |
+| `arachnidShield` | `ai.moderation.knownAbuse` | removed | a provider is a key of the `moderation` options, never a factory: `knownAbuse: { provider: 'arachnid-shield' }` |
+| `azureContentSafety` | `ai.moderation.contentSafety` | removed | a provider is a key of the `moderation` options, never a factory: `contentSafety: { provider: 'azure', … }` |
+| `defineJobQueue` | `backend.ai.defineQueue(options)` | removed | what registers functions is a method of `backend` |
+| `openaiModeration` | `ai.moderation.secondOpinion` | removed | a provider is a key of the `moderation` options, never a factory: `secondOpinion: { provider: 'openai' }` |
+| `AzureContentSafetyOptions` | `ModerationOptions['contentSafety']` | removed |  |
+| `JobQueueApi` | `JobQueue` | removed | the queue's functions are members of `JobQueue` |
+| `KnowledgeApi` | `Knowledge` | removed | the store's functions are members of `Knowledge` |
+| `KnownAbuseProvider` | `ModerationOptions['knownAbuse']` | removed |  |
+| `ProviderEnv` | `ModerationProvider` | removed | what a provider of your own is handed: read it from its parameters |
+| `moderation.images` | `moderation.contentSafety` | renamed | `{ provider: 'azure', region }` where it took `azureContentSafety({ region })`, or a `ModerationProvider` of your own |
+| `EmailWebhookEventHandlers` | `BackendHooks` | removed | the per-event handlers give way to one hook, which receives an `EmailEvent` |
+| `CreditsBalanceEvent` | `BackendHooks` | removed | what the low-balance hooks receive: read it from the hook's parameters |
+| `OnJobEnd` | `BackendHooks` | removed | the callback is a hook, a function rather than a reference to an internal function |
+| `defineBillingCatalog` | `defineCatalog` | renamed |  |
+| `Billing` | `Billing` | reshaped | names what `getBilling` reads; the domain object, 0.6's `Billing`, is `Backend['billing']` |
+| `CurrentSubscriptions` | `Billing` | removed | folded into what `getBilling` reads |
+| `BillingConsole` | `AdminBilling` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminBilling` |
+| `RevenueReport` | `AdminRevenue` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminRevenue` |
+| `ALL_BILLING_EVENTS` | `BILLING_EVENTS` | renamed |  |
+| `AccountBillingRecord` | `AccountExport` | removed | a part of `AccountExport`: read it by indexed access |
+| `BenefitKind` | `Entitlements` | removed | a part of `Entitlements`: read it by indexed access |
+| `BillingAccessRule` | `Policy` | removed | who a billing call is for is the policy's `entity` |
+| `BillingCatalog` | `Catalog` | renamed | one `Catalog*` prefix |
+| `BillingCatalogDiscount` | `Discount` | renamed | a discount as the provider holds it; `CatalogDiscount` is the one you declare |
+| `BillingDiscounts` | `Backend['billing']['discounts']` | removed |  |
+| `BillingEntityCtx` | `QueryCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `BillingLaunchReason` | `BillingLaunch` | removed | a part of `BillingLaunch`: read it by indexed access |
+| `BillingLifecycle` | `BillingOptions['lifecycle']` | removed |  |
+| `CampaignAttribution` | `Campaign` | renamed | one campaign shape, for `useCampaign` and a checkout; from `nuxt-backend/events` |
+| `CancelFlowState` | `CancelFlow` | renamed | a read's result is the bare noun |
+| `CancelOutcome` | — | removed | what `cancelSubscription` returns: read it from the function's return type |
+| `CatalogCreditGrant` | `CatalogPack` | removed | a part of `CatalogPack`: read it by indexed access |
+| `CatalogCurrencyPrices` | `CatalogPlan` | removed | a part of `CatalogPlan`: read it by indexed access |
+| `CatalogDiscountDuration` | `CatalogDiscount` | removed | a part of `CatalogDiscount`: read it by indexed access |
+| `CatalogDiscountProducts` | `CatalogDiscount` | removed | a part of `CatalogDiscount`: read it by indexed access |
+| `CatalogDiscountTerms` | `CatalogDiscount` | removed | a part of `CatalogDiscount`: read it by indexed access |
+| `CatalogPackPrices` | `CatalogPack` | removed | a part of `CatalogPack`: read it by indexed access |
+| `CatalogPassIds` | `CatalogIds` | removed | a part of `CatalogIds`: read it by indexed access |
+| `CatalogPlanCreditGrant` | `CatalogPlan` | removed | a part of `CatalogPlan`: read it by indexed access |
+| `CatalogPlanGift` | `CatalogPlan` | removed | a part of `CatalogPlan`: read it by indexed access |
+| `CatalogPlanPrices` | `CatalogPlan` | removed | a part of `CatalogPlan`: read it by indexed access |
+| `CheckoutCustomer` | `CheckoutOptions` | removed | a part of `CheckoutOptions`: read it by indexed access |
+| `CheckoutPrefill` | `CheckoutOptions` | removed | a part of `CheckoutOptions`: read it by indexed access |
+| `CheckoutRequest` | `CheckoutOptions` | renamed | one checkout options type |
+| `CheckoutTrial` | `CheckoutOptions` | removed | a part of `CheckoutOptions`: read it by indexed access |
+| `ClaimRefusal` | — | removed | why a claim recorded nothing: read it from `claimReferral`'s return type |
+| `ClientProrationBehavior` | `Proration` | renamed | one proration type; the server refuses the values a client may not choose |
+| `CreditMeterConfig` | `CatalogMeter` | removed | a meter is declared in the catalog |
+| `CustomerEntitlements` | `Entitlements` | renamed |  |
+| `DueReferral` | — | removed | internal to the referral sweep |
+| `EntitlementBenefit` | `Entitlements` | removed | a part of `Entitlements`: read it by indexed access |
+| `EntitlementMeter` | `Entitlements` | removed | a part of `Entitlements`: read it by indexed access |
+| `EntityProfile` | `BillingOptions` | removed | an option of `BillingOptions`: read it by indexed access |
+| `GiftRecord` | `Gift` | renamed | a read's result is the bare noun |
+| `GiftTask` | — | removed | internal to the gift sweep |
+| `MeterUnit` | `CatalogMeter` | removed | a part of `CatalogMeter`: read it by indexed access |
+| `MeterUsage` | `AdminRevenue` | removed | a part of `AdminRevenue`: read it by indexed access |
+| `PricedCredits` | `Price` | removed | a part of `Price`: read it by indexed access |
+| `PricedGiftLength` | `Plan` | removed | a part of `Plan`: read it by indexed access |
+| `PricedOffer` | `Price` | removed | a part of `Price`: read it by indexed access |
+| `PricedPack` | `Pack` | renamed |  |
+| `PricedPlan` | `Plan` | renamed |  |
+| `PricedPlanGift` | `Plan` | removed | a part of `Plan`: read it by indexed access |
+| `PricedPlanPrice` | `Price` | renamed |  |
+| `PricedPromotion` | `Pricing` | removed | a part of `Pricing`: read it by indexed access |
+| `PricedTrial` | `Price` | removed | a part of `Price`: read it by indexed access |
+| `ProrationBehavior` | `Proration` | renamed |  |
+| `ProviderEnvironment` | — | removed | a provider is on its sandbox or on production: `stage()` of `nuxt-backend/app` says where the deployment runs |
+| `QuotaUsage` | `Quota` | renamed | a read's result is the bare noun |
+| `ReferralCaps` | `ReferralsOptions` | removed | an option of `ReferralsOptions`: read it by indexed access |
+| `ReferralCodeView` | `ReferralCode` | renamed | a read's result is the bare noun |
+| `ReferralConsole` | `AdminReferrals` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminReferrals` |
+| `ReferralConsoleRow` | `AdminReferrals` | removed | a part of `AdminReferrals`: read it by indexed access |
+| `ReferralConsoleRows` | `AdminReferrals` | removed | a part of `AdminReferrals`: read it by indexed access |
+| `ReferralEntry` | `Referral` | renamed | a read's result is the bare noun |
+| `ReferralRewards` | `ReferralsOptions` | removed | an option of `ReferralsOptions`: read it by indexed access |
+| `ReferralState` | `Referral` | removed | a part of `Referral`: read it by indexed access |
+| `ReferralTerms` | `ReferralsOptions` | removed | an option of `ReferralsOptions`: read it by indexed access |
+| `ReferralsApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `ReferredReward` | `ReferralsOptions` | removed | an option of `ReferralsOptions`: read it by indexed access |
+| `ReferrerReward` | `ReferralsOptions` | removed | an option of `ReferralsOptions`: read it by indexed access |
+| `RefundCreditsEvent` | `RefundCreditsOptions` | renamed | named for the call that takes it |
+| `RefundRequest` | `RefundOrderOptions` | renamed | one options type for a refund, on the provider interface and from your code |
+| `RevenueCancellations` | `AdminRevenue` | removed | a part of `AdminRevenue`: read it by indexed access |
+| `RevenueInterval` | `RevenueOptions` | removed | an option of `RevenueOptions`: read it by indexed access |
+| `RevenuePeriod` | `AdminRevenue` | removed | a part of `AdminRevenue`: read it by indexed access |
+| `RevenueValues` | `AdminRevenue` | removed | a part of `AdminRevenue`: read it by indexed access |
+| `SaveOfferRule` | `BillingOptions['lifecycle']` | removed | an option of `BillingOptions`: read it by indexed access |
+| `SaveOfferTerms` | `SaveOffer` | removed | a part of `SaveOffer`: read it by indexed access |
+| `SpendCreditsEvent` | `SpendCreditsOptions` | renamed | named for the call that takes it |
+| `SpendReservation` | `Reservation` | renamed |  |
+| `StoredTerms` | `Referral` | removed | a part of `Referral`: read it by indexed access |
+| `SubscriptionTarget` | `CancelSubscriptionOptions` | removed | the keys every subscription call shares: read them from one of its options types |
+| `UsageHistoryOptions` | `UsageOptions` | renamed |  |
+| `WithdrawalPeriod` | `Withdrawal` | renamed | a read's result is the bare noun |
+| `DIGITAL_CONTENT_CONSENT_TEXT` | `DIGITAL_CONSENT.text` | removed | one constant, `{ text, version }` |
+| `DIGITAL_CONTENT_CONSENT_VERSION` | `DIGITAL_CONSENT.version` | removed | one constant, `{ text, version }` |
+| `BillingOrder` | `Order` | renamed | times are epoch ms, and `status`, `amount`, `refundedAmount` and `hasInvoice` replace `totalAmount`, `paid` and `isInvoiceGenerated` |
+| `ChangePlanRequest` | `ChangePlanOptions` | renamed | one options type for a plan change, on the provider interface and from your code |
+| `CheckoutSession` | `Checkout` | renamed |  |
+| `InvoiceAnswer` | `Invoice` | renamed |  |
+| `Referrals` | `Referrals` | reshaped | names what `getReferrals` reads, 0.6's `ReferralsView`; the domain object, 0.6's `Referrals`, is `Backend['referrals']` |
+| `ReferralsView` | `Referrals` | renamed | a read's result is the bare noun |
+| `ReferredOffer` | `ReferralOffer<'friend'>` | removed | one generic over the side |
+| `ReferrerOffer` | `ReferralOffer<'referrer'>` | removed | one generic over the side |
+| `RefundRecord` | `Refund` | renamed | one refund shape, for the provider interface and `refundOrder` |
+| `ServerCheckoutOptions` | `CheckoutOptions` | renamed | one checkout options type; a key only the server may set is refused from a client |
+| `UpdateSubscriptionOptions` | `ChangePlanOptions` | renamed | named for `changePlan` |
+| `resolveSignInMethod` | — | removed | Better Auth 1.7 names a code sign-in `email-otp` itself |
+| `storesLastSignInCookie` | — | removed | internal to the sign-in form |
+| `AdminPluginOptions` | `AdminOptions` | removed | named for Better Auth's plugin: the administrator's options are the `admin` key |
+| `AuthMutationCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `AuthRateLimitName` | `keyof typeof DEFAULT_LIMITS` | removed |  |
+| `BackendPaths` | `AuthConfigOptions['paths']` | removed | the paths are `config.paths` of `config.generated.ts` |
+| `CanSignIn` | `AuthOptions['canSignIn']` | removed |  |
+| `CanSignInInput` | `AuthOptions['canSignIn']` | removed | what the callback is asked about is its parameter |
+| `CanSignInPurpose` | `AuthOptions['canSignIn']` | removed | the `purpose` of the callback's parameter |
+| `CanSignInVerdict` | `AuthOptions['canSignIn']` | removed | what the callback returns |
+| `DeviceSession` | `Session` | renamed |  |
+| `OnUserCreated` | `BackendHooks['user:created']` | removed | the callback is the `'user:created'` hook |
+| `OnUserDeleted` | `BackendHooks['user:deleted']` | removed | the callback is the `'user:deleted'` hook |
+| `WorkspaceInviteInput` | `WorkspaceOptions['canInvite']` | removed | what the callback is asked about is its parameter |
+| `ActivationScope` | `ActivationTask` | removed | a part of `ActivationTask`: read it by indexed access |
+| `ActivationTaskView` | `Activation` | removed | a part of `Activation`: read it by indexed access |
+| `Audit` | `Backend['events']` | removed | the domain object is `backend.events` |
+| `AuditApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `AuditCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `AuditParty` | `AuditEntry` | removed | a part of `AuditEntry`: read it by indexed access |
+| `BackendEventActor` | `BackendEventInput` | removed | a part of `BackendEventInput`: read it by indexed access |
+| `BackendEventDefinition` | `(typeof BACKEND_EVENTS)[BackendEventType]` | removed |  |
+| `CampaignTouch` | `Campaign` | renamed | one campaign shape, for `useCampaign` and a checkout |
+| `EventChannel` | `(typeof BACKEND_EVENTS)[BackendEventType]` | removed | a part of an event's definition: read it by indexed access |
+| `EventDataValue` | `BackendEventInput` | removed | a part of `BackendEventInput`: read it by indexed access |
+| `EventDeliveries` | `(typeof BACKEND_EVENTS)[BackendEventType]` | removed | a part of an event's definition: read it by indexed access |
+| `EventFieldType` | `(typeof BACKEND_EVENTS)[BackendEventType]` | removed | a part of an event's definition: read it by indexed access |
+| `EventFieldValue` | `BackendEventData` | removed | `BackendEventData<Type>` is the typed `data` |
+| `EventFieldsOf` | `BackendEventData` | removed | `BackendEventData<Type>` is the typed `data` |
+| `EventReader` | `(typeof BACKEND_EVENTS)[BackendEventType]` | removed | a part of an event's definition: read it by indexed access |
+| `EventScope` | `(typeof BACKEND_EVENTS)[BackendEventType]` | removed | a part of an event's definition: read it by indexed access |
+| `RecordedBackendEvent` | `BackendEvent` | renamed |  |
+| `RecordedEventResult` | — | removed | what recording an event returns: read it from the call |
+| `SourceView` | `Source` | renamed | a read's result is the bare noun |
+| `Account` | `Backend['account']` | removed | the domain object is `backend.account` |
+| `AccountConsentCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `AccountDataRecord` | `(typeof ACCOUNT_DATA_SOURCES)[keyof typeof ACCOUNT_DATA_SOURCES]` | removed |  |
+| `AccountDataSourceKey` | `keyof typeof ACCOUNT_DATA_SOURCES` | removed |  |
+| `AccountErasurePlan` | — | removed | internal to an erasure |
+| `AccountExportPart` | `AccountExport` | removed | a part of `AccountExport`: read it by indexed access |
+| `AccountReadCtx` | `QueryCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `AccountWriteCtx` | `ActionCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `ConsentDeclaration` | `AccountOptions['consents']` | removed | an option of `AccountOptions`: read it by indexed access |
+| `ConsentDeclarations` | `AccountOptions['consents']` | removed |  |
+| `ConsentView` | `Consent` | renamed | a read's result is the bare noun |
+| `ConsentsView` | `Consents` | renamed | a read's result is the bare noun |
+| `ErasureAction` | `AccountDataSource` | removed | a part of `AccountDataSource`: read it by indexed access |
+| `ErasureKey` | `AccountDataSource` | removed | a part of `AccountDataSource`: read it by indexed access |
+| `OnboardingState` | `Onboarding` | renamed | a read's result is the bare noun |
+| `StorageChoice` | `CookieChoice` | renamed | `Storage*` names files only |
+| `StoragePurpose` | `keyof CookieChoice` | removed |  |
+| `Admin` | `Backend['admin']` | removed | the domain object is `backend.admin` |
+| `AdminApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `AdminInvitation` | `AdminWorkspaceDetail` | removed | a part of `AdminWorkspaceDetail`: read it by indexed access |
+| `AdminMembership` | `AdminUserDetail` | removed | a part of `AdminUserDetail`: read it by indexed access |
+| `AdminSession` | `AdminUserDetail` | removed | a part of `AdminUserDetail`: read it by indexed access |
+| `AdminWithReports` | `Backend['admin']` | removed | the domain object is `backend.admin` |
+| `AdminWorkspaceMember` | `AdminWorkspaceDetail` | removed | a part of `AdminWorkspaceDetail`: read it by indexed access |
+| `AppealView` | `Appeal` | renamed | a read's result is the bare noun; from `nuxt-backend/ai` |
+| `DescribedSubject` | `ReportsOptions` | removed | what your `describe` returns: read it from `ReportsOptions` |
+| `FunnelBreakdownRow` | `AdminFunnel` | removed | a part of `AdminFunnel`: read it by indexed access |
+| `FunnelCohort` | `AdminFunnel` | removed | a part of `AdminFunnel`: read it by indexed access |
+| `FunnelDimension` | `AdminFunnel` | removed | a part of `AdminFunnel`: read it by indexed access |
+| `FunnelReport` | `AdminFunnel` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminFunnel`; from `nuxt-backend/events` |
+| `NoticeInput` | — | removed | the arguments of `sendNotice`: read them from the function |
+| `PersonStep` | `FunnelStep` | removed | the person steps are four of `FunnelStep` |
+| `ReportAppeal` | `AdminReports` | removed | a part of `AdminReports`: read it by indexed access |
+| `ReportNotice` | `AdminReports` | removed | a part of `AdminReports`: read it by indexed access |
+| `ReportSubject` | `ReportsOptions` | removed | an option of `ReportsOptions`: read it by indexed access |
+| `ReportedSubject` | `AdminReports` | removed | a part of `AdminReports`: read it by indexed access |
+| `ReportsApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `ReportsConsole` | `AdminReports` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminReports`; from `nuxt-backend/ai` |
+| `WebhookDeliveryRow` | `WebhookDelivery` | renamed | a read's result is the bare noun |
+| `WebhookOutcome` | `WebhookDelivery` | removed | a part of `WebhookDelivery`: read it by indexed access |
+| `WebhookService` | `WebhookDelivery` | removed | a part of `WebhookDelivery`: read it by indexed access |
+| `Webhooks` | — | removed | the delivery log needs no setup, so nothing returns it |
+| `WebhooksApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `APIError` | — | removed | Better Auth's own class: throw `backendError` from your own code, and import `APIError` from `better-auth/api` where you catch one |
+| `AuthCreatedUser` | `User` | renamed | one user shape, for `ctx.user` and the hooks; from `nuxt-backend/server` |
+| `AuthDeletedUser` | `User` | renamed | one user shape, for `ctx.user` and the hooks; from `nuxt-backend/server` |
+| `WorkspaceHookWorkspace` | `Workspace` | renamed | one workspace shape, for `ctx.workspace` and the hooks; from `nuxt-backend/server` |
+| `Activation` | `Activation` | reshaped | names what `getActivation` reads, 0.6's `ActivationView`; `defineActivation(tasks)` returns its tasks, an `ActivationTask[]` |
+| `ActivationView` | `Activation` | renamed | a read's result is the bare noun |
+| `IMPERSONATION_SESSION_SECONDS` | `IMPERSONATION_TTL` | renamed | milliseconds, where it was seconds |
+| `WorkspaceCreatedEvent` | `BackendHooks` | removed | what a workspace hook receives: read it from the hook's parameters |
+| `WorkspaceHook` | `BackendHooks` | removed | the workspace callbacks are hooks |
+| `WorkspaceMemberEvent` | `BackendHooks` | removed | what a workspace hook receives: read it from the hook's parameters |
+| `OnBackendEvent` | `BackendHooks` | removed | the callback is a hook, a function rather than a reference to an internal action |
+| `TEST_FAINT` | `fixtures.borderline` | removed | one `fixtures` object holds the test inputs |
+| `TEST_KNOWN_ABUSE` | `fixtures.knownAbuse` | removed | one `fixtures` object holds the test inputs |
+| `TEST_PNG` | `fixtures.png` | removed | one `fixtures` object holds the test inputs |
+| `TEST_STORAGE_URL` | `fixtures.storageUrl` | removed | one `fixtures` object holds the test inputs |
+| `TEST_UNSAFE` | `fixtures.unsafe` | removed | one `fixtures` object holds the test inputs |
+| `TEST_UNSAFE_CODE` | `fixtures.unsafe` | removed | the same marker as `TEST_UNSAFE`: `fixtures.unsafe` takes a category or Llama Guard codes |
+| `register` | `backendTest` | removed | `backendTest(schema, modules, options?)` registers the component itself |
+| `backendMockProvides` | `mockBackend().provides` | removed | one call returns the mock with its `reset` and `provides` |
+| `resetBackendMock` | `mockBackend().reset` | removed | one call returns the mock with its `reset` and `provides` |
 
-## [Better Auth 1.7, and a deploy for the backend's schema](https://nuxt-backend.dev/docs/ship/releases/upgrade#better-auth-17-and-a-deploy-for-the-backends-schema)
+## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/operate/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `getIp` | `getIP` | reshaped | Better Auth's own rename in `better-auth/api`, not a name of this package |
-| `authOptions` | `better-auth@>=1.7.16 <1.8.0` | reshaped | a Better Auth plugin added through it must support 1.7; deploy the backend for the new schema, then `nuxt-backend upgrade` |
+| `@convex-dev/polar` | — | removed | billing keeps its own records: the managed `convex.config.ts` mounts no `polar`, so drop the dependency |
+| `<CheckoutLink>` | `<BillingCheckoutLink>` | renamed | the base module's Polar components are off: the package's own work on every provider |
+| `<CustomerPortalLink>` | `<BillingPortalLink>` | renamed | the base module's Polar components are off: the package's own work on every provider |
+| `billing: { catalog }` | `billing: { catalog, products }` | reshaped | `catalog` is the catalog itself, `billing.catalog.ts`'s default export, and `products` the provider ids `billing sync` wrote, `billing.generated.ts`'s `products` (it was `catalog`): `import catalog from './billing.catalog'` and `import { products } from './billing.generated'` |
+| `commerce: { definition, products }` | `billing: { catalog, products }` | reshaped | one input on every provider: the catalog, and the ids `billing sync` writes for the provider `BILLING_PROVIDER` names; `products` is `{ sandbox: { polar: { products, meters }, stripe: … }, production: … }`, by billing environment and then provider, as `billing.generated.ts` exports it; on Polar, run `npx nuxt-backend billing sync` (and `--prod`) before the app imports `products`: the CLI reads a 0.6 file, one map per environment, as Polar's and writes the new shape, which is all the app reads |
+| `backend/billing.products.ts` | `backend/billing.generated.ts` | removed | on Stripe, Dodo and Creem, where 0.6.0 had the ids inline as `commerce.products` in `setupBilling`, write them to this file first (`export const products = { sandbox: { … }, production: { … } }`), then run `npx nuxt-backend billing sync` for each environment the file holds ids for: it adopts the products the file names (the same products, so every subscriber on them carries over), gives each the catalog key (Stripe's lookup key, Dodo's metadata, Creem's `external_id`), writes their ids to `billing.generated.ts`, and deletes the file once it has an id for each key the file names (a key the catalog no longer sells keeps it, said by name: remove that key, or the file); then import `products` from `./billing.generated` |
+| `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | it pushes the catalog to the provider `BILLING_PROVIDER` names: on Stripe, Dodo and Creem a product per paid plan price and pack, in the catalog's currency, with no trial of its own (the checkout carries it), and a retired plan's archived; on Stripe and Dodo it also sets the webhook endpoint |
+| `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` | renamed | a capability says how, not only whether: `pause: 'none' | 'until-resumed' | 'until-date'`, `refunds: 'none' | 'full' | 'partial'`, `invoices: 'none' | 'link' | 'pdf'`, `redirect: 'plain' | 'signed'`, a boolean `trials`, a boolean `scheduledChanges` (`false` on Creem, which refuses a plan change at the period's end), `discounts: 'none' | 'codes' | 'catalog'`, plus `meters`, `catalog`, `currencies`, `erasure` and `checkedAt` |
+| `DiscountInput` | `CatalogDiscount` | removed | a discount is declared in the catalog and pushed by `billing sync`; a provider whose `capabilities.discounts` is not `'catalog'` refuses it |
+| `api.billing.syncProducts` | — | removed | no products table: a deployment sells from the catalog and `billing.generated.ts`, so `billing sync` and a preview deploy run nothing on it |
+| `'license_key' | 'download' | 'repository' benefits` | — | removed | Polar's benefits outside the catalog (license keys, downloads, repository access) are no longer read or granted: the catalog says what a plan gives, on every provider; the activity kinds `billing.benefit_granted` and `billing.benefit_revoked` are gone with them |
+| `BillingWebhookEventHandlers` | `BackendHooks` | removed | Polar's event handlers give way to the `billing:event` hook, which fires for every provider with a `BillingEvent` once the records hold the change |
+| `setupBilling({ events })` | `BackendHooks` | removed | no per-event handlers: the one pipeline reads every provider's events, and the `billing:event` hook hears each change |
+| `billing.webhookEvents` | — | removed | the pipeline keeps the records fresh by itself: nothing to spread into a handler map |
+| `setupBilling({ onUnknownEvent })` | — | removed | an event the pipeline does not read is answered `200`, logged `ok` and changes nothing; `billing sync` subscribes the endpoint to the events it reads and no others |
+| `billing.discounts.create` | `CatalogDiscount` | removed | a discount is declared in the catalog and pushed by `billing sync`; `discounts.list` and `discounts.remove` stay |
+| `billing.reportCost` | — | removed | Polar's cost insights are no longer fed: a job's cost stays in the app's own records |
+| `CostReport` | — | removed | went with `billing.reportCost` |
+| `a workspace's team customer` | — | removed | on Polar a workspace is still a team customer, with its owner as the one member: each of its billing managers opens the same portal, and nothing adopts an earlier customer by email |
+| `checkout({ customFields, requireBillingAddress })` | `checkout({ prefill: { name, email } })` | removed | the provider's checkout asks for the billing address and its own fields; `prefill` keeps `email` everywhere and `name` where the checkout takes one (`capabilities.prefillName`), and drops `billingName`, `billingAddress`, `taxId` and `business` |
+| `npx nuxt-backend billing sync --json (products)` | — | removed | the report has no `products` step: there is no products table to load |
+| `OnOwedCharge` | — | removed | the ledger settles a job's charge itself, so no charge is ever owed: the `job:ended` hook's `charged` is final |
+| `OwedCharge` | — | removed | went with `defineJobQueue({ onOwedCharge })` |
+| `vOwedCharge` | — | removed | went with `defineJobQueue({ onOwedCharge })` |
+| `defineJobQueue({ onOwedCharge })` | — | removed | the ledger settles a job's charge itself, so no charge is ever owed, retried or given up; the Queue tab's charge retry and the `job.charge_retried` activity kind are gone with it |
+| `JobOwed` | — | removed | read the job's `charged` |
+| `JobEnd.owed` | `JobEnd.charged` | removed | a charge either landed or the job failed before it |
+| `Job.owed` | — | removed | what `useJob().job.owed` and `getJob().owed` read: nothing is owed, so read the job's `charged` |
+| `settleSpend({ keepReservation })` | — | removed | a settle that throws leaves its reservation to `releaseSpend` |
+| `a second `refundOrder` before the first is delivered` | ``not_ready`, reason `refund_pending`` | reshaped | one refund of an order goes out at a time, so two presses never refund twice; `until` says when to ask again |
+| `a spend repeated under an `externalId` that settled` | `a key of its own` | reshaped | it takes nothing and answers as settled, where 0.6 took the credits again: give each new spend a key of its own |
+| `npx nuxt-backend billing sync --json (kind: benefit)` | `npx nuxt-backend billing sync --json (kind: feature)` | renamed | an entry of the report's `log` names what the catalog calls it, whatever the provider does: a plan's feature, or the feature carrying its quotas |
+| `npx nuxt-backend billing sync --json (kind: custom-field)` | `npx nuxt-backend billing sync --json (kind: checkout-field)` | renamed | an entry of the report's `log` for a field the checkout asks the buyer |
+| `billing-benefit-grace` | `billing-feature-grace` | renamed | the `doctor` finding, by this id in `--json` too |
+| `billing-plan-benefits` | `billing-plan-features` | renamed | the `doctor` finding, by this id in `--json` too |
+| `billing-feature-benefits` | `billing-feature-flags` | renamed | the `doctor` finding, by this id in `--json` too |
+| `the answer of a subscription change` | `UpdatedSubscription` | reshaped | what `backend.billing`'s `changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription`, `resumeSubscription` and `applyDiscount` answer on the server: its times are epoch ms, not `Date`s, `pendingUpdate` is `pendingChange`, `modifiedAt` is `updatedAt`, `createdAt` is gone, and a subscription that is over has the status `ended`, not `canceled` |
+| `analytics-metrics` | — | removed | the `doctor` finding is gone: the Revenue view sums the records billing keeps, on every provider, so `BILLING_ACCESS_TOKEN` needs no `metrics:read` scope for it |
+| `billing-team-customers` | — | removed | the `doctor` finding is gone: every Polar organization takes team customers now, so there is no setting to check |
+| `webhook secret created before 2026-09-08` | `npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod --yes` | reshaped | the pipeline checks Standard Webhooks signatures only, and Polar signed with its own scheme before 2026-09-08: its deliveries answer `403` until you run `npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod --yes` (and without `--prod` for the sandbox) |
+| `npx nuxt-backend billing sync (meter_credit benefits)` | — | removed | the credit ledger is the only grant, for plans and packs alike: `billing sync` creates and attaches no `meter_credit` benefit, and detaches only the ones it marked itself (`metadata.managedBy: 'nuxt-backend'`), only from the products this app's catalog sells, never a credit benefit of your own; it lists each as `detached`, and on `--dry-run` as `would-detach` with nothing changed. The detached benefits stay at the provider (delete one in the dashboard once no product carries it); only a spend's overage, what its credits could not cover, is mirrored one way to the provider's meter |
+| `a spend credits covered, mirrored to the provider's meter` | — | removed | the credit ledger mirrors only the overage of a spend, the units its credits could not cover (an `allowOverage` spend past the balance): a spend credits covered is never ingested, so a usage price on the same meter bills the overage alone, never the included or pack credits. `billing-meter-mirror` compares the overage each meter ingested with the ledger's |
+| `the package's credit benefits on existing Polar products` | — | removed | the next `npx nuxt-backend billing sync` detaches them from each product the catalog sells, so the provider credits nothing on its meter: balances come from the credit ledger, which grants a plan's and a pack's credits and keeps the balance the app spends. Run it with `--dry-run` first to see each one. Until then `doctor` warns `billing-credit-features`, and `billing-meter-mirror` compares the overage each provider meter ingested with the ledger's, never a balance |
+| `a plan's pass product (`<plan>-pass`)` | — | removed | a plan pass is the backend's own record on every provider, so `billing sync` makes no free monthly pass product carrying the plan's benefits; one an earlier sync made shows as `drift`, said to sell nothing, and is never archived automatically: archive it in the provider dashboard |
+| `the reverse trial's pass product (`trial: { pass: true }`)` | — | removed | a reverse trial is a pass the backend records, so the plan needs no product of its own and its products carry no trial; `trial: { pass: true }` itself stays, and `billing sync` still refuses it with no free plan or on two plans |
+| `a pack's gift twin (`<pack>-gift`)` | — | removed | a pack gift buys the pack itself, so `billing sync` makes no private twin and no longer refuses a catalog key named `<pack>-gift`; a twin an earlier sync made shows as `drift`, said to sell nothing, and is never archived automatically: archive it in the provider dashboard |
+| `BillingCatalogIds.gifts` | — | removed | no pack has a gift twin, so the map `billing sync` writes has no `gifts`; `packs` still lists the keys a gift may buy |
+| `CatalogPassIds.pass` | `CatalogPassIds.months` | reshaped | each `passes` entry is `{ months }` alone: the gift product per length, by the number of months as a string; the pass product's id (`pass`) and the reverse trial's length (`trialDays`) are gone, since neither has a product, and a plan with only a reverse trial has no entry |
+| `CatalogPassIds.trialDays` | — | removed | the reverse trial's length is read from the catalog's `trial`, not from the map |
+| `billing-provider-sdk` | — | removed | the `doctor` finding is gone with the Polar SDK it checked: billing calls Polar over `fetch` |
+| `billing-gift-twins` | — | removed | the `doctor` finding is gone with the twins it checked: a pack gift buys the pack itself |
+| `billing-pass-products` | `billing-gift-products` | renamed | it checks only what is left: each plan offered as a gift has a private one-time gift product per length, with no benefits (on Polar, where `doctor` reads the organization); a reverse trial alone raises no finding |
+| `a plan pass's subscription` | — | removed | a pass is the backend's own record on every provider, with no subscription, customer or card at the provider: it grants its plan's features and a month of its credits on each month from the claim, ends on its day (its credits lapse, and the workspace is back on the free plan), and ends as kept when a paid plan starts. `getCurrentSubscription` reads it as a row with the id `pass:<giftId>`, `amount: 0` and `pass`, and `null` once it ended |
+| `GiftRecord.passSubscriptionId` | — | removed | a pass has no subscription at the provider |
+| `GiftRecord.passReturnScheduledAt` | — | removed | nothing is booked at the provider before a pass ends: the gift sweep ends it on its day |
+| `a referrer's free months moving a paid renewal date` | — | removed | a reward of `{ months }` is a plan pass on every provider: of the reward's `plan`, or the one plan with `gift`. A referrer holding a pass, or on a paid plan, waits for the pass's end or the paid period's end, and then gets it; no renewal date moves |
+| `the log code billing.welcome_credits_unsynced` | — | removed | the ledger is the balance, so welcome credits show as soon as they are granted and nothing checks them again: drop an alert on it |
+| `the log codes of a pass at the provider` | `billing.pass_cycle_failed` | removed | gone with what wrote them: `billing.pass_period_unaligned`, `billing.pass_claim_unrecorded`, `billing.gift_claim_hosted`, `billing.gift_claim_not_free`, `billing.gift_claimed_after_refund`, `billing.gift_settle_failed` and `referrals.reward_failed`; a pass whose plan and credits could not be written logs `billing.pass_cycle_failed` |
+| `the reverse trial's subscription id as the `billing.trial_pass_started` target` | — | removed | a reverse trial has no subscription at the provider: the event's `targetId` is the workspace (the billing entity) it started for, and `getCurrentSubscription` reads its pass as `pass:<giftId>` |
+| `NeutralSubscription` | `ProviderSubscription` | renamed | the record a provider adapter reads; `Subscription` is what `getBilling` answers, in catalog keys and epoch ms |
+| `ProviderHttpError` | `BillingHttpError` | renamed | gains `retryable`: `false` for a permanent refusal |
+| `ProviderUnsupportedError` | `BillingUnsupportedError` | renamed |  |
+| `billingProviderName` | — | removed | the provider is read once by `defineBackend`; `getBilling` returns it as `provider` |
+| `commerceProviderFromEnv` | — | removed | adapter internals: the four adapters are built in |
+| `consentFromMetadata` | `checkout({ digitalConsent: true })` | removed | the server writes the proof itself: the text's version, the time and the entity, then the order's metadata on every provider |
+| `consentMetadata` | `checkout({ digitalConsent: true })` | removed | the server writes the proof itself: the text's version, the time and the entity, then the order's metadata on every provider |
+| `createCommerceProvider` | — | removed | adapter internals: the four adapters are built in |
+| `createCommerceWebhookHandler` | — | removed | one webhook pipeline serves every provider, on the router `nuxt-backend/http` exports |
+| `recordDigitalContentConsent` | `checkout({ digitalConsent: true })` | removed | the server writes the proof itself: the text's version, the time and the entity, then the order's metadata on every provider |
+| `webhookSecretsFromEnv` | — | removed | adapter internals: the pipeline reads `BILLING_WEBHOOK_SECRET` itself |
+| `BillingCatalogIds` | `CatalogIds` | renamed | one `Catalog*` prefix; `billing.generated.ts` exports it as `products` (it was `catalog`), the provider ids per environment |
+| `CommerceConfig` | — | removed | adapter internals |
+| `CommerceEventHandler` | `BackendHooks` | removed | one hook fires for every provider, from the outbox, with a `BillingEvent` |
+| `CommerceWebhookOptions` | — | removed | adapter internals |
+| `DigitalContentConsent` | `checkout({ digitalConsent: true })` | removed | the server writes the proof itself, so nothing hands an app one |
+| `NeutralBillingEvent` | `BillingEvent` | renamed |  |
+| `NeutralOrder` | `ProviderOrder` | renamed |  |
+| `NeutralRefund` | `Refund` | renamed |  |
+| `NeutralSubscriptionStatus` | `SubscriptionStatus` | renamed |  |
+| `ProviderCapabilities` | `BillingCapabilities` | renamed | values, not booleans; see `BILLING_CAPABILITIES` |
+| `ProviderOptions` | — | removed | adapter internals |
+| `billingCommerceCustomers` | `billingCustomers` | reshaped | a 0.7.0 data migration moves each customer link of 0.6's Stripe, Dodo and Creem adapters, then `npx nuxt-backend billing resync` reads the customers' subscriptions and paid orders back from the provider |
+| `billingCommerceOrders` | — | removed | 0.6's adapter mode on Stripe, Dodo and Creem was experimental, and its order rows do not carry over: a 0.7.0 data migration deletes them. `npx nuxt-backend billing resync` reads the paid orders back from the provider into the order history (on Stripe the subscriptions' invoices, not a one-time purchase) |
+| `billingBenefitMetadata` | — | removed | what a plan gives is read from the catalog in code, so a changed limit or feature holds for everyone on the plan as soon as it is deployed: a 0.7.0 data migration deletes the rows |
+| `billingCommerceReversals` | — | removed | 0.6's adapter mode on Stripe, Dodo and Creem was experimental, and its held refunds and disputes do not carry over: a 0.7.0 data migration deletes the rows. `npx nuxt-backend billing resync` reads the subscriptions and paid orders back from the provider, not the refunds made before the upgrade |
+| `quotaCounters` | `billingQuotaKeys` | reshaped | one table holds the plan quotas' counts and the quota keys storage counts files and bytes under: a 0.7.0 data migration moves each registration. The counts 0.6 kept in the sharded counter do not carry over, so each entity's claims start at zero |
+| `BillingComponents.shardedCounter` | — | removed | plan quotas count in the backend component, so `setupBilling` takes no counter |
+| `webhookDeliveries` | `webhookDeliveries` | reshaped | the one claim table of every signed webhook, keyed `(service, deliveryId)` and kept thirty days: a delivery is claimed in the mutation that applies it. It was a ring of the last 200 |
+| `the free plan's subscription` | — | removed | the free plan is what an entity has with no paid subscription, on every provider: none is created at Polar, and `npx nuxt-backend billing resync` revokes the $0 one 0.6 made there, on a product `billing sync` made that the catalog no longer sells, and starts the free plan in its place; a $0 subscription on a product of the merchant's own is left running. In the app, `useBilling().subscription` is `null` on the free plan, where 0.6 gave a subscription marked `free: true`, and `subscriptions` leaves it out: read `isFree`, or `plan`, which is the free plan's key as before |
+| `the Polar component's customers, subscriptions and orders` | `billingCustomers` | reshaped | Polar keeps its records in the backend's tables, as every provider does: a 0.7.0 data migration links each billing entity to the Polar customer 0.6 cached for it (a UUID; another shape is skipped), then `npx nuxt-backend billing resync` checks each link at Polar (one it does not know logs `billing.customer_mapping_stale` and is dropped), reads the subscriptions and paid orders back, revokes the subscriptions 0.6 held there for passes and, on a product `billing sync` made, for the free plan, and makes each 0.6 plan pass the backend's own until its end date. Until it runs, a 0.6 pass reads as the free plan |
+| `billingSubscriptionChanges.state` | — | removed | on Stripe, Dodo and Creem a subscription row in `billingSubscriptions` carries its pending change, resume date and state, with the provider's own `providerUpdatedAt`; a 0.7.0 data migration strips the state 0.6's adapters noted, and `billing resync` rebuilds the rows from the provider |
+| `components.backend.commerce.*` | `components.backend.ledger.*` | removed | adapter mode's ledger is the billing pipeline's: a grant of your own through `components.backend.ledger.grantCredits` and `revokeGrant`; orders, refunds and customers are records the pipeline keeps from the provider's deliveries, read through `getOrders` and heard through the `billing:event` hook |
+| `components.backend.billing.noteSubscriptionState` | — | removed | a subscription's state is its row in `billingSubscriptions`, ordered by the provider's own time in the mutation that applies a delivery |
+| `components.backend.billing.swapSubscriptionState` | — | removed | a subscription's state is its row in `billingSubscriptions`, ordered by the provider's own time in the mutation that applies a delivery |
+| `components.backend.billing.credit` | `components.backend.ledger.grantCredits` | removed | credits are granted in the ledger, so a grant is kept as a record and lands once under its `externalId`: pass one, with `source: 'grant'` and `rollover: true`. `billing.refundCredits` does it for a spend you hand back |
+| `CommerceProvider` | `BillingProvider` | renamed | extended with `customers`, `listSubscriptions`, `catalog`, `webhooks`, `discounts`, `usage` and `rotateSecret` |
+| `VerifiedDelivery` | `VerifiedDelivery` | reshaped | `{ deliveryId, sentAt, ordering, events }`: the id comes from signed material only, and `ordering` is `timestamp` or `refetch` |
+| `userId` | `entityId` | reshaped | on the tables the billing pipeline added (customers, subscriptions, orders, checkouts); the tables 0.6 had keep their `userId` column, which holds the same id |
+| `BillingEntity.userId` | `BillingEntity.id` | reshaped | the entity says which kind it is: `{ id, kind: 'user' | 'workspace', email }`, from `resolveEntity` and in what `requireEntity` answers |
+| `billing.updateSubscription` | `backend.billing.changePlan` | renamed | takes `{ plan, interval }`, the catalog's keys, where it took `productId` |
+| `refundOrder({ revokeBenefits, metadata })` | `refundOrder({ orderId, amount, reason })` | removed | a refund always takes back the credits its order granted, in proportion to what was refunded |
+| `settings.files` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
+| `settings.benefitsPortal` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
+| `audit.events.billing.benefit_granted` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
+| `audit.events.billing.benefit_revoked` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
+| `audit.events.job.charge_retried` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `admin.queue.jobs.retryCharge` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `admin.queue.jobs.owed` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `admin.queue.jobs.owedGivenUp` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `legal.data.billingSync` | — | removed | the package mounts no billing component of a provider's: its own records are the `billing` row |
+| `errors.forbidden_provider_owner_only` | — | removed | the portal no longer checks the provider's own member list: a billing manager, the workspace's owner or an admin, opens it, and anyone else is refused as `not_billing_manager` |
+
+## [Every function is `api.backend.<name>`, named for what it does](https://nuxt-backend.dev/docs/operate/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `CallerRule` | `Policy` | renamed | one policy type: `{ access, recentSignIn?, sensitive?, roles?, entity? }`; impersonation is no longer a choice |
+| `api.<file>.<name>` | `api.backend.<name>` | renamed | a packaged function only, in `api`, in `internal` and in `npx convex run <file>:<name>`: a function of your own keeps its file. The entries that rename a function apply first |
+| `api.email.getAnnouncements` | `api.backend.listAnnouncements` | renamed |  |
+| `api.email.getAnnouncementsConsole` | `api.backend.getAdminAnnouncements` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.email.getInboxConsole` | `api.backend.getAdminInbox` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.email.getSuppressions` | `api.backend.listAdminSuppressions` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `internal.notifications.deliverNotification` | `internal.backend.runDelivery` | renamed | what the package calls itself is `run<Job>`: internal |
+| `api.ai.getCosts` | `api.backend.getAdminCosts` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.ai.listModerationFlags` | `api.backend.listAdminModerationFlags` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.flags.listFlags` | `api.backend.listAdminFlags` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.access.getAccessConsole` | `api.backend.getAdminAccess` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.waitlist.waitlistStatus` | `api.backend.getWaitlistStatus` | renamed |  |
+| `api.waitlist.getWaitlistConsole` | `api.backend.getAdminWaitlist` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.waitlist.getWaitlistCaps` | `api.backend.getAdminWaitlistCaps` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.billing.getBillingAccess` | `api.backend.getBilling` | removed | folded into `getBilling`, the one live query `useBilling` runs; its `capabilities`, the provider's column of `BILLING_CAPABILITIES`, replace 0.6's `pause` (read `capabilities.pause === 'until-date'`) and `usageHistory` (the usage history is kept on every provider) |
+| `api.billing.getCurrentSubscription` | `api.backend.getBilling` | removed | folded into `getBilling` |
+| `api.billing.listAllSubscriptions` | `api.backend.getBilling` | removed | folded into `getBilling` |
+| `api.billing.getConfiguredProducts` | `api.backend.getPricing` | removed | the catalog is `getPricing`'s, by key; `getBilling` names the plan held by its key, never a provider id |
+| `api.billing.generateCheckoutLink` | `api.backend.createCheckout` | renamed | takes one catalog item, `{ plan, interval }` or `{ pack }`, in place of `productIds`; a second call returns the open checkout |
+| `api.billing.giftCheckout` | `api.backend.createGiftCheckout` | renamed |  |
+| `api.billing.generateCustomerPortalUrl` | `api.backend.createPortal` | renamed |  |
+| `api.billing.updateSubscription` | `api.backend.changePlan` | renamed | takes `{ plan, interval }` in place of `productId` |
+| `api.billing.cancelPendingChange` | `api.backend.cancelPlanChange` | renamed |  |
+| `api.billing.getOrders` | `api.backend.listOrders` | renamed |  |
+| `api.billing.getUsageHistory` | `api.backend.listUsageEvents` | renamed | reads the credit ledger on every provider |
+| `api.billing.getReceivedGifts` | `api.backend.listGifts` | renamed | one list for both directions: `listGifts({ direction: 'received' })` |
+| `api.billing.getSentGifts` | `api.backend.listGifts` | renamed | one list for both directions: `listGifts({ direction: 'sent' })` |
+| `api.billing.getBillingConsole` | `api.backend.getAdminBilling` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`; it refuses anyone else with `forbidden` (`admin_only`), and an administrator's visit to an account with `impersonating`, in place of answering `null` |
+| `api.billing.getRevenue` | `api.backend.getAdminRevenue` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `CheckoutOptions.productIds` | `CheckoutOptions.plan` | reshaped | a checkout sells one catalog item: `{ plan, interval }` (the monthly price when `interval` is left out) or `{ pack }`; a provider id is refused |
+| `api.referrals.previewReferral` | `api.backend.getReferralPreview` | renamed |  |
+| `api.referrals.getReferralCode` | `api.backend.ensureReferralCode` | renamed | a mutation that makes the code the first time it is asked |
+| `api.referrals.getReferralConsole` | `api.backend.getAdminReferrals` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`; it refuses anyone else with `forbidden` (`admin_only`), and an administrator's visit to an account with `impersonating`, in place of answering `null` |
+| `UsageEvent` | `UsageEvent` | reshaped | a credit ledger entry, with no other provider fields: `id`, `timestamp`, `name`, `units`, `unit` and `metadata` |
+| `checkInvite` | `checkInvite` | reshaped | a signed-out caller spends `inviteCheck` by its network address, 10 a minute, where only the deployment-wide `inviteCheckGlobal` limited it |
+| `cancelJob` | `cancelJob` | reshaped | refuses an administrator visiting the account (`forbidden`, reason `impersonating`): cancelling forfeits what a running job was charged |
+| `meteredAction` | `meteredAction` | reshaped | takes `{ args, returns, handler }`: `returns` is required, as on the `user`, `member` and `admin` builders: Convex checks every answer against it |
+| `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can. The builders it declares for take `{ args, returns, handler }`, `returns` required by type (`FunctionBuilder`) |
+| `impersonation: 'refused'` | `sensitive: true` | renamed | beside a function's `args`; `impersonation: 'allowed'` goes, as every function not `admin`, `sensitive` or `recentSignIn` lets a visit in. `billing.requireEntity` keeps its own `impersonation` |
+| `withFeature(key)` | `feature: key` | renamed | beside `args` of a `user` or `member` function: `member.query({ feature: 'reports', args, handler })` |
+| `withRole(role)` | `roles` | removed | an app-wide role of yours is checked in the handler, on `ctx.user.role`; workspace roles go beside `args` of a `member` function: `roles: ['owner']` |
+| `SENSITIVE_ACTIONS` | `SENSITIVE_ACTIONS` | reshaped | a function's row is under the name it deploys as, `backend:setFlag` where it was `flags:setFlag`; the scaffold's own `ai:transform` has none, and the auth routes keep their paths. Every packaged mutation and action has a row, those of reports, access, the waitlist, files, referrals and the inbox included |
+| `api.admin.listUsers` | `api.backend.listAdminUsers` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.admin.getUser` | `api.backend.getAdminUser` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.admin.listWorkspaces` | `api.backend.listAdminWorkspaces` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.admin.getWorkspace` | `api.backend.getAdminWorkspace` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.admin.getFunnel` | `api.backend.getAdminFunnel` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.admin.getReports` | `api.backend.getAdminReports` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.audit.listAllActivity` | `api.backend.listAdminActivity` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.webhooks.getWebhookDeliveries` | `api.backend.listAdminWebhooks` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.webhooks.replayWebhookDelivery` | `api.backend.replayWebhook` | renamed |  |
+| `internal.account.eraseAccountData` | `internal.backend.runErasure` | renamed | what the package calls itself is `run<Job>`: internal, called by the package and by `npx convex run backend:runErasure` |
+
+## [Composables take their subject first, and billing reads one query](https://nuxt-backend.dev/docs/operate/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `formatBillingAmount()` | `formatMoney` | renamed |  |
+| `useBilling()` | `useBilling()` | reshaped | one live query, `api.backend.getBilling`, in catalog keys, never provider ids: `subscription` is a `Subscription`, `status` says `ended` where it said `canceled`, `products` and `productsError` are gone, and `capabilities` is new |
+| `useBilling().products` | `usePricing().plans` | removed | the catalog is `usePricing`'s `plans` and `packs`, each with its key, name and prices; `productsError` is its `error` |
+| `checkout(productIds)` | `checkout({ plan, interval })` | reshaped | `useBilling().checkout` sells one catalog item: a plan at an interval (its monthly price, or its only one, when left out), or `{ pack }` |
+| `changePlan(productId)` | `changePlan({ plan, interval })` | reshaped | the options stay the second argument |
+| `changeOf(productId)` | `changeOf({ plan, interval })` | reshaped | `interval` is required, the price's `trial` goes in the same object, and the preview names the `plan`, not a `productId` |
+| `cancelPendingChange()` | `cancelPlanChange` | renamed |  |
+| `BillingSubscription` | `Subscription` | reshaped | the type of `useBilling().subscription`: `plan` and `interval` in place of `productId` and `product`, times in epoch ms in place of ISO strings, and `ended` in place of `canceled` |
+| `BillingProduct` | `Plan` | removed | a plan is a `Plan` and a pack a `Pack`, as `usePricing` returns them |
+| `usePricing().checkout` | `usePricingTable().subscribe` | removed | `usePricing` reads and sells nothing: `usePricingTable` has `subscribe(plan)` and `buyPack(pack)`, with the address's campaign, and `useBilling().checkout` sells one item with none; neither rejects on a failure, as `checkout` did: read `error` after the call |
+| `usePricing().bind` | `usePricingTable().bind` | removed | with `pending`; `successUrlFor` is gone, since `usePricingTable` applies its `successUrl` itself |
+| `usePricing({ successUrl })` | `usePricingTable({ successUrl })` | removed |  |
+| `topUp(productId)` | `topUp(pack)` | reshaped | `useCredits().topUp` takes the pack's catalog key |
+| `useBillingCheckoutLink(productIds)` | `useBillingCheckoutLink({ plan, interval })` | reshaped | or `{ pack }`; a ref or a getter of one too |
+| `useBillingSection()` | `useWorkspaceBilling` | renamed | its types are `UseWorkspaceBillingOptions`, `UseWorkspaceBillingReturn`, `WorkspaceBillingState` and `WorkspaceBillingAction`, and a price in its `change` is a `plan` and an `interval`, its display name `name` |
+| `usePlanChange()` | `useWorkspaceBilling().change` | removed | the same members, with a plan and an interval where a call took a product id; `useBilling().changePlan` switches with no confirmation |
+| `toBillingDate()` | — | removed | the billing module's timestamp parser is internal now: read a provider timestamp with `new Date(value)` |
+| `useBackendConfig()` | `useBackendConfig()` | reshaped | read-only all the way down, with every section the defaults name (`billing.contact` and `monitoring` were missing): a section cannot be replaced, so change the config with `updateAppConfig`, and read a section where you use it, in a `computed` or a template, to follow it |
+| `useActionState()` | `useActionState()` | reshaped | `pending` is `isPending`, `error` is read-only, and a failure reaches the `backend:error` hook |
+| `useLoginFlow()` | `useLoginFlow()` | reshaped | a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null` |
+| `useEmailChange()` | `useEmailChange()` | reshaped | a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null` |
+| `useWaitlist()` | `useWaitlist()` | reshaped | a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null` |
+| `useReauthentication()` | `useReauthentication()` | reshaped | a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null` |
+| `bind.<element>.value` | `bind.<element>` | reshaped | one `bind` convention: spread `bind.<element>` as it is, or call `bind.<element>(item)` for one of many; no binding is a ref |
+| `useBackendPagePath()` | `usePagePath` | renamed |  |
+| `useAuth().isReady` | `useAuth().isAuthenticated` | renamed | signed in, and the backend connection holds the token, as before: `isReady` now means a read has landed on every other composable, and `useAuth()` returns none |
+| `useContactForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it; `<ContactForm>`'s `fields` slot passes it as `isSignedIn` too |
+| `useReportForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it |
+| `useWaitlist().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it; `<WaitlistForm>`'s `join`, `verify` and `status` slots pass it as `isSignedIn` too |
+| `useRoomPresence().ready` | `useRoomPresence().isReady` | renamed | and, as every `isReady`, `true` at once where nothing is sent: signed out once the session is known, or no room named |
+| `useChat().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`, which `useChat()` now returns too; the match reads only what `useChat()` returns, so Convex's `usePaginatedQuery_experimental` and VueUse's `useInfiniteScroll` keep their `canLoadMore` |
+| `useNotifications().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`; the match reads only what `useNotifications()` returns, so Convex's `usePaginatedQuery_experimental` and VueUse's `useInfiniteScroll` keep their `canLoadMore` |
+| `useAdmin()` | `useAdminDirectory()` | renamed | admin composables are `useAdmin<Noun>`; not rewritten for you, since an app may have a `useAdmin` of its own |
+| `useAccessAdmin()` | `useAdminAccess` | renamed |  |
+| `useWaitlistAdmin()` | `useAdminWaitlist` | renamed |  |
+| `useFlagAdmin()` | `useAdminFlags` | renamed |  |
+| `useReferralAdmin()` | `useAdminReferrals` | renamed |  |
+| `useAnnouncementsAdmin()` | `useAdminAnnouncements` | renamed |  |
+| `useInboxAdmin()` | `useAdminInbox` | renamed |  |
+| `isRefused` | `error.code === 'forbidden'` | removed | an administrator's composable, and `useAuditLog()`, return no `isRefused`: `forbidden` in `error` means only that this caller may not read the page, before any action's failure; the read shows nothing and is not `isReady`. An action refused for its target, an administrator's account, is `invalid_input` on `userId`, reason `admin_target` |
+| `useSearch(query, { term, ...options })` | `useSearch(query, term, options)` | reshaped | the subject is positional: the term leaves the options and follows the query, as an input follows its function |
+| `useEmailStatus({ emailId, ...options })` | `useEmailStatus(emailId, options)` | reshaped | the subject is positional: the id leaves the options and comes first |
+| `useSandboxInbox({ address, ...options })` | `useSandboxInbox(address, options)` | reshaped | the subject is positional: the address leaves the options and comes first |
+| `useWorkflowStatus(query, { workflowId })` | `useWorkflowStatus(query, workflowId)` | reshaped | the subject is positional: the id leaves its object and follows the query |
+| `useUploadField({ claim, ...options })` | `useUploadField(claim, options)` | reshaped | the subject is positional: the claim leaves the options and comes first |
+| `useFlag(key, options)` | `useFlag(key, options)` | reshaped | returns one `ComputedRef<boolean>` where 0.6 returned `{ isEnabled, isLoading, error }`: read the ref itself |
+| `listError` | `error` | removed | `useSessions()` returns one `error`, the latest failure: a read that fails after an action did takes it over |
+| `useExperiment()` | — | removed | A/B experiments are cut |
+| `admin.views.experiments` | — | removed | A/B experiments are cut, and the admin console's Experiments view with them |
+| `admin.experiments` | — | removed | A/B experiments are cut, and the admin console's Experiments view with them |
+| `audit.events.experiment.exposed` | — | removed | A/B experiments are cut, and the admin console's Experiments view with them |
+
+## [Components say what happened, and `error` carries the failure](https://nuxt-backend.dev/docs/operate/releases/upgrade#components-say-what-happened-and-error-carries-the-failure)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `<AuthForm @success>` | `<AuthForm @signed-in>` | renamed |  |
+| `@step` | `@step-changed` | renamed | on `<AuthForm>`, `<ReauthenticateDialog>` and `<OnboardingFlow>` |
+| `<ReauthenticateDialog @cancelled>` | `<ReauthenticateDialog @canceled>` | renamed | American spelling, as `<CancelFlow>`'s `canceled` |
+| `<OnboardingFlow @done>` | `<OnboardingFlow @completed>` | renamed |  |
+| `<HowDidYouHear @done>` | `<HowDidYouHear @answered>` | renamed | it still carries the answer, `null` when skipped |
+| `<CancelFlow @close>` | `<CancelFlow @closed>` | renamed |  |
+| `@checkout` | `@checkout-opened` | renamed | on `<PricingTable>` (with the URL) and `<GiftForm>` |
+| `<BillingHistory @invoice>` | `<BillingHistory @invoice-opened>` | renamed | it still carries the URL |
+| `@error` | `@error` | reshaped | a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence (or, on `<BillingCheckoutLink>` and `<BillingPortalLink>`, the raw thrown value): its `message` is the catalog's English sentence, so show the form's own words with the labels' `errorMessage` |
+| `<Gate> #placeholder` | `<Gate> #loading` | renamed | the slot for while the checks load |
+| `<AccessDenied> #title, #message, #actions` | `<AccessDenied> #header, #default, #footer` | renamed | the heading, why, and the ways on |
+| `<SecuritySettings> #twoFactor` | `<SecuritySettings> #two-factor` | renamed | the authenticator app, kebab-case like every other slot |
+| `<SecuritySettings :sections> 'twoFactor'` | `<SecuritySettings :sections> 'two-factor'` | renamed | the section has its slot's name. It lists every `'twoFactor'` string in a file that renders `<SecuritySettings>` or names `SecuritySection`, wherever the list is built; a list built in another file needs a search of your own |
+| `every component's CSS on every page` | `a component's CSS with the component` | reshaped | a component loads its own stylesheet, in its chunk; the tokens and the shared rules stay on every page. Markup of your own that reuses a component's `data-*` hooks gets that component's rules only on a page that renders the component: style the hooks in your own CSS. Hooks in a stylesheet of yours are listed; markup that relies on the package rules needs a search of your own |
+| `an ejected admin component` | `<style src="./admin.css">` | reshaped | the admin family's rules load with the packaged admin files: a copy that renders `data-admin` hooks adds this line, with the package's `dist/runtime/auth/components/admin/admin.css` copied beside it as `admin.css`, as `eject` now does |
+| `useWaitlistFormView()` | `injectWaitlistFormContext` | renamed |  |
+| `provideWaitlistFormView(context)` | `provideWaitlistFormContext` | renamed | the same argument |
+| `useAuthFormView(part)` | `injectAuthFormContext` | renamed | the same argument |
+| `provideAuthFormView(context)` | `provideAuthFormContext` | renamed | the same argument |
+| `useReauthenticateView(part)` | `injectReauthenticateDialogContext` | renamed | the same argument |
+| `provideReauthenticateView(context)` | `provideReauthenticateDialogContext` | renamed | the same argument |
+| `useAccountDataView(part)` | `injectAccountDataContext` | renamed | the same argument |
+| `provideAccountDataView(context)` | `provideAccountDataContext` | renamed | the same argument |
+| `useProfileView(part)` | `injectProfileSettingsContext` | renamed | the same argument |
+| `provideProfileView(context)` | `provideProfileSettingsContext` | renamed | the same argument |
+| `useSecurityView(part)` | `injectSecuritySettingsContext` | renamed | the same argument |
+| `provideSecurityView(context)` | `provideSecuritySettingsContext` | renamed | the same argument |
+| `useAdminUsersView(part)` | `injectAdminUsersContext` | renamed | the same argument |
+| `provideAdminUsersView(context)` | `provideAdminUsersContext` | renamed | the same argument |
+| `useAdminWorkspacesView(part)` | `injectAdminWorkspacesContext` | renamed | the same argument |
+| `provideAdminWorkspacesView(context)` | `provideAdminWorkspacesContext` | renamed | the same argument |
+| `useWorkspaceSettingsView(part)` | `injectWorkspaceSettingsContext` | renamed | the same argument |
+| `provideWorkspaceSettingsView(context)` | `provideWorkspaceSettingsContext` | renamed | the same argument |
+| `useBillingHistoryView(part)` | `injectBillingHistoryContext` | renamed | the same argument |
+| `provideBillingHistoryView(context)` | `provideBillingHistoryContext` | renamed | the same argument |
+| `usePricingView(part)` | `injectPricingTableContext` | renamed | the same argument |
+| `providePricingView(context)` | `providePricingTableContext` | renamed | the same argument |
+| `useContactPoints(labels, except)` | `useLegalContactPoints` | reshaped | auto-imported now, so drop its import: it takes one options object, `useLegalContactPoints({ labels, except })`, each a value, ref or getter, and returns the words as `labels` beside `points`, `languages` and `app` |
+| `useModerationTools(labels)` | `useLegalModeration` | reshaped | auto-imported now, so drop its import: it takes `{ labels }`, a value, ref or getter, and returns the words as `labels` beside `tools` |
+| `useLegalDetail(field, labels)` | `useLegalDetail` | reshaped | auto-imported now, so drop its import: the labels go in an options object, `useLegalDetail(field, { labels })`, and the field may be a value, ref or getter |
+| `useLegalVersion(kind, labels)` | `useLegalVersion` | reshaped | auto-imported now, so drop its import: the labels go in an options object, `useLegalVersion(kind, { labels })`, the kind may be a value, ref or getter, and it returns `{ text, unsetNote, isLoading, isReady, error }`, each a ref, with `text` `undefined` while the versions load |
+| `LegalDetailView` | `UseLegalDetailReturn` | renamed |  |
+| `useClickSession(open, emit)` | — | removed | an ejected `<BillingCheckoutLink>` or `<BillingPortalLink>` calls `useBillingCheckoutLink(productIds, options)` or `useBillingPortalLink(options)`, whose `open` is the click handler and rejects on a failure, with `isPending` and `error` beside it |
+| `CancelFlowOptions` | `UseCancelFlowOptions` | renamed |  |
+| `useCancelFlow().running` | `useCancelFlow().action` | reshaped | `isPending` says whether an action runs, and `action` which one (`continue`, `cancel`, `accept` or `keep`, or `null`) |
+| `useCancelFlow().error` | `useCancelFlow().errorText` | reshaped | the sentence to show is `errorText`; `error` is the `BackendError`, `{ code, data, message }` |
+| `useWithdrawalButton().error` | `useWithdrawalButton().errorText` | reshaped | the sentence to show is `errorText`; `error` is the `BackendError`, `{ code, data, message }` |
+| `useInvitationLabels(part)` | `injectAcceptInvitationContext` | renamed | the same argument |
+| `provideInvitationLabels(labels)` | `provideAcceptInvitationContext` | renamed | the same argument |
+| `useUsageLabels()` | `injectUsageHistoryContext` | renamed |  |
+| `provideUsageLabels(labels)` | `provideUsageHistoryContext` | renamed | the same argument |
+| `useAuditLabels()` | `injectAuditLogContext` | renamed |  |
+| `provideAuditLabels(labels)` | `provideAuditLogContext` | renamed | the same argument |
+| `InvitationView` | `AcceptInvitationActionsContext` | renamed | the type of `AcceptInvitationActions`'s `invitation` prop |
+| `AdminListView` | `AdminListContext` | renamed | what `<AdminUsers>` and `<AdminWorkspaces>` hand their parts |
+| `<BillingCheckoutLink :product-ids>` | `<BillingCheckoutLink plan>` | reshaped | with `interval`, or `pack` for a credit pack: catalog keys, never provider ids |
+| `<WorkspaceSettings @plan-changed>` | `<WorkspaceSettings @plan-changed>` | reshaped | carries the plan's key and its interval, not a product id; the slots' `switchPlan` takes `{ plan, interval }` |
+
+## [Safety checks refuse what they could not finish](https://nuxt-backend.dev/docs/operate/releases/upgrade#safety-checks-refuse-what-they-could-not-finish)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `spendLimit` | `spendLimit` | reshaped | an override of `pause_ai` that says off no longer switches the daily limit off for good: it holds until the UTC day the limit tripped ends |
+| `unsubscribeByLink` | `unsubscribeByLink` | reshaped | rejects with `rate_limited` past 20 unsubscribes a minute by one contact's links, where 0.6 answered `true` and changed nothing |
+| `onWorkspaceMail` | `onWorkspaceMail` | reshaped | `message.authentication` holds the provider's SPF, DKIM and DMARC results, `null` without any: only `dmarc: 'pass'` proves the sender |
+
+## [The CLI prints one envelope, and `doctor` absorbs `status`](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `npx nuxt-backend status` | `npx nuxt-backend doctor` | removed | `doctor` prints each capability's state above its findings |
+| `npx nuxt-backend status --json` | `npx nuxt-backend doctor --json` | reshaped | the capabilities are `data.capabilities` of the envelope `doctor --json` prints, and `status` is `data.status`; each capability's `docsUrl` is `docs`, and its `top` finding's `fixHint` and `docsUrl` are `fix` and `docs`; `data.summary` is the findings' summary, not the count of capabilities by state |
+| `npx nuxt-backend inbox` | `npx nuxt-backend email inbox` | renamed |  |
+| `npx nuxt-backend doctor --json` | `npx nuxt-backend doctor --json` | reshaped | the report is the envelope's `data`, which gains `project` (the versions), `status` and `capabilities` beside `findings` and `summary`; each finding gains `fixable`, a failing one is in `errors` too, and `$schema` becomes the envelope's `schema` |
+| `npx nuxt-backend doctor --fix` | `npx nuxt-backend doctor --fix` | reshaped | without a TTY, in CI or under a coding agent `--yes` is implied on the dev deployment, so the provider changes and `email sync` are applied where 0.6 listed and skipped them; `--json` does not imply it, so at a terminal `doctor --fix --json` without `--yes` lists those changes and makes none, as 0.6 did; production still takes them only with `--yes`, and `--only` makes only the repairs of the capabilities it names |
+| `fixHint` | `fix` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability's `top` finding (`doctor --json` and the MCP server's `capabilities` tool), and on an entry of the envelope's `errors`: one command to run, or `null` |
+| `docsUrl` | `docs` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability and its `top` finding (`doctor --json` and the MCP server's `capabilities` tool), and on an entry of the envelope's `errors`: the page that explains it |
+| `npx nuxt-backend upgrade --json` | `npx nuxt-backend upgrade --json` | reshaped | the report is the envelope's `data`, which gains `from`, the version the app's AGENTS.md section names; `next` and `dryRun` sit beside `data`, a failed migration or backfill is in `errors`, and `ok` is false exactly when the command exits with another code than 0; `upgrade --diff --json` prints `data.ejected` alone, and `--dry-run` reads the same way |
+| `data` | `data.migrations` | reshaped | in `upgrade --json`: the envelope's `data` holds the whole report, so 0.6's `data`, the data migrations with their `state` and `migrations`, is `data.migrations` |
+| `lock` | `data.api` | reshaped | in `upgrade --json`: the functions `backend/api.lock.json` gained, lost and saw change, `{ added: [{ name, kind, domain }], removed, changed }`, are `data.api` |
+| `npx nuxt-backend <command> --json` | `npx nuxt-backend <command> --json` | reshaped | every command prints one envelope, `{ schema, ok, command, version, dryRun, deployment, data, errors, next }`, when it fails too: the document 0.6 printed is its `data`, and that document's `deployment` and `next` move up into the envelope |
+| `exit code 1` | `exit codes 1, 2, 3 and 4` | reshaped | `1` stays a check or a run that failed; a usage error or a refusal is `2`, a step that needs a person `3` (with `errors[].fix`), and a provider or a deployment that did not answer `4` |
+| `npx nuxt-backend env push --prod` | `npx nuxt-backend env push --prod --yes` | reshaped | every command that writes production needs `--yes`, or exits `2` (only a person at a terminal is asked instead): `env push`, `env rotate`, `email sync`, `billing resync`, `access admit` and `doctor --fix` with `--prod`; reading production (`doctor --prod`, `billing check --prod`, any `--dry-run`) needs none |
+| `npx nuxt-backend billing sync --env production` | `npx nuxt-backend billing sync --prod --yes` | reshaped | `--prod` syncs the live catalog and writes the production deployment, as on every other command; `--env` stays for a demo app: `--prod --env sandbox` syncs the test catalog for its production deployment |
+| `renames[].url` | `sections[entry.section].url` | reshaped | in the skills' `references/renames.json`: an entry's `section` is a key of the file's `sections`, which has the title and the link; an item of `scope` is a key of its `scopes` or a glob |
+| `status` | `capabilities` | reshaped | answers `{ deployment, project, status, capabilities }`, as `doctor --json` reports them |
+| `search-docs` | `docs` | reshaped | one tool for the docs: `query` searches them |
+| `get-page` | `docs` | reshaped | one tool for the docs: `path` reads a page |
+| `email-inbox` | `inbox` | reshaped | answers the envelope `email inbox --json` prints, the messages and the newest code as `data` |
+| `catalog` | `billing_check` | reshaped | answers the envelope of `billing check`, on every provider: doctor's billing findings, and what `billing sync` would change as `data.differences` |
+| `env` | `doctor` | removed | doctor's env findings name each required name that is unset, and `env_push` with `dry_run` what a push would set; no tool lists the names |
+| `functions` | `doctor` | removed | doctor's `function-contract` finding checks the deployment against the function contract |
+| `data-tables` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-documents` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-functions` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-query` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-run` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-logs` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-insights` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-env` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-env-set` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `data-env-remove` | — | removed | the Convex CLI's own MCP server, `npx convex mcp start`, serves the deployment's tables, functions and logs |
+| `billing-products` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `billing-customers` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `billing-subscriptions` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `billing-events` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `billing-webhook-deliveries` | — | removed | the billing provider's dashboard, or its own MCP server or CLI, reads its account; `billing_check` compares its products with the catalog |
+| `email-sent` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-get` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-domains` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-contacts` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-segments` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `email-send-test` | — | removed | Resend's dashboard, or its own MCP server or CLI, reads the account |
+| `hosting-deployments` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
+| `hosting-logs` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
+| `hosting-env` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
+| `hosting-firewall` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
+
+## [The module drops `auth`, and `authRoute` moves into `pages`](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `AuthProvider` | — | removed | one auth: the `auth` module option is gone |
+| `BackendAuthOptions` | — | removed | one auth: the `auth` module option is gone |
+| `BackendAuthService` | — | removed | one auth: the `auth` module option is gone |
+| `backend.auth` | — | removed | one auth, Better Auth; an app on `'convex-auth'` uses nuxt-convex-module's Convex Auth directly |
+| `runtimeConfig.public.backend.authRoute` | `runtimeConfig.public.backend.pages.auth` | renamed |  |
+| `backend.authRoute` | `backend.pages.auth` | renamed | a path only: the auth route cannot be turned off |
+| `runtimeConfig.public.backend.jobs` | `runtimeConfig.public.backend.capabilities.jobs` | renamed | the domains the build detected, in one object |
+| `runtimeConfig.public.backend.reports` | `runtimeConfig.public.backend.capabilities.reports` | renamed | the domains the build detected, in one object |
+| `paths.authRoute` | `paths.auth` | renamed | the generated config's paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineAuthConfig` renames the key |
+
+## [The site URL variable is `NUXT_PUBLIC_BACKEND_SITE_URL`](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-site-url-variable-is-nuxt_public_backend_site_url)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` | renamed | the module passes it to the base module as `siteUrl` |

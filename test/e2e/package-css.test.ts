@@ -9,8 +9,8 @@ import { type Browser, chromium, type Page } from 'playwright-core'
 // first (they declare the layer order), the shared rules, then each
 // component's; the app's sheet comes after, with Tailwind's layer order.
 
-const sheet = (file: string) => readFileSync(fileURLToPath(new URL(`../../src/runtime/vue/components/${file}`, import.meta.url)), 'utf8')
-const PACKAGE = ['tokens.css', 'shared.css', 'auth/AuthForm.css', 'billing/PricingPlanCard.css', 'shell/ConfirmDialog.css'].map(sheet).join('\n')
+const sheet = (file: string) => readFileSync(fileURLToPath(new URL(`../../src/runtime/${file}`, import.meta.url)), 'utf8')
+const PACKAGE = ['core/components/tokens.css', 'core/components/shared.css', 'auth/components/AuthForm.css', 'billing/components/PricingPlanCard.css', 'core/components/ConfirmDialog.css'].map(sheet).join('\n')
 const TAILWIND_LAYERS = '@layer theme, base, components, utilities;'
 
 let browser: Browser

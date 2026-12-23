@@ -1,0 +1,26 @@
+{
+  "entry": "./access",
+  "source": "src/convex/entries/access.ts",
+  "kind": "convex",
+  "exports": [
+    "ACCESS_PHASES",
+    "MAX_MAINTENANCE_MESSAGE"
+  ],
+  "types": [
+    "AccessOptions",
+    "AccessPhase",
+    "AccessPhaseState",
+    "AccessTicket",
+    "AdminAccess",
+    "AdminWaitlist",
+    "InviteStatus",
+    "MemberTicket",
+    "MemberTicketsOptions",
+    "PausableService",
+    "WaitlistCaps",
+    "WaitlistEntry",
+    "WaitlistOptions",
+    "WaitlistPlace",
+    "WaitlistStatus"
+  ]
+}

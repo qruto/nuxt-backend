@@ -6,8 +6,8 @@ import { mutation, type MutationCtx, query } from './_generated/server.js'
  * first run at `/welcome` (`onboardedAt`), and when it dismissed the
  * activation checklist (`activationDismissedAt`). Both are epoch
  * milliseconds on the account's own row, so an export carries them and an
- * erasure removes them with the account. The app's `setupAccount` and
- * `setupAudit` call these after checking who is asking; nothing here reads a
+ * erasure removes them with the account. The app's account domain and
+ * the events domain call these after checking who is asking; nothing here reads a
  * caller.
  */
 

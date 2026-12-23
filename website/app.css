@@ -261,6 +261,8 @@ html.light { color-scheme: light; }
   :where(code, pre, kbd, samp) { font-stretch: 87.5%; }
 
   h1, h2, h3 { text-wrap: balance; }
+  /* A long name in a heading breaks on a phone instead of widening the page. */
+  :where(h1, h2, h3) code { overflow-wrap: anywhere; }
   p, li { text-wrap: pretty; }
 
   input, code, pre, time, .font-mono { font-variant-numeric: tabular-nums; }
@@ -279,6 +281,24 @@ html.light { color-scheme: light; }
      is wider than a phone's column, so inline code may break anywhere rather
      than push the page sideways. */
   :where(p, li, td, th, dd) > code { overflow-wrap: anywhere; }
+  /* A linked name looks like a plain one without this: the well replaces the
+     border Nuxt UI marks it with. */
+  :where(p, li, td, dd) > a > code { text-decoration: underline dotted; text-underline-offset: 0.25em; }
+}
+
+/* The same layer, apart from the defaults above: check-website-css.mjs reads
+   that block rule by rule and takes no media query in it. */
+@layer base {
+  /* Not in a table: "anywhere" lets a column shrink to one letter, so a wide
+     last column would cut every name in the first (`useAu` `th`). A name
+     keeps its column as wide as itself, and the table scrolls in its own box.
+     On a phone only the first column does, and only up to 26 characters. */
+  @media (width >= 40rem) {
+    :where(td, th) > code { overflow-wrap: break-word; }
+  }
+  @media (width < 40rem) {
+    :where(td:first-child) > code { display: inline-block; max-width: 26ch; overflow-wrap: break-word; }
+  }
 }
 
 /* ════════════════════════════════════════════════════════════════

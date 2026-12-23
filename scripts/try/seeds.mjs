@@ -68,7 +68,7 @@ async function seedAccounts(personas, context, accounts) {
 
 /**
  * Put each persona's own workspace on the catalog's free plan through
- * `billing:startFreePlan`, the package's own start (the backfill's
+ * `backend:startFreePlan`, the package's own start (the backfill's
  * function): the seeded accounts are written outside the auth routes, so
  * nothing queued it. It makes the workspace's customer as the package
  * does, leaves one on a plan as it is, and starts none without a free plan
@@ -78,7 +78,7 @@ async function startFreePlans(personas, context, accounts) {
   if (!context.catalog?.free) return
   for (const persona of personas) {
     const account = accounts.get(persona.key)
-    const started = await context.convexRun('billing:startFreePlan', { entityId: account.workspaceId })
+    const started = await context.convexRun('backend:startFreePlan', { entityId: account.workspaceId })
     if (started === 'started') context.log(`Persona ${persona.key}: on the free plan`)
   }
 }
@@ -121,15 +121,6 @@ async function seedStrips(personas, context, accounts) {
   for (const idea of created) context.log(`Strip "${idea}" seeded`)
 }
 
-/** Put each persona in its experiments; one already in an experiment stays on its variant. */
-async function assignExperiments(personas, context, accounts) {
-  for (const persona of personas) {
-    const { userId } = accounts.get(persona.key)
-    const assigned = await context.convexRun('personas:seedExperiments', { userId, keys: persona.experiments })
-    for (const { key, variant } of assigned) context.log(`Persona ${persona.key}: ${key} reads ${variant}`)
-  }
-}
-
 /** Keep each persona's answer to "How did you hear about us?"; an earlier answer stays. */
 async function answerSource(personas, context, accounts) {
   for (const persona of personas) {
@@ -149,7 +140,6 @@ export const SEEDS = [
   { name: 'free plan', fields: [], applies: persona => !persona.joins, run: startFreePlans },
   { name: 'purchases', fields: ['plan', 'pack', 'gift'], applies: persona => Boolean(persona.plan || persona.pack || persona.gift), run: listPurchases },
   { name: 'strips', fields: ['strips'], applies: persona => Boolean(persona.strips?.length), run: seedStrips },
-  { name: 'experiments', fields: ['experiments'], applies: persona => Boolean(persona.experiments?.length), run: assignExperiments },
   { name: 'source', fields: ['source'], applies: persona => Boolean(persona.source), run: answerSource },
 ]
 
@@ -185,8 +175,6 @@ async function fillCannedCache(context) {
 export async function seedPersonas(context, personas = PERSONAS) {
   const ordered = seedOrder(personas)
   const accounts = new Map()
-  // A wiped deployment lost its products: load them from the sandbox again.
-  if (context.catalog) await context.convexRun('billing:syncProducts', {})
   for (const step of SEEDS) {
     const applies = ordered.filter(step.applies)
     if (applies.length > 0) await step.run(applies, context, accounts)

@@ -1,3 +1,4 @@
+import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../../src/convex/billing/catalog'
 import { catalogRoutes } from './api-catalog'
 import { commerceRoutes } from './api-commerce'
 import { customerRoutes } from './api-customers'
@@ -7,13 +8,13 @@ import { createDeliveries, EVENT_DATA, type FakeEventType } from './deliver'
 import { FakeApiError } from './errors'
 import { createFlows } from './flows'
 import { createModels } from './models'
-import { emptyState, type EndpointRecord, type FakeState, newId } from './state'
+import { type DisputeStatus, emptyState, type EndpointRecord, type FakeState, newId } from './state'
 
 // A fake of the billing provider's server for the suites: a web-standard
 // `(Request) => Response` handler over one in-memory state. It serves the
 // REST API under `/v1` that the package's calls make, the paying of a
 // checkout and the portal's plan actions, and a test's controls under
-// `/_fake` (the clock, an event on demand). It exists so billing sync, the
+// `/_fake` (the clock, an event on demand, a chargeback). It exists so billing sync, the
 // billing component and the webhook route run through the real provider SDK
 // with no network. Development never uses it: development bills in the
 // provider's own sandbox.
@@ -78,6 +79,7 @@ function eventSource(state: FakeState, type: FakeEventType, id: string): unknown
     'order': 'orders',
     'subscription': 'subscriptions',
     'refund': 'refunds',
+    'dispute': 'disputes',
     'product': 'products',
     'benefit': 'benefits',
     'benefit-grant': 'grants',
@@ -115,7 +117,8 @@ export function createPolarFake(options: FakeOptions) {
     if (found) Object.assign(found, { secret, enabled: true })
     else {
       const id = newId()
-      const endpoint: EndpointRecord = { id, url, secret, format: 'raw', events: [], enabled: true, createdAt: now() }
+      // As `billing sync` leaves it: subscribed to the events the package reads, and here to every one the fake sends.
+      const endpoint: EndpointRecord = { id, url, secret, format: 'raw', events: [...new Set([...BILLING_WEBHOOK_PROVISION_EVENTS, ...Object.keys(EVENT_DATA)])], enabled: true, createdAt: now() }
       state.endpoints[id] = endpoint
     }
   }
@@ -165,6 +168,7 @@ export function createPolarFake(options: FakeOptions) {
       'order': models.order,
       'subscription': models.subscription,
       'refund': models.refund,
+      'dispute': models.dispute,
       'product': models.product,
       'benefit': models.benefit,
       'benefit-grant': models.benefitGrant,
@@ -173,11 +177,29 @@ export function createPolarFake(options: FakeOptions) {
     return true
   }
 
+  /**
+   * A chargeback, as the card network raises and settles it: `{ order }`
+   * opens one on the order's payment (`status` and `reason` optional),
+   * `{ dispute, status }` moves an open one on. Answers the dispute's id.
+   */
+  const dispute = (fields: Body): { id: string } => {
+    const status = typeof fields.status === 'string' ? fields.status as DisputeStatus : undefined
+    if (typeof fields.dispute === 'string') {
+      const held = state.disputes?.[fields.dispute]
+      if (!held || !status) throw new FakeApiError(422, { detail: [{ loc: ['body', 'status'], msg: 'A known dispute and its new status are required.', type: 'value_error' }] })
+      return { id: flows.moveDispute(held, status).id }
+    }
+    const order = typeof fields.order === 'string' ? state.orders[fields.order] : undefined
+    if (!order) throw new FakeApiError(404, { error: 'ResourceNotFound', detail: 'Order not found' })
+    return { id: flows.openDispute(order, { status, reason: typeof fields.reason === 'string' ? fields.reason : undefined }).id }
+  }
+
   const handleControl = async (request: Request, path: string): Promise<Response | null> => {
     const actions: Record<string, (fields: Body) => unknown> = {
       '/_fake/replay/products': () => ({ count: replayProducts() }),
       '/_fake/clock': fields => ({ changed: clock(fields) }),
       '/_fake/fire': fields => ({ sent: fire(fields) }),
+      '/_fake/dispute': dispute,
     }
     const action = actions[path]
     if (request.method !== 'POST' || !action) return null

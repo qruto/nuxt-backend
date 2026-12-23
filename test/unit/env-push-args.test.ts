@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { ArgsDef } from 'citty'
-import { bareFlags, forceRefusal, parseEnvPushArgs, parseForce } from '../../src/cli/env-push-args'
+import { parseArgs, type ArgsDef } from 'citty'
+import { bareFlags } from '../../src/cli/contract'
+import { forceRefusal, parseForce } from '../../src/cli/env-push-args'
 import { BACKEND_ENV_NAMES } from '../../src/env-push'
 
 const args = {
@@ -10,8 +11,11 @@ const args = {
   json: { type: 'boolean', default: false },
 } satisfies ArgsDef
 
+/** The command line as the runner reads it: `--force` and `--preview` may stand bare. */
+const parseEnvPushArgs = (raw: string[]) => parseArgs<typeof args>(bareFlags(raw, ['--force', '--preview']), args)
+
 /** What `env push` would replace, from the raw command line. */
-const forced = (...raw: string[]) => parseForce(parseEnvPushArgs(raw, args).force)
+const forced = (...raw: string[]) => parseForce(parseEnvPushArgs(raw).force)
 
 describe('env push --force', () => {
   // The docs write a bare `--force` ("never replacing a value already set
@@ -23,7 +27,7 @@ describe('env push --force', () => {
   it('replaces every name of the contract but the derived environment when bare', () => {
     expect(forced('--force')).toEqual(everyName)
     expect(forced('--force', '--json')).toEqual(everyName)
-    expect(parseEnvPushArgs(['--force', '--json'], args).json).toBe(true)
+    expect(parseEnvPushArgs(['--force', '--json']).json).toBe(true)
   })
 
   it('replaces only the names given, case-insensitively', () => {
@@ -36,7 +40,7 @@ describe('env push --force', () => {
 
   // .env.local holds the dev deployment's values: its SITE_URL and keys must never replace production's wholesale.
   it('refuses every name on production, and takes the names given there', () => {
-    const refusal = (...raw: string[]) => forceRefusal(parseEnvPushArgs(raw, args).force, { prod: parseEnvPushArgs(raw, args).prod })
+    const refusal = (...raw: string[]) => forceRefusal(parseEnvPushArgs(raw).force, { prod: parseEnvPushArgs(raw).prod })
     expect(refusal('--prod', '--force')).toContain('--force BILLING_ACCESS_TOKEN')
     expect(refusal('--prod', '--force', 'all')).not.toBeNull()
     expect(refusal('--prod', '--force', '--json')).not.toBeNull()
@@ -58,6 +62,6 @@ describe('bareFlags', () => {
   })
 
   it('keeps a bare --preview without a name', () => {
-    expect(parseEnvPushArgs(['--preview'], args).preview).toBe('')
+    expect(parseEnvPushArgs(['--preview']).preview).toBe('')
   })
 })

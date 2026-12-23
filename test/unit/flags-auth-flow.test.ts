@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PausableService } from '../../src/convex/flags'
+import type { PausableService } from '../../src/convex/flags/rules'
 import { authFlow } from '../helpers/auth-flow'
 
 // The flags on real Better Auth routes. The pause_signups kill switch: a
@@ -7,7 +7,7 @@ import { authFlow } from '../helpers/auth-flow'
 // route that creates one is refused as the backstop, and an existing
 // account signs in as before; the switch is the runtime's pause check,
 // which setupAuth reads off the backend component's flags
-// (src/convex/pauses.ts). An account's erasure takes its id out of every
+// (src/convex/flags/pauses.ts). An account's erasure takes its id out of every
 // flag's targets inside the component (test/convex-component/account.test.ts).
 
 afterEach(() => {

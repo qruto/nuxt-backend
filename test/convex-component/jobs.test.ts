@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateText } from 'ai'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { defineJobQueue, setupAi } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { BILLING_METERS } from '../../src/convex/integrations/billing/context'
-import { windowStartOf } from '../../src/convex/jobs-policy'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { defineJobQueue, setupAi } from '#hub/ai'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { BILLING_METERS } from '../../src/convex/billing/context'
+import { windowStartOf } from '../../src/convex/ai/jobs-policy'
+import { setupRateLimiter } from '#hub/rate-limit'
 import { withoutJobSweep } from '../helpers/job-sweep'
 
 // defineJobQueue end to end, the way backend/jobs.ts and a strips module use
@@ -35,7 +35,6 @@ const provider = {
   settled: [] as Array<{ externalId: string, value: number }>,
   refunds: [] as Array<{ userId: string, value: number }>,
   refundIds: [] as string[],
-  costs: [] as Array<Record<string, unknown>>,
 }
 
 /** Balances the provider holds that this deployment never read: a refresh brings them in. */
@@ -63,7 +62,7 @@ const billing = {
   requireEntity: async (ctx: { auth: { getUserIdentity: () => Promise<Record<string, unknown> | null> } }) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
-    return { userId: identity.activeOrganizationId as string, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number, reason?: string }> }, event: { userId: string, value: number, externalId: string, hold?: number, allowRefresh?: boolean }) => {
     const debit = () => ctx.runMutation(backend.billing.debit, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: event.externalId, ...(event.hold ? { hold: event.hold } : {}) })
@@ -85,7 +84,7 @@ const billing = {
     const value = Math.min(options.finalAmount ?? reservation.value, reservation.value)
     provider.charges.push(reservation.externalId)
     provider.settled.push({ externalId: reservation.externalId, value })
-    await ctx.runMutation(backend.billing.settle, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
+    await ctx.runMutation(backend.billing.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
   },
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string, reserved: boolean }) => {
     // As setupBilling does: a reservation that says nothing was reserved lets nothing go.
@@ -99,10 +98,7 @@ const billing = {
     }
     provider.refunds.push({ userId: event.userId, value: event.value })
     provider.refundIds.push(event.externalId)
-    await ctx.runMutation(backend.billing.credit, { userId: event.userId, meterId: METER_ID, amount: event.value })
-  },
-  reportCost: async (_ctx: unknown, report: Record<string, unknown>) => {
-    provider.costs.push(report)
+    await ctx.runMutation(backend.ledger.grantCredits, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: `refund:${event.externalId}`, source: 'grant', rollover: true })
   },
   requireFeature: async (_ctx: unknown, feature: string, { userId }: { userId: string }) => {
     if (feature === 'priority_queue' && priority.has(userId)) return
@@ -112,7 +108,9 @@ const billing = {
 } as unknown as Billing
 
 const rateLimiter = setupRateLimiter(components as never)
-const ai = setupAi(components as never, { billing, rateLimiter })
+// Administrators named by id, as `defineBackend({ admin: { adminUserIds } })` hands them to setupAi: filled as a test goes.
+const namedAdministrators: string[] = []
+const ai = setupAi(components as never, { billing, rateLimiter, adminUserIds: namedAdministrators })
 const jobs = defineJobQueue(components as never, {
   ai,
   concurrency: 2,
@@ -207,10 +205,10 @@ const savePanel = mutationGeneric({
 })
 const get = queryGeneric({ args: { id: v.id('strips') }, handler: async (ctx, { id }) => ctx.db.get(id) })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
-  './jobs.js': () => Promise.resolve(jobs.api),
+  './jobs.js': () => Promise.resolve(jobs),
   './strips.js': () => Promise.resolve({ render, print, drawPanel, create, start, savePanel, get }),
 })
 type App = ReturnType<typeof testApp>
@@ -227,7 +225,7 @@ const ref = {
   setQueue: makeFunctionReference<'mutation', Record<string, unknown>, null>('jobs:setQueue'),
   retryJob: makeFunctionReference<'mutation', { jobId: string }, null>('jobs:retryJob'),
   discardJob: makeFunctionReference<'mutation', { jobId: string }, null>('jobs:discardJob'),
-  getCosts: makeFunctionReference<'query', { since: number }, Record<string, unknown> | null>('ai:getCosts'),
+  getAdminCosts: makeFunctionReference<'query', { since: number }, Record<string, unknown>>('ai:getAdminCosts'),
 }
 
 /** Give a workspace credits, and the priority feature when it pays for it. */
@@ -263,7 +261,6 @@ beforeEach(() => {
   provider.settled.length = 0
   provider.refunds.length = 0
   provider.refundIds.length = 0
-  provider.costs.length = 0
   priority.clear()
   cold.clear()
   meterless.clear()
@@ -278,7 +275,7 @@ afterEach(() => {
 })
 
 describe('a job, start to end', () => {
-  test('holds its credits, charges them when it starts, draws every panel and reports its cost', async () => {
+  test('holds its credits, charges them when it starts, draws every panel', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
@@ -296,7 +293,6 @@ describe('a job, start to end', () => {
     expect(provider.charges).toHaveLength(1)
     expect(provider.refunds).toEqual([])
     expect(await balanceOf(t, ada.workspaceId!)).toBe(85)
-    expect(provider.costs).toEqual([expect.objectContaining({ userId: ada.workspaceId, name: 'job.cost', parentId: provider.charges[0], llm: expect.objectContaining({ model: 'test/image', vendor: 'test' }) })])
   })
 
   test('refuses a job the balance cannot cover, before anything joins the line', async () => {
@@ -384,6 +380,10 @@ describe('the line', () => {
     const c = await other.mutation(ref.create, { idea: 'c', panels: 1 })
     const d = await pro.mutation(ref.create, { idea: 'd', panels: 1 })
 
+    // Joining runs a pick: paused, it starts nothing and keeps the line's order.
+    vi.advanceTimersByTime(1)
+    await t.finishInProgressScheduledFunctions()
+
     // Paused: every job waits on the queue.
     expect(await free.query(ref.getJob, { jobId: a.jobId })).toMatchObject({ status: 'queued', waitingOn: 'paused', position: null })
 
@@ -427,6 +427,20 @@ describe('the line', () => {
     const stranger = await asUser(t)
     expect(await refusal(stranger.mutation(ref.cancelJob, { jobId }))).toMatchObject({ code: 'forbidden' })
     expect(await stranger.query(ref.getJob, { jobId })).toBeNull()
+  })
+
+  test('an administrator visiting the account cannot cancel its job', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    const admin = await asUser(t, { role: 'admin' })
+    await fund(t, ada.workspaceId!, 100)
+    await t.mutation(backend.jobs.setQueue as unknown as FunctionReference<'mutation'>, { paused: true })
+    const { jobId } = await ada.mutation(ref.create, { idea: 'kept', panels: 4 })
+
+    const visit = t.withIdentity({ subject: ada.userId, issuer: process.env.CONVEX_SITE_URL ?? 'https://convex.test', impersonatedBy: admin.userId })
+    expect(await refusal(visit.mutation(ref.cancelJob, { jobId }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
+    expect((await ada.query(ref.getJob, { jobId }))?.status).toBe('queued')
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(80)
   })
 })
 
@@ -535,19 +549,36 @@ describe('pricing', () => {
 })
 
 describe('the admin side', () => {
-  test('getCosts shows administrators what each person\'s jobs cost, and nobody else', async () => {
+  test('getAdminCosts shows administrators what each person\'s jobs cost, and nobody else', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
     await ada.mutation(ref.create, { idea: 'A fox who wants to fly', panels: 2 })
     await drain(t)
 
-    expect(await ada.query(ref.getCosts, { since: Date.now() - DAY })).toBeNull()
+    expect(await refusal(ada.query(ref.getAdminCosts, { since: Date.now() - DAY }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const admin = await asUser(t, { role: 'admin' })
-    const costs = await admin.query(ref.getCosts, { since: Date.now() - DAY })
+    const costs = await admin.query(ref.getAdminCosts, { since: Date.now() - DAY })
     expect(costs).toMatchObject({ runs: 1, people: [expect.objectContaining({ who: ada.userId, runs: 1 })] })
     const [person] = (costs as { people: Array<{ input: number }> }).people
     expect(person!.input).toBeGreaterThan(0)
+  })
+
+  test('an account named by id is an administrator here, whatever its role: the costs and the queue answer it', async () => {
+    const t = testApp()
+    const named = await asUser(t)
+    expect(await refusal(named.query(ref.getAdminCosts, { since: Date.now() - DAY }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusal(named.query(ref.getQueue, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+
+    namedAdministrators.push(named.userId)
+    try {
+      expect(await named.query(ref.getAdminCosts, { since: Date.now() - DAY })).toMatchObject({ runs: 0 })
+      expect(await named.query(ref.getQueue, {})).toMatchObject({ concurrency: 2, paused: false })
+      expect(await named.query(ref.listJobs, { paginationOpts: { numItems: 10, cursor: null } })).toMatchObject({ page: [], isDone: true })
+    }
+    finally {
+      namedAdministrators.length = 0
+    }
   })
 
   test('setQueue is for administrators, and refuses what the queue cannot take', async () => {
@@ -556,7 +587,7 @@ describe('the admin side', () => {
     const admin = await asUser(t, { role: 'admin' })
 
     expect(await refusal(ada.mutation(ref.setQueue, { paused: true }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-    expect(await ada.query(ref.getQueue, {})).toBeNull()
+    expect(await refusal(ada.query(ref.getQueue, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
 
     expect(await refusal(admin.mutation(ref.setQueue, { tier: { name: 'standard', dedicated: 1 } }))).toMatchObject({ code: 'invalid_input', data: { field: 'dedicated' } })
     expect(await refusal(admin.mutation(ref.setQueue, { tier: { name: 'priority', budget: { units: 10 } } }))).toMatchObject({ code: 'invalid_input', data: { field: 'budget' } })

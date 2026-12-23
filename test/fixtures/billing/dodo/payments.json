@@ -1,0 +1,2430 @@
+{
+  "source": "Dodo Payments, test mode (test.dodopayments.com), read on 2026-12-10 and scrubbed: test identities, no card, no address, no bank reference; ids, amounts and times as read. \"read\": GET /payments/{id}, each of the seventeen. \"list\": GET /payments, whose items carry no tax, cart, updated_at or is_update_payment_method. \"lineItems\": GET /payments/{id}/line-items?currency=EUR, by payment.",
+  "read": [
+    {
+      "payment_id": "pay_0NteXM5uPIkT872jRslPl",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 1324,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_8EylhBadzf9bdPlUuyUi",
+      "is_update_payment_method": true,
+      "created_at": "2026-12-08T17:02:25.586374Z",
+      "updated_at": "2026-12-09T00:46:12.280483Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "product_cart": null,
+      "payment_link": null,
+      "tax": 221,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1324,
+      "settlement_tax": 221,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": "inv_0NteX4J5kgS7JrOZv9Baw",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NteX9DpKt1TMb3ZVdF6s",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "failed",
+      "total_amount": 1324,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_Qhp4mIMPH4JFa4FiKnqj",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-08T17:01:18.655721Z",
+      "updated_at": "2026-12-10T00:54:05.026203Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "renewal",
+      "includes_usage": false,
+      "service_periods": [],
+      "product_cart": null,
+      "payment_link": null,
+      "tax": 221,
+      "metadata": {
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z",
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7"
+      },
+      "error_message": "The issuing bank declined the card without a specific reason. Ask the customer to retry, contact their bank, or use another card.",
+      "error_code": "CARD_DECLINED",
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1324,
+      "settlement_tax": 221,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": "inv_0NteX4J5kgS7JrOZv9Baw",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NteWMNAXUW1hLX0a8Tbs",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 0,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_Qhp4mIMPH4JFa4FiKnqj",
+      "is_update_payment_method": true,
+      "created_at": "2026-12-08T16:57:11.733259Z",
+      "updated_at": "2026-12-08T16:57:55.686683Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "product_cart": null,
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": null,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 0,
+      "settlement_tax": null,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": null,
+      "invoice_url": null,
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NteCTluL8SSSG2qJsiOv",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 1327,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_8EylhBadzf9bdPlUuyUi",
+      "is_update_payment_method": true,
+      "created_at": "2026-12-08T15:12:39.951693Z",
+      "updated_at": "2026-12-09T00:46:33.716324Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "product_cart": null,
+      "payment_link": null,
+      "tax": 221,
+      "metadata": {
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z",
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1327,
+      "settlement_tax": 221,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": "inv_0NteC98Ia0ogzw3RTKXkq",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NteCEa4EOWyGgxSv8Emn",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "failed",
+      "total_amount": 1327,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_uclZA95ZcjqZURlDBcxA",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-08T15:11:21.020321Z",
+      "updated_at": "2026-12-10T00:54:36.920088Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "renewal",
+      "includes_usage": false,
+      "service_periods": [],
+      "product_cart": null,
+      "payment_link": null,
+      "tax": 221,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "error_message": "The issuing bank declined the card without a specific reason. Ask the customer to retry, contact their bank, or use another card.",
+      "error_code": "CARD_DECLINED",
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1327,
+      "settlement_tax": 221,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": "inv_0NteC98Ia0ogzw3RTKXkq",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NteBeUq29QhSkqaiJV5N",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 0,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_uclZA95ZcjqZURlDBcxA",
+      "is_update_payment_method": true,
+      "created_at": "2026-12-08T15:08:19.105175Z",
+      "updated_at": "2026-12-08T15:08:38.335693Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "product_cart": null,
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": null,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 0,
+      "settlement_tax": null,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": null,
+      "invoice_url": null,
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NteBSjGCUq3FJvKrofZR",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 1327,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_8EylhBadzf9bdPlUuyUi",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-08T15:07:17.577824Z",
+      "updated_at": "2026-12-09T00:46:35.675662Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "renewal",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+          "starts_at": "2026-12-08T15:07:08Z",
+          "ends_at": "2027-01-08T15:07:08Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": null,
+      "tax": 221,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1327,
+      "settlement_tax": 221,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": "inv_0NteBQpITplYVkBKw6xFY",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NteB4iKxoX95PMhq8vEd",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 1327,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_8EylhBadzf9bdPlUuyUi",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-08T15:05:15.360950Z",
+      "updated_at": "2026-12-09T00:46:36.142012Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "renewal",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+          "starts_at": "2026-12-08T15:04:51Z",
+          "ends_at": "2027-01-08T15:04:51Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": null,
+      "tax": 221,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1327,
+      "settlement_tax": 221,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": "inv_0NteB0LwJBVXgoFnwlOwo",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NteAHgwYfU0iHxyKHpzN",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 0,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_8EylhBadzf9bdPlUuyUi",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-08T15:01:45.153724Z",
+      "updated_at": "2026-12-08T15:01:48.516776Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+          "starts_at": "2026-12-08T15:01:45.153724Z",
+          "ends_at": "2026-12-09T15:01:48.492988Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": null,
+      "metadata": {
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z",
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 0,
+      "settlement_tax": null,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": "cks_0NteAHQcEHECRCaOt3dv5",
+      "invoice_id": "inv_0NteAP4LQthzwTeGz1QrQ",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NtSQHuitoWzxJfxHKEOX",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 2216,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_00GxG1qGkLwoSicwJGnH",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-05T23:13:26.904969Z",
+      "updated_at": "2026-12-10T01:06:51.723087Z",
+      "disputes": [],
+      "refunds": [
+        {
+          "refund_id": "ref_0NtSQeafPpQriu1bWua6Q",
+          "payment_id": "pay_0NtSQHuitoWzxJfxHKEOX",
+          "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+          "amount": 2216,
+          "currency": "EUR",
+          "status": "succeeded",
+          "reason": "Gift cancelled by its sender",
+          "created_at": "2026-12-05T23:15:22.363627Z",
+          "is_partial": false,
+          "is_refunded_by_ethoca": false,
+          "network_reference": null,
+          "network_reference_type": "acquirer_reference_number",
+          "network_reference_updated_at": "2026-12-06T02:35:31.006489Z"
+        }
+      ],
+      "refund_status": "full",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": null,
+      "is_multi_subscription": false,
+      "subscription_ids": [],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "product_cart": [
+        {
+          "product_id": "pdt_0Nt6f434YgEsJuGulWbl6",
+          "quantity": 1,
+          "addons": []
+        }
+      ],
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": 369,
+      "metadata": {
+        "giftId": "js7b69av9kd3cgnqvnhhyxh0mh8kh3k3",
+        "entity_id": "kn70236h54tdkfddzhawegenvn8k9ycw"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 2216,
+      "settlement_tax": 369,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": "cks_0NtSQEQFyfYy2UHEPtB6O",
+      "invoice_id": "inv_0NtSQHuitoWzxJg6qlIMp",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NtSPqWXDtb3J5XL4LJ8P",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 13299,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_rX5vwNNAlXonHDTjCQz1",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-05T23:11:31.050449Z",
+      "updated_at": "2026-12-06T00:45:13.666790Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NtSPv8lDbgCGYVJ9OiqS",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtSPv8lDbgCGYVJ9OiqS"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtSPv8lDbgCGYVJ9OiqS",
+          "starts_at": "2026-12-05T23:11:31.050449Z",
+          "ends_at": "2027-12-05T23:11:33.528540Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": 2217,
+      "metadata": {
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg",
+        "entity_id": "kn779vx4b0h2h6j5jszg1pjamh8khp83"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 13299,
+      "settlement_tax": 2217,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": "cks_0NtSPqFUHgMfbpt983LkS",
+      "invoice_id": "inv_0NtSPv8SKSCxwooieb1uu",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NtRznd1R5OS1EIw1YHBV",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 11969,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_NKWUwyuKUx9ejB5Vg7BA",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-05T20:54:09.113443Z",
+      "updated_at": "2026-12-06T00:45:31.056948Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NtRzcKYREuOvjg79iISj",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtRzcKYREuOvjg79iISj"
+      ],
+      "charge_type": "plan_change",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtRzcKYREuOvjg79iISj",
+          "starts_at": "2026-12-05T20:53:59.528493Z",
+          "ends_at": "2027-12-05T20:53:59.528493Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": null,
+      "tax": 1995,
+      "metadata": {
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg",
+        "entity_id": "kn72akavk8wzhez54ndtbm4yzn8kgf32"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 11969,
+      "settlement_tax": 1995,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": "inv_0NtRzlSOE47D2BBOur6rH",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NtRzVMenuQM7ejSIxhVX",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 1330,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_NKWUwyuKUx9ejB5Vg7BA",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-05T20:53:13.141670Z",
+      "updated_at": "2026-12-06T00:45:31.321183Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NtRzcKYREuOvjg79iISj",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtRzcKYREuOvjg79iISj"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtRzcKYREuOvjg79iISj",
+          "starts_at": "2026-12-05T20:53:13.141670Z",
+          "ends_at": "2027-01-05T20:53:16.228340Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": 222,
+      "metadata": {
+        "entity_id": "kn72akavk8wzhez54ndtbm4yzn8kgf32",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1330,
+      "settlement_tax": 222,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": "cks_0NtRzV8QPGJTxyIBjnWXM",
+      "invoice_id": "inv_0NtRzcKLbE5fyydAFWJkU",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NtRva6sMpm7nPpE2yIqT",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 11969,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_e8JM5h1JKW7TDCO0upfB",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-05T20:31:58.482540Z",
+      "updated_at": "2026-12-06T00:45:34.017953Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NtRvQUDCcjyVuXx0NHVc",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtRvQUDCcjyVuXx0NHVc"
+      ],
+      "charge_type": "plan_change",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtRvQUDCcjyVuXx0NHVc",
+          "starts_at": "2026-12-05T20:31:55.081253Z",
+          "ends_at": "2027-12-05T20:31:55.081253Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": null,
+      "tax": 1995,
+      "metadata": {
+        "entity_id": "kn794k4ymdbq8tvf034b4f7kcx8kgj47",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 11969,
+      "settlement_tax": 1995,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": null,
+      "invoice_id": "inv_0NtRvZ9w9RmKmbDoEIso6",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0NtRvK2gpfAASNCbCYCuk",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 1330,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_e8JM5h1JKW7TDCO0upfB",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-05T20:31:10.983642Z",
+      "updated_at": "2026-12-10T01:07:19.822969Z",
+      "disputes": [],
+      "refunds": [
+        {
+          "refund_id": "ref_0NtRwXYS8LZbrhJZ0znNn",
+          "payment_id": "pay_0NtRvK2gpfAASNCbCYCuk",
+          "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+          "amount": 1330,
+          "currency": "EUR",
+          "status": "succeeded",
+          "reason": "Sandbox test of plan-change refund",
+          "created_at": "2026-12-05T20:37:02.480074Z",
+          "is_partial": false,
+          "is_refunded_by_ethoca": false,
+          "network_reference": null,
+          "network_reference_type": "acquirer_reference_number",
+          "network_reference_updated_at": "2026-12-06T02:35:33.144492Z"
+        }
+      ],
+      "refund_status": "full",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0NtRvQUDCcjyVuXx0NHVc",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtRvQUDCcjyVuXx0NHVc"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtRvQUDCcjyVuXx0NHVc",
+          "starts_at": "2026-12-05T20:31:10.983642Z",
+          "ends_at": "2027-01-05T20:31:14.030469Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": 222,
+      "metadata": {
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg",
+        "entity_id": "kn794k4ymdbq8tvf034b4f7kcx8kgj47"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1330,
+      "settlement_tax": 222,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": "cks_0NtRvJjeop8PHRb4DykzX",
+      "invoice_id": "inv_0NtRvQTp2r0XxM23cvddJ",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0Nt8SuKdFGMGNIdEiwsnI",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 550,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_DjTlxM9LGTjid4wq1p1M",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-01T10:48:02.918785Z",
+      "updated_at": "2026-12-01T12:45:53.816202Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": null,
+      "is_multi_subscription": false,
+      "subscription_ids": [],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "product_cart": [
+        {
+          "product_id": "pdt_0Nt6f405SRDPLNdUfL1Js",
+          "quantity": 1,
+          "addons": []
+        }
+      ],
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": 92,
+      "metadata": {
+        "entity_id": "kn79v7ks42tx6g14rpvyd0kzc98k9xf8",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 550,
+      "settlement_tax": 92,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": "cks_0Nt8Su6UvgcwX3VGkrrJi",
+      "invoice_id": "inv_0Nt8T0a5jTDhIKM881vCg",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    },
+    {
+      "payment_id": "pay_0Nt8SijgzTkU5ya1U52zU",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "status": "succeeded",
+      "total_amount": 1319,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "payment_method_id": "pm_4YgJYRmXQ981egrssEmb",
+      "is_update_payment_method": false,
+      "created_at": "2026-12-01T10:46:32.197444Z",
+      "updated_at": "2026-12-01T12:45:54.021747Z",
+      "disputes": [],
+      "refunds": [],
+      "refund_status": null,
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "subscription_id": "sub_0Nt8Sik5tih4LFDaF563O",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0Nt8Sik5tih4LFDaF563O"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0Nt8Sik5tih4LFDaF563O",
+          "starts_at": "2026-12-01T10:46:32.197444Z",
+          "ends_at": "2027-01-01T10:46:56.402750Z",
+          "proration_factor": "1"
+        }
+      ],
+      "product_cart": null,
+      "payment_link": "https://test.checkout.dodopayments.com/scrubbed",
+      "tax": 220,
+      "metadata": {
+        "entity_id": "kn79v7ks42tx6g14rpvyd0kzc98k9xf8",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "error_message": null,
+      "error_code": null,
+      "discount_id": null,
+      "discounts": null,
+      "settlement_amount": 1319,
+      "settlement_tax": 220,
+      "settlement_currency": "EUR",
+      "billing": {
+        "country": "FR",
+        "state": null,
+        "city": null,
+        "street": null,
+        "zipcode": null
+      },
+      "card_last_four": null,
+      "card_issuing_country": null,
+      "card_type": null,
+      "card_network": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "card_holder_name": null,
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "checkout_session_id": "cks_0Nt8SbS7DumLsAyH3fEKq",
+      "invoice_id": "inv_0Nt8SijgzTkU5ya9gxynr",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "custom_field_responses": null,
+      "retry_attempt": 0,
+      "payment_provider": "dodo",
+      "terms_accepted": false,
+      "terms_accepted_at": null,
+      "accepted_policies": []
+    }
+  ],
+  "list": [
+    {
+      "payment_id": "pay_0NteXM5uPIkT872jRslPl",
+      "status": "succeeded",
+      "total_amount": 1324,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T17:02:25.586374Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z",
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NteX4J5kgS7JrOZv9Baw",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NteX9DpKt1TMb3ZVdF6s",
+      "status": "failed",
+      "total_amount": 1324,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T17:01:18.655721Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "renewal",
+      "includes_usage": false,
+      "service_periods": [],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NteX4J5kgS7JrOZv9Baw",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NteWMNAXUW1hLX0a8Tbs",
+      "status": "succeeded",
+      "total_amount": 0,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T16:57:11.733259Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z",
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": null,
+      "invoice_url": null,
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NteCTluL8SSSG2qJsiOv",
+      "status": "succeeded",
+      "total_amount": 1327,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T15:12:39.951693Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z",
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NteC98Ia0ogzw3RTKXkq",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NteCEa4EOWyGgxSv8Emn",
+      "status": "failed",
+      "total_amount": 1327,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T15:11:21.020321Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "renewal",
+      "includes_usage": false,
+      "service_periods": [],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NteC98Ia0ogzw3RTKXkq",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NteBeUq29QhSkqaiJV5N",
+      "status": "succeeded",
+      "total_amount": 0,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T15:08:19.105175Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z",
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": null,
+      "invoice_url": null,
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NteBSjGCUq3FJvKrofZR",
+      "status": "succeeded",
+      "total_amount": 1327,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T15:07:17.577824Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "renewal",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+          "starts_at": "2026-12-08T15:07:08Z",
+          "ends_at": "2027-01-08T15:07:08Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z",
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NteBQpITplYVkBKw6xFY",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NteB4iKxoX95PMhq8vEd",
+      "status": "succeeded",
+      "total_amount": 1327,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T15:05:15.360950Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "renewal",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+          "starts_at": "2026-12-08T15:04:51Z",
+          "ends_at": "2027-01-08T15:04:51Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NteB0LwJBVXgoFnwlOwo",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NteAHgwYfU0iHxyKHpzN",
+      "status": "succeeded",
+      "total_amount": 0,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0NteAP4YI23DZ1MBgX1lU",
+        "name": "Test Buyer",
+        "email": "delivered+fixture1@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-08T15:01:45.153724Z",
+      "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NteAP4mePhDThi7QRwPr"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NteAP4mePhDThi7QRwPr",
+          "starts_at": "2026-12-08T15:01:45.153724Z",
+          "ends_at": "2026-12-09T15:01:48.492988Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn7e6p5eykw6b72wm3mbnnwv3h8kpya7",
+        "openedBy": "m97dmnp023h12nzsns110wbhtx8kpy7z"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NteAP4LQthzwTeGz1QrQ",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": "cks_0NteAHQcEHECRCaOt3dv5",
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NtSQHuitoWzxJfxHKEOX",
+      "status": "succeeded",
+      "total_amount": 2216,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-05T23:13:26.904969Z",
+      "subscription_id": null,
+      "is_multi_subscription": false,
+      "subscription_ids": [],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn70236h54tdkfddzhawegenvn8k9ycw",
+        "giftId": "js7b69av9kd3cgnqvnhhyxh0mh8kh3k3"
+      },
+      "refund_status": "full",
+      "dispute_status": null,
+      "invoice_id": "inv_0NtSQHuitoWzxJg6qlIMp",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": "cks_0NtSQEQFyfYy2UHEPtB6O",
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NtSPqWXDtb3J5XL4LJ8P",
+      "status": "succeeded",
+      "total_amount": 13299,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-05T23:11:31.050449Z",
+      "subscription_id": "sub_0NtSPv8lDbgCGYVJ9OiqS",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtSPv8lDbgCGYVJ9OiqS"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtSPv8lDbgCGYVJ9OiqS",
+          "starts_at": "2026-12-05T23:11:31.050449Z",
+          "ends_at": "2027-12-05T23:11:33.528540Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn779vx4b0h2h6j5jszg1pjamh8khp83",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NtSPv8SKSCxwooieb1uu",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": "cks_0NtSPqFUHgMfbpt983LkS",
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NtRznd1R5OS1EIw1YHBV",
+      "status": "succeeded",
+      "total_amount": 11969,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-05T20:54:09.113443Z",
+      "subscription_id": "sub_0NtRzcKYREuOvjg79iISj",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtRzcKYREuOvjg79iISj"
+      ],
+      "charge_type": "plan_change",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtRzcKYREuOvjg79iISj",
+          "starts_at": "2026-12-05T20:53:59.528493Z",
+          "ends_at": "2027-12-05T20:53:59.528493Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn72akavk8wzhez54ndtbm4yzn8kgf32",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NtRzlSOE47D2BBOur6rH",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NtRzVMenuQM7ejSIxhVX",
+      "status": "succeeded",
+      "total_amount": 1330,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-05T20:53:13.141670Z",
+      "subscription_id": "sub_0NtRzcKYREuOvjg79iISj",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtRzcKYREuOvjg79iISj"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtRzcKYREuOvjg79iISj",
+          "starts_at": "2026-12-05T20:53:13.141670Z",
+          "ends_at": "2027-01-05T20:53:16.228340Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn72akavk8wzhez54ndtbm4yzn8kgf32",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NtRzcKLbE5fyydAFWJkU",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": "cks_0NtRzV8QPGJTxyIBjnWXM",
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NtRva6sMpm7nPpE2yIqT",
+      "status": "succeeded",
+      "total_amount": 11969,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-05T20:31:58.482540Z",
+      "subscription_id": "sub_0NtRvQUDCcjyVuXx0NHVc",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtRvQUDCcjyVuXx0NHVc"
+      ],
+      "charge_type": "plan_change",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtRvQUDCcjyVuXx0NHVc",
+          "starts_at": "2026-12-05T20:31:55.081253Z",
+          "ends_at": "2027-12-05T20:31:55.081253Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn794k4ymdbq8tvf034b4f7kcx8kgj47",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0NtRvZ9w9RmKmbDoEIso6",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": null,
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0NtRvK2gpfAASNCbCYCuk",
+      "status": "succeeded",
+      "total_amount": 1330,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-05T20:31:10.983642Z",
+      "subscription_id": "sub_0NtRvQUDCcjyVuXx0NHVc",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0NtRvQUDCcjyVuXx0NHVc"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0NtRvQUDCcjyVuXx0NHVc",
+          "starts_at": "2026-12-05T20:31:10.983642Z",
+          "ends_at": "2027-01-05T20:31:14.030469Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn794k4ymdbq8tvf034b4f7kcx8kgj47",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "refund_status": "full",
+      "dispute_status": null,
+      "invoice_id": "inv_0NtRvQTp2r0XxM23cvddJ",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": "cks_0NtRvJjeop8PHRb4DykzX",
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0Nt8SuKdFGMGNIdEiwsnI",
+      "status": "succeeded",
+      "total_amount": 550,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-01T10:48:02.918785Z",
+      "subscription_id": null,
+      "is_multi_subscription": false,
+      "subscription_ids": [],
+      "charge_type": null,
+      "includes_usage": false,
+      "service_periods": [],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg",
+        "entity_id": "kn79v7ks42tx6g14rpvyd0kzc98k9xf8"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0Nt8T0a5jTDhIKM881vCg",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": "cks_0Nt8Su6UvgcwX3VGkrrJi",
+      "retry_attempt": 0
+    },
+    {
+      "payment_id": "pay_0Nt8SijgzTkU5ya1U52zU",
+      "status": "succeeded",
+      "total_amount": 1319,
+      "currency": "EUR",
+      "payment_method": "card",
+      "payment_method_type": "credit",
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "created_at": "2026-12-01T10:46:32.197444Z",
+      "subscription_id": "sub_0Nt8Sik5tih4LFDaF563O",
+      "is_multi_subscription": false,
+      "subscription_ids": [
+        "sub_0Nt8Sik5tih4LFDaF563O"
+      ],
+      "charge_type": "new",
+      "includes_usage": false,
+      "service_periods": [
+        {
+          "subscription_id": "sub_0Nt8Sik5tih4LFDaF563O",
+          "starts_at": "2026-12-01T10:46:32.197444Z",
+          "ends_at": "2027-01-01T10:46:56.402750Z",
+          "proration_factor": "1"
+        }
+      ],
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "digital_products_delivered": false,
+      "has_license_key": false,
+      "metadata": {
+        "entity_id": "kn79v7ks42tx6g14rpvyd0kzc98k9xf8",
+        "openedBy": "m9794rhcebvek32rak63szxvfs8k8qmg"
+      },
+      "refund_status": null,
+      "dispute_status": null,
+      "invoice_id": "inv_0Nt8SijgzTkU5ya9gxynr",
+      "invoice_url": "https://test.dodopayments.com/scrubbed",
+      "card_last_four": null,
+      "card_network": null,
+      "card_type": null,
+      "card_exp_month": null,
+      "card_exp_year": null,
+      "three_ds_status": null,
+      "three_ds_flow": null,
+      "three_ds_version": null,
+      "payment_provider": "dodo",
+      "checkout_session_id": "cks_0Nt8SbS7DumLsAyH3fEKq",
+      "retry_attempt": 0
+    }
+  ],
+  "lineItems": {
+    "pay_0NteXM5uPIkT872jRslPl": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1325,
+          "tax": 221,
+          "refundable_amount": 1325
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NteX9DpKt1TMb3ZVdF6s": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1325,
+          "tax": 221,
+          "refundable_amount": 1325
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NteWMNAXUW1hLX0a8Tbs": {
+      "currency": "EUR",
+      "items": [],
+      "partial_refund_allowed": true
+    },
+    "pay_0NteCTluL8SSSG2qJsiOv": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1327,
+          "tax": 221,
+          "refundable_amount": 1327
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NteCEa4EOWyGgxSv8Emn": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1327,
+          "tax": 221,
+          "refundable_amount": 1327
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NteBeUq29QhSkqaiJV5N": {
+      "currency": "EUR",
+      "items": [],
+      "partial_refund_allowed": true
+    },
+    "pay_0NteBSjGCUq3FJvKrofZR": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1327,
+          "tax": 221,
+          "refundable_amount": 1327
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NteB4iKxoX95PMhq8vEd": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1327,
+          "tax": 221,
+          "refundable_amount": 1327
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NteAHgwYfU0iHxyKHpzN": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 0,
+          "tax": 0,
+          "refundable_amount": 0
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NtSQHuitoWzxJfxHKEOX": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f434YgEsJuGulWbl6",
+          "name": "500 credits",
+          "description": "",
+          "amount": 2216,
+          "tax": 369,
+          "refundable_amount": 0
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NtSPqWXDtb3J5XL4LJ8P": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3xLT0sA2z72fxvi4",
+          "name": "Studio (yearly)",
+          "description": "",
+          "amount": 13300,
+          "tax": 2217,
+          "refundable_amount": 13300
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NtRznd1R5OS1EIw1YHBV": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": -1330,
+          "tax": -222,
+          "refundable_amount": -1330
+        },
+        {
+          "items_id": "pdt_0Nt6f3xLT0sA2z72fxvi4",
+          "name": "Studio (yearly)",
+          "description": "",
+          "amount": 13300,
+          "tax": 2217,
+          "refundable_amount": 13300
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NtRzVMenuQM7ejSIxhVX": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1330,
+          "tax": 222,
+          "refundable_amount": 1330
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NtRva6sMpm7nPpE2yIqT": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": -1330,
+          "tax": -222,
+          "refundable_amount": -1330
+        },
+        {
+          "items_id": "pdt_0Nt6f3xLT0sA2z72fxvi4",
+          "name": "Studio (yearly)",
+          "description": "",
+          "amount": 13300,
+          "tax": 2217,
+          "refundable_amount": 13300
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0NtRvK2gpfAASNCbCYCuk": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1330,
+          "tax": 222,
+          "refundable_amount": 0
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0Nt8SuKdFGMGNIdEiwsnI": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f405SRDPLNdUfL1Js",
+          "name": "100 credits",
+          "description": "",
+          "amount": 550,
+          "tax": 92,
+          "refundable_amount": 550
+        }
+      ],
+      "partial_refund_allowed": true
+    },
+    "pay_0Nt8SijgzTkU5ya1U52zU": {
+      "currency": "EUR",
+      "items": [
+        {
+          "items_id": "pdt_0Nt6f3u4z4IgJnoTrUuaj",
+          "name": "Studio",
+          "description": "",
+          "amount": 1319,
+          "tax": 220,
+          "refundable_amount": 1319
+        }
+      ],
+      "partial_refund_allowed": true
+    }
+  }
+}

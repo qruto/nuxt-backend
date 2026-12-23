@@ -2,15 +2,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { RECENT_SIGN_IN_SECONDS } from '../../src/convex/constants'
-import { FLAG_ROWS_MAX } from '../../src/convex/flags'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAi } from '../../src/convex/integrations/ai'
-import { type AuditPage, setupAudit } from '../../src/convex/integrations/audit'
-import { setupBilling } from '../../src/convex/integrations/billing'
-import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket, setupFlags } from '../../src/convex/integrations/flags'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
+import { FLAG_ROWS_MAX } from '../../src/convex/flags/rules'
+import { getBackendError } from '#hub/errors'
+import { setupAi } from '#hub/ai'
+import type { AuditPage } from 'nuxt-backend/events'
+import { setupAudit } from '#hub/audit'
+import { setupBilling } from '#hub/billing'
+import type { Catalog } from '#hub/catalog'
+import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket } from 'nuxt-backend/flags'
+import { setupFlags } from '#hub/flags'
 
 // Feature flags over the mounted component: the app's own instance (as
 // `backend/flags.ts` builds it) evaluated inside queries and mutations for
@@ -25,9 +28,15 @@ import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBu
 const SITE = 'http://localhost:3000'
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const audit = setupAudit(components as never)
-// A catalog with one plan in two intervals and a pack, as `billing sync` writes it.
-const catalog = { sandbox: { products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'credits100': 'prod_pack' }, packs: ['credits100'] } }
-const billing = setupBilling(components as never, { email: { sendTemplate: async () => 'email_1' } as never, catalog: catalog as never })
+// A catalog with one plan in two intervals and a pack: the catalog in code, and the ids `billing sync` writes for it.
+const definition: Catalog = {
+  currency: 'usd',
+  meters: { credits: { eventName: 'credits', property: 'amount' } },
+  plans: { pro: { name: 'Pro', prices: { month: 1200, year: 12000 } } },
+  packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
+}
+const catalog = { sandbox: { polar: { products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'credits100': 'prod_pack' }, packs: ['credits100'] } } }
+const billing = setupBilling(components as never, { email: { sendTemplate: async () => 'email_1' } as never, catalog: definition, products: catalog as never })
 const ai = setupAi(components as never, { billing })
 // Administrators named by id, as setupAdmin and setupAuth({ admin }) take them: filled as a test goes.
 const namedAdministrators: string[] = []
@@ -53,37 +62,37 @@ const guarded = mutationGeneric({ args: {}, handler: async (ctx) => {
   await flags.requireFlag(ctx, 'newEditor')
   return 'through'
 } })
-const checkout = actionGeneric({ args: {}, handler: async ctx => billing.checkout(ctx, { productIds: ['prod_pro'], origin: SITE, successUrl: `${SITE}/billing` }) })
-const changePlan = actionGeneric({ args: {}, handler: async ctx => billing.updateSubscription(ctx, { productId: 'prod_pro_year' }) })
+const checkout = actionGeneric({ args: {}, handler: async ctx => billing.checkout(ctx, { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing` }) })
+const changePlan = actionGeneric({ args: {}, handler: async ctx => billing.changePlan(ctx, { plan: 'pro', interval: 'year' }) })
 const cancelPlan = actionGeneric({ args: {}, handler: async ctx => billing.cancelSubscription(ctx) })
-const generate = ai.meteredAction({ meter: false, args: {}, handler: async () => 'ran' })
+const generate = ai.meteredAction({ meter: false, args: {}, returns: v.string(), handler: async () => 'ran' })
 // The same call on an app that caps what AI costs it a day.
 const capped = setupAi(components as never, { billing, spendLimit: { usdPerDay: 5 } })
-const generateCapped = capped.meteredAction({ meter: false, args: {}, handler: async () => 'ran' })
+const generateCapped = capped.meteredAction({ meter: false, args: {}, returns: v.string(), handler: async () => 'ran' })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './flags.js': () => Promise.resolve({ ...flags.api, readFlag, readFor, guarded }),
   './next.js': () => Promise.resolve(nextRelease.api),
   './audit.js': () => Promise.resolve(audit.api),
-  './billing.js': () => Promise.resolve({ checkout, changePlan, cancelPlan, giftCheckout: billing.api.giftCheckout }),
+  './billing.js': () => Promise.resolve({ checkout, changePlan, cancelPlan, createGiftCheckout: billing.api.createGiftCheckout }),
   './ai.js': () => Promise.resolve({ generate, generateCapped }),
 })
 type App = ReturnType<typeof testApp>
 
 const getFlags = makeFunctionReference<'query', Record<string, never>, FlagValues>('flags:getFlags')
-const listFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[] | null>('flags:listFlags')
+const listAdminFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[]>('flags:listAdminFlags')
 const setFlag = makeFunctionReference<'mutation', { key: string, override: FlagOverride | null }, null>('flags:setFlag')
 const readFlagRef = makeFunctionReference<'query', { key: string }, boolean>('flags:readFlag')
 const readForRef = makeFunctionReference<'query', { key: string, userId: string }, boolean>('flags:readFor')
 const guardedRef = makeFunctionReference<'mutation', Record<string, never>, string>('flags:guarded')
 const listActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listActivity')
-const nextListFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[] | null>('next:listFlags')
+const nextListFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[]>('next:listAdminFlags')
 const nextSetFlag = makeFunctionReference<'mutation', { key: string, override: FlagOverride | null }, null>('next:setFlag')
 const checkoutRef = makeFunctionReference<'action', Record<string, never>, { url: string }>('billing:checkout')
 const changePlanRef = makeFunctionReference<'action'>('billing:changePlan')
 const cancelPlanRef = makeFunctionReference<'action'>('billing:cancelPlan')
-const giftCheckoutRef = makeFunctionReference<'action'>('billing:giftCheckout')
+const giftCheckoutRef = makeFunctionReference<'action'>('billing:createGiftCheckout')
 const generateRef = makeFunctionReference<'action', Record<string, never>, string>('ai:generate')
 
 let t: App
@@ -193,17 +202,17 @@ describe('evaluation inside a function', () => {
 })
 
 describe('the admin console\'s list and write', () => {
-  test('lists the package\'s own flags first, then the app\'s, each with its override, for an administrator only', async () => {
+  test('lists the package\'s own flags first, then the app\'s, each with its override, for an administrator only, refusing anyone else', async () => {
     const root = await administrator()
     await root.mutation(setFlag, { key: 'newEditor', override: { enabled: true } })
-    const list = await root.query(listFlags, {})
+    const list = await root.query(listAdminFlags, {})
     expect(list?.map(flag => [flag.key, flag.builtIn])).toEqual([['pause_signups', true], ['pause_checkout', true], ['pause_ai', true], ['maintenance', true], ['newEditor', false], ['boards', false], ['tips', false]])
     expect(list?.find(flag => flag.key === 'newEditor')).toMatchObject({ default: false, by: 'user', override: { enabled: true }, updatedAt: expect.any(Number) })
     expect(list?.find(flag => flag.key === 'boards')).toMatchObject({ by: 'workspace', override: null, updatedAt: null })
-    expect(await (await asUser(t)).query(listFlags, {})).toBeNull()
-    expect(await t.query(listFlags, {})).toBeNull()
+    expect(await refusalOf((await asUser(t)).query(listAdminFlags, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusalOf(t.query(listAdminFlags, {}))).toMatchObject({ code: 'unauthenticated' })
     const visit = await asUser(t, { role: 'admin', impersonatedBy: root.userId })
-    expect(await visit.query(listFlags, {})).toBeNull()
+    expect(await refusalOf(visit.query(listAdminFlags, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
   })
 
   test('takes a change from an administrator in person with a recent sign-in, and refuses everyone else', async () => {
@@ -212,7 +221,7 @@ describe('the admin console\'s list and write', () => {
     expect(await refusalOf((await asUser(t)).mutation(setFlag, change))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const root = await administrator()
     expect(await refusalOf((await asUser(t, { role: 'admin', impersonatedBy: root.userId })).mutation(setFlag, change))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 })
+    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_TTL + 60_000) })
     expect(await refusalOf(stale.mutation(setFlag, change))).toMatchObject({ code: 'reauthentication_required' })
     // Nothing of it was stored.
     expect((await t.query(getFlags, {})).flags.pause_checkout).toBe(false)
@@ -222,9 +231,9 @@ describe('the admin console\'s list and write', () => {
 
   test('lets in an administrator named by id, as the rest of the console does', async () => {
     const named = await asUser(t)
-    expect(await named.query(listFlags, {})).toBeNull()
+    expect(await refusalOf(named.query(listAdminFlags, {}))).toMatchObject({ code: 'forbidden' })
     namedAdministrators.push(named.userId)
-    expect(await named.query(listFlags, {})).toHaveLength(7)
+    expect(await named.query(listAdminFlags, {})).toHaveLength(7)
     await named.mutation(setFlag, { key: 'pause_ai', override: { enabled: true } })
     expect((await t.query(getFlags, {})).flags.pause_ai).toBe(true)
   })
@@ -240,7 +249,7 @@ describe('the admin console\'s list and write', () => {
     // A key nothing was ever stored for has nothing to remove.
     expect(await refusalOf(root.mutation(nextSetFlag, { key: 'oldEditor', override: null }))).toMatchObject({ code: 'invalid_input', data: { field: 'key' } })
     await root.mutation(nextSetFlag, { key: 'newEditor', override: null })
-    expect((await root.query(nextListFlags, {}))?.map(flag => flag.key)).not.toContain('newEditor')
+    expect((await root.query(nextListFlags, {})).map(flag => flag.key)).not.toContain('newEditor')
     // Declared again, it starts from its default.
     expect(await root.query(readFlagRef, { key: 'newEditor' })).toBe(false)
     const page = await root.query(listActivity, { paginationOpts: { numItems: 5, cursor: null } })
@@ -292,7 +301,7 @@ describe('the admin console\'s list and write', () => {
     await override('newEditor', { users: [ada.userId, bob.userId] })
     await override('tips', { enabled: false, users: [ada.userId] })
     await t.mutation(components.backend.flags.forgetUser, { userId: ada.userId })
-    const list = await (await administrator()).query(listFlags, {})
+    const list = await (await administrator()).query(listAdminFlags, {})
     expect(list?.find(flag => flag.key === 'newEditor')?.override).toEqual({ users: [bob.userId] })
     expect(list?.find(flag => flag.key === 'tips')?.override).toEqual({ enabled: false })
   })

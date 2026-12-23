@@ -1,0 +1,30 @@
+{
+  "entry": "./test",
+  "source": "src/convex/test.ts",
+  "kind": "convex",
+  "exports": [
+    "asUser",
+    "backendTest",
+    "default",
+    "drain",
+    "fileExists",
+    "fixtures",
+    "seedBilling",
+    "seedCredits",
+    "seedWorkspace",
+    "stubBilling",
+    "stubStorage",
+    "upload"
+  ],
+  "types": [
+    "BackendTest",
+    "BackendTestOptions",
+    "DrainOptions",
+    "StubBillingOptions",
+    "StubStorageOptions",
+    "TestBilling",
+    "TestUploadOptions",
+    "TestUser",
+    "TestUserOptions"
+  ]
+}

@@ -1,6 +1,7 @@
-import type { Passkey } from '../vue/utils/auth-session.js'
-import type { WorkspaceMember } from '../vue/composables/use-workspace.js'
-import { freshId, type BackendMock, type BackendMockInvitation, type BackendMockWorkspace } from './mock.js'
+import type { Passkey } from '../auth/utils/auth-session.js'
+import type { WorkspaceMember } from '../auth/composables/use-workspace.js'
+import { hasAnyRole } from '../auth/utils/roles.js'
+import { freshId, type MockBackend, type BackendMockInvitation, type BackendMockWorkspace } from './mock.js'
 
 // What each auth client method answers when no test stubbed it: the answer
 // Better Auth 1.6's organization and passkey plugins give for the state the
@@ -17,7 +18,7 @@ export class Refusal extends Error {
   }
 }
 
-type Args = Record<string, unknown> & { query?: { id?: string } }
+type Args = Record<string, unknown> & { query?: { id?: string, organizationId?: string } }
 
 /** A refusal with Better Auth's code and message: `{ status, statusText, code, message }`. */
 const refused = (status: number, statusText: string, code: string, message: string) => new Refusal({ status, statusText, code, message })
@@ -27,16 +28,21 @@ const NOT_THE_RECIPIENT = () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_THE_RECIP
 const PASSKEY_NOT_FOUND = () => refused(404, 'NOT_FOUND', 'PASSKEY_NOT_FOUND', 'Passkey not found')
 
 /** The session record beside the signed-in account: its id is the account's own unless the test set one. */
-export function sessionOf(mock: BackendMock) {
+export function sessionOf(mock: MockBackend) {
   const { state } = mock
   if (!state.user) return null
   return { ...state.session, id: state.session.id ?? `session-${state.user.id}`, userId: state.user.id, activeOrganizationId: state.activeWorkspace }
 }
 
-const workspaceById = (mock: BackendMock, id: unknown) => mock.state.workspaces.find(workspace => workspace.id === id)
+/** Whether `/get-session` calls the session an administrator's own: as the test set it, else by the default `admin` role, and never during a visit. */
+export function isAdministratorOf({ state }: MockBackend): boolean {
+  return !state.session.impersonatedBy && (state.user?.administrator ?? hasAnyRole(state.user?.role, 'admin'))
+}
+
+const workspaceById = (mock: MockBackend, id: unknown) => mock.state.workspaces.find(workspace => workspace.id === id)
 
 /** The active workspace, if the account has one. */
-export const activeWorkspaceOf = (mock: BackendMock) => workspaceById(mock, mock.state.activeWorkspace)
+export const activeWorkspaceOf = (mock: MockBackend) => workspaceById(mock, mock.state.activeWorkspace)
 
 /** A workspace as Better Auth lists it: without the mock's own fields. */
 export function workspaceFields({ id, name, slug, logo, createdAt }: BackendMockWorkspace) {
@@ -44,7 +50,7 @@ export function workspaceFields({ id, name, slug, logo, createdAt }: BackendMock
 }
 
 /** The signed-in account's membership of `workspace`. */
-export function memberOf(mock: BackendMock, workspace: BackendMockWorkspace) {
+export function memberOf(mock: MockBackend, workspace: BackendMockWorkspace) {
   const user = mock.state.user
   return {
     id: `member-${workspace.id}`,
@@ -66,12 +72,12 @@ function upstreamInvitation({ workspaceId, workspaceName: _name, workspaceSlug: 
 }
 
 /** The workspace with everyone in it, as `useActiveOrganization` gives it. */
-export function fullWorkspace(mock: BackendMock, workspace: BackendMockWorkspace) {
+export function fullWorkspace(mock: MockBackend, workspace: BackendMockWorkspace) {
   return { ...workspaceFields(workspace), members: workspace.members?.map(upstreamMember) ?? [memberOf(mock, workspace)], invitations: (workspace.invitations ?? []).map(upstreamInvitation) }
 }
 
 /** An invitation the account may answer: pending, unexpired and addressed to it, or the refusal Better Auth gives. */
-function answerableInvitation(mock: BackendMock, id: unknown, notFound: () => Refusal): BackendMockInvitation {
+function answerableInvitation(mock: MockBackend, id: unknown, notFound: () => Refusal): BackendMockInvitation {
   const invitation = mock.state.invitations.find(candidate => candidate.id === id)
   if (!invitation || invitation.status !== 'pending' || new Date(invitation.expiresAt).getTime() < Date.now()) throw notFound()
   if (invitation.email.toLowerCase() !== mock.state.user?.email.toLowerCase()) throw NOT_THE_RECIPIENT()
@@ -79,13 +85,13 @@ function answerableInvitation(mock: BackendMock, id: unknown, notFound: () => Re
 }
 
 /** Whether leaving `workspace` would leave it without an owner. */
-function soleOwner(mock: BackendMock, workspace: BackendMockWorkspace): boolean {
+function soleOwner(mock: MockBackend, workspace: BackendMockWorkspace): boolean {
   if (!workspace.role.split(',').includes('owner')) return false
   const members = workspace.members ?? [{ role: workspace.role }]
   return members.filter(member => member.role.split(',').includes('owner')).length <= 1
 }
 
-const organizationAnswers: Record<string, (mock: BackendMock, args: Args) => unknown> = {
+const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unknown> = {
   // By id, by slug, or (neither given) the active one; `null` clears it. A
   // workspace the account is not in clears it too, then refuses.
   'organization.setActive': (mock, { organizationId, organizationSlug }) => {
@@ -132,8 +138,14 @@ const organizationAnswers: Record<string, (mock: BackendMock, args: Args) => unk
     if (!workspace) throw refused(400, 'BAD_REQUEST', 'MEMBER_NOT_FOUND', 'Member not found')
     if (soleOwner(mock, workspace)) throw refused(400, 'BAD_REQUEST', 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', 'You cannot leave the organization as the only owner')
     mock.state.workspaces = mock.state.workspaces.filter(candidate => candidate !== workspace)
-    if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = null
+    // The session goes on in another workspace of theirs. With none left, the real one makes a personal workspace, which a test adds itself.
+    if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = mock.state.workspaces[0]?.id ?? null
     return memberOf(mock, workspace)
+  },
+  'organization.getActiveMemberRole': (mock, { query }) => {
+    const workspace = workspaceById(mock, query?.organizationId ?? mock.state.activeWorkspace)
+    if (!workspace) throw refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION', 'You are not a member of this organization')
+    return { role: workspace.role }
   },
   'organization.listUserInvitations': mock => mock.state.invitations.filter(invitation =>
     invitation.status === 'pending' && invitation.email.toLowerCase() === mock.state.user?.email.toLowerCase()).map(upstreamInvitation),
@@ -168,7 +180,7 @@ const organizationAnswers: Record<string, (mock: BackendMock, args: Args) => unk
   },
 }
 
-const passkeyAnswers: Record<string, (mock: BackendMock, args: Args) => unknown> = {
+const passkeyAnswers: Record<string, (mock: MockBackend, args: Args) => unknown> = {
   'passkey.listUserPasskeys': mock => [...mock.state.passkeys],
   'passkey.addPasskey': (mock, { name }) => {
     const passkey: Passkey = { id: freshId(mock, 'passkey'), name: (name as string | undefined) ?? null, createdAt: new Date(0).toISOString() }
@@ -196,7 +208,7 @@ const MOCK_RECOVERY_CODE = 'M0CK0-REC0V-ERY00-C0DE0'
  * `$fetch(path, { body })`: passkey-only, its recovery, and an
  * administrator turning it off.
  */
-function packageRoute(mock: BackendMock, input: unknown): unknown {
+function packageRoute(mock: MockBackend, input: unknown): unknown {
   const [route, options] = (Array.isArray(input) ? input : [input]) as [string, { body?: Record<string, unknown> } | undefined]
   const body = options?.body ?? {}
   const user = mock.state.user as (Record<string, unknown> & { passkeyOnly?: boolean }) | null
@@ -214,7 +226,7 @@ function packageRoute(mock: BackendMock, input: unknown): unknown {
 }
 
 /** What each auth client method answers when no test stubbed it, by its path. */
-export const BUILT_IN: Record<string, (mock: BackendMock, args: Args) => unknown> = {
+export const BUILT_IN: Record<string, (mock: MockBackend, args: Args) => unknown> = {
   'signOut': (mock) => {
     mock.signOut()
     return { success: true }

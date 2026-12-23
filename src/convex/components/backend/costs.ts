@@ -1,9 +1,11 @@
 import { v } from 'convex/values'
-import { PAUSE_FLAGS } from '../../flags.js'
-import { logBackend } from '../../log.js'
+import { PAUSE_FLAGS } from '../../flags/rules.js'
+import { logBackend } from '../../core/log.js'
+import { vAiCosts } from '../../ai/validators.js'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { writeEvent } from './trail.js'
 
 /**
  * What AI cost, per person per UTC day (`aiCosts`), and for the whole app
@@ -80,8 +82,8 @@ function addSums(a: CostSums, b: CostSums): CostSums {
  * the day's total is split over a few rows picked by the person, so runs of
  * different people rarely write the same document.
  */
-export async function addAiCost(ctx: MutationCtx, run: CostRun, at: number, change: { usage?: Usage, ended?: boolean, spendLimitUsd?: number }): Promise<void> {
-  const { usage, ended, spendLimitUsd } = change
+export async function addAiCost(ctx: MutationCtx, run: CostRun, at: number, change: { usage?: Usage, ended?: boolean, spendLimitUsd?: number, forward?: string }): Promise<void> {
+  const { usage, ended, spendLimitUsd, forward } = change
   if (!usage && !ended) return
   const day = dayOf(at)
   const who = costOwnerOf(run)
@@ -94,7 +96,7 @@ export async function addAiCost(ctx: MutationCtx, run: CostRun, at: number, chan
   if (total) await ctx.db.patch('aiCostDays', total._id, addSums(total, added))
   else await ctx.db.insert('aiCostDays', { day, shard, ...added })
   // The daily limit is checked apart, so runs of different people never read each other's day rows.
-  if (spendLimitUsd !== undefined && (usage?.usd ?? 0) > 0) await ctx.scheduler.runAfter(0, internal.costs.checkSpendLimit, { day, limitUsd: spendLimitUsd })
+  if (spendLimitUsd !== undefined && (usage?.usd ?? 0) > 0) await ctx.scheduler.runAfter(0, internal.costs.checkSpendLimit, { day, limitUsd: spendLimitUsd, ...(forward ? { forward } : {}) })
 }
 
 /**
@@ -104,10 +106,10 @@ export async function addAiCost(ctx: MutationCtx, run: CostRun, at: number, chan
  * model has none, and records nothing.
  */
 export const record = mutation({
-  args: { userId: v.optional(v.string()), owner: v.string(), usage: vCostUsage, spendLimitUsd: v.optional(v.number()) },
+  args: { userId: v.optional(v.string()), owner: v.string(), usage: vCostUsage, spendLimitUsd: v.optional(v.number()), forward: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { userId, owner, usage, spendLimitUsd }) => {
-    await addAiCost(ctx, { ...(userId ? { userId } : {}), owner }, Date.now(), { usage, ended: true, ...(spendLimitUsd === undefined ? {} : { spendLimitUsd }) })
+  handler: async (ctx, { userId, owner, usage, spendLimitUsd, forward }) => {
+    await addAiCost(ctx, { ...(userId ? { userId } : {}), owner }, Date.now(), { usage, ended: true, spendLimitUsd, forward })
     return null
   },
 })
@@ -136,30 +138,6 @@ const SUMMARY_ROWS = 10_000
 /** How many people a summary lists, the costliest first. */
 const SUMMARY_PEOPLE = 100
 
-/** One person's costs over the window, as the Costs tab lists them. */
-const vPersonCost = v.object({
-  /** An account id, `guest` for visitors, or the billing entity a run was paid by without a member (`app` for the app's own). */
-  who: v.string(),
-  /** The account's name and address while it exists; absent for guests, workspaces and deleted accounts. */
-  name: v.optional(v.string()),
-  email: v.optional(v.string()),
-  usd: v.number(),
-  input: v.number(),
-  output: v.number(),
-  runs: v.number(),
-})
-
-const vSummary = v.object({
-  since: v.number(),
-  usd: v.number(),
-  runs: v.number(),
-  /** Day by day, oldest first: what the whole app's AI cost. A day without any is absent. */
-  days: v.array(v.object({ day: v.number(), usd: v.number(), runs: v.number() })),
-  people: v.array(vPersonCost),
-  /** `true` when the window held more person rows than one read takes: the people cover its newest days. The totals are whole. */
-  truncated: v.boolean(),
-})
-
 /** The person rows of the days from `since` on, newest first, at most `limit`. */
 async function rowsSince(ctx: QueryCtx, since: number, limit: number): Promise<Doc<'aiCosts'>[]> {
   return await ctx.db.query('aiCosts').withIndex('by_day_and_who', q => q.gte('day', dayOf(since))).order('desc').take(limit)
@@ -180,7 +158,7 @@ async function accountOf(ctx: QueryCtx, who: string): Promise<{ name?: string, e
  */
 export const summary = query({
   args: { since: v.number() },
-  returns: vSummary,
+  returns: vAiCosts,
   handler: async (ctx, { since }) => {
     const days = [...(await dayTotals(ctx, dayOf(since))).entries()].sort(([a], [b]) => a - b)
     const rows = await rowsSince(ctx, since, SUMMARY_ROWS)
@@ -231,33 +209,37 @@ const SPEND_LIMIT = 'spend_limit'
 const dollars = (value: number) => `$${value.toFixed(2)}`
 
 /**
- * Hold the whole app to its daily AI spend limit (`setupAi({ spendLimit })`):
+ * Hold the whole app to its daily AI spend limit (`defineBackend({ ai: { spendLimit } })`):
  * once the UTC day's spend reaches `limitUsd`, turn the `pause_ai` kill
  * switch on, marked as the limit's, record `ai.spend_limit_reached` and
  * raise the `ai_spend_limit` alert, and lift it again when the next UTC day
- * begins. A day already over, a `pause_ai` the limit already turned on,
- * and any override of `pause_ai` an administrator set are left as they
- * are: an administrator who paused AI, targeted a pause, or resumed AI
- * (`enabled: false`) after the limit tripped keeps that decision, and the
- * limit records and schedules nothing over it. Scheduled by the mutation
- * that recorded a cost, so it alone reads every row of the day.
+ * begins. A `pause_ai` that is on already, the limit's or an
+ * administrator's, is left as it is, and so is one an administrator turned
+ * off after the limit tripped: AI stays on until that day ends. Any other
+ * override pauses nothing, so the limit takes its place; left alone, one
+ * "off" from months ago would switch the limit off for good. Scheduled by
+ * the mutation that recorded a cost, so it alone reads every row of the
+ * day.
  */
 export const checkSpendLimit = internalMutation({
-  args: { day: v.number(), limitUsd: v.number() },
+  args: { day: v.number(), limitUsd: v.number(), forward: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { day, limitUsd }) => {
+  handler: async (ctx, { day, limitUsd, forward }) => {
     const now = Date.now()
     if (day !== dayOf(now)) return null
     const usd = (await dayTotals(ctx, day, day)).get(day)?.usd ?? 0
     if (usd < limitUsd) return null
     const key = PAUSE_FLAGS.ai
     const row = await ctx.db.query('flagOverrides').withIndex('key', q => q.eq('key', key)).unique()
-    // An administrator's override, whatever it says, is theirs; the limit's own is already on.
-    if (row) return null
-    await ctx.db.insert('flagOverrides', { key, override: { enabled: true }, updatedAt: now, setBy: SPEND_LIMIT })
+    if (row?.override.enabled) return null
+    // Tripped today already, and off again since: an administrator resumed AI for the rest of the day.
+    if (row?.limitReachedAt !== undefined && dayOf(row.limitReachedAt) === day) return null
+    const pause = { key, override: { enabled: true }, updatedAt: now, setBy: SPEND_LIMIT, limitReachedAt: now } as const
+    if (row) await ctx.db.replace('flagOverrides', row._id, pause)
+    else await ctx.db.insert('flagOverrides', pause)
     const figures = { usd: Number(usd.toFixed(4)), limit: limitUsd }
     // On the activity trail, by the app: no one signed in turned it on.
-    await ctx.db.insert('auditEvents', { type: 'ai.spend_limit_reached', data: figures, at: now })
+    await writeEvent(ctx, { type: 'ai.spend_limit_reached', data: figures }, forward)
     const message = `AI calls cost ${dollars(usd)} today (UTC), reaching the daily limit of ${dollars(limitUsd)}: pause_ai is on until the day ends.`
     logBackend('warn', 'ai.spend_limit_reached', message)
     await ctx.scheduler.runAfter(0, internal.alerts.raise, {
@@ -270,8 +252,9 @@ export const checkSpendLimit = internalMutation({
 
 /**
  * Lift the `pause_ai` the spend limit turned on, once its day is over: only
- * an override the limit set, never one an administrator set or changed
- * since. Answers whether it lifted one.
+ * an override the limit set (or holds off since an administrator resumed
+ * AI), never one an administrator stored since. Answers whether it lifted
+ * one.
  */
 export const resetSpendLimit = internalMutation({
   args: {},

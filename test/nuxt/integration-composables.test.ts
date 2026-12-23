@@ -6,19 +6,21 @@ import { ConvexError } from 'convex/values'
 import type { OptimisticLocalStore } from 'convex/browser'
 import { ConvexVueClient, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { failClientQuery, mountWithConvex } from '../helpers/vue_test_utils'
+import { expectOpenedInNewTab, stubNewTab } from '../helpers/new-tab'
 import { silentConnectLogger } from '../helpers/silent-logger'
-import { type BillingApi, useBilling } from '../../src/runtime/vue/composables/use-billing'
-import { useFeatures } from '../../src/runtime/vue/composables/use-features'
-import { useCredits } from '../../src/runtime/vue/composables/use-credits'
-import { useOrders } from '../../src/runtime/vue/composables/use-orders'
-import { useUsage } from '../../src/runtime/vue/composables/use-usage'
-import { useBillingAccess } from '../../src/runtime/vue/utils/billing-access'
-import { type EmailApi, useEmailStatus } from '../../src/runtime/vue/composables/use-email-status'
-import { type SandboxInboxApi, useSandboxInbox } from '../../src/runtime/vue/composables/use-sandbox-inbox'
-import { useGifts } from '../../src/runtime/vue/composables/use-gifts'
-import { useSearch } from '../../src/runtime/vue/composables/use-search'
-import { useWorkflowStatus } from '../../src/runtime/vue/composables/use-workflow'
-import { diagnostics } from '../../src/runtime/vue/utils/live-query'
+import { type BillingApi, useBilling } from '../../src/runtime/billing/composables/use-billing'
+import { useFeatures } from '../../src/runtime/billing/composables/use-features'
+import { useCredits } from '../../src/runtime/billing/composables/use-credits'
+import { useOrders } from '../../src/runtime/billing/composables/use-orders'
+import { useUsage } from '../../src/runtime/billing/composables/use-usage'
+import { useBillingAccess } from '../../src/runtime/billing/utils/billing-access'
+import { type EmailApi, useEmailStatus } from '../../src/runtime/email/composables/use-email-status'
+import { type SandboxInboxApi, useSandboxInbox } from '../../src/runtime/email/composables/use-sandbox-inbox'
+import { useGifts } from '../../src/runtime/billing/composables/use-gifts'
+import { useSearch } from '../../src/runtime/data/composables/use-search'
+import { useWorkflowStatus } from '../../src/runtime/data/composables/use-workflow'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
+import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 
 /** The session the provider history is read as: its account and its active workspace. */
 const reader = vi.hoisted(() => ({ workspace: undefined as unknown as { value: string } }))
@@ -31,31 +33,27 @@ vi.mock('nuxt-convex-module/better-auth/client', async () => {
 const address = 'https://127.0.0.1:3001'
 const seedMutationRef = makeFunctionReference<'mutation'>('seed:default')
 const searchRef = makeFunctionReference<'query'>('search:searchMessages')
-const subscriptionRef = makeFunctionReference<'query'>('billing:getCurrentSubscription')
+const billingRef = makeFunctionReference<'query'>('billing:getBilling')
 const featuresRef = makeFunctionReference<'query'>('billing:getFeatures')
 const creditsRef = makeFunctionReference<'query'>('billing:getCredits')
 const emailStatusRef = makeFunctionReference<'query'>('email:getEmailStatus')
 const sandboxInboxRef = makeFunctionReference<'action'>('email:getSandboxInbox')
 const workflowRef = makeFunctionReference<'query'>('workflows:status')
-const productsRef = makeFunctionReference<'query'>('billing:getConfiguredProducts')
-const subscriptionsRef = makeFunctionReference<'query'>('billing:listAllSubscriptions')
-const checkoutRef = makeFunctionReference<'action'>('billing:generateCheckoutLink')
-const portalRef = makeFunctionReference<'action'>('billing:generateCustomerPortalUrl')
+const checkoutRef = makeFunctionReference<'action'>('billing:createCheckout')
+const portalRef = makeFunctionReference<'action'>('billing:createPortal')
 const syncRef = makeFunctionReference<'action'>('billing:syncEntitlements')
-const giftCheckoutRef = makeFunctionReference<'action'>('billing:giftCheckout')
-const receivedGiftsRef = makeFunctionReference<'query'>('billing:getReceivedGifts')
+const giftCheckoutRef = makeFunctionReference<'action'>('billing:createGiftCheckout')
+const listGiftsRef = makeFunctionReference<'query'>('billing:listGifts')
 const claimGiftRef = makeFunctionReference<'action'>('billing:claimGift')
-const sentGiftsRef = makeFunctionReference<'query'>('billing:getSentGifts')
-const updateSubscriptionRef = makeFunctionReference<'action'>('billing:updateSubscription')
+const changePlanRef = makeFunctionReference<'action'>('billing:changePlan')
 const cancelSubscriptionRef = makeFunctionReference<'action'>('billing:cancelSubscription')
 const uncancelSubscriptionRef = makeFunctionReference<'action'>('billing:uncancelSubscription')
-const cancelPendingChangeRef = makeFunctionReference<'action'>('billing:cancelPendingChange')
+const cancelPlanChangeRef = makeFunctionReference<'action'>('billing:cancelPlanChange')
 const pauseSubscriptionRef = makeFunctionReference<'action'>('billing:pauseSubscription')
 const resumeSubscriptionRef = makeFunctionReference<'action'>('billing:resumeSubscription')
-const ordersRef = makeFunctionReference<'action'>('billing:getOrders')
+const ordersRef = makeFunctionReference<'action'>('billing:listOrders')
 const invoiceRef = makeFunctionReference<'action'>('billing:getInvoiceUrl')
-const usageRef = makeFunctionReference<'action'>('billing:getUsageHistory')
-const accessRef = makeFunctionReference<'query'>('billing:getBillingAccess')
+const usageRef = makeFunctionReference<'action'>('billing:listUsageEvents')
 
 let client: ConvexVueClient
 
@@ -85,31 +83,30 @@ afterEach(() => {
 })
 
 describe('useBilling', () => {
-  const billingApi = { getCurrentSubscription: subscriptionRef } as unknown as BillingApi
+  const billingApi = { getBilling: billingRef } as unknown as BillingApi
+  const seedBilling = (read: unknown) => seed(store => store.setQuery(billingRef, {}, read))
 
   it('exposes the current subscription reactively', async () => {
-    seed(store => store.setQuery(subscriptionRef, {}, { status: 'active' }))
+    seedBilling(billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1' }) }))
     const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
-    expect(result.subscription.value).toStrictEqual({ status: 'active' })
+    expect(result.subscription.value).toMatchObject({ id: 'sub_1', status: 'active', plan: 'pro', interval: 'month' })
     expect(result.isSubscribed.value).toBe(true)
   })
 
   it('says whether the caller manages the billing, as the server decides it', async () => {
-    const api = { getCurrentSubscription: subscriptionRef, getBillingAccess: accessRef } as unknown as BillingApi
-    const mount = () => mountWithConvex(client, () => useBilling({ api }))
+    const mount = () => mountWithConvex(client, () => useBilling({ api: billingApi }))
 
     // Not known yet: nothing is hidden, and the server still decides.
     expect((await mount()).result.canManage.value).toBe(true)
-    for (const [access, manages] of [[{ canManage: true }, true], [{ canManage: false }, false], [null, false]] as const) {
-      seed(store => store.setQuery(accessRef, {}, access))
-      expect((await mount()).result.canManage.value, JSON.stringify(access)).toBe(manages)
+    for (const [read, manages] of [[billingRead({ canManage: true }), true], [billingRead({ canManage: false }), false], [null, false]] as const) {
+      seedBilling(read)
+      expect((await mount()).result.canManage.value, JSON.stringify(read?.canManage ?? null)).toBe(manages)
     }
   })
 
-  it('hides what a failed access read cannot vouch for', async () => {
-    const api = { getCurrentSubscription: subscriptionRef, getBillingAccess: accessRef } as unknown as BillingApi
-    failQuery(accessRef, new ConvexError({ code: 'unavailable', service: 'billing', reason: 'provider_refused' }))
-    const { result } = await mountWithConvex(client, () => useBilling({ api }))
+  it('hides what a failed billing read cannot vouch for', async () => {
+    failQuery(billingRef, new ConvexError({ code: 'unavailable', service: 'billing', reason: 'provider_refused' }))
+    const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
     await vi.waitFor(() => expect(result.canManage.value).toBe(false))
   })
 
@@ -119,136 +116,161 @@ describe('useBilling', () => {
     expect(result.isLoading.value).toBe(true)
   })
 
-  it('exposes configured products', async () => {
-    const api = { getConfiguredProducts: productsRef } as unknown as BillingApi
-    const products = { pro: { id: 'prod_pro', name: 'Pro' } }
-    seed(store => store.setQuery(productsRef, {}, products))
-    const { result } = await mountWithConvex(client, () => useBilling({ api }))
-    expect(result.products.value).toStrictEqual(products)
+  it('reads the subscription by its plan and interval', async () => {
+    seedBilling(billingRead({ subscription: subscriptionRead('pro', { interval: 'year' }) }))
+    const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
+    expect(result.subscription.value).toMatchObject({ plan: 'pro', interval: 'year' })
+    expect([result.plan.value, result.isLoading.value, result.error.value]).toEqual(['pro', false, null])
   })
 
-  it('offers no products, rather than loading forever, on a backend without the products query, and says so in development', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    diagnostics.enabled = true
-    try {
-      const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
-      expect(result.products.value).toStrictEqual({})
-      expect(result.productsError.value).toBeNull()
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('getConfiguredProducts'))
-    }
-    finally {
-      diagnostics.enabled = false
-      warn.mockRestore()
-    }
+  it('says what the provider can do, once the billing read answers', async () => {
+    const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
+    expect(result.capabilities.value).toBeNull()
+    seedBilling(billingRead())
+    const read = await mountWithConvex(client, () => useBilling({ api: billingApi }))
+    expect(read.result.capabilities.value).toEqual(billingRead().capabilities)
   })
 
-  it('holds a failed products read in productsError, apart from the subscription', async () => {
-    const api = { getConfiguredProducts: productsRef, getCurrentSubscription: subscriptionRef } as unknown as BillingApi
-    failQuery(productsRef, new ConvexError({ code: 'unavailable', service: 'billing', reason: 'provider_refused' }))
-    const { result } = await mountWithConvex(client, () => useBilling({ api }))
-    await vi.waitFor(() => expect(result.productsError.value).toMatchObject({ code: 'unavailable' }))
-    expect(result.products.value).toBeUndefined()
-  })
-
-  it('derives the active subscription from the full list', async () => {
-    const api = { listAllSubscriptions: subscriptionsRef } as unknown as BillingApi
-    const list = [
-      { id: 's1', status: 'canceled', productId: 'p_old' },
-      { id: 's2', status: 'active', productId: 'p_pro' },
-    ]
-    seed(store => store.setQuery(subscriptionsRef, {}, list))
-    const { result } = await mountWithConvex(client, () => useBilling({ api }))
+  it('lists every subscription, the ended ones too, beside the current one', async () => {
+    const current = subscriptionRead('pro', { id: 's2' })
+    seedBilling(billingRead({ subscription: current, subscriptions: [subscriptionRead('max', { id: 's1', status: 'ended', endedAt: Date.now() - 1000 }), current] }))
+    const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
     expect(result.subscriptions.value).toHaveLength(2)
+    expect(result.subscriptions.value?.[0]).toMatchObject({ id: 's1', status: 'ended', plan: 'max' })
     expect(result.subscription.value).toMatchObject({ id: 's2', status: 'active' })
     expect(result.isSubscribed.value).toBe(true)
     expect(result.isFree.value).toBe(false)
   })
 
-  it('reads the free plan as a subscription that is still free, and names each plan by its key', async () => {
-    const api = { getCurrentSubscription: subscriptionRef } as unknown as BillingApi
-    seed(store => store.setQuery(subscriptionRef, {}, { id: 's1', status: 'active', productId: 'p_free', productKey: 'free', free: true }))
-    const { result } = await mountWithConvex(client, () => useBilling({ api }))
-    expect(result.subscription.value).toMatchObject({ id: 's1', free: true })
+  it('names the free plan by its key, with no subscription, and again once a paid plan ended', async () => {
+    const ended = subscriptionRead('pro', { id: 's1', status: 'ended', endedAt: Date.now() - 1000 })
+    for (const [read, expected] of [
+      [billingRead({ plan: 'free' }), ['free', null, true, false]],
+      [billingRead({ subscription: subscriptionRead('pro') }), ['pro', 'pro', false, true]],
+      [billingRead({ plan: 'free', subscriptions: [ended] }), ['free', null, true, false]],
+      // No free plan in the catalog, then a caller who may not read the billing.
+      [billingRead(), [null, null, true, false]],
+      [null, [null, null, true, false]],
+    ] as const) {
+      seedBilling(read)
+      const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
+      expect([result.plan.value, result.subscription.value?.plan ?? null, result.isFree.value, result.isSubscribed.value]).toEqual(expected)
+    }
+  })
+
+  it('names no plan in an app without billing', async () => {
+    const { result } = await mountWithConvex(client, () => useBilling({ api: {} as BillingApi }))
+    expect(result.plan.value).toBeNull()
+    expect(result.isSubscribed.value).toBe(false)
+  })
+
+  it('reads a subscription at nothing, one 0.6 left at the provider, as still free, and names each plan by its key', async () => {
+    seedBilling(billingRead({ subscription: subscriptionRead('free', { id: 's1', interval: null, amount: null, currency: null, free: true }) }))
+    const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
+    expect(result.subscription.value).toMatchObject({ id: 's1', free: true, plan: 'free' })
     expect(result.plan.value).toBe('free')
     expect(result.isFree.value).toBe(true)
     expect(result.isSubscribed.value).toBe(false)
     // A yearly price reads as its plan's key.
-    seed(store => store.setQuery(subscriptionRef, {}, { id: 's1', status: 'active', productId: 'p_pro_year', productKey: 'pro:year' }))
-    const yearly = await mountWithConvex(client, () => useBilling({ api }))
+    seedBilling(billingRead({ subscription: subscriptionRead('pro', { id: 's1', interval: 'year' }) }))
+    const yearly = await mountWithConvex(client, () => useBilling({ api: billingApi }))
     expect(yearly.result.plan.value).toBe('pro')
+    expect(yearly.result.subscription.value).toMatchObject({ plan: 'pro', interval: 'year' })
     expect(yearly.result.isSubscribed.value).toBe(true)
     expect(yearly.result.isFree.value).toBe(false)
   })
 
-  it('is free when the list has no active/trialing subscription', async () => {
-    const api = { listAllSubscriptions: subscriptionsRef } as unknown as BillingApi
-    seed(store => store.setQuery(subscriptionsRef, {}, [{ id: 's1', status: 'canceled', productId: 'p' }]))
-    const { result } = await mountWithConvex(client, () => useBilling({ api }))
+  it('is free when the entity holds no current subscription', async () => {
+    seedBilling(billingRead({ subscriptions: [subscriptionRead('pro', { id: 's1', status: 'ended' })] }))
+    const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
     expect(result.subscription.value).toBeNull()
+    expect(result.plan.value).toBeNull()
     expect(result.isFree.value).toBe(true)
   })
 
   it('treats signed-out users as free without querying', async () => {
-    const api = { listAllSubscriptions: subscriptionsRef } as unknown as BillingApi
     const { result } = await mountWithConvex(
       client,
-      () => useBilling({ api }),
+      () => useBilling({ api: billingApi }),
       { provide: () => provide(ConvexAuthStateKey, { isLoading: computed(() => false), isAuthenticated: computed(() => false), isRefreshing: computed(() => false) }) },
     )
     expect(result.subscriptions.value).toStrictEqual([])
     expect(result.subscription.value).toBeNull()
+    expect(result.plan.value).toBeNull()
     expect(result.isFree.value).toBe(true)
     expect(result.isLoading.value).toBe(false)
   })
 
-  it('checkout generates a link and opens it in a new tab', async () => {
-    const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
+  it('checkout sends the catalog item it is given, and opens the link in a new tab', async () => {
+    const api = { createCheckout: checkoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/checkout' })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
-    const url = await result.checkout('prod_1', { metadata: { plan: 'pro' }, discountCode: 'LAUNCH', utm: { source: 'newsletter' } })
+    const url = await result.checkout({ plan: 'pro', interval: 'month' }, { metadata: { plan: 'pro' }, discountCode: 'LAUNCH', utm: { source: 'newsletter' } })
 
     expect(url).toBe('https://polar.test/checkout')
     expect(actionSpy).toHaveBeenCalledWith(
       checkoutRef,
-      expect.objectContaining({ productIds: ['prod_1'], metadata: { plan: 'pro' }, discountCode: 'LAUNCH', utm: { source: 'newsletter' } }),
+      expect.objectContaining({ plan: 'pro', interval: 'month', metadata: { plan: 'pro' }, discountCode: 'LAUNCH', utm: { source: 'newsletter' } }),
     )
-    // The trial and a discount by id are the server's: never sent.
+    // The trial and a discount by id are the server's: never sent; nor a provider product id.
     const sent = actionSpy.mock.calls[0]![1] as Record<string, unknown>
-    for (const field of ['trialInterval', 'trialIntervalCount', 'discountId']) expect(sent).not.toHaveProperty(field)
-    expect(openSpy).toHaveBeenCalledWith('https://polar.test/checkout', '_blank')
+    for (const field of ['trial', 'discountId', 'productIds', 'pack']) expect(sent).not.toHaveProperty(field)
+    expectOpenedInNewTab(openSpy, 'https://polar.test/checkout')
+
+    // Without an interval, the server sells the plan at its monthly price, or its only one; a pack goes by its key alone.
+    await result.checkout({ plan: 'pro' })
+    expect(actionSpy.mock.calls[1]![1]).toMatchObject({ plan: 'pro' })
+    expect((actionSpy.mock.calls[1]![1] as { interval?: string }).interval).toBeUndefined()
+    await result.checkout({ pack: 'credits100' })
+    expect(actionSpy.mock.calls[2]![1]).toMatchObject({ pack: 'credits100' })
+    expect(actionSpy.mock.calls[2]![1]).not.toHaveProperty('plan')
   })
 
-  // Code written for an earlier release, or plain JavaScript, may still send
-  // a trial or a discount id: passed on, the server refuses it by name.
-  it('checkout passes a trial or discount id on, for the server to refuse', async () => {
-    const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
+  // A trial and a provider's ids are for the app's own server code: whatever
+  // plain JavaScript passes, the composable sends the options it has.
+  it('checkout sends no trial, discount id or product id, whatever it is passed', async () => {
+    const api = { createCheckout: checkoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/checkout' })
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
-    await result.checkout('prod_1', { trialInterval: 'day', trialIntervalCount: 7, discountId: 'disc_1' } as never)
+    await result.checkout({ plan: 'pro' }, { trial: { interval: 'day', count: 7 }, discountId: 'disc_1', productIds: ['prod_1'] } as never)
 
-    expect(actionSpy).toHaveBeenCalledWith(checkoutRef, expect.objectContaining({ trialInterval: 'day', trialIntervalCount: 7, discountId: 'disc_1' }))
+    const sent = actionSpy.mock.calls[0]![1] as Record<string, unknown>
+    for (const field of ['trial', 'discountId', 'productIds']) expect(sent).not.toHaveProperty(field)
+  })
+
+  it('says a checkout\'s payment failed until the next checkout starts', async () => {
+    const { failedCheckout } = await import('../../src/runtime/billing/utils/checkout-return')
+    const api = { createCheckout: checkoutRef } as unknown as BillingApi
+    vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/c' })
+    stubNewTab()
+    const { result } = await mountWithConvex(client, () => useBilling({ api }))
+    expect(result.hasFailedCheckout.value).toBe(false)
+    failedCheckout.value = true
+    expect(result.hasFailedCheckout.value).toBe(true)
+    await result.checkout({ plan: 'pro' })
+    expect(result.hasFailedCheckout.value).toBe(false)
   })
 
   it('checkout redirects in the same tab when redirect is set', async () => {
-    const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
+    const api = { createCheckout: checkoutRef } as unknown as BillingApi
     vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/c' })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
-    const url = await result.checkout(['prod_1', 'prod_2'], { redirect: true })
+    const url = await result.checkout({ plan: 'pro' }, { redirect: true })
 
     expect(url).toBe('https://polar.test/c')
     expect(openSpy).not.toHaveBeenCalled()
   })
 
   it('portal opens the returned URL with the return URL it was given', async () => {
-    const api = { generateCustomerPortalUrl: portalRef } as unknown as BillingApi
+    const api = { createPortal: portalRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/portal' })
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     expect(await result.portal({ returnUrl: 'https://app.test/billing' })).toBe('https://polar.test/portal')
@@ -257,16 +279,16 @@ describe('useBilling', () => {
 
   it('throws a helpful error when actions are not configured', async () => {
     const { result } = await mountWithConvex(client, () => useBilling({ api: {} as BillingApi }))
-    await expect(result.checkout('p')).rejects.toThrow(/Billing checkout is unavailable/)
+    await expect(result.checkout({ plan: 'p' })).rejects.toThrow(/Billing checkout is unavailable/)
     await expect(result.portal()).rejects.toThrow(/Billing portal is unavailable/)
-    await expect(result.changePlan('p')).rejects.toThrow(/Billing changePlan is unavailable/)
+    await expect(result.changePlan({ plan: 'p' })).rejects.toThrow(/Billing changePlan is unavailable/)
     await expect(result.cancel()).rejects.toThrow(/Billing cancel is unavailable/)
     // The setup error is the package's own, so `error` keeps its sentence.
     expect(result.error.value).toMatchObject({ code: 'unavailable', message: expect.stringMatching(/Billing cancel is unavailable/) })
   })
 
-  it('puts a failed subscription read in error, and stops loading', async () => {
-    failQuery(subscriptionRef, new ConvexError({ code: 'unauthenticated' }))
+  it('puts a failed billing read in error, and stops loading', async () => {
+    failQuery(billingRef, new ConvexError({ code: 'unauthenticated' }))
     const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
     expect(result.error.value).toMatchObject({ code: 'unauthenticated' })
     expect(result.isLoading.value).toBe(false)
@@ -274,24 +296,14 @@ describe('useBilling', () => {
     expect(result.isFree.value).toBe(false)
   })
 
-  it('reports a failed products read too', async () => {
-    failQuery(productsRef, new Error('[CONVEX Q(billing:getConfiguredProducts)] Server Error'))
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const api = { getConfiguredProducts: productsRef, getCurrentSubscription: subscriptionRef } as unknown as BillingApi
-    seed(store => store.setQuery(subscriptionRef, {}, null))
-    const { result } = await mountWithConvex(client, () => useBilling({ api }))
-    expect(result.isFree.value).toBe(true)
-    expect(result.error.value).toMatchObject({ code: 'unavailable', data: { reason: 'unexpected' } })
-  })
-
   it('counts an action toward isPending, and rejects with the original error, which error holds over a failed read', async () => {
-    failQuery(subscriptionRef, new ConvexError({ code: 'unauthenticated' }))
-    const api = { getCurrentSubscription: subscriptionRef, generateCustomerPortalUrl: portalRef } as unknown as BillingApi
+    failQuery(billingRef, new ConvexError({ code: 'unauthenticated' }))
+    const api = { getBilling: billingRef, createPortal: portalRef } as unknown as BillingApi
     let settle!: (value: { url: string }) => void
     const actionSpy = vi.spyOn(client, 'action').mockImplementationOnce(() => new Promise((resolve) => {
       settle = resolve as never
     }))
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     expect(result.isPending.value).toBe(false)
@@ -314,12 +326,12 @@ describe('useBilling', () => {
   })
 
   it('counts overlapping actions: pending until the last one settles', async () => {
-    const api = { generateCustomerPortalUrl: portalRef } as unknown as BillingApi
+    const api = { createPortal: portalRef } as unknown as BillingApi
     const settles: Array<(value: { url: string }) => void> = []
     vi.spyOn(client, 'action').mockImplementation(() => new Promise((resolve) => {
       settles.push(resolve as never)
     }))
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     const first = result.portal()
@@ -332,11 +344,11 @@ describe('useBilling', () => {
     expect(result.isPending.value).toBe(false)
   })
 
-  it('reads a failed subscription list as unknown, not as the free plan, when it derives the current one', async () => {
-    const api = { listAllSubscriptions: subscriptionsRef } as unknown as BillingApi
-    failQuery(subscriptionsRef, new ConvexError({ code: 'no_workspace' }))
-    const { result } = await mountWithConvex(client, () => useBilling({ api }))
+  it('reads a refused billing read as unknown, not as the free plan', async () => {
+    failQuery(billingRef, new ConvexError({ code: 'no_workspace' }))
+    const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
     expect(result.subscription.value).toBeUndefined()
+    expect(result.subscriptions.value).toBeUndefined()
     expect(result.isFree.value).toBe(false)
     expect(result.isLoading.value).toBe(false)
     expect(result.error.value).toMatchObject({ code: 'no_workspace' })
@@ -344,7 +356,7 @@ describe('useBilling', () => {
 
   it('drops an action failure once the user signs out', async () => {
     const authenticated = ref(true)
-    const api = { generateCustomerPortalUrl: portalRef } as unknown as BillingApi
+    const api = { createPortal: portalRef } as unknown as BillingApi
     vi.spyOn(client, 'action').mockRejectedValueOnce(new ConvexError({ code: 'forbidden', reason: 'not_billing_manager' }))
     const { result } = await mountWithConvex(client, () => useBilling({ api }), { provide: () => provide(ConvexAuthStateKey, authState(authenticated)) })
     await expect(result.portal()).rejects.toBeTruthy()
@@ -355,12 +367,21 @@ describe('useBilling', () => {
   })
 
   it('a lifecycle change that fails rejects and lands in error', async () => {
-    const api = { updateSubscription: updateSubscriptionRef } as unknown as BillingApi
-    const refusal = new ConvexError({ code: 'invalid_input', field: 'productId' })
+    const api = { changePlan: changePlanRef } as unknown as BillingApi
+    const refusal = new ConvexError({ code: 'invalid_input', field: 'plan' })
     vi.spyOn(client, 'action').mockRejectedValueOnce(refusal)
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
-    await expect(result.changePlan('prod_max')).rejects.toBe(refusal)
-    expect(result.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'productId' } })
+    await expect(result.changePlan({ plan: 'max' })).rejects.toBe(refusal)
+    expect(result.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'plan' } })
+  })
+
+  it('changePlan sends the plan and the interval it is given', async () => {
+    const api = { changePlan: changePlanRef } as unknown as BillingApi
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
+    const { result } = await mountWithConvex(client, () => useBilling({ api }))
+
+    await result.changePlan({ plan: 'pro', interval: 'year' })
+    expect(actionSpy).toHaveBeenLastCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'pro', interval: 'year', proration: undefined })
   })
 })
 
@@ -371,24 +392,26 @@ describe('useBilling — subscription lifecycle', () => {
     isRefreshing: computed(() => false),
   })
   const lifecycleApi = {
-    getCurrentSubscription: subscriptionRef,
-    updateSubscription: updateSubscriptionRef,
+    getBilling: billingRef,
+    changePlan: changePlanRef,
     cancelSubscription: cancelSubscriptionRef,
     uncancelSubscription: uncancelSubscriptionRef,
-    cancelPendingChange: cancelPendingChangeRef,
+    cancelPlanChange: cancelPlanChangeRef,
     pauseSubscription: pauseSubscriptionRef,
     resumeSubscription: resumeSubscriptionRef,
   } as unknown as BillingApi
+  const seedHeld = (subscription: ReturnType<typeof subscriptionRead> | null) => seed((store) => {
+    store.setQuery(billingRef, {}, billingRead({ subscription }))
+  })
 
-  it('reads the lifecycle fields off the provider record', async () => {
-    seed(store => store.setQuery(subscriptionRef, {}, {
+  it('reads the lifecycle fields off the subscription', async () => {
+    seedHeld(subscriptionRead('pro', {
       id: 'sub_1',
       status: 'trialing',
-      productId: 'prod_pro',
       cancelAtPeriodEnd: true,
-      trialEnd: '2099-01-08T00:00:00.000Z',
+      trialEnd: Date.parse('2099-01-08T00:00:00.000Z'),
       resumesAt: null,
-      pendingChange: { productId: 'prod_max', appliesAt: '2099-02-01T00:00:00.000Z' },
+      pendingChange: { plan: 'max', interval: 'month', appliesAt: Date.parse('2099-02-01T00:00:00.000Z') },
     }))
     const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
 
@@ -399,33 +422,43 @@ describe('useBilling — subscription lifecycle', () => {
     expect(result.resumesAt.value).toBeNull()
     expect(result.isPaused.value).toBe(false)
     expect(result.pendingChange.value).toStrictEqual({
-      productId: 'prod_max',
+      plan: 'max',
+      interval: 'month',
       appliesAt: new Date('2099-02-01T00:00:00.000Z'),
     })
   })
 
-  it('reads no pending change from a row without a product or a date', async () => {
-    seed(store => store.setQuery(subscriptionRef, {}, {
-      id: 'sub_1', status: 'active', productId: 'prod_pro',
-      pendingChange: { productId: 'prod_max', appliesAt: null },
-    }))
+  it('reads no pending change from a subscription without one', async () => {
+    seedHeld(subscriptionRead('pro', { id: 'sub_1', pendingChange: null }))
     const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
     expect(result.status.value).toBe('active')
     expect(result.pendingChange.value).toBeNull()
   })
 
+  it('stops reading a plan as in its trial once the trial ends, with no new read', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      // The server read before the trial ended: `active`, with the end still ahead.
+      seedHeld(subscriptionRead('pro', { id: 'sub_1', trialEnd: Date.now() + 60_000 }))
+      const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
+      expect(result.isTrialing.value).toBe(true)
+      await vi.advanceTimersByTimeAsync(2 * 60_000)
+      expect(result.isTrialing.value).toBe(false)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reads paused state and reports the free plan as no status', async () => {
-    seed(store => store.setQuery(subscriptionRef, {}, {
-      id: 'sub_1', status: 'paused', productId: 'prod_pro', cancelAtPeriodEnd: false,
-      resumesAt: '2026-09-01T00:00:00.000Z',
-    }))
+    seedHeld(subscriptionRead('pro', { id: 'sub_1', status: 'paused', resumesAt: Date.parse('2026-09-01T00:00:00.000Z') }))
     const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
     expect(result.isPaused.value).toBe(true)
     expect(result.isPastDue.value).toBe(false)
     expect(result.resumesAt.value?.toISOString()).toBe('2026-09-01T00:00:00.000Z')
     expect(result).not.toHaveProperty('pausedAt')
 
-    seed(store => store.setQuery(subscriptionRef, {}, null))
+    seedHeld(null)
     const free = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
     expect(free.result.status.value).toBeNull()
     expect(free.result.cancelAtPeriodEnd.value).toBe(false)
@@ -433,7 +466,7 @@ describe('useBilling — subscription lifecycle', () => {
   })
 
   it('reads a failed payment as past due, still on the plan', async () => {
-    seed(store => store.setQuery(subscriptionRef, {}, { id: 'sub_1', status: 'past_due', productId: 'prod_pro' }))
+    seedHeld(subscriptionRead('pro', { id: 'sub_1', status: 'past_due' }))
     const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
     expect(result.isPastDue.value).toBe(true)
     expect(result.isSubscribed.value).toBe(true)
@@ -441,37 +474,39 @@ describe('useBilling — subscription lifecycle', () => {
   })
 
   it('drives changePlan, cancel, uncancel, pause and resume', async () => {
+    seedHeld(null)
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
 
-    await result.changePlan('prod_max', { proration: 'prorate' })
+    await result.changePlan({ plan: 'max', interval: 'month' }, { proration: 'prorate' })
     await result.cancel({ reason: 'too_expensive', comment: 'Out of budget' })
     await result.cancel({ atPeriodEnd: false })
     await result.uncancel()
-    await result.cancelPendingChange()
+    await result.cancelPlanChange()
     await result.pause({ resumesAt: new Date('2099-03-01T00:00:00.000Z') })
     await result.resume()
 
-    expect(actionSpy).toHaveBeenCalledWith(updateSubscriptionRef, { subscriptionId: undefined, productId: 'prod_max', proration: 'prorate' })
+    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'max', interval: 'month', proration: 'prorate' })
     // Cancelling keeps the paid period by default.
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: true, reason: 'too_expensive', comment: 'Out of budget' })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: false, reason: undefined, comment: undefined })
     expect(actionSpy).toHaveBeenCalledWith(uncancelSubscriptionRef, { subscriptionId: undefined })
-    expect(actionSpy).toHaveBeenCalledWith(cancelPendingChangeRef, { subscriptionId: undefined })
+    expect(actionSpy).toHaveBeenCalledWith(cancelPlanChangeRef, { subscriptionId: undefined })
     // Convex has no date value, so the pause target crosses as epoch ms.
     expect(actionSpy).toHaveBeenCalledWith(pauseSubscriptionRef, { subscriptionId: undefined, resumesAt: Date.parse('2099-03-01T00:00:00.000Z') })
     expect(actionSpy).toHaveBeenCalledWith(resumeSubscriptionRef, { subscriptionId: undefined })
   })
 
   it('addresses one subscription by id, and cancels at period end unless told otherwise', async () => {
+    seedHeld(null)
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
 
-    await result.changePlan('prod_max', { subscriptionId: 'sub_2' })
+    await result.changePlan({ plan: 'max', interval: 'month' }, { subscriptionId: 'sub_2' })
     await result.cancel()
     await result.cancel({ atPeriodEnd: false })
 
-    expect(actionSpy).toHaveBeenCalledWith(updateSubscriptionRef, { subscriptionId: 'sub_2', productId: 'prod_max', proration: undefined })
+    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: 'sub_2', plan: 'max', interval: 'month', proration: undefined })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: true, reason: undefined, comment: undefined })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: false, reason: undefined, comment: undefined })
   })
@@ -490,9 +525,9 @@ describe('useOrders', () => {
     isAuthenticated: computed(() => true),
     isRefreshing: computed(() => false),
   })
-  const ordersApi = { getOrders: ordersRef, getInvoiceUrl: invoiceRef } as unknown as BillingApi
+  const ordersApi = { listOrders: ordersRef, getInvoiceUrl: invoiceRef } as unknown as BillingApi
   const page = {
-    items: [{ id: 'ord_1', createdAt: '2026-08-01T00:00:00.000Z', status: 'paid', totalAmount: 900, currency: 'EUR' }],
+    items: [{ id: 'ord_1', paidAt: Date.parse('2026-08-01T00:00:00.000Z'), status: 'paid', amount: 900, currency: 'eur' }],
     pagination: { totalCount: 3, maxPage: 3 },
   }
 
@@ -535,11 +570,11 @@ describe('useOrders', () => {
   it('opens an invoice and returns its URL', async () => {
     vi.spyOn(client, 'action').mockImplementation(async (...args: unknown[]) =>
       (args[0] === invoiceRef ? { url: 'https://billing.test/invoice.pdf' } : page) as never)
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(client, () => useOrders({ api: ordersApi }), { provide: authedProvide })
 
     expect(await result.invoice('ord_1')).toBe('https://billing.test/invoice.pdf')
-    expect(openSpy).toHaveBeenCalledWith('https://billing.test/invoice.pdf', '_blank')
+    expectOpenedInNewTab(openSpy, 'https://billing.test/invoice.pdf')
   })
 
   it('reports a failed load instead of rejecting', async () => {
@@ -615,7 +650,7 @@ describe('useUsage', () => {
     isAuthenticated: computed(() => true),
     isRefreshing: computed(() => false),
   })
-  const usageApi = { getUsageHistory: usageRef } as unknown as BillingApi
+  const usageApi = { listUsageEvents: usageRef } as unknown as BillingApi
   const page = {
     items: [
       { id: 'evt_1', timestamp: '2026-08-01T00:00:00.000Z', name: 'ai_tokens', units: 12 },
@@ -707,45 +742,41 @@ describe('useUsage', () => {
     expect(result.events.value).toStrictEqual([])
   })
 
-  it('loads only once the server says it keeps a usage history: never on Stripe, Dodo or Creem', async () => {
+  it('loads the usage history on every provider, whatever the access read says: the credit ledger keeps it', async () => {
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(page)
-    const api = { getUsageHistory: usageRef, getBillingAccess: accessRef } as unknown as BillingApi
-    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: false }))
-    const adapter = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
+    const api = { listUsageEvents: usageRef, getBilling: billingRef } as unknown as BillingApi
+    seed(store => store.setQuery(billingRef, {}, billingRead({ capabilities: { ...billingRead().capabilities, pause: 'none' } })))
+    const { result } = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
     await flushPromises()
-    expect(adapter.result.events.value).toStrictEqual([])
-    expect(adapter.result.error.value).toBeNull()
-    expect(actionSpy).not.toHaveBeenCalled()
-
-    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: true }))
-    const polar = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
-    await flushPromises()
-    expect(polar.result.events.value).toHaveLength(2)
+    expect(result.events.value).toHaveLength(2)
     expect(actionSpy).toHaveBeenCalledWith(usageRef, { meter: undefined, page: 1, limit: undefined })
   })
 
   it('loads where the access read failed, so the history reports why itself', async () => {
     const actionSpy = vi.spyOn(client, 'action').mockRejectedValue(new ConvexError({ code: 'rate_limited' }))
-    failQuery(accessRef, new ConvexError({ code: 'rate_limited' }))
-    const api = { getUsageHistory: usageRef, getBillingAccess: accessRef } as unknown as BillingApi
+    failQuery(billingRef, new ConvexError({ code: 'rate_limited' }))
+    const api = { listUsageEvents: usageRef, getBilling: billingRef } as unknown as BillingApi
     const { result } = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
     await flushPromises()
     expect(actionSpy).toHaveBeenCalledWith(usageRef, { meter: undefined, page: 1, limit: undefined })
     expect(result.error.value).toMatchObject({ code: 'rate_limited' })
   })
 
-  it('reads a usage history as kept while signed out, so <UsageHistory> shows its empty state, and as not kept until the server says', async () => {
+  it('reads the provider\'s capabilities from the billing read, and offers a pause until they say it cannot be until a date', async () => {
     const authenticated = ref(false)
-    const signedOut = await mountWithConvex(client, () => useBillingAccess(accessRef as never), { provide: () => provide(ConvexAuthStateKey, authState(authenticated)) })
+    const access = await mountWithConvex(client, () => useBillingAccess(billingRef as never), { provide: () => provide(ConvexAuthStateKey, authState(authenticated)) })
     await flushPromises()
-    expect(signedOut.result.usageHistory.value).toBe(true)
+    expect(access.result.capabilities.value).toBeNull()
+    expect(access.result.pause.value).toBe(true)
 
     authenticated.value = true
+    seed(store => store.setQuery(billingRef, {}, billingRead({ capabilities: { ...billingRead().capabilities, pause: 'until-resumed', invoices: 'pdf' } })))
     await flushPromises()
-    expect(signedOut.result.usageHistory.value).toBe(false)
-    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: true }))
+    expect(access.result.capabilities.value).toMatchObject({ pause: 'until-resumed', invoices: 'pdf' })
+    expect(access.result.pause.value).toBe(false)
+    seed(store => store.setQuery(billingRef, {}, billingRead({ capabilities: { ...billingRead().capabilities, pause: 'until-date' } })))
     await flushPromises()
-    expect(signedOut.result.usageHistory.value).toBe(true)
+    expect(access.result.pause.value).toBe(true)
   })
 
   it('degrades to an empty list when the backend has no usage function', async () => {
@@ -760,7 +791,7 @@ describe('useUsage', () => {
 })
 
 describe('useGifts', () => {
-  const giftsApi = { getReceivedGifts: receivedGiftsRef, claimGift: claimGiftRef } as unknown as BillingApi
+  const giftsApi = { listGifts: listGiftsRef, claimGift: claimGiftRef } as unknown as BillingApi
   const authedProvide = () => provide(ConvexAuthStateKey, {
     isLoading: computed(() => false),
     isAuthenticated: computed(() => true),
@@ -769,7 +800,7 @@ describe('useGifts', () => {
   const paidGift = { id: 'gift-1', purchaserName: 'Buyer', pack: 'credits100', productIds: ['p1'], status: 'paid', createdAt: 1 }
 
   it('lists received gifts and filters the unclaimed ones', async () => {
-    seed(store => store.setQuery(receivedGiftsRef, {}, [paidGift, { ...paidGift, id: 'gift-2', status: 'claimed' }]))
+    seed(store => store.setQuery(listGiftsRef, { direction: 'received' }, [paidGift, { ...paidGift, id: 'gift-2', status: 'claimed' }]))
     const { result } = await mountWithConvex(
       client,
       () => useGifts({ api: giftsApi }),
@@ -788,7 +819,7 @@ describe('useGifts', () => {
 
   it('never claims a gift its recipient did not ask for', async () => {
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
-    seed(store => store.setQuery(receivedGiftsRef, {}, [paidGift]))
+    seed(store => store.setQuery(listGiftsRef, { direction: 'received' }, [paidGift]))
     await mountWithConvex(
       client,
       () => useGifts({ api: giftsApi }),
@@ -801,7 +832,7 @@ describe('useGifts', () => {
 
   it('claim(giftId) claims one gift, returning to this page; true when the server confirmed it', async () => {
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(
       client,
       () => useGifts({ api: giftsApi }),
@@ -814,14 +845,14 @@ describe('useGifts', () => {
 
   it('claim(giftId) opens the provider\'s $0 checkout when the pack needs one, and resolves false', async () => {
     vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/claim' })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(
       client,
       () => useGifts({ api: giftsApi }),
       { provide: authedProvide },
     )
     expect(await result.claim('gift-1')).toBe(false)
-    expect(openSpy).toHaveBeenCalledWith('https://checkout.test/claim', '_blank')
+    expectOpenedInNewTab(openSpy, 'https://checkout.test/claim')
   })
 
   it('counts a claim toward isPending; a failed one rejects and lands in error', async () => {
@@ -844,7 +875,7 @@ describe('useGifts', () => {
   })
 
   it('puts a failed list read in error, and stops loading', async () => {
-    failQuery(receivedGiftsRef, new ConvexError({ code: 'unauthenticated' }))
+    failQuery(listGiftsRef, new ConvexError({ code: 'unauthenticated' }))
     const { result } = await mountWithConvex(client, () => useGifts({ api: giftsApi }), { provide: authedProvide })
     expect(result.error.value).toMatchObject({ code: 'unauthenticated' })
     expect(result.isLoading.value).toBe(false)
@@ -852,9 +883,9 @@ describe('useGifts', () => {
   })
 
   it('send opens the purchaser\'s checkout of a pack by its catalog key, or of a plan pass by its key and months', async () => {
-    const api = { giftCheckout: giftCheckoutRef } as unknown as BillingApi
+    const api = { createGiftCheckout: giftCheckoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/gift' })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(client, () => useGifts({ api }))
 
     const url = await result.send('credits100', { recipientEmail: 'friend@example.com', message: 'hi' })
@@ -865,7 +896,7 @@ describe('useGifts', () => {
       giftCheckoutRef,
       expect.objectContaining({ pack: 'credits100', recipientEmail: 'friend@example.com', message: 'hi' }),
     )
-    expect(openSpy).toHaveBeenCalledWith('https://checkout.test/gift', '_blank')
+    expectOpenedInNewTab(openSpy, 'https://checkout.test/gift')
 
     // A plan with its months is a pass; a date is sent as a time.
     await result.send('pro', { recipientEmail: 'friend@example.com', months: 3, deliverAt: new Date('2027-03-14T09:00:00Z') })
@@ -878,14 +909,14 @@ describe('useGifts', () => {
 
   it('lists the gifts sent, and resends, readdresses, redates and cancels them by id', async () => {
     const api = {
-      getSentGifts: sentGiftsRef,
+      listGifts: listGiftsRef,
       resendGift: makeFunctionReference<'action'>('billing:resendGift'),
       changeGiftRecipient: makeFunctionReference<'action'>('billing:changeGiftRecipient'),
       rescheduleGift: makeFunctionReference<'action'>('billing:rescheduleGift'),
       cancelGift: makeFunctionReference<'action'>('billing:cancelGift'),
     } as unknown as BillingApi
     const sentGift = { id: 'gift-9', item: 'credits100', recipientEmail: 'friend@example.com', status: 'scheduled', createdAt: 1 }
-    seed(store => store.setQuery(sentGiftsRef, {}, [sentGift]))
+    seed(store => store.setQuery(listGiftsRef, { direction: 'sent' }, [sentGift]))
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const { result } = await mountWithConvex(client, () => useGifts({ api }), { provide: authedProvide })
     expect(result.sent.value).toEqual([sentGift])
@@ -1048,6 +1079,20 @@ describe('useCredits', () => {
     expect(warned.mock.calls.filter(([text]) => String(text).includes('useCredits() takes an options object, such as useCredits({ meter: \'credits\' })'))).toHaveLength(2)
   })
 
+  it('says neither a balance nor a plan while the session is unknown: no credits and the free plan come with a signed-out answer', async () => {
+    const isLoading = ref(true)
+    const session = () => provide(ConvexAuthStateKey, { isLoading: computed(() => isLoading.value), isAuthenticated: computed(() => false), isRefreshing: computed(() => false) } as never)
+    const { result: read } = await mountWithConvex(client, () => useCredits({ api: billingApi }), { provide: session })
+    const { result: plan } = await mountWithConvex(client, () => useBilling({ api: { getBilling: billingRef } as unknown as BillingApi }), { provide: session })
+    expect([read.balance.value, read.isLoading.value, read.isReady.value]).toEqual([undefined, true, false])
+    expect([plan.plan.value, plan.isFree.value, plan.isLoading.value]).toEqual([undefined, false, true])
+    expect(plan.canTrial.value).toBe(true)
+    isLoading.value = false
+    await nextTick()
+    expect([read.balance.value, read.isLoading.value]).toEqual([0, false])
+    expect([plan.plan.value, plan.isFree.value, plan.isLoading.value]).toEqual([null, true, false])
+  })
+
   it('reads a null answer, no billing entity yet, as no credits: zero, not loading', async () => {
     seed(store => store.setQuery(creditsRef, {}, null))
     const { result } = await mountWithConvex(client, () => useCredits({ api: billingApi }))
@@ -1075,15 +1120,15 @@ describe('useCredits', () => {
   })
 
   it('counts a top-up toward isPending; a failed one rejects and lands in error', async () => {
-    const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
-    const refusal = new ConvexError({ code: 'invalid_input', field: 'productIds' })
+    const api = { createCheckout: checkoutRef } as unknown as BillingApi
+    const refusal = new ConvexError({ code: 'invalid_input', field: 'pack' })
     vi.spyOn(client, 'action').mockRejectedValueOnce(refusal)
     const { result } = await mountWithConvex(client, () => useCredits({ api }))
-    const buying = result.topUp('prod_off_catalog')
+    const buying = result.topUp('credits100')
     expect(result.isPending.value).toBe(true)
     await expect(buying).rejects.toBe(refusal)
     expect(result.isPending.value).toBe(false)
-    expect(result.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'productIds' } })
+    expect(result.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'pack' } })
   })
 
   it('reports a zero balance for an unknown meter id', async () => {
@@ -1100,15 +1145,15 @@ describe('useCredits', () => {
     expect(result.isLoading.value).toBe(false)
   })
 
-  it('topUp checks out a credit pack', async () => {
-    const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
+  it('topUp checks out a credit pack by its catalog key', async () => {
+    const api = { createCheckout: checkoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/pack' })
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useCredits({ api }))
 
-    const url = await result.topUp('pack_100')
+    const url = await result.topUp('credits100')
     expect(url).toBe('https://polar.test/pack')
-    expect(actionSpy).toHaveBeenCalledWith(checkoutRef, expect.objectContaining({ productIds: ['pack_100'] }))
+    expect(actionSpy).toHaveBeenCalledWith(checkoutRef, expect.objectContaining({ pack: 'credits100' }))
   })
 
   it('refresh re-syncs entitlements when configured', async () => {
@@ -1157,7 +1202,7 @@ describe('useSandboxInbox', () => {
       message({ subject: 'Your code', text: 'Your code: 482915' }),
       message({ subject: 'Older', text: 'Your code: 111111' }),
     ])
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox(address, { api: inboxApi }))
     await settle()
     expect(read).toHaveBeenCalledWith(expect.anything(), { address })
     expect(result.messages.value).toHaveLength(2)
@@ -1171,7 +1216,7 @@ describe('useSandboxInbox', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     try {
       const read = vi.spyOn(client, 'action').mockResolvedValueOnce([]).mockResolvedValue([message({ text: 'Code 482915' })])
-      const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi }))
+      const { result } = await mountWithConvex(client, () => useSandboxInbox(address, { api: inboxApi }))
       await settle()
       expect(result.messages.value).toEqual([])
       expect(result.code.value).toBeUndefined()
@@ -1196,7 +1241,7 @@ describe('useSandboxInbox', () => {
       answer = resolve
     })
     const read = vi.spyOn(client, 'action').mockImplementation(((_ref: unknown, args: { address: string }) => args.address === address ? Promise.resolve([message({ text: 'Code 482915' })]) : waiting()) as never)
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address: current, api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox(current, { api: inboxApi }))
     expect(result.messages.value).toBeUndefined()
     expect(read).not.toHaveBeenCalled()
     current.value = address
@@ -1213,16 +1258,17 @@ describe('useSandboxInbox', () => {
     expect(result.messages.value).toEqual([])
   })
 
-  it('warns in development when handed the address bare, the call shape before options', async () => {
+  it('warns in development when handed the address inside an object, the 0.6 call shape', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useSandboxInbox(ref(address) as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSandboxInbox() takes an options object, such as useSandboxInbox({ address })'))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi } as never))
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSandboxInbox() takes its subject first, as useSandboxInbox(address, options)'))
+    expect(result.messages.value).toBeUndefined()
   })
 
   it('puts a failed read in error, as unavailable when it carries no code', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(client, 'action').mockRejectedValue(new Error('[CONVEX A(email:getSandboxInbox)] Server Error'))
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox(address, { api: inboxApi }))
     await settle()
     expect(result.messages.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
@@ -1232,7 +1278,7 @@ describe('useSandboxInbox', () => {
 
   it('finds the code in the subject or the HTML when the text has none', async () => {
     vi.spyOn(client, 'action').mockResolvedValue([message({ html: '<p>Code: <b>905521</b></p>' })])
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address: 'delivered+html@resend.dev', api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox('delivered+html@resend.dev', { api: inboxApi }))
     await settle()
     expect(result.code.value).toBe('905521')
   })
@@ -1240,14 +1286,14 @@ describe('useSandboxInbox', () => {
   it('skips style and script bodies in the HTML', async () => {
     const html = '<style>.body{color:#123456}</style><script>const t = 654321</script><p>Code: 905521</p>'
     vi.spyOn(client, 'action').mockResolvedValue([message({ html })])
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address: 'delivered+css@resend.dev', api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox('delivered+css@resend.dev', { api: inboxApi }))
     await settle()
     expect(result.code.value).toBe('905521')
   })
 
   it('pauses while the address is empty', async () => {
     const read = vi.spyOn(client, 'action').mockResolvedValue([])
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address: '  ', api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox('  ', { api: inboxApi }))
     await settle()
     expect(read).not.toHaveBeenCalled()
     expect(result.messages.value).toBeUndefined()
@@ -1255,7 +1301,7 @@ describe('useSandboxInbox', () => {
   })
 
   it('degrades gracefully when getSandboxInbox is not exported', async () => {
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: {} as SandboxInboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox(address, { api: {} as SandboxInboxApi }))
     expect(result.messages.value).toBeUndefined()
     expect(result.code.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
@@ -1268,7 +1314,7 @@ describe('useEmailStatus', () => {
 
   it('tracks delivery status for an email id', async () => {
     seed(store => store.setQuery(emailStatusRef, { emailId: 'em_1' }, delivered))
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1', api: emailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus('em_1', { api: emailApi }))
     expect(result.status.value).toBe('delivered')
     expect(result.isDelivered.value).toBe(true)
     expect(result.isFailed.value).toBe(false)
@@ -1278,7 +1324,7 @@ describe('useEmailStatus', () => {
   it('says isFailed for a bounce, a complaint or a failed send', async () => {
     for (const [emailId, flag] of [['em_b', 'bounced'], ['em_c', 'complained'], ['em_f', 'failed']] as const) {
       seed(store => store.setQuery(emailStatusRef, { emailId }, { ...delivered, status: flag, [flag]: true }))
-      const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId, api: emailApi }))
+      const { result } = await mountWithConvex(client, () => useEmailStatus(emailId, { api: emailApi }))
       expect(result.isFailed.value, flag).toBe(true)
       expect(result.isDelivered.value, flag).toBe(false)
     }
@@ -1286,32 +1332,32 @@ describe('useEmailStatus', () => {
 
   it('keeps a read failure in error, apart from a failed delivery', async () => {
     failQuery(emailStatusRef, new ConvexError({ code: 'forbidden', reason: 'not_owner' }))
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1', api: emailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus('em_1', { api: emailApi }))
     expect(result.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })
     expect(result.isFailed.value).toBe(false)
     expect(result.isLoading.value).toBe(false)
   })
 
   it('pauses while the id is blank or whitespace', async () => {
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: '   ', api: emailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus('   ', { api: emailApi }))
     expect(result.data.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
   })
 
-  it('warns in development when handed the id bare', async () => {
+  it('warns in development when handed the id inside an object, the 0.6 call shape', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useEmailStatus('em_1' as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useEmailStatus() takes an options object'))
+    await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1' } as never))
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useEmailStatus() takes its subject first, as useEmailStatus(emailId, options)'))
   })
 
   it('pauses while the id is undefined', async () => {
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: undefined, api: emailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus(undefined, { api: emailApi }))
     expect(result.data.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
   })
 
   it('degrades gracefully when getEmailStatus is not configured', async () => {
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1', api: {} as EmailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus('em_1', { api: {} as EmailApi }))
     expect(result.data.value).toBeUndefined()
     expect(result.status.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
@@ -1324,7 +1370,7 @@ describe('useEmailStatus', () => {
 describe('useSearch', () => {
   it('returns matches for a non-empty term', async () => {
     seed(store => store.setQuery(searchRef, { query: 'hello' }, [{ _id: '1', text: 'hello world' }]))
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term: ref('hello') }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, ref('hello')))
     expect(result.results.value).toStrictEqual([{ _id: '1', text: 'hello world' }])
     expect(result.isLoading.value).toBe(false)
     expect(result.error.value).toBeNull()
@@ -1332,7 +1378,7 @@ describe('useSearch', () => {
 
   it('skips the query for a whitespace-only, null or undefined term', async () => {
     for (const term of ['   ', null, undefined]) {
-      const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term }))
+      const { result } = await mountWithConvex(client, () => useSearch(searchRef, term))
       expect(result.results.value, String(term)).toStrictEqual([])
       expect(result.isLoading.value, String(term)).toBe(false)
     }
@@ -1341,7 +1387,7 @@ describe('useSearch', () => {
   it('reads the debounce from a ref on each change', async () => {
     const term = ref('')
     const debounce = ref(500)
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term, debounce }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, term, { debounce }))
     vi.useFakeTimers()
     try {
       debounce.value = 50
@@ -1356,29 +1402,29 @@ describe('useSearch', () => {
     }
   })
 
-  it('warns in development when handed the term bare', async () => {
+  it('warns in development when handed the term inside an object, the 0.6 call shape', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useSearch(searchRef, ref('hello') as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSearch() takes an options object'))
+    await mountWithConvex(client, () => useSearch(searchRef, { term: ref('hello') } as never))
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSearch() takes its subject first, as useSearch(query, term, options)'))
   })
 
   it('takes the term as a getter', async () => {
     seed(store => store.setQuery(searchRef, { query: 'getter' }, [{ _id: '2', text: 'from a getter' }]))
     const source = ref({ term: 'getter' })
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term: () => source.value.term }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, () => source.value.term))
     expect(result.results.value).toStrictEqual([{ _id: '2', text: 'from a getter' }])
   })
 
   it('puts a refused search in error and keeps results an empty list', async () => {
     failQuery(searchRef, new ConvexError({ code: 'rate_limited', retryAfter: 2000 }))
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term: 'hello' }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, 'hello'))
     expect(result.results.value).toStrictEqual([])
     expect(result.isLoading.value).toBe(false)
     expect(result.error.value).toMatchObject({ code: 'rate_limited', data: { retryAfter: 2000 } })
   })
 
   it('skips the query (empty results) for a blank term', async () => {
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term: ref('') }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, ref('')))
     expect(result.results.value).toStrictEqual([])
     expect(result.isLoading.value).toBe(false)
   })
@@ -1387,14 +1433,14 @@ describe('useSearch', () => {
     seed(store => store.setQuery(searchRef, { limit: 5, query: 'hello' }, [{ _id: '1', text: 'hi' }]))
     const { result } = await mountWithConvex(
       client,
-      () => useSearch(searchRef, { term: ref('hello'), args: { limit: 5 } }),
+      () => useSearch(searchRef, ref('hello'), { args: { limit: 5 } }),
     )
     expect(result.results.value).toStrictEqual([{ _id: '1', text: 'hi' }])
   })
 
   it('debounces term changes before querying', async () => {
     const term = ref('')
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term, debounce: 200 }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, term, { debounce: 200 }))
     vi.useFakeTimers()
     try {
       seed(store => store.setQuery(searchRef, { query: 'world' }, [{ _id: '9', text: 'world' }]))
@@ -1414,7 +1460,7 @@ describe('useSearch', () => {
 
   it('clears a pending debounce timer on unmount', async () => {
     const term = ref('')
-    const { wrapper } = await mountWithConvex(client, () => useSearch(searchRef, { term, debounce: 200 }))
+    const { wrapper } = await mountWithConvex(client, () => useSearch(searchRef, term, { debounce: 200 }))
     vi.useFakeTimers()
     try {
       term.value = 'pending'
@@ -1432,7 +1478,7 @@ describe('useSearch', () => {
 describe('useWorkflowStatus', () => {
   it('tracks status for a workflow id', async () => {
     seed(store => store.setQuery(workflowRef, { workflowId: 'wf_1' }, { type: 'completed' }))
-    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId: ref('wf_1') }))
+    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, ref('wf_1')))
     expect(result.data.value).toStrictEqual({ type: 'completed' })
     expect(result.isLoading.value).toBe(false)
     expect(result.error.value).toBeNull()
@@ -1440,7 +1486,7 @@ describe('useWorkflowStatus', () => {
 
   it('pauses while the id is null, and loads once it is set', async () => {
     const workflowId = ref<string | null>(null)
-    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId }))
+    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, workflowId))
     expect(result.data.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
     workflowId.value = 'wf_unknown'
@@ -1452,7 +1498,7 @@ describe('useWorkflowStatus', () => {
     seed(store => store.setQuery(workflowRef, { workflowId: 'wf_ok' }, { type: 'inProgress' }))
     failQuery(workflowRef, new ConvexError({ code: 'invalid_input', field: 'workflowId' }), args => args.workflowId === 'wf_bad')
     const workflowId = ref('wf_bad')
-    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId }))
+    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, workflowId))
     expect(result.error.value?.code).toBe('invalid_input')
     workflowId.value = 'wf_ok'
     await nextTick()
@@ -1460,15 +1506,15 @@ describe('useWorkflowStatus', () => {
     expect(result.data.value).toStrictEqual({ type: 'inProgress' })
   })
 
-  it('warns in development when handed the id bare', async () => {
+  it('warns in development when handed the id inside an object, the 0.6 call shape', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useWorkflowStatus(workflowRef, ref('wf_1') as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useWorkflowStatus() takes an options object'))
+    await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId: ref('wf_1') } as never))
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useWorkflowStatus() takes its subject first, as useWorkflowStatus(query, workflowId)'))
   })
 
   it('puts a failed read in error instead of throwing', async () => {
     failQuery(workflowRef, new ConvexError({ code: 'invalid_input', field: 'workflowId' }))
-    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId: 'wf_1' }))
+    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, 'wf_1'))
     expect(result.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'workflowId' } })
     expect(result.data.value).toBeUndefined()
   })

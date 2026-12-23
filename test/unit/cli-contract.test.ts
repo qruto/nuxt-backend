@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand, type ArgsDef, type CommandDef } from 'citty'
 import { main } from '../../src/cli/main'
-import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract'
+import { type CommandContract, COMMAND_CONTRACTS, describeSideEffects, loadCommandTree } from '../../src/cli/contract'
 
 // Every command keeps a contract with whoever runs it — a coding agent above
 // all: what it may change, what `--json` prints, what each exit code means.
@@ -18,7 +18,13 @@ function commands(command: CommandDef, path: string[] = []): Array<[string, Comm
   return Object.entries(subCommands).flatMap(([name, sub]) => commands(sub, [...path, name]))
 }
 
+/** The CLI with every subcommand loaded: each registers its contract as it loads. */
+const cli = await loadCommandTree(main)
+
 const page = readFileSync(new URL('../../website/content/docs/10.reference/09.cli/index.md', import.meta.url), 'utf8')
+
+/** The table of the flags every command takes where it needs them. */
+const globalFlags = page.slice(page.indexOf('## Global flags'), page.indexOf('## The JSON envelope'))
 
 /** The page's section for a command, up to the next one. */
 function section(path: string): string {
@@ -28,35 +34,73 @@ function section(path: string): string {
   return page.slice(start, next === -1 ? undefined : next)
 }
 
-describe('the command contracts', () => {
-  it('cover every command', () => {
-    expect(commands(main).map(([path]) => path).sort()).toEqual([...COMMAND_CONTRACTS.keys()].sort())
+describe('the command tree', () => {
+  it('loads each subcommand only when it runs', () => {
+    const subCommands = main.subCommands as Record<string, unknown>
+    for (const [name, sub] of Object.entries(subCommands)) expect(typeof sub, name).toBe('function')
+    expect(readFileSync(new URL('../../src/cli/main.ts', import.meta.url), 'utf8')).not.toMatch(/^import .* from '\.\//m)
   })
 
-  it.each(commands(main))('%s ends its --help description with what it may change', (path, command) => {
+  it('has doctor absorb status, and email take inbox', () => {
+    expect(Object.keys(cli.subCommands as object)).not.toContain('status')
+    expect(Object.keys(cli.subCommands as object)).not.toContain('inbox')
+    expect(Object.keys((cli.subCommands as Record<string, CommandDef>).email!.subCommands as object)).toEqual(['sync', 'inbox'])
+  })
+})
+
+describe('the command contracts', () => {
+  it('cover every command', () => {
+    expect(commands(cli).map(([path]) => path).sort()).toEqual([...COMMAND_CONTRACTS.keys()].sort())
+  })
+
+  it.each(commands(cli))('%s ends its --help description with what it may change', (path, command) => {
     const contract = COMMAND_CONTRACTS.get(path)!
     expect((command.meta as { description: string }).description.endsWith(`[${describeSideEffects(contract)}]`)).toBe(true)
   })
 
-  it.each(commands(main))('%s is stated on the CLI page: side effects, --json, every exit code and every flag', (path, command) => {
+  it.each(commands(cli))('%s is stated on the CLI page: side effects, --json, every exit code and every flag', (path, command) => {
     const text = section(path)
     const contract = COMMAND_CONTRACTS.get(path)!
     expect(text).toContain('**Side effects:**')
-    // What --json prints: in the contract line, or in the --json row of the flags.
-    expect(text.includes('**`--json`:**') || text.includes('| `--json` | Print the outcome as one JSON document'), '--json').toBe(true)
-    for (const code of Object.keys(contract.exitCodes)) expect(text).toContain(`\`${code}\``)
+    expect(text.includes('**`--json`:**'), '--json').toBe(contract.data !== null)
+    for (const code of Object.keys(contract.exitCodes ?? {})) expect(text).toContain(`\`${code}\``)
     const args = (command.args ?? {}) as ArgsDef
     for (const [flag, def] of Object.entries(args)) {
-      if (flag === 'cwd' || def.type === 'positional') continue
+      // The global flags have one table, at the top of the page.
+      if (def.type === 'positional' || globalFlags.includes(`\`--${flag}`)) continue
       // A boolean that defaults on is documented by the flag that turns it off.
       expect(text).toContain(def.type === 'boolean' && def.default === true ? `| \`--no-${flag}` : `| \`--${flag}`)
     }
   })
 
   it('names what a flag changes instead', () => {
-    expect(describeSideEffects(COMMAND_CONTRACTS.get('doctor')!)).toBe('reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod: writes project files, writes production, writes provider accounts')
+    expect(describeSideEffects(COMMAND_CONTRACTS.get('doctor')!)).toBe('reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod --yes: writes project files, writes production, writes provider accounts')
     expect(describeSideEffects(COMMAND_CONTRACTS.get('env push')!)).toContain('--defaults: writes project env defaults')
-    expect(describeSideEffects(COMMAND_CONTRACTS.get('inbox')!)).toBe('reads only')
+    expect(describeSideEffects(COMMAND_CONTRACTS.get('email inbox')!)).toBe('reads only')
+  })
+})
+
+describe('the global flags', () => {
+  it('are on each command that has a use for them, and nowhere else', () => {
+    const takes = (flag: string) => commands(cli).filter(([, command]) => Object.hasOwn(command.args ?? {}, flag)).map(([path]) => path)
+    const contracts = [...COMMAND_CONTRACTS]
+    const named = (keep: (contract: CommandContract) => boolean) => contracts.filter(([, contract]) => keep(contract)).map(([path]) => path)
+    const writes = (contract: CommandContract) => [contract.sideEffects, ...Object.values(contract.byFlag ?? {})].flat().some(effect => effect !== 'reads only')
+    expect(takes('cwd').sort()).toEqual([...COMMAND_CONTRACTS.keys()].sort())
+    expect(takes('json').sort()).toEqual(named(contract => contract.data !== null).sort())
+    // Every command that writes can say first what it would.
+    expect(takes('dry-run').sort()).toEqual(named(contract => contract.data !== null && writes(contract)).sort())
+    // `quiet` was cut: `--json` does its job.
+    expect(takes('quiet')).toEqual([])
+  })
+
+  it('confirm every write to production but deploy\'s, whose only target it is', () => {
+    const writers = [...COMMAND_CONTRACTS].filter(([, contract]) => [contract.sideEffects, ...Object.values(contract.byFlag ?? {})].flat().includes('writes production'))
+    expect(writers.map(([path]) => path).sort()).toEqual(['access admit', 'billing resync', 'billing sync', 'deploy', 'doctor', 'email sync', 'env push', 'env rotate', 'upgrade'])
+    for (const [path, contract] of writers) {
+      const unconfirmed = [['', contract.sideEffects] as const, ...Object.entries(contract.byFlag ?? {})].filter(([flags, effects]) => effects.includes('writes production') && !flags.endsWith('--yes'))
+      expect(unconfirmed.map(([flags]) => flags), path).toEqual(path === 'deploy' ? ['', '--build'] : [])
+    }
   })
 })
 
@@ -86,23 +130,33 @@ describe('init --json', () => {
   }
 
   it('prints what it did as one JSON document, with progress on stderr', async () => {
-    const report = await init()
+    const { data: report, next } = await init()
 
-    expect(Object.keys(report)).toEqual(['created', 'agentsMd', 'mcpJson', 'skills', 'pnpmWorkspace', 'appComponent', 'devScript', 'convexDependency', 'mcpSdkDependency', 'nuxtConfig', 'next'])
-    expect(report.created).toEqual(expect.arrayContaining(['backend/auth.ts', 'convex.json', '.env.example']))
+    expect(Object.keys(report)).toEqual(['created', 'agentsMd', 'mcpJson', 'skills', 'pnpmWorkspace', 'appComponent', 'devScript', 'convexDependency', 'mcpSdkDependency', 'nuxtConfig'])
+    expect(report.created).toEqual(expect.arrayContaining(['backend/backend.ts', 'backend/convex.config.ts', 'backend/auth.config.ts', 'backend/http.ts', 'convex.json', '.env.example']))
     for (const file of report.created) expect(existsSync(join(rootDir, file)), file).toBe(true)
     expect(report).toMatchObject({ agentsMd: 'created', mcpJson: 'created', skills: { installed: expect.arrayContaining(['nuxt-backend']), refreshed: [], removed: [], stale: [] }, devScript: 'nuxt-backend dev', nuxtConfig: 'listed', appComponent: null })
     expect(report.convexDependency).toMatch(/^\^?\d|>=/)
     // An optional peer, so setup declares it beside the server it writes into .mcp.json.
     expect(report.mcpSdkDependency).toMatch(/^\^\d/)
     expect(JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf-8')).devDependencies['@modelcontextprotocol/sdk']).toBe(report.mcpSdkDependency)
-    expect(report.next).toEqual(['npm install', 'npm run dev'])
-    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('Created backend/auth.ts')
+    expect(next).toEqual(['npm install', 'npm run dev'])
+    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('Created backend/backend.ts')
+  })
+
+  it('names every file it would write under --dry-run, and writes none', async () => {
+    const before = readdirSync(rootDir)
+    const planned = await init(['--dry-run'])
+
+    expect(planned).toMatchObject({ ok: true, dryRun: true, data: { agentsMd: 'created', mcpJson: 'created', devScript: 'nuxt-backend dev', nuxtConfig: 'listed' } })
+    expect(readdirSync(rootDir)).toEqual(before)
+    expect(readFileSync(join(rootDir, 'nuxt.config.ts'), 'utf-8')).toBe('export default defineNuxtConfig({})\n')
+    expect((await init()).data.created).toEqual(planned.data.created)
   })
 
   it('reports only the agent files with --agents', async () => {
-    expect(await init(['--agents'])).toMatchObject({ agentsMd: 'created', mcpJson: 'created', skills: { installed: expect.arrayContaining(['nuxt-backend']) }, mcpSdkDependency: expect.stringMatching(/^\^\d/) })
-    expect(await init(['--agents'])).toEqual({ agentsMd: 'unchanged', mcpJson: 'unchanged', skills: { installed: [], refreshed: [], removed: [], stale: [] }, mcpSdkDependency: null, pnpmWorkspace: null })
+    expect((await init(['--agents'])).data).toMatchObject({ agentsMd: 'created', mcpJson: 'created', skills: { installed: expect.arrayContaining(['nuxt-backend']) }, mcpSdkDependency: expect.stringMatching(/^\^\d/) })
+    expect((await init(['--agents'])).data).toEqual({ agentsMd: 'unchanged', mcpJson: 'unchanged', skills: { installed: [], refreshed: [], removed: [], stale: [] }, mcpSdkDependency: null, pnpmWorkspace: null })
     expect(existsSync(join(rootDir, 'backend'))).toBe(false)
   })
 
@@ -110,7 +164,7 @@ describe('init --json', () => {
     await init()
     const again = await init(['--no-agents'])
 
-    expect(again).toMatchObject({ created: [], agentsMd: null, mcpJson: null, skills: null, devScript: null, convexDependency: null })
+    expect(again.data).toMatchObject({ created: [], agentsMd: null, mcpJson: null, skills: null, devScript: null, convexDependency: null })
     expect(again.next).toEqual(['npm run dev'])
   })
 

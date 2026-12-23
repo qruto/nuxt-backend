@@ -1,13 +1,11 @@
 import { extendPages, extendRouteRules, hasNuxtModule, type Resolver } from '@nuxt/kit'
 import type { Nuxt, NuxtPage } from '@nuxt/schema'
 import { defu } from 'defu'
-import { DEFAULT_AUTH_ROUTE } from '../convex/constants'
 import { adoptChildPages, BACKEND_PAGE_DEFS, cachingRulesOver, collectExistingPagePaths, isPageOff, pagePathShape, pageRouteRules, privatePagePaths, publishedBackendPages, resolvedBackendPages, type BackendPageDef } from '../pages'
 import { computeDevtoolsPages } from '../devtools/info'
 import type { DevtoolsPageInfo } from '../devtools/rpc-types'
-import type { ModuleOptions } from '../module'
+import type { ModuleOptions } from './options'
 import { logger } from './logger'
-import { REGISTERED_UI } from '../ui/registry'
 
 // The ready-made pages: where each mounts, the route rules it carries, the
 // and the warning for an app-wide cache rule.
@@ -416,10 +414,7 @@ export function registerModulePages(options: ModuleOptions, resolver: Resolver, 
     challengeSiteKey: '',
     ...(runtimeConfig.public.backend as Record<string, unknown> | undefined),
     pages: publishedBackendPages(options.pages),
-    authRoute: options.authRoute ?? DEFAULT_AUTH_ROUTE,
     redirects: { afterSignIn: options.redirects?.afterSignIn ?? '/' },
-    // Whether the shell has a bell to show: the package's inbox component is registered once notifications are built.
-    notificationInbox: REGISTERED_UI.some(entry => entry.name === 'NotificationInbox'),
     // With an SEO module the pricing page adds Open Graph tags and its
     // plans as schema.org products; without one it keeps to its description.
     seo: SEO_MODULES.some(name => hasNuxtModule(name, nuxt)),
@@ -440,7 +435,7 @@ export function registerModulePages(options: ModuleOptions, resolver: Resolver, 
   warnOnCachedPrivatePages(nuxt, privatePagePaths(options.pages))
   watchAdminTabs(nuxt, resolved.admin)
   // The same rules wherever a router module mounts the pages again.
-  const files = new Map(mounting.map(def => [resolver.resolve(`./runtime/vue/pages/${def.file}`), def as BackendPageDef]))
+  const files = new Map(mounting.map(def => [resolver.resolve(`./runtime/pages/${def.file}`), def as BackendPageDef]))
   followLocalizedPages(nuxt, files, new Set(mounting.map(def => resolved[def.key])))
   // A private page's path follows the app's page that replaces it.
   decideReplacedPrivatePages(nuxt, files, privatePaths)
@@ -457,7 +452,7 @@ export function registerModulePages(options: ModuleOptions, resolver: Resolver, 
       const page: NuxtPage = {
         name: `backend-${def.file}`,
         path,
-        file: resolver.resolve(`./runtime/vue/pages/${def.file}.vue`),
+        file: resolver.resolve(`./runtime/pages/${def.file}.vue`),
         // The page guard asks for the sign-in, and holds a page with rules of
         // its own (the admin console's role, and its 404) to them.
         meta: def.auth ? { auth: def.access ?? true } : undefined,

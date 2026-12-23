@@ -24,6 +24,14 @@ export const read = (file: string) => readFileSync(at(file), 'utf8')
 export const aheadOfCode = (file: string): boolean => isAheadOfCode(frontmatter(readFileSync(at(file), 'utf8')))
 
 /**
+ * A page's text without the 0.6 names its "0.6 | 0.7" tables list: the first
+ * cell of each row of a table headed `0.6`. They name what is gone on purpose,
+ * and the 0.7 cells beside them stay held to the code.
+ */
+export const withoutOldNames = (text: string): string =>
+  text.replace(/^\| 0\.6[^\n]*\n(?:\|[^\n]*\n)+/gm, table => table.replace(/^\|[^|\n]*\|/gm, '| |'))
+
+/**
  * Every file under `dir` (relative to the repo root) with one of `exts`.
  * Paths come back `/`-separated on every platform — the tests match them with
  * `/` patterns, and Node's fs accepts that spelling on Windows too.

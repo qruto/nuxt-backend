@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { normalizeEmail, randomToken, sha256Hex } from '../../src/convex/tokens'
+import { normalizeEmail, randomToken, sha256Hex } from '../../src/convex/core/tokens'
 
 // The token helpers: random, URL-safe, and stored as a SHA-256 hex.
 

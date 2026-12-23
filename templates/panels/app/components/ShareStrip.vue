@@ -3,7 +3,7 @@ import { api } from '#backend/api'
 
 // The share link of a finished strip: turn it on, make a new one, or turn
 // it off. The link is shown once, when it is made. The public demo shares
-// nothing (backend/storage.ts), and says where to run Panels that does.
+// nothing (backend/backend.ts), and says where to run Panels that does.
 const props = defineProps<{ stripId: string }>()
 const demo = useQuery(api.demo.status, {})
 const { shared, url, enable, revoke, isPending, error } = useShareLink('strips', () => props.stripId)

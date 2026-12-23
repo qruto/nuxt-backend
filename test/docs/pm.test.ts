@@ -127,7 +127,7 @@ describe('a line around the command', () => {
     for (const command of [
       'npx convex deploy --cmd \'npm run build\'',
       'claude mcp add --scope project nuxt-backend -- npx nuxt-backend mcp',
-      'echo $(npx nuxt-backend status)',
+      'echo $(npx nuxt-backend doctor)',
       'if true; then npx nuxt-backend env push; fi',
       'npm-run-all build',
     ]) expect(convertCommand(command, 'pnpm'), command).toBeNull()
@@ -157,7 +157,7 @@ describe('a block', () => {
   it('is null when no line runs npm, or when one line cannot convert', () => {
     expect(convertBlock(['pnpm add @convex-dev/agent'])).toBeNull()
     expect(convertBlock(['# just a comment', 'BILLING_ACCESS_TOKEN=xyz'])).toBeNull()
-    expect(convertBlock(['npx nuxt-backend status', 'npm view nuxt-backend dist'])).toBeNull()
+    expect(convertBlock(['npx nuxt-backend doctor', 'npm view nuxt-backend dist'])).toBeNull()
   })
 
   it('reads npm as npm', () => {

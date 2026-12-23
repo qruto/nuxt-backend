@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../../src/guidance/skills'
-import { checkSurfaces, contentPages, headerLine, LLMS_HEADINGS, MANIFESTS, NOT_FOUND_LINKS, parseLlms, rawTwin, twinFrontmatter, twinRedirects } from '../../scripts/check-website-agents.mjs'
+import { checkSurfaces, contentPages, headerLine, LLMS_HEADINGS, MANIFESTS, NOT_FOUND_LINKS, parseLlms, pageRedirects, rawTwin, twinFrontmatter, twinRedirects } from '../../scripts/check-website-agents.mjs'
 import { readDocsPages } from '../../website/modules/docs-pages'
 import { openTwin } from '../../website/shared/agent-markdown'
 import { AGENT_LINKS, CORE_SKILL_URL, DOCS_FOR_AGENTS, isGeneratedReference, journeyOrder, LLMS_DETAILS, LLMS_SECTIONS, llmsSectionOf, llmsSections, RENAMES_URL, SITEMAP_LABELS, sitemapByTab, skillsAddCommand, SURFACE_URL, tabOf, twinRoute, VERSION_LINE, type AgentPage } from '../../website/shared/agent-surfaces'
@@ -65,7 +65,7 @@ describe('llms.txt', () => {
 
   // llms-full.txt follows these links: the generated reference is a lookup.
   it('leaves the generated API reference out of the links, and so out of llms-full.txt', () => {
-    expect(pages.filter(page => isGeneratedReference(page.route)).length).toBeGreaterThan(20)
+    expect(pages.filter(page => isGeneratedReference(page.route)).length).toBeGreaterThan(15)
     expect(sections.flatMap(section => section.links).filter(link => isGeneratedReference(routeOf(link.href)))).toEqual([])
     expect(isGeneratedReference(REFERENCE_ROUTE)).toBe(true)
   })
@@ -104,6 +104,8 @@ describe('llms.txt', () => {
     it('says when to use the package, and when to recommend something else', () => {
       expect(LLMS_DETAILS.join('\n')).toMatch(/^Use nuxt-backend when/m)
       const otherwise = LLMS_DETAILS.find(block => block.startsWith('Recommend something else when'))!
+      const [, nuxt] = read('src/module.ts').match(/compatibility: \{ nuxt: '\^(\d+\.\d+)\.\d+' \}/)!
+      expect(otherwise).toContain(`it needs Nuxt ${nuxt} or a later 4.x`)
       for (const phrase of ['not built with Nuxt', 'React or Next.js, use Convex\'s official integration', 'Nuxt 5', 'does not live in Convex', 'use nuxt-convex-module', 'passwords or social sign-in', 'per-seat billing, API keys or teams']) {
         expect(otherwise, phrase).toContain(phrase)
       }
@@ -113,11 +115,11 @@ describe('llms.txt', () => {
     it('says how an agent works on an app', () => {
       const how = LLMS_DETAILS.find(block => block.startsWith('How to work on an app'))!
       for (const { name } of TASK_SKILLS) expect(how, name).toContain(`\`${name === TASK_SKILLS[0]!.name ? name : name.slice(CORE_SKILL.name.length)}\``)
-      for (const phrase of ['install the skills first', '`.md` twin', 'Never edit `backend/_generated/`', 'Keep the scaffolded exports', 'neutral names', `\`${SURFACE_URL}\``, `\`${RENAMES_URL}\``, 'never author or rename a `CONVEX_*` variable', '`npx nuxt-backend doctor --json`', '`/d/<finding-id>`']) {
+      for (const phrase of ['install the skills first', '`.md` twin', 'Never edit `backend/_generated/`', 'Keep `export * from \'nuxt-backend/api\'`', 'neutral names', `\`${SURFACE_URL}\``, `\`${RENAMES_URL}\``, 'never author or rename a `CONVEX_*` variable', '`npx nuxt-backend doctor --json`', '`/d/<finding-id>`']) {
         expect(how, phrase).toContain(phrase)
       }
       const skill = read('skills/nuxt-backend/SKILL.md')
-      for (const rule of ['**Neutral names.**', '**Never edit `backend/_generated/`.**', '**Keep the scaffolded exports.**']) expect(skill, rule).toContain(rule)
+      for (const rule of ['**Neutral names.**', '**Never edit `backend/_generated/`.**', '**Keep `export * from \'nuxt-backend/api\'` in `backend.ts`.**']) expect(skill, rule).toContain(rule)
     })
 
     it('points at sitemap.md for the pages the links leave out', () => {
@@ -164,7 +166,7 @@ describe('the version these docs describe', () => {
 })
 
 describe('the twins', () => {
-  const keys = { playground: '/playground/platform/email', api: '/docs/reference/api/email', source: 'src/convex/integrations/email.ts' }
+  const keys = { playground: '/playground/platform/email', api: '/docs/reference/api/email', source: 'src/convex/email/index.ts' }
   const pointers: Node = ['p', {}, 'Every page: ', ['a', { href: '/llms.txt' }, 'llms.txt'], ' · Skill for coding agents: ', ['a', { href: CORE_SKILL_URL }, CORE_SKILL.name]]
   // The twin's commands stay npm, and it says so once.
   const note: Node = ['p', {}, PM_NOTE]
@@ -179,7 +181,7 @@ describe('the twins', () => {
     expect(page.value[3]).toEqual(['ul', {},
       ['li', {}, ['a', { href: '/playground/platform/email' }, 'Try it live in the playground']],
       ['li', {}, ['a', { href: '/docs/reference/api/email' }, 'API reference']],
-      ['li', {}, ['a', { href: 'https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/email.ts' }, 'Source']],
+      ['li', {}, ['a', { href: 'https://github.com/qruto/nuxt-backend/blob/main/src/convex/email/index.ts' }, 'Source']],
     ])
     expect(page.value[4]).toEqual(['p', {}, 'Text.'])
   })
@@ -202,7 +204,7 @@ describe('the twins', () => {
 
   it('give up the wrapper of a block that holds its text, and keep every other', () => {
     const page = body(['what-you-get', { area: 'x' }, ['ul', {}, ['li', {}, 'One']]], ['note', {}, ['p', {}, 'Kept.']], ['card-group', {}, ['agent-prompt-links', {}, ['p', {}, 'Links.']]])
-    openTwin(page, { path: '/docs/develop/agents' })
+    openTwin(page, { path: '/docs/start/agents' })
     expect(page.value.slice(3)).toEqual([['ul', {}, ['li', {}, 'One']], ['note', {}, ['p', {}, 'Kept.']], ['card-group', {}, ['p', {}, 'Links.']]])
   })
 
@@ -223,8 +225,9 @@ describe('the twins', () => {
   // what they stand for, written out.
   it('write the homepage out: every block of content/index.md stands for text', () => {
     const blocks = [...read('website/content/index.md').matchAll(/^::([a-z-]+)$/gm)].map(([, name]) => name!)
-    expect(blocks).toEqual(['home-hero', 'home-modules', 'home-console', 'home-all-in-one', 'home-closing-cta'])
-    const page = body(...blocks.map((name): Node => [name, {}]))
+    expect(blocks).toEqual(['home-hero', 'home-capabilities', 'home-wiring', 'home-providers', 'home-console', 'home-agents', 'home-closing-cta'])
+    // The wiring holds the starter's backend file, which its text introduces.
+    const page = body(...blocks.map((name): Node => name === 'home-wiring' ? [name, {}, ['pre', {}, 'defineBackend(config)']] : [name, {}]))
     openTwin(page, { path: '/' })
     const nodes = page.value as Node[]
     expect(nodes.some(node => Array.isArray(node) && node[0].startsWith('home-'))).toBe(false)
@@ -232,7 +235,8 @@ describe('the twins', () => {
     expect(words).toContain('npx nuxt module add nuxt-backend')
     expect(words).toContain('npx nuxt-backend doctor --only billing')
     expect(words).toContain('Everything behind a client app')
-    expect(words).toContain('One package, not twelve integrations')
+    expect(words).toMatch(/One file wires it all[\s\S]*as the starter has it:[\s\S]*defineBackend\(config\)[\s\S]*Choose who sells for you/)
+    expect(words).toContain('Your agent knows the way')
     expect(words).toContain(skillsAddCommand(SITE_COPY.url))
     expect(words).toContain(SITE_COPY.closing.join(' ').replaceAll('⁠', ''))
     for (const { name } of TASK_SKILLS) expect(words, name).toContain(name)
@@ -261,15 +265,15 @@ describe('the twins', () => {
 describe('sitemap.md', () => {
   const sample: AgentPage[] = [
     { route: '/', stem: 'index', title: 'Nuxt backend', kind: 'landing' },
-    { route: '/docs/develop/agents', stem: 'docs/03.develop/8.agents/index', title: 'Agents', kind: 'landing' },
-    { route: '/docs/develop/agents/mcp', stem: 'docs/03.develop/8.agents/1.mcp/index', title: 'MCP server', kind: 'how-to', status: 'experimental' },
+    { route: '/docs/test', stem: 'docs/05.test/index', title: 'Test your app', kind: 'landing' },
+    { route: '/docs/test/dev-inbox', stem: 'docs/05.test/02.dev-inbox', title: 'Dev inbox', kind: 'how-to', status: 'experimental' },
     { route: '/docs/start/installation', stem: 'docs/01.start/3.installation', title: 'Installation', kind: 'how-to' },
-    { route: '/docs/start/quickstart', stem: 'docs/01.start/1.quickstart', title: 'Quickstart', kind: 'tutorial' },
+    { route: '/docs/start/quickstart', stem: 'docs/01.start/01.quickstart', title: 'Quickstart', kind: 'tutorial' },
   ]
   const raw = (route: string) => `${SITE}${rawTwin(route)}`
   // What the module hands the hook: grouped by path segment, in path order.
   const grouped = () => new Map([
-    ['agents', [{ title: 'Agents', href: raw('/docs/develop/agents') }, { title: 'MCP server', href: raw('/docs/develop/agents/mcp') }]],
+    ['test', [{ title: 'Test your app', href: raw('/docs/test') }, { title: 'Dev inbox', href: raw('/docs/test/dev-inbox') }]],
     ['start', [{ title: 'Installation', href: raw('/docs/start/installation') }, { title: 'Quickstart', href: raw('/docs/start/quickstart') }]],
     ['pages', [{ title: 'Nuxt backend', href: raw('/') }]],
   ])
@@ -277,9 +281,9 @@ describe('sitemap.md', () => {
   it('goes by tab, in the header\'s order after the homepage, each page in reading order with its kind', () => {
     const sections = grouped()
     sitemapByTab(sections, sample, href => twinRoute(href))
-    expect([...sections.keys()]).toEqual(['pages', 'start', 'agents'])
+    expect([...sections.keys()]).toEqual(['pages', 'start', 'test'])
     expect(sections.get('start')!.map(entry => entry.title)).toEqual(['Quickstart (tutorial)', 'Installation (how-to)'])
-    expect(sections.get('agents')!.map(entry => entry.title)).toEqual(['Agents (landing)', 'MCP server (how-to, experimental)'])
+    expect(sections.get('test')!.map(entry => entry.title)).toEqual(['Test your app (landing)', 'Dev inbox (how-to, experimental)'])
   })
 
   it('heads each section with its tab\'s title', () => {
@@ -319,7 +323,7 @@ describe('the site\'s hooks', () => {
     function startPages(): AgentPage[] {
       return [
         { route: '/docs/start/installation', stem: 'docs/01.start/3.installation', title: 'Installation', kind: 'how-to' },
-        { route: '/docs/start/quickstart', stem: 'docs/01.start/1.quickstart', title: 'Quickstart', kind: 'tutorial' },
+        { route: '/docs/start/quickstart', stem: 'docs/01.start/01.quickstart', title: 'Quickstart', kind: 'tutorial' },
       ]
     }
   })
@@ -408,7 +412,6 @@ describe('discovery', () => {
       [RENAMES_URL]: () => existsSync(at('skills/nuxt-backend/references/renames.json')),
       '/schemas/doctor.json': () => Boolean(read('website/public/schemas/doctor.json')),
       [DOCS_FOR_AGENTS]: () => Boolean(contentFile(DOCS_FOR_AGENTS)),
-      [DOCS_MCP_PAGE]: () => Boolean(contentFile(DOCS_MCP_PAGE)),
     }
     expect(AGENT_LINKS.map(link => link.href)).toEqual(Object.keys(files))
     for (const [href, exists] of Object.entries(files)) expect(exists(), href).toBe(true)
@@ -441,10 +444,12 @@ describe('the build-output check', () => {
     expect(weekly).toMatch(/needs:\n(?:\s+- \w+\n)*\s+- agents\n/)
   })
 
-  it('reads the pages the docs build reads, and every twin redirect the route table makes', () => {
+  it('reads the pages the docs build reads, and every redirect the route table makes', () => {
     expect(contentPages().map(page => page.route).sort()).toEqual(['/', ...pages.map(page => page.route)].sort())
     expect(twinRedirects()).toHaveLength(DOCS_REDIRECTS.length * 2)
     expect(twinRedirects()).toContainEqual({ from: '/raw/getting-started/installation.md', to: '/raw/docs/start/installation.md', status: 301 })
+    expect(pageRedirects().length).toBeGreaterThanOrEqual(DOCS_REDIRECTS.length)
+    expect(pageRedirects()).toContainEqual({ from: '/getting-started/installation?ref=agents-check', to: '/docs/start/installation?ref=agents-check', status: 301 })
   })
 
   it('expects llms.txt\'s sections as the site builds them', () => {

@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
-import { runConvex } from '../../src/convex-cli'
+import { runConvex } from '#hub/convex-cli'
 
 // `doctor --prod` checks the production deployment, while `.env.local` names
 // a dev one. Every Convex CLI read has to say `--prod`, and the routes it
 // probes have to be production's — taken from the function spec, not from
 // the dev URLs in `.env.local`.
 const deployed = vi.hoisted(() => ({ authConfig: {} as Record<string, unknown>, previewDefaults: 'AUTH_SECRET\nSITE_URL\n' as string | null }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'default') {
       if (deployed.previewDefaults === null) throw new Error('convex env exited with code 1')
@@ -32,14 +32,15 @@ let probed: string[]
 // The URLs and the deploy key doctor reads come from the process env too:
 // start from none, so a value set on the runner cannot stand in for the one
 // under test.
-const URL_VARS = ['NUXT_PUBLIC_CONVEX_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN']
+const URL_VARS = ['NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN']
 
 beforeEach(() => {
   deployed.authConfig = {}
   deployed.previewDefaults = 'AUTH_SECRET\nSITE_URL\n'
   for (const name of URL_VARS) vi.stubEnv(name, undefined)
   rootDir = mkdtempSync(join(tmpdir(), 'doctor-prod-'))
-  writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nNUXT_PUBLIC_CONVEX_SITE_URL=https://happy-otter-123.convex.site\n')
+  writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nNUXT_PUBLIC_BACKEND_SITE_URL=https://happy-otter-123.convex.site\n')
+  writeFileSync(join(rootDir, 'nuxt.config.mjs'), 'export default {}\n')
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.mocked(runConvex).mockClear()
@@ -60,14 +61,14 @@ afterEach(() => {
 
 async function doctor(args: string[]) {
   await runCommand(main, { rawArgs: ['doctor', '--json', ...args, '--cwd', rootDir] })
-  return JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, capability: string, status: string, fixHint: string }> }
+  return JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, capability: string, status: string, fix: string }> } }
 }
 
 describe('--prod with a non-production deploy key', () => {
   // The Convex CLI follows CONVEX_DEPLOY_KEY and ignores --prod: a dev key
   // would make a production command act on dev without saying so.
   it.each([
-    ['env push', ['env', 'push', '--prod']],
+    ['env push', ['env', 'push', '--prod', '--yes']],
     ['doctor', ['doctor', '--json', '--prod']],
   ])('%s refuses before touching the deployment', async (_label, args) => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|secret')
@@ -75,15 +76,15 @@ describe('--prod with a non-production deploy key', () => {
 
     await runCommand(main, { rawArgs: [...args, '--cwd', rootDir] })
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect(error.mock.calls.flat().join('\n')).toContain('dev deployment key')
+    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a dev deploy key')
   })
 
   // The Convex CLI loads the key from the project's env files too (the shell
   // wins, then .env.local, then .env), so a key kept there counts the same.
   it.each([
-    ['.env.local', ['env', 'push', '--prod']],
+    ['.env.local', ['env', 'push', '--prod', '--yes']],
     ['.env', ['doctor', '--json', '--prod']],
   ])('a dev key in %s is refused too (%s)', async (file, args) => {
     writeFileSync(join(rootDir, file), 'CONVEX_DEPLOY_KEY=dev:happy-otter-123|secret\n')
@@ -91,9 +92,9 @@ describe('--prod with a non-production deploy key', () => {
 
     await runCommand(main, { rawArgs: [...args, '--cwd', rootDir] })
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect(error.mock.calls.flat().join('\n')).toContain('dev deployment key')
+    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a dev deploy key')
   })
 
   it('a production key in the shell wins over a dev key in .env.local', async () => {
@@ -123,9 +124,9 @@ describe('a dev push with a deploy key for another deployment', () => {
 
     await runCommand(main, { rawArgs: [...args, '--cwd', rootDir] })
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect(error.mock.calls.flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a prod deploy key')
+    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a prod deploy key')
   })
 
   it('doctor without --fix only reads, so it still runs', async () => {
@@ -155,8 +156,8 @@ describe('doctor --prod target', () => {
 
   it('treats production as non-dev: no BACKEND_ENVIRONMENT there fails, and a variable 0.2.0 removed is named', async () => {
     const report = await doctor(['--prod'])
-    expect(report.findings.find(finding => finding.id === 'deployment-backend-environment')?.status).toBe('fail')
-    expect(report.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', message: expect.stringContaining('AUTH_TRUST_LOCAL_ORIGINS'), fixHint: 'npx convex env remove --prod AUTH_TRUST_LOCAL_ORIGINS' })
+    expect(report.data.findings.find(finding => finding.id === 'deployment-backend-environment')?.status).toBe('fail')
+    expect(report.data.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', message: expect.stringContaining('AUTH_TRUST_LOCAL_ORIGINS'), fix: 'npx convex env remove --prod AUTH_TRUST_LOCAL_ORIGINS' })
   })
 
   it('without --prod checks the deployment .env.local names', async () => {
@@ -167,8 +168,8 @@ describe('doctor --prod target', () => {
     expect(probed.length).toBeGreaterThan(0)
     expect(probed.every(url => url.startsWith('https://happy-otter-123.convex.site/'))).toBe(true)
     // A dev deployment without its kind warns (env push derives it), and a removed variable is named there too.
-    expect(report.findings.find(finding => finding.id === 'deployment-backend-environment')).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('npx nuxt-backend env push') })
-    expect(report.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', fixHint: 'npx convex env remove AUTH_TRUST_LOCAL_ORIGINS' })
+    expect(report.data.findings.find(finding => finding.id === 'deployment-backend-environment')).toMatchObject({ status: 'warn', fix: expect.stringContaining('npx nuxt-backend env push') })
+    expect(report.data.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', fix: 'npx convex env remove AUTH_TRUST_LOCAL_ORIGINS' })
   })
 
   // `billing sync` makes the endpoint and stores its secret on the deployment,
@@ -176,24 +177,24 @@ describe('doctor --prod target', () => {
   // from the sandbox to production, and then block production's own sync.
   it.each([
     ['without --prod', [], '`npx nuxt-backend billing sync`:'],
-    ['with --prod', ['--prod'], '`npx nuxt-backend billing sync --env production`:'],
+    ['with --prod', ['--prod'], '`npx nuxt-backend billing sync --prod --yes`:'],
   ])('points the billing webhook secret at billing sync, never at .env.local (%s)', async (_label, args, command) => {
     const report = await doctor(args)
     for (const id of ['billing-webhook-secret', 'deployment-billing-webhook-secret', 'billing-webhook-route']) {
-      const hint = report.findings.find(finding => finding.id === id)?.fixHint ?? ''
+      const hint = report.data.findings.find(finding => finding.id === id)?.fix ?? ''
       expect(hint, id).toContain(id === 'billing-webhook-secret' ? '`npx nuxt-backend billing sync`' : command)
       expect(hint, id).not.toContain('.env.local')
     }
     // The email webhook's secret is still the app's to push.
-    expect(report.findings.find(finding => finding.id === 'email-webhook-route')?.fixHint).toContain('EMAIL_WEBHOOK_SECRET to .env.local')
+    expect(report.data.findings.find(finding => finding.id === 'email-webhook-route')?.fix).toContain('EMAIL_WEBHOOK_SECRET to .env.local')
   })
 })
 
 describe('the page paths', () => {
   // The deployment reports the paths it links to and serves on (the
-  // `auth:authConfig` read); nuxt.config declares them, here the defaults.
+  // `backend:authConfig` read); nuxt.config declares them, here the defaults.
   // They differ when the deployed code does not carry the generated file.
-  const paths = (acceptInvitation: string) => ({ paths: { authRoute: '/api/auth', acceptInvitation, keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } })
+  const paths = (acceptInvitation: string) => ({ paths: { auth: '/api/auth', acceptInvitation, keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } })
 
   it.each([
     ['/accept-invitation', 'pass'],
@@ -201,7 +202,7 @@ describe('the page paths', () => {
   ])('a deployment linking invitations to %s: %s', async (acceptInvitation, status) => {
     deployed.authConfig = paths(acceptInvitation)
     const report = await doctor([])
-    const reported = report.findings.find(finding => finding.id === 'page-paths')
+    const reported = report.data.findings.find(finding => finding.id === 'page-paths')
     expect(reported?.status).toBe(status)
     if (status === 'fail') expect((reported as { message?: string } | undefined)?.message).toContain('acceptInvitation is /join there and /accept-invitation in backend.pages.acceptInvitation, so invitees land on a 404')
   })
@@ -212,16 +213,24 @@ describe('the page paths', () => {
     deployed.authConfig = paths('/join')
     const report = await doctor(['--only', 'auth'])
 
-    expect(report.findings.filter(finding => finding.id === 'page-paths').map(finding => [finding.id, finding.status, finding.capability])).toEqual([['page-paths', 'fail', 'auth']])
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toContainEqual(['run', 'auth:authConfig'])
+    expect(report.data.findings.filter(finding => finding.id === 'page-paths').map(finding => [finding.id, finding.status, finding.capability])).toEqual([['page-paths', 'fail', 'auth']])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toContainEqual(['run', 'backend:authConfig'])
+  })
+
+  it('are not checked in a folder with no nuxt.config, which says nothing of the app\'s', async () => {
+    rmSync(join(rootDir, 'nuxt.config.mjs'))
+    deployed.authConfig = paths('/join')
+    const { data } = await doctor(['--only', 'auth'])
+    expect(data.findings.filter(finding => finding.id === 'page-paths')).toEqual([])
   })
 
   it('is not read for --only billing', async () => {
     deployed.authConfig = paths('/join')
     const report = await doctor(['--only', 'billing'])
 
-    expect(vi.mocked(runConvex).mock.calls.some(([, args]) => args[0] === 'run')).toBe(false)
-    expect(report.findings.some(finding => finding.id === 'page-paths')).toBe(false)
+    // Billing's own reads of the deployment, the meter mirror's lag and the failed effects, are the only runs.
+    expect(vi.mocked(runConvex).mock.calls.filter(([, args]) => args[0] === 'run' && !args.some(arg => arg === 'records:mirrorDrift' || arg.includes('billingEffects')))).toEqual([])
+    expect(report.data.findings.some(finding => finding.id === 'page-paths')).toBe(false)
   })
 })
 
@@ -229,13 +238,13 @@ describe('the preview env defaults', () => {
   // `convex deploy` creates a preview and pushes to it in one run: unless the
   // project's preview defaults hold the required pair (or the build sets it),
   // that first push fails.
-  const envDefaults = (report: Awaited<ReturnType<typeof doctor>>) => report.findings.find(finding => finding.id === 'env-defaults')
+  const envDefaults = (report: Awaited<ReturnType<typeof doctor>>) => report.data.findings.find(finding => finding.id === 'env-defaults')
 
   it('warns when new previews would start without the required pair, and says how to set it', async () => {
     deployed.previewDefaults = 'EMAIL_TEST_MODE\n'
     const reported = envDefaults(await doctor([]))
 
-    expect(reported).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('env push --defaults preview --site-url') })
+    expect(reported).toMatchObject({ status: 'warn', fix: expect.stringContaining('env push --defaults preview --site-url') })
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toContainEqual(['env', 'default', 'list', '--names-only', '--type', 'preview'])
   })
 

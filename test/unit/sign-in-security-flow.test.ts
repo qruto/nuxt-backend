@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { releaseRecoverySession, userHandleOf } from '../../src/convex/client/passkey-only'
-import { requestOrigin } from '../../src/convex/client/request-origin'
+import { releaseRecoverySession, userHandleOf } from '../../src/convex/auth/passkey-only'
+import { requestOrigin } from '../../src/convex/auth/request-origin'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
 // Sign-in security against real Better Auth on a memory database
@@ -182,6 +182,66 @@ describe('a passkey-only account', () => {
     const person = await passkeyOnly(flow)
     expect(await refusal(await flow.post('/passkey/delete-passkey', { id: 'pk-1' }, { cookie: person.cookie }))).toMatchObject({ status: 400, field: 'passkeys' })
     expect(flow.db.passkey).toHaveLength(1)
+  })
+
+  it('keeps one passkey of two removed at once, and one removed while it turns on', async () => {
+    const flow = await authFlow()
+    const person = await passkeyOnly(flow)
+    passkeyFor(flow, person.userId, 'pk-2')
+    // Each removal passed its check and waits to delete, until `go`.
+    const { adapter } = await (flow.auth as unknown as { $context: Promise<{ adapter: { delete: (input: unknown) => Promise<void> } }> }).$context
+    const remove = adapter.delete
+    const hold = (removals: number) => {
+      const ready = Promise.withResolvers<true>()
+      const go = Promise.withResolvers<true>()
+      vi.spyOn(adapter, 'delete').mockImplementation(async (input) => {
+        if ((input as { model: string }).model === 'passkey') {
+          if (--removals === 0) ready.resolve(true)
+          await go.promise
+        }
+        return remove(input)
+      })
+      return { ready: ready.promise, go: () => go.resolve(true) }
+    }
+    const both = hold(2)
+    const removing = Promise.all(['pk-1', 'pk-2'].map(id => flow.post('/passkey/delete-passkey', { id }, { cookie: person.cookie })))
+    await both.ready
+    both.go()
+    const removals = await removing
+    expect(removals.map(response => response.status)).toContain(400)
+    expect(flow.db.passkey!.length).toBeGreaterThan(0)
+    expect(flow.db.passkey![0]).toMatchObject({ userId: person.userId, publicKey: 'key', credentialID: expect.stringMatching(/^cred-pk-/) })
+
+    const grace = await flow.signedIn('grace@example.com')
+    passkeyFor(flow, grace.userId, 'pk-3')
+    const last = hold(1)
+    const removal = flow.post('/passkey/delete-passkey', { id: 'pk-3' }, { cookie: grace.cookie })
+    await last.ready
+    expect((await flow.post('/passkey-only/set', { enabled: true }, { cookie: grace.cookie })).status).toBe(200)
+    last.go()
+    expect((await removal).status).toBe(400)
+    expect(flow.db.passkey!.filter(row => row.userId === grace.userId)).toHaveLength(1)
+  })
+
+  it('keeps its recovery code when the sign-in is refused', async () => {
+    let open = true
+    const flow = await authFlow({ runtime: { canSignIn: async () => open || { allowed: false } } })
+    // Signed in through a route: the gate refuses a session opened outside one.
+    const { cookie, userId } = await flow.signInWithCode(ADA)
+    passkeyFor(flow, userId)
+    const { recoveryCode } = await (await flow.post('/passkey-only/set', { enabled: true }, { cookie })).json() as { recoveryCode: string }
+    open = false
+    expect((await flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode })).status).toBe(403)
+    open = true
+    expect((await flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode })).status).toBe(200)
+  })
+
+  it('opens one session for a recovery code used twice at once', async () => {
+    const flow = await authFlow()
+    const { recoveryCode } = await passkeyOnly(flow)
+    const uses = await Promise.all([1, 2].map(() => flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode })))
+    expect(uses.map(response => response.status).sort()).toEqual([200, 400])
+    expect(flow.db.session!.filter(row => row.passkeyRecovery === true)).toHaveLength(1)
   })
 
   it('recovers with its code into a session that can only save a passkey, and the code is used up', async () => {

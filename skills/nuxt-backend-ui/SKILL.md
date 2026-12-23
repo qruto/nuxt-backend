@@ -1,89 +1,89 @@
 ---
 name: nuxt-backend-ui
-description: The packaged UI of a Nuxt app on nuxt-backend and how to customize it, in order of reach. The --bk-* tokens on :root in @layer nuxt-backend-tokens and the data-* hooks, every word as a label in appConfig.backend, translation with @nuxtjs/i18n, slots, swapping a part by its registered name, headless composables with bind and #backend/a11y, npx nuxt-backend eject, css false and pages.<key> false. Use when restyling, rewording, translating or rearranging the packaged pages and components (sign-in, pricing, settings, profile, security, admin), or replacing one with your own. Read the nuxt-backend core skill first.
+description: The packaged UI of a Nuxt app on nuxt-backend, and how to change it. The app shell, notices and <Gate>, the --bk-* tokens, every word as a label in appConfig.backend, translation with @nuxtjs/i18n, slots, replacing a part or a page, headless composables with bind and #backend/a11y, npx nuxt-backend eject, css false and moving or turning off a page. Use when restyling, rewording, translating or rearranging the packaged pages and components (sign-in, pricing, settings, profile, security, admin), or replacing one with your own. Read the nuxt-backend core skill first.
 ---
 
-# nuxt-backend: UI and customization
+# nuxt-backend: pages and components
 
-The module mounts its pages and auto-imports its components, each a `.vue` file built from
-named parts. Customize them with the smallest step that reaches what you want, in this order;
-each step keeps everything below it upgrading with the package. The `nuxt-backend` core skill
-holds the rules every change follows. The package depends on no UI library and brings no theme
-bridge: put any kit's components in slots, parts or your own markup.
+The module mounts its pages and auto-imports its components. The `nuxt-backend` core skill
+holds the rules every change follows. The package depends on no UI library: put any kit's components
+in slots, parts or markup of your own.
 
-## Customizing, in order of reach
+## Rules
 
-1. **Tokens**: the `--bk-*` custom properties sit on `:root` inside `@layer nuxt-backend-tokens`,
-   the lowest layer, so an override on `:root` in any app stylesheet, in any layer or none,
-   re-themes every component, with no specificity to match. Restyle elements outside layers (or
-   in a layer after `nuxt-backend`): `theme`, `base` and `reset` sit below the package's rules. Faces
-   (`--bk-font`, `--bk-font-heading`, `--bk-font-control`), tracking (`--bk-tracking-heading`,
-   `--bk-tracking-control`, `--bk-tracking-label`), outline widths (`--bk-border-width`, `-surface`, `-control`), shadows
-   (`--bk-shadow`, `--bk-shadow-control`, `--bk-shadow-overlay`) and the press (`--bk-shadow-control-hover`
-   and `-active`, `--bk-offset-control-hover` and `-active`, `--bk-transition-control`) are tokens too.
-   `[data-backend]` marks every packaged component's outermost element: one selector for all of
-   them, never a list of families. A family root (`[data-pricing='table']`) scopes a change; state is `data-state`,
-   `data-disabled`, `data-invalid`, `data-loading`. Declare `color-scheme` yourself: the
-   tokens are `light-dark()` pairs. Put resets in `@layer reset`, never unlayered.
-2. **Labels**: `appConfig.backend` holds the brand, the plan catalog copy and the labels:
-   every word a packaged component or page renders, as `labels.<group>.<key>`. A component's
-   `labels` prop overrides its group for one placement. To translate, add `@nuxtjs/i18n` and
-   write `backend.<group>.<key>` messages per locale; never hard-code copy around a packaged
-   component. In your own UI, `useLabels(group)` gives the same copy and `errorMessage(error)`,
-   and `useBackendPagePath('pricing')` links to a packaged page in the active locale (`null`
-   when the page is off).
-3. **Slots**: keep a packaged component and replace one region of one placement, such as
-   `<PricingTable>`'s `plan-action` or `<AuthForm>`'s `verify-code` step. Every slot is typed.
-4. **Swap a part**: an app component named like a part (`app/components/PricingPlanCard.vue`)
-   replaces it everywhere, packaged pages included, and its packaged CSS stops loading. Type its
-   props with `#backend/parts` (`PricingPlanCardProps`): the parent's composable (`pricing`,
-   `flow`, …) and the item (`plan`). Spread the composable's `bind` bags and keep the part's
-   `data-*` hook. `doctor`'s `name-collisions` lists every swapped part.
-5. **Pages**: `backend.pages` in `nuxt.config` moves a page (`pricing: '/plans'`) or turns it off
-   (`pricing: false`). An app page at a packaged path replaces it (`r/[code].vue` at `/r/:code` too,
-   keeping `code`, which `useReferralInvite()` reads; a catch-all there does not replace it). The
-   guard does not come with the path: a replacement that must stay private declares
-   `definePageMeta({ auth: true })`, a public one (`/pricing`) none. Without one, a page at a private
-   path is public: indexable, still uncached.
-6. **Headless**: build your own markup on the composables the parts use (`useLoginFlow`,
-   `usePricing`, …), spreading their `bind` (`flow.bind.codeInput`,
-   `pricing.bind.planAction(plan)`). `#backend/a11y` exports `useActionState`,
-   `useFocusReturn` and `useLiveRegion` for controls of your own.
-7. **Eject**: `npx nuxt-backend eject <Part>`, `page:<key>` or `email:<name>` copies the
-   source in, stamped with the version; `npx nuxt-backend upgrade --diff <name>` shows what
-   changed upstream since. It never rewrites an ejected file.
+- **Take the lightest way that does the job**, in the order below. What you don't take over keeps
+  improving with upgrades.
+- **The screen protects nothing.** `<Gate>` and page rules decide what people see. Check the same rule in
+  the function, with `user`, `member` or `admin`.
+- **The sign-in rule doesn't come with an address.** A page in place of a private one needs
+  `definePageMeta({ auth: true })`, and one in place of `/admin`
+  `definePageMeta({ auth: { admin: true, hidden: true } })`. Without it, anyone can open the page.
+- **Never cache a page that reads signed-in data**, and never put `swr`, `isr` or `cache` on `/**`.
+- **Never hard-code text around a packaged component.** Change its label.
 
-`backend: { css: false }` loads no package CSS at all: the components keep their markup,
-`data-*` hooks and accessibility, unstyled.
+## Frame the app
 
-## The component contract
+- `<AppShell>` in `app/layouts/default.vue`, with the `brand`, `nav` and `actions` slots. It has the `<main>`
+  element, the workspace switcher (`:switcher="false"` hides it), the bell, the account menu, the notices, the
+  consent dialog and the connection message. `useAppShell()` gives the same to a header of your own.
+- Without the shell, put `<BackendNotices />` in the layout once. A slot named after a notice replaces it
+  (`low-credits`, `past-due`, `gift`, …), and an empty slot turns it off. Never turn `impersonation` off.
+- `<Gate signed-in | workspace | feature | quota | role>` with a `#fallback` slot. Every prop set must pass.
+  The server renders `#loading`, never the content.
 
-Every packaged component keeps one contract: a `data-<family>` hook on each element, a state for
-loading, empty, failed, busy and refused, and named, announced controls. A slot, a part or a page
-you write keeps that region's accessibility:
+## Change the UI, lightest first
 
-- name buttons by their words, and put a repeated one in a group named by what it acts on
-  (`aria-labelledby`);
-- keep focus on a busy control (`aria-disabled`, not `disabled`) and say what it waits for;
-- announce loading and empty as a status and a failure as an alert.
+1. **Tokens.** Set `--bk-*` on `:root` in any stylesheet; yours always win. Limit one to a component with
+   its attribute (`[data-pricing='table']`). State is in `data-state`, `data-disabled`, `data-invalid`,
+   `data-loading` and `data-current`; `[data-backend]` is on the outermost element of each component. Set
+   `color-scheme` in CSS, or only the light colors show. Put a reset in `@layer reset`, never outside a
+   layer, and don't restyle packaged elements in `theme`, `base` or `reset`. Check the contrast of new colors.
+2. **Labels.** `appConfig.backend.labels.<group>.<key>`, or a component's `labels` prop for one place. The
+   module copies labels and brand to `backend/config.generated.ts`, for emails and push: commit it, and
+   deploy. Write them as plain values, because the module doesn't run app config.
+3. **Translation.** `@nuxtjs/i18n` 10+, with the same keys under `backend` in each message file. English,
+   German, Spanish, French and Russian are ready. Keep translated words out of app config, which wins in
+   every language. Pass the files to the emails: `email: { messages: { pt }, locales }` in `defineBackend`.
+   The `prefix` strategy isn't supported.
+4. **A slot** replaces one region in one place, such as `plan-action` of `<PricingTable>`. Handle every
+   case of the region.
+5. **A part** replaces it everywhere: `app/components/PricingPlanCard.vue`, with its props typed by
+   `#backend/parts`. Its packaged CSS goes with it. `npx nuxt-backend doctor` lists the parts you replaced.
+6. **A page.** `backend.pages` in `nuxt.config` moves one (`pricing: '/plans'`) or turns it off (`false`). A page
+   of your own at the same address replaces it; a catch-all doesn't. Keep the name `code` in
+   `app/pages/r/[code].vue`. Link with `usePagePath('pricing')`, which is `null` when the page is off.
+7. **The composables**, for all the markup: `usePricingTable()`, `useLoginFlow()` and the others, with
+   `v-bind="table.bind.planAction(plan)"` or `v-bind="flow.bind.submit"`. Read `bind` in the template, not a
+   copy from `setup`. `#backend/a11y` has `useActionState`, `useFocusReturn` and `useLiveRegion`.
+8. **Eject.** `npx nuxt-backend eject <Part>`, `page:<key>` or `email:<name>` copies the source. A moved page
+   lands at its original address, and an email may need adding to `email: { templates }`: the command says so.
+   `npx nuxt-backend upgrade --diff <name>` shows what changed since. Nothing edits the copy for you.
 
-See https://nuxt-backend.dev/docs/reference/components,
-https://nuxt-backend.dev/docs/reference/components/parts and
-https://nuxt-backend.dev/docs/build/ui/accessibility.
+`backend: { css: false }` loads no package CSS but what hides words meant for screen readers. The markup, `data-*` attributes and accessibility stay.
+
+## Keep it accessible
+
+A slot, a part or a page of yours takes over that region's accessibility:
+
+- Name every button with words, and put repeated ones in a group with a name.
+- Keep the focus on a busy button with `aria-disabled`, not `disabled`, and say what it waits for.
+- Announce loading and empty with `role="status"`, and a failure with `role="alert"`.
+- Tie an error to its field with `aria-invalid` and `aria-describedby`.
+
+See https://nuxt-backend.dev/docs/build/ui/accessibility, and
+https://nuxt-backend.dev/docs/reference/components/parts for the names of the parts. The legal pages are
+drafts, not legal advice: leave their `disclaimer` label until a lawyer has reviewed them.
 
 ## Tasks
 
 <!-- generated:tasks -->
-- [Build the app shell](https://nuxt-backend.dev/docs/build/ui/app-shell): Wrap your signed-in pages in `<AppShell>`: a header with your brand, the workspace switcher, the notification bell and the account menu, the app-wide notices, and your page in the main landmark.
-- [Show parts of a page to the right people](https://nuxt-backend.dev/docs/build/ui/gate): Show a region only to someone signed in, with a role, in a workspace, on a plan with a feature, or with room left on a quota, with `<Gate>` and its fallback slot. One component replaces the four boundaries.
-- [Show app-wide notices](https://nuxt-backend.dev/docs/build/ui/notices): Place `<BackendNotices>` once in your layout for every notice the backend raises: an administrator's visit, maintenance, a past-due payment, a scheduled account deletion, low credits, a gift to claim and announcements, each replaceable through a named slot.
-- [Restyle with tokens](https://nuxt-backend.dev/docs/build/ui/customize/tokens): Re-theme every packaged component with the --bk-* tokens on :root inside @layer nuxt-backend-tokens, give it your faces, tracking, lines, shadows and a button that presses, reach every component with one [data-backend] selector, follow light and dark, and style state through the data-* hooks.
-- [Change copy and labels](https://nuxt-backend.dev/docs/build/ui/customize/labels): Set the plan catalog copy and the brand, and override any word a packaged component or page renders, from app config or per component. Reach for `useLabels()`.
-- [Translate the UI](https://nuxt-backend.dev/docs/build/ui/customize/translation): Translate every packaged page and component with @nuxtjs/i18n: backend.* messages per locale, placeholders and plurals, dates and money in the active locale, and localized page paths. Russian, German, Spanish and French come with the package. Reach for `useLabels()`.
-- [Customize with slots](https://nuxt-backend.dev/docs/build/ui/customize/slots): Keep a packaged component and replace only the regions you care about, with the state and actions it runs on, and set its props and listen to its events.
-- [Swap a part](https://nuxt-backend.dev/docs/build/ui/customize/parts): Replace one part of the packaged UI everywhere with an app component of the same name, packaged pages included, or replace a whole page with your own at its path.
-- [Build on the composables](https://nuxt-backend.dev/docs/build/ui/customize/headless): Build your own markup on the composables the packaged UI runs on: state, actions and bindings that carry the accessibility attributes and handlers, the helpers from #backend/a11y, and any UI library around them.
-- [Eject a part, page or email](https://nuxt-backend.dev/docs/build/ui/customize/eject): Copy a packaged part, page or email into your app to own its source, with the version stamp that lets upgrade show what changed upstream.
+- [Build the app shell](https://nuxt-backend.dev/docs/build/ui/app-shell): Wrap your pages in `<AppShell>`: a header with your brand, the workspace, notifications and the account, and the notices every page should show.
+- [Show parts of a page to the right people](https://nuxt-backend.dev/docs/build/ui/gate): Show a button or a section only to people who are signed in, hold a role, or have a plan that includes it, and something else to everyone else.
+- [Restyle with tokens](https://nuxt-backend.dev/docs/build/ui/customize/tokens): Give every packaged page and component your colors, corners, fonts and shadows with a few CSS variables, and style any element through its data attributes.
+- [Change copy and labels](https://nuxt-backend.dev/docs/build/ui/customize/labels): Change any word the packaged pages, emails and notifications show, with your own text in app config. Set the brand and the plan descriptions there too. Reach for `useLabels()`.
+- [Translate the UI](https://nuxt-backend.dev/docs/build/ui/customize/translation): Show every packaged page, email and notification in your visitor's language with @nuxtjs/i18n. English, German, Spanish, French and Russian are ready. Reach for `useLabels()`.
+- [Replace a part or a page](https://nuxt-backend.dev/docs/build/ui/customize/parts): Put your own component in place of one region of the packaged UI, in one spot or everywhere, or replace a whole page.
+- [Build on the composables](https://nuxt-backend.dev/docs/build/ui/customize/headless): Write all the markup yourself, with any UI library, and keep the state, the actions and the accessibility attributes of the packaged UI.
 <!-- /generated:tasks -->
 
 ## The API

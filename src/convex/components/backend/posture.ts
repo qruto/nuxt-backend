@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import { env, internalAction } from './_generated/server.js'
-import { emailPosture } from '../../email-posture.js'
+import { emailPosture } from '../../email/posture.js'
 
 /**
  * What the deployment tells `nuxt-backend doctor --prod` of itself, facts
@@ -14,7 +14,7 @@ import { emailPosture } from '../../email-posture.js'
 
 const vCount = v.number()
 
-/** What the provider answered the deployment's key (src/convex/email-posture.ts). */
+/** What the provider answered the deployment's key (src/convex/email/posture.ts). */
 const vProviderReadout = v.object({
   access: v.union(v.literal('full'), v.literal('sending'), v.literal('refused'), v.literal('unreachable')),
   reason: v.optional(v.string()),

@@ -1,3 +1,5 @@
+import { testAliasPaths } from './test/aliases.ts'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: [
@@ -21,6 +23,12 @@ export default defineNuxtConfig({
         // d.ts files. The component build sets the same flag in
         // tsconfig.convex-component.build.json.
         stripInternal: true,
+        // The names the tests import instead of a relative path into src/
+        // (test/aliases.ts), for the two programs that type-check them: this
+        // one and test/types/tsconfig.json, which inherits them. Each resolves
+        // to the file the tests run. Nuxt adds its own aliases beside them;
+        // none of the package's sources imports these names.
+        paths: testAliasPaths(),
       },
     },
   },

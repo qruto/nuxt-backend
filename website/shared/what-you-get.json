@@ -1,11 +1,11 @@
 {
   "start": [
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
-          "name": "registerBackendRoutes",
-          "to": "/docs/reference/api/http"
+          "name": "defineBackend",
+          "to": "/docs/reference/api/server"
         }
       ]
     },
@@ -59,6 +59,10 @@
         {
           "name": "NUXT_PUBLIC_BACKEND_URL",
           "to": "/docs/reference/configuration/environment-variables#every-variable"
+        },
+        {
+          "name": "NUXT_PUBLIC_BACKEND_SITE_URL",
+          "to": "/docs/reference/configuration/environment-variables#every-variable"
         }
       ]
     },
@@ -70,16 +74,28 @@
           "to": "/docs/reference/cli/diagnostics#convex-codegen"
         },
         {
-          "name": "paths-file",
-          "to": "/docs/reference/cli/diagnostics#paths-file"
+          "name": "backend-file",
+          "to": "/docs/reference/cli/diagnostics#backend-file"
         },
         {
-          "name": "brand-file",
-          "to": "/docs/reference/cli/diagnostics#brand-file"
+          "name": "config-file",
+          "to": "/docs/reference/cli/diagnostics#config-file"
         },
         {
-          "name": "labels-file",
-          "to": "/docs/reference/cli/diagnostics#labels-file"
+          "name": "managed-files",
+          "to": "/docs/reference/cli/diagnostics#managed-files"
+        },
+        {
+          "name": "api-lock",
+          "to": "/docs/reference/cli/diagnostics#api-lock"
+        },
+        {
+          "name": "api-overrides",
+          "to": "/docs/reference/cli/diagnostics#api-overrides"
+        },
+        {
+          "name": "api-exports",
+          "to": "/docs/reference/cli/diagnostics#api-exports"
         },
         {
           "name": "dev-script",
@@ -232,27 +248,27 @@
       "items": [
         {
           "name": "useAuth",
-          "to": "/docs/reference/api/use-auth"
+          "to": "/docs/reference/api/composables#useauth"
         },
         {
           "name": "useLoginFlow",
-          "to": "/docs/reference/api/use-login-flow"
+          "to": "/docs/reference/api/composables#useloginflow"
         },
         {
           "name": "useEmailChange",
-          "to": "/docs/reference/api/use-email-change"
+          "to": "/docs/reference/api/composables#useemailchange"
         },
         {
           "name": "useWorkspace",
-          "to": "/docs/reference/api/use-workspace"
+          "to": "/docs/reference/api/composables#useworkspace"
         },
         {
-          "name": "useReferralAdmin",
+          "name": "useAdminReferrals",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "usePasskeys",
-          "to": "/docs/reference/api/use-passkeys"
+          "to": "/docs/reference/api/composables#usepasskeys"
         },
         {
           "name": "useTwoFactor",
@@ -260,7 +276,7 @@
         },
         {
           "name": "useSessions",
-          "to": "/docs/reference/api/use-sessions"
+          "to": "/docs/reference/api/composables#usesessions"
         },
         {
           "name": "useSignInAlerts",
@@ -268,47 +284,47 @@
         },
         {
           "name": "useReauthentication",
-          "to": "/docs/reference/api/use-reauthentication"
+          "to": "/docs/reference/api/composables#usereauthentication"
         },
         {
           "name": "useAuditLog",
-          "to": "/docs/reference/api/use-audit-log"
+          "to": "/docs/reference/api/composables#useauditlog"
         },
         {
           "name": "useAccount",
-          "to": "/docs/reference/api/use-account"
+          "to": "/docs/reference/api/composables#useaccount"
         },
         {
           "name": "useConsents",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useAdmin",
-          "to": "/docs/reference/api/use-admin"
+          "name": "useAdminDirectory",
+          "to": "/docs/reference/api/composables#useadmindirectory"
         },
         {
           "name": "useAccessPhase",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useaccessphase"
         },
         {
           "name": "useInvite",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useinvite"
         },
         {
           "name": "useMemberTicket",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#usememberticket"
         },
         {
-          "name": "useAccessAdmin",
-          "to": "/docs/reference/api/use-access"
+          "name": "useAdminAccess",
+          "to": "/docs/reference/api/composables#useadminaccess"
         },
         {
           "name": "useWaitlist",
-          "to": "/docs/reference/api/use-waitlist"
+          "to": "/docs/reference/api/composables#usewaitlist"
         },
         {
-          "name": "useWaitlistAdmin",
-          "to": "/docs/reference/api/use-waitlist-admin"
+          "name": "useAdminWaitlist",
+          "to": "/docs/reference/api/composables#useadminwaitlist"
         },
         {
           "name": "useOnboarding",
@@ -319,12 +335,64 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useHowDidYouHear",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAccessDenied",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useReturnPath",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useAuthForm",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useReauthenticateDialog",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useConsentPrompt",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useOnboardingFlow",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAccountData",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAcceptInvitation",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useProfileSettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useSecuritySettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useWorkspaceSettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminUsers",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminWorkspaces",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useHumanCheck",
-          "to": "/docs/reference/api/use-human-check"
+          "to": "/docs/reference/api/composables#usehumancheck"
         }
       ]
     },
@@ -351,42 +419,14 @@
       ]
     },
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
-          "name": "setupAuth",
-          "to": "/docs/reference/api/auth"
-        },
-        {
-          "name": "createFunctions",
-          "to": "/docs/reference/api/functions"
-        },
-        {
           "name": "defineActivation",
-          "to": "/docs/reference/api/audit"
+          "to": "/docs/reference/api/events"
         },
         {
-          "name": "setupAudit",
-          "to": "/docs/reference/api/audit"
-        },
-        {
-          "name": "setupAccess",
-          "to": "/docs/reference/api/access"
-        },
-        {
-          "name": "setupWaitlist",
-          "to": "/docs/reference/api/access"
-        },
-        {
-          "name": "setupAccount",
-          "to": "/docs/reference/api/account"
-        },
-        {
-          "name": "setupAdmin",
-          "to": "/docs/reference/api/admin"
-        },
-        {
-          "name": "defineBackendAuthConfig",
+          "name": "defineAuthConfig",
           "to": "/docs/reference/api/auth-config"
         }
       ]
@@ -404,6 +444,10 @@
         },
         {
           "name": "PROTECTION_PROOF_SECRET",
+          "to": "/docs/reference/configuration/environment-variables#every-variable"
+        },
+        {
+          "name": "PROTECTION_CLIENT_IP_HEADER",
           "to": "/docs/reference/configuration/environment-variables#every-variable"
         },
         {
@@ -456,12 +500,12 @@
           "to": "/docs/reference/cli/diagnostics#admin-bootstrap"
         },
         {
-          "name": "page-paths",
-          "to": "/docs/reference/cli/diagnostics#page-paths"
+          "name": "account-deletions",
+          "to": "/docs/reference/cli/diagnostics#account-deletions"
         },
         {
-          "name": "auth-provider",
-          "to": "/docs/reference/cli/diagnostics#auth-provider"
+          "name": "page-paths",
+          "to": "/docs/reference/cli/diagnostics#page-paths"
         },
         {
           "name": "bot-protection",
@@ -570,43 +614,43 @@
       "items": [
         {
           "name": "useBilling",
-          "to": "/docs/reference/api/use-billing"
+          "to": "/docs/reference/api/composables#usebilling"
         },
         {
           "name": "useFeatures",
-          "to": "/docs/reference/api/use-features"
+          "to": "/docs/reference/api/composables#usefeatures"
         },
         {
           "name": "useCredits",
-          "to": "/docs/reference/api/use-credits"
+          "to": "/docs/reference/api/composables#usecredits"
         },
         {
           "name": "usePricing",
-          "to": "/docs/reference/api/use-pricing"
+          "to": "/docs/reference/api/composables#usepricing"
         },
         {
-          "name": "usePlanChange",
-          "to": "/docs/reference/api/use-plan-change"
+          "name": "usePricingTable",
+          "to": "/docs/reference/api/composables#usepricingtable"
         },
         {
-          "name": "useBillingSection",
-          "to": "/docs/reference/api/use-billing-section"
+          "name": "useWorkspaceBilling",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "useCampaign",
-          "to": "/docs/reference/api/use-campaign"
+          "to": "/docs/reference/api/composables#usecampaign"
         },
         {
           "name": "useOrders",
-          "to": "/docs/reference/api/use-orders"
+          "to": "/docs/reference/api/composables#useorders"
         },
         {
           "name": "useUsage",
-          "to": "/docs/reference/api/use-usage"
+          "to": "/docs/reference/api/composables#useusage"
         },
         {
           "name": "useGifts",
-          "to": "/docs/reference/api/use-gifts"
+          "to": "/docs/reference/api/composables#usegifts"
         },
         {
           "name": "useGiftList",
@@ -629,8 +673,28 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "formatBillingAmount",
+          "name": "useBillingCheckoutLink",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBillingPortalLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUpgradePrompt",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useCancelFlow",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useWithdrawalButton",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "formatMoney",
+          "to": "/docs/reference/api/composables#formatmoney"
         }
       ]
     },
@@ -644,26 +708,10 @@
       ]
     },
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
-          "name": "createCommerceProvider",
-          "to": "/docs/reference/api/billing"
-        },
-        {
-          "name": "createCommerceWebhookHandler",
-          "to": "/docs/reference/api/billing"
-        },
-        {
-          "name": "defineBillingCatalog",
-          "to": "/docs/reference/api/billing"
-        },
-        {
-          "name": "setupBilling",
-          "to": "/docs/reference/api/billing"
-        },
-        {
-          "name": "setupReferrals",
+          "name": "defineCatalog",
           "to": "/docs/reference/api/billing"
         }
       ]
@@ -721,6 +769,18 @@
           "to": "/docs/reference/cli/diagnostics#billing-meter-usage"
         },
         {
+          "name": "billing-meter-mirror",
+          "to": "/docs/reference/cli/diagnostics#billing-meter-mirror"
+        },
+        {
+          "name": "billing-effects",
+          "to": "/docs/reference/cli/diagnostics#billing-effects"
+        },
+        {
+          "name": "billing-sweep-handle",
+          "to": "/docs/reference/cli/diagnostics#billing-sweep-handle"
+        },
+        {
           "name": "billing-organization",
           "to": "/docs/reference/cli/diagnostics#billing-organization"
         },
@@ -737,8 +797,8 @@
           "to": "/docs/reference/cli/diagnostics#billing-proration"
         },
         {
-          "name": "billing-benefit-grace",
-          "to": "/docs/reference/cli/diagnostics#billing-benefit-grace"
+          "name": "billing-feature-grace",
+          "to": "/docs/reference/cli/diagnostics#billing-feature-grace"
         },
         {
           "name": "billing-trial-abuse",
@@ -753,10 +813,6 @@
           "to": "/docs/reference/cli/diagnostics#billing-customer-emails"
         },
         {
-          "name": "billing-team-customers",
-          "to": "/docs/reference/cli/diagnostics#billing-team-customers"
-        },
-        {
           "name": "billing-checkout-links",
           "to": "/docs/reference/cli/diagnostics#billing-checkout-links"
         },
@@ -765,24 +821,28 @@
           "to": "/docs/reference/cli/diagnostics#billing-currency"
         },
         {
-          "name": "billing-plan-benefits",
-          "to": "/docs/reference/cli/diagnostics#billing-plan-benefits"
+          "name": "billing-plan-features",
+          "to": "/docs/reference/cli/diagnostics#billing-plan-features"
         },
         {
           "name": "billing-catalog-drift",
           "to": "/docs/reference/cli/diagnostics#billing-catalog-drift"
         },
         {
-          "name": "billing-gift-twins",
-          "to": "/docs/reference/cli/diagnostics#billing-gift-twins"
+          "name": "billing-credit-features",
+          "to": "/docs/reference/cli/diagnostics#billing-credit-features"
         },
         {
-          "name": "billing-pass-products",
-          "to": "/docs/reference/cli/diagnostics#billing-pass-products"
+          "name": "billing-catalog-missing",
+          "to": "/docs/reference/cli/diagnostics#billing-catalog-missing"
         },
         {
-          "name": "billing-feature-benefits",
-          "to": "/docs/reference/cli/diagnostics#billing-feature-benefits"
+          "name": "billing-gift-products",
+          "to": "/docs/reference/cli/diagnostics#billing-gift-products"
+        },
+        {
+          "name": "billing-feature-flags",
+          "to": "/docs/reference/cli/diagnostics#billing-feature-flags"
         },
         {
           "name": "billing-promotion-limits",
@@ -791,10 +851,6 @@
         {
           "name": "billing-promotion-portal",
           "to": "/docs/reference/cli/diagnostics#billing-promotion-portal"
-        },
-        {
-          "name": "billing-provider-sdk",
-          "to": "/docs/reference/cli/diagnostics#billing-provider-sdk"
         },
         {
           "name": "billing-adapter-ids",
@@ -878,7 +934,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useAnnouncementsAdmin",
+          "name": "useAdminAnnouncements",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -886,16 +942,16 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useInboxAdmin",
+          "name": "useAdminInbox",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "useEmailStatus",
-          "to": "/docs/reference/api/use-email-status"
+          "to": "/docs/reference/api/composables#useemailstatus"
         },
         {
           "name": "useSandboxInbox",
-          "to": "/docs/reference/api/use-sandbox-inbox"
+          "to": "/docs/reference/api/composables#usesandboxinbox"
         }
       ]
     },
@@ -905,23 +961,6 @@
         {
           "name": "/email/events",
           "to": "/docs/reference/backend/http-routes"
-        }
-      ]
-    },
-    {
-      "kind": "Setup helpers",
-      "items": [
-        {
-          "name": "setupEmail",
-          "to": "/docs/reference/api/email"
-        },
-        {
-          "name": "defineEmailSequence",
-          "to": "/docs/reference/api/workflows"
-        },
-        {
-          "name": "setupNotifications",
-          "to": "/docs/reference/api/notifications"
         }
       ]
     },
@@ -1056,11 +1095,11 @@
       "items": [
         {
           "name": "useAiStream",
-          "to": "/docs/reference/api/use-ai-stream"
+          "to": "/docs/reference/api/composables#useaistream"
         },
         {
           "name": "useJob",
-          "to": "/docs/reference/api/use-job"
+          "to": "/docs/reference/api/composables#usejob"
         },
         {
           "name": "useAiLabel",
@@ -1078,19 +1117,6 @@
         {
           "name": "/ai/stream",
           "to": "/docs/reference/backend/http-routes"
-        }
-      ]
-    },
-    {
-      "kind": "Setup helpers",
-      "items": [
-        {
-          "name": "defineJobQueue",
-          "to": "/docs/reference/api/ai"
-        },
-        {
-          "name": "setupAi",
-          "to": "/docs/reference/api/ai"
         }
       ]
     },
@@ -1179,8 +1205,12 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useConnectionStatus",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useSearch",
-          "to": "/docs/reference/api/use-search"
+          "to": "/docs/reference/api/composables#usesearch"
         },
         {
           "name": "useRoomPresence",
@@ -1212,32 +1242,7 @@
         },
         {
           "name": "useWorkflowStatus",
-          "to": "/docs/reference/api/use-workflow"
-        }
-      ]
-    },
-    {
-      "kind": "Setup helpers",
-      "items": [
-        {
-          "name": "defineRetention",
-          "to": "/docs/reference/api/functions"
-        },
-        {
-          "name": "setupPresence",
-          "to": "/docs/reference/api/presence"
-        },
-        {
-          "name": "defineSearch",
-          "to": "/docs/reference/api/search"
-        },
-        {
-          "name": "setupWorkflows",
-          "to": "/docs/reference/api/workflows"
-        },
-        {
-          "name": "setupStorage",
-          "to": "/docs/reference/api/storage"
+          "to": "/docs/reference/api/composables#useworkflowstatus"
         }
       ]
     }
@@ -1501,16 +1506,24 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useGate",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBackendNotices",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useBackendConfig",
-          "to": "/docs/reference/api/use-backend-config"
+          "to": "/docs/reference/api/composables#usebackendconfig"
         },
         {
           "name": "useLabels",
-          "to": "/docs/reference/api/use-labels"
+          "to": "/docs/reference/api/composables#uselabels"
         },
         {
-          "name": "useBackendPagePath",
-          "to": "/docs/reference/api/use-backend-page-path"
+          "name": "usePagePath",
+          "to": "/docs/reference/api/composables#usepagepath"
         }
       ]
     }
@@ -1571,11 +1584,11 @@
       "items": [
         {
           "name": "useFlag",
-          "to": "/docs/reference/api/use-flags"
+          "to": "/docs/reference/api/composables#useflag"
         },
         {
-          "name": "useFlagAdmin",
-          "to": "/docs/reference/api/use-flags"
+          "name": "useAdminFlags",
+          "to": "/docs/reference/api/composables#useadminflags"
         },
         {
           "name": "useReportForm",
@@ -1586,28 +1599,36 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useExperiment",
+          "name": "useLegalProcessors",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalStorage",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalDetail",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalVersion",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalContactPoints",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalModeration",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         }
       ]
     },
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
-          "name": "setupRateLimiter",
-          "to": "/docs/reference/api/rate-limit"
-        },
-        {
-          "name": "setupWebhooks",
-          "to": "/docs/reference/api/admin"
-        },
-        {
           "name": "defineFlags",
-          "to": "/docs/reference/api/flags"
-        },
-        {
-          "name": "setupFlags",
           "to": "/docs/reference/api/flags"
         }
       ]
@@ -1663,9 +1684,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "76 in all",
+          "name": "102 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "76 composables in all"
+          "label": "102 composables in all"
         }
       ]
     },
@@ -1690,12 +1711,12 @@
       ]
     },
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
-          "name": "29 in all",
-          "to": "/docs/reference/backend",
-          "label": "29 setup helpers in all"
+          "name": "5 in all",
+          "to": "/docs/reference/cheat-sheet#backend-helpers",
+          "label": "5 backend helpers in all"
         }
       ]
     },
@@ -1703,9 +1724,9 @@
       "kind": "Environment variables",
       "items": [
         {
-          "name": "26 in all",
+          "name": "28 in all",
           "to": "/docs/reference/configuration/environment-variables#every-variable",
-          "label": "26 environment variables in all"
+          "label": "28 environment variables in all"
         }
       ]
     },
@@ -1713,9 +1734,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "115 in all",
+          "name": "119 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "115 findings in all"
+          "label": "119 findings in all"
         }
       ]
     }
@@ -1723,6 +1744,15 @@
   "first-run": [
     {
       "kind": "Your files",
+      "items": [
+        {
+          "name": "backend/backend.ts",
+          "to": "/docs/reference/configuration/project-files#every-file"
+        }
+      ]
+    },
+    {
+      "kind": "Managed and generated files",
       "items": [
         {
           "name": "backend/convex.config.ts",
@@ -1733,84 +1763,15 @@
           "to": "/docs/reference/configuration/project-files#every-file"
         },
         {
-          "name": "backend/auth.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
           "name": "backend/http.ts",
           "to": "/docs/reference/configuration/project-files#every-file"
         },
         {
-          "name": "backend/billing.catalog.ts",
+          "name": "backend/config.generated.ts",
           "to": "/docs/reference/configuration/project-files#every-file"
         },
         {
-          "name": "backend/ai.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/functions.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/billing.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/email.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/rateLimiter.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/workflows.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/audit.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/notifications.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/account.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/admin.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/webhooks.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/flags.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/paths.generated.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/brand.generated.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/labels.generated.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        }
-      ]
-    },
-    {
-      "kind": "Regenerated files",
-      "items": [
-        {
-          "name": "backend/billing.generated.ts",
+          "name": "backend/api.lock.json",
           "to": "/docs/reference/configuration/project-files#every-file"
         },
         {
@@ -1930,7 +1891,7 @@
       "items": [
         {
           "name": "useAuth",
-          "to": "/docs/reference/api/use-auth"
+          "to": "/docs/reference/api/composables#useauth"
         },
         {
           "name": "useConnectionState",
@@ -1941,60 +1902,64 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useConnectionStatus",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useLoginFlow",
-          "to": "/docs/reference/api/use-login-flow"
+          "to": "/docs/reference/api/composables#useloginflow"
         },
         {
           "name": "useEmailChange",
-          "to": "/docs/reference/api/use-email-change"
+          "to": "/docs/reference/api/composables#useemailchange"
         },
         {
           "name": "useWorkspace",
-          "to": "/docs/reference/api/use-workspace"
+          "to": "/docs/reference/api/composables#useworkspace"
         },
         {
           "name": "useSearch",
-          "to": "/docs/reference/api/use-search"
+          "to": "/docs/reference/api/composables#usesearch"
         },
         {
           "name": "useBilling",
-          "to": "/docs/reference/api/use-billing"
+          "to": "/docs/reference/api/composables#usebilling"
         },
         {
           "name": "useFeatures",
-          "to": "/docs/reference/api/use-features"
+          "to": "/docs/reference/api/composables#usefeatures"
         },
         {
           "name": "useCredits",
-          "to": "/docs/reference/api/use-credits"
+          "to": "/docs/reference/api/composables#usecredits"
         },
         {
           "name": "usePricing",
-          "to": "/docs/reference/api/use-pricing"
+          "to": "/docs/reference/api/composables#usepricing"
         },
         {
-          "name": "usePlanChange",
-          "to": "/docs/reference/api/use-plan-change"
+          "name": "usePricingTable",
+          "to": "/docs/reference/api/composables#usepricingtable"
         },
         {
-          "name": "useBillingSection",
-          "to": "/docs/reference/api/use-billing-section"
+          "name": "useWorkspaceBilling",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "useCampaign",
-          "to": "/docs/reference/api/use-campaign"
+          "to": "/docs/reference/api/composables#usecampaign"
         },
         {
           "name": "useOrders",
-          "to": "/docs/reference/api/use-orders"
+          "to": "/docs/reference/api/composables#useorders"
         },
         {
           "name": "useUsage",
-          "to": "/docs/reference/api/use-usage"
+          "to": "/docs/reference/api/composables#useusage"
         },
         {
           "name": "useGifts",
-          "to": "/docs/reference/api/use-gifts"
+          "to": "/docs/reference/api/composables#usegifts"
         },
         {
           "name": "useGiftList",
@@ -2017,12 +1982,32 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useReferralAdmin",
+          "name": "useAdminReferrals",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBillingCheckoutLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBillingPortalLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUpgradePrompt",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useCancelFlow",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useWithdrawalButton",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "usePasskeys",
-          "to": "/docs/reference/api/use-passkeys"
+          "to": "/docs/reference/api/composables#usepasskeys"
         },
         {
           "name": "useTwoFactor",
@@ -2034,7 +2019,7 @@
         },
         {
           "name": "useSessions",
-          "to": "/docs/reference/api/use-sessions"
+          "to": "/docs/reference/api/composables#usesessions"
         },
         {
           "name": "useSignInAlerts",
@@ -2042,55 +2027,55 @@
         },
         {
           "name": "useReauthentication",
-          "to": "/docs/reference/api/use-reauthentication"
+          "to": "/docs/reference/api/composables#usereauthentication"
         },
         {
           "name": "useAuditLog",
-          "to": "/docs/reference/api/use-audit-log"
+          "to": "/docs/reference/api/composables#useauditlog"
         },
         {
           "name": "useAccount",
-          "to": "/docs/reference/api/use-account"
+          "to": "/docs/reference/api/composables#useaccount"
         },
         {
           "name": "useConsents",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useAdmin",
-          "to": "/docs/reference/api/use-admin"
+          "name": "useAdminDirectory",
+          "to": "/docs/reference/api/composables#useadmindirectory"
         },
         {
           "name": "useFlag",
-          "to": "/docs/reference/api/use-flags"
+          "to": "/docs/reference/api/composables#useflag"
         },
         {
-          "name": "useFlagAdmin",
-          "to": "/docs/reference/api/use-flags"
+          "name": "useAdminFlags",
+          "to": "/docs/reference/api/composables#useadminflags"
         },
         {
           "name": "useAccessPhase",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useaccessphase"
         },
         {
           "name": "useInvite",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useinvite"
         },
         {
           "name": "useMemberTicket",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#usememberticket"
         },
         {
-          "name": "useAccessAdmin",
-          "to": "/docs/reference/api/use-access"
+          "name": "useAdminAccess",
+          "to": "/docs/reference/api/composables#useadminaccess"
         },
         {
           "name": "useWaitlist",
-          "to": "/docs/reference/api/use-waitlist"
+          "to": "/docs/reference/api/composables#usewaitlist"
         },
         {
-          "name": "useWaitlistAdmin",
-          "to": "/docs/reference/api/use-waitlist-admin"
+          "name": "useAdminWaitlist",
+          "to": "/docs/reference/api/composables#useadminwaitlist"
         },
         {
           "name": "useShareLink",
@@ -2141,7 +2126,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useAnnouncementsAdmin",
+          "name": "useAdminAnnouncements",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -2165,7 +2150,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useExperiment",
+          "name": "useHowDidYouHear",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -2173,7 +2158,43 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useInboxAdmin",
+          "name": "useGate",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBackendNotices",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAccessDenied",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalProcessors",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalStorage",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalDetail",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalVersion",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalContactPoints",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalModeration",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminInbox",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -2181,44 +2202,88 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "formatBillingAmount",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "name": "formatMoney",
+          "to": "/docs/reference/api/composables#formatmoney"
         },
         {
           "name": "useBackendConfig",
-          "to": "/docs/reference/api/use-backend-config"
+          "to": "/docs/reference/api/composables#usebackendconfig"
         },
         {
           "name": "useLabels",
-          "to": "/docs/reference/api/use-labels"
+          "to": "/docs/reference/api/composables#uselabels"
         },
         {
-          "name": "useBackendPagePath",
-          "to": "/docs/reference/api/use-backend-page-path"
+          "name": "usePagePath",
+          "to": "/docs/reference/api/composables#usepagepath"
         },
         {
           "name": "useReturnPath",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useAuthForm",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useReauthenticateDialog",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useConsentPrompt",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useOnboardingFlow",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAccountData",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAcceptInvitation",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useProfileSettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useSecuritySettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useWorkspaceSettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminUsers",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminWorkspaces",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useEmailStatus",
-          "to": "/docs/reference/api/use-email-status"
+          "to": "/docs/reference/api/composables#useemailstatus"
         },
         {
           "name": "useSandboxInbox",
-          "to": "/docs/reference/api/use-sandbox-inbox"
+          "to": "/docs/reference/api/composables#usesandboxinbox"
         },
         {
           "name": "useWorkflowStatus",
-          "to": "/docs/reference/api/use-workflow"
+          "to": "/docs/reference/api/composables#useworkflowstatus"
         },
         {
           "name": "useAiStream",
-          "to": "/docs/reference/api/use-ai-stream"
+          "to": "/docs/reference/api/composables#useaistream"
         },
         {
           "name": "useJob",
-          "to": "/docs/reference/api/use-job"
+          "to": "/docs/reference/api/composables#usejob"
         },
         {
           "name": "useAiLabel",
@@ -2230,7 +2295,7 @@
         },
         {
           "name": "useHumanCheck",
-          "to": "/docs/reference/api/use-human-check"
+          "to": "/docs/reference/api/composables#usehumancheck"
         }
       ]
     },
@@ -2429,147 +2494,155 @@
       "items": [
         {
           "name": "sessions",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "verifications",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "rateLimits",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "aiRequests",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "invitations",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
+        },
+        {
+          "name": "welcomes",
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "auditEvents",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "notifications",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "announcements",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "lifecycleRuns",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "accountExports",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "failedErasures",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "waitlistJoins",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "memberTickets",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "waitlistMirror",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "files",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "expiredFiles",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
+        },
+        {
+          "name": "creditHolds",
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "jobs",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "guestTries",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "aiCosts",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "aiFlags",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "aiCostDays",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "knownDevices",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "suppressions",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "monitoringAlerts",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "contactMessages",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "inboundMessages",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "replyAddresses",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "reports",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "reportDecisions",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingDeletions",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingConsents",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingWithdrawals",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingSaveOffers",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingLifecycleMarks",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "secretOutbox",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "emailRecords",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         }
       ]
     }

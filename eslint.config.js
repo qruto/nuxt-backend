@@ -99,7 +99,7 @@ export default createConfigForNuxt({
     // adapter sorts by creation time it needs an index of exactly the queried
     // fields, so an index that prefixes a longer one is not redundant there.
     {
-      files: ['src/convex/components/backend/schema.ts'],
+      files: ['src/convex/components/backend/schema.ts', 'src/convex/components/backend/schema/*.ts'],
       rules: {
         '@convex-dev/no-duplicate-indexes': 'off',
       },

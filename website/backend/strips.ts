@@ -1,16 +1,15 @@
-import { backendError } from 'nuxt-backend/functions'
+import { backendError } from 'nuxt-backend/server'
 import { generateText, type LanguageModel } from 'ai'
 import { v } from 'convex/values'
 import { api, internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, internalQuery, type MutationCtx, query, type QueryCtx } from './_generated/server'
-import { ai } from './ai'
-import { audit } from './audit'
 import { cannedIdea, cannedPanels, isDemo } from './demo'
-import { workspace } from './functions'
+import { backend, member } from './backend'
 import { jobs } from './jobs'
-import { notifications } from './notifications'
-import { storage } from './storage'
+import schema from './schema'
+
+const { ai, events, notifications, storage } = backend
 
 const PANELS = 3
 
@@ -18,11 +17,24 @@ const PANELS = 3
 const DRAW_COST = 30
 
 // The strip functions. Each reads and writes only the caller's workspace:
-// `workspace` functions run for a signed-in member, and `ctx.workspace` is
-// the caller's active workspace, read fresh on every call.
+// `member` functions run for a signed-in member, and `ctx.workspace` is
+// the caller's active workspace, read fresh on every call. Each says what it
+// answers (`returns`): the page reads its type from there, and Convex
+// checks every answer against it.
 
-export const list = workspace.query({
+/** A strip as stored: the table's fields and the document's own. */
+const strip = v.object({ ...schema.tables.strips.validator.fields, _id: v.id('strips'), _creationTime: v.number() })
+
+/** A strip as its page reads it: each panel with its image's URL, and what drawing it costs (`null`: not yet). */
+const stripView = v.object({
+  ...strip.fields,
+  panels: v.array(v.object({ imageId: v.string(), caption: v.string(), url: v.union(v.string(), v.null()) })),
+  cost: v.union(v.number(), v.null()),
+})
+
+export const list = member.query({
   args: {},
+  returns: v.array(strip),
   handler: async (ctx) => {
     const strips = await ctx.db
       .query('strips')
@@ -33,8 +45,9 @@ export const list = workspace.query({
   },
 })
 
-export const get = workspace.query({
+export const get = member.query({
   args: { id: v.id('strips') },
+  returns: v.union(stripView, v.null()),
   handler: async (ctx, { id }) => {
     const strip = await ctx.db.get('strips', id)
     if (strip?.workspaceId !== ctx.workspace.id || strip.hidden) return null
@@ -73,8 +86,9 @@ async function withUrls(ctx: QueryCtx, panels: Doc<'strips'>['panels']) {
 // canned ideas (demo.ts) by its id. On the public demo, anyone may sign up
 // and the model calls are real, so an idea of one's own asks for a session
 // signed in with a passkey: `forbidden`, reason `passkey_required`.
-export const create = workspace.mutation({
+export const create = member.mutation({
   args: { idea: v.optional(v.string()), ideaId: v.optional(v.string()) },
+  returns: v.id('strips'),
   handler: async (ctx, { idea, ideaId }) => {
     if ((idea === undefined) === (ideaId === undefined)) throw backendError('invalid_input', { field: 'idea', reason: 'idea_or_ideaId' })
     let text: string
@@ -134,8 +148,9 @@ export const keepPhoto = internalMutation({
 // for the daily sweep of unclaimed files. Any other failure (another
 // workspace's strip, a provider down) says nothing about the file, so it
 // stays for a retry.
-export const attachPhoto = workspace.action({
+export const attachPhoto = member.action({
   args: { id: v.id('strips'), photoId: v.string() },
+  returns: v.null(),
   handler: async (ctx, { id, photoId }) => {
     await storage.acceptUpload(ctx, photoId, {
       check: () => ctx.runQuery(internal.strips.checkPhoto, { id, photoId, workspaceId: ctx.workspace.id }),
@@ -236,10 +251,10 @@ export const read = internalQuery({
 })
 
 // A finished strip tells its author: the backend event recorded here
-// becomes a notification (notifications.ts), in the inbox, by email and as
+// becomes a notification (the `notifications` key of backend.ts), in the inbox, by email and as
 // a push, on each channel the author left on. Its link goes through routes.ts.
 async function announceReady(ctx: MutationCtx, strip: Doc<'strips'>) {
-  await audit.recordBackendEvent(ctx, {
+  await events.recordBackendEvent(ctx, {
     type: 'app.strip_ready',
     subjectId: strip.authorId,
     entityId: strip.workspaceId,
@@ -275,8 +290,9 @@ export const savePanel = internalMutation({
 // instead: no job, no model call and no credits, and until the seed job
 // drew it, nothing at all (`not_ready`, reason `idea_not_drawn`). The copy
 // is the cache's panels, so a photo on the strip plays no part in it.
-export const generate = workspace.mutation({
+export const generate = member.mutation({
   args: { id: v.id('strips') },
+  returns: v.null(),
   handler: async (ctx, { id }) => {
     const strip = ownStrip(await ctx.db.get('strips', id), ctx.workspace.id)
     if (strip.status !== 'draft') throw backendError('invalid_input', { field: 'id', reason: 'already_generated' })
@@ -299,8 +315,9 @@ export const generate = workspace.mutation({
 // deletes a finished one after 30 days) stopped long ago. While the job
 // still runs, or once it is done, there is nothing to retry
 // (`invalid_input`, reason `not_stopped`).
-export const retry = workspace.mutation({
+export const retry = member.mutation({
   args: { id: v.id('strips') },
+  returns: v.null(),
   handler: async (ctx, { id }) => {
     const strip = ownStrip(await ctx.db.get('strips', id), ctx.workspace.id)
     if (strip.status !== 'queued' || !strip.jobId) throw backendError('invalid_input', { field: 'id', reason: 'not_stopped' })
@@ -341,7 +358,7 @@ export async function deleteStrip(ctx: MutationCtx, strip: Doc<'strips'>) {
   await notifications.forget(ctx, { kind: 'app.strip_ready', target: strip._id })
 }
 
-// An account's strips join its export and its erasure (account.ts): the
+// An account's strips join its export and its erasure (the `account` key of backend.ts): the
 // export lists what each strip holds, and the erasure deletes the strips
 // the account started, with their photos, panels, share links and
 // notifications (deleteStrip). Deleted, not anonymised: the idea is the
@@ -374,5 +391,20 @@ export const forgetFor = internalMutation({
       await ctx.db.delete('strips', strip._id)
     }
     return { done: strips.length < 50 }
+  },
+})
+
+// A deleted workspace's strips go with it (the `'workspace:deleted'` hook of
+// backend.ts): some in each call, which schedules the next one while any are
+// left.
+export const eraseFor = internalMutation({
+  args: { workspaceId: v.string() },
+  handler: async (ctx, { workspaceId }): Promise<void> => {
+    const strips = await ctx.db.query('strips').withIndex('by_workspace', q => q.eq('workspaceId', workspaceId)).take(50)
+    for (const strip of strips) {
+      await deleteStrip(ctx, strip)
+      await ctx.db.delete('strips', strip._id)
+    }
+    if (strips.length === 50) await ctx.scheduler.runAfter(0, internal.strips.eraseFor, { workspaceId })
   },
 })

@@ -10,9 +10,9 @@
  * In the core, skills/nuxt-backend/:
  * - `references/surface.json`: every public name, by kind: the import paths
  *   and what each exports, the auto-imports, the pages, the CLI, the error
- *   codes, the doctor findings, the env and the scaffold's function contract.
- * - `references/renames.json`: the rename map (src/guidance/renames.ts),
- *   with a link into the Upgrade page per entry.
+ *   codes, the doctor findings, the env and the packaged functions.
+ * - `references/renames.json`: the rename map (src/guidance/renames/),
+ *   with a link into the Upgrade page per section.
  * - `references/api.md`: the manifest with each name's doc comment.
  * - In `SKILL.md`, the blocks between `<!-- generated:<name> -->` and
  *   `<!-- /generated:<name> -->`: the router to the task skills, its own
@@ -39,13 +39,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { main } from '../src/cli/main.ts'
-import { COMMAND_CONTRACTS } from '../src/cli/contract.ts'
+import { COMMAND_CONTRACTS, loadCommandTree } from '../src/cli/contract.ts'
 import { REQUIRED_FUNCTION_EXPORTS } from '../src/contract.ts'
-import { BACKEND_ERRORS } from '../src/convex/errors.ts'
-import { BACKEND_ENV } from '../src/env-registry.ts'
-import { FINDINGS } from '../src/findings/index.ts'
-import { CAPABILITY_NAMES, capabilityOfEnv, CAPABILITIES } from '../src/capabilities/index.ts'
-import { headingAnchor, PREVIEW_UPGRADE_PAGE, RENAMES, sectionUrl } from '../src/guidance/renames.ts'
+import { BACKEND_ERRORS } from '../src/convex/core/errors.ts'
+import { BACKEND_ENV } from '../src/convex/core/env-registry.ts'
+import { FINDINGS } from '../src/diagnostics/findings/index.ts'
+import { CAPABILITY_NAMES, capabilityOfEnv, CAPABILITIES } from '../src/convex/core/capabilities/index.ts'
+import { ARCHIVED_UPGRADE_PAGE, headingAnchor, PREVIEW_UPGRADE_PAGE, RENAMES, sectionUrl } from '../src/guidance/renames/index.ts'
+import { packRenames } from '../src/guidance/renames/map.ts'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../src/guidance/skills.ts'
 import { WRONG_NAMES } from '../src/guidance/wrong-names.ts'
 import { BACKEND_PAGE_DEFS } from '../src/pages/registry.ts'
@@ -115,8 +116,11 @@ const summary = doc => firstSentence(oneLine(doc))
 
 // ── The registries ───────────────────────────────────────────────────────────
 
+/** The CLI with every subcommand loaded, so each one has registered its contract. */
+const CLI = await loadCommandTree(main)
+
 /** Every command of the CLI by its path (`env push`), with its flags. */
-function cliCommands(command = main, path = []) {
+function cliCommands(command = CLI, path = []) {
   const subCommands = command.subCommands ?? {}
   if (Object.keys(subCommands).length === 0) {
     const description = (command.meta?.description ?? '').replace(/\s*\[[^\]]*\]$/, '')
@@ -134,7 +138,7 @@ function cliCommands(command = main, path = []) {
 
 /** Each error code's sentence, from the list in the doc comment over BACKEND_ERRORS. */
 function errorMeanings() {
-  const text = read('src/convex/errors.ts')
+  const text = read('src/convex/core/errors.ts')
   const doc = text.slice(text.lastIndexOf('/**', text.indexOf('export const BACKEND_ERRORS')), text.indexOf('export const BACKEND_ERRORS'))
   const flat = doc.split('\n').map(line => line.replace(/^\s*\*\/?\s?/, '')).join('\n')
   return Object.fromEntries([...flat.matchAll(/^- `(\w+)` — ([\s\S]*?)(?=\n- `|\n\s*$)/gm)].map(([, code, meaning]) => [code, oneLine(meaning).replace(/^\w/, letter => letter.toUpperCase())]))
@@ -161,8 +165,8 @@ function docsPages() {
 
 /** The rules `definePageMeta({ auth })` takes: the keys of `PageAccessRules`. */
 function pageAccessRuleKeys() {
-  const found = declarationOf('src/runtime/vue/utils/access-rules.ts', 'PageAccessRules')
-  if (!found || !ts.isInterfaceDeclaration(found.statement)) throw new Error('agent-guidance: found no PageAccessRules interface in src/runtime/vue/utils/access-rules.ts')
+  const found = declarationOf('src/runtime/auth/utils/access-rules.ts', 'PageAccessRules')
+  if (!found || !ts.isInterfaceDeclaration(found.statement)) throw new Error('agent-guidance: found no PageAccessRules interface in src/runtime/auth/utils/access-rules.ts')
   return found.statement.members.map(member => member.name.getText())
 }
 
@@ -235,16 +239,25 @@ export function surfaceManifest(data) {
 export { headingAnchor }
 
 /**
- * The rename map, as renames.json holds it: each entry with its Upgrade
- * page link.
+ * The rename map as JSON with one entry, one section and one scope per line:
+ * a search for an old name prints the whole entry, and a search for the
+ * section or the scope it names prints what that stands for.
  */
+function rowPerLine({ $comment, sections, scopes, renames }) {
+  const keyed = named => `{\n${Object.entries(named).map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(',\n')}\n  }`
+  return `{
+  "$comment": ${JSON.stringify($comment)},
+  "sections": ${keyed(sections)},
+  "scopes": ${keyed(scopes)},
+  "renames": [\n${renames.map(row => `    ${JSON.stringify(row)}`).join(',\n')}\n  ]
+}\n`
+}
+
+/** The rename map, as renames.json holds it ({@link packRenames}). */
 function renameMap() {
   return {
-    $comment: `Every public name a release renamed, reshaped or removed, with the Upgrade page section that explains it. \`npx nuxt-backend upgrade\` rewrites none of an app's code: the edit is yours. ${GENERATED_BY}`,
-    renames: RENAMES.map(item => ({
-      ...item,
-      url: sectionUrl(item.section),
-    })),
+    $comment: `Every public name a release since 0.7.0 renamed, reshaped or removed, with the Upgrade page section that explains it; the releases before are on the Upgrade page as 0.6.0 published it (${ARCHIVED_UPGRADE_PAGE}). \`npx nuxt-backend upgrade\` rewrites none of an app's code: the edit is yours. In an entry, \`section\` is a key of \`sections\`, which has that section's title and link, and each item of \`scope\` is a key of \`scopes\`, which has the globs it stands for, or else a glob itself. ${GENERATED_BY}`,
+    ...packRenames(RENAMES),
   }
 }
 
@@ -260,12 +273,11 @@ function table(head, rows) {
 /** Backticks around each `<Component>` a docs description names, so Markdown keeps the tag. */
 const tagsAsCode = text => text.replace(/(`[^`]*`)|<([A-Z]\w*)>/g, (match, quoted, tag) => quoted ?? code(`<${tag}>`))
 
-/** The composables or import path a docs `api` link names: `/docs/reference/api/use-credits` → `useCredits()`. */
+/** The composable or import path a docs `api` link names: `/docs/reference/api/composables#usecredits` → `useCredits()`. */
 function apiNames(api, data) {
-  const slug = /\/docs\/reference\/api\/([\w-]+)$/.exec(api ?? '')?.[1]
+  const [, slug, anchor] = /\/docs\/reference\/api\/([\w-]+)(?:#([\w-]+))?$/.exec(api ?? '') ?? []
   if (!slug) return []
-  const composables = data.composables.filter(item => item.file.endsWith(`/${slug}.ts`)).map(item => code(`${item.name}()`))
-  if (composables.length > 0) return composables
+  if (slug === 'composables') return data.composables.filter(item => item.name.toLowerCase() === anchor).map(item => code(`${item.name}()`))
   const slugOf = path => path === 'nuxt-backend' ? 'module' : path.slice('nuxt-backend/'.length).replace(/[/.]/g, '-')
   const entry = data.entries.find(item => slugOf(item.path) === slug)
   return entry ? [code(entry.path)] : []
@@ -297,7 +309,7 @@ const under = (route, prefix) => route === prefix || route.startsWith(`${prefix}
 
 /**
  * The skill a docs route belongs to: the one whose `docs` holds the longest
- * prefix of it, so `/docs/ship/releases/upgrade` goes to the upgrade skill
+ * prefix of it, so `/docs/operate/releases/upgrade` goes to the upgrade skill
  * and the rest of `/docs/ship` to the ship skill. Undefined when none does.
  */
 export function skillOf(route) {
@@ -374,6 +386,8 @@ export function knownNames(data) {
     ...data.aliases,
     ...data.server,
     ...Object.values(data.base).flat(),
+    // The env contract's names: a variable renamed to one of them is a public name too.
+    ...(data.env ?? []).map(item => item.name),
   ])
 }
 
@@ -382,19 +396,30 @@ export function knownNames(data) {
  * called each one. A plain rename whose new name the package does not have
  * stops the generator, since it would send an agent to a name that isn't
  * there: mark an option or a field `reshaped`, or spell it with its call.
+ * A rename to what a component hands its parts (`injectAuthFormContext`)
+ * is no public name: only a part an app ejected imports it, through
+ * `#backend/runtime`, so it stays out of the list.
  */
 export function renamedNames(data) {
   const plain = /^(?:<\w+>|[a-z_]\w*(?:\(\))?)$/i
   const known = knownNames(data)
-  const renamed = RENAMES.filter(entry => entry.change === 'renamed' && plain.test(entry.from) && entry.to && plain.test(entry.to))
+  const ejected = partNames()
+  const renamed = RENAMES.filter(entry => entry.change === 'renamed' && plain.test(entry.from) && entry.to && plain.test(entry.to) && !ejected.has(bareName(entry.to)))
   const unknown = renamed.filter(entry => !known.has(bareName(entry.to)))
   if (unknown.length > 0) throw new Error(`agent-guidance: a plain rename must lead to a public name, and ${unknown.map(entry => `${entry.from} → ${entry.to}`).join(', ')} does not`)
   return renamed.map(entry => ({ wrong: entry.from, right: entry.to, note: entry.note }))
 }
 
+/** What the runtime's component folders export: the names an ejected part imports through `#backend/runtime`. */
+function partNames() {
+  const runtime = 'src/runtime'
+  const folders = readdirSync(runtime, { recursive: true }).filter(path => /(?:^|[\\/])components(?:[\\/]|$)/.test(path) && statSync(join(runtime, path)).isDirectory())
+  return new Set(folders.flatMap(folder => readdirSync(join(runtime, folder)).filter(name => name.endsWith('.ts')).flatMap(name => [...readFileSync(join(runtime, folder, name), 'utf8').matchAll(/^export (?:function|const|type|interface) (\w+)/gm)].map(match => match[1]))))
+}
+
 /** SKILL.md's wrong-name list: the guesses, one line per kind. */
 function wrongNamesBlock() {
-  // The function names are in api.md, beside the scaffold's function contract.
+  // The function names are in api.md, beside the packaged functions.
   const KINDS = { composable: 'Composables', component: 'Components', env: 'Env', command: 'Commands (`npx nuxt-backend …`)', import: 'Imports' }
   return Object.entries(KINDS).map(([kind, title]) => {
     // Commands drop the shared `npx nuxt-backend`, which the title names once.
@@ -410,7 +435,11 @@ function wrongNamesBlock() {
  * references/api.md lists everything.
  */
 function apiBlock(data) {
+  // Where the first two functions do not stand for an entry: one call is all of
+  // `nuxt-backend/server` (the rest it re-exports), and the packaged functions are one list, in api.md.
+  const chosen = { 'nuxt-backend/server': ['defineBackend'], 'nuxt-backend/api': [] }
   const primary = (entry) => {
+    if (Object.hasOwn(chosen, entry.path)) return chosen[entry.path]
     const values = entry.exports.filter(item => !item.type && item.name !== 'default')
     const own = values.filter(item => item.fn && item.origin.startsWith('src/'))
     return (own.length > 0 ? own : values).slice(0, 2).map(item => item.name)
@@ -446,14 +475,14 @@ function entrySection(entry) {
 /** One CLI command's section: what it does, its flags and its `--json`. */
 function commandSection(item) {
   const flags = item.flags.map(flag => `- ${code(flag.flag)}: ${flag.description}`).join('\n')
-  return [`### ${code(`npx nuxt-backend ${item.path}`)}`, `${item.description}.`, flags, item.contract ? `\`--json\`: ${item.contract.json}.` : ''].filter(Boolean).join('\n\n')
+  return [`### ${code(`npx nuxt-backend ${item.path}`)}`, `${item.description}.`, flags, item.contract?.data ? `\`--json\`: the envelope, whose \`data\` is ${item.contract.data}.` : ''].filter(Boolean).join('\n\n')
 }
 
 const composablesTable = list => table(['Composable', 'What it does'], list.map(item => [code(`${item.name}()`), summary(item.doc)]))
 const componentsTable = list => table(['Component', 'What it renders'], list.map(item => [code(`<${item.name}>`), summary(item.doc)]))
 const findingsTable = list => table(['Id', 'Capability', 'Checks'], list.map(item => [code(item.id), item.capability, item.title]))
 const envTable = list => table(['Name', 'Capability', 'Read on', 'Tier', 'Without it'], list.map(entry => [code(entry.name), capabilityOfEnv(entry.name) ?? '', entry.side, envTier(entry), entry.without.replaceAll('|', '\\|')]))
-const contractList = modules => modules.map(([module, names]) => `- ${code(`backend/${module}.ts`)}: ${names.map(code).join(', ')}`).join('\n')
+const contractList = modules => modules.map(([module, names]) => `- ${module}: ${names.map(code).join(', ')}`).join('\n')
 
 /**
  * The route middleware lines: the named middleware a page lists in
@@ -520,13 +549,13 @@ ${table(['Code', 'Status', 'Meaning'], data.errors.map(item => [code(item.code),
 
 ## Capabilities
 
-The app's parts, each detected as \`live\`, \`test\`, \`missing\` or \`failing\`: \`npx nuxt-backend status\` shows them, and \`doctor --only <capability>\` checks one.
+The app's parts, each detected as \`live\`, \`test\`, \`missing\` or \`failing\`: \`npx nuxt-backend doctor\` opens with them, and \`doctor --only <capability>\` checks one.
 
 ${table(['Capability', 'Gives the app', 'Env'], data.capabilities.map(capability => [code(capability.name), CAPABILITIES[capability.name].purpose, capability.env.map(code).join(', ')]))}
 
 ## Doctor findings
 
-\`npx nuxt-backend doctor --json\` reports these ids, each with a \`docsUrl\` that explains it.
+\`npx nuxt-backend doctor --json\` reports these ids in \`data.findings\`, each with a \`docs\` link that explains it.
 
 ${findingsTable(data.findings)}
 
@@ -534,9 +563,9 @@ ${findingsTable(data.findings)}
 
 ${envTable(data.env)}
 
-## The scaffold's function contract
+## Packaged functions
 
-The composables call these functions by name; keep them exported from the scaffolded files.
+The composables call these functions by name, \`api.backend.<name>\`. \`export * from 'nuxt-backend/api'\` in \`backend/backend.ts\` deploys them: keep that line.
 Names agents guess instead: ${WRONG_NAMES.filter(entry => entry.kind === 'function').map(entry => `${code(entry.right)}, not ${code(entry.wrong)}`).join('; ')}.
 
 ${contractList(Object.entries(data.functions))}
@@ -545,7 +574,7 @@ ${contractList(Object.entries(data.functions))}
 
 /**
  * The skill a doctor finding belongs to: the one whose `findings` names its
- * id, else the one that names its group (a file of src/findings/).
+ * id, else the one that names its group (a file of src/diagnostics/findings/).
  */
 export function findingSkill(item) {
   return AGENT_SKILLS.find(skill => skill.findings?.includes(item.id)) ?? AGENT_SKILLS.find(skill => skill.findings?.includes(item.group))
@@ -588,9 +617,9 @@ function skillApiReference(skill, data) {
     owned.server.length > 0 && `## Server\n\nNitro auto-imports, in server code: ${owned.server.map(code).join(', ')}.`,
     owned.entries.length > 0 && `## Import paths\n\n${owned.entries.map(entrySection).join('\n\n')}`,
     owned.commands.length > 0 && `## CLI\n\n${owned.commands.map(commandSection).join('\n\n')}`,
-    owned.findings.length > 0 && `## Doctor findings\n\n\`npx nuxt-backend doctor --json\` reports these ids, each with a \`docsUrl\` that explains it.\n\n${findingsTable(owned.findings)}`,
+    owned.findings.length > 0 && `## Doctor findings\n\n\`npx nuxt-backend doctor --json\` reports these ids in \`data.findings\`, each with a \`docs\` link that explains it.\n\n${findingsTable(owned.findings)}`,
     owned.env.length > 0 && `## Environment\n\n${envTable(owned.env)}`,
-    owned.functions.length > 0 && `## The scaffold's function contract\n\nThe composables call these functions by name; keep them exported from the scaffolded files.\n\n${contractList(owned.functions)}`,
+    owned.functions.length > 0 && `## Packaged functions\n\nThe composables call these functions by name, \`api.backend.<name>\`. \`export * from 'nuxt-backend/api'\` in \`backend/backend.ts\` deploys them: keep that line.\n\n${contractList(owned.functions)}`,
   ].filter(Boolean)
   return `<!-- ${GENERATED_BY} -->
 
@@ -622,23 +651,26 @@ function upgradeReference(data) {
   ]
   const body = entries.length > 0
     ? entries.join('\n\n')
-    : `No entries: no release since \`0.2.0\` has renamed, reshaped or removed a public name. An app
-built on a preview of \`main\` before \`0.2.0\` finds the previews' renames on the
-[Upgrade page as \`0.2.1\` published it](${PREVIEW_UPGRADE_PAGE}).`
+    : 'No entries: no release since `0.6.0` has renamed, reshaped or removed a public name.'
   return `<!-- ${GENERATED_BY} -->
 
 # Upgrading: renamed and removed names
 
-The names a release renamed, reshaped or removed, under the Upgrade page section that explains
-each, newest first: every composable, component, factory, type and constant the page lists as
-gone, and the calls and options whose shape changed. When code written for an earlier version
-fails on a name, find it in the **Was** column and write what **Now** says; the section's link
-has the reasons and every step. The core skill's \`references/renames.json\`, in
+The names a release since \`0.7.0\` renamed, reshaped or removed, under the Upgrade page section
+that explains each, newest first: every composable, component, factory, type and constant the
+page lists as gone, and the calls and options whose shape changed. When code written for an
+earlier version fails on a name, find it in the **Was** column and write what **Now** says; the
+section's link has the reasons and every step. The core skill's \`references/renames.json\`, in
 \`${CORE_SKILL.name}\`, holds the same entries as data.
 
 - **renamed**: the same thing under a new name.
 - **reshaped**: the same name, called or read differently.
 - **removed**: gone. **Now** names what to use instead; a — means nothing replaces it.
+
+An app on \`0.2\` to \`0.6\` first makes the edits of the releases it skipped, oldest first, from the
+[Upgrade page as \`0.6.0\` published it](${ARCHIVED_UPGRADE_PAGE}), then the ones here. An app built
+on a preview of \`main\` before \`0.2.0\` starts on the
+[Upgrade page as \`0.2.1\` published it](${PREVIEW_UPGRADE_PAGE}).
 
 \`npx nuxt-backend upgrade\` rewrites none of this: make each edit in the app's code yourself.
 After it, run \`npx nuxt-backend doctor\`, and \`npx nuxt-backend init --agents\` to refresh the app's
@@ -685,7 +717,7 @@ export function outputs(data = collect()) {
     })]),
     [`${CORE_DIR}/references/api.md`]: apiReference(data),
     [`${CORE_DIR}/references/surface.json`]: `${JSON.stringify(surfaceManifest(data), null, 2)}\n`,
-    [`${CORE_DIR}/references/renames.json`]: `${JSON.stringify(renameMap(), null, 2)}\n`,
+    [`${CORE_DIR}/references/renames.json`]: rowPerLine(renameMap()),
     ...Object.fromEntries(TASK_SKILLS.flatMap(skill => [
       skillFile(skill.name, { tasks: tasksBlock(tasks.get(skill.name)) }),
       ...ownsNames(skill) ? [[`${skillDir(skill.name)}/references/api.md`, skillApiReference(skill, data)]] : [],

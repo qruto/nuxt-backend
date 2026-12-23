@@ -1,5 +1,5 @@
 import { config } from '@vue/test-utils'
-import type { Component } from 'vue'
+import { type Component, defineAsyncComponent } from 'vue'
 import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, uiPath } from '../../src/ui/registry'
 
 // The package's components and parts, registered by name for the mounts of
@@ -11,16 +11,16 @@ import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, uiPath } from '../../src/ui/re
 // it loads only what the named files render, so a test of one component
 // never loads another's dependencies.
 
-const ROOT = '../../src/runtime/vue'
-const loaders = import.meta.glob<{ default: Component }>('../../src/runtime/vue/{components,pages}/**/*.vue')
-const sources = import.meta.glob<string>('../../src/runtime/vue/{components,pages}/**/*.vue', { query: '?raw', import: 'default', eager: true })
+const ROOT = '../../src/runtime'
+const loaders = import.meta.glob<{ default: Component }>(['../../src/runtime/*/components/**/*.vue', '../../src/runtime/pages/**/*.vue'])
+const sources = import.meta.glob<string>(['../../src/runtime/*/components/**/*.vue', '../../src/runtime/pages/**/*.vue'], { query: '?raw', import: 'default', eager: true })
 
 /** A packaged file by its name (an internal one included), or a page's (`page:login`), relative to this helper. */
 function fileOf(name: string): string {
   if (name.startsWith('page:')) return `${ROOT}/pages/${name.slice('page:'.length)}.vue`
   const entry = [...UI_ENTRIES, ...UI_INTERNALS].find(candidate => candidate.name === name)
   if (!entry) throw new Error(`register-components: ${name} is no packaged component`)
-  return `${ROOT}/components/${uiPath(entry)}.vue`
+  return `${ROOT}/${uiPath(entry)}.vue`
 }
 
 /**
@@ -36,7 +36,8 @@ function rendered(names: readonly string[]): Set<string> {
     const file = queue.shift()!
     if (seen.has(file)) continue
     seen.add(file)
-    const source = sources[file]
+    // Without its comments: a doc that names `<AppShell>` renders none.
+    const source = sources[file]?.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '')
     if (source === undefined) throw new Error(`register-components: no source at ${file}`)
     for (const [, imported] of source.matchAll(/from '(\.{1,2}\/[^']+\.vue)'/g)) {
       const parts = file.split('/').slice(0, -1)
@@ -47,7 +48,7 @@ function rendered(names: readonly string[]): Set<string> {
       queue.push(parts.join('/'))
     }
     for (const entry of REGISTERED_UI) {
-      if (found.has(entry.name) || !new RegExp(`<${entry.name}[\\s/>]|resolveComponent\\('${entry.name}'\\)`).test(source)) continue
+      if (found.has(entry.name) || !new RegExp(`<(?:Lazy)?${entry.name}[\\s/>]|resolveComponent\\('${entry.name}'\\)`).test(source)) continue
       found.add(entry.name)
       queue.push(fileOf(entry.name))
     }
@@ -65,6 +66,8 @@ export async function registerComponents(...names: string[]): Promise<Record<str
   const registered = new Set(REGISTERED_UI.map(entry => entry.name))
   const wanted = new Set([...names.filter(name => registered.has(name)), ...rendered(names)])
   const loaded = Object.fromEntries(await Promise.all([...wanted].map(async name => [name, (await loaders[fileOf(name)]!()).default] as const)))
-  config.global.components = { ...config.global.components, ...loaded }
+  // `<LazyX>`: the same component, its code loaded once it renders.
+  const lazy = Object.fromEntries([...wanted].map(name => [`Lazy${name}`, defineAsyncComponent(loaders[fileOf(name)] as () => Promise<{ default: Component }>)]))
+  config.global.components = { ...config.global.components, ...loaded, ...lazy }
   return loaded
 }

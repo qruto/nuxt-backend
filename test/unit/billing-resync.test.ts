@@ -1,62 +1,86 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
-import { type Billing, setupBilling } from '../../src/convex/integrations/billing'
-import { markRateLimited, providerRateLimit, retryAfterMs } from '../../src/convex/integrations/billing/rate-limit'
-import { setupEmail } from '../../src/convex/integrations/email'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { setupBilling } from '#hub/billing'
+import { markRateLimited, providerRateLimit, retryAfterMs } from '../../src/convex/billing/rate-limit'
 
 // `billing resync` against a provider that answers 429: the sweep reads its
 // entities in turn, one a second at most, waits as long as the provider's
 // `Retry-After` asks, gives up on an entity only after its tries (logged by
-// id), and the last run logs the tally. The provider's SDK is faked; the
-// clock is too, so the waits are measured rather than slept.
+// id), and the last run logs the tally. Polar's API is a stubbed `fetch`:
+// each entity's read is the list of its customer's subscriptions, answered
+// as the test says, then its orders, none. The backend component is a
+// stand-in whose functions are named references; the clock is faked, so
+// the waits are measured rather than slept.
 
-vi.mock('@polar-sh/sdk/funcs/customersGetStateExternal.js', () => ({ customersGetStateExternal: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/benefitsGet.js', () => ({ benefitsGet: vi.fn() }))
+/** A component function reference: its path under `components.backend`, named by its string form. */
+function refAt(path: string[]): unknown {
+  const name = path.join('.')
+  return new Proxy({}, {
+    get: (_target, key) => {
+      if (key === Symbol.toPrimitive || key === 'toString') return () => name
+      // Never a thenable: a reference is no promise.
+      if (key === 'then' || typeof key === 'symbol') return undefined
+      return refAt([...path, key])
+    },
+  })
+}
 
-const getState = vi.mocked(customersGetStateExternal)
+const components = { backend: refAt([]) } as never
 
-const components = {
-  polar: { lib: { insertCustomer: 'ref:insertCustomer' } },
-  backend: {
-    adapter: { findOne: 'ref:findOne', findMany: 'ref:findMany' },
-    billing: { upsert: 'ref:upsert', getBenefitMetadata: 'ref:getBenefitMetadata', upsertBenefitMetadata: 'ref:upsertBenefitMetadata', deleteByUser: 'ref:deleteByUser' },
-    email: { send: 'ref:email.send' },
-  },
-} as never
-
-const billing: Billing = setupBilling(components, { email: setupEmail(components), accessToken: 'oat_test', products: { pro: 'p1' } } as never)
+const billing: Billing = setupBilling(components, { email: { sendTemplate: async () => null }, accessToken: 'oat_test' } as never)
 const handler = (billing.api.resyncEntitlements as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler
 
-/** The provider's answers, per entity: each call takes the next, the last repeats. */
+/** The provider's answers, per entity: each read takes the next, the last repeats. */
 let answers: Record<string, Array<'ok' | number | 'error' | 'limited'>>
 /** When each entity was asked, on the fake clock. */
 let asked: Array<{ id: string, at: number }>
 
-/** A `429` as the SDK throws it, with `Retry-After` in seconds when given. */
-const tooMany = (seconds?: number) => ({ ok: false as const, error: Object.assign(new Error('Too Many Requests'), { statusCode: 429, headers: new Headers(seconds === undefined ? {} : { 'retry-after': String(seconds) }) }) })
+const POLAR = 'https://sandbox-api.polar.sh/v1/'
+
+/** A `429` as Polar answers it, with `Retry-After` in seconds when given. */
+const tooMany = (seconds?: number) => new Response(JSON.stringify({ error: 'TooManyRequests' }), { status: 429, headers: { 'content-type': 'application/json', ...(seconds === undefined ? {} : { 'retry-after': String(seconds) }) } })
 
 beforeEach(() => {
   vi.useFakeTimers()
   answers = {}
   asked = []
-  getState.mockImplementation((async (_client: unknown, { externalId }: { externalId: string }) => {
-    asked.push({ id: externalId, at: Date.now() })
-    const queue = answers[externalId] ?? ['ok']
+  vi.stubGlobal('fetch', async (input: string | URL) => {
+    const url = new URL(String(input))
+    // The customer's paid orders, read back after its subscriptions: none.
+    if (url.href.startsWith(POLAR) && url.pathname === '/v1/orders/') return new Response(JSON.stringify({ items: [], pagination: { total_count: 0, max_page: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } })
+    if (!url.href.startsWith(POLAR) || url.pathname !== '/v1/subscriptions/') throw new Error(`unexpected fetch to ${url.href}`)
+    // The customer is the entity's, as `records.customerOf` answers below.
+    const entityId = url.searchParams.get('customer_id')!.replace(/^cus_/, '')
+    asked.push({ id: entityId, at: Date.now() })
+    const queue = answers[entityId] ?? ['ok']
     const answer = queue.length > 1 ? queue.shift()! : queue[0]!
-    if (answer === 'ok') return { ok: true, value: { id: `cus_${externalId}`, activeSubscriptions: [], grantedBenefits: [], activeMeters: [] } }
-    if (answer === 'error') return { ok: false, error: Object.assign(new Error('Internal Server Error'), { statusCode: 500, headers: new Headers() }) }
+    if (answer === 'ok') return new Response(JSON.stringify({ items: [], pagination: { total_count: 0, max_page: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } })
+    if (answer === 'error') return new Response(JSON.stringify({ error: 'InternalServerError' }), { status: 500, headers: { 'content-type': 'application/json' } })
     return tooMany(answer === 'limited' ? undefined : answer)
-  }) as never)
+  })
   for (const level of ['info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
 })
 
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
-const ctx = (page: { page: Array<{ _id: string }>, isDone: boolean, continueCursor: string } = { page: [], isDone: true, continueCursor: '' }) => ({
-  runQuery: vi.fn(async (ref: unknown) => (ref === 'ref:findMany' ? page : [])),
+/** A run's context: the entities' page, each entity the provider's customer `cus_<id>`, and nothing else stored. */
+const ctx = (page: { page: Array<{ _id: string }>, isDone: boolean, continueCursor: string } = { page: [], isDone: true, continueCursor: '' }, unlinked: readonly string[] = []) => ({
+  runQuery: vi.fn(async (ref: unknown, args?: unknown) => {
+    const name = String(ref)
+    if (name === 'adapter.findMany') return page
+    if (name === 'account.isDeleting') return false
+    const { entityId } = (args ?? {}) as { entityId?: string }
+    if (name === 'records.customerOf') return unlinked.includes(entityId!) ? null : `cus_${entityId}`
+    // No address to look a customer up by either.
+    if (name === 'records.entityContact') return null
+    // Linked by a delivery, never carried over from 0.6: the provider is not asked about it.
+    if (name === 'records.carriedCustomer') return null
+    return name === 'billing.getByUser' ? null : []
+  }),
   runMutation: vi.fn(async () => null),
   runAction: vi.fn(),
   scheduler: { runAfter: vi.fn(async () => null) },
@@ -70,14 +94,14 @@ async function run(context: ReturnType<typeof ctx>, args: object): Promise<unkno
   return await done
 }
 
-const ZERO = { synced: 0, gone: 0, failed: 0, failedIds: [] }
+const ZERO = { synced: 0, unlinked: 0, gone: 0, failed: 0, failedIds: [] }
 const logged = (level: 'info' | 'warn', code: string) => vi.mocked(console[level]).mock.calls.map(([line]) => String(line)).filter(line => line.includes(code))
 
 describe('the sweep', () => {
   it('starts by counting the first page and handing it to the paced runs, asking the provider nothing', async () => {
     const start = ctx({ page: [{ _id: 'a' }, { _id: 'b' }], isDone: false, continueCursor: 'c1' })
     await expect(run(start, {})).resolves.toEqual({ queued: 2, more: true })
-    expect(getState).not.toHaveBeenCalled()
+    expect(asked).toEqual([])
     expect(start.scheduler.runAfter).toHaveBeenCalledWith(0, expect.anything(), { pending: ['a', 'b'], cursor: 'c1', last: false, tally: ZERO })
   })
 
@@ -93,6 +117,12 @@ describe('the sweep', () => {
     expect(asked.map(entry => entry.id)).toEqual(['a', 'a'])
     expect(asked[1]!.at - asked[0]!.at).toBe(3000)
     expect(logged('info', 'billing.resync_done')[0]).toContain('1 read again, 0 left to an erasure, 0 given up on.')
+  })
+
+  it('counts the entities with no customer at the provider, whose plans it could not read, in the closing line', async () => {
+    await run(ctx(undefined, ['b', 'c']), { pending: ['a', 'b', 'c'], last: true, tally: ZERO })
+    expect(asked.map(entry => entry.id)).toEqual(['a'])
+    expect(logged('info', 'billing.resync_done')[0]).toContain('3 read again (2 with no customer at the provider, so no subscription to read), 0 left to an erasure')
   })
 
   it('backs off on a 429 that names no wait, from two seconds', async () => {
@@ -120,13 +150,13 @@ describe('the sweep', () => {
   it('hands the next page on with the tally, and logs nothing until the last', async () => {
     answers.b = [1]
     const page = ctx()
-    await run(page, { pending: ['a', 'b'], cursor: 'c2', last: false, tally: { synced: 4, gone: 1, failed: 0, failedIds: [] } })
-    expect(page.scheduler.runAfter).toHaveBeenCalledWith(0, expect.anything(), { cursor: 'c2', tally: { synced: 5, gone: 1, failed: 1, failedIds: ['b'] } })
+    await run(page, { pending: ['a', 'b'], cursor: 'c2', last: false, tally: { synced: 4, unlinked: 0, gone: 1, failed: 0, failedIds: [] } })
+    expect(page.scheduler.runAfter).toHaveBeenCalledWith(0, expect.anything(), { cursor: 'c2', tally: { synced: 5, unlinked: 0, gone: 1, failed: 1, failedIds: ['b'] } })
     expect(logged('info', 'billing.resync_done')).toEqual([])
     // The next run reads that page itself.
     const next = ctx({ page: [{ _id: 'c' }], isDone: true, continueCursor: '' })
-    await run(next, { cursor: 'c2', tally: { synced: 5, gone: 1, failed: 1, failedIds: ['b'] } })
-    expect(next.runQuery).toHaveBeenCalledWith('ref:findMany', expect.objectContaining({ paginationOpts: { cursor: 'c2', numItems: 100 } }))
+    await run(next, { cursor: 'c2', tally: { synced: 5, unlinked: 0, gone: 1, failed: 1, failedIds: ['b'] } })
+    expect(next.runQuery.mock.calls.find(([ref]) => String(ref) === 'adapter.findMany')?.[1]).toMatchObject({ paginationOpts: { cursor: 'c2', numItems: 100 } })
     expect(logged('info', 'billing.resync_done')[0]).toContain('6 read again, 1 left to an erasure, 1 given up on. Given up on: b;')
   })
 })
@@ -185,7 +215,7 @@ describe('the provider\'s rate limit', () => {
   })
 
   it('rides on the package\'s refusal, never in the data a caller sees', () => {
-    const refusal = markRateLimited(new Error('unavailable'), tooMany(4).error)
+    const refusal = markRateLimited(new Error('unavailable'), { statusCode: 429, headers: new Headers({ 'retry-after': '4' }) })
     expect(providerRateLimit(refusal)).toEqual({ waitMs: 4000 })
     expect(Object.keys(refusal)).toEqual([])
     expect(JSON.stringify(refusal)).toBe('{}')

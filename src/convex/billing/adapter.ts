@@ -1,0 +1,520 @@
+import { type Catalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
+import { backendError } from '../core/errors.js'
+import { LOCAL_ID_PREFIX } from './grants.js'
+import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
+import { billingProviderName, createBillingProvider } from './providers/index.js'
+import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
+import type { ProviderSubscription } from './providers/records.js'
+import type { BillingProviderName, ProviderEnvironment } from './providers/types.js'
+import { BillingHttpError, BillingUnsupportedError } from './providers/types.js'
+import type { UpdatedSubscription } from './types/base.js'
+import type { CatalogIds, CreditMeterConfig } from './types/records.js'
+
+// Billing on the provider `BILLING_PROVIDER` names (Polar, Stripe Managed
+// Payments, Dodo or Creem): the provider sells and bills; its deliveries
+// run through the billing pipeline into the component's tables
+// (`billingSubscriptions`, `billingOrders`, the credit ledger), which every
+// read of the plan, the history and the revenue view reads. The catalog in
+// code says what each plan and pack grants: its products are served from
+// the code (`catalogProductRows`), never written to a table.
+
+/**
+ * A product of the catalog, as the code serves it: what pricing, the
+ * checks on a purchase and the entitlements read, in the catalog's words.
+ */
+export interface ProductView {
+  /** The provider's product id, or the app's own for the free plan. */
+  id: string
+  /** Its catalog key: `pro`, `pro:year`, a pack's, or a plan's gift of some months. */
+  key: string
+  name: string
+  description: string | null
+  /** How often it renews; `null` for a pack or a gift, paid once. */
+  interval: CatalogInterval | null
+  /** Sold to nobody new: a retired plan's, or a product the catalog replaced. */
+  archived: boolean
+  trial: { interval: 'day' | 'week' | 'month' | 'year', count: number } | null
+  /** One per currency it is priced in: a lower-case code, and the amount in its smallest unit. */
+  prices: Array<{ currency: string, amount: number }>
+  /** The features the plan unlocks, each with the name people read. */
+  features: Array<{ key: string, name: string }>
+  /** What the plan allows of each quota. */
+  quotas: Record<string, number | 'unlimited'>
+  /** The credits it grants: each cycle of a plan, once for a pack. The free plan's welcome credits are none. */
+  credits: { meter: string, units: number, rollover: boolean } | null
+}
+
+/** Adapter mode as one billing instance resolved it. */
+export interface BillingAdapter {
+  name: BillingProviderName
+  /** The catalog, `billing.catalog.ts`'s default export. */
+  catalog: Catalog
+  /** The provider's column of `BILLING_CAPABILITIES`. */
+  capabilities: BillingCapabilities
+  /** The adapter, built on first use: a deployment without a key still reads. */
+  client: () => BillingProvider
+  /** The ids in force: the deployment's billing environment's. */
+  ids: CatalogIds
+  /** The provider's own id of each catalog meter it holds (Polar), with its key: what 0.6 kept balances under. */
+  meterKeys: ReadonlyMap<string, string>
+  /** The catalog's products, by the ids in force. */
+  products: ProductView[]
+}
+
+/** The free plan's product id, which no provider holds: the app's own. */
+export function localPlanProductId(plan: string): string {
+  return `${LOCAL_ID_PREFIX}plan:${plan}`
+}
+
+/** A catalog meter as the credit guard reads it: the catalog key is its id, as no provider meter exists. */
+function localMeters(definition: Catalog): Record<string, CreditMeterConfig> {
+  return Object.fromEntries(Object.entries(definition.meters ?? {}).map(([key, meter]) => [key, {
+    meterId: key,
+    eventName: meter.eventName ?? key,
+    // A count meter has no property: a refund of it is refused, as on Polar.
+    ...(meter.aggregation === 'count' ? {} : { property: meter.property ?? 'amount' }),
+    ...(meter.unit ? { unit: meter.unit } : {}),
+  }]))
+}
+
+/** Whether the catalog prices its plans and packs in more than one currency. */
+export function pricesManyCurrencies(definition: Catalog): boolean {
+  const currency = definition.currency?.toLowerCase()
+  const codes = new Set([
+    ...Object.values(definition.plans ?? {}).flatMap(plan => planPricesByCurrency(plan, currency).map(([code]) => code)),
+    ...Object.values(definition.packs ?? {}).flatMap(pack => packPricesByCurrency(pack, currency).map(([code]) => code)),
+  ].filter(Boolean))
+  return codes.size > 1
+}
+
+/**
+ * The catalog in its own currency alone (`currency`, US dollars without
+ * one): what a provider without `capabilities.currencies` sells, one price
+ * per product. A plan or pack with no price in it is left unpriced, so it
+ * is not for sale there.
+ */
+export function inCatalogCurrency(catalog: Catalog): Catalog {
+  const currency = (catalog.currency ?? 'usd').toLowerCase()
+  if (!pricesManyCurrencies(catalog)) return catalog
+  const plans = Object.fromEntries(Object.entries(catalog.plans ?? {}).map(([key, plan]) => {
+    const prices = planPricesByCurrency(plan, currency).find(([code]) => code === currency)?.[1]
+    return [key, { ...plan, prices: prices ?? {} }]
+  }))
+  const packs = Object.fromEntries(Object.entries(catalog.packs ?? {}).map(([key, pack]) => {
+    const price = packPricesByCurrency(pack, currency).find(([code]) => code === currency)?.[1]
+    return [key, { ...pack, price: price ?? {} }]
+  }))
+  return { ...catalog, plans, packs } as Catalog
+}
+
+/** The fallback currency, written as billing sync writes it: for a catalog that prices more than one. */
+function currencyOf(definition: Catalog): string | undefined {
+  return pricesManyCurrencies(definition) ? definition.currency?.toLowerCase() : undefined
+}
+
+/**
+ * The generated id map's shape for adapter mode, from the catalog and the
+ * provider ids the app named: what `billing sync` writes for Polar. The
+ * free plan gets a local product; a product the app named no id for is
+ * left out, so it is never sold.
+ *
+ * @internal
+ */
+export function adapterCatalogIds(definition: Catalog, providerIds: Readonly<Record<string, string>>, superseded: Readonly<Record<string, string>> = {}): CatalogIds {
+  const [free, freePlan] = freePlanOf(definition) ?? []
+  const { products, plans } = planIds(definition, providerIds, free)
+  const packs = Object.keys(definition.packs ?? {}).filter(key => providerIds[key])
+  for (const key of packs) products[key] = providerIds[key]!
+  const retired = Object.entries(definition.plans ?? {}).filter(([, plan]) => plan.retired).map(([key]) => key)
+  // An id superseded of a key the catalog still names: one of a key it dropped sells nothing it can read.
+  const kept = Object.entries(superseded).filter(([id, key]) => productOfKey(definition, key) && !Object.values(products).includes(id))
+  return {
+    products,
+    plans,
+    ...(retired.length > 0 ? { retired } : {}),
+    ...(kept.length > 0 ? { superseded: Object.fromEntries(kept) } : {}),
+    ...(packs.length > 0 ? { packs } : {}),
+    meters: localMeters(definition),
+    ...optionalIds(definition, free, freePlan),
+  }
+}
+
+/** Each plan's product ids by interval: the free plan's local one, every other's as the app named them. */
+function planIds(definition: Catalog, providerIds: Readonly<Record<string, string>>, free: string | undefined) {
+  const products: Record<string, string> = {}
+  const plans: NonNullable<CatalogIds['plans']> = {}
+  for (const [key, plan] of Object.entries(definition.plans ?? {})) {
+    const named = key === free
+      ? [['month', localPlanProductId(key)] as const]
+      : pricedIntervals(plan).flatMap(interval => providerIds[planProductKey(key, interval)] ? [[interval, providerIds[planProductKey(key, interval)]!] as const] : [])
+    for (const [interval, id] of named) {
+      products[key === free ? key : planProductKey(key, interval)] = id
+      plans[key] = { ...plans[key], [interval]: id }
+    }
+  }
+  return { products, plans }
+}
+
+/** The id map's entries a catalog may leave out: the quotas, the free plan and its welcome credits, the fallback currency. */
+function optionalIds(definition: Catalog, free: string | undefined, freePlan: CatalogPlan | undefined): Partial<CatalogIds> {
+  const quotas = Object.entries(definition.quotas ?? {})
+  const welcome = freePlan?.credits?.once && typeof freePlan.credits.units === 'number' ? { meter: freePlan.credits.meter, units: freePlan.credits.units } : undefined
+  const currency = currencyOf(definition)
+  return {
+    ...(quotas.length > 0 ? { quotas: Object.fromEntries(quotas.map(([key, { description }]) => [key, description])) } : {}),
+    ...(free ? { free } : {}),
+    // Welcome credits are no benefit: the runtime grants them once, as the plan first starts.
+    ...(welcome ? { welcome } : {}),
+    ...(currency ? { currency } : {}),
+  }
+}
+
+/** A benefit of a catalog product as the entitlement cache keeps it, and as a feature gate matches it. */
+export interface ProductBenefit {
+  id: string
+  type: 'feature_flag' | 'meter_credit'
+  name: string
+  metadata: Record<string, string | number> & { key: string }
+}
+
+/** A catalog benefit as a grant: the benefit is its own grant, so both ids are one. */
+export type SoldBenefit = ProductBenefit & { benefitId: string }
+
+/** What a catalog product grants, as the entitlement cache keeps it: its features, the plan's quotas, its credits. */
+export function benefitsOf({ key, name, features, quotas, credits }: ProductView): ProductBenefit[] {
+  const plan = key.split(':')[0]!
+  const limits = Object.entries(quotas).map(([quota, limit]) => [`${QUOTA_METADATA_PREFIX}${quota}`, limit])
+  return [
+    ...features.map(feature => ({ id: `${LOCAL_ID_PREFIX}feature:${feature.key}`, type: 'feature_flag' as const, name: feature.name, metadata: { key: feature.key } })),
+    ...(limits.length > 0 ? [{ id: `${LOCAL_ID_PREFIX}quotas:${plan}`, type: 'feature_flag' as const, name: `${name} limits`, metadata: { key: planQuotasKey(plan), ...Object.fromEntries(limits) } }] : []),
+    ...(credits ? [{ id: `${LOCAL_ID_PREFIX}credits:${key}`, type: 'meter_credit' as const, name: `${credits.units} credits`, metadata: { key: `${key}-credits` } }] : []),
+  ]
+}
+
+/** What each of the catalog's products grants now, by product id, each benefit as the entitlement cache keeps it. */
+export function soldGrants(products: ProductView[]): ReadonlyMap<string, SoldBenefit[]> {
+  return new Map(products.map(product => [product.id, benefitsOf(product).map(({ id, ...benefit }) => ({ id, benefitId: id, ...benefit }))]))
+}
+
+/** The credits a plan's product at `interval` grants each cycle: none for welcome credits (`once`), which the runtime grants. */
+function planCredits({ credits, meterCycle }: CatalogPlan, interval: CatalogInterval): ProductView['credits'] {
+  const units = credits && !credits.once ? planCreditUnits(credits, interval === 'year' && meterCycle === 'month' ? 'month' : interval) : undefined
+  return credits && units ? { meter: credits.meter, units, rollover: credits.rollover ?? false } : null
+}
+
+/** One price of a product; US dollars where the catalog names no currency. */
+function priceIn(currency: string | undefined, amount: number): ProductView['prices'][number] {
+  return { currency: (currency ?? 'usd').toLowerCase(), amount }
+}
+
+/** What a product bought once has, beside its key, name, price and credits. */
+const PAID_ONCE = { interval: null, archived: false, trial: null, features: [], quotas: {} } satisfies Partial<ProductView>
+
+/**
+ * The catalog's products by the ids in force, served from the code: what
+ * pricing, features and quotas read. Each product a plan or pack has an id
+ * for; prices in every currency the catalog names.
+ *
+ * @internal
+ */
+export function catalogProductRows(definition: Catalog, ids: CatalogIds): ProductView[] {
+  const plans = Object.entries(definition.plans ?? {}).flatMap(([key, plan]) => planRows(definition, ids, key, plan))
+  const packs = (ids.packs ?? []).flatMap((key) => {
+    const pack = definition.packs?.[key]
+    const id = ids.products?.[key]
+    return pack && id ? [packRow(definition, key, pack, id)] : []
+  })
+  return [...plans, ...packs, ...giftRows(definition, ids), ...supersededRows(definition, ids)]
+}
+
+/**
+ * The rows of a plan's gift products, one per length it has an id for:
+ * one-time, at the months' price, with none of the plan's benefits (the
+ * pass the gift buys holds the plan), never sold on their own.
+ */
+function giftRows(definition: Catalog, ids: CatalogIds): ProductView[] {
+  return Object.entries(ids.passes ?? {}).flatMap(([key, { months }]) => {
+    const plan = definition.plans?.[key]
+    if (!plan) return []
+    return Object.entries(months).map(([length, id]) => {
+      const count = Number(length)
+      const prices = passPurchaseAmounts(plan, count, definition.currency).map(([currency, amount]) => priceIn(currency, amount))
+      return { ...PAID_ONCE, id, key: passPurchaseKey(key, count), name: `${plan.name} (${count} ${count === 1 ? 'month' : 'months'}, gift)`, description: plan.description ?? null, prices, credits: null }
+    })
+  })
+}
+
+/**
+ * A plan's gift products as `billing sync` wrote them, for the lengths the
+ * catalog still offers the plan for; none for a retired plan.
+ */
+function giftIds(definition: Catalog, written: CatalogIds['passes']): CatalogIds['passes'] {
+  const passes = Object.entries(written ?? {}).flatMap(([key, { months }]) => {
+    const plan = definition.plans?.[key]
+    const offered = new Set((plan && !plan.retired ? plan.gift?.months ?? [] : []).map(String))
+    const kept = Object.entries(months ?? {}).filter(([length, id]) => offered.has(length) && id)
+    return kept.length > 0 ? [[key, { months: Object.fromEntries(kept) }] as const] : []
+  })
+  return passes.length > 0 ? Object.fromEntries(passes) : undefined
+}
+
+/**
+ * The rows of the ids the catalog no longer sells (`superseded`): each
+ * archived, granting what the product its key names today grants, so a
+ * subscriber of an old Stripe price keeps the plan it pays for.
+ */
+function supersededRows(definition: Catalog, ids: CatalogIds): ProductView[] {
+  return Object.entries(ids.superseded ?? {}).flatMap(([id, productKey]) => {
+    const product = productOfKey(definition, productKey)
+    if (product?.kind === 'pack') return [{ ...packRow(definition, product.key, definition.packs![product.key]!, id), archived: true }]
+    if (product?.kind !== 'plan') return []
+    return planRows(definition, { plans: { [product.key]: { [product.interval]: id } } }, product.key, product.plan).map(row => ({ ...row, archived: true }))
+  })
+}
+
+/** What a product key (`pro`, `pro:year`, a pack's) sells in the catalog, or `null`. */
+function productOfKey(definition: Catalog, productKey: string): NonNullable<CatalogProduct> | null {
+  const [key = '', interval, ...rest] = productKey.split(':')
+  if (rest.length > 0) return null
+  const plan = definition.plans?.[key]
+  if (plan && (interval === undefined || interval === 'year')) return { kind: 'plan', key, plan, interval: (interval ?? 'month') as CatalogInterval }
+  return interval === undefined && definition.packs?.[key] ? { kind: 'pack', key } : null
+}
+
+/** A plan's product rows, one per interval it has an id for. */
+function planRows(definition: Catalog, ids: CatalogIds, key: string, plan: CatalogPlan): ProductView[] {
+  const trial = isFreePlan(plan) ? undefined : providerTrialOf(plan.trial)
+  return (Object.entries(ids.plans?.[key] ?? {}) as Array<[CatalogInterval, string]>).map(([interval, id]) => ({
+    id,
+    key: planProductKey(key, interval),
+    name: plan.name,
+    description: plan.description ?? null,
+    interval,
+    archived: plan.retired === true,
+    trial: trial ? { interval: trial.interval, count: trial.count ?? 1 } : null,
+    prices: planPricesByCurrency(plan, definition.currency).flatMap(([currency, amounts]) => typeof amounts[interval] === 'number' ? [priceIn(currency, amounts[interval])] : []),
+    features: (plan.features ?? []).map(feature => ({ key: feature, name: definition.features?.[feature]?.description ?? feature })),
+    quotas: plan.quotas ?? {},
+    credits: planCredits(plan, interval),
+  }))
+}
+
+/** A pack's product row: one-time, its credits kept. */
+function packRow(definition: Catalog, key: string, pack: NonNullable<Catalog['packs']>[string], id: string): ProductView {
+  return {
+    ...PAID_ONCE,
+    id,
+    key,
+    name: pack.name,
+    description: pack.description ?? null,
+    prices: packPricesByCurrency(pack, definition.currency).map(([currency, amount]) => priceIn(currency, amount)),
+    credits: { meter: pack.credits.meter, units: pack.credits.units, rollover: pack.credits.rollover ?? true },
+  }
+}
+
+/** What a catalog product id sells: a plan at an interval, a pack, or nothing of the catalog. */
+export type CatalogProduct = { kind: 'plan', key: string, plan: CatalogPlan, interval: CatalogInterval } | { kind: 'pack', key: string } | null
+
+/** The catalog product an id names, by the ids in force. */
+export function catalogProductOf(definition: Catalog, ids: CatalogIds, productId: string | null | undefined): CatalogProduct {
+  if (!productId) return null
+  for (const [key, prices] of Object.entries(ids.plans ?? {})) {
+    for (const [interval, id] of Object.entries(prices ?? {})) {
+      if (id === productId && definition.plans?.[key]) return { kind: 'plan', key, plan: definition.plans[key], interval: interval as CatalogInterval }
+    }
+  }
+  const pack = (ids.packs ?? []).find(key => ids.products?.[key] === productId)
+  if (pack) return { kind: 'pack', key: pack }
+  const superseded = ids.superseded?.[productId]
+  return superseded ? productOfKey(definition, superseded) : null
+}
+
+/** Every provider id the catalog reads, the ones it no longer sells included, with what each sells. */
+export function catalogProductsById(definition: Catalog, ids: CatalogIds): Array<[string, NonNullable<CatalogProduct>]> {
+  const all = [...Object.values(ids.plans ?? {}).flatMap(prices => Object.values(prices ?? {})), ...(ids.packs ?? []).map(key => ids.products?.[key]), ...Object.keys(ids.superseded ?? {})]
+  return [...new Set(all)].flatMap((id) => {
+    const product = id ? catalogProductOf(definition, ids, id) : null
+    return product ? [[id!, product] as [string, NonNullable<CatalogProduct>]] : []
+  })
+}
+
+/**
+ * The provider's error codes that refuse a refund for good, whatever a
+ * retry does, and what to do instead: Dodo's (its error code list) and
+ * Stripe's. A refund is paid from the merchant's balance at the provider.
+ */
+const REFUND_REFUSALS: Readonly<Record<string, string>> = {
+  INSUFFICIENT_WALLET_FUNDS: 'Dodo pays a refund from your wallet balance, which is below it. Refund it once new payments have settled (Payouts → Balances), or email Dodo support with the payment id.',
+  balance_insufficient: 'Stripe pays a refund from your balance, which is below it. Refund it once new payments have settled, or add funds to the balance.',
+  REFUND_WINDOW_EXPIRED: 'the payment is past the provider\'s refund window (Dodo\'s is 30 days): settle it with the customer another way.',
+  EXISTING_REFUND_REQUEST_PROCESSING: 'an earlier refund of it is still processing: its outcome arrives on the webhook.',
+  PAYMENT_ALREADY_REFUNDED: 'it was refunded already.',
+  PAYMENT_HAS_BEEN_REFUNDED: 'it was refunded already.',
+  NOTHING_TO_REFUND: 'nothing of it is left to refund.',
+  charge_already_refunded: 'it was refunded already.',
+  // Polar: 403 for an order refunded in full already.
+  RefundedAlready: 'it was refunded already.',
+  // The package's own code: Stripe names this refusal in its message only (see the Stripe adapter's refundOrder).
+  refund_failed_before: 'a refund of it failed before (the customer\'s bank returned it), and Stripe makes no other: refund the customer outside Stripe.',
+  charge_disputed: 'the customer disputed it: the dispute settles it.',
+}
+
+/**
+ * What an adapter's refusal reads as at the package boundary:
+ * `unavailable`, reason
+ * `provider_unsupported` for a call the provider has no API for (its hint
+ * kept, which names what to do instead), `refund_refused` for a refund the
+ * provider declines for good (its code and what to do in the message: a
+ * retry changes nothing), else `provider_refused`.
+ */
+export function adapterFailure(error: unknown, operation: string): Error {
+  if (error instanceof BillingUnsupportedError) {
+    return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, error.message)
+  }
+  const declined = error instanceof BillingHttpError && error.code ? REFUND_REFUSALS[error.code] : undefined
+  if (declined && /refund/.test(operation)) {
+    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as BillingHttpError).provider} declined the ${operation} (${(error as BillingHttpError).code}): ${declined}`)
+  }
+  // A discount the provider turns down for good (ended, used up, held already) is the caller's to hear.
+  if (operation === 'discount change' && error instanceof BillingHttpError && !error.retryable && error.statusCode >= 400) {
+    return backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: the provider refused the discount — it has ended, is used up, or the subscription holds it already.`)
+  }
+  if (error instanceof BillingHttpError || error instanceof TypeError) {
+    return backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`)
+  }
+  return error instanceof Error ? error : new Error(String(error))
+}
+
+/** Run one adapter call, its failure turned into the package's refusal (see {@link adapterFailure}). */
+export async function adapterCall<T>(operation: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  }
+  catch (error) {
+    throw adapterFailure(error, operation)
+  }
+}
+
+/** The refusal of a feature the provider's billing does not offer: `unavailable`, reason `provider_unsupported`. */
+export function notOffered(name: BillingProviderName, what: string): Error {
+  return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, `[nuxt-backend] Billing: ${name} billing does not offer ${what}.`)
+}
+
+/** The adapter for one billing setup. A setup without a catalog sells nothing until it has one. */
+export function adapterOf(config: { catalog?: Catalog, products?: Partial<Record<ProviderEnvironment, Partial<Record<BillingProviderName, CatalogIds | undefined>> | undefined>> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): BillingAdapter {
+  const name = billingProviderName(provider)
+  const catalog = config.catalog ?? {}
+  const capabilities = BILLING_CAPABILITIES[name]
+  // What the provider sells: one price per product where it takes one currency.
+  const sold = capabilities.currencies ? catalog : inCatalogCurrency(catalog)
+  const generated = config.products?.[environment]?.[name]
+  // The catalog discounts `billing sync` wrote, on the provider that holds them.
+  const passes = giftIds(sold, generated?.passes)
+  const ids = { ...adapterCatalogIds(sold, generated?.products ?? {}, generated?.superseded), ...(generated?.discounts ? { discounts: generated.discounts } : {}), ...(passes ? { passes } : {}) }
+  let client: BillingProvider | undefined
+  return {
+    name,
+    // What this provider sells: on one of a currency a product, the catalog's own prices only.
+    catalog: sold,
+    capabilities,
+    client: () => client ??= createBillingProvider(name, { apiKey: accessToken ?? '', environment, fetch: (input, init) => globalThis.fetch(input, init) }),
+    ids,
+    meterKeys: new Map(Object.entries(generated?.meters ?? {}).flatMap(([key, meter]) => ids.meters?.[key] && meter.meterId !== key ? [[meter.meterId, key] as const] : [])),
+    products: catalogProductRows(sold, ids),
+  }
+}
+
+/**
+ * A lifecycle change of a subscription. Each `kind` but `discount`, which
+ * is no change of the plan, is what `billing.plan_changed` records.
+ */
+export type LifecycleChange
+  = | { kind: 'plan', productId?: string, atPeriodEnd: boolean }
+    /** Now, or at the period's end; the reason and comment are the customer's own. */
+    | { kind: 'cancel', atPeriodEnd: boolean, reason?: string, comment?: string }
+    | { kind: 'uncancel' }
+    /** The plan change scheduled for the period's end, taken back. */
+    | { kind: 'cancel_pending' }
+    /** From the period's end, until `resumesAt` (epoch ms) or until resumed. */
+    | { kind: 'pause', resumesAt: number | null }
+    | { kind: 'resume' }
+    /** A discount of the catalog put on, by the provider's id, or taken off. */
+    | { kind: 'discount', discountId: string | null }
+
+/**
+ * Make one lifecycle change at the provider and answer the subscription
+ * as the provider now has it. A change the provider has no call for (a
+ * discount, a pause that resumes on a date) is refused by its capability.
+ * The answer carries the plan change the provider holds for the period's
+ * end, else the one just scheduled, at the period's end (the stored row's,
+ * where the answer has none). The provider's webhook brings the same into
+ * the records.
+ */
+export async function applyLifecycleChange(adapter: BillingAdapter, subscriptionId: string, change: LifecycleChange, operation: string, storedPeriodEnd: number | null = null): Promise<UpdatedSubscription> {
+  const read = await adapterCall(operation, () => callLifecycle(adapter, subscriptionId, change, operation))
+  const now = Date.now()
+  return {
+    id: read.id,
+    productId: read.productId,
+    status: read.status,
+    cancelAtPeriodEnd: read.cancelAtPeriodEnd,
+    currentPeriodEnd: read.currentPeriodEnd,
+    endsAt: read.status === 'ended' ? now : read.cancelAtPeriodEnd ? read.currentPeriodEnd : null,
+    pendingChange: pendingAnswer(read, change, read.currentPeriodEnd ?? storedPeriodEnd),
+    // The date a pause resumes: the provider's once it holds one, else the one just asked for.
+    resumesAt: read.resumesAt ?? (change.kind === 'pause' ? change.resumesAt : null),
+    updatedAt: now,
+  }
+}
+
+async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, change: LifecycleChange, operation: string): Promise<ProviderSubscription> {
+  const client = adapter.client()
+  switch (change.kind) {
+    case 'plan':
+      if (!change.productId) throw notOffered(adapter.name, operation)
+      return client.changePlan({ subscriptionId, productId: change.productId, proration: change.atPeriodEnd ? 'next_period' : 'immediately' })
+    case 'cancel':
+      return client.cancelSubscription(subscriptionId, { ...(change.atPeriodEnd ? {} : { immediately: true }), ...(change.reason ? { reason: change.reason } : {}), ...(change.comment ? { comment: change.comment } : {}) })
+    case 'uncancel':
+      return client.uncancelSubscription(subscriptionId)
+    case 'cancel_pending':
+      return client.cancelPlanChange(subscriptionId)
+    case 'pause':
+      return pauseCall(adapter, subscriptionId, change.resumesAt)
+    case 'resume':
+      return client.resumeSubscription(subscriptionId)
+    case 'discount':
+      return discountCall(adapter, subscriptionId, change.discountId, operation)
+  }
+}
+
+/** A pause, until `resumesAt` where the provider pauses until a date. */
+function pauseCall(adapter: BillingAdapter, subscriptionId: string, resumesAt: number | null): Promise<ProviderSubscription> {
+  if (resumesAt === null) {
+    requireCapability(adapter.name, 'pause', 'pause a subscription')
+    return adapter.client().pauseSubscription(subscriptionId)
+  }
+  requireCapability(adapter.name, 'pause', 'pause a subscription until a date', ['until-date'])
+  return adapter.client().pauseSubscription(subscriptionId, { until: resumesAt })
+}
+
+/** A discount of the catalog put on a subscription, or taken off: only where the provider takes the catalog's discounts. */
+function discountCall(adapter: BillingAdapter, subscriptionId: string, discountId: string | null, operation: string): Promise<ProviderSubscription> {
+  requireCapability(adapter.name, 'discounts', 'apply a discount of the catalog to a subscription', ['catalog'])
+  const client = adapter.client()
+  if (!client.applyDiscount) throw notOffered(adapter.name, operation)
+  return client.applyDiscount(subscriptionId, discountId)
+}
+
+/**
+ * The plan change a lifecycle answer carries: the one the provider holds,
+ * else the one just asked for, at `appliesAt`. Said outright as `null`
+ * when one was just taken back, or the provider holds none and none was
+ * asked: a change kept from before is gone.
+ */
+function pendingAnswer(read: ProviderSubscription, change: LifecycleChange, appliesAt: number | null): UpdatedSubscription['pendingChange'] {
+  if (change.kind === 'cancel_pending') return null
+  if (read.pendingChange) return { productId: read.pendingChange.productId, appliesAt: read.pendingChange.appliesAt }
+  const asked = change.kind === 'plan' && change.atPeriodEnd ? change.productId : undefined
+  return asked && asked !== read.productId && appliesAt !== null ? { productId: asked, appliesAt } : null
+}

@@ -7,7 +7,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BackendBrand } from './brand-file'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 
 /** Where the module serves the manifest, linked from every page. */
 export const MANIFEST_ROUTE = '/manifest.webmanifest'

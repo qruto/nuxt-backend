@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderEmail } from '../../src/runtime/test-utils/email'
-import { contrastRatio, DEFAULT_EMAIL_COLORS, layoutStyles, resolveEmailTheme } from '../../src/convex/email-theme'
-import { renderBlocks } from '../../src/convex/email-blocks'
-import { createEmailRenderer, withLayout } from '../../src/convex/email-templates'
-import { type EmailMessage, type EmailTemplateOverrides, forceColorScheme, html, setupEmail } from '../../src/convex/integrations/email'
+import { contrastRatio, DEFAULT_EMAIL_COLORS, layoutStyles, resolveEmailTheme } from '../../src/convex/email/theme'
+import { renderBlocks } from '../../src/convex/email/blocks'
+import { createEmailRenderer, withLayout } from '../../src/convex/email/templates'
+import { type EmailMessage, forceColorScheme, html } from 'nuxt-backend/email'
+import type { EmailTemplateOverrides } from '../../src/convex/email/templates'
+import { setupEmail } from '#hub/email'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -189,7 +191,7 @@ describe('an email of blocks', () => {
     for (const preview of await themed.previews()) {
       expect(preview.html, preview.key).toContain('background:#fff7e6')
       // A notice with nothing to press or copy (a welcome, a changed address, a kept account, a withdrawal's receipt, a code not sent to a passkey-only account, a report's receipt or outcome, an appeal's outcome) wears no accent.
-      const plain = ['welcome', 'emailChanged', 'deletionCanceled', 'noticeReceived', 'noticeDecided', 'appealDecided', 'withdrawalReceipt'].includes(preview.template) || preview.key === 'otp-passkey-only'
+      const plain = ['welcome', 'emailChanged', 'deletionCanceled', 'noticeReceived', 'noticeDecided', 'appealDecided', 'withdrawalReceipt', 'purchaseConfirmation'].includes(preview.template) || preview.key === 'otp-passkey-only'
       expect(preview.html, preview.key).toContain(plain ? 'color:#1c1620' : 'background:#d500f9')
       expect(preview.html, preview.key).toContain('font-family:&#39;Helvetica Neue&#39;')
     }

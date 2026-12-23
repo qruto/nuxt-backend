@@ -5,16 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The first administrator: doctor reads off the deployment whether an
 // account holds the admin role (admin-bootstrap), and `doctor --fix` asks
-// for an address and runs the scaffold's setUserRole for it.
+// for an address and runs the deployment's backend:setUserRole for it.
 
 const deployment = vi.hoisted(() => ({ hasAdmin: 'false' as string, setRole: null as Error | null, calls: [] as string[][] }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     deployment.calls.push(args)
     if (args[0] === 'env' && args[1] === 'default') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }
     if (args[0] === 'env') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }
     if (args.includes('--inline-query')) return { stdout: `${deployment.hasAdmin}\n`, stderr: '' }
-    if (args.includes('functions:setUserRole')) {
+    if (args.some(arg => arg.endsWith(':setUserRole'))) {
       if (deployment.setRole) throw deployment.setRole
       return { stdout: 'null', stderr: '' }
     }
@@ -28,7 +28,7 @@ vi.mock('../../src/convex-cli', () => ({
 }))
 
 const { adminBootstrapFindings, bootstrapAdmin, deploymentHasAdmin, firstAdministratorOnFix } = await import('../../src/cli/admin')
-const { runDoctorChecks } = await import('../../src/doctor')
+const { runDoctorChecks } = await import('../../src/diagnostics/engine')
 
 let rootDir: string
 
@@ -88,7 +88,7 @@ describe('admin-bootstrap', () => {
     const [warn] = adminBootstrapFindings(false, { prod: true })
     expect(warn).toMatchObject({ id: 'admin-bootstrap', capability: 'auth', status: 'warn' })
     expect(warn!.fixHint).toContain('npx nuxt-backend doctor --fix --prod')
-    expect(warn!.fixHint).toContain('npx convex run --prod functions:setUserRole')
+    expect(warn!.fixHint).toContain('npx convex run --prod backend:setUserRole')
     expect(adminBootstrapFindings(true, { prod: false })[0]).toMatchObject({ id: 'admin-bootstrap', status: 'pass' })
   })
 
@@ -97,7 +97,8 @@ describe('admin-bootstrap', () => {
     expect(findings.find(finding => finding.id === 'admin-bootstrap')).toMatchObject({ status: 'warn' })
     deployment.calls.length = 0
     await runDoctorChecks(rootDir, { prod: false, only: ['billing'] })
-    expect(deployment.calls.some(args => args.includes('--inline-query'))).toBe(false)
+    // Billing's own read, its failed effects, is the only query.
+    expect(deployment.calls.filter(args => args.includes('--inline-query') && !args.some(arg => arg.includes('billingEffects')))).toEqual([])
   })
 })
 
@@ -106,7 +107,7 @@ describe('doctor --fix\'s first administrator', () => {
     const print = vi.fn()
     const ask = vi.fn(async () => '  Ada@Example.com ')
     expect(await bootstrapAdmin(rootDir, { prod: false, ask, print })).toBe('ada@example.com')
-    expect(deployment.calls.at(-1)).toEqual(['run', 'functions:setUserRole', JSON.stringify({ email: 'ada@example.com', role: 'admin' })])
+    expect(deployment.calls.at(-1)).toEqual(['run', 'backend:setUserRole', JSON.stringify({ email: 'ada@example.com', role: 'admin' })])
     expect(print).toHaveBeenCalledWith('[nuxt-backend] doctor --fix: ada@example.com is the first administrator.')
   })
 
@@ -121,7 +122,7 @@ describe('doctor --fix\'s first administrator', () => {
     const print = vi.fn()
     expect(await bootstrapAdmin(rootDir, { prod: false, ask: async () => '', print })).toBeNull()
     expect(await bootstrapAdmin(rootDir, { prod: false, ask: async () => 'ada', print })).toBeNull()
-    expect(deployment.calls.some(args => args.includes('functions:setUserRole'))).toBe(false)
+    expect(deployment.calls.some(args => args.includes('backend:setUserRole'))).toBe(false)
     expect(print.mock.calls.map(([line]) => line)).toEqual([
       '[nuxt-backend] doctor --fix: no first administrator made.',
       '[nuxt-backend] doctor --fix: "ada" is not an email address; no first administrator made.',
@@ -153,7 +154,7 @@ describe('doctor --fix\'s first administrator', () => {
     const lines: string[] = []
     expect(await firstAdministratorOnFix(rootDir, { prod: true, interactive: false, ask, print: line => lines.push(line) })).toBeNull()
     expect(ask).not.toHaveBeenCalled()
-    expect(deployment.calls.some(args => args.includes('functions:setUserRole'))).toBe(false)
+    expect(deployment.calls.some(args => args.includes('backend:setUserRole'))).toBe(false)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatch(/^\[nuxt-backend\] doctor --fix: no first administrator made: there is no terminal to ask at\./)
     expect(lines[0]).toContain('npx nuxt-backend doctor --fix --prod')
@@ -168,7 +169,7 @@ describe('doctor --fix\'s first administrator', () => {
     deployment.hasAdmin = 'null'
     const lines: string[] = []
     expect(await firstAdministratorOnFix(rootDir, { prod: false, interactive: false, ask: vi.fn(), print: line => lines.push(line) })).toBeNull()
-    expect(lines).toEqual(['[nuxt-backend] doctor --fix: could not check for a first administrator: the deployment\'s accounts did not answer, or hold more than doctor reads. If none holds the admin role, run `npx nuxt-backend doctor --fix` at a terminal, or `npx convex run functions:setUserRole \'{"email":"you@example.com","role":"admin"}\'`.'])
+    expect(lines).toEqual(['[nuxt-backend] doctor --fix: could not check for a first administrator: the deployment\'s accounts did not answer, or hold more than doctor reads. If none holds the admin role, run `npx nuxt-backend doctor --fix` at a terminal, or `npx convex run backend:setUserRole \'{"email":"you@example.com","role":"admin"}\'`.'])
   })
 
   it('asks at a terminal', async () => {

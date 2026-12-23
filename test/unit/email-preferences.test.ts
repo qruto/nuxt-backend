@@ -10,14 +10,17 @@ import {
   topicsProblem,
   unsubscribeToken,
   withTopicFooter,
-} from '../../src/convex/email-preferences'
-import { createEmailPreferences } from '../../src/convex/integrations/email-preferences'
+} from '../../src/convex/email/preferences/rules'
+import { createEmailPreferences } from '../../src/convex/email/preferences/index'
+import { packagedBuilders } from '../../src/convex/core/packaged'
 
 // The rules behind email topics, run without a deployment: what setupEmail
 // refuses, the signed links, the quiet hours across midnight and time zones,
 // the topic footer, and what a send under a topic carries once it passes.
 
 const SECRET = 'unit-secret-0123456789abcdefghijkl'
+/** The builders the preference center makes its functions with: no call reaches them here. */
+const fn = packagedBuilders({ components: {} as never })
 
 describe('declarations', () => {
   test('refuse a key, words or defaults the provider would not take', () => {
@@ -29,13 +32,13 @@ describe('declarations', () => {
     expect(topicsProblem({ news: { name: 'x', description: 'y', subscribedByDefault: true, doubleOptIn: true } })).toMatch(/confirm/)
   })
 
-  test('refuse caps that are not whole numbers or clock times', () => {
-    expect(capsProblem({ perWeek: 3, quietHours: { start: '21:00', end: '08:00' }, sunsetAfterDays: 180 })).toBeNull()
+  test('refuse caps that are out of range or no clock times', () => {
+    expect(capsProblem({ perWeek: 3, quietHours: { start: '21:00', end: '08:00' }, sunsetAfter: 180 * 86_400_000 })).toBeNull()
     expect(capsProblem({ perWeek: 0 })).toMatch(/perWeek/)
     // The cap remembers 50 sends per address: a higher one could never be reached.
     expect(capsProblem({ perWeek: 50 })).toBeNull()
     expect(capsProblem({ perWeek: 70 })).toMatch(/perWeek: a whole number of emails from 1 to 50/)
-    expect(capsProblem({ sunsetAfterDays: 1.5 })).toMatch(/sunsetAfterDays/)
+    expect(capsProblem({ sunsetAfter: 180 })).toMatch(/sunsetAfter/)
     expect(capsProblem({ quietHours: { start: '9pm', end: '08:00' } })).toMatch(/HH:MM/)
     expect(capsProblem({ quietHours: { start: '08:00', end: '08:00' } })).toMatch(/differ/)
     expect(resolveCaps({}).sunsetAfterMs).toBe(180 * 24 * 60 * 60 * 1000)
@@ -95,6 +98,15 @@ describe('the topic footer', () => {
     expect(inLayout.text).toBe('Hi\n\nPanels Ltd, 1 <Example> St\nUnsubscribe: https://app.example.com/unsubscribe?token=a&b')
     expect(withTopicFooter({ html: '<html><body><p>Hi</p></body></html>' }, footer).html).toMatch(/data-nb-topic-footer.*<\/body>/)
   })
+
+  test('writes an address and a label as they are, dollar signs included', () => {
+    const footer = { address: 'Panels, $& and $1 St', unsubscribeUrl: 'https://app.example.com/unsubscribe', unsubscribeLabel: 'Leave $`' }
+    for (const html of [`<td>Sent by Panels${LAYOUT_FOOTER_END}</td>`, '<html><body><p>Hi</p></body></html>']) {
+      const footed = withTopicFooter({ html }, footer).html!
+      expect(footed).toContain('Panels, $&amp; and $1 St')
+      expect(footed).toContain('>Leave $`</a>')
+    }
+  })
 })
 
 describe('a send under a topic', () => {
@@ -106,6 +118,7 @@ describe('a send under a topic', () => {
     const at = Date.now() + 60_000
     const runMutation = vi.fn().mockResolvedValue({ outcome: 'send', contactId: 'k1234', at })
     const preferences = createEmailPreferences({
+      fn,
       refs: { gate: 'gate' } as never,
       topics: { stripTips: { name: 'Strip tips', description: 'Ideas.', subscribedByDefault: false } },
       caps: {},
@@ -135,6 +148,7 @@ describe('a send under a topic', () => {
     vi.stubEnv('CONVEX_SITE_URL', 'https://slug.convex.site')
     const runMutation = vi.fn().mockResolvedValue({ outcome: 'send', contactId: 'k1234', at: Date.now() })
     const preferences = createEmailPreferences({
+      fn,
       refs: { gate: 'gate' } as never,
       topics: { stripTips: { name: 'Strip tips', description: 'Ideas.', subscribedByDefault: false } },
       caps: {},
@@ -149,7 +163,7 @@ describe('a send under a topic', () => {
   })
 
   test('to two people at once is refused', async () => {
-    const preferences = createEmailPreferences({ refs: {} as never, topics: { stripTips: { name: 'x', description: 'y', subscribedByDefault: false } }, caps: {}, address: () => undefined, unsubscribePath: '/unsubscribe', sendConfirmation: async () => null })
+    const preferences = createEmailPreferences({ fn, refs: {} as never, topics: { stripTips: { name: 'x', description: 'y', subscribedByDefault: false } }, caps: {}, address: () => undefined, unsubscribePath: '/unsubscribe', sendConfirmation: async () => null })
     await expect(preferences.prepare({ runMutation: vi.fn() } as never, { to: ['a@example.com', 'b@example.com'] }, 'stripTips', async () => ({ unsubscribe: 'x' }))).rejects.toThrow(/one address/)
   })
 })

@@ -1,8 +1,8 @@
 import { computed } from 'vue'
-import { authClient } from '../../../src/runtime/vue/auth-client'
+import { authClient } from '../../../src/runtime/auth/client/auth-client'
 
 // The base module's session layer for the passkey autofill page, over the
-// package's own Better Auth client (src/runtime/vue/auth-client.ts), which
+// package's own Better Auth client (src/runtime/auth/client/auth-client.ts), which
 // talks to the test's server on the page's own origin.
 
 /** The base module's loader, as it resolves: the one client, already loaded here. */

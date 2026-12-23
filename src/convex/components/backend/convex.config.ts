@@ -34,7 +34,7 @@ import workpool from '@convex-dev/workpool/convex.config'
  * so a waitlist needs nothing mounted beside `backend`.
  *
  * Growth funnel — the counts of each step, dimension and week, of each
- * cohort's active weeks and of each experiment's variants, are an aggregate
+ * cohort's active weeks, are an aggregate
  * (`funnelCounts`) nested here, so the funnel needs nothing mounted beside
  * `backend` and nothing leaves the deployment.
  *

@@ -1,14 +1,13 @@
 import { getAuthConfigProvider } from '@convex-dev/better-auth/auth-config'
 import type { AuthConfig } from 'convex/server'
-import { type BackendPaths, resolveBackendPaths } from './paths.js'
+import { type BackendPaths, resolveBackendPaths } from './core/paths.js'
 
-export type { BackendPaths } from './paths.js'
 
 /** Where the backend's tokens come from. */
-export interface DefineBackendAuthConfigOptions {
+export interface AuthConfigOptions {
   /**
-   * The app's paths, from the `paths.generated.ts` the Nuxt module writes:
-   * `authRoute`, where the token signer's JWKS is served, is the one read
+   * The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes:
+   * `auth`, where the token signer's JWKS is served, is the one read
    * here. Default `/api/auth`.
    */
   paths?: Partial<BackendPaths>
@@ -20,29 +19,28 @@ export interface DefineBackendAuthConfigOptions {
  * The Convex auth config that trusts the backend's tokens: the session JWTs
  * the `backend` component signs, verified against its JWKS on the
  * deployment's site URL, under the auth route nuxt.config names
- * (`backend.authRoute`). The scaffolded `backend/auth.config.ts` calls it
- * with the generated paths; pass `jwks` only to pin the keys.
+ * (`backend.pages.auth`). The managed `backend/auth.config.ts` hands it the
+ * generated config, whose paths name that route.
  *
  * @example
  * ```ts [backend/auth.config.ts]
- * import { defineBackendAuthConfig } from 'nuxt-backend/auth.config'
- * import { paths } from './paths.generated'
+ * import { defineAuthConfig } from 'nuxt-backend/auth.config'
+ * import { config } from './config.generated'
  *
- * export default defineBackendAuthConfig({ paths })
+ * export default defineAuthConfig(config)
  * ```
+ *
+ * @param config - The generated `config`; `jwks` beside it pins the signing keys.
  */
-export function defineBackendAuthConfig(options: DefineBackendAuthConfigOptions = {}): AuthConfig {
-  if ('basePath' in options) {
-    throw new TypeError('[nuxt-backend] defineBackendAuthConfig no longer takes `basePath`: set `backend.authRoute` in nuxt.config, and pass the `paths` of paths.generated.ts, which the Nuxt module writes from it.')
-  }
+export function defineAuthConfig(config: AuthConfigOptions = {}): AuthConfig {
   return {
     providers: [
       getAuthConfigProvider({
-        basePath: resolveBackendPaths(options.paths, 'defineBackendAuthConfig').authRoute,
-        jwks: options.jwks,
+        basePath: resolveBackendPaths(config.paths, 'defineAuthConfig').auth,
+        jwks: config.jwks,
       }),
     ],
   }
 }
 
-export default defineBackendAuthConfig()
+export default defineAuthConfig()

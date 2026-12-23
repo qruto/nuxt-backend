@@ -3,7 +3,7 @@
 // imports: type imports only.
 
 import type { AnalyzeReport } from '../analyze/types.js'
-import type { CapabilityStatus } from '../capabilities/types.js'
+import type { CapabilityDeployment, CapabilityStatus } from '../convex/core/capabilities/types.js'
 
 export const RPC_NAMESPACE = 'nuxt-backend'
 
@@ -13,15 +13,7 @@ export const DEVTOOLS_UI_ROUTE = '/__nuxt-backend'
 /** Port `pnpm dev:devtools-client` runs the panel dev server on (3630 is the base module's). */
 export const DEVTOOLS_UI_LOCAL_PORT = 3631
 
-/**
- * The panel's tabs, by id, in order. The panel's own nav (`devtools-client-app/app/nav.ts`)
- * labels them; the capability registry names the tab that shows each capability.
- */
-export const DEVTOOLS_PANELS = ['overview', 'account', 'billing', 'email', 'webhooks', 'monitoring', 'activity', 'bundles'] as const
-
-export type DevtoolsPanelId = (typeof DEVTOOLS_PANELS)[number]
-
-/** A preflight finding as shown in the panel (same shape as `src/findings/types.ts`). */
+/** A preflight finding as shown in the panel (same shape as `src/diagnostics/findings/types.ts`). */
 export interface DevtoolsPreflightFinding {
   id: string
   /** The app capability `doctor --only` selects it by. */
@@ -36,7 +28,7 @@ export interface DevtoolsPreflightFinding {
 
 /**
  * One app capability as the Overview's console shows it, as `nuxt-backend
- * status` reports it: its detected state, what it is built on, the env it
+ * doctor` reports it: its detected state, what it is built on, the env it
  * lacks and its most pressing finding. Names and states only: no env value
  * crosses the RPC.
  */
@@ -80,26 +72,8 @@ export interface DevtoolsEnvPresence {
   deployment: DevtoolsDeploymentEnv | null
 }
 
-/**
- * The deployment the app talks to, by what `CONVEX_DEPLOYMENT` (or
- * `CONVEX_SELF_HOSTED_URL`) says. `cloud-dev`, `local` and `anonymous` are the
- * dev-class kinds the dev server provisions.
- */
-export type DevtoolsDeploymentKind = 'cloud-dev' | 'local' | 'anonymous' | 'self-hosted' | 'production' | 'preview' | 'none'
-
-/** How the panel, `nuxt-backend status` and a capability's reason name each kind of deployment. */
-export const DEPLOYMENT_KIND_LABEL: Record<DevtoolsDeploymentKind, string> = {
-  'cloud-dev': 'cloud dev deployment',
-  'local': 'local deployment',
-  'anonymous': 'local deployment, no account',
-  'self-hosted': 'self-hosted backend',
-  'production': 'production deployment',
-  'preview': 'preview deployment',
-  'none': 'no deployment configured',
-}
-
 export interface DevtoolsDeployment {
-  kind: DevtoolsDeploymentKind
+  kind: CapabilityDeployment
   /** The `CONVEX_DEPLOYMENT` id, e.g. `dev:brave-fox-123`. */
   id?: string
   /** The client URL — public already (it reaches the browser). */
@@ -125,6 +99,8 @@ export interface DevtoolsOptionsSnapshot {
 export interface DevtoolsServerInfo {
   /** Functions dir relative to the app root (e.g. `backend`). */
   functionsDir: string
+  /** The function `npx convex run` makes an administrator with, as the app's layout names it (`backend:setUserRole`). */
+  setUserRole: string
   options: DevtoolsOptionsSnapshot
   deployment: DevtoolsDeployment
   pages: DevtoolsPageInfo[]
@@ -191,15 +167,13 @@ export interface DevtoolsMaintenanceTask {
 }
 
 /**
- * The backend's wiring and upkeep: the mounts and route groups, read from
- * the app's own files against the scaffold's, and the component's
+ * The backend's wiring and upkeep: the mounts, read from the app's
+ * `convex.config.ts` against the managed one, and the component's
  * maintenance, read from a dev deployment with the Convex CLI.
  */
 export interface DevtoolsBackendHealth {
   readAt: number
   mounts: DevtoolsMount[]
-  /** Route groups the scaffold passes to `registerBackendRoutes` and `http.ts` does not. */
-  missingRoutes: string[]
   maintenance:
     | { status: 'ok', tasks: DevtoolsMaintenanceTask[] }
     | { status: 'unavailable', reason: string }
@@ -225,8 +199,8 @@ export interface DevtoolsEmailPreview {
 
 /**
  * The Email tab's previews: every packaged email in one language, from the
- * app's `email:previewEmails` on the dev deployment. `missing`: the app's
- * `backend/email.ts` does not export the preview functions;
+ * package's `previewEmails` on the dev deployment. `missing`: the deployment
+ * serves no preview functions;
  * `unavailable`: no dev deployment, or the CLI failed.
  */
 export interface DevtoolsEmailPreviews {
@@ -277,7 +251,7 @@ export interface ServerFunctions {
    */
   runDoctor(options?: { only?: string[] }): Promise<DevtoolsDoctorRun>
   /**
-   * The mounts, the route groups and the maintenance health (a Convex CLI
+   * The mounts and the maintenance health (a Convex CLI
    * call, cached for a minute; `refresh` reads again). The maintenance is
    * read from a dev deployment only.
    */
@@ -299,7 +273,7 @@ export interface ServerFunctions {
    * One run at a time; a second call joins it.
    */
   runBundles(): Promise<DevtoolsBundles>
-  /** Map a backend source file (`"billing.ts"`) to its path for open-in-editor. */
+  /** Map a backend source file (`"backend.ts"`) to its path for open-in-editor. */
   resolveBackendSource(file: string): { filepath?: string }
 }
 

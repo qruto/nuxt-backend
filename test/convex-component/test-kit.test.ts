@@ -3,13 +3,13 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import workflow from '@convex-dev/workflow/test'
-import { asUser, defineBackendTestApp, drain, fileExists, seedBilling, seedCredits, seedWorkspace, stubBillingProvider, stubStorageFetch, TEST_PNG, TEST_STORAGE_URL, TEST_UNSAFE_CODE, upload } from '../../src/convex/test'
-import { setupAi } from '../../src/convex/integrations/ai'
-import { setupStorage } from '../../src/convex/integrations/storage'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { createAuthorization } from '../../src/convex/integrations/authorization'
-import { setupBilling } from '../../src/convex/integrations/billing'
+import { asUser, backendTest, drain, fileExists, fixtures, seedBilling, seedCredits, seedWorkspace, stubBilling, stubStorage, upload } from 'nuxt-backend/test'
+import { setupAi } from '#hub/ai'
+import { setupStorage } from '#hub/storage'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupEmail } from '#hub/email'
+import { createAuthorization } from '../../src/convex/core/authorization'
+import { setupBilling } from '#hub/billing'
 
 // nuxt-backend/test as an app uses it: the app's functions over every
 // component the scaffold mounts, callers who carry the claims a real
@@ -44,8 +44,8 @@ const download = actionGeneric({
     return { status: response.status, type: response.headers.get('content-type'), size: (await response.arrayBuffer()).byteLength }
   },
 })
-// A refund through the package's billing, to the billing provider's fake: a sum meter as `billing sync` writes it.
-const metered = setupBilling(components as never, { email, accessToken: 'test-billing-token', catalog: { sandbox: { meters: { credits: { meterId: 'meter_credits', eventName: 'credits', property: 'amount' } } } } as never })
+// A refund through the package's billing, to the billing provider's fake: a sum meter, as setupBilling's `credits` declares one.
+const metered = setupBilling(components as never, { email, accessToken: 'test-billing-token', credits: { credits: { meterId: 'meter_credits', eventName: 'credits', property: 'amount' } } })
 const refund = actionGeneric({
   args: { userId: v.string(), value: v.number(), externalId: v.string() },
   handler: async (ctx, { userId, value, externalId }) => metered.refundCredits(ctx as never, { userId, meter: 'credits', value, externalId }),
@@ -56,7 +56,7 @@ const classify = actionGeneric({
   args: { text: v.optional(v.string()), images: v.optional(v.array(v.string())) },
   handler: async (ctx, input) => (await ai.moderate(ctx, input)).codes,
 })
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './whoami.js': () => Promise.resolve({ whoami, membership, billingEntity, env, feature }),
   './files.js': () => Promise.resolve({ claim, fileUrl, download }),
@@ -83,7 +83,7 @@ async function rows(t: ReturnType<typeof testApp>, model: string) {
   return result.page
 }
 
-describe('defineBackendTestApp', () => {
+describe('backendTest', () => {
   test('mounts the components the scaffold mounts, under their names', async () => {
     const t = testApp()
     // A call into a component that is not registered throws.
@@ -91,15 +91,13 @@ describe('defineBackendTestApp', () => {
     await expect(t.mutation(limiter.lib.rateLimit, { name: 'probe', config: { kind: 'token bucket', rate: 1, period: 1000 } } as never))
       .resolves.toMatchObject({ ok: true })
     await expect(rows(t, 'user')).resolves.toEqual([])
-    // The workpool, the sharded counter and the action cache, as the
-    // scaffold has mounted them since F14.
+    // The workpool and the action cache, as the scaffold has mounted them
+    // since F14.
     const mounted = componentsGeneric() as unknown as {
       workpool: { lib: { statusBatch: FunctionReference<'query', 'internal'> } }
-      shardedCounter: { public: { count: FunctionReference<'query', 'internal'> } }
       actionCache: { lib: { get: FunctionReference<'query', 'internal'> } }
     }
     await expect(t.query(mounted.workpool.lib.statusBatch, { ids: [] } as never)).resolves.toEqual([])
-    await expect(t.query(mounted.shardedCounter.public.count, { name: 'probe' } as never)).resolves.toBe(0)
     await expect(t.query(mounted.actionCache.lib.get, { name: 'probe', args: {}, ttl: null } as never)).resolves.toEqual({ kind: 'miss' })
   })
 
@@ -129,14 +127,14 @@ describe('defineBackendTestApp', () => {
   })
 
   test('refuses a mount that is no test helper', () => {
-    expect(() => defineBackendTestApp(defineSchema({}), {}, { mounts: { generation: {} as never } })).toThrow(/mounts\.generation/)
+    expect(() => backendTest(defineSchema({}), {}, { mounts: { generation: {} as never } })).toThrow(/mounts\.generation/)
   })
 })
 
-describe('upload, drain and stubStorageFetch', () => {
+describe('upload, drain and stubStorage', () => {
   test('an upload is claimed, checked in the background, and served with its bytes', async () => {
     vi.useFakeTimers()
-    const restore = stubStorageFetch()
+    const restore = stubStorage()
     try {
       const t = testApp()
       const ada = await asUser(t)
@@ -156,8 +154,8 @@ describe('upload, drain and stubStorageFetch', () => {
   test('upload takes bytes, a Blob or text, as the standalone helper too', async () => {
     const t = testApp()
     const ids = [
-      await upload(t, TEST_PNG),
-      await t.upload(new Blob([TEST_PNG], { type: 'image/png' })),
+      await upload(t, fixtures.png),
+      await t.upload(new Blob([fixtures.png], { type: 'image/png' })),
       await t.upload('not a photo', { type: 'text/plain' }),
     ]
     expect(new Set(ids).size).toBe(3)
@@ -165,29 +163,29 @@ describe('upload, drain and stubStorageFetch', () => {
 
   test('upload sends a Node Buffer\'s own bytes, not the pool it is a window on', async () => {
     const t = testApp()
-    const buffer = Buffer.from(btoa(String.fromCharCode(...TEST_PNG)), 'base64')
+    const buffer = Buffer.from(btoa(String.fromCharCode(...fixtures.png)), 'base64')
     expect(buffer.buffer.byteLength).toBeGreaterThan(buffer.byteLength)
     const fileId = await t.upload(buffer)
     const stored = await t.action(components.backend.storage.bytes as unknown as FunctionReference<'action', 'internal'>, { storageId: fileId }) as ArrayBuffer
-    expect(new Uint8Array(stored)).toEqual(TEST_PNG)
+    expect(new Uint8Array(stored)).toEqual(fixtures.png)
   })
 
-  test('stubStorageFetch refuses any other request, unless network answers it, and puts fetch back', async () => {
+  test('stubStorage refuses any other request, unless network answers it, and puts fetch back', async () => {
     const original = globalThis.fetch
-    const restore = stubStorageFetch()
+    const restore = stubStorage()
     await expect(fetch('https://example.com/')).rejects.toThrow(/No network under test: GET https:\/\/example\.com\//)
     expect((await fetch('https://some-deployment.convex.cloud/api/storage/unknown')).status).toBe(404)
     restore()
     expect(globalThis.fetch).toBe(original)
-    const answering = stubStorageFetch({ network: () => new Response('hi') })
+    const answering = stubStorage({ network: () => new Response('hi') })
     expect(await (await fetch('https://example.com/')).text()).toBe('hi')
     answering()
   })
 
-  test('stubStorageFetch serves the latest instance\'s files only: a new instance forgets the earlier ones', async () => {
-    const restore = stubStorageFetch()
+  test('stubStorage serves the latest instance\'s files only: a new instance forgets the earlier ones', async () => {
+    const restore = stubStorage()
     try {
-      const urlOf = async (bytes: string) => TEST_STORAGE_URL + encodeURIComponent(btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bytes))))))
+      const urlOf = async (bytes: string) => fixtures.storageUrl + encodeURIComponent(btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bytes))))))
       await testApp().upload('first instance')
       expect((await fetch(await urlOf('first instance'))).status).toBe(200)
       await testApp().upload('second instance')
@@ -229,11 +227,11 @@ describe('upload, drain and stubStorageFetch', () => {
   })
 })
 
-describe('stubBillingProvider', () => {
+describe('stubBilling', () => {
   const ingest = (events: Array<Record<string, unknown>>) => fetch('https://sandbox-api.polar.sh/v1/events/ingest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events }) })
 
   test('takes each usage event once by its key, and tells charges from refunds and reports', async () => {
-    const provider = stubBillingProvider()
+    const provider = stubBilling()
     try {
       const charge = { name: 'credits', external_customer_id: 'ws-1', external_id: 'job-1', metadata: { job: 'comics:print', amount: 3 } }
       expect(await (await ingest([charge])).json()).toEqual({ inserted: 1, duplicates: 0 })
@@ -249,7 +247,7 @@ describe('stubBillingProvider', () => {
   })
 
   test('refuses the next charges with a 503 when asked, keeping none of them, then takes them again', async () => {
-    const provider = stubBillingProvider()
+    const provider = stubBilling()
     try {
       const charge = { name: 'credits', external_customer_id: 'ws-1', external_id: 'job-2', metadata: { amount: 2 } }
       provider.refuse('charges', 1)
@@ -268,17 +266,21 @@ describe('stubBillingProvider', () => {
     }
   })
 
-  test('takes a refund the package\'s billing sends, passes every other request on, and puts fetch back', async () => {
+  test('a refund the package\'s billing makes is the ledger\'s, never the provider\'s; every other request passes on, and fetch is put back', async () => {
     const original = globalThis.fetch
-    const restoreStorage = stubStorageFetch({ network: () => new Response('elsewhere') })
-    const provider = stubBillingProvider()
+    const restoreStorage = stubStorage({ network: () => new Response('elsewhere') })
+    const provider = stubBilling()
+    const getByUser = components.backend.billing.getByUser as unknown as FunctionReference<'query', 'internal', { userId: string }, { meters: Array<{ meterId: string, balance: number }> } | null>
     try {
       const t = testApp()
       await seedBilling(t, 'ws-refund', { customer: true, credits: { meter_credits: 5 } })
-      provider.refuse('refunds', 1)
-      await expect(t.action(refundRef, { userId: 'ws-refund', value: 2, externalId: 'job-4-refund' })).rejects.toThrow()
+      // A provider refusing refunds changes nothing: the credit is a grant of the ledger, once per key.
+      provider.refuse('refunds')
       await t.action(refundRef, { userId: 'ws-refund', value: 2, externalId: 'job-4-refund' })
-      expect(provider.refunds).toEqual([expect.objectContaining({ customer: 'ws-refund', externalId: 'job-4-refund', value: -2 })])
+      await t.action(refundRef, { userId: 'ws-refund', value: 2, externalId: 'job-4-refund' })
+      expect((await t.query(getByUser, { userId: 'ws-refund' }))?.meters).toEqual([expect.objectContaining({ meterId: 'meter_credits', balance: 7 })])
+      expect(provider.events).toEqual([])
+      expect(provider.refused).toBe(0)
       expect(await (await fetch('https://example.com/')).text()).toBe('elsewhere')
       expect((await fetch('https://sandbox-api.polar.sh/v1/customers/')).status).toBe(404)
     }
@@ -294,9 +296,9 @@ describe('the safety classifier under test', () => {
   test('answers the codes a marker chooses, in text and in an upload\'s bytes, and S1 for the bare marker', async () => {
     const t = testApp()
     expect(await t.action(classifyRef, { text: 'A fox who wants to fly' })).toEqual([])
-    expect(await t.action(classifyRef, { text: `My address: ${TEST_UNSAFE_CODE('S7')}` })).toEqual(['S7'])
+    expect(await t.action(classifyRef, { text: `My address: ${fixtures.unsafe('S7')}` })).toEqual(['S7'])
     expect(await t.action(classifyRef, { text: '[[unsafe]]' })).toEqual(['S1'])
-    const marked = await t.upload(new Uint8Array([...TEST_PNG, ...new TextEncoder().encode(TEST_UNSAFE_CODE('S12'))]))
+    const marked = await t.upload(new Uint8Array([...fixtures.png, ...new TextEncoder().encode(fixtures.unsafe('S12'))]))
     expect(await t.action(classifyRef, { images: [marked] })).toEqual(['S12'])
     expect(await t.action(classifyRef, { images: [await t.upload()] })).toEqual([])
   })
@@ -325,15 +327,16 @@ describe('seedBilling and seedCredits', () => {
     const t = testApp()
     const ada = await asUser(t)
     await seedBilling(t, ada.workspaceId!, { customer: true })
-    const polar = (componentsGeneric() as unknown as { polar: { lib: { getCustomerByUserId: FunctionReference<'query', 'internal'> } } }).polar
-    const customer = await t.query(polar.lib.getCustomerByUserId, { userId: ada.workspaceId! } as never) as { id: string } | null
-    expect(customer?.id).toMatch(/^cus_test_/)
+    const customerOf = components.backend.records.customerOf as unknown as FunctionReference<'query', 'internal', { entityId: string, provider: string }, string | null>
+    const customer = await t.query(customerOf, { entityId: ada.workspaceId!, provider: 'polar' })
+    expect(customer).toMatch(/^cus_test_/)
     await seedCredits(t, ada.workspaceId!, 'meter_coins', 3)
-    expect((await t.query(getByUser, { userId: ada.workspaceId! }))?.customerId).toBe(customer?.id)
-    // Seeded again, the entity is still the same customer, in both caches.
+    expect((await t.query(getByUser, { userId: ada.workspaceId! }))?.customerId).toBe(customer)
+    // Seeded again, the entity is still the same customer, in the records and the cache.
     await seedBilling(t, ada.workspaceId!, { customer: true, products: ['prod_pro'] })
-    expect((await t.query(getByUser, { userId: ada.workspaceId! }))?.customerId).toBe(customer?.id)
-    await seedBilling(t, ada.workspaceId!, { customer: customer!.id })
+    expect(await t.query(customerOf, { entityId: ada.workspaceId!, provider: 'polar' })).toBe(customer)
+    expect((await t.query(getByUser, { userId: ada.workspaceId! }))?.customerId).toBe(customer)
+    await seedBilling(t, ada.workspaceId!, { customer: customer! })
     await expect(seedBilling(t, ada.workspaceId!, { customer: 'cus_other' })).rejects.toThrow(/one customer/)
   })
 })
@@ -344,7 +347,7 @@ describe('asUser', () => {
     const ada = await asUser(t)
     expect(await ada.query(whoamiRef, {})).toMatchObject({ role: 'user', activeOrganizationId: ada.workspaceId, banned: false })
     expect(await ada.query(membershipRef, {})).toMatchObject({ workspaceId: ada.workspaceId, role: 'owner' })
-    expect(await ada.query(billingEntityRef, {})).toEqual({ userId: ada.workspaceId, email: ada.email })
+    expect(await ada.query(billingEntityRef, {})).toEqual({ id: ada.workspaceId, kind: 'workspace', email: ada.email })
     expect(await rows(t, 'organization')).toEqual([expect.objectContaining({ _id: ada.workspaceId, slug: `personal-${ada.userId.toLowerCase()}` })])
     expect(await rows(t, 'user')).toEqual([expect.objectContaining({ _id: ada.userId, role: 'user' })])
   })

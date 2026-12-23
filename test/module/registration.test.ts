@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { posix, sep } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { basename, posix, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadNuxt, nuxtCtx, runWithNuxtContext } from '@nuxt/kit'
 import type { Nuxt, NuxtHooks, NuxtPage } from '@nuxt/schema'
@@ -35,8 +35,7 @@ interface DependencyOptions {
   convex?: {
     url?: string
     siteUrl?: string
-    authRoute?: string
-    betterAuth?: { authClient?: string, loginPath?: string, crossDomainCallbackRoute?: string }
+    betterAuth?: { authClient?: string, loginPath?: string, authRoute?: string, crossDomainCallbackRoute?: string }
     polar?: boolean
     clerk?: boolean
     auth0?: boolean
@@ -73,8 +72,8 @@ const COMPOSABLE_NAMES = [
   'useFeatures',
   'useCredits',
   'usePricing',
-  'usePlanChange',
-  'useBillingSection',
+  'usePricingTable',
+  'useWorkspaceBilling',
   'usePushSubscription',
   'useInstallPrompt',
   'useCampaign',
@@ -86,7 +85,7 @@ const COMPOSABLE_NAMES = [
   'useWithdrawal',
   'useReferrals',
   'useReferralInvite',
-  'useReferralAdmin',
+  'useAdminReferrals',
   'usePasskeys',
   'useSessions',
   'useSignInAlerts',
@@ -96,23 +95,22 @@ const COMPOSABLE_NAMES = [
   'useAuditLog',
   'useAccount',
   'useConsents',
-  'useAdmin',
+  'useAdminDirectory',
   'useFlag',
-  'useFlagAdmin',
+  'useAdminFlags',
   'useAccessPhase',
   'useInvite',
   'useMemberTicket',
-  'useAccessAdmin',
+  'useAdminAccess',
   'useWaitlist',
-  'useWaitlistAdmin',
+  'useAdminWaitlist',
   'getBackendError',
-  'formatBillingAmount',
+  'formatMoney',
   'useBackendConfig',
   'useLabels',
-  'useBackendPagePath',
+  'usePagePath',
   'useReturnPath',
   'useEmailStatus',
-  'useExperiment',
   'useSandboxInbox',
   'useWorkflowStatus',
   'useAiStream',
@@ -130,38 +128,65 @@ const COMPOSABLE_NAMES = [
   'useEmailPreferences',
   'useEmailLink',
   'useAnnouncements',
-  'useAnnouncementsAdmin',
+  'useAdminAnnouncements',
   'useContactForm',
   'useReportForm',
   'useReportAppeal',
-  'useInboxAdmin',
+  'useAdminInbox',
   'useOnboarding',
   'useActivation',
   'useAppShell',
+  'useLegalProcessors',
+  'useLegalStorage',
+  'useLegalDetail',
+  'useLegalVersion',
+  'useLegalContactPoints',
+  'useLegalModeration',
+  'useGate',
+  'useBackendNotices',
+  'useAccessDenied',
+  'useConnectionStatus',
+  'useBillingCheckoutLink',
+  'useBillingPortalLink',
+  'useUpgradePrompt',
+  'useCancelFlow',
+  'useWithdrawalButton',
+  'useHowDidYouHear',
+  'useProfileSettings',
+  'useSecuritySettings',
+  'useWorkspaceSettings',
+  'useAdminUsers',
+  'useAdminWorkspaces',
+  'useAuthForm',
+  'useReauthenticateDialog',
+  'useConsentPrompt',
+  'useOnboardingFlow',
+  'useAccountData',
+  'useAcceptInvitation',
 ]
 
 /** In the registry's order: its page files sorted by name. */
 const DEFAULT_PAGES = [
-  { name: 'backend-accept-invitation', path: '/accept-invitation', file: 'vue/pages/accept-invitation', meta: { auth: true } },
-  { name: 'backend-accessibility', path: '/legal/accessibility', file: 'vue/pages/accessibility', meta: undefined },
+  { name: 'backend-accept-invitation', path: '/accept-invitation', file: 'pages/accept-invitation', meta: { auth: true } },
+  { name: 'backend-accessibility', path: '/legal/accessibility', file: 'pages/accessibility', meta: undefined },
   // The admin console asks the page guard for the admin role, and is hidden: anyone else gets a 404. A sign-in comes with any rule.
-  { name: 'backend-admin', path: '/admin', file: 'vue/pages/admin', meta: { auth: { role: 'admin', hidden: true } } },
-  { name: 'backend-gifts', path: '/gifts', file: 'vue/pages/gifts', meta: { auth: true } },
-  { name: 'backend-invite', path: '/invite', file: 'vue/pages/invite', meta: undefined },
-  { name: 'backend-keep-account', path: '/account/keep', file: 'vue/pages/keep-account', meta: undefined },
-  { name: 'backend-login', path: '/login', file: 'vue/pages/login', meta: undefined },
-  { name: 'backend-pricing', path: '/pricing', file: 'vue/pages/pricing', meta: undefined },
-  { name: 'backend-privacy', path: '/legal/privacy', file: 'vue/pages/privacy', meta: undefined },
-  { name: 'backend-profile', path: '/profile', file: 'vue/pages/profile', meta: { auth: true } },
-  { name: 'backend-referral', path: '/r/:code', file: 'vue/pages/referral', meta: undefined },
-  { name: 'backend-report', path: '/report', file: 'vue/pages/report', meta: undefined },
-  { name: 'backend-security', path: '/security', file: 'vue/pages/security', meta: { auth: true } },
-  { name: 'backend-settings', path: '/settings', file: 'vue/pages/settings', meta: { auth: true } },
-  { name: 'backend-subprocessors', path: '/legal/subprocessors', file: 'vue/pages/subprocessors', meta: undefined },
-  { name: 'backend-terms', path: '/legal/terms', file: 'vue/pages/terms', meta: undefined },
-  { name: 'backend-unsubscribe', path: '/unsubscribe', file: 'vue/pages/unsubscribe', meta: undefined },
-  { name: 'backend-waitlist', path: '/waitlist', file: 'vue/pages/waitlist', meta: undefined },
-  { name: 'backend-welcome', path: '/welcome', file: 'vue/pages/welcome', meta: { auth: true } },
+  { name: 'backend-admin', path: '/admin', file: 'pages/admin', meta: { auth: { admin: true, hidden: true } } },
+  { name: 'backend-gifts', path: '/gifts', file: 'pages/gifts', meta: { auth: true } },
+  { name: 'backend-invite', path: '/invite', file: 'pages/invite', meta: undefined },
+  { name: 'backend-keep-account', path: '/account/keep', file: 'pages/keep-account', meta: undefined },
+  { name: 'backend-login', path: '/login', file: 'pages/login', meta: undefined },
+  { name: 'backend-pricing', path: '/pricing', file: 'pages/pricing', meta: undefined },
+  { name: 'backend-privacy', path: '/legal/privacy', file: 'pages/privacy', meta: undefined },
+  { name: 'backend-profile', path: '/profile', file: 'pages/profile', meta: { auth: true } },
+  { name: 'backend-referral', path: '/r/:code', file: 'pages/referral', meta: undefined },
+  { name: 'backend-report', path: '/report', file: 'pages/report', meta: undefined },
+  { name: 'backend-security', path: '/security', file: 'pages/security', meta: { auth: true } },
+  { name: 'backend-settings', path: '/settings', file: 'pages/settings', meta: { auth: true } },
+  { name: 'backend-subprocessors', path: '/legal/subprocessors', file: 'pages/subprocessors', meta: undefined },
+  { name: 'backend-terms', path: '/legal/terms', file: 'pages/terms', meta: undefined },
+  { name: 'backend-unsubscribe', path: '/unsubscribe', file: 'pages/unsubscribe', meta: undefined },
+  { name: 'backend-waitlist', path: '/waitlist', file: 'pages/waitlist', meta: undefined },
+  { name: 'backend-welcome', path: '/welcome', file: 'pages/welcome', meta: { auth: true } },
 ].map(page => ({ ...page, file: join(runtimeDir, `${page.file}.vue`) }))
 
 /**
@@ -362,9 +387,9 @@ describe('module registration (defaults)', () => {
       '#backend/dataModel': join(backendDir, '_generated/dataModel'),
       '#backend/_generated': join(backendDir, '_generated'),
       // The packaged UI's helpers and part types, and the runtime an ejected file imports.
-      '#backend/a11y': join(runtimeDir, 'vue/a11y'),
-      '#backend/parts': join(runtimeDir, 'vue/parts'),
-      '#backend/runtime': join(runtimeDir, 'vue'),
+      '#backend/a11y': join(runtimeDir, 'core/a11y'),
+      '#backend/parts': join(runtimeDir, 'parts'),
+      '#backend/runtime': runtimeDir,
       '#backend': backendDir,
     }
     for (const aliases of [nuxt.options.alias, nuxt.options.nitro.alias ?? {}]) {
@@ -399,19 +424,17 @@ describe('module registration (defaults)', () => {
         terms: '/legal/terms',
         subprocessors: '/legal/subprocessors',
         accessibility: '/legal/accessibility',
+        auth: '/api/auth',
       },
-      authRoute: '/api/auth',
       redirects: { afterSignIn: '/' },
-      // The inbox is registered: the shell shows its bell.
-      notificationInbox: true,
       // Bot protection: BotID only in a build on Vercel, the challenge only with a site key.
       botDetection: false,
       challengeSiteKey: '',
       // No DSN: the browser reports nowhere, and nothing names the service.
       monitoring: { dsn: '', environment: expect.any(String), tunnel: false },
-      jobs: false,
-      // No reports in setupAdmin: the console has no Reports tab.
-      reports: false,
+      // backend.ts has billing; no reports in its admin options and no jobs module:
+      // the console has neither tab, and the shell shows its bell.
+      capabilities: { billing: true, notifications: true, reports: false, jobs: false },
       // No SEO module: the pricing page keeps to its meta description.
       seo: false,
     })
@@ -424,25 +447,20 @@ describe('module registration (defaults)', () => {
     expect(getNuxt().options.appConfig.backend).toEqual(backendAppConfigDefaults)
   })
 
-  it('adds the tokens first, exactly once, then the shared rules and each component\'s stylesheet', () => {
+  it('adds the tokens first, exactly once, then the shared rules, and no component\'s stylesheet', () => {
     // First in line, so its `@layer` order statement leads (tokens.css), and
-    // an app's own rules come after it.
+    // an app's own rules come after it. Every other stylesheet travels with
+    // its component (`<style src>`), in that component's chunk.
     const css = getNuxt().options.css.map(posixPath)
-    const tokens = join(runtimeDir, 'vue/components/tokens.css')
-    expect(css[0]).toBe(tokens)
-    expect(css.filter(entry => entry === tokens)).toHaveLength(1)
-    expect(css[1]).toBe(join(runtimeDir, 'vue/components/shared.css'))
-    // The fixture has a billing catalog (backend/billing.ts): billing's stylesheets load too.
-    for (const file of ['auth/AuthForm.css', 'account/ProfileIdentity.css', 'shell/AccessDenied.css', 'billing/PricingPlanCard.css']) {
-      expect(css, file).toContain(join(runtimeDir, 'vue/components', file))
-    }
-    for (const entry of css.filter(entry => entry.startsWith(runtimeDir))) expect(existsSync(entry), entry).toBe(true)
+    expect(css.filter(entry => entry.startsWith(runtimeDir))).toEqual([join(runtimeDir, 'core/components/tokens.css'), join(runtimeDir, 'core/components/shared.css')])
+    expect(css.slice(0, 2)).toEqual([join(runtimeDir, 'core/components/tokens.css'), join(runtimeDir, 'core/components/shared.css')])
+    for (const entry of css.slice(0, 2)) expect(existsSync(entry), entry).toBe(true)
   })
 
   it('carries the light-dark default in the tokens, below every layer: no generated theme stylesheet', () => {
     const nuxt = getNuxt()
     expect(nuxt.options.css.some(entry => /theme-bridge/.test(entry))).toBe(false)
-    const tokens = readFileSync(join(runtimeDir, 'vue/components/tokens.css'), 'utf8')
+    const tokens = readFileSync(join(runtimeDir, 'core/components/tokens.css'), 'utf8')
     expect(tokens).toContain('@layer nuxt-backend-tokens {\n  :where(:root) {\n    --lightningcss-light: initial;\n    --lightningcss-dark: ;\n  }\n}')
   })
 
@@ -454,11 +472,11 @@ describe('module registration (defaults)', () => {
 
   it('forwards the auth wiring to nuxt-convex-module, and installs no MCP toolkit', () => {
     const { convex } = dependencyOptions(getNuxt())
-    const authClient = join(runtimeDir, 'vue/auth-client')
+    const authClient = join(runtimeDir, 'auth/client/auth-client')
     expect(existsWithExtension(authClient)).toBe(true)
     expect(convex).toMatchObject({
       betterAuth: { authClient, loginPath: '/login' },
-      polar: true,
+      polar: false,
       clerk: false,
       auth0: false,
     })
@@ -503,7 +521,7 @@ describe('module registration (defaults)', () => {
     // portal; the base module's, which bind by name, are hidden.
     for (const [own, upstream] of [['BillingCheckoutLink', 'CheckoutLink'], ['BillingPortalLink', 'CustomerPortalLink']] as const) {
       expect(byName(own)?.export, own).toBe('default')
-      expect(byName(own)?.filePath).toMatch(new RegExp(`[\\\\/]runtime[\\\\/]vue[\\\\/]components[\\\\/]billing[\\\\/]${own}\\.vue$`))
+      expect(byName(own)?.filePath).toMatch(new RegExp(`[\\\\/]runtime[\\\\/]billing[\\\\/]components[\\\\/]${own}\\.vue$`))
       expect(byName(upstream), `${upstream} is hidden`).toBeUndefined()
     }
   })
@@ -543,7 +561,7 @@ describe('module registration (defaults)', () => {
       if (parts.has(component.pascalName)) continue
       // The contract row names the file the component lives in.
       const { file } = COMPONENT_CONTRACT[component.pascalName as keyof typeof COMPONENT_CONTRACT]
-      expect(sourceOf(component).replace(/\.vue$/, '')).toBe(join(runtimeDir, 'vue/components', file))
+      expect(sourceOf(component).replace(/\.vue$/, '')).toBe(join(runtimeDir, file))
       // A heavy component loads on first render, through its lazy module in
       // the build directory; every other one is imported with its page.
       expect(posixPath(component.filePath) !== sourceOf(component), component.pascalName).toBe(HEAVY_COMPONENTS.has(component.pascalName))
@@ -552,7 +570,7 @@ describe('module registration (defaults)', () => {
 
   it('registers a heavy component from its lazy module, typed from its own file', async () => {
     const nuxt = getNuxt()
-    const filePath = join(runtimeDir, 'vue/components/auth/AuthForm.vue')
+    const filePath = join(runtimeDir, 'auth/components/AuthForm.vue')
     const options = await runWithNuxtContext(nuxt, () => lazily({ name: 'AuthForm', export: 'default', filePath }))
     expect({ ...options, filePath: posixPath(options.filePath) }).toEqual({
       name: 'AuthForm',
@@ -588,9 +606,9 @@ describe('module registration (defaults)', () => {
     for (const entry of ours) {
       expect(existsWithExtension(entry.from), entry.from).toBe(true)
     }
-    expect(imports.filter(entry => entry.name === 'useAuth').map(entry => entry.from)).toEqual([join(runtimeDir, 'vue/composables/use-auth')])
+    expect(imports.filter(entry => entry.name === 'useAuth').map(entry => entry.from)).toEqual([join(runtimeDir, 'auth/composables/use-auth')])
     // The imperative client: the base module's `useConvex` under its neutral name.
-    expect(imports.find(entry => entry.name === 'useBackendClient')?.from).toBe(join(runtimeDir, 'vue/composables/base-aliases'))
+    expect(imports.find(entry => entry.name === 'useBackendClient')?.from).toBe(join(runtimeDir, 'data/composables/base-aliases'))
   })
 
   it('registers the Nitro server imports, backendAuth over the base runtime\'s service', () => {
@@ -625,12 +643,12 @@ describe('module registration (defaults)', () => {
   it('registers the global page guard and types the `auth` page meta on the app', async () => {
     const nuxt = getNuxt()
     const middleware = await resolveMiddleware(nuxt)
-    expect(middleware.find(entry => entry.name === 'backend-access')).toEqual({ name: 'backend-access', path: join(runtimeDir, 'vue/middleware/page-access'), global: true })
+    expect(middleware.find(entry => entry.name === 'backend-access')).toEqual({ name: 'backend-access', path: join(runtimeDir, 'middleware/page-access'), global: true })
     const template = nuxt.options.build.templates.find(entry => entry.filename === 'types/nuxt-backend-page-access.d.ts')
     expect(template).toBeDefined()
     const contents = await template!.getContents?.({ nuxt, app: nuxt.apps.default!, options: {} })
-    expect(contents).toBe(`export type { PageAccessRules } from ${JSON.stringify(join(runtimeDir, 'vue/utils/page-access'))}\n`)
-    expect(existsWithExtension(join(runtimeDir, 'vue/utils/page-access'))).toBe(true)
+    expect(contents).toBe(`export type { PageAccessRules } from ${JSON.stringify(join(runtimeDir, 'auth/utils/page-access'))}\n`)
+    expect(existsWithExtension(join(runtimeDir, 'auth/utils/page-access'))).toBe(true)
   })
 
   it('gives an app with no error page of its own one that shows the 403 with <AccessDenied>, and leaves an app\'s own alone', async () => {
@@ -638,7 +656,7 @@ describe('module registration (defaults)', () => {
     const nuxtErrorPage = join(posixPath(nuxt.options.appDir), 'components/nuxt-error-page.vue')
     const fallback = { errorComponent: nuxtErrorPage, middleware: [] }
     await nuxt.callHook('app:resolve', fallback as never)
-    expect(fallback.errorComponent).toBe(join(runtimeDir, 'vue/components/shell/ErrorPage.vue'))
+    expect(fallback.errorComponent).toBe(join(runtimeDir, 'shell/components/ErrorPage.vue'))
     expect(existsWithExtension(fallback.errorComponent)).toBe(true)
     const own = { errorComponent: join(fixtureDir, 'app/error.vue'), middleware: [] }
     await nuxt.callHook('app:resolve', own as never)
@@ -750,7 +768,7 @@ describe('module registration (defaults)', () => {
   it('adds the noindex plugin and the client-side session-ended, onboarding-redirect, checkout-return, first-touch, email-presence, install-prompt, passkey-ceremony, protection, trusted-types and chunk-recovery plugins outside dev', () => {
     const plugins = getNuxt().options.plugins.filter(entry => typeof entry !== 'string' && entry.src.startsWith(runtimeDir)) as Array<{ src: string, mode?: string }>
     expect(ourPlugins(getNuxt())).toHaveLength(11)
-    expect(plugins.map(plugin => plugin.src.replace(/^.*[\\/]vue[\\/]plugins[\\/]/, '').replace(/\.ts$/, '')).sort()).toEqual(['checkout-return', 'chunk-recovery.client', 'email-presence', 'first-touch', 'install-prompt.client', 'noindex', 'onboarding-redirect', 'passkey-ceremony', 'protection.client', 'session-ended', 'trusted-types.client'])
+    expect(plugins.map(plugin => plugin.src.replace(/^.*[\\/]runtime[\\/]plugins[\\/]/, '').replace(/\.ts$/, '')).sort()).toEqual(['checkout-return', 'chunk-recovery.client', 'email-presence', 'first-touch', 'install-prompt.client', 'noindex', 'onboarding-redirect', 'passkey-ceremony', 'protection.client', 'session-ended', 'trusted-types.client'])
 
     for (const plugin of plugins) {
       // The noindex meta tag is on the server's render too; everything else is the browser's.
@@ -786,7 +804,7 @@ describe('the admin console and the app\'s own tabs', () => {
     const admin = pages.find(page => page.name === 'backend-admin')!
     expect(pages.filter(page => page.path.startsWith('/admin')).map(page => page.path)).toEqual(['/administrators', '/admin'])
     expect(pages.map(page => page.name)).toContain('about')
-    expect(admin.meta).toEqual({ auth: { role: 'admin', hidden: true } })
+    expect(admin.meta).toEqual({ auth: { admin: true, hidden: true } })
     expect(admin.children?.map(({ name, path }) => ({ name, path }))).toEqual([
       { name: 'admin-featured', path: 'featured' },
       { name: 'admin-reports', path: 'reports' },
@@ -937,6 +955,20 @@ describe('with a DSN set and the SDK installed', () => {
     // The SDK's module found the package's client config and loads it in a plugin of its own.
     const sdkPlugins = nuxt.options.plugins.map(plugin => typeof plugin === 'string' ? plugin : plugin.src).filter(src => src.includes('sentry'))
     expect(sdkPlugins.some(src => src.includes('sentry-client-config'))).toBe(true)
+    // It starts with the app, which hands it to the package's plugins.
+    expect(ourPlugins(nuxt).filter(src => /[\\/]monitoring[\\/]sdk[\\/](?:eager|idle)\.client(?:\.ts)?$/.test(src)).map(src => basename(src, '.ts'))).toEqual(['eager.client'])
+  })
+
+  describe('in a build that drops the SDK\'s tracing', () => {
+    const getIdle = useBoot({ sentry: { bundleSizeOptimizations: { excludeTracing: true } } })
+
+    it('starts the SDK at idle from the package\'s plugin, with no client plugin of the SDK\'s module', () => {
+      const nuxt = getIdle()
+      expect(ourPlugins(nuxt).filter(src => /[\\/]monitoring[\\/]sdk[\\/](?:eager|idle)\.client(?:\.ts)?$/.test(src)).map(src => basename(src, '.ts'))).toEqual(['idle.client'])
+      const sdkPlugins = nuxt.options.plugins.map(plugin => typeof plugin === 'string' ? plugin : plugin.src).filter(src => src.includes('sentry'))
+      expect(sdkPlugins.filter(src => /sentry-client/.test(src))).toEqual([])
+      expect(ourPlugins(nuxt).filter(src => /[\\/]monitoring[\\/]sdk[\\/]capture\.client(?:\.ts)?$/.test(src))).toHaveLength(1)
+    })
   })
 })
 
@@ -1023,82 +1055,29 @@ describe('page route rules', () => {
   })
 })
 
-describe('Convex Auth mode', () => {
-  // `backend.auth: 'convex-auth'`: the base module's Convex Auth, sign-in
-  // only, and none of what the package builds on Better Auth's accounts.
-  const getNuxt = useBoot({ backend: { auth: 'convex-auth' } })
-
-  it('turns the base module\'s Better Auth and Polar off and its Convex Auth on, at the package\'s sign-in path', () => {
-    expect(dependencyOptions(getNuxt()).convex).toMatchObject({
-      betterAuth: false,
-      convexAuth: { loginPath: '/login' },
-      polar: false,
-      clerk: false,
-      auth0: false,
-    })
-  })
-
-  it('mounts no ready-made page, and publishes every page as off', async () => {
-    const nuxt = getNuxt()
-    expect((await extendPages(nuxt)).filter(page => page.file?.startsWith(runtimeDir))).toEqual([])
-    const published = (nuxt.options.runtimeConfig.public.backend as unknown as { pages: Record<string, unknown> }).pages
-    expect(Object.values(published).every(path => path === false)).toBe(true)
-  })
-
-  it('registers no page guard, and neither useAuth nor backendAuth', async () => {
-    const nuxt = getNuxt()
-    expect((await resolveMiddleware(nuxt)).map(entry => entry.name)).not.toContain('backend-access')
-    const imports = await extendImports(nuxt)
-    expect(imports.filter(entry => entry.name === 'useAuth')).toEqual([])
-    expect(nitroImports(nuxt).filter(entry => (entry.as ?? entry.name) === 'backendAuth')).toEqual([])
-  })
-
-  it('keeps the base module\'s Convex Auth names, brand-named or not', async () => {
-    const names = (await extendImports(getNuxt())).map(entry => entry.as ?? entry.name)
-    expect(names).toEqual(expect.arrayContaining(['provideConvexAuth', 'useAuthActions', 'useSendEmailMagicLink', 'useSignInWithGithub', 'resolveAuthRedirect']))
-    expect(names).not.toContain('useBetterAuth')
-    expect(names).not.toContain('useConvex')
-  })
-
-  it('adds none of the plugins that read the Better Auth session, and no visitor-address route', () => {
-    const plugins = ourPlugins(getNuxt()).map(src => src.replace(/^.*[\\/]vue[\\/]plugins[\\/]/, '').replace(/\.ts$/, '')).sort()
-    expect(plugins).toEqual(['chunk-recovery.client', 'install-prompt.client', 'noindex', 'protection.client', 'trusted-types.client'])
-    expect(getNuxt().options.serverHandlers.map(handler => handler.handler)).not.toContain(join(runtimeDir, 'server/visitor-ip'))
+describe('a removed option', () => {
+  // Refused in `moduleDependencies`, inline or under the `backend` key, before the base module is configured.
+  it('stops the boot with a named error that says what replaces it', async () => {
+    for (const config of [{ backend: { auth: 'convex-auth' } }, { modules: [['nuxt-backend', { auth: 'convex-auth' }]] }, { backend: { authRoute: '/auth' } }]) {
+      const error = await bootError(config)
+      expect(error.name, JSON.stringify(config)).toBe('BackendOptionsError')
+      expect(error.message).toContain('was removed in 0.7.0')
+    }
   })
 })
 
-describe('Convex Auth mode, passed inline', () => {
-  // Nuxt resolves the dependencies before it merges inline options: the base
-  // module still gets the provider setup runs.
-  const getNuxt = useBoot({ modules: [['nuxt-backend', { auth: 'convex-auth' }]] })
-
-  it('configures the base module for the provider setup runs', async () => {
-    expect(dependencyOptions(getNuxt()).convex).toMatchObject({ betterAuth: false, convexAuth: { loginPath: '/login' }, polar: false })
-    expect((await extendImports(getNuxt())).filter(entry => entry.name === 'useAuth')).toEqual([])
-  })
-})
-
-describe('an auth option naming neither provider', () => {
-  it('stops the boot with a named error', async () => {
-    const error = await bootError({ backend: { auth: 'clerk' } })
-    expect(error.name).toBe('BackendOptionsError')
-    expect(error.message).toContain('`backend.auth` is `"clerk"`.')
-  })
-})
-
-describe('options 0.2 removed', () => {
+describe('a pages value that is no path', () => {
   // Refused in `moduleDependencies`, which Nuxt runs before any module's
-  // setup: nothing reads them, and nothing is written.
+  // setup: nothing reads it, and nothing is written.
   it.each([
-    ['pages turned off', { pages: false }, '`backend.pages` is `false`.', 'page-keys'],
-    ['a page turned on', { pages: { pricing: true } }, '`backend.pages.pricing` is `true`.', 'page-keys'],
-    ['loginPath', { loginPath: '/sign-in' }, '`loginPath` is gone.', 'removed-options'],
-  ])('stop the boot with a named error: %s', async (_name, backend, problem, section) => {
+    ['pages turned off', { pages: false }, '`backend.pages` is `false`.'],
+    ['a page turned on', { pages: { pricing: true } }, '`backend.pages.pricing` is `true`.'],
+  ])('stops the boot with a named error: %s', async (_name, backend, problem) => {
     const before = snapshotFixture()
     const error = await bootError({ backend })
     expect(error.name).toBe('BackendOptionsError')
     expect(error.message).toContain(problem)
-    expect(error.message).toContain(`https://nuxt-backend.dev/docs/reference/configuration/module-options#${section}`)
+    expect(error.message).toContain('https://nuxt-backend.dev/docs/reference/configuration/module-options#page-keys')
     expect(snapshotFixture()).toEqual(before)
   })
 })
@@ -1141,6 +1120,15 @@ describe('with @nuxtjs/i18n installed', () => {
     expect(rules['/fr/login']).toMatchObject({ prerender: false })
     expect(rules['/fr/login']?.cache).toBeUndefined()
   })
+
+  // The fixture has no backend.ts: sign-in is all it has.
+  it('gates the client plugins on the capabilities it detects: no checkout return without billing, no presence without notifications', () => {
+    expect((nuxt.options.runtimeConfig.public.backend as { capabilities?: unknown }).capabilities).toEqual({ billing: false, notifications: false, reports: false, jobs: false })
+    const names = ourPlugins(nuxt).map(src => src.replace(/^.*[\\/]runtime[\\/]plugins[\\/]/, '').replace(/\.ts$/, ''))
+    expect(names).toContain('session-ended')
+    expect(names).not.toContain('checkout-return')
+    expect(names).not.toContain('email-presence')
+  })
 })
 
 describe('custom login and pricing paths', () => {
@@ -1156,7 +1144,7 @@ describe('custom login and pricing paths', () => {
     const pages = await extendPages(nuxt)
     expect(pages.map(page => page.path).sort()).toEqual(['/accept-invitation', '/account/keep', '/admin', '/gifts', '/invite', '/legal/accessibility', '/legal/privacy', '/legal/subprocessors', '/legal/terms', '/plans', '/profile', '/r/:code', '/report', '/security', '/settings', '/signin', '/unsubscribe', '/waitlist', '/welcome'])
 
-    expect(pages.find(page => page.path === '/plans')).toMatchObject({ name: 'backend-pricing', file: join(runtimeDir, 'vue/pages/pricing.vue') })
+    expect(pages.find(page => page.path === '/plans')).toMatchObject({ name: 'backend-pricing', file: join(runtimeDir, 'pages/pricing.vue') })
   })
 })
 
@@ -1164,13 +1152,13 @@ describe('option forwarding through moduleDependencies', () => {
   const url = 'https://example.convex.cloud'
   const siteUrl = 'https://example.convex.site'
   // Any existing file: the base module validates a custom auth client path.
-  const authClient = join(fixtureDir, 'backend/auth.ts')
+  const authClient = join(fixtureDir, 'backend/backend.ts')
   const getNuxt = useBoot({
-    backend: { url, authRoute: '/api/session' },
+    backend: { url, pages: { auth: '/api/session' } },
     convex: { betterAuth: { authClient } },
   })
 
-  it('forwards url as a default with its .site twin, authRoute under betterAuth, and keeps a user betterAuth object', () => {
+  it('forwards url as a default with its .site twin, pages.auth under betterAuth, and keeps a user betterAuth object', () => {
     expect(dependencyOptions(getNuxt()).convex).toEqual({
       url,
       siteUrl,
@@ -1179,7 +1167,7 @@ describe('option forwarding through moduleDependencies', () => {
       betterAuth: { authClient, loginPath: '/login', authRoute: '/api/session' },
       // Better Auth is the package's auth: the base module's Convex Auth stays off.
       convexAuth: false,
-      polar: true,
+      polar: false,
       clerk: false,
       auth0: false,
     })
@@ -1201,8 +1189,9 @@ describe('a user betterAuth object without an authClient', () => {
 
   it('keeps the bundled auth client and login path beside the user options', () => {
     expect(dependencyOptions(getNuxt()).convex?.betterAuth).toEqual({
-      authClient: join(runtimeDir, 'vue/auth-client'),
+      authClient: join(runtimeDir, 'auth/client/auth-client'),
       loginPath: '/login',
+      authRoute: '/api/auth',
       crossDomainCallbackRoute: '/cb',
     })
   })
@@ -1222,7 +1211,7 @@ describe('installable.browserBanner: false', () => {
   const getNuxt = useBoot({ backend: { installable: { browserBanner: false } } })
 
   it('adds the client plugin that stops the browser\'s install banner, beside the one that keeps the event', () => {
-    const names = ourPlugins(getNuxt()).filter(src => src.includes('install-')).map(src => src.replace(/^.*[\\/]vue[\\/]plugins[\\/]/, '').replace(/\.ts$/, '')).sort()
+    const names = ourPlugins(getNuxt()).filter(src => src.includes('install-')).map(src => src.replace(/^.*[\\/]runtime[\\/]plugins[\\/]/, '').replace(/\.ts$/, '')).sort()
     expect(names).toEqual(['install-banner.client', 'install-prompt.client'])
   })
 })
@@ -1294,20 +1283,12 @@ describe('dev boot under nuxi prepare (_prepare: true, test: false)', () => {
     expect(info?.pages.map(page => page.path)).toContain('/login')
     expect(info?.doctorRanAt).toBeNull()
   })
-  // A type check cannot see a component name in a template, so in development
-  // the hidden names render their replacement and warn (test/unit/brand-names.test.ts).
-  it('keeps the hidden component names as warning stand-ins, in place of the base module\'s', async () => {
+  // The base module's provider-worded names are gone in development too: no
+  // stand-in renders under them any more, only the neutral names do.
+  it('registers none of the hidden component names, in development either', async () => {
     const components: ExtendedComponents = []
     await getNuxt().callHook('components:extend', components)
-    const standIns = components
-      .filter(component => ['ConvexImage', 'CheckoutLink', 'CustomerPortalLink'].includes(component.pascalName))
-      .map(({ pascalName, export: name, filePath }) => ({ pascalName, export: name, filePath }))
-    expect(standIns).toStrictEqual([
-      { pascalName: 'CheckoutLink', export: 'CheckoutLink', filePath: join(runtimeDir, 'vue/components/renamed-billing-links') },
-      { pascalName: 'CustomerPortalLink', export: 'CustomerPortalLink', filePath: join(runtimeDir, 'vue/components/renamed-billing-links') },
-      { pascalName: 'ConvexImage', export: 'ConvexImage', filePath: join(runtimeDir, 'vue/components/renamed-storage-image') },
-    ])
-    for (const { filePath } of standIns) expect(existsWithExtension(filePath), filePath).toBe(true)
+    expect(components.filter(component => ['ConvexImage', 'CheckoutLink', 'CustomerPortalLink'].includes(component.pascalName))).toStrictEqual([])
   })
 })
 
@@ -1406,5 +1387,63 @@ describe('dev boot under a test runner (test: true) with devtools: false', () =>
     expect(nuxt.options.dev).toBe(true)
     expect(nuxt.options.test).toBe(true)
     expect(devtoolsPlugins(nuxt)).toEqual([])
+  })
+})
+
+describe('an app on the backend.ts layout', () => {
+  // A copy of an app's own files in the repository's ignored `.tmp/`, so Nuxt
+  // resolves the module's dependencies from the repository's node_modules.
+  const appDir = join(repoRoot, '.tmp/registration-backend')
+  let nuxt: Nuxt
+
+  beforeAll(async () => {
+    rmSync(appDir, { recursive: true, force: true })
+    const write = (file: string, text: string) => {
+      mkdirSync(posix.dirname(join(appDir, file)), { recursive: true })
+      writeFileSync(join(appDir, file), text)
+    }
+    write('package.json', '{ "private": true, "type": "module" }\n')
+    write('nuxt.config.ts', `export default defineNuxtConfig({ modules: ['nuxt-backend'], alias: { 'nuxt-backend': ${JSON.stringify(join(repoRoot, 'src/module.ts'))} } })\n`)
+    write('app.vue', '<template><NuxtPage /></template>\n')
+    write('backend/backend.ts', [
+      'import { defineBackend } from \'nuxt-backend/server\'',
+      'import { config } from \'./config.generated\'',
+      'export * from \'nuxt-backend/api\'',
+      'export const backend = defineBackend({ ...config, billing: { catalog: {} } })',
+      '',
+    ].join('\n'))
+    // Codegen's api: the one packaged module, and the app's own, three of them named like a packaged namespace.
+    write('backend/_generated/api.d.ts', 'declare const fullApi: ApiFromModules<{\n  backend: typeof backend;\n  notes: typeof notes;\n  account: typeof account;\n  email: typeof email;\n  ai: typeof ai;\n}>;\n')
+    // `test: false`: under a test runner the config file is never synced.
+    nuxt = await loadNuxt({ cwd: appDir, dev: false, ready: true, overrides: { telemetry: false, test: false } as Overrides })
+  })
+
+  afterAll(async () => {
+    await nuxt?.close()
+    rmSync(appDir, { recursive: true, force: true })
+  })
+
+  it('carries the paths, the brand and the labels into one config.generated.ts, not the three files of 0.6', () => {
+    expect(existsSync(join(appDir, 'backend/config.generated.ts'))).toBe(true)
+    for (const file of ['paths.generated.ts', 'brand.generated.ts', 'labels.generated.ts']) expect(existsSync(join(appDir, 'backend', file)), file).toBe(false)
+  })
+
+  it('maps the namespaces backend.ts turns on onto api.backend, and leaves the app\'s own modules and the domains it leaves off', async () => {
+    const plugin = await templateContents(nuxt, 'nuxt-backend-provide-api.mjs')
+    // A static object: each namespace a composable reads, and the app's own modules, by name.
+    const provided = /const provided = \{ (.*) \}/.exec(plugin)?.[1] ?? ''
+    expect(provided).toContain('"billing": api["backend"]')
+    expect(provided).toContain('"auth": api["backend"]')
+    expect(provided).not.toContain('"referrals"')
+    expect(provided).not.toContain('"ai"')
+    expect(provided).toContain('"notes": api["notes"]')
+    expect(plugin).not.toContain('Proxy')
+  })
+
+  it('serves a packaged namespace from api.backend where the app has a file of that name, and never that file for one left off', async () => {
+    const plugin = await templateContents(nuxt, 'nuxt-backend-provide-api.mjs')
+    expect(plugin).toContain('"account": api["backend"]')
+    expect(plugin).toContain('"email": api["backend"]')
+    for (const name of ['account', 'email', 'ai']) expect(plugin).not.toContain(`api["${name}"]`)
   })
 })

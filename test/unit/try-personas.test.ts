@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { PERSONAS, type TryPersona } from '../../scripts/try/personas.mjs'
 import { fixturePanels, purchaseOf, type SeedContext, SEEDS, seedOrder, seedPersonas } from '../../scripts/try/seeds.mjs'
-import { SOURCE_ANSWERS } from '../../src/convex/funnel-rules'
+import { SOURCE_ANSWERS } from '../../src/convex/events/funnel'
 import declared from '../../website/backend/billing.catalog'
-import { flags } from '../../website/backend/flags'
-import { localDeploymentRefusal } from '../../website/backend/personas'
 import { isSandboxIdentity } from '../../website/utils/testEmail'
 
 // The try kit's seed registry: the personas `pnpm try` seeds, and the steps
@@ -16,6 +14,11 @@ import { isSandboxIdentity } from '../../website/utils/testEmail'
 
 /** Panels' catalog as plain keys: its plans and packs by name. */
 const billingCatalog = declared as { plans?: Record<string, unknown>, packs?: Record<string, unknown> }
+
+// The site's personas.ts, loaded as the app loads it. By URL, so this
+// program does not take the app's types: the module augmentation its
+// config.generated.ts carries belongs to the app's own.
+const { localDeploymentRefusal } = await import(new URL('../../website/backend/personas.ts', import.meta.url).href) as { localDeploymentRefusal: (vars: Readonly<Record<string, string | undefined>>) => string | null }
 
 const byKey = new Map(PERSONAS.map(persona => [persona.key, persona]))
 
@@ -50,8 +53,7 @@ describe('the personas', () => {
     expect(strips.filter(strip => strip.reportedBy)).toHaveLength(1)
   })
 
-  it('name only personas that exist, and plans, packs, experiments and answers Panels declares', () => {
-    const definitions = flags.definitions as Record<string, { variants?: readonly string[], by?: string }>
+  it('name only personas that exist, and plans, packs and answers Panels declares', () => {
     for (const persona of PERSONAS) {
       if (persona.joins) expect(byKey.has(persona.joins.persona), persona.key).toBe(true)
       if (persona.gift) {
@@ -64,8 +66,6 @@ describe('the personas', () => {
       for (const strip of persona.strips ?? []) {
         if (strip.reportedBy) expect([byKey.has(strip.reportedBy), strip.reportedBy === persona.key], strip.idea).toEqual([true, false])
       }
-      // An experiment is a flag with variants, read by account.
-      for (const key of persona.experiments ?? []) expect([definitions[key]?.variants?.length ?? 0, definitions[key]?.by ?? 'user'], key).toEqual([2, 'user'])
       if (persona.source) expect(SOURCE_ANSWERS).toContain(persona.source)
     }
   })
@@ -116,11 +116,9 @@ function fakeWorld(options: { ai?: boolean, cache?: () => unknown } = {}) {
       return (args.personas as Array<{ key: string }>).map(({ key }) => ({ key, userId: `user_${key}`, workspaceId: key === 'member' ? 'ws_owner' : `ws_${key}`, created: true }))
     }
     if (fn === 'personas:seedStrips') return (args.strips as Array<{ idea: string }>).map(strip => strip.idea)
-    if (fn === 'personas:seedExperiments') return (args.keys as string[]).map(key => ({ key, variant: 'examples' }))
     if (fn === 'personas:seedSource') return args.answer
     if (fn === 'demo:seedInternal') return options.cache ? options.cache() : { queued: 4 }
-    if (fn === 'billing:syncProducts') return null
-    if (fn === 'billing:startFreePlan') {
+    if (fn === 'backend:startFreePlan') {
       const entityId = args.entityId as string
       if (onFreePlan.has(entityId)) return 'subscribed'
       onFreePlan.add(entityId)
@@ -149,7 +147,7 @@ describe('the persona functions\' guard', () => {
 })
 
 describe('seedPersonas', () => {
-  it('seeds the accounts, starts every workspace of its own on the free plan, then the strips, the experiment and the answer', async () => {
+  it('seeds the accounts, starts every workspace of its own on the free plan, then the strips and the answer', async () => {
     const { context, calls, args } = fakeWorld()
     await seedPersonas(context)
     const [seeded] = args('personas:seed') as Array<{ personas: Array<Record<string, unknown>> }>
@@ -159,7 +157,7 @@ describe('seedPersonas', () => {
     expect(seeded!.personas[1]).toMatchObject({ role: 'admin', passkeyOnly: true })
 
     // Every workspace of its own, a paid persona's too, starts on the free plan through the package's own start.
-    expect(args('billing:startFreePlan')).toEqual(['ws_admin', 'ws_passkeyAdmin', 'ws_owner', 'ws_free', 'ws_purchaser', 'ws_recipient', 'ws_leaving'].map(entityId => ({ entityId })))
+    expect(args('backend:startFreePlan')).toEqual(['ws_admin', 'ws_passkeyAdmin', 'ws_owner', 'ws_free', 'ws_purchaser', 'ws_recipient', 'ws_leaving'].map(entityId => ({ entityId })))
     // The strips, in one call, each in its author's workspace: the member's in Acme, the free user's reported by the owner.
     expect(args('personas:seedStrips')).toEqual([{
       panels: ['cGFuZWw='],
@@ -169,10 +167,9 @@ describe('seedPersonas', () => {
         expect.objectContaining({ authorId: 'user_free', workspaceId: 'ws_free', status: 'ready', reporterId: 'user_owner' }),
       ],
     }])
-    expect(args('personas:seedExperiments')).toEqual([{ userId: 'user_free', keys: ['ideaExamples'] }])
     expect(args('personas:seedSource')).toEqual([{ userId: 'user_free', answer: 'podcast' }])
-    // A wiped deployment lost its products: they load from the sandbox again, before anything else reads them.
-    expect(calls[0]![0]).toBe('billing:syncProducts')
+    // The catalog sells from billing.generated.ts: nothing loads products on the deployment.
+    expect(calls.map(([fn]) => fn)).not.toContain('backend:syncProducts')
     // The canned ideas come last, through Panels' internal entry.
     expect(calls.at(-1)![0]).toBe('demo:seedInternal')
   })
@@ -191,7 +188,7 @@ describe('seedPersonas', () => {
   it('starts no plan and loads no product while billing is missing: no sandbox catalog', async () => {
     const { context, calls } = fakeWorld()
     await seedPersonas({ ...context, catalog: undefined })
-    expect(calls.map(([fn]) => fn)).toEqual(['personas:seed', 'personas:seedStrips', 'personas:seedExperiments', 'personas:seedSource', 'demo:seedInternal'])
+    expect(calls.map(([fn]) => fn)).toEqual(['personas:seed', 'personas:seedStrips', 'personas:seedSource', 'demo:seedInternal'])
   })
 
   it('draws no canned idea without an AI gateway key, and says so', async () => {
@@ -211,6 +208,6 @@ describe('seedPersonas', () => {
     const { context, args } = fakeWorld()
     await seedPersonas(context)
     await seedPersonas(context)
-    expect(args('billing:startFreePlan')).toHaveLength(14)
+    expect(args('backend:startFreePlan')).toHaveLength(14)
   })
 })

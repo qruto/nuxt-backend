@@ -2,12 +2,15 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { type NotificationsPage, setupNotifications } from '../../src/convex/integrations/notifications'
-import { base64urlEncode, generatePushKeys } from '../../src/convex/web-push'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupAudit } from '#hub/audit'
+import { setupEmail } from '#hub/email'
+import type { NotificationPage } from 'nuxt-backend/email'
+import { getBackendError } from '#hub/errors'
+import { setupNotifications } from '#hub/notifications'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { base64urlEncode, generatePushKeys } from '../../src/convex/email/notifications/web-push'
 
 // What the email and push channels decide past the happy path, as
 // notification-delivery.test.ts sets them up: how an event's fields become
@@ -59,6 +62,8 @@ const notifications = setupNotifications(components as never, {
     'app.strip_quiet': { channels: ['app', 'email', 'push'] },
     'app.strip_note': { channels: ['app', 'push'] },
   },
+  // The app's limiter, as defineBackend hands it over: the person's writes spend `write`.
+  rateLimiter: setupRateLimiter(components as never),
 })
 const audit = setupAudit(components as never, { notifications })
 
@@ -67,7 +72,7 @@ const record = mutationGeneric({
   handler: async (ctx, { event }) => audit.recordBackendEvent(ctx, event),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve({ record }),
   './notifications.js': () => Promise.resolve({ ...notifications.api }),
@@ -75,7 +80,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const recordRef = makeFunctionReference<'mutation'>('audit:record')
-const listRef = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationsPage>('notifications:listNotifications')
+const listRef = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationPage>('notifications:listNotifications')
 const chooseRef = makeFunctionReference<'mutation', { type: string, channel: string, enabled: boolean }, null>('notifications:setNotificationChannel')
 const subscribeRef = makeFunctionReference<'mutation', { endpoint: string, p256dh: string, auth: string }, null>('notifications:subscribePush')
 
@@ -133,6 +138,20 @@ describe('setupNotifications({ notify })', () => {
     expect(setup({ 'app.strip_shared': { channels: ['sms'] } })).toThrow(/channels are `app`, `email`, `push`/)
     // Its words would sit where a package kind's are.
     expect(setup({ 'app.auth.passkey_added': { channels: ['app'] } })).toThrow(/would replace a package kind's/)
+  })
+})
+
+describe('a toggle loop on a channel', () => {
+  test('spends `write` turning it on until that is refused, and turning one off still works', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    let refusal: ReturnType<typeof getBackendError> = null
+    for (let attempt = 0; attempt < 80 && !refusal; attempt++) {
+      refusal = getBackendError(await ada.mutation(chooseRef, { type: 'app.strip_quiet', channel: 'email', enabled: true }).then(() => null, (error: unknown) => error))
+      if (!refusal) await ada.mutation(chooseRef, { type: 'app.strip_quiet', channel: 'email', enabled: false })
+    }
+    expect(refusal).toMatchObject({ code: 'rate_limited' })
+    // Turning a channel off is a way out: a drained bucket never keeps it on.
+    await ada.mutation(chooseRef, { type: 'app.strip_shared', channel: 'push', enabled: false })
   })
 })
 

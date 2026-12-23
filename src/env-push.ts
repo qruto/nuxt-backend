@@ -21,18 +21,18 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { dirname, join } from 'node:path'
-import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './env-registry'
-import { type BackendEnvironment, parseBackendEnvironment } from './convex/environment'
+import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
+import { type Stage, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
-import { deriveDeploymentUrls, isDevDeploymentId, parseEnvFile } from './deployment'
+import { deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
 import { usesProvenance } from './named-models'
 import { envLine, generateProvenanceCredentials } from './provenance-keys'
-import { generatePushKeys } from './convex/web-push'
-import { isLoopbackUrl } from './convex/loopback'
-import { TEST_CHALLENGE_SECRET_KEYS } from './convex/proof'
+import { generatePushKeys } from './convex/email/notifications/web-push'
+import { isLoopbackUrl } from './convex/core/loopback'
+import { TEST_CHALLENGE_SECRET_KEYS } from './convex/core/proof'
 
-/** The names `env push` forwards: the deployment's contract, from src/env-registry.ts. */
+/** The names `env push` forwards: the deployment's contract, from src/convex/core/env-registry.ts. */
 export const BACKEND_ENV_NAMES = CONTRACT_ENV_NAMES
 
 export interface EnvPushAction {
@@ -186,29 +186,11 @@ function localValue(name: string, localEnv: Record<string, string>): string | un
 }
 
 /**
- * The app's origin as the env here names it: `SITE_URL`, else the origin of
- * `NUXT_SITE_URL`, the name Nuxt's site config (and the SEO modules on it)
- * reads, so an app that already names its site once is not asked twice. A
- * `NUXT_SITE_URL` that is no URL is passed as it is, for the check to name.
- */
-export function localSiteUrl(env: Readonly<Record<string, string | undefined>>): string | undefined {
-  if (env.SITE_URL !== undefined) return env.SITE_URL
-  const site = env.NUXT_SITE_URL?.trim()
-  if (!site) return undefined
-  try {
-    return new URL(site).origin
-  }
-  catch {
-    return site
-  }
-}
-
-/**
  * The kind of deployment, by what is being pushed to: `development` for a
  * dev deployment (cloud or local), `preview` for a preview, and
  * `production` for any other. A `sandbox` is the one value set by hand.
  */
-export function deploymentEnvironment({ dev, preview }: { dev: boolean, preview: boolean }): Exclude<BackendEnvironment, 'sandbox'> {
+export function deploymentEnvironment({ dev, preview }: { dev: boolean, preview: boolean }): Exclude<Stage, 'sandbox'> {
   return dev ? 'development' : preview ? 'preview' : 'production'
 }
 
@@ -229,19 +211,6 @@ export const DEV_SITE_URL = 'http://localhost:3000'
 /** A new AUTH_SECRET: 32 random bytes, base64. */
 export function generateAuthSecret(): string {
   return randomBytes(32).toString('base64')
-}
-
-/** Minimal .env parser — enough for KEY=VALUE lines (dotenv-style). */
-export function readEnvFiles(rootDir: string): Record<string, string> {
-  const env: Record<string, string> = {}
-  for (const name of ['.env', '.env.local']) {
-    const path = join(rootDir, name)
-    if (!existsSync(path)) continue
-    // One parser for both readers (deployment.ts), so an inline comment is
-    // dropped here too — `CONVEX_DEPLOYMENT=dev:<slug> # team: …` as written.
-    Object.assign(env, parseEnvFile(readFileSync(path, 'utf-8')))
-  }
-  return env
 }
 
 /**
@@ -342,7 +311,7 @@ export async function deploymentEnvNames(rootDir: string, options: DeploymentTar
  * or is none of the four kinds, which the backend treats as unset (test mode,
  * the sandbox). Read it only when the deployment lists the name.
  */
-export async function deploymentBackendEnvironment(rootDir: string, options: DeploymentTarget = {}): Promise<BackendEnvironment | null> {
+export async function deploymentBackendEnvironment(rootDir: string, options: DeploymentTarget = {}): Promise<Stage | null> {
   try {
     const { stdout } = await runConvex(rootDir, ['env', 'get', ...deploymentFlags(options), 'BACKEND_ENVIRONMENT'])
     return parseBackendEnvironment(stdout) ?? null
@@ -614,11 +583,11 @@ async function generatedEnv(rootDir: string, deployedNames: readonly string[], l
   return provenance || push ? { ...provenance, ...push } : null
 }
 
-/** The web push (VAPID) key pair: `setupNotifications` signs and encrypts every push with it. */
+/** The web push (VAPID) key pair: the notifications domain signs and encrypts every push with it. */
 export const PUSH_ENV = ['PUSH_PUBLIC_KEY', 'PUSH_PRIVATE_KEY'] as const
 
 /** The comment above the pair in .env.local. */
-const PUSH_KEYS_COMMENT = '# Web push (setupNotifications): the dev deployment\'s key pair, generated by `nuxt-backend env push`. Keep it: new keys orphan every subscribed device.'
+const PUSH_KEYS_COMMENT = '# Web push: the dev deployment\'s key pair, generated by `nuxt-backend env push`. Keep it: new keys orphan every subscribed device.'
 
 /**
  * A new web push key pair, when the deployment has neither name: for the dev
@@ -634,7 +603,7 @@ export async function pushKeysToGenerate(deployedNames: readonly string[], local
   return { PUSH_PUBLIC_KEY: publicKey, PUSH_PRIVATE_KEY: privateKey }
 }
 
-/** The content-credentials signing pair: `setupAi({ provenance })` reads both. */
+/** The content-credentials signing pair: `defineBackend({ ai: { provenance } })` reads both. */
 export const PROVENANCE_ENV = ['PROVENANCE_PRIVATE_KEY', 'PROVENANCE_CERTIFICATE'] as const
 
 /**
@@ -667,7 +636,7 @@ function appName(rootDir: string): string {
  * included) forwards the same key: ahead of the platform's own group when
  * the file has one, else at its end.
  */
-export function writeLocalEnv(rootDir: string, values: Readonly<Record<string, string>>, comment = '# Content credentials (setupAi({ provenance })): generated by `nuxt-backend env push`. Replace both with a certificate from a CA on the C2PA trust list for a named signer.'): void {
+export function writeLocalEnv(rootDir: string, values: Readonly<Record<string, string>>, comment = '# Content credentials (defineBackend({ ai: { provenance } })): generated by `nuxt-backend env push`. Replace both with a certificate from a CA on the C2PA trust list for a named signer.'): void {
   const path = join(rootDir, '.env.local')
   const text = readTextIfPresent(path) ?? ''
   const block = [
@@ -681,4 +650,15 @@ export function writeLocalEnv(rootDir: string, values: Readonly<Record<string, s
     ? `${text}${text && !text.endsWith('\n') ? '\n' : ''}${text ? '\n' : ''}${block}`
     : [...lines.slice(0, platform), block, ...lines.slice(platform)].join('\n')
   writeFileSync(path, next)
+}
+
+/** An env-push run as the table `env push` and `doctor --fix` print: a line per name, values never printed, then what is missing. */
+export function envPushLines(run: EnvPushRunResult, { dryRun }: { dryRun: boolean }): string[] {
+  const label = { set: dryRun ? 'would set' : 'set', planned: 'would set', skipped: '·', failed: '✗' } as const
+  const lines = run.results.map(({ action, outcome, error }) => {
+    const verb = action.action === 'skip' ? 'skipped' : action.action === 'unset' ? 'unset' : action.action === 'missing' ? 'MISSING' : label[outcome]
+    return `  ${verb.padEnd(9)} ${action.name.padEnd(24)} ${error ?? action.detail}`
+  })
+  if (run.missingRequired.length > 0) lines.push(`\nRequired env missing: ${run.missingRequired.join(', ')} — see the line above for where each comes from, then push again.`)
+  return lines
 }

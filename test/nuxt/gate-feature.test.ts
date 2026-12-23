@@ -6,8 +6,8 @@ import { ConvexError } from 'convex/values'
 import { ConvexClientKey, ConvexVueClient } from 'nuxt-convex-module/client'
 import { failClientQuery } from '../helpers/vue_test_utils'
 import { silentConnectLogger } from '../helpers/silent-logger'
-import Gate from '../../src/runtime/vue/components/shell/Gate.vue'
-import { BackendApiKey } from '../../src/runtime/vue/utils/namespace'
+import Gate from '../../src/runtime/shell/components/Gate.vue'
+import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('Gate')
@@ -18,7 +18,7 @@ await registerComponents('Gate')
 // test/app/gate-feature.test.ts covers every state over the backend mock.
 
 // Someone signed in: a gate with a check asks for a sign-in first.
-vi.mock('../../src/runtime/vue/utils/auth-session', async () => {
+vi.mock('#hub/auth-session', async () => {
   const { computed } = await import('vue')
   return { useAuthSession: () => ({ isLoading: computed(() => false), isAuthenticated: computed(() => true), banned: computed(() => false), hasRole: () => true }) }
 })
@@ -36,7 +36,7 @@ async function mountBoundary(props: { feature?: string | string[] }, extra: Reco
       return () => h(Gate, props, {
         default: () => h('p', { 'data-slot': 'allowed' }, 'allowed'),
         fallback: () => h('p', { 'data-slot': 'fallback' }, 'fallback'),
-        placeholder: () => h('p', { 'data-slot': 'placeholder' }, 'loading'),
+        loading: () => h('p', { 'data-slot': 'loading' }, 'loading'),
         ...extra,
       })
     },
@@ -56,7 +56,7 @@ afterEach(() => {
 
 describe('<Gate feature>', () => {
   it('shows the placeholder until the features load', async () => {
-    expect(shown(await mountBoundary({ feature: 'premium' }))).toBe('placeholder')
+    expect(shown(await mountBoundary({ feature: 'premium' }))).toBe('loading')
   })
 
   it('shows neither the content nor the upsell when the features cannot be read: nothing, else the error slot', async () => {

@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cronJobs, defineSchema, defineTable, internalMutationGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
-import { defineBackendTestApp } from '../../src/convex/test'
-import { defineRetention, scheduleRetention } from '../../src/convex/integrations/retention'
-import { DAY } from '../../src/convex/integrations/rate-limit'
+import { backendTest } from 'nuxt-backend/test'
+import { defineRetention, scheduleRetention } from '../../src/convex/core/retention'
+import { DAY } from 'nuxt-backend/server'
 
 // defineRetention over a real Convex schema: the rows a pass deletes, the
 // batches it schedules itself, what a failing batch leaves behind, and the
@@ -60,7 +60,7 @@ const pruneStubborn = defineRetention(internalMutationGeneric, {
   },
 })
 
-const testApp = defineBackendTestApp(schema, {
+const testApp = backendTest(schema, {
   './_generated/api.js': () => Promise.resolve({}),
   './retention.js': () => Promise.resolve({ pruneDrafts, pruneExpired, pruneOld, pruneStubborn }),
 })

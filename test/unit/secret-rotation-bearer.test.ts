@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createHmac } from 'node:crypto'
 import { authFlow } from '../helpers/auth-flow'
-import { formatAuthSecret } from '../../src/convex/auth-secrets'
-import { resignedValue, secretRotationPlugin } from '../../src/convex/client/secret-rotation'
+import { formatAuthSecret } from '../../src/convex/core/secrets'
+import { resignedValue, secretRotationPlugin } from '../../src/convex/auth/secret-rotation'
 
 // The other half of the promise `nuxt-backend env rotate AUTH_SECRET` makes
 // (secret-rotation-flow.test.ts holds the browser's cookie): an API client

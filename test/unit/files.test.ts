@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isAcceptedType, isRasterImage, readsUrlClock, signedUrlExpiry, signFileUrl, SIGNED_URL_TTL_MAX_MS, sniffContentType, stripImageMetadata, verifyFileUrl } from '../../src/convex/files'
+import { isAcceptedType, isRasterImage, readsUrlClock, signedUrlExpiry, signFileUrl, MAX_SIGNED_URL_TTL, sniffContentType, stripImageMetadata, verifyFileUrl } from '../../src/convex/data/files'
 import { exifJpeg, gpsPng, gpsWebp, jpegSegments, orientationOf, pngChunks, webpChunks } from '../helpers/images'
 
 // What the storage layer reads from a file's bytes: the type from its
@@ -120,7 +120,7 @@ describe('signed URLs and share tokens', () => {
     const minute = 60_000
     const hour = 60 * minute
     expect(signedUrlExpiry(0)).toBe(hour)
-    expect(signedUrlExpiry(0, 30 * 24 * hour)).toBe(SIGNED_URL_TTL_MAX_MS)
+    expect(signedUrlExpiry(0, 30 * 24 * hour)).toBe(MAX_SIGNED_URL_TTL)
     expect(signedUrlExpiry(1, 1000)).toBe(30 * minute)
     expect(signedUrlExpiry(0, -5)).toBe(hour)
     // A short URL counts from the clock's tick: the same answer all through the interval.

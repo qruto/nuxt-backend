@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
-import { defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { lifecycleSettings } from '../../src/convex/integrations/email-lifecycle'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import { backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupEmail } from '#hub/email'
+import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 
 // `email sync` against an account the provider pages: every listing the sync
 // reads (topics, segments, contact properties, automations, domains) comes 20
@@ -32,7 +32,7 @@ const sync = actionGeneric({
   handler: async (ctx, { dryRun }): Promise<EmailSyncReport> => ctx.runAction(makeFunctionReference<'action'>('email:syncEmail') as never, { dryRun, webhook: 'off' } as never),
 })
 
-const appWith = (api: object) => defineBackendTestApp(defineSchema({}), {
+const appWith = (api: object) => backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...api }),
   './test.js': () => Promise.resolve({ sync }),

@@ -1,6 +1,6 @@
 /**
  * The signing key and certificate `env push` generates for content
- * credentials (`setupAi({ provenance })`) when an app has none: a P-256 key,
+ * credentials (`defineBackend({ ai: { provenance } })`) when an app has none: a P-256 key,
  * and a chain of two certificates made here — the signer's, issued by a
  * root made for it whose key is thrown away at once.
  *

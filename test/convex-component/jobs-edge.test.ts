@@ -1,16 +1,18 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalActionGeneric, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
+import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateImage, generateText } from 'ai'
 import { MockImageModelV4 } from 'ai/test'
-import backendTest, { asUser, defineBackendTestApp } from '../../src/convex/test'
+import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import { sweep } from '../../src/convex/components/backend/jobs'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { defineJobQueue, type OnJobEnd, retryable, setupAi, vJobEnd } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { retryable } from 'nuxt-backend/ai'
+import { defineJobQueue, setupAi } from '#hub/ai'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 import { withoutJobSweep } from '../helpers/job-sweep'
 
 // defineJobQueue where it refuses and where a job goes wrong, the way
@@ -19,7 +21,7 @@ import { withoutJobSweep } from '../helpers/job-sweep'
 // job that stops answering (the stall sweep) or is canceled, a charge the
 // billing provider refuses, a handler that throws outside its steps, a cost
 // report that does not land, and what an administrator may retune; and the
-// app's onJobEnd, heard once for every way a job ends. The happy path, the
+// app's `'job:ended'` hook, which hears once for every way a job ends. The happy path, the
 // line and the refunds are in jobs.test.ts.
 
 const MINUTE = 60_000
@@ -29,10 +31,10 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const backend = components.backend
 
 /** What the fake billing provider was asked to do. */
-const provider = { charges: [] as string[], refunds: [] as Array<{ userId: string, value: number }>, costs: [] as Array<Record<string, unknown>> }
+const provider = { charges: [] as string[], refunds: [] as Array<{ userId: string, value: number }> }
 
-/** How the fake provider misbehaves: a charge it refuses (plainly, or as a catalog error), refunds it refuses, a cost report it drops, the plans it has on sale. */
-const misbehave = { settle: null as null | 'plain' | 'catalog', refund: false, report: false, plans: 'pro' as 'pro' | 'none' | 'down', hook: false }
+/** How the fake provider misbehaves: a charge it refuses (plainly, or as a catalog error), refunds it refuses, the plans it has on sale. */
+const misbehave = { settle: null as null | 'plain' | 'catalog', refund: false, plans: 'pro' as 'pro' | 'none' | 'down', hook: false }
 
 // A billing stand-in over the component's real credit cache, as jobs.test.ts
 // has it. An account outside any workspace has no billing entity.
@@ -41,7 +43,7 @@ const billing = {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
     if (typeof identity.activeOrganizationId !== 'string') throw backendError('forbidden', { reason: 'no_workspace' })
-    return { userId: identity.activeOrganizationId, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number, externalId: string, hold?: number }) => {
     const result = await ctx.runMutation(backend.billing.debit, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: event.externalId, ...(event.hold ? { hold: event.hold } : {}) })
@@ -52,19 +54,15 @@ const billing = {
     if (misbehave.settle === 'plain') throw new Error('The billing provider answered 503.')
     if (misbehave.settle === 'catalog') throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' })
     provider.charges.push(reservation.externalId)
-    await ctx.runMutation(backend.billing.settle, { userId: reservation.entityId, externalId: reservation.externalId })
+    await ctx.runMutation(backend.billing.finalize, { userId: reservation.entityId, externalId: reservation.externalId })
   },
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })
   },
-  refundCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, event: { userId: string, value: number }) => {
+  refundCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, event: { userId: string, value: number, externalId: string }) => {
     if (misbehave.refund) throw new Error('The billing provider answered 503.')
     provider.refunds.push({ userId: event.userId, value: event.value })
-    await ctx.runMutation(backend.billing.credit, { userId: event.userId, meterId: METER_ID, amount: event.value })
-  },
-  reportCost: async (_ctx: unknown, report: Record<string, unknown>) => {
-    if (misbehave.report) throw new Error('The billing provider answered 500.')
-    provider.costs.push(report)
+    await ctx.runMutation(backend.ledger.grantCredits, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: `refund:${event.externalId}`, source: 'grant', rollover: true })
   },
   requireFeature: async (_ctx: unknown, feature: string) => {
     if (misbehave.plans === 'down') throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' })
@@ -83,7 +81,11 @@ const jobs = defineJobQueue(components as never, {
     standard: { budget: { units: 30, period: DAY } },
   },
   models: { 'test/image': { perMinute: 60, min: 1, max: 120 } },
-  onJobEnd: makeFunctionReference<'mutation'>('strips:ended') as unknown as OnJobEnd,
+  // The app's `'job:ended'` hook: notes each end, or throws when the app's code is broken.
+  onJobEnd: async (ctx, end) => {
+    if (misbehave.hook) throw new Error('The app\'s hook is broken.')
+    await ctx.db.insert('ends', end as never)
+  },
 })
 
 const appSchema = defineSchema({
@@ -228,14 +230,6 @@ const takeTurns = mutationGeneric({
     await limiter.limit(ctx, 'jobModel', { key: model, count, reserve: true, config: { kind: 'token bucket', rate: 1, period: MINUTE, capacity: 1 } })
   },
 })
-/** The app's onJobEnd: notes each end, or throws when the app's code is broken. */
-const ended = internalMutationGeneric({
-  args: vJobEnd,
-  handler: async (ctx, end) => {
-    if (misbehave.hook) throw new Error('The app\'s hook is broken.')
-    await ctx.db.insert('ends', end)
-  },
-})
 /** Read and cancel a job from the app's own functions, whoever owns it. */
 const peek = queryGeneric({ args: { jobId: v.string() }, handler: async (ctx, { jobId }) => jobs.get(ctx, jobId) })
 const stop = mutationGeneric({ args: { jobId: v.string(), refund: v.optional(v.boolean()) }, handler: async (ctx, { jobId, refund }) => jobs.cancel(ctx, jobId, { refund }) })
@@ -247,11 +241,11 @@ const savePanel = mutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
-  './jobs.js': () => Promise.resolve(jobs.api),
-  './strips.js': () => Promise.resolve({ render, drawPanel, caption, misfire, doomed, negative, priceless, notAKind, create, start, takeTurns, savePanel, ended, peek, stop, drawCover, covered }),
+  './jobs.js': () => Promise.resolve(jobs),
+  './strips.js': () => Promise.resolve({ render, drawPanel, caption, misfire, doomed, negative, priceless, notAKind, create, start, takeTurns, savePanel, peek, stop, drawCover, covered }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -276,31 +270,19 @@ const backendTesting = (componentsGeneric() as unknown as { backend: { testing: 
 
 /** The app, with the component's test-only module beside its own. */
 function withTesting(t: App): App {
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   return t
 }
 
-/** A queue whose onJobEnd is an action, in an app of its own. */
-const heardByAction = defineJobQueue(components as never, { ai, onJobEnd: makeFunctionReference<'action'>('quick:heard') as unknown as OnJobEnd })
-const quick = heardByAction.define({ meter: false, args: { note: v.string() }, handler: async () => null })
-const startQuick = mutationGeneric({ args: {}, handler: async ctx => heardByAction.enqueue(ctx, makeFunctionReference<'mutation'>('quick:quick') as never, { note: 'Quick' }, { billTo: 'app' }) })
-const noteEnd = internalMutationGeneric({
-  args: vJobEnd,
-  handler: async (ctx, end) => {
-    await ctx.db.insert('ends', end)
-  },
-})
-const heard = internalActionGeneric({
-  args: vJobEnd,
-  handler: async (ctx, end) => {
-    await ctx.runMutation(makeFunctionReference<'mutation'>('quick:noteEnd'), end)
-  },
-})
-const actionApp = defineBackendTestApp(appSchema, {
+/** A queue of an app without the hook. */
+const unheard = defineJobQueue(components as never, { ai })
+const quick = unheard.define({ meter: false, args: { note: v.string() }, handler: async () => null })
+const startQuick = mutationGeneric({ args: {}, handler: async ctx => unheard.enqueue(ctx, makeFunctionReference<'mutation'>('quick:quick') as never, { note: 'Quick' }, { billTo: 'app' }) })
+const unheardApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
-  './jobs.js': () => Promise.resolve(heardByAction.api),
-  './quick.js': () => Promise.resolve({ quick, startQuick, noteEnd, heard }),
+  './jobs.js': () => Promise.resolve(unheard),
+  './quick.js': () => Promise.resolve({ quick, startQuick }),
 })
 
 type Page = { page: Array<Record<string, unknown>>, isDone: boolean }
@@ -322,7 +304,7 @@ const ref = {
   stop: makeFunctionReference<'mutation', { jobId: string, refund?: boolean }, string | null>('strips:stop'),
 }
 
-/** Every end onJobEnd heard of for one job. */
+/** Every end the hook heard of for one job. */
 async function endsOf(t: App, jobId: string) {
   const rows = await t.run(ctx => ctx.db.query('ends').collect())
   return rows.filter(end => end.jobId === jobId).map(({ _id, _creationTime, ...end }) => end)
@@ -350,7 +332,6 @@ async function row(t: App, jobId: string) {
 /** Pause or resume the line in the component, as the console's switch does. */
 const pause = (t: App, paused: boolean) => t.mutation(backend.jobs.setQueue as unknown as FunctionReference<'mutation'>, { paused })
 
-/** Run every scheduled function, the workflows' steps and sleeps included. */
 /** Run every scheduled function to its end, the queue's own sweep standing still. */
 async function drain(t: App) {
   await withoutJobSweep(() => drainAll(t))
@@ -375,13 +356,11 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   misbehave.settle = null
   misbehave.refund = false
-  misbehave.report = false
   misbehave.plans = 'pro'
   misbehave.hook = false
   cover.mode = 'draw'
   provider.charges.length = 0
   provider.refunds.length = 0
-  provider.costs.length = 0
 })
 
 afterEach(() => {
@@ -392,12 +371,12 @@ afterEach(() => {
 
 describe('defineJobQueue', () => {
   test('refuses a queue it cannot run: no setupAi instance, no Workflow component, a guest rule it cannot keep, a model limit out of order', () => {
-    expect(() => defineJobQueue(components as never, { ai: {} as never })).toThrow(/`ai` is not a setupAi instance/)
+    expect(() => defineJobQueue(components as never, { ai: {} as never })).toThrow(/no AI domain to run jobs on/)
     expect(() => defineJobQueue({ backend: components.backend }, { ai })).toThrow(/no Workflow component/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 0 } })).toThrow(/`guest.perVisitor` is a whole number of 1 or more/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 1.5 } })).toThrow(/`guest.perVisitor`/)
     const unlimited = setupAi(components as never, { billing })
-    expect(() => defineJobQueue(components as never, { ai: unlimited, guest: { perVisitor: 1 } })).toThrow(/setupAi needs a `rateLimiter`/)
+    expect(() => defineJobQueue(components as never, { ai: unlimited, guest: { perVisitor: 1 } })).toThrow(/no rate limiter/)
     expect(() => defineJobQueue(components as never, { ai, models: { 'test/image': { perMinute: 5, min: 10 } } })).toThrow(/needs 1 ≤ min ≤ perMinute ≤ max/)
     expect(() => defineJobQueue(components as never, { ai, models: { 'test/image': { perMinute: 50, max: 40 } } })).toThrow(/needs 1 ≤ min ≤ perMinute ≤ max/)
   })
@@ -426,14 +405,13 @@ describe('jobs.enqueue', () => {
     await fund(t, ada.workspaceId!, 100)
     vi.stubEnv('AI_GATEWAY_API_KEY', '')
     vi.stubEnv('CONVEX_CLOUD_URL', '')
-    const TEST_MODELS = Symbol.for('nuxt-backend.testModels')
-    const installed = (globalThis as Record<symbol, unknown>)[TEST_MODELS]
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = undefined
+    const installed = testDoubles().model
+    installTestDoubles({ model: undefined })
     try {
       expect(await refusal(ada.mutation(ref.create, { idea: 'A fox', panels: 1 }))).toMatchObject({ code: 'unavailable', data: { service: 'ai', reason: 'not_configured' } })
     }
     finally {
-      ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = installed
+      installTestDoubles({ model: installed })
     }
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
   })
@@ -642,18 +620,6 @@ describe('a charge the billing provider refuses', () => {
 })
 
 describe('the billing a job owes', () => {
-  test('a cost report that does not land is logged, and the job is done all the same', async () => {
-    const t = testApp()
-    const ada = await asUser(t)
-    await fund(t, ada.workspaceId!, 100)
-    misbehave.report = true
-    const { jobId } = await ada.mutation(ref.create, { idea: 'A fox', panels: 1 })
-    await drain(t)
-    expect((await ada.query(ref.getJob, { jobId }))?.status).toBe('done')
-    expect(provider.costs).toEqual([])
-    expect(logged('warn')).toContain('ai.job_cost_unreported')
-  })
-
   test('a refund run again after it landed gives nothing twice', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -703,7 +669,7 @@ describe('reading jobs', () => {
     await fund(t, ada.workspaceId!, 100)
     const { jobId } = await ada.mutation(ref.create, { idea: 'Mine', panels: 1 })
     expect(await loner.query(ref.getJob, { jobId })).toBeNull()
-    expect(await ada.query(ref.listJobs, { paginationOpts: firstPage })).toEqual({ page: [], isDone: true, continueCursor: '' })
+    expect(await refusal(ada.query(ref.listJobs, { paginationOpts: firstPage }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
   })
 })
 
@@ -737,7 +703,7 @@ describe('setQueue', () => {
   })
 })
 
-describe('onJobEnd', () => {
+describe('the job:ended hook', () => {
   /** A job put in line while the line is paused, then started by a pick: running, its charge not yet made. */
   async function running(t: App, user: Awaited<ReturnType<typeof asUser>>) {
     await pause(t, true)
@@ -879,11 +845,19 @@ describe('onJobEnd', () => {
     expect(await endsOf(t, jobId)).toEqual([expect.objectContaining({ error: { code: 'unavailable', service: 'ai', reason: 'stalled' } })])
   })
 
-  test('hears through an action as well as a mutation', async () => {
-    const t = actionApp()
-    const { jobId } = await t.mutation(makeFunctionReference<'mutation', Record<string, never>, { jobId: string }>('quick:startQuick'), {})
-    await drain(t as unknown as App)
-    expect(await endsOf(t as unknown as App, jobId)).toEqual([expect.objectContaining({ kind: 'quick:quick', status: 'done', args: { note: 'Quick' }, retries: 0 })])
+  test('costs an app without one no call: a job ends and nothing is scheduled to tell of it', async () => {
+    const announced = async (t: App) => (await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect())).filter(job => (job.args[0] as { op?: string } | undefined)?.op === 'ended').length
+    const quiet = unheardApp() as unknown as App
+    await quiet.mutation(makeFunctionReference<'mutation', Record<string, never>, { jobId: string }>('quick:startQuick'), {})
+    await drain(quiet)
+    expect(await announced(quiet)).toBe(0)
+    // With the hook, one function a job: what the count above would have seen.
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    await ada.mutation(ref.create, { idea: 'Done soon', panels: 1 })
+    await drain(t)
+    expect(await announced(t)).toBe(1)
   })
 
   test('a hook that throws never holds back the job\'s end or its refund', async () => {
@@ -979,7 +953,6 @@ describe('an image step', () => {
     await drain(t)
     const job = await row(t, jobId)
     expect(job).toMatchObject({ status: 'done', result: expect.any(Number), usage: { usd: 0.04, input: 10, output: 100, models: ['openai/gpt-image-2'] } })
-    expect(provider.costs).toEqual([expect.objectContaining({ cents: 4, llm: expect.objectContaining({ vendor: 'openai', model: 'openai/gpt-image-2' }) })])
   })
 
   test('past its timeout is aborted and tried again as a timeout, then fails the job provider_refused', async () => {

@@ -2,7 +2,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 import * as testEmail from '../../website/utils/testEmail'
 import { component, NuxtLink } from './sfc'
 
@@ -15,16 +15,16 @@ import { component, NuxtLink } from './sfc'
 // with /login.
 
 const auth = vi.hoisted(() => ({ current: undefined as unknown }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => auth.current }))
-// The flow's runner keeps its failures off the app's error hook; there is no app here.
-vi.mock('../../src/runtime/vue/utils/action-state', () => ({ quietly: <T>(start: () => T): T => start() }))
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth.current }))
+// The flow's steps run on the one action engine, which finds no Nuxt app here: no error hook to tell.
+vi.mock('../../src/runtime/core/utils/error-hook', () => ({ useErrorHook: () => () => {} }))
 // No hydration to follow either: the page opened where it opened.
-vi.mock('../../src/runtime/vue/utils/last-sign-in', () => ({ onLastSignInSettled: () => {} }))
+vi.mock('../../src/runtime/auth/utils/last-sign-in', () => ({ onLastSignInSettled: () => {} }))
 // The app's language, from @nuxtjs/i18n: the demo has none.
-vi.mock('../../src/runtime/vue/utils/active-locale', () => ({ useActiveLocale: () => () => undefined }))
+vi.mock('../../src/runtime/core/utils/active-locale', () => ({ useActiveLocale: () => () => undefined }))
 // The flow's bindings read their words from the labels, in English: there is no Nuxt app here.
-vi.mock('../../src/runtime/vue/composables/use-labels', () => ({ useLabels: () => ({ t: (key: string) => key, errorMessage: (error: { message?: string }) => error.message ?? '' }) }))
-const { useLoginFlow } = await import('../../src/runtime/vue/composables/use-login-flow')
+vi.mock('../../src/runtime/core/composables/use-labels', () => ({ useLabels: () => ({ t: (key: string) => key, errorMessage: (error: { message?: string }) => error.message ?? '' }) }))
+const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
 
 const IDENTITY = 'delivered+abcdefghijklmnopqrst@resend.dev'
 const OTHER = 'delivered+bcdefghijklmnopqrstu@resend.dev'

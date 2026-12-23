@@ -5,11 +5,11 @@ import * as vue from 'vue'
 import { PANEL_TABS } from '../../devtools-client-app/app/nav'
 import { createPanelStore } from '../../devtools-client-app/app/composables/store'
 import * as signal from '../../devtools-client-app/app/utils/signal'
-import * as rpcTypes from '../../src/devtools/rpc-types'
+import * as capabilityTypes from '../../src/convex/core/capabilities/types'
 import type { DevtoolsServerInfo } from '../../src/devtools/rpc-types'
-import * as health from '../../src/capabilities/health'
-import { detectCapabilities, CAPABILITY_NAMES, type CapabilityName, type CapabilityState } from '../../src/capabilities'
-import { finding } from '../../src/findings'
+import * as health from '../../src/convex/core/capabilities/health'
+import { detectCapabilities, CAPABILITY_NAMES, type CapabilityName, type CapabilityState } from '../../src/convex/core/capabilities'
+import { finding } from '../../src/diagnostics/findings'
 import { websiteComponent } from '../helpers/website-sfc'
 
 // The Overview's capability console as a person meets it: a channel per capability,
@@ -35,7 +35,7 @@ function mountOverview(info: Partial<DevtoolsServerInfo> = {}) {
   const capabilities = detectCapabilities({ env: {}, deployed: null, deployment: 'local', findings: [route] }).map(capability => ({ ...capability, state: STATES[capability.name] }))
   store.state.info = {
     functionsDir: 'backend',
-    options: { scaffold: true, autoEnv: true, authRoute: '/api/auth' },
+    options: { authRoute: '/api/auth' },
     deployment: { kind: 'local', id: 'local:local-acme-app' },
     pages: [],
     findings: [],
@@ -63,8 +63,8 @@ function mountOverview(info: Partial<DevtoolsServerInfo> = {}) {
   }, {
     ...modules,
     '~/nav': { PANEL_TABS },
-    '../../../../src/devtools/rpc-types': rpcTypes,
-    '../../../../src/capabilities/health': health,
+    '../../../../src/convex/core/capabilities/types': capabilityTypes,
+    '../../../../src/convex/core/capabilities/health': health,
   })
   const wrapper = mount(Overview, { attachTo: document.body, global: { components: { ...kit, ...parts } } })
   return { store, wrapper }

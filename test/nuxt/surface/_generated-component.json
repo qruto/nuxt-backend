@@ -1,0 +1,9 @@
+{
+  "entry": "./_generated/component",
+  "source": "src/convex/components/backend/_generated/component.ts",
+  "kind": "convex",
+  "typesOnly": true,
+  "types": [
+    "ComponentApi"
+  ]
+}

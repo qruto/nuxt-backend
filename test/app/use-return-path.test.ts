@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { defineComponent, h } from 'vue'
-import { useReturnPath } from '../../src/runtime/vue/composables/use-return-path'
+import { useReturnPath } from '../../src/runtime/auth/composables/use-return-path'
 
 // Where a page that interrupted the person sends them on: the page they were
 // headed for, kept to this site, else where sign-in lands.

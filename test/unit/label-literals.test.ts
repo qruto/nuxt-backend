@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
 
-// Every word the packaged UI shows is a label (src/convex/labels.ts), so an
+// Every word the packaged UI shows is a label (src/convex/labels/index.ts), so an
 // app can override and translate all of it. This fails on a word that is
 // not, in a component, a page, or a composable or helper that words what a
 // person reads:
@@ -19,9 +19,10 @@ import { describe, expect, it } from 'vitest'
 // developer: `new Error(…)`, `console.*`, and text that starts with
 // `[nuxt-backend]` or a selector's `[`.
 
-const runtime = fileURLToPath(new URL('../../src/runtime/vue/', import.meta.url))
-const files = ['components', 'pages', 'composables', 'utils', 'plugins'].flatMap(dir =>
-  readdirSync(join(runtime, dir)).filter(file => file.endsWith('.ts')).map(file => `${dir}/${file}`))
+const runtime = fileURLToPath(new URL('../../src/runtime/', import.meta.url))
+// The same files as before the domains: each one's composables and utils, and the plugins.
+const files = (readdirSync(runtime, { recursive: true }) as string[]).map(file => file.replaceAll('\\', '/'))
+  .filter(file => /^(?:[a-z]+\/(?:composables|utils)|plugins)\/[^/]+\.ts$/.test(file)).sort()
 
 /**
  * Words the package shows in English on purpose, each with its reason: an
@@ -30,7 +31,7 @@ const files = ['components', 'pages', 'composables', 'utils', 'plugins'].flatMap
  */
 const ENGLISH_BY_CONTRACT: Record<string, string[]> = {
   // `describeUserAgent` is the English reading; <SecuritySettings> words a device through its labels.
-  'composables/use-sessions.ts': ['"Browser · value"'],
+  'auth/composables/use-sessions.ts': ['"Browser · value"'],
 }
 
 /** Attributes whose value a person reads or hears. */

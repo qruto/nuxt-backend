@@ -1,7 +1,7 @@
 import { getFunctionName, type FunctionReference } from 'convex/server'
 import { effectScope, reactive, shallowReactive, shallowRef, watch, type ShallowRef } from 'vue'
-import type { Passkey } from '../vue/utils/auth-session.js'
-import type { ReceivedInvitation, WorkspaceInvitation, WorkspaceMember } from '../vue/composables/use-workspace.js'
+import type { Passkey } from '../auth/utils/auth-session.js'
+import type { ReceivedInvitation, WorkspaceInvitation, WorkspaceMember } from '../auth/composables/use-workspace.js'
 
 // The mock itself: its state, its stubs and the registry the aliased modules
 // read it through. Nothing here imports an aliased module, so a Vitest
@@ -20,6 +20,8 @@ export interface BackendMockUser {
   image?: string | null
   /** The app-wide role (`'admin'`, or several comma-separated); `'user'` by default. */
   role: string
+  /** Whether the account is an administrator (`useAuth().isAdmin`, a page's `admin: true`). Default: whether `role` holds `'admin'`, as with the backend's default `adminRoles`. */
+  administrator?: boolean
   banned?: boolean
   /** How the account last signed in (`'passkey'`, `'email-otp'`); the built-in sign-in answers set it. */
   lastLoginMethod?: string | null
@@ -71,15 +73,15 @@ export interface BackendMockState {
   /** The account's passkeys. */
   passkeys: Passkey[]
   /**
-   * Query results by function name (`'billing:getCredits'`): a value, or a
+   * Query results by function name (`'backend:getCredits'`): a value, or a
    * function of the query's arguments. A query with no entry, or whose
    * function returns `undefined`, is still loading.
    */
   queries: Record<string, unknown>
 }
 
-/** What {@link createBackendMock} starts from: every field optional, the account partial. */
-export interface BackendMockInit {
+/** What {@link mockBackend} starts from: every field optional, the account partial. */
+export interface MockBackendOptions {
   /** Signed in as this account, its missing fields filled in; `null` or left out: signed out. */
   user?: Partial<BackendMockUser> | null
   session?: BackendMockState['session']
@@ -96,20 +98,20 @@ export interface BackendMockInit {
 /** One call the mock answered: a backend function by its name, or an auth client method by its path. */
 export interface BackendMockCall {
   kind: 'query' | 'mutation' | 'action' | 'auth'
-  /** `'billing:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. */
+  /** `'backend:createCheckout'` for a function, `'organization.setActive'` for an auth client method. */
   name: string
   args: unknown
 }
 
 /**
- * A backend function by name (`'billing:getCredits'`) or reference
- * (`api.billing.getCredits`), or an auth client method by its path
+ * A backend function by name (`'backend:getCredits'`) or reference
+ * (`api.backend.getCredits`), or an auth client method by its path
  * (`'organization.setActive'`, `'signIn.emailOtp'`).
  */
 export type BackendMockName = string | FunctionReference<'query' | 'mutation' | 'action', 'public' | 'internal'>
 
-/** The fake backend {@link createBackendMock} returns. */
-export interface BackendMock {
+/** The fake backend {@link mockBackend} returns. */
+export interface MockBackend {
   /** The reactive state every read answers from. */
   readonly state: BackendMockState
   /** Every mutation, action, one-off query and auth client call, in order. */
@@ -121,7 +123,7 @@ export interface BackendMock {
    * mutation's or action's return value, an auth client method's `data`.
    * A throw (or a rejection) fails the call. Clears a `fail` on the name.
    */
-  stub: (name: BackendMockName, answer: (args: never) => unknown) => BackendMock
+  stub: (name: BackendMockName, answer: (args: never) => unknown) => MockBackend
   /**
    * Fail `name` with `error` from now on: a query reads it as its error, a
    * mutation or action rejects with it, and an auth client method answers
@@ -129,11 +131,36 @@ export interface BackendMock {
    * fails by its hook's name (`'useActiveOrganization'`; `'useSession'`
    * reads as signed out).
    */
-  fail: (name: BackendMockName, error: unknown) => BackendMock
+  fail: (name: BackendMockName, error: unknown) => MockBackend
   /** Sign in, as the account the mock started with or a default one, with `fields` over it. */
   signIn: (fields?: Partial<BackendMockUser>) => BackendMockUser
   /** Sign out. */
   signOut: () => void
+  /**
+   * Forget every mock: this one, any made after it, and the session the auth
+   * layer cached. The next read answers from a fresh signed-out mock until a
+   * test makes its own. `afterEach(() => mockBackend().reset())` does it
+   * after each test of a file, whichever mock the test made.
+   */
+  reset: () => void
+  /**
+   * The mock's client and auth state under the base module's keys and its
+   * function tree under this package's, for a plain `mount()`:
+   * `mountSuspended` copies them from the Nuxt app, where each new mock is
+   * provided, but `mount()` starts an app of its own. Pass them as
+   * `global.provide`. They read the newest mock. Throws when
+   * `backendVitest()` is not in the Vitest project.
+   *
+   * @example
+   * ```ts
+   * import { mount } from '@vue/test-utils'
+   * import { mockBackend } from 'nuxt-backend/test-utils'
+   *
+   * const backend = mockBackend({ user: { name: 'Ada' } })
+   * const page = mount(Dashboard, { global: { provide: backend.provides() } })
+   * ```
+   */
+  provides: () => Record<symbol, unknown>
 }
 
 /** The account a sign-in falls back to. */
@@ -155,13 +182,13 @@ interface Internals {
   created: number
 }
 
-const internals = new WeakMap<BackendMock, Internals>()
+const internals = new WeakMap<MockBackend, Internals>()
 
 interface Registry {
-  active: ShallowRef<BackendMock | undefined>
-  fallback: BackendMock | undefined
+  active: ShallowRef<MockBackend | undefined>
+  fallback: MockBackend | undefined
   /** Run when a mock becomes the active one: the aliased modules put it on the Nuxt app. */
-  activated: Set<(mock: BackendMock) => void>
+  activated: Set<(mock: MockBackend) => void>
   /** Run on a reset: the aliased modules drop what they cached (the session token). */
   reset: Set<() => void>
   /** What the aliased modules provide, under the base module's keys; set once they load. */
@@ -170,7 +197,7 @@ interface Registry {
 
 /** The mock every aliased module reads. One per test file: Vitest loads each file's modules afresh. */
 export const registry: Registry = {
-  active: shallowRef<BackendMock>(),
+  active: shallowRef<MockBackend>(),
   fallback: undefined,
   activated: new Set(),
   reset: new Set(),
@@ -186,7 +213,7 @@ function workspaceOf(input: Partial<BackendMockWorkspace> & { id: string }): Bac
   return { name: input.id, slug: input.id, createdAt: 0, role: 'owner', ...input }
 }
 
-function buildMock(init: BackendMockInit): BackendMock {
+function buildMock(init: MockBackendOptions): MockBackend {
   const workspaces = (init.workspaces ?? [PERSONAL_WORKSPACE]).map(workspaceOf)
   const state = reactive<BackendMockState>({
     user: init.user ? { ...DEFAULT_USER, ...init.user } : null,
@@ -200,7 +227,7 @@ function buildMock(init: BackendMockInit): BackendMock {
     queries: shallowReactive({ ...init.queries }),
   }) as BackendMockState
   const own: Internals = { stubs: shallowReactive(new Map()), failures: shallowReactive(new Map()), lastUser: { ...init.user }, warned: new Set(), created: 0 }
-  const mock: BackendMock = {
+  const mock: MockBackend = {
     state,
     calls: [],
     callsTo: name => mock.calls.filter(call => call.name === nameOf(name)).map(call => call.args),
@@ -221,6 +248,8 @@ function buildMock(init: BackendMockInit): BackendMock {
     signOut: () => {
       state.user = null
     },
+    reset,
+    provides,
   }
   internals.set(mock, own)
   return mock
@@ -230,7 +259,7 @@ function buildMock(init: BackendMockInit): BackendMock {
  * A fake backend for an app's component and page tests: the package's
  * composables and components, and the base module's own (`useQuery`,
  * `<Authenticated>`, the page guard, …), read it instead of a
- * deployment once {@link backendTestAliases} is in the Vitest project.
+ * deployment once {@link backendVitest} is in the Vitest project.
  * Queries answer from `state.queries`; mutations, actions and auth client
  * calls are recorded in `calls` and answer what `stub` says (or a built-in
  * answer for the auth flows: signing in, switching workspace, …); `fail`
@@ -244,27 +273,27 @@ function buildMock(init: BackendMockInit): BackendMock {
  *
  * @example
  * ```ts
- * import { createBackendMock } from 'nuxt-backend/test-utils'
+ * import { mockBackend } from 'nuxt-backend/test-utils'
  * import { mountSuspended } from '@nuxt/test-utils/runtime'
  * import { flushPromises } from '@vue/test-utils'
  * import { expect, test } from 'vitest'
  * import CreditsPage from '~/pages/credits.vue'
  *
  * test('the balance follows the backend', async () => {
- *   const backend = createBackendMock({
+ *   const backend = mockBackend({
  *     user: { name: 'Ada' },
- *     queries: { 'billing:getCredits': { meters: [{ meterId: 'm1', name: 'credits', balance: 42 }] } },
+ *     queries: { 'backend:getCredits': { meters: [{ meterId: 'm1', name: 'credits', balance: 42 }] } },
  *   })
  *   const page = await mountSuspended(CreditsPage)
  *   expect(page.text()).toContain('42')
  *
- *   backend.state.queries['billing:getCredits'] = { meters: [{ meterId: 'm1', name: 'credits', balance: 0 }] }
+ *   backend.state.queries['backend:getCredits'] = { meters: [{ meterId: 'm1', name: 'credits', balance: 0 }] }
  *   await flushPromises()
  *   expect(page.text()).toContain('0')
  * })
  * ```
  */
-export function createBackendMock(init: BackendMockInit = {}): BackendMock {
+export function mockBackend(init: MockBackendOptions = {}): MockBackend {
   const mock = buildMock(init)
   registry.active.value = mock
   for (const hook of registry.reset) hook()
@@ -272,52 +301,33 @@ export function createBackendMock(init: BackendMockInit = {}): BackendMock {
   return mock
 }
 
-/**
- * Forget every mock: the active one, the signed-out fallback and the
- * session token the auth layer cached. The next read answers from a fresh
- * signed-out mock until a test makes its own.
- */
-export function resetBackendMock(): void {
+/** {@link MockBackend.reset}: the active mock, the signed-out fallback and the session token the auth layer cached. */
+function reset(): void {
   registry.active.value = undefined
   registry.fallback = undefined
   for (const hook of registry.reset) hook()
 }
 
-/**
- * The mock's client and auth state under the base module's keys and its
- * function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the
- * Nuxt app, where each new mock is provided, but `mount()` starts an app of
- * its own. Pass them as `global.provide`. Throws when the aliases are not in
- * the Vitest project.
- *
- * @example
- * ```ts
- * import { mount } from '@vue/test-utils'
- * import { backendMockProvides, createBackendMock } from 'nuxt-backend/test-utils'
- *
- * createBackendMock({ user: { name: 'Ada' } })
- * const page = mount(Dashboard, { global: { provide: backendMockProvides() } })
- * ```
- */
-export function backendMockProvides(): Record<symbol, unknown> {
+/** {@link MockBackend.provides}. */
+function provides(): Record<symbol, unknown> {
   if (!registry.provides) {
-    throw new Error('[nuxt-backend/test-utils] backendMockProvides() needs backendTestAliases() in the Vitest project, and a test that imports a component or composable of the package or the base module.')
+    throw new Error('[nuxt-backend/test-utils] provides() of the mock needs backendVitest() in the Vitest project, and a test that imports a component or composable of the package or the base module.')
   }
   return registry.provides()
 }
 
 /** The mock the aliased modules read: the newest one, or a signed-out one before any test made its own. */
-export function activeBackendMock(): BackendMock {
+export function activeBackendMock(): MockBackend {
   return registry.active.value ?? (registry.fallback ??= buildMock({}))
 }
 
 /** The stubs, failures and fallback account behind a mock. */
-export function internalsOf(mock: BackendMock): Internals {
+export function internalsOf(mock: MockBackend): Internals {
   return internals.get(mock)!
 }
 
 /** A fresh id for something the active mock creates: `workspace-2`, `passkey-1`, … */
-export function freshId(mock: BackendMock, kind: string): string {
+export function freshId(mock: MockBackend, kind: string): string {
   return `${kind}-mock-${++internalsOf(mock).created}`
 }
 
@@ -328,7 +338,7 @@ export type QueryRead
     | { status: 'error', error: unknown }
 
 /** Read the query `name` with `args` from `mock`, the active one by default. Reactive: call it inside a `computed`. */
-export function readQuery(name: string, args: unknown, mock: BackendMock = activeBackendMock()): QueryRead {
+export function readQuery(name: string, args: unknown, mock: MockBackend = activeBackendMock()): QueryRead {
   const { failures, stubs } = internalsOf(mock)
   if (failures.has(name)) return { status: 'error', error: failures.get(name) }
   const entry = stubs.get(name) ?? mock.state.queries[name]
@@ -341,36 +351,59 @@ export function readQuery(name: string, args: unknown, mock: BackendMock = activ
   }
 }
 
-/** Stops each one-shot query still waiting for its answer: a reset, or the next mock, leaves none behind. */
+/**
+ * Settles each one-shot query still waiting for its answer: a reset, or the
+ * next mock, leaves none behind. Each fails, so what awaits it (a server
+ * read's `await usePricing()`) ends rather than waiting for good.
+ */
 const waiting = new Set<() => void>()
 registry.reset.add(() => {
-  for (const stop of waiting) stop()
+  for (const settle of [...waiting]) settle()
 })
+
+/**
+ * `error` as a new object each time a call fails with it: one failure per
+ * call, as a deployment's are, so the app's `backend:error` hook, which
+ * hears each error once, hears each failed call.
+ */
+function thrown(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return error
+  // Each field writable on the copy, whatever froze the original: a component's state may wrap it.
+  const fields = Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(error)).map(([key, field]) => [key, 'value' in field ? { ...field, writable: true, configurable: true } : { ...field, configurable: true }]))
+  // An error stays a real one (Vue's state leaves errors unwrapped), of the same class.
+  const copy = error instanceof Error ? Object.setPrototypeOf(new Error(error.message), Object.getPrototypeOf(error)) as object : Object.create(Object.getPrototypeOf(error) as object | null) as object
+  return Object.defineProperties(copy, fields)
+}
 
 /**
  * A one-shot query's answer from `mock`, as a live read of it has it. One
  * still loading (no entry yet, or a function that answers `undefined`)
  * waits, as a deployment that has not answered yet does: it settles once
- * the test answers or fails it, and never once a reset or the next mock
+ * the test answers or fails it, and fails once a reset or the next mock
  * replaced `mock`.
  */
-function answerOnce(mock: BackendMock, name: string, args: unknown): Promise<unknown> {
+function answerOnce(mock: MockBackend, name: string, args: unknown): Promise<unknown> {
   return new Promise((resolve, reject) => {
     // Detached: the read lasts until it settles, whichever component asked.
     const scope = effectScope(true)
     let settled = false
+    // A reset fails what still waits: the mock it asked is gone.
+    const abandon = () => {
+      stop()
+      reject(new Error(`[nuxt-backend/test-utils] The mock was reset before the query ${name} answered.`))
+    }
     const stop = () => {
       scope.stop()
-      waiting.delete(stop)
+      waiting.delete(abandon)
     }
     scope.run(() => watch(() => readQuery(name, args, mock), (read) => {
       if (read.status === 'pending') return
       settled = true
       stop()
-      if (read.status === 'error') reject(read.error)
+      if (read.status === 'error') reject(thrown(read.error))
       else resolve(read.data)
     }, { immediate: true, flush: 'sync' }))
-    if (!settled) waiting.add(stop)
+    if (!settled) waiting.add(abandon)
   })
 }
 
@@ -386,7 +419,7 @@ export async function callFunction(kind: 'query' | 'mutation' | 'action', name: 
   mock.calls.push({ kind, name, args })
   if (kind === 'query') return await answerOnce(mock, name, args)
   const own = internalsOf(mock)
-  if (own.failures.has(name)) throw own.failures.get(name)
+  if (own.failures.has(name)) throw thrown(own.failures.get(name))
   const stub = own.stubs.get(name)
   if (stub) return await (stub as (args: unknown) => unknown)(args)
   if (!own.warned.has(name)) {

@@ -1,24 +1,26 @@
-import { mkdirSync, mkdtempSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { parse } from 'yaml'
-import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
 import { agentsSection, installedVersion, mergeAgentsMd, PROJECT_SKILLS } from '../../src/agents'
 import { AGENT_SKILLS } from '../../src/guidance/skills'
 import { main } from '../../src/cli/main'
 import { scaffoldBackendFiles } from '../../src/scaffold'
-import { DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE } from '../../src/templates'
+import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
-vi.mock('@polar-sh/sdk/funcs/organizationsListOrganizations.js', () => ({ organizationsListOrganizations: vi.fn() }))
+// A provider that refuses every call: no test here reaches a live one.
+vi.mock('../../src/cli/billing/provider', async (importOriginal) => {
+  const refuse = () => Promise.reject(new Error('401 Unauthorized'))
+  return { ...await importOriginal<typeof import('../../src/cli/billing/provider')>(), polarProvider: () => ({ account: { read: refuse }, organization: { read: refuse }, meters: { list: refuse }, webhooks: { find: refuse }, customers: { known: refuse } }) }
+})
 
 let rootDir: string
 
 beforeEach(() => {
-  // A deploy key exported in the shell running the suite would point the
-  // Convex CLI at that real deployment. These tests assume no deployment is
-  // reachable, so none may be selected.
+  // A deploy key exported in the shell running the suite would have `doctor`
+  // refuse or check that deployment. These tests assume none is selected.
   vi.stubEnv('CONVEX_DEPLOY_KEY', undefined)
   vi.stubEnv('CONVEX_DEPLOYMENT_TOKEN', undefined)
   // The pnpm a pnpm project installs with decides whether init writes a
@@ -41,24 +43,89 @@ async function run(args: string[]) {
 }
 
 describe('scaffoldBackendFiles options', () => {
-  it('scaffolds only the requested files subset', () => {
-    scaffoldBackendFiles(rootDir, { files: ['billing.ts'], log: () => {} })
-    expect(existsSync(join(rootDir, 'backend/billing.ts'))).toBe(true)
-    expect(existsSync(join(rootDir, 'backend/auth.ts'))).toBe(false)
-    // Subset scaffolds never write convex.json (init owns that).
-    expect(existsSync(join(rootDir, 'convex.json'))).toBe(false)
+  it('writes backend.ts, the generated config, the lock and the three managed files, and points Convex at backend/', () => {
+    const written = scaffoldBackendFiles(rootDir, { log: () => {} })
+    expect(written.sort()).toEqual([...Object.keys(BACKEND_FILE_TEMPLATES).map(file => `backend/${file}`), 'convex.json'].sort())
+    expect(readdirSync(join(rootDir, 'backend')).sort()).toEqual(Object.keys(BACKEND_FILE_TEMPLATES).sort())
+    for (const [file, content] of Object.entries(BACKEND_FILE_TEMPLATES)) expect(readFileSync(join(rootDir, 'backend', file), 'utf-8'), file).toBe(content)
+    expect(JSON.parse(readFileSync(join(rootDir, 'convex.json'), 'utf-8'))).toEqual({ functions: 'backend/' })
+    // A second run finds every file, and writes none.
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
   })
 
   it('never overwrites without force', () => {
-    scaffoldBackendFiles(rootDir, { files: ['billing.ts'], log: () => {} })
-    const target = join(rootDir, 'backend/billing.ts')
+    scaffoldBackendFiles(rootDir, { log: () => {} })
+    const target = join(rootDir, 'backend/backend.ts')
     writeFileSync(target, '// customized')
 
-    scaffoldBackendFiles(rootDir, { files: ['billing.ts'], log: () => {} })
+    scaffoldBackendFiles(rootDir, { log: () => {} })
     expect(readFileSync(target, 'utf-8')).toBe('// customized')
 
-    scaffoldBackendFiles(rootDir, { files: ['billing.ts'], force: true, log: () => {} })
-    expect(readFileSync(target, 'utf-8')).not.toBe('// customized')
+    scaffoldBackendFiles(rootDir, { force: true, log: () => {} })
+    expect(readFileSync(target, 'utf-8')).toBe(BACKEND_FILE_TEMPLATES['backend.ts'])
+  })
+
+  it('keeps a managed file the app made its own, forced too, and says so; force takes an edited one back', () => {
+    scaffoldBackendFiles(rootDir, { log: () => {} })
+    const target = join(rootDir, 'backend/http.ts')
+    writeFileSync(target, 'export { default } from \'./router\'\n')
+
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(readFileSync(target, 'utf-8')).toBe('export { default } from \'./router\'\n')
+
+    const lines: string[] = []
+    expect(scaffoldBackendFiles(rootDir, { force: true, log: line => lines.push(line) })).not.toContain('backend/http.ts')
+    expect(readFileSync(target, 'utf-8')).toBe('export { default } from \'./router\'\n')
+    expect(lines.join('\n')).toContain('Kept backend/http.ts')
+
+    // Edited under the marker: force takes the package's text back.
+    const edited = `${MANAGED_FILE_TEMPLATES['auth.config.ts']}// mine\nexport const extra = 1\n`
+    writeFileSync(join(rootDir, 'backend/auth.config.ts'), edited)
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(readFileSync(join(rootDir, 'backend/auth.config.ts'), 'utf-8')).toBe(edited)
+    expect(scaffoldBackendFiles(rootDir, { force: true, log: () => {} })).toContain('backend/auth.config.ts')
+    expect(readFileSync(join(rootDir, 'backend/auth.config.ts'), 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['auth.config.ts'])
+  })
+
+  it('leaves an app on the 0.6 layout as it is, unless it is moving it', () => {
+    const auth = 'import { setupAuth } from \'nuxt-backend/auth\'\n'
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend/auth.ts'), auth)
+
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(readdirSync(join(rootDir, 'backend'))).toEqual(['auth.ts'])
+
+    expect(scaffoldBackendFiles(rootDir, { move: true, log: () => {} })).toContain('backend/backend.ts')
+    expect(readFileSync(join(rootDir, 'backend/auth.ts'), 'utf-8')).toBe(auth)
+  })
+
+  it('takes a file only 0.6 generated for the 0.6 layout, with no import to read', () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend/paths.generated.ts'), 'export const paths = {}\n')
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+  })
+
+  it('scaffolds a Convex app whose own files carry 0.6\'s names but import nothing of the package', () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend/functions.ts'), 'import { query } from \'./_generated/server\'\nexport const ping = query({ handler: async () => \'pong\' })\n')
+    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export const owner = \'me\'\n')
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toContain('backend/backend.ts')
+  })
+
+  it('writes nothing into a Convex Auth backend, its auth.ts included, even when moving', () => {
+    cpSync(join(__dirname, '../../test/fixtures/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
+    const before = readdirSync(join(rootDir, 'backend')).sort()
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(scaffoldBackendFiles(rootDir, { move: true, log: () => {} })).toEqual([])
+    expect(readdirSync(join(rootDir, 'backend')).sort()).toEqual(before)
+  })
+
+  it('init in a Convex Auth app writes none of the backend files, and says why', async () => {
+    cpSync(join(__dirname, '../../test/fixtures/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
+    await run(['init'])
+    expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(false)
+    expect(existsSync(join(rootDir, 'backend/http.ts'))).toBe(false)
+    expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain('This app runs Convex Auth')
   })
 })
 
@@ -121,8 +188,8 @@ describe('init — agent files', () => {
 
     expect(readdirSync(join(rootDir, PROJECT_SKILLS)).sort()).toEqual(AGENT_SKILLS.map(skill => skill.name).sort())
     expect(progress.mock.calls.flat().join('\n')).toContain(`Installed the nuxt-backend agent skills in ${PROJECT_SKILLS}`)
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string) as { skills: unknown }
-    expect(report.skills).toEqual({ installed: AGENT_SKILLS.map(skill => skill.name).sort(), refreshed: [], removed: [], stale: [] })
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string) as { data: { skills: unknown } }
+    expect(report.data.skills).toEqual({ installed: AGENT_SKILLS.map(skill => skill.name).sort(), refreshed: [], removed: [], stale: [] })
   })
 
   it('refreshes a skill another version wrote with --agents, and only reports it without', async () => {
@@ -139,7 +206,7 @@ describe('init — agent files', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await run(['init', '--agents', '--json'])
     expect(readFileSync(skill, 'utf-8')).toBe(current)
-    expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string)).toEqual({ agentsMd: 'unchanged', mcpJson: 'unchanged', skills: { installed: [], refreshed: ['nuxt-backend-billing'], removed: [], stale: [] }, mcpSdkDependency: null, pnpmWorkspace: null })
+    expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string).data).toEqual({ agentsMd: 'unchanged', mcpJson: 'unchanged', skills: { installed: [], refreshed: ['nuxt-backend-billing'], removed: [], stale: [] }, mcpSdkDependency: null, pnpmWorkspace: null })
   })
 
   it('refreshes a skill another version wrote with --force too, beside the scaffold', async () => {
@@ -160,7 +227,7 @@ describe('init — agent files', () => {
     expect(existsSync(join(rootDir, 'AGENTS.md'))).toBe(false)
     expect(existsSync(join(rootDir, '.mcp.json'))).toBe(false)
     expect(existsSync(join(rootDir, PROJECT_SKILLS))).toBe(false)
-    expect(existsSync(join(rootDir, 'backend/auth.ts'))).toBe(true)
+    expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(true)
   })
 
   describe('under pnpm', () => {
@@ -176,13 +243,13 @@ describe('init — agent files', () => {
 
       expect(parse(readFileSync(workspace(), 'utf-8'))).toEqual({ permissions: { 'nuxt-backend': { skills: false } } })
       expect(progress.mock.calls.flat().join('\n')).toContain('Created pnpm-workspace.yaml with skills: false for nuxt-backend under permissions')
-      expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string)).toMatchObject({ pnpmWorkspace: 'created' })
+      expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string).data).toMatchObject({ pnpmWorkspace: 'created' })
 
       // A second run finds the entry, and changes nothing.
       const written = readFileSync(workspace(), 'utf-8')
       await run(['init', '--agents', '--json'])
       expect(readFileSync(workspace(), 'utf-8')).toBe(written)
-      expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string)).toMatchObject({ pnpmWorkspace: 'unchanged' })
+      expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string).data).toMatchObject({ pnpmWorkspace: 'unchanged' })
     })
 
     it('adds the entry to the file the project has, keeping every key and comment', async () => {
@@ -226,9 +293,23 @@ describe('init', () => {
     await run(['init'])
 
     expect(existsSync(join(rootDir, 'backend/convex.config.ts'))).toBe(true)
-    expect(existsSync(join(rootDir, 'backend/functions.ts'))).toBe(true)
+    expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(true)
+    expect(existsSync(join(rootDir, 'backend/api.lock.json'))).toBe(true)
     expect(readFileSync(join(rootDir, '.env.example'), 'utf-8')).toContain('nuxt-backend env push')
     expect(readFileSync(join(rootDir, 'nuxt.config.ts'), 'utf-8')).toContain('nuxt-backend')
+  })
+
+  it.each([
+    ['by name', 'export default defineNuxtConfig({\n  // Mine.\n  modules: ["nuxt-backend"]\n})'],
+    ['with its options', 'export default defineNuxtConfig({ modules: [[\'nuxt-backend\', { pages: false }]] })\n'],
+  ])('leaves a nuxt.config that lists the module %s as it is, and does not say it added it', async (_form, config) => {
+    const path = join(rootDir, 'nuxt.config.ts')
+    writeFileSync(path, config)
+    const log = vi.mocked(console.log)
+    await runCommand(main, { rawArgs: ['init', '--cwd', rootDir] })
+    expect(readFileSync(path, 'utf8')).toBe(config)
+    expect(log.mock.calls.flat().join('\n')).not.toContain('nuxt.config modules')
+    expect(log.mock.calls.flat().join('\n')).not.toContain('Add the module yourself')
   })
 
   it('puts the router outlet into the nuxi starter app.vue, and leaves a touched one alone', async () => {
@@ -297,8 +378,8 @@ describe('init', () => {
 
       expect(readFileSync(home(), 'utf-8')).toBe(DEFAULT_INDEX_PAGE_TEMPLATE)
       expect(progress.mock.calls.flat().join('\n')).toContain('Created app/pages/index.vue: the home page')
-      const report = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string) as { created: string[] }
-      expect(report.created).toContain('app/pages/index.vue')
+      const report = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string) as { data: { created: string[] } }
+      expect(report.data.created).toContain('app/pages/index.vue')
     })
 
     it('never writes over the one the app has, or beside a page that answers / already', async () => {
@@ -465,7 +546,7 @@ describe('init', () => {
 
   it('falls back to printed instructions without a nuxt.config', async () => {
     await run(['init'])
-    expect(existsSync(join(rootDir, 'backend/auth.ts'))).toBe(true)
+    expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(true)
     const logs = vi.mocked(console.log).mock.calls.flat().join('\n')
     expect(logs).toContain('Add the module yourself')
   })
@@ -473,50 +554,51 @@ describe('init', () => {
   it('re-running init repairs missing files without touching customized ones', async () => {
     await run(['init'])
 
-    const authPath = join(rootDir, 'backend/auth.ts')
-    writeFileSync(authPath, '// customized')
-    rmSync(join(rootDir, 'backend/billing.ts'))
+    const backendPath = join(rootDir, 'backend/backend.ts')
+    writeFileSync(backendPath, '// customized')
+    rmSync(join(rootDir, 'backend/http.ts'))
 
     await run(['init'])
 
-    expect(existsSync(join(rootDir, 'backend/billing.ts'))).toBe(true)
-    expect(readFileSync(authPath, 'utf-8')).toBe('// customized')
+    expect(readFileSync(join(rootDir, 'backend/http.ts'), 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['http.ts'])
+    expect(readFileSync(backendPath, 'utf-8')).toBe('// customized')
   })
 })
 
 describe('doctor', () => {
-  // The temp dir has no `convex` installed, so the deployment probes resolve
-  // to "unreachable" at once — nothing is fetched from the registry.
+  // The temp dir has no `convex` installed, and no unit test falls back to this
+  // repository's (test/setup/convex-cli.ts), so the deployment probes resolve
+  // to "unreachable" at once.
   it('reports findings as json and flags missing codegen', async () => {
     await run(['doctor', '--json'])
 
     const output = vi.mocked(console.log).mock.calls.flat().join('\n')
-    const report = JSON.parse(output) as { findings: Array<{ id: string, status: string }> }
-    const codegen = report.findings.find(finding => finding.id === 'convex-codegen')
+    const report = JSON.parse(output) as { data: { findings: Array<{ id: string, status: string }> } }
+    const codegen = report.data.findings.find(finding => finding.id === 'convex-codegen')
     expect(codegen?.status).toBe('warn')
-    expect(report.findings.some(finding => finding.id === 'auth-secret')).toBe(true)
+    expect(report.data.findings.some(finding => finding.id === 'auth-secret')).toBe(true)
   })
 
   it('names its schema and gives each finding a capability and a docs link', async () => {
     await run(['doctor', '--json'])
 
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { $schema: string, findings: Array<{ id: string, capability: string, docsUrl: string }> }
-    expect(report.$schema).toBe('https://nuxt-backend.dev/schemas/doctor.json')
-    expect(report.findings.find(finding => finding.id === 'auth-secret')).toMatchObject({ capability: 'auth', docsUrl: 'https://nuxt-backend.dev/d/auth-secret' })
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { schema: string, data: { findings: Array<{ id: string, capability: string, docs: string }> } }
+    expect(report.schema).toBe('https://nuxt-backend.dev/schemas/doctor.json')
+    expect(report.data.findings.find(finding => finding.id === 'auth-secret')).toMatchObject({ capability: 'auth', docs: 'https://nuxt-backend.dev/d/auth-secret' })
   })
 
   it('checks only the capabilities --only names', async () => {
     const fetchMock = vi.fn(async (_url: string | URL) => new Response('', { status: 400 }))
     vi.stubGlobal('fetch', fetchMock)
-    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_CONVEX_SITE_URL=https://demo.convex.site\n')
+    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_BACKEND_SITE_URL=https://demo.convex.site\n')
 
     await run(['doctor', '--json', '--only', 'email,auth'])
 
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, capability: string }> }
-    expect(new Set(report.findings.map(finding => finding.capability))).toEqual(new Set(['email', 'auth']))
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, capability: string }> } }
+    expect(new Set(report.data.findings.map(finding => finding.capability))).toEqual(new Set(['email', 'auth']))
     // The billing route was never probed, and codegen never checked.
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['https://demo.convex.site/email/events'])
-    expect(report.findings.some(finding => finding.id === 'convex-codegen')).toBe(false)
+    expect(report.data.findings.some(finding => finding.id === 'convex-codegen')).toBe(false)
     vi.unstubAllGlobals()
   })
 
@@ -526,7 +608,7 @@ describe('doctor', () => {
 
     expect(error.mock.calls.flat().join('\n')).toContain('payments, workspaces is not a capability. Capabilities: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting.')
     error.mockRestore()
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
   })
 
   it('warns about the base module\'s convex dev --start script', async () => {
@@ -534,8 +616,8 @@ describe('doctor', () => {
 
     await run(['doctor', '--json'])
 
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, status: string, fixHint: string }> }
-    expect(report.findings.find(finding => finding.id === 'dev-script')).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('doctor --fix') })
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, status: string, fix: string }> } }
+    expect(report.data.findings.find(finding => finding.id === 'dev-script')).toMatchObject({ status: 'warn', fix: expect.stringContaining('doctor --fix') })
   })
 
   it('reads env from .env.local (weak secret fails, exit code 1)', async () => {
@@ -544,13 +626,16 @@ describe('doctor', () => {
     await run(['doctor', '--json'])
 
     const output = vi.mocked(console.log).mock.calls.flat().join('\n')
-    const report = JSON.parse(output) as { findings: Array<{ id: string, status: string }> }
-    expect(report.findings.find(finding => finding.id === 'auth-secret')?.status).toBe('fail')
+    const report = JSON.parse(output) as { ok: boolean, command: string, errors: Array<{ code: string, docs: string }>, data: { findings: Array<{ id: string, status: string }> } }
+    expect(report.data.findings.find(finding => finding.id === 'auth-secret')?.status).toBe('fail')
+    // The envelope: a failing finding is an error too, and ok is false exactly when the exit code is not 0.
+    expect(report).toMatchObject({ ok: false, command: 'doctor' })
+    expect(report.errors).toContainEqual(expect.objectContaining({ code: 'auth-secret', docs: 'https://nuxt-backend.dev/d/auth-secret' }))
     expect(process.exitCode).toBe(1)
   })
 
   it('probes webhook routes when a site URL is configured', async () => {
-    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_CONVEX_SITE_URL=https://demo.convex.site\n')
+    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_BACKEND_SITE_URL=https://demo.convex.site\n')
     const fetchMock = vi.fn(async (url: string | URL) => {
       // Billing mounted (empty probe rejected by signature check), email not.
       return String(url).includes('/billing/events')
@@ -567,11 +652,11 @@ describe('doctor', () => {
     }
 
     const output = vi.mocked(console.log).mock.calls.flat().join('\n')
-    const report = JSON.parse(output) as { findings: Array<{ id: string, status: string }> }
+    const report = JSON.parse(output) as { data: { findings: Array<{ id: string, status: string }> } }
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(report.findings.find(finding => finding.id === 'billing-webhook-route')?.status).toBe('pass')
-    expect(report.findings.find(finding => finding.id === 'email-webhook-route')?.status).toBe('fail')
-    expect(report.findings.find(finding => finding.id === 'ai-stream-route')?.status).toBe('fail')
+    expect(report.data.findings.find(finding => finding.id === 'billing-webhook-route')?.status).toBe('pass')
+    expect(report.data.findings.find(finding => finding.id === 'email-webhook-route')?.status).toBe('fail')
+    expect(report.data.findings.find(finding => finding.id === 'ai-stream-route')?.status).toBe('fail')
     expect(process.exitCode).toBe(1)
   })
 
@@ -581,18 +666,16 @@ describe('doctor', () => {
     // report, and not a reason for the first `doctor` to exit 1.
     // The site URL comes from the process env, as a host sets it: under
     // --prod, .env.local's URLs name the dev deployment and are not probed.
-    vi.stubEnv('NUXT_PUBLIC_CONVEX_SITE_URL', 'https://demo.convex.site')
-    // The package's own name wins over the platform's; keep a runner's value out.
-    vi.stubEnv('NUXT_PUBLIC_BACKEND_SITE_URL', undefined)
+    vi.stubEnv('NUXT_PUBLIC_BACKEND_SITE_URL', 'https://demo.convex.site')
     vi.stubGlobal('fetch', vi.fn(async () => new Response('secret not set', { status: 503 })))
     const statuses = async (args: string[]) => {
       vi.mocked(console.log).mockClear()
       process.exitCode = undefined
       await run(args)
-      const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, status: string }> }
+      const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, status: string }> } }
       return {
-        billing: report.findings.find(finding => finding.id === 'billing-webhook-route')?.status,
-        email: report.findings.find(finding => finding.id === 'email-webhook-route')?.status,
+        billing: report.data.findings.find(finding => finding.id === 'billing-webhook-route')?.status,
+        email: report.data.findings.find(finding => finding.id === 'email-webhook-route')?.status,
         exitCode: process.exitCode,
       }
     }
@@ -610,9 +693,9 @@ describe('doctor', () => {
 describe('doctor --fix', () => {
   const logged = () => vi.mocked(console.log).mock.calls.flat().join('\n')
 
-  it('restores a deleted scaffold file', async () => {
+  it('restores a deleted managed file', async () => {
     scaffoldBackendFiles(rootDir, { log: () => {} })
-    const target = join(rootDir, 'backend/billing.ts')
+    const target = join(rootDir, 'backend/http.ts')
     const scaffolded = readFileSync(target, 'utf-8')
     rmSync(target)
 
@@ -623,10 +706,14 @@ describe('doctor --fix', () => {
 
   it('never overwrites a file you changed', async () => {
     scaffoldBackendFiles(rootDir, { log: () => {} })
-    const target = join(rootDir, 'backend/auth.ts')
+    const target = join(rootDir, 'backend/backend.ts')
     writeFileSync(target, '// customized\n')
+    const own = join(rootDir, 'backend/convex.config.ts')
+    writeFileSync(own, MANAGED_FILE_TEMPLATES['convex.config.ts'].split('\n').slice(1).join('\n'))
 
     await run(['doctor', '--fix'])
+
+    expect(readFileSync(own, 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['convex.config.ts'].split('\n').slice(1).join('\n'))
 
     expect(readFileSync(target, 'utf-8')).toBe('// customized\n')
   })
@@ -649,21 +736,21 @@ describe('doctor --fix', () => {
 
   it('keeps stdout one JSON document with --json: the files it restores are reported on stderr', async () => {
     scaffoldBackendFiles(rootDir, { log: () => {} })
-    rmSync(join(rootDir, 'backend/billing.ts'))
+    rmSync(join(rootDir, 'backend/http.ts'))
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await run(['doctor', '--fix', '--json'])
 
-    const report = JSON.parse(logged()) as { findings: Array<{ id: string }> }
-    expect(report.findings.length).toBeGreaterThan(0)
-    expect(error.mock.calls.flat().join('\n')).toContain('Created backend/billing.ts')
-    expect(existsSync(join(rootDir, 'backend/billing.ts'))).toBe(true)
+    const report = JSON.parse(logged()) as { data: { findings: Array<{ id: string }> } }
+    expect(report.data.findings.length).toBeGreaterThan(0)
+    expect(error.mock.calls.flat().join('\n')).toContain('Created backend/http.ts')
+    expect(existsSync(join(rootDir, 'backend/http.ts'))).toBe(true)
   })
 })
 
 describe('doctor — billing catalog', () => {
   // The catalog is imported for real (that is how `billing sync` reads it), so
-  // the fixture stays import-free: `defineBillingCatalog` is identity anyway.
+  // the fixture stays import-free: `defineCatalog` is identity anyway.
   function writeCatalog(source: string) {
     mkdirSync(join(rootDir, 'backend'), { recursive: true })
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), source)
@@ -672,7 +759,7 @@ describe('doctor — billing catalog', () => {
   async function doctorFindings(): Promise<Array<{ id: string, status: string, message: string }>> {
     await run(['doctor', '--json'])
     const output = vi.mocked(console.log).mock.calls.flat().join('\n')
-    return (JSON.parse(output) as { findings: Array<{ id: string, status: string, message: string }> }).findings
+    return (JSON.parse(output) as { data: { findings: Array<{ id: string, status: string, message: string }> } }).data.findings
   }
 
   /** Every finding id the catalog cross-checks can produce. */
@@ -681,10 +768,10 @@ describe('doctor — billing catalog', () => {
     'billing-organization',
     'billing-multiple-subscriptions',
     'billing-proration',
-    'billing-benefit-grace',
+    'billing-feature-grace',
     'billing-trial-abuse',
     'billing-portal',
-    'billing-feature-benefits',
+    'billing-feature-flags',
   ]
 
   it('says nothing about billing when no catalog is declared', async () => {
@@ -706,7 +793,6 @@ describe('doctor — billing catalog', () => {
   it('reports the provider checks as skipped when the token is refused', async () => {
     writeCatalog('export default { plans: { pro: { name: \'Pro\', interval: \'month\', price: 2900 } } }\n')
     writeFileSync(join(rootDir, '.env.local'), 'BILLING_ACCESS_TOKEN=polar_oat_expired\n')
-    vi.mocked(organizationsListOrganizations).mockResolvedValue({ ok: false, error: new Error('401 Unauthorized') } as never)
 
     const findings = await doctorFindings()
 

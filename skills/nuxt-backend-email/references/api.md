@@ -11,8 +11,8 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Composable | What it does |
 |---|---|
-| `useEmailStatus()` | Reactive delivery status for a sent email. |
-| `useSandboxInbox()` | The mail a test address received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox. |
+| `useEmailStatus()` | Reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank). |
+| `useSandboxInbox()` | The mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox. |
 | `useNotifications()` | The signed-in account's in-app notifications, live: newest first, paged with `loadMore`, with the unread count and the actions that mark them read. |
 | `useNotificationInbox()` | `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover. |
 | `useEmailPreferences()` | The email topics the signed-in person receives and their notification channels, kind by kind, live, and the actions that change them: the same choices as the profile's Email section, the unsubscribe page and the provider's own page, which all stay in step. |
@@ -20,9 +20,9 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `usePushSubscription()` | Web push on this device, for the signed-in person: whether the browser can take it, whether this device is subscribed, the permission, and the actions that subscribe and unsubscribe it. |
 | `useInstallPrompt()` | Offer the install of the app from a button of its own: whether the browser handed over its install dialog, whether the app is installed, and the action that opens the dialog. |
 | `useAnnouncements()` | The announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows. |
-| `useAnnouncementsAdmin()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/email.ts`. |
+| `useAdminAnnouncements()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/backend.ts`. |
 | `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
-| `useInboxAdmin()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/email.ts`. |
+| `useAdminInbox()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/backend.ts`. |
 
 ## Components
 
@@ -37,54 +37,44 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Export | What it is |
 |---|---|
-| `ALL_EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
-| `setupEmail()` | App-facing email helper over the `backend` component's email module: both **transactional** email (send / status / cancel + webhook) and **marketing** email (segments / contacts / broadcasts via the provider SDK). |
-| `escapeHtml()` | Escape text for HTML: `&`, `<`, `>`, `"` and `'`. |
-| `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
-| `html()` | A tagged template for an email's HTML: every value it interpolates is escaped (`escapeHtml`), so a name or anything else a user typed cannot put markup into an email your domain sends. |
-| `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
+| `EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
 | `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
+| `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
+| `html()` | A tagged template for an email's HTML: every value it interpolates is escaped, so a name or anything else a user typed cannot put markup into an email your domain sends. |
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
-| `plainName()` | A name someone typed as an email shows it: every link and bare domain taken out, whitespace collapsed, at most `max` characters; `undefined` when nothing is left. |
+| `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
 
-Types: `EmailBlock`, `DeletionCanceledEmailData`, `DeletionScheduledEmailData`, `EmailBrand`, `EmailChangedEmailData`, `EmailColors`, `EmailFonts`, `EmailLocalePaths`, `EmailMessage`, `EmailMessages`, `EmailPreview`, `EmailRenderContext`, `EmailScheme`, `EmailTemplateData`, `EmailTemplateName`, `EmailTemplateOverrides`, `EmailTemplates`, `EmailTheme`, `GiftEmailData`, `GiftPassEndingEmailData`, `RenewalReminderEmailData`, `WithdrawalReceiptEmailData`, `InviteEmailData`, `OtpEmailData`, `OtpPurpose`, `ResolvedEmailTheme`, `PasskeyRecoveredEmailData`, `NewDeviceEmailData`, `RequestOrigin`, `TopicConfirmationEmailData`, `TrustedHtml`, `WaitlistAdmittedEmailData`, `WaitlistConfirmationEmailData`, `WaitlistFriendJoinedEmailData`, `WelcomeEmailData`, `NoticeReceivedEmailData`, `NoticeDecidedEmailData`, `ContentRestrictedEmailData`, `AppealDecidedEmailData`, `NotificationEmailData`, `AppLabels`, `AppNotificationLabels`, `LabelParams`, `Translate`, `ClockTime`, `EmailCaps`, `EmailTopic`, `EmailTopics`, `TopicSource`, `TopicState`, `EmailLinkView`, `EmailPreferencesApi`, `EmailTopicPreference`, `EmailContactProperty`, `EmailSyncAction`, `EmailSyncLogEntry`, `EmailSyncReport`, `EmailAutomations`, `EmailLifecycle`, `EmailRunCtx`, `LifecycleFlow`, `LifecycleFlowOptions`, `LifecycleKind`, `Suppression`, `SuppressionOrigin`, `SuppressionsApi`, `SuppressionsPage`, `AnnouncementAudience`, `AnnouncementBroadcastState`, `AnnouncementRow`, `AnnouncementsApi`, `AnnouncementsConsole`, `LiveAnnouncement`, `PublishAnnouncementInput`, `ContactOptions`, `InboundMessage`, `InboundOptions`, `InboundRateLimiter`, `InboundSyncReport`, `InboxConsole`, `InboxRow`, `EmailComponents`, `SandboxMessage`, `EmailStatus`, `EmailRecord`, `SendEmailOptions`, `EmailWebhookEventType`, `EmailEventData`, `InboxEmailEventData`, `ContactEventData`, `ContactTopicsEventData`, `SuppressionEventData`, `TopicEventData`, `DomainEventData`, `EmailWebhookEvent`, `EmailWebhookEventHandlers`, `EmailRetention`, `SetupEmailOptions`, `Email`.
-
-### `nuxt-backend/notifications`
-
-| Export | What it is |
-|---|---|
-| `setupNotifications()` | The in-app inbox: what the backend recorded about a person, live, with the unread count and marking read, and the `notify` option that turns your own events into notifications. |
-
-Types: `ChannelGate`, `ChannelHandler`, `Delivery`, `NotificationAudience`, `NotificationChannel`, `NotificationEntity`, `NotificationFeature`, `NotificationKind`, `NotificationDestination`, `NotificationPlan`, `NotificationType`, `NotifyEvent`, `NotifyKind`, `NotifyOptions`, `NotificationParty`, `NotificationEntry`, `NotificationsPage`, `UnreadCount`, `MarkedRead`, `NotificationKindChoice`, `PushConfig`, `ScheduledDelivery`, `NotificationsApi`, `Notifications`, `NotificationsWriteCtx`, `ForgottenNotifications`, `NotificationsEmail`, `SetupNotificationsOptions`, `NotificationsComponents`.
+Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailBroadcast`, `EmailContact`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailSegment`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
 
 ## CLI
 
-### `npx nuxt-backend inbox`
+### `npx nuxt-backend email inbox`
 
 Print the sign-in codes a dev deployment sent to a sandbox address (default delivered@resend.dev).
 
-- `<address>`: The sandbox address to read, such as delivered+agent@resend.dev
 - `--cwd`: Project directory
-- `--json`: Machine-readable output
+- `<address>`: The sandbox address to read, such as delivered+agent@resend.dev
 - `--prod`: Refused: the inbox is read on dev deployments only
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ address, deployment, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed.
+`--json`: the envelope, whose `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed.
 
 ### `npx nuxt-backend email sync`
 
-Create the email topics, the accounts' segment and the contact properties backend/email.ts declares at the email provider, point the deployment's webhook at every event the package reads (storing a new webhook's secret), read each sender's region and DMARC, and sync the support inbox.
+Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing a new webhook's secret), read each sender's region and DMARC, and sync the support inbox.
 
 - `--cwd`: Project directory
 - `--prod`: Sync production's email account and write the production deployment
-- `--dry-run`: Print each step it would take, and change nothing
 - `--webhook`: Point the webhook at this URL (default: <site>/email/events of the deployment written; "off" to leave it alone)
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment, dryRun, log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret: "stored" | "not-stored" | "none" }, senders, region, inbound: { support, inbox, domain, webhook, todo } | null }`, the secret never in it.
+`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value, and `inbound` the support inbox, or `null`.
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|
@@ -121,9 +111,9 @@ Create the email topics, the accounts' segment and the contact properties backen
 | `PUSH_PUBLIC_KEY` | notifications | deployment | optional | the in-app inbox and email notifications work, but web push does not: `getPushConfig` answers no key, so `usePushSubscription` reads unsupported |
 | `PUSH_PRIVATE_KEY` | notifications | deployment | optional | as without PUSH_PUBLIC_KEY: the two sign together |
 
-## The scaffold's function contract
+## Packaged functions
 
-The composables call these functions by name; keep them exported from the scaffolded files.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
-- `backend/email.ts`: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `getAnnouncements`, `dismissAnnouncement`, `getAnnouncementsConsole`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `getSuppressions`, `liftSuppression`
-- `backend/notifications.ts`: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `deliverNotification`
+- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
+- notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`

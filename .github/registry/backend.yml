@@ -1,5 +1,5 @@
 name: backend
-description: All-in-one SaaS backend for Nuxt on Convex — passwordless auth with passkeys, workspaces and invitations, billing with credits and gifts, transactional email with delivery tracking, webhooks and metered AI, from one module and one component.
+description: The backend for client apps on Nuxt and Convex — passwordless auth with passkeys, workspaces and invitations, billing with credits and gifts, transactional email with delivery tracking, webhooks and metered AI, from one module and one component.
 repo: qruto/nuxt-backend
 npm: nuxt-backend
 icon: nuxt-backend.svg

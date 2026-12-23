@@ -1,55 +1,120 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, type Dirent } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, watch, writeFileSync, type Dirent } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { readTextIfPresent } from './source-text'
-import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE } from './templates'
-
-const DEFAULT_FUNCTIONS_DIR = 'backend'
-const STANDARD_FUNCTIONS_DIR = 'convex'
+import { LOCK_FILE } from './api-lock'
+import { CONFIG_FILE } from './config-file'
+import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
+import { onLayout06, runsConvexAuth } from './layout'
+import { MANAGED_MARKER, managedFiles, type ManagedState, syncManagedFiles } from './managed-files'
+import { BACKEND_FILE } from './backend-file'
+import { definesStream, withoutComments } from './backend-sources'
+import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, managedTemplates } from './templates'
 
 export interface ScaffoldOptions {
-  /** Only scaffold these template files (e.g. `['billing.ts']`). Default: all. */
-  files?: string[]
-  /** Overwrite existing files. Default `false` (existing files are never touched). */
+  /**
+   * Take the package's text for the app's `backend.ts`, its lock, and a
+   * managed file a person edited under the marker. A managed file whose
+   * marker the app deleted is its own and kept, and said so. Default
+   * `false`: an existing file is never overwritten, a managed file the
+   * package wrote aside.
+   */
   force?: boolean
+  /**
+   * Write the files into an app still on the 0.6 layout, which is what
+   * moves it: only `upgrade` does. Without it such an app is left as it
+   * is, since a `backend.ts` beside the 0.6 files deploys every function
+   * twice.
+   */
+  move?: boolean
   /** Log sink for created-file messages. Default `console.log`. */
   log?: (message: string) => void
 }
 
 /**
- * Scaffold the backend files that don't exist yet (idempotent). Used by the
- * module's first-run auto-scaffold and by the CLI's `init`, `dev` and `doctor --fix`.
+ * Write the files of the functions directory an app lacks (idempotent):
+ * `backend.ts`, the generated config at its defaults and the lock, each
+ * only where there is none, and the three managed files where one is
+ * missing or holds an earlier version's text. Used by `init`, `dev`,
+ * `deploy`, `upgrade`, `doctor --fix` and the module's install step.
  * Returns the files it wrote, relative to `rootDir`.
  */
 export function scaffoldBackendFiles(rootDir: string, options: ScaffoldOptions = {}): string[] {
   const log = options.log ?? console.log
+  if (runsConvexAuth(rootDir) || (!options.move && onLayout06(rootDir))) return []
   const functionsDir = resolveFunctionsDir(rootDir)
   const functionsDirPath = join(rootDir, functionsDir)
-  const convexJsonPath = join(rootDir, 'convex.json')
-  const written: string[] = []
-
   if (!existsSync(functionsDirPath)) {
     mkdirSync(functionsDirPath, { recursive: true })
     log(`[nuxt-backend] Created ${functionsDir}/ directory`)
   }
-
-  const templates = Object.entries(BACKEND_FILE_TEMPLATES)
-    .filter(([file]) => !options.files || options.files.includes(file))
-
-  for (const [file, contents] of templates) {
-    if (writeUnlessPresent(join(functionsDirPath, file), contents, options.force)) {
-      written.push(`${functionsDir}/${file}`)
-      log(`[nuxt-backend] Created ${functionsDir}/${file}`)
-    }
+  const created = [BACKEND_FILE, CONFIG_FILE, LOCK_FILE]
+    .filter(file => writeUnlessPresent(join(functionsDirPath, file), BACKEND_FILE_TEMPLATES[file]!, options.force))
+    .map(file => `${functionsDir}/${file}`)
+  for (const name of created) log(`[nuxt-backend] Created ${name}`)
+  const templates = managedTemplates(rootDir)
+  if (options.force) {
+    for (const { name } of managedFiles(rootDir, templates).filter(file => file.state === 'own')) log(`[nuxt-backend] Kept ${name}: it has no \`${MANAGED_MARKER}\` line, so it is yours. Delete it and run init again to take the package's.`)
   }
+  const managed = syncManagedFiles(rootDir, templates, { force: options.force }).map(({ name, was }) => {
+    log(`[nuxt-backend] ${managedWriteLine(name, was)}`)
+    return name
+  })
+  return [...created, ...managed, ...writeConvexJson(rootDir, functionsDir, log)]
+}
 
-  if (!options.files && functionsDir !== STANDARD_FUNCTIONS_DIR) {
-    const convexJson = `${JSON.stringify({ functions: `${functionsDir}/` }, null, 2)}\n`
-    if (writeUnlessPresent(convexJsonPath, convexJson)) {
-      written.push('convex.json')
-      log('[nuxt-backend] Created convex.json')
-    }
+/** How a managed file's write is logged, by what it replaced. */
+function managedWriteLine(name: string, was: ManagedState): string {
+  if (was === 'missing') return `Created ${name}`
+  if (was === 'stale') return `Updated ${name} to the package's text for this app`
+  return `Replaced ${name}`
+}
+
+/** `convex.json` pointing Convex at a functions directory of another name than its own default, where there is none. */
+function writeConvexJson(rootDir: string, functionsDir: string, log: (message: string) => void): string[] {
+  if (functionsDir === STANDARD_FUNCTIONS_DIR) return []
+  const convexJson = `${JSON.stringify({ functions: `${functionsDir}/` }, null, 2)}\n`
+  if (!writeUnlessPresent(join(rootDir, 'convex.json'), convexJson)) return []
+  log('[nuxt-backend] Created convex.json')
+  return ['convex.json']
+}
+
+/**
+ * Keep the managed files current in an app that has its `backend.ts`:
+ * write one that is missing and rewrite one that holds another text of the
+ * package's (an earlier version's, or the one for an app that did not
+ * stream yet), which is what `dev` and `deploy` do before they push. One a
+ * person edited, or made their own, is left alone. Returns the files it
+ * wrote, relative to `rootDir`.
+ */
+export function keepManagedFiles(rootDir: string, log: (message: string) => void = console.log): string[] {
+  const functionsDir = resolveFunctionsDir(rootDir)
+  if (!existsSync(join(rootDir, functionsDir, BACKEND_FILE))) return []
+  return syncManagedFiles(rootDir, managedTemplates(rootDir)).map(({ name, was }) => {
+    log(`[nuxt-backend] ${managedWriteLine(name, was)}`)
+    return name
+  })
+}
+
+/**
+ * While `nuxt-backend dev` runs: mount the streaming component as soon as
+ * a file of the functions directory defines an `ai.stream`, so the push of
+ * that file is followed by one that mounts what it needs. The mount goes
+ * again at the next start, not in the middle of an edit. Returns the stop.
+ */
+export function watchManagedFiles(rootDir: string, log: (message: string) => void): () => void {
+  let timer: NodeJS.Timeout | undefined
+  const watcher = watch(join(rootDir, resolveFunctionsDir(rootDir)), { recursive: true, persistent: false }, () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      if (definesStream(rootDir)) keepManagedFiles(rootDir, log)
+    }, 100)
+  })
+  // A directory that is gone has nothing left to keep.
+  watcher.on('error', () => watcher.close())
+  return () => {
+    clearTimeout(timer)
+    watcher.close()
   }
-  return written
 }
 
 /**
@@ -69,50 +134,6 @@ function writeUnlessPresent(path: string, contents: string, force = false): bool
   }
 }
 
-export function resolveFunctionsDir(rootDir: string) {
-  const convexJsonPath = join(rootDir, 'convex.json')
-  const configuredFunctionsDir = readFunctionsDirFromConvexJson(convexJsonPath)
-  if (configuredFunctionsDir) {
-    return configuredFunctionsDir
-  }
-
-  if (existsSync(join(rootDir, DEFAULT_FUNCTIONS_DIR))) {
-    return DEFAULT_FUNCTIONS_DIR
-  }
-
-  if (existsSync(join(rootDir, STANDARD_FUNCTIONS_DIR))) {
-    return STANDARD_FUNCTIONS_DIR
-  }
-
-  return DEFAULT_FUNCTIONS_DIR
-}
-
-function readFunctionsDirFromConvexJson(convexJsonPath: string) {
-  if (!existsSync(convexJsonPath)) {
-    return
-  }
-
-  try {
-    const convexJson = JSON.parse(readFileSync(convexJsonPath, 'utf-8')) as { functions?: unknown }
-    if (typeof convexJson.functions !== 'string') {
-      return
-    }
-
-    const normalizedFunctionsDir = normalizeFunctionsDir(convexJson.functions)
-    return normalizedFunctionsDir || undefined
-  }
-  catch (error) {
-    console.warn(`[nuxt-backend] Failed to parse convex.json: ${error instanceof Error ? error.message : String(error)}`)
-  }
-}
-
-function normalizeFunctionsDir(functionsDir: string) {
-  const normalized = functionsDir
-    .replace(/^\.?\//, '')
-    .replace(/\/+$/, '')
-  return normalized || undefined
-}
-
 /** The names `nuxt.config` takes, in the order Nuxt looks for them. */
 const NUXT_CONFIG_FILES = ['nuxt.config.ts', 'nuxt.config.js', 'nuxt.config.mjs', 'nuxt.config.mts']
 
@@ -122,10 +143,6 @@ interface SourceConfig {
   pages?: string
   extendsLayer: boolean
 }
-
-/** `code` with its comments blanked out; strings and template literals stay as written. */
-const withoutComments = (code: string) =>
-  code.replace(/(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, match => match.startsWith('/') ? ' ' : match)
 
 /** The index of the quote that closes the string opening at `code[open]`; past the end when none does. */
 function closingQuote(code: string, open: number): number {

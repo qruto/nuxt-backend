@@ -18,7 +18,9 @@
 // - /sitemap.md lists the twin of every page under website/content, the
 //   homepage first, then a section per tab.
 // - Every route the docs moved still redirects both of its twins
-//   (`<from>.md` and `/raw<from>.md`) straight to the target's twin.
+//   (`<from>.md` and `/raw<from>.md`) straight to the target's twin, and
+//   itself, with every alias and short link, straight to its target, the
+//   query kept (server/middleware/docs-redirects.ts, no route rule).
 // - A missing twin answers 404 in Markdown, listing where to look next.
 // - The skills index lists every skill; the manifest and the rename map are
 //   the core skill's own files; the site's MCP server card describes the
@@ -46,19 +48,18 @@
 // page with `Accept: text/markdown`, which only the deploy's edge answers:
 // a built Nitro server serves a prerendered page before any middleware.
 
-import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { AGENT_SKILLS, CORE_SKILL } from '../src/guidance/skills.ts'
 import { ASSISTANT_API_PATH, assistantEnabled } from '../website/shared/assistant.ts'
 import { INSTALL_COMMAND } from '../website/shared/console.ts'
 import { DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, DOCS_MCP_TOOLS, docsMcpHost, docsMcpUrl, MCP_SERVER_CARD_PATH } from '../website/shared/docs-mcp.ts'
-import { BUILD_GROUPS, DOCS_REDIRECTS, DOCS_SOURCES, DOCS_TABS, REFERENCE_ROUTE } from '../website/shared/docs-routes.ts'
+import { BUILD_GROUPS, DOCS_REDIRECTS, DOCS_SOURCES, DOCS_TABS, docsPageRedirects, docsRedirect, REFERENCE_ROUTE } from '../website/shared/docs-routes.ts'
 import { DOCS_VERSION } from '../website/shared/docs-version.ts'
 import { markedDescription } from '../website/shared/planned.ts'
 import { docsFiles } from './lib/docs-pages.mjs'
 import { frontmatter } from './lib/frontmatter.mjs'
+import { serveBuild } from './lib/serve-website.mjs'
 
 /** llms.txt's doc sections, as shared/agent-surfaces.ts LLMS_SECTIONS builds them: a tab each, Build one per group too. */
 const LLMS_SECTIONS = DOCS_TABS.flatMap(tab => tab.path === '/docs/build'
@@ -188,6 +189,17 @@ export function twinRedirects() {
   })
 }
 
+/** The query each HTML redirect is asked with, which it must keep. */
+const REDIRECT_QUERY = 'ref=agents-check'
+
+/** The redirects every moved route, alias and short link must answer: each straight to its target, the query kept. */
+export function pageRedirects() {
+  return Object.keys(docsPageRedirects()).map((from) => {
+    const { to, statusCode } = docsRedirect(`${from}?${REDIRECT_QUERY}`)
+    return { from: `${from}?${REDIRECT_QUERY}`, to, status: statusCode }
+  })
+}
+
 /** Run `task` over `items`, eight at a time. */
 async function each(items, task) {
   let next = 0
@@ -313,9 +325,9 @@ async function checkSitemap({ get, local, fail, pages }) {
   if (sections.join() !== ['Home', ...DOCS_TABS.map(tab => tab.title)].join()) fail(`/sitemap.md has the sections ${sections.join(', ')}`)
 }
 
-/** Both twins of every moved route: one hop to the target's twin. */
+/** Every moved route, alias and short link, and both twins of every moved route: one hop to the target. */
 async function checkRedirects({ get, local, fail }) {
-  await each(twinRedirects(), async ({ from, to, status }) => {
+  await each([...pageRedirects(), ...twinRedirects()], async ({ from, to, status }) => {
     const response = await get(from)
     const location = response.headers.get('location') ?? ''
     const target = location.startsWith('/') ? location : local(location) ?? location
@@ -404,13 +416,13 @@ const MCP_HEADERS = { 'content-type': 'application/json', 'accept': 'application
  */
 export const DOCS_MCP_CALLS = [
   { name: 'list-pages', arguments: {}, holds: answer => Array.isArray(answer) && answer.some(page => page.path === DOCS_MCP_PAGE), says: `lists ${DOCS_MCP_PAGE}` },
-  { name: 'get-page', arguments: { path: DOCS_MCP_PAGE }, holds: answer => answer.title === 'Docs MCP' && answer.content?.includes('Version: nuxt-backend'), says: 'returns the page\'s twin' },
+  { name: 'get-page', arguments: { path: DOCS_MCP_PAGE }, holds: answer => answer.title === 'Docs for agents' && answer.content?.includes('Version: nuxt-backend'), says: 'returns the page\'s twin' },
   { name: 'search', arguments: { query: 'passkey sign-in' }, holds: answer => answer.results?.length > 0 && answer.results.every(result => result.path?.startsWith('/docs/')), says: 'finds docs sections' },
   { name: 'get-diagnostic', arguments: { id: '/d/auth-secret' }, holds: answer => answer.capability === 'auth' && answer.entry?.includes('### `auth-secret`'), says: 'returns the Diagnostics entry' },
   { name: 'get-env-var', arguments: { name: 'AUTH_SECRET' }, holds: answer => answer.required === 'Required' && answer.checkedBy?.includes('auth-secret'), says: 'returns the env table\'s row' },
-  { name: 'get-composable', arguments: { name: 'useCredits()' }, holds: answer => answer.name === 'useCredits' && answer.api?.endsWith('/docs/reference/api/use-credits'), says: 'returns the composable with its API page' },
+  { name: 'get-composable', arguments: { name: 'useCredits()' }, holds: answer => answer.name === 'useCredits' && answer.api?.endsWith('/docs/reference/api/composables#usecredits'), says: 'returns the composable with its API page' },
   { name: 'get-component', arguments: { name: '<PricingTable>' }, holds: answer => answer.name === 'PricingTable' && answer.entry?.includes('## `<PricingTable>`'), says: 'returns the family page\'s section' },
-  { name: 'get-upgrade-guide', arguments: {}, holds: answer => answer.guide?.endsWith('/docs/ship/releases/upgrade') && Array.isArray(answer.sections) && answer.total === answer.sections.reduce((sum, section) => sum + section.names, 0), says: 'lists the Upgrade page\'s sections' },
+  { name: 'get-upgrade-guide', arguments: {}, holds: answer => answer.guide?.endsWith('/docs/operate/releases/upgrade') && Array.isArray(answer.sections) && answer.total === answer.sections.reduce((sum, section) => sum + section.names, 0), says: 'lists the Upgrade page\'s sections' },
 ]
 
 /** A JSON-RPC call to the docs MCP: its HTTP response, and the body as JSON when it is. */
@@ -616,45 +628,6 @@ export async function checkSurfaces(origin, { live = false, root = process.cwd()
   await checkAssistant(context)
   if (live) await checkNegotiation(context)
   return failures
-}
-
-/** A free port on the loopback interface. */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer().once('error', reject).listen(0, '127.0.0.1', () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
-}
-
-/** Serve the built site (website/.output) until `run` settles. */
-async function serveBuild(run) {
-  const port = await freePort()
-  const origin = `http://127.0.0.1:${port}`
-  // fallow-ignore-next-line security-sink -- this Node binary running the site this repository just built, no shell, fixed arguments; verified 2026-10-19
-  const server = spawn(process.execPath, ['website/.output/server/index.mjs'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', NITRO_PORT: String(port), NITRO_HOST: '127.0.0.1' }, stdio: ['ignore', 'ignore', 'pipe'] })
-  // The playground's SSR logs that the build names no deployment: noise, unless the server never starts.
-  let log = ''
-  server.stderr.on('data', (chunk) => {
-    log = `${log}${chunk}`.slice(-4000)
-  })
-  try {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await askSite(origin, '/llms.txt')
-        break
-      }
-      catch (error) {
-        if (attempt > 100 || server.exitCode !== null) throw new Error(`the built site never answered at ${origin}\n${log}`, { cause: error })
-        await new Promise(resolve => setTimeout(resolve, 100))
-      }
-    }
-    return await run(origin)
-  }
-  finally {
-    server.kill()
-  }
 }
 
 async function main() {

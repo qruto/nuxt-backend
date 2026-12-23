@@ -3,19 +3,19 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalMutationGeneric, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { convexTest } from 'convex-test'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { verifyHuman } from '../../src/convex/integrations/functions'
-import { defineJobQueue, setupAi } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { BILLING_METERS } from '../../src/convex/integrations/billing/context'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
-import { signProof, VISITOR_METHOD, withVisitor } from '../../src/convex/proof'
-import { withoutJobSweep } from '../helpers/job-sweep'
-import componentSchema from '../../src/convex/components/backend/schema'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { verifyHuman } from 'nuxt-backend/server'
+import { defineJobQueue, setupAi } from '#hub/ai'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { BILLING_METERS } from '../../src/convex/billing/context'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { signProof, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
+import componentSchema from '#hub/component-schema'
 import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from '../../src/convex/components/backend/jobs'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
+import { withoutJobSweep } from '../helpers/job-sweep'
 
 const componentModules = import.meta.glob('../../src/convex/components/backend/**/*.ts')
 
@@ -37,13 +37,13 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const backend = components.backend
 
 /** What the fake billing provider was asked to do. */
-const provider = { charges: [] as string[], costs: [] as Array<Record<string, unknown>> }
+const provider = { charges: [] as string[] }
 
 const billing = {
   requireEntity: async (ctx: { auth: { getUserIdentity: () => Promise<Record<string, unknown> | null> } }) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
-    return { userId: identity.activeOrganizationId as string, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number, externalId: string, hold?: number }) => {
     const result = await ctx.runMutation(backend.billing.debit, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: event.externalId, ...(event.hold ? { hold: event.hold } : {}) })
@@ -52,15 +52,12 @@ const billing = {
   },
   settleSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
     provider.charges.push(reservation.externalId)
-    await ctx.runMutation(backend.billing.settle, { userId: reservation.entityId, externalId: reservation.externalId })
+    await ctx.runMutation(backend.billing.finalize, { userId: reservation.entityId, externalId: reservation.externalId })
   },
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })
   },
   refundCredits: async () => {},
-  reportCost: async (_ctx: unknown, report: Record<string, unknown>) => {
-    provider.costs.push(report)
-  },
   requireFeature: async (_ctx: unknown, feature: string) => {
     throw backendError('feature_required', { feature, plans: [] })
   },
@@ -126,9 +123,9 @@ const claimGuest = internalMutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
-  './jobs.js': () => Promise.resolve(jobs.api),
+  './jobs.js': () => Promise.resolve(jobs),
   './strips.js': () => Promise.resolve({ preview, render, tryOnce, claimGuest }),
 })
 type App = ReturnType<typeof testApp>
@@ -187,7 +184,6 @@ beforeEach(() => {
   vi.stubEnv('PROTECTION_PROOF_SECRET', SECRET)
   vi.stubEnv('CONVEX_SITE_URL', SITE)
   provider.charges.length = 0
-  provider.costs.length = 0
   claims.length = 0
 })
 
@@ -205,9 +201,8 @@ describe('a guest job', () => {
     expect((await row(t, jobId)).hold).toBeUndefined()
     await drain(t)
     expect(await row(t, jobId)).toMatchObject({ status: 'done' })
-    // Nothing billed, nothing reported to a customer's cost insights.
+    // Nothing billed.
     expect(provider.charges).toEqual([])
-    expect(provider.costs).toEqual([])
 
     // The same browser's second try is refused; the whole mutation rolled back.
     expect(await refusal(t.mutation(ref.tryOnce, { idea: 'Again', proof: await visitorProof(ADA) }))).toMatchObject({ code: 'unauthenticated' })

@@ -2,38 +2,222 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nuxt-backend.dev/schemas/doctor.json",
   "title": "nuxt-backend doctor --json",
-  "description": "What `npx nuxt-backend doctor --json` prints, and the DevTools panel's Copy doctor JSON copies. The process exits 1 when any finding fails.",
+  "description": "What `npx nuxt-backend doctor --json` prints.",
   "type": "object",
-  "required": ["$schema", "findings", "summary"],
+  "required": [
+    "schema",
+    "ok",
+    "command",
+    "version",
+    "dryRun",
+    "deployment",
+    "data",
+    "errors",
+    "next"
+  ],
   "properties": {
-    "$schema": {
-      "description": "This schema's URL.",
+    "schema": {
+      "description": "The URL of the document's JSON Schema, `data` included.",
+      "const": "https://nuxt-backend.dev/schemas/doctor.json"
+    },
+    "ok": {
+      "description": "True exactly when the exit code is `0`: nothing in `errors`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command that printed it.",
+      "const": "doctor"
+    },
+    "version": {
+      "description": "The installed package's version.",
       "type": "string"
     },
-    "findings": {
-      "description": "Every check that ran, in report order. `--only` limits them to some capabilities.",
+    "dryRun": {
+      "description": "Whether the command wrote nothing because it was asked not to.",
+      "type": "boolean"
+    },
+    "deployment": {
+      "description": "The deployment the command acted on; `null` when it touches none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnvelopeDeployment"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "The command's own result; `null` when it did not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DoctorData"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "errors": {
+      "description": "What failed, or waits on a person.",
       "type": "array",
-      "items": { "$ref": "#/$defs/finding" }
+      "items": {
+        "$ref": "#/$defs/EnvelopeError"
+      }
     },
-    "summary": {
-      "description": "One line: `<n> checks ✓` (`1 check ✓` for one) when every check passes, the count and the ids of the findings that warn or fail when some do (`2 findings: auth-secret, site-url`), and `no checks ran` when none did.",
-      "type": "string"
+    "next": {
+      "description": "What to run next, in order.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "additionalProperties": false,
   "$defs": {
-    "finding": {
+    "DoctorData": {
+      "description": "What `doctor --json` puts in its envelope's `data`.",
       "type": "object",
-      "required": ["id", "capability", "title", "status", "message", "fixHint", "docsUrl"],
+      "required": [
+        "project",
+        "status",
+        "capabilities",
+        "findings",
+        "summary"
+      ],
+      "properties": {
+        "project": {
+          "description": "The versions: the range package.json asks for, the one installed, and the one the deployment's backend runs (`null` where unknown).",
+          "$ref": "#/$defs/ProjectVersions"
+        },
+        "status": {
+          "description": "`ok` while every capability is live or test, `degraded` once one is missing, `failing` once one fails.",
+          "enum": [
+            "degraded",
+            "failing",
+            "ok"
+          ]
+        },
+        "capabilities": {
+          "description": "Each capability the run covers, in console order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReportedCapability"
+          }
+        },
+        "findings": {
+          "description": "Every check that ran, in report order. `--only` limits them to some capabilities.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "summary": {
+          "description": "One line: `<n> checks ✓` (`1 check ✓` for one) when every check passes, the count and the ids of the findings that warn or fail when some do (`2 findings: auth-secret, site-url`), and `no checks ran` when none did.",
+          "type": "string"
+        },
+        "repairs": {
+          "description": "With `--fix`, the repairs it made, or would make under `--dry-run`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeDeployment": {
+      "description": "The deployment a command acted on.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "description": "`none` when no deployment is configured.",
+          "enum": [
+            "anonymous",
+            "cloud-dev",
+            "local",
+            "none",
+            "preview",
+            "production",
+            "self-hosted"
+          ]
+        },
+        "id": {
+          "description": "`CONVEX_DEPLOYMENT`'s value, when `.env.local` names it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeError": {
+      "description": "An error of the envelope: a stable `code` (a finding's id when a check raised it), what happened, one command that fixes it, and the page that explains it.",
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "fix",
+        "docs"
+      ],
+      "properties": {
+        "code": {
+          "description": "Stable: a finding's id when a check raised it.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What happened; its wording may change.",
+          "type": "string"
+        },
+        "fix": {
+          "description": "One command to run, or what to set; `null` when nothing the package knows fixes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "docs": {
+          "description": "The page that explains it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Finding": {
+      "description": "A finding as `doctor --json`, the MCP server and the DevTools tab report it.",
+      "type": "object",
+      "required": [
+        "id",
+        "capability",
+        "title",
+        "status",
+        "message",
+        "fix",
+        "docs",
+        "fixable"
+      ],
       "properties": {
         "id": {
           "description": "Stable across releases: a removal or rename follows the deprecation cycle in STABILITY.md.",
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          "type": "string"
         },
         "capability": {
           "description": "The capability the finding is about, and the name `--only` selects it by. A finding never moves between capabilities in a minor release.",
-          "enum": ["auth", "data", "jobs", "billing", "email", "notifications", "ai", "protection", "monitoring", "flags", "analytics", "hosting"]
+          "enum": [
+            "ai",
+            "analytics",
+            "auth",
+            "billing",
+            "data",
+            "email",
+            "flags",
+            "hosting",
+            "jobs",
+            "monitoring",
+            "notifications",
+            "protection"
+          ]
         },
         "title": {
           "description": "A short label. Its wording may change in any release.",
@@ -41,19 +225,212 @@
         },
         "status": {
           "description": "`fail` breaks the app or a deploy; `warn` is a designed degradation or an unreachable check; `pass` is healthy.",
-          "enum": ["pass", "warn", "fail"]
+          "enum": [
+            "fail",
+            "pass",
+            "warn"
+          ]
         },
         "message": {
           "description": "What the check found. Its wording may change in any release.",
           "type": "string"
         },
-        "fixHint": {
-          "description": "What to do about it: a command when there is one. Empty for a pass.",
+        "fix": {
+          "description": "One command or step that fixes it; `null` when there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "docs": {
+          "description": "The page that explains it.",
           "type": "string"
         },
-        "docsUrl": {
-          "description": "The finding's entry in the docs: https://nuxt-backend.dev/d/<id>.",
+        "fixable": {
+          "description": "Whether `doctor --fix` repairs it.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ProjectVersions": {
+      "description": "The versions a run reports: the range `package.json` asks for, the one installed, and the one the deployment's backend runs, `null` where unknown.",
+      "type": "object",
+      "required": [
+        "package",
+        "installed",
+        "backend"
+      ],
+      "properties": {
+        "package": {
+          "description": "The range package.json asks for.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "installed": {
+          "description": "The version installed.",
           "type": "string"
+        },
+        "backend": {
+          "description": "The version the deployment's backend runs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ReportedCapability": {
+      "description": "A capability as it is reported: its docs and its top finding named the way a finding's are.",
+      "type": "object",
+      "required": [
+        "name",
+        "title",
+        "state",
+        "reason",
+        "providers",
+        "missingEnv",
+        "findings",
+        "devtools",
+        "docs",
+        "top"
+      ],
+      "properties": {
+        "name": {
+          "description": "The capability: the name `--only` selects it by.",
+          "enum": [
+            "ai",
+            "analytics",
+            "auth",
+            "billing",
+            "data",
+            "email",
+            "flags",
+            "hosting",
+            "jobs",
+            "monitoring",
+            "notifications",
+            "protection"
+          ]
+        },
+        "title": {
+          "description": "Its name as the console shows it.",
+          "type": "string"
+        },
+        "state": {
+          "description": "`live`, `test` (a provider's test mode, or off production), `missing` or `failing`.",
+          "enum": [
+            "failing",
+            "live",
+            "missing",
+            "test"
+          ]
+        },
+        "reason": {
+          "description": "Why it is in that state, in a clause.",
+          "type": "string"
+        },
+        "providers": {
+          "description": "The names of the services it is built on.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "missingEnv": {
+          "description": "Its env names not set where the backend reads them: the derived, dev-only and tooling ones aside, and outside production the mode switches.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "description": "How its findings came out.",
+          "type": "object",
+          "required": [
+            "pass",
+            "warn",
+            "fail"
+          ],
+          "properties": {
+            "pass": {
+              "type": "number"
+            },
+            "warn": {
+              "type": "number"
+            },
+            "fail": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "devtools": {
+          "description": "The DevTools panel tab that shows it.",
+          "enum": [
+            "account",
+            "activity",
+            "billing",
+            "bundles",
+            "email",
+            "monitoring",
+            "overview",
+            "webhooks"
+          ]
+        },
+        "docs": {
+          "description": "Where its docs start.",
+          "type": "string"
+        },
+        "top": {
+          "description": "Its first failing finding, else its first warning; `null` when every check passes.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "id",
+                "status",
+                "title",
+                "message",
+                "fix",
+                "docs"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "fail",
+                    "pass",
+                    "warn"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "docs": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false

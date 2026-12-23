@@ -1,25 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { featureKeyOf, grantsFeature } from '../../src/convex/catalog'
-import { buildPricing, type PricingSources } from '../../src/convex/integrations/billing/pricing'
+import { featureKeyOf, grantsFeature } from '#hub/catalog'
+import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
 
-// `getPricing`'s reading of the products table, as a pure function: plans
-// grouped from their interval products, packs compared credit for credit,
-// and every figure the live row's.
+// `getPricing`'s reading of the catalog's products, as a pure function:
+// plans grouped from their interval products, and packs compared credit for
+// credit.
 
 type Row = Parameters<typeof buildPricing>[0][number]
 
-/** A product row as the billing component keeps it. */
-function row(id: string, fields: Partial<Row> & { amount?: number, currency?: string, credits?: { units: number, rollover?: boolean, meterId?: string } } = {}): Row {
-  const { amount = 1000, currency = 'usd', credits, ...rest } = fields
+/** A product of the catalog, a pack unless it has an interval. */
+function row(id: string, { amount = 1000, currency = 'usd', credits, ...fields }: Partial<Omit<Row, 'credits'>> & { amount?: number, currency?: string, credits?: { units: number, rollover?: boolean, meter?: string } } = {}): Row {
   return {
     id,
+    key: id,
     name: id,
     description: null,
-    isRecurring: false,
-    isArchived: false,
-    prices: [{ amountType: 'fixed', isArchived: false, priceAmount: amount, priceCurrency: currency }],
-    benefits: credits ? [{ type: 'meter_credit', description: 'credits', properties: { units: credits.units, rollover: credits.rollover ?? true, meterId: credits.meterId ?? 'm_credits' } }] : [],
-    ...rest,
+    interval: null,
+    archived: false,
+    trial: null,
+    prices: [{ currency, amount }],
+    features: [],
+    quotas: {},
+    credits: credits ? { meter: 'm_credits', rollover: true, ...credits } : null,
+    ...fields,
   }
 }
 
@@ -29,8 +32,8 @@ const sources = (products: Record<string, string>, extra: Partial<PricingSources
 describe('buildPricing', () => {
   it('groups a plan\'s interval products, and works out what the year saves', () => {
     const pricing = buildPricing([
-      row('p_month', { name: 'Pro', isRecurring: true, recurringInterval: 'month', amount: 2900, trialInterval: 'day', trialIntervalCount: 14 }),
-      row('p_year', { name: 'Pro', isRecurring: true, recurringInterval: 'year', amount: 29000 }),
+      row('p_month', { name: 'Pro', interval: 'month', amount: 2900, trial: { interval: 'day', count: 14 } }),
+      row('p_year', { name: 'Pro', interval: 'year', amount: 29000 }),
     ], sources({ 'pro': 'p_month', 'pro:year': 'p_year' }))
     expect(pricing.plans).toEqual([{
       key: 'pro',
@@ -49,8 +52,8 @@ describe('buildPricing', () => {
 
   it('reads a map from before plans had intervals by each product\'s own billing interval', () => {
     const pricing = buildPricing([
-      row('p_pro', { isRecurring: true, recurringInterval: 'month', amount: 900 }),
-      row('p_annual', { isRecurring: true, recurringInterval: 'year', amount: 9000 }),
+      row('p_pro', { interval: 'month', amount: 900 }),
+      row('p_annual', { interval: 'year', amount: 9000 }),
     ], sources({ pro: 'p_pro', annual: 'p_annual' }))
     expect(pricing.plans.map(plan => [plan.key, Object.keys(plan.prices)])).toEqual([['pro', ['month']], ['annual', ['year']]])
     // No monthly price beside it: nothing saved to say.
@@ -59,8 +62,8 @@ describe('buildPricing', () => {
 
   it('marks a plan retired when none of its products sells, and keeps it listed', () => {
     const pricing = buildPricing([
-      row('l_month', { isRecurring: true, recurringInterval: 'month', isArchived: true }),
-      row('o_month', { isRecurring: true, recurringInterval: 'month' }),
+      row('l_month', { interval: 'month', archived: true }),
+      row('o_month', { interval: 'month' }),
     ], sources({ legacy: 'l_month', old: 'o_month' }, { retired: new Set(['o_month']) }))
     expect(pricing.plans.map(plan => [plan.key, plan.retired])).toEqual([['legacy', true], ['old', true]])
     // Every price of a retired plan is its subscribers' alone.
@@ -69,8 +72,8 @@ describe('buildPricing', () => {
 
   it('marks a live plan\'s archived price, so nothing offers it, and saves nothing against it', () => {
     const pricing = buildPricing([
-      row('p_month', { name: 'Pro (old)', isRecurring: true, recurringInterval: 'month', amount: 2900, isArchived: true }),
-      row('p_year', { name: 'Pro', isRecurring: true, recurringInterval: 'year', amount: 29000 }),
+      row('p_month', { name: 'Pro (old)', interval: 'month', amount: 2900, archived: true }),
+      row('p_year', { name: 'Pro', interval: 'year', amount: 29000 }),
     ], sources({ 'pro': 'p_month', 'pro:year': 'p_year' }))
     const [pro] = pricing.plans
     expect(pro).toMatchObject({ key: 'pro', name: 'Pro', retired: false })
@@ -79,81 +82,58 @@ describe('buildPricing', () => {
     expect(pro!.prices.year).not.toHaveProperty('savings')
   })
 
-  it('reads the features and the credits of each price off its live benefits', () => {
+  it('names a plan\'s features, and the credits of each price', () => {
     const pricing = buildPricing([
-      row('p', { isRecurring: true, recurringInterval: 'month', credits: { units: 500, rollover: false }, benefits: [
-        { type: 'meter_credit', description: '500 credits', properties: { units: 500, rollover: false, meterId: 'm_credits' } },
-        { type: 'feature_flag', description: 'Priority support' },
-        { type: 'license_keys', description: 'A license' },
-      ] }),
+      row('p', { interval: 'month', credits: { units: 500, rollover: false }, features: [{ key: 'priority', name: 'Priority support' }] }),
     ], sources({ pro: 'p' }))
     expect(pricing.plans[0]!.features).toEqual(['Priority support'])
     expect(pricing.plans[0]!.prices.month!.credits).toEqual({ meter: 'credits', units: 500, rollover: false })
   })
 
   it('lists the key every price on sale grants a gate by, credits included, as featureKeys', () => {
-    const keyed = (id: string, key?: string) => ({ id, type: 'feature_flag', description: id, ...(key ? { metadata: { managedBy: 'nuxt-backend', key } } : {}) })
+    const features = (...keys: string[]) => keys.map(key => ({ key, name: key }))
     const pricing = buildPricing([
-      row('p_month', { isRecurring: true, recurringInterval: 'month', benefits: [keyed('b_reports', 'reports'), keyed('b_plain'), { id: 'b_credits', type: 'meter_credit', description: 'credits', metadata: { key: 'pro-credits' } }] }),
-      row('p_year', { isRecurring: true, recurringInterval: 'year', benefits: [keyed('b_reports', 'reports'), keyed('b_audit', 'audit')] }),
+      row('p_month', { key: 'pro', interval: 'month', features: features('reports', 'plain'), credits: { units: 5 } }),
+      row('p_year', { key: 'pro:year', interval: 'year', features: features('reports', 'audit') }),
       // An archived price grants nothing anyone can buy any more.
-      row('o_month', { isRecurring: true, recurringInterval: 'month', isArchived: true, benefits: [keyed('b_old', 'old')] }),
-      row('o_year', { isRecurring: true, recurringInterval: 'year', benefits: [keyed('b_reports', 'reports')] }),
+      row('o_month', { key: 'other', interval: 'month', archived: true, features: features('old') }),
+      row('o_year', { key: 'other:year', interval: 'year', features: features('reports') }),
       // A retired plan keeps the keys of all its prices.
-      row('l_month', { isRecurring: true, recurringInterval: 'month', isArchived: true, benefits: [keyed('b_legacy', 'legacy')] }),
+      row('l_month', { key: 'legacy', interval: 'month', archived: true, features: features('legacy') }),
     ], sources({ 'pro': 'p_month', 'pro:year': 'p_year', 'other': 'o_month', 'other:year': 'o_year', 'legacy': 'l_month' }))
     expect(pricing.plans.map(plan => [plan.key, plan.featureKeys])).toEqual([
-      ['pro', ['reports', 'b_plain', 'pro-credits', 'audit']],
+      ['pro', ['reports', 'plain', 'pro-credits', 'audit']],
       ['other', ['reports']],
       ['legacy', ['legacy']],
     ])
   })
 
-  it('names a benefit by its live metadata where the cache has a snapshot, as the gate does, over the row\'s copy', () => {
-    const benefits = [
-      { id: 'b_reports', type: 'feature_flag', description: 'Reports', metadata: { key: 'reports' } },
-      // Re-keyed in the dashboard: the snapshot has the new key before the products are synced again.
-      { id: 'b_renamed', type: 'feature_flag', description: 'Audit', metadata: { key: 'audit' } },
-      // A key given to a benefit that had none.
-      { id: 'b_plain', type: 'feature_flag', description: 'Plain' },
-    ]
-    const pricing = buildPricing([row('p_month', { isRecurring: true, recurringInterval: 'month', benefits })], sources({ pro: 'p_month' }, {
-      benefitMetadata: new Map([['b_renamed', { key: 'audit-log' }], ['b_plain', { key: 'plain' }]]),
-    }))
-    expect(pricing.plans[0]!.featureKeys).toEqual(['reports', 'audit-log', 'plain'])
-  })
-
-  it('lists each plan\'s quotas from the prices on sale, the most any benefit allows, and keeps the benefit carrying them out of its features', () => {
-    const quotas = (id: string, metadata: Record<string, unknown>) => ({ id, type: 'feature_flag', description: `${id} limits`, metadata: { managedBy: 'nuxt-backend', key: id, ...metadata } })
+  it('lists each plan\'s quotas from the prices on sale, the most any price allows, and never among its features', () => {
     const pricing = buildPricing([
-      row('p_month', { isRecurring: true, recurringInterval: 'month', benefits: [quotas('pro-quotas', { quota_projects: 10 }), { id: 'b_reports', type: 'feature_flag', description: 'Reports', metadata: { key: 'reports' } }] }),
-      // A dashboard add-on on the yearly price: the larger limit wins, never the sum.
-      row('p_year', { isRecurring: true, recurringInterval: 'year', benefits: [quotas('pro-quotas', { quota_projects: 10 }), quotas('extra', { quota_projects: 25, quota_exports: 'unlimited' })] }),
+      row('p_month', { key: 'pro', interval: 'month', quotas: { projects: 10 }, features: [{ key: 'reports', name: 'Reports' }] }),
+      // The larger limit wins, never the sum.
+      row('p_year', { key: 'pro:year', interval: 'year', quotas: { projects: 25, exports: 'unlimited' } }),
       // An archived price allows nothing anyone can buy any more; a retired plan keeps all of its.
-      row('o_month', { isRecurring: true, recurringInterval: 'month', isArchived: true, benefits: [quotas('old', { quota_projects: 99 })] }),
-      row('o_year', { isRecurring: true, recurringInterval: 'year', benefits: [quotas('other-quotas', { quota_projects: 1 })] }),
-      row('l_month', { isRecurring: true, recurringInterval: 'month', isArchived: true, benefits: [quotas('legacy-quotas', { quota_projects: 5 })] }),
-      // A plan that dropped its quotas keeps its benefit, cleared: no quota, and no feature either.
-      row('d_month', { isRecurring: true, recurringInterval: 'month', benefits: [quotas('dropped-quotas', {})] }),
-    ], sources({ 'pro': 'p_month', 'pro:year': 'p_year', 'other': 'o_month', 'other:year': 'o_year', 'legacy': 'l_month', 'dropped': 'd_month' }, {
-      // A limit pushed since the products were synced: the snapshot wins, as the gate reads it.
-      benefitMetadata: new Map([['legacy-quotas', { key: 'legacy-quotas', quota_projects: 6 }]]),
-    }))
+      row('o_month', { key: 'other', interval: 'month', archived: true, quotas: { projects: 99 } }),
+      row('o_year', { key: 'other:year', interval: 'year', quotas: { projects: 1 } }),
+      row('l_month', { key: 'legacy', interval: 'month', archived: true, quotas: { projects: 5 } }),
+      row('d_month', { key: 'dropped', interval: 'month' }),
+    ], sources({ 'pro': 'p_month', 'pro:year': 'p_year', 'other': 'o_month', 'other:year': 'o_year', 'legacy': 'l_month', 'dropped': 'd_month' }))
     expect(pricing.plans.map(plan => [plan.key, plan.quotas, plan.features])).toEqual([
       ['pro', { projects: 25, exports: 'unlimited' }, ['Reports']],
       ['other', { projects: 1 }, []],
-      ['legacy', { projects: 6 }, []],
+      ['legacy', { projects: 5 }, []],
       ['dropped', {}, []],
     ])
   })
 
   it('prices the whole table in a currency every product is priced in, never some in one and some in another', () => {
-    const priced = (id: string, amounts: Record<string, number>, extra: Partial<Row> = {}) => row(id, {
+    const priced = (id: string, amounts: Record<string, number>, extra: Partial<Pick<Row, 'interval'>> = {}) => row(id, {
       ...extra,
-      prices: Object.entries(amounts).map(([currency, amount]) => ({ amountType: 'fixed', isArchived: false, priceAmount: amount, priceCurrency: currency })),
+      prices: Object.entries(amounts).map(([currency, amount]) => ({ currency, amount })),
     })
     // The plan was created in the organization's default currency only; the pack sells in both.
-    const rows = [priced('p_studio', { eur: 1200 }, { isRecurring: true, recurringInterval: 'month' } as Partial<Row>), priced('p_pack', { usd: 1100, eur: 1000 })]
+    const rows = [priced('p_studio', { eur: 1200 }, { interval: 'month' }), priced('p_pack', { usd: 1100, eur: 1000 })]
     const pricing = buildPricing(rows, sources({ studio: 'p_studio', credits100: 'p_pack' }, { currencies: ['usd'] }))
     expect(pricing.currencies).toEqual(['eur'])
     expect(pricing.currency).toBe('eur')
@@ -180,13 +160,13 @@ describe('buildPricing', () => {
     const pages = { one: 'page', other: 'pages' }
     const pricing = buildPricing([
       row('pages100', { amount: 1000, credits: { units: 100 } }),
-      row('other', { amount: 1000, credits: { units: 100, meterId: 'm_other' } }),
+      row('other', { amount: 1000, credits: { units: 100, meter: 'm_other' } }),
     ], sources({ pages100: 'pages100', other: 'other' }, { meterNames: new Map([['m_credits', 'pages'], ['m_other', 'other']]), meterUnits: new Map([['pages', pages]]) }))
     expect(pricing.packs[0]!.credits).toEqual({ meter: 'pages', unit: pages, units: 100, rollover: true })
     expect(pricing.packs[1]!.credits).toEqual({ meter: 'other', units: 100, rollover: true })
   })
 
-  it('leaves out of the comparison a pack whose credits lapse, a free one, and one with no single credit benefit', () => {
+  it('leaves out of the comparison a pack whose credits lapse, a free one, and one that grants none', () => {
     const pricing = buildPricing([
       row('lapsing', { amount: 500, credits: { units: 100, rollover: false } }),
       row('free', { amount: 0, credits: { units: 100 } }),
@@ -199,16 +179,14 @@ describe('buildPricing', () => {
     expect(pricing.packs.slice(3).map(pack => [pack.perCredit, pack.isBestValue])).toEqual([[10, false], [10, false]])
   })
 
-  it('leaves out gift and pass twins, archived packs, rows not loaded yet and prices it can\'t show', () => {
+  it('leaves out a hidden product, an archived pack, one the catalog has no row for and one with no price, or two in one currency', () => {
     const pricing = buildPricing([
       row('pack', { credits: { units: 100 } }),
-      row('twin', { metadata: { giftOf: 'pack' } }),
-      row('pass', { metadata: { passOf: 'pro' } }),
       row('hidden'),
-      row('archived', { isArchived: true }),
-      row('custom', { prices: [{ amountType: 'custom', isArchived: false }] }),
-      row('weekly', { isRecurring: true, recurringInterval: 'week' }),
-    ], sources({ pack: 'pack', twin: 'twin', pass: 'pass', hidden: 'hidden', archived: 'archived', custom: 'custom', weekly: 'weekly', ghost: 'not_loaded' }, { hidden: new Set(['hidden']) }))
+      row('archived', { archived: true }),
+      row('unpriced', { prices: [] }),
+      row('twice', { prices: [{ currency: 'usd', amount: 100 }, { currency: 'usd', amount: 200 }] }),
+    ], sources({ pack: 'pack', hidden: 'hidden', archived: 'archived', unpriced: 'unpriced', twice: 'twice', ghost: 'not_there' }, { hidden: new Set(['hidden']) }))
     expect(pricing.packs.map(pack => pack.key)).toEqual(['pack'])
     expect(pricing.plans).toEqual([])
   })

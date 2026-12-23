@@ -2,9 +2,9 @@
 // its client and server config: what the SDK collects, the scrubbing every
 // event, span, breadcrumb, log line and feedback report goes through before
 // it leaves, and the sampling. The backend's own reports are scrubbed the same way
-// (src/convex/monitoring.ts). An app's own `sentry.client.config.ts` or
+// (src/convex/core/monitoring/envelope.ts). An app's own `sentry.client.config.ts` or
 // `sentry.server.config.ts` replaces the package's whole, this preset with it.
-import { scrubEvent, scrubFields, scrubText } from '../../../convex/monitoring.js'
+import { scrubEvent, scrubFields, scrubText } from '../../../convex/core/monitoring/envelope.js'
 
 /**
  * What the SDK collects: no user it fills in itself, no cookies, no request

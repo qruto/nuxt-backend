@@ -1,23 +1,4 @@
-import { registerBackendRoutes } from 'nuxt-backend/http'
-import { httpRouter } from 'convex/server'
-import { authComponent, createAuth } from './auth'
-import { billing } from './billing'
-import { email } from './email'
-import { ai } from './ai'
+// nuxt-backend: managed f74d4fc639c5
+import './backend'
 
-// The same routes the scaffold mounts (auth, billing + email events, the
-// metered AI stream).
-// CUSTOMIZATION: the inbound webhook endpoints live under /hooks/* instead of
-// the default /billing/events and /email/events — point the provider
-// dashboards at these paths.
-const http = httpRouter()
-registerBackendRoutes(http, {
-  auth: { authComponent, createAuth },
-  billing,
-  email,
-  ai,
-  billingPath: '/hooks/billing',
-  emailPath: '/hooks/email',
-})
-
-export default http
+export { default } from 'nuxt-backend/http'

@@ -1,9 +1,9 @@
 import { v } from 'convex/values'
 import { Resend } from 'resend'
 import { internal } from './_generated/api.js'
-import { type ActionCtx, env, internalAction, internalMutation } from './_generated/server.js'
-import { logBackend } from '../../log.js'
-import { alertEvent, type BackendAlertKind, eventEnvelope, parseMonitoringDsn, postEnvelope, reportingDeployment } from '../../monitoring.js'
+import { type ActionCtx, env, internalAction, internalMutation, type MutationCtx } from './_generated/server.js'
+import { logBackend } from '../../core/log.js'
+import { alertEvent, type BackendAlertKind, eventEnvelope, parseMonitoringDsn, postEnvelope, reportingDeployment } from '../../core/monitoring/envelope.js'
 import { DAY_MS, dayOf } from './costs.js'
 
 /**
@@ -17,8 +17,11 @@ import { DAY_MS, dayOf } from './costs.js'
  *   job queue, metered actions, streams, chat and knowledge), once it passes
  *   twice the daily average of the seven days before and $5.
  * - **The AI spend limit:** raised at once, not by the hourly check, when
- *   the day's spend reaches `setupAi({ spendLimit })` and `pause_ai` turns
+ *   the day's spend reaches `defineBackend({ ai: { spendLimit } })` and `pause_ai` turns
  *   on (`costs.checkSpendLimit`); on every deployment.
+ * - **Someone must look:** raised at once, on every deployment, when the
+ *   backend gave up on something it cannot put right alone
+ *   ({@link needsAttention}); once a UTC day for each cause.
  *
  * Each fires once per period (`monitoringAlerts`): a `monitoring.alert` log
  * line, and a message event to the monitoring service when `MONITORING_DSN`
@@ -166,7 +169,7 @@ async function raiseOnce(ctx: ActionCtx, alert: PendingAlert, now: number, where
 }
 
 const vPendingAlert = v.object({
-  kind: v.union(v.literal('email_quota'), v.literal('ai_spend'), v.literal('ai_spend_limit')),
+  kind: v.union(v.literal('email_quota'), v.literal('ai_spend'), v.literal('ai_spend_limit'), v.literal('needs_attention')),
   key: v.string(),
   period: v.string(),
   level: v.union(v.literal('warning'), v.literal('error')),
@@ -174,12 +177,23 @@ const vPendingAlert = v.object({
   data: v.record(v.string(), v.union(v.string(), v.number())),
 })
 
-/** Raise one alert now, once in its period: what the AI spend limit schedules when it pauses AI. */
+/** Raise one alert now, once in its period: what the AI spend limit schedules when it pauses AI, and {@link needsAttention}. */
 export const raise = internalAction({
   args: { alert: vPendingAlert },
   returns: v.boolean(),
   handler: async (ctx, { alert }) => raiseOnce(ctx, alert, Date.now(), reportingFrom()),
 })
+
+/**
+ * Raise the alert that a person must look at something, with the transaction
+ * that gave up on it: `cause` names what, and is told once a UTC day however
+ * often it happens. `message` says what to do, and never whose it is.
+ */
+export async function needsAttention(ctx: MutationCtx, cause: 'billing_effect' | 'billing_delivery' | 'erasure', message: string): Promise<void> {
+  await ctx.scheduler.runAfter(0, internal.alerts.raise, {
+    alert: { kind: 'needs_attention', key: `needs_attention:${cause}`, period: dateOf(Date.now()), level: 'error', message, data: { cause } },
+  })
+}
 
 /** The hourly check: each alert that fires for the first time in its period is logged and reported. */
 export const check = internalAction({

@@ -3,9 +3,9 @@ import { computed, h, nextTick, reactive, ref, watch, type Component } from 'vue
 import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { StorageId, UploadQueueItem, UseUploadQueueOptions } from 'nuxt-convex-module/client'
-import type { PricedPack, PricedPlan, PricedPromotion } from '../../src/convex/integrations/billing/types/records'
+import type { Pack, Plan, PricedPromotion } from '#hub/billing-records'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 
 // The component contract (component-contract.ts), held against every
 // component of the package's own: each is rendered in every state its row
@@ -37,22 +37,17 @@ testUtils.global.stubs = { ...testUtils.global.stubs, NuxtLink: { props: ['to'],
 
 type Failure = { code: string, data: Record<string, unknown>, message: string }
 const failure = (code = 'unavailable'): Failure => ({ code, data: { service: 'billing', reason: 'provider_refused' }, message: 'The provider refused.' })
+/** What an administrator's read holds for a caller it is not for. */
+const forbidden: Failure = { code: 'forbidden', data: { reason: 'admin_only' }, message: 'Only administrators can do this.' }
 /** An action that never settles: the component stays in its pending state. */
 const never = () => new Promise<never>(() => {})
 
-const PRODUCTS = {
-  starter: { id: 'prod_starter', name: 'Starter', prices: [{ priceAmount: 500, priceCurrency: 'EUR' }] },
-  pro: { id: 'prod_pro', name: 'Pro', prices: [{ priceAmount: 900, priceCurrency: 'EUR' }] },
-  credits100: { id: 'prod_pack', name: '100 credits', prices: [{ priceAmount: 500, priceCurrency: 'EUR' }] },
-  credits500: { id: 'prod_pack_500', name: '500 credits', prices: [{ priceAmount: 2000, priceCurrency: 'EUR' }] },
-}
-/** The live pricing, as getPricing reads it: Starter by the month, Pro at both intervals. */
 const price = (productId: string, amount: number, interval: 'month' | 'year') => ({ productId, amount, currency: 'eur', monthly: interval === 'year' ? amount / 12 : amount })
-const PLANS: PricedPlan[] = [
+const PLANS: Plan[] = [
   { key: 'starter', name: 'Starter', description: null, retired: false, features: [], featureKeys: [], quotas: { projects: 3 }, prices: { month: price('prod_starter', 500, 'month') } },
   { key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: ['reports'], quotas: { projects: 'unlimited' }, prices: { month: price('prod_pro', 900, 'month'), year: { ...price('prod_pro_year', 9000, 'year'), savings: 16 } } },
 ]
-const PACKS: PricedPack[] = [
+const PACKS: Pack[] = [
   { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { units: 100, rollover: true }, perCredit: 5, isBestValue: false },
   { key: 'credits500', productId: 'prod_pack_500', name: '500 credits', description: null, amount: 2000, currency: 'eur', credits: { units: 500, rollover: true }, perCredit: 4, lessPerCredit: 20, isBestValue: true },
 ]
@@ -67,9 +62,8 @@ const world = {
   authed: ref(true),
   authLoading: ref(false),
   role: ref('admin'),
-  products: ref<Record<string, unknown> | undefined>(PRODUCTS),
-  plans: ref<PricedPlan[] | undefined>(PLANS),
-  packs: ref<PricedPack[] | undefined>(PACKS),
+  plans: ref<Plan[] | undefined>(PLANS),
+  packs: ref<Pack[] | undefined>(PACKS),
   pricingError: ref<Failure | null>(null),
   // The currencies the catalog prices in: two make the currency switch.
   currencies: ref<string[]>(['usd']),
@@ -78,7 +72,7 @@ const world = {
   // Whether billing sells on the deployment: `false` makes the table read "Plans open soon".
   launched: ref(true),
   subscription: ref<Record<string, unknown> | null | undefined>(null),
-  pendingChange: ref<{ productId: string, appliesAt: Date } | null>(null),
+  pendingChange: ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null),
   benefits: ref<Array<Record<string, unknown>>>([]),
   billingLoading: ref(false),
   billingError: ref<Failure | null>(null),
@@ -181,16 +175,16 @@ const world = {
 }
 
 const billing = {
-  products: computed(() => world.products.value),
   subscription: computed(() => world.subscription.value),
   subscriptions: computed(() => []),
+  plan: computed(() => (world.subscription.value === undefined ? undefined : world.subscription.value?.plan ?? null)),
   isSubscribed: computed(() => world.subscription.value != null),
   isFree: computed(() => world.subscription.value === null),
   isLoading: computed(() => world.billingLoading.value),
   isPending: computed(() => false),
   canManage: computed(() => world.canManage.value),
+  canTrial: computed(() => world.subscription.value === null),
   error: computed(() => world.billingError.value),
-  productsError: computed(() => (world.products.value === undefined ? world.billingError.value : null)),
   status: computed(() => (world.subscription.value?.status as string | undefined) ?? null),
   cancelAtPeriodEnd: computed(() => world.subscription.value?.cancelAtPeriodEnd === true),
   resumesAt: computed(() => (world.subscription.value?.resumesAt ? new Date(world.subscription.value.resumesAt as string) : null)),
@@ -199,9 +193,11 @@ const billing = {
   isPaused: computed(() => world.subscription.value?.status === 'paused'),
   isPastDue: computed(() => world.subscription.value?.status === 'past_due'),
   isFinishingCheckout: computed(() => false),
+  hasFailedCheckout: computed(() => false),
   pendingChange: computed(() => world.pendingChange.value),
   // A switch the preview cannot describe goes at once: the plan cards keep their one-press buttons here.
   changeOf: () => null,
+  capabilities: computed(() => null),
   checkout: vi.fn(never),
   pass: computed(() => null),
   portal: vi.fn(never),
@@ -211,7 +207,7 @@ const billing = {
   saveOffers: computed(() => false),
   canPause: computed(() => true),
   uncancel: vi.fn(never),
-  cancelPendingChange: vi.fn(never),
+  cancelPlanChange: vi.fn(never),
   pause: vi.fn(never),
   resume: vi.fn(never),
 }
@@ -256,11 +252,11 @@ const deletionNotice = {
   announcement: computed(() => ''),
   keep: vi.fn(never),
   bind: {
-    root: computed(() => ({ 'data-deletion': 'notice', 'aria-label': 'Account deletion' })),
-    message: computed(() => ({ 'data-deletion': 'message' })),
-    keep: computed(() => ({ 'type': 'button', 'data-deletion': 'keep' })),
-    error: computed(() => ({ 'role': 'alert', 'data-deletion': 'error' })),
-    status: computed(() => ({ 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' })),
+    root: { 'data-deletion': 'notice', 'aria-label': 'Account deletion' },
+    message: { 'data-deletion': 'message' },
+    keep: { 'type': 'button', 'data-deletion': 'keep' },
+    error: { 'role': 'alert', 'data-deletion': 'error' },
+    status: { 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' },
   },
 }
 const credits = {
@@ -288,6 +284,7 @@ const auth = {
   role: computed(() => world.role.value),
   banned: computed(() => false),
   hasRole: (role: string | string[]) => [role].flat().includes(world.role.value),
+  isAdmin: computed(() => world.role.value === 'admin'),
   can: () => world.role.value === 'admin',
   session: ref({ data: null, isPending: false, refetch: vi.fn() }),
   updateUser: vi.fn(never),
@@ -295,17 +292,18 @@ const auth = {
   signOut: vi.fn(never),
 }
 const admin = {
-  users: computed(() => world.adminUsers.value),
-  workspaces: computed(() => world.adminWorkspaces.value),
+  // As the composable reads a refusal: empty lists, with `forbidden` in `error`.
+  users: computed(() => (world.adminRefused.value ? [] : world.adminUsers.value)),
+  workspaces: computed(() => (world.adminRefused.value ? [] : world.adminWorkspaces.value)),
   page: computed(() => 1),
   hasMore: computed(() => true),
   hasPrevious: computed(() => false),
   user: computed(() => undefined),
   workspace: computed(() => undefined),
   isLoading: computed(() => world.adminLoading.value),
-  isRefused: computed(() => world.adminRefused.value),
+  isReady: computed(() => !world.adminLoading.value && !world.adminRefused.value && !world.adminError.value),
   isPending: computed(() => false),
-  error: computed(() => world.adminError.value),
+  error: computed(() => (world.adminRefused.value ? forbidden : world.adminError.value)),
   next: vi.fn(never),
   previous: vi.fn(never),
   reset: vi.fn(),
@@ -361,8 +359,8 @@ const auditLog = {
   hasMore: computed(() => world.activity.value !== undefined && world.activity.value.length > 0),
   hasPrevious: computed(() => false),
   isLoading: computed(() => world.activityLoading.value),
-  isRefused: computed(() => world.activityRefused.value),
-  error: world.activityError,
+  isReady: computed(() => !world.activityLoading.value && !world.activityRefused.value && !world.activityError.value),
+  error: computed(() => (world.activityRefused.value ? forbidden : world.activityError.value)),
   // A page turn: the list loads until it settles, which it never does here.
   next: vi.fn(() => {
     world.activityLoading.value = true
@@ -459,7 +457,7 @@ const waitlistFlow = {
   place: computed(() => world.waitlistPlace.value),
   shareLink: computed(() => (world.waitlistPlace.value?.shareCode ? `/?ref=${world.waitlistPlace.value.shareCode}` : null)),
   isLoading: computed(() => false),
-  signedIn: ref(false),
+  isSignedIn: ref(false),
   // The step a press starts: the flow is busy until it settles, which it never does here.
   join: vi.fn(() => {
     world.waitlistPending.value = true
@@ -512,7 +510,6 @@ const sessions = {
   isLoading: world.sessionsLoading,
   isPending: computed(() => false),
   error: world.sessionsError,
-  listError: world.sessionsError,
   revoke: vi.fn(never),
   revokeOthers: vi.fn(never),
 }
@@ -626,7 +623,7 @@ const contactRef = { name: 'submitContactMessage' }
 const cancelFlowRef = { name: 'getCancelFlow' }
 const submitContact = vi.fn(async (): Promise<{ sent: true }> => {
   if (world.contactOutcome.value === 'hang') return never()
-  if (world.contactOutcome.value === 'refuse') throw backendError('rate_limited', { limit: 'contact', retryAfter: 60_000 }, 'Too many messages.')
+  if (world.contactOutcome.value === 'refuse') throw backendError('forbidden', { reason: 'bot_check' })
   if (world.contactOutcome.value === 'fail') throw backendError('unavailable', { service: 'email', reason: 'provider_refused' }, 'The provider refused.')
   return { sent: true }
 })
@@ -660,7 +657,7 @@ const notifications = {
   isLoading: computed(() => world.authLoading.value || world.notificationsLoading.value),
   isPending: computed(() => world.notificationsPending.value),
   isLoadingMore: computed(() => false),
-  canLoadMore: computed(() => world.notifications.value.length > 1),
+  hasMore: computed(() => world.notifications.value.length > 1),
   error: computed(() => world.notificationsError.value),
   markRead: vi.fn(() => {
     world.notificationsPending.value = true
@@ -738,32 +735,34 @@ const ACTIONS = [notifications, billing, credits, auth, admin, organization, ord
   .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation]])
   .filter((entry): entry is [string, ReturnType<typeof vi.fn>] => vi.isMockFunction(entry[1]))
 
-vi.mock('../../src/runtime/vue/composables/use-billing', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../src/runtime/vue/composables/use-billing')>()),
+vi.mock('../../src/runtime/billing/composables/use-billing', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../src/runtime/billing/composables/use-billing')>()),
   useBilling: () => billing,
 }))
-vi.mock('../../src/runtime/vue/composables/use-notifications', () => ({ useNotifications: () => notifications }))
-vi.mock('../../src/runtime/vue/composables/use-credits', () => ({ useCredits: () => credits }))
-vi.mock('../../src/runtime/vue/composables/use-pricing', () => ({ usePricing: () => pricing }))
+vi.mock('../../src/runtime/email/composables/use-notifications', () => ({ useNotifications: () => notifications }))
+vi.mock('../../src/runtime/billing/composables/use-credits', () => ({ useCredits: () => credits }))
+vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({ usePricing: () => pricing }))
 // The pricing table's sign-in link and campaign read the address.
 mockNuxtImport('useRoute', () => () => ({ fullPath: '/pricing', path: '/pricing', query: world.routeQuery.value }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => auth }))
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 // The auth client a passkey form loads before the tap: nothing to load here.
-vi.mock('../../src/runtime/vue/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => organization }))
-vi.mock('../../src/runtime/vue/composables/use-orders', () => ({ useOrders: () => orders }))
-vi.mock('../../src/runtime/vue/composables/use-usage', () => ({ useUsage: () => usage }))
-vi.mock('../../src/runtime/vue/composables/use-audit-log', () => ({ useAuditLog: () => auditLog }))
-vi.mock('../../src/runtime/vue/composables/use-account', () => ({ useAccount: () => accountData }))
-vi.mock('../../src/runtime/vue/composables/use-consents', () => ({ useConsents: () => consents }))
-vi.mock('../../src/runtime/vue/composables/use-deletion-notice', async (importOriginal) => {
-  const { useLabels } = await import('../../src/runtime/vue/composables/use-labels')
+vi.mock('../../src/runtime/auth/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+// The workspaces a gift may go into: every one here is the person's own.
+vi.mock('../../src/runtime/auth/utils/managed-workspaces', () => ({ useManagedWorkspaces: () => organization.workspaces }))
+vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
+vi.mock('../../src/runtime/billing/composables/use-usage', () => ({ useUsage: () => usage }))
+vi.mock('../../src/runtime/events/composables/use-audit-log', () => ({ useAuditLog: () => auditLog }))
+vi.mock('../../src/runtime/auth/composables/use-account', () => ({ useAccount: () => accountData }))
+vi.mock('../../src/runtime/auth/composables/use-consents', () => ({ useConsents: () => consents }))
+vi.mock('../../src/runtime/auth/composables/use-deletion-notice', async (importOriginal) => {
+  const { useLabels } = await import('../../src/runtime/core/composables/use-labels')
   return { ...await importOriginal<Record<string, unknown>>(), useDeletionNotice: () => ({ ...deletionNotice, labels: useLabels('deletion') }) }
 })
-vi.mock('../../src/runtime/vue/composables/use-admin', () => ({ useAdmin: () => admin }))
-vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({ useGifts: () => gifts }))
+vi.mock('../../src/runtime/auth/composables/use-admin-directory', () => ({ useAdminDirectory: () => admin }))
+vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: () => gifts }))
 // The announcement notice of <BackendNotices>: what an administrator published.
-vi.mock('../../src/runtime/vue/composables/use-announcements', async importOriginal => ({
+vi.mock('../../src/runtime/email/composables/use-announcements', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useAnnouncements: () => ({
     announcements: computed(() => world.announcements.value),
@@ -773,55 +772,56 @@ vi.mock('../../src/runtime/vue/composables/use-announcements', async importOrigi
     linkOf: (item: { link?: { url: string } }) => (item.link ? { href: item.link.url, external: false } : null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-referrals', () => ({ useReferrals: () => referrals }))
-vi.mock('../../src/runtime/vue/composables/use-how-did-you-hear', () => ({ useHowDidYouHear: () => sourceQuestion }))
-vi.mock('../../src/runtime/vue/composables/use-features', () => ({ useFeatures: () => features }))
-vi.mock('../../src/runtime/vue/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
-vi.mock('../../src/runtime/vue/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow }))
-vi.mock('../../src/runtime/vue/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
-vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
-vi.mock('../../src/runtime/vue/composables/use-sessions', async importOriginal => ({
+vi.mock('../../src/runtime/billing/composables/use-referrals', () => ({ useReferrals: () => referrals }))
+vi.mock('../../src/runtime/events/composables/use-how-did-you-hear', () => ({ useHowDidYouHear: () => sourceQuestion }))
+vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
+vi.mock('../../src/runtime/auth/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
+vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow }))
+vi.mock('../../src/runtime/auth/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
+vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
+vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useSessions: () => sessions,
 }))
-vi.mock('../../src/runtime/vue/composables/use-reauthentication', () => ({
+vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
   useReauthentication: () => reauthentication,
   useDialogTurn: () => ({ active: computed(() => true), outcome: () => null }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
 // The maintenance notice of <BackendNotices>: the switch, as getFlags reads it.
-vi.mock('../../src/runtime/vue/composables/use-flags', async importOriginal => ({
+vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useMaintenanceNotice: () => computed(() => world.maintenance.value),
 }))
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
-vi.mock('../../src/runtime/vue/utils/namespace', () => ({
-  useBackendNamespace: () => ({ generateCustomerPortalUrl: {}, generateUploadUrl: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
+vi.mock('../../src/runtime/core/utils/namespace', () => ({
+  useBackendNamespace: () => ({ createPortal: {}, generateUploadUrl: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
+  withoutWarning: <T>(_name: string, setup: () => T) => setup(),
   // The shell's seams: finishing the first run, the checklist, and a catalog that sells a plan.
-  useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} } } as Record<string, unknown>)[name],
+  useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} }, referrals: {} } as Record<string, unknown>)[name],
 }))
 // The checklist's live read, and the cancel flow's: what the world says they are.
-vi.mock('../../src/runtime/vue/utils/live-query', async importOriginal => ({
+vi.mock('../../src/runtime/core/utils/live-query', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useLiveQuery: (query: unknown) => query === consentTermsRef
-    ? { data: computed(() => ({ documents: consentDocuments.value })), isLoading: computed(() => false), error: computed(() => null) }
+    ? { data: computed(() => ({ documents: consentDocuments.value })), isLoading: computed(() => false), isReady: computed(() => true), error: computed(() => null) }
     : query === cancelFlowRef
       ? { data: computed(() => world.cancelFlow.value), isLoading: computed(() => false), error: computed(() => null) }
       : { data: computed(() => world.activation.value), isLoading: computed(() => world.activationLoading.value), error: computed(() => null) },
 }))
 // The contact form asks for a bot-check token before it sends: this app checks no one.
-vi.mock('../../src/runtime/vue/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => null }) }))
-vi.mock('../../src/runtime/vue/utils/billing-access', () => ({
+vi.mock('../../src/runtime/protection/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => null }) }))
+vi.mock('../../src/runtime/billing/utils/billing-access', () => ({
   useCanManage: () => computed(() => world.canManage.value),
-  useBillingAccess: () => ({ canManage: computed(() => world.canManage.value), saveOffers: computed(() => false), softOptIn: computed(() => false), pause: computed(() => true), usageHistory: computed(() => true) }),
+  useBillingAccess: () => ({ canManage: computed(() => world.canManage.value), saveOffers: computed(() => false), softOptIn: computed(() => false), capabilities: computed(() => null), pause: computed(() => true) }),
 }))
-vi.mock('../../src/runtime/vue/composables/billing-provider', async importOriginal => ({
+vi.mock('../../src/runtime/billing/composables/billing-provider', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   createCheckout: () => checkoutLink,
 }))
 // <ConnectionStatus>: the live connection, on a client that has opened it,
 // and the browser's online state.
-vi.mock('../../src/runtime/vue/composables/base-aliases', () => ({
+vi.mock('../../src/runtime/data/composables/base-aliases', () => ({
   useBackendClient: () => ({
     cachedSync: {},
     connectionState: () => world.socket.value,
@@ -845,8 +845,8 @@ const { registerComponents } = await import('../helpers/register-components')
 const COMPONENTS = await registerComponents(...Object.keys(COMPONENT_CONTRACT)) as Record<ContractedComponent, Component>
 
 const ORDERS = [
-  { id: 'ord_1', createdAt: '2026-08-01T10:00:00.000Z', status: 'paid', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: true, product: { id: 'prod_pro', name: 'Pro' } },
-  { id: 'ord_2', createdAt: '2026-07-01T10:00:00.000Z', status: 'refunded', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: true, product: { id: 'prod_pro', name: 'Pro' } },
+  { id: 'ord_1', reason: 'subscription_cycle', status: 'paid', amount: 900, taxAmount: null, refundedAmount: 0, currency: 'eur', paidAt: Date.parse('2026-08-01T10:00:00.000Z'), periodStart: null, periodEnd: null, productId: 'prod_pro', name: 'Pro', subscriptionId: 'sub_1', invoiceNumber: null, hasInvoice: true },
+  { id: 'ord_2', reason: 'subscription_cycle', status: 'refunded', amount: 900, taxAmount: null, refundedAmount: 900, currency: 'eur', paidAt: Date.parse('2026-07-01T10:00:00.000Z'), periodStart: null, periodEnd: null, productId: 'prod_pro', name: 'Pro', subscriptionId: 'sub_1', invoiceNumber: null, hasInvoice: true },
 ]
 const EVENTS = [{ id: 'evt_1', timestamp: '2026-08-01T10:00:00.000Z', name: 'ai_tokens', units: 12 }]
 // Who did what: a sign-in of the reader's own, and a role change in a workspace.
@@ -886,7 +886,6 @@ function reset(): void {
   world.authLoading.value = false
   world.referral.value = 'ready'
   world.role.value = 'admin'
-  world.products.value = PRODUCTS
   world.plans.value = PLANS
   world.packs.value = PACKS
   world.pricingError.value = null
@@ -1032,12 +1031,12 @@ const skipSteps = (count: number) => async (wrapper: VueWrapper) => {
 /** The checklist with every task done, which it congratulates once. */
 const finished = () => ({ ...ACTIVATION, tasks: ACTIVATION.tasks.map(task => ({ ...task, done: true, doneAt: 1 })), done: 3, progress: 1, isComplete: true })
 const subscribed = (fields: Record<string, unknown> = {}) => {
-  world.subscription.value = { id: 'sub_1', status: 'active', productId: 'prod_pro', currentPeriodEnd: '2026-09-01T00:00:00.000Z', ...fields }
+  world.subscription.value = { id: 'sub_1', status: 'active', plan: 'pro', interval: 'month', currentPeriodEnd: Date.parse('2026-09-01T00:00:00.000Z'), ...fields }
 }
 // What a plan grants, in neutral words: two with the same kind tell apart by their names.
 const BENEFITS = [
-  { id: 'grant_1', benefitId: 'ben_1', type: 'license_keys', kind: 'license_key', name: 'Desktop license', licenseKey: '****-0A1B2C' },
-  { id: 'grant_2', benefitId: 'ben_2', type: 'downloadables', kind: 'download', name: 'Templates', files: 3 },
+  { id: 'grant_1', benefitId: 'ben_1', type: 'feature_flag', kind: 'feature', name: 'Exports' },
+  { id: 'grant_2', benefitId: 'ben_2', type: 'meter_credit', kind: 'credits', name: '1,000 credits a month' },
   { id: 'grant_3', benefitId: 'ben_3', type: 'feature_flag', kind: 'feature' },
 ]
 
@@ -1165,7 +1164,7 @@ const STAGING: Record<ContractedComponent, Staging> = {
     },
   },
   BillingCheckoutLink: {
-    props: { productIds: ['prod_pro'] },
+    props: { plan: 'pro', interval: 'month' },
     slots: { default: ({ pending }) => (pending ? 'Opening checkout…' : 'Upgrade') },
     states: {
       ready: { shows: 'a[data-billing="checkout-link"]' },
@@ -1313,7 +1312,7 @@ const STAGING: Record<ContractedComponent, Staging> = {
       // The message is on its way: the button says so and keeps focus.
       pending: { prepare: fillContact, busy: '[data-contact="submit"]', shows: '[data-contact="form"][data-state="pending"][aria-busy="true"]' },
       sent: { before: () => (world.contactOutcome.value = 'ok'), after: sendContact, shows: '[data-contact="root"][data-state="sent"] [data-contact="done"] [data-contact="another"]' },
-      // The deployment said no (a limit, the bot check, a field): an alert says what to do.
+      // The deployment said no (the bot check, a field): an alert says what to do. A limit is a wait, which reads as `error`.
       refused: { before: () => (world.contactOutcome.value = 'refuse'), after: sendContact, shows: '[data-contact="root"][data-state="refused"] [data-contact="error"][role="alert"]' },
       error: { before: () => (world.contactOutcome.value = 'fail'), after: sendContact, shows: '[data-contact="root"][data-state="error"] [data-contact="error"][role="alert"]' },
     },
@@ -1582,7 +1581,7 @@ const STAGING: Record<ContractedComponent, Staging> = {
       'changing': {
         before: () => {
           subscribed()
-          world.pendingChange.value = { productId: 'prod_starter', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
+          world.pendingChange.value = { plan: 'starter', interval: 'month', appliesAt: new Date('2026-09-01T00:00:00.000Z') }
         },
         busy: '[data-settings="cancel-change"]',
         shows: '[data-settings="plan-status"][data-state="changing"]',

@@ -1,6 +1,6 @@
 /**
  * `nuxt-backend upgrade`'s data half: the package's own data migrations
- * (src/convex/package-migrations.ts), run on the selected deployment through
+ * (src/convex/core/package-migrations.ts), run on the selected deployment through
  * the `backend` component's `migrations:status` and `migrations:run`, with
  * `convex run --component backend`. A deployment runs the code it was last
  * pushed, so one that predates them has neither function yet: the new
@@ -8,8 +8,10 @@
  */
 import { setTimeout as sleep } from 'node:timers/promises'
 import { ConvexCliError, runConvex } from '../../convex-cli'
-import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../convex/package-migrations'
-import { configuredDeployment, deployKeyType, deploymentFlags, readEnvFiles } from '../../env-push'
+import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../convex/core/package-migrations'
+import { configuredDeployment, deployKeyType, deploymentFlags } from '../../env-push'
+import { readEnvFiles } from '../../deployment'
+import { type ErasuresReport, erasuresUnread, rescheduleErasures } from '../erasures'
 import { backfillPools, type PoolsReport } from './pools'
 
 /**
@@ -86,11 +88,14 @@ async function readStatus(rootDir: string, options: DataOptions): Promise<Packag
   if (!options.prod && !configuredDeployment(rootDir) && deployKeyType({ ...readEnvFiles(rootDir), ...process.env }) === null) {
     return { deployment, state: 'skipped', reason: 'no dev deployment is configured: `npx nuxt-backend dev` sets one up', migrations: unread() }
   }
+  const older = (known: PackageMigrationStatus[]): DataReport => ({ deployment, state: 'needs-push', reason: `the ${deployment} deployment runs a backend older than this version: push it first`, migrations: unread().map(migration => known.find(({ name }) => name === migration.name) ?? migration) })
   try {
-    return await call(rootDir, 'status', options.prod)
+    const status = await call(rootDir, 'status', options.prod)
+    // A backend that lacks one of this version's migrations is an earlier version's, and its own are left to the one that has them all.
+    return PACKAGE_MIGRATIONS.every(({ name }) => status.some(migration => migration.name === name)) ? status : older(status)
   }
   catch (error) {
-    if (missingFunction(error)) return { deployment, state: 'needs-push', reason: `the ${deployment} deployment runs a backend older than this version: push it first`, migrations: unread() }
+    if (missingFunction(error)) return older([])
     return { deployment, state: options.prod ? 'failed' : 'skipped', reason: `the ${deployment} deployment did not answer: ${error instanceof Error ? error.message : String(error)}`, migrations: unread() }
   }
 }
@@ -132,22 +137,28 @@ export async function migrateData(rootDir: string, options: DataOptions): Promis
   return { deployment, state: state === 'pending' ? 'running' : state, migrations }
 }
 
-/** What {@link migrateDeployment} did on the deployment: the data migrations, then the workpool backfill. */
+/** What {@link migrateDeployment} did on the deployment: the data migrations, the workpool backfill, then the calls an earlier release scheduled. */
 export interface DeploymentMigrations {
   data: DataReport
   pools: PoolsReport
+  erasures: ErasuresReport
 }
 
 /**
  * The package's data migrations, then the workpool backfill on the same
- * deployment: what `upgrade` runs after its repairs, and `deploy` and
- * `deploy --build` after their push. A deployment that did not answer the
- * migrations is not asked for its pools either.
+ * deployment, then the account deletions and sweeps an earlier release
+ * scheduled under names this one moved: what `upgrade` runs after its
+ * repairs, and `deploy` and `deploy --build` after their push. A
+ * deployment that did not answer the migrations is asked for neither; a
+ * migration that failed holds no deletion back.
  */
 export async function migrateDeployment(rootDir: string, options: DataOptions): Promise<DeploymentMigrations> {
   const data = await migrateData(rootDir, options)
   const pools: PoolsReport = data.state === 'skipped'
     ? { state: 'skipped', pools: [], failed: [], ...(data.reason ? { reason: data.reason } : {}) }
     : await backfillPools(rootDir, { prod: options.prod, dryRun: options.dryRun })
-  return { data, pools }
+  const erasures = data.state === 'skipped'
+    ? erasuresUnread('skipped', data.reason ?? 'the deployment was not reached')
+    : await rescheduleErasures(rootDir, { prod: options.prod, dryRun: options.dryRun, command: options.command, print: options.print })
+  return { data, pools, erasures }
 }

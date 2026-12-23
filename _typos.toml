@@ -15,6 +15,9 @@ extend-exclude = [
   "website/content/docs/10.reference/10.api/**",
   "**/_generated/**",
   "**/billing.generated.ts",
+  # Hashes of each packaged function's validators: hex, not words.
+  "src/convex/api.manifest.json",
+  "**/api.lock.json",
   "skills-lock.json",
   # Scanner workspaces (gitignored) and vendored AI tooling: .agents/ and
   # .claude/ hold third-party skills committed as-is, whose wording is theirs.
@@ -30,8 +33,11 @@ extend-exclude = [
   "src/runtime/locales/fr.json",
   "src/runtime/locales/ru.json",
   # Generated from those files by `pnpm generate` (scripts/label-messages.mjs).
-  "src/convex/label-translations.ts",
+  "src/convex/labels/translations.ts",
   "**/utils/email-messages.ts",
+  # Payloads recorded from the billing providers' sandboxes: the ids in them are
+  # the providers' own random strings, and stay as recorded.
+  "test/fixtures/billing/**",
 ]
 
 [default.extend-words]
@@ -51,10 +57,10 @@ jod = "jod"
 # `activePendings` — the plural of the `pendingSpends` entries, not "pending".
 Pendings = "Pendings"
 # `COSE` — CBOR Object Signing and Encryption (RFC 9052), the signature format
-# of content credentials (src/convex/c2pa).
+# of content credentials (src/convex/ai/provenance).
 COSE = "COSE"
 cose = "cose"
-# `ALPH` — the WebP container's alpha chunk tag (src/convex/c2pa/formats.ts).
+# `ALPH` — the WebP container's alpha chunk tag (src/convex/ai/provenance/formats.ts).
 ALPH = "ALPH"
 # `Sie` — the German formal "you", named on the translation page.
 Sie = "Sie"
@@ -65,4 +71,8 @@ extend-ignore-re = [
   "[A-Za-z0-9_-]{40,}",
   # A hash format's tag between dollar signs, such as `$ba$`.
   "\\$[a-z]{2}\\$",
+  # A billing provider's object id, a short prefix and random letters
+  # (`tran_6mKOtXHW…`, `pdt_0Nt6f405…`, `sub_1Qx…`): recorded as the provider
+  # sent it, not words.
+  "\\b[a-z]{2,5}_[A-Za-z0-9]{12,}\\b",
 ]

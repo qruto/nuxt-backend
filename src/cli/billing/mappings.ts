@@ -1,32 +1,27 @@
-import type { Polar } from '@polar-sh/sdk'
-import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
 import { runConvex } from '../../convex-cli'
-import { isProviderNotFound } from '../../convex/integrations/billing/context'
 import { deploymentFlags } from '../../env-push'
-import { finding, type PreflightFinding } from '../../findings'
+import { finding, type PreflightFinding } from '../../diagnostics/findings'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 
 // Whether the deployment's billing data is the organization's that
-// BILLING_ACCESS_TOKEN names. The billing provider's component maps each
-// billing entity onto a customer id once and never forgets it, so after the
-// token moves to another organization (a new sandbox, say) every mapped
-// customer is one the provider does not know, and each entity's billing is
-// refused (`unavailable`, reason `customer_unknown`). doctor samples the
-// mapped customers and asks the provider for each; `billing reset` clears
-// them on a dev deployment.
-
-/** The billing provider's component, as the scaffold mounts it (`app.use(polar)`). */
-export const PROVIDER_COMPONENT = 'polar'
+// BILLING_ACCESS_TOKEN names. The backend links each billing entity to its
+// Polar customer once (`billingCustomers`), so after the token moves to
+// another organization (a new sandbox, say) every linked customer is one
+// the provider does not know, and the provider refuses the calls that name
+// one (the portal, a plan change). doctor samples the linked customers and
+// asks the provider for each; `billing reset` clears them on a dev
+// deployment, and `billing resync` drops each one it finds.
 
 /** How many mapped customers doctor asks the provider about: the first ones mapped, which a token that moved left behind first. */
 const SAMPLE_SIZE = 10
 
-/** The read of the mapped customer ids, never anything else of the rows: the first {@link SAMPLE_SIZE}. */
-export const MAPPED_CUSTOMERS_QUERY = `return (await ctx.db.query("customers").take(${SAMPLE_SIZE})).map(customer => customer.id)`
+/** The read of the linked Polar customer ids, never anything else of the rows: the first {@link SAMPLE_SIZE}. */
+export const MAPPED_CUSTOMERS_QUERY = `return (await ctx.db.query("billingCustomers").withIndex("provider_customerId", q => q.eq("provider", "polar")).take(${SAMPLE_SIZE})).map(customer => customer.customerId)`
 
-/** The customer ids the provider's component maps billing entities onto, a page of them; `null` when the deployment can't be read or has no such component. */
+/** The Polar customer ids the backend links billing entities to, a page of them; `null` when the deployment can't be read. */
 export async function readMappedCustomers(rootDir: string, { prod }: { prod: boolean }): Promise<string[] | null> {
   try {
-    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', PROVIDER_COMPONENT, '--inline-query', MAPPED_CUSTOMERS_QUERY])
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', '--inline-query', MAPPED_CUSTOMERS_QUERY])
     const ids = JSON.parse(stdout) as unknown
     return Array.isArray(ids) && ids.every(id => typeof id === 'string') ? ids : null
   }
@@ -46,15 +41,10 @@ export interface MappedCustomers {
  * neither the customer nor a "not found" (a refused token, no network): the
  * `billing-organization` finding reports a token that is refused.
  */
-export async function checkMappedCustomers(client: Polar, ids: readonly string[]): Promise<MappedCustomers | null> {
+export async function checkMappedCustomers(provider: Pick<PolarProvider, 'customers'>, ids: readonly string[]): Promise<MappedCustomers | null> {
   try {
-    const answers = await Promise.all(ids.map(async (id) => {
-      const found = await customersGet(client, { id })
-      if (found.ok) return 'known'
-      return isProviderNotFound(found.error) ? 'unknown' : 'unread'
-    }))
-    if (answers.includes('unread')) return null
-    return { sampled: ids.length, unknown: answers.filter(answer => answer === 'unknown').length }
+    const known = await Promise.all(ids.map(id => provider.customers.known(id)))
+    return { sampled: ids.length, unknown: known.filter(found => !found).length }
   }
   catch {
     return null
@@ -72,7 +62,7 @@ export function customerMappingFindings(read: MappedCustomers | null, { prod }: 
   return [finding(
     'billing-customer-mapping',
     'warn',
-    `${message} Checkout, the portal and the free plan are refused for ${read.unknown === 1 ? 'that entity' : 'those entities'} (unavailable, reason customer_unknown).`,
+    `${message} The provider refuses the portal and plan changes for ${read.unknown === 1 ? 'that entity' : 'those entities'}.`,
     prod
       ? 'Point production\'s BILLING_ACCESS_TOKEN back at the organization its billing data came from (`npx convex env set --prod BILLING_ACCESS_TOKEN` asks for it). `billing reset` clears a dev deployment only.'
       : 'Run `npx nuxt-backend billing reset`: it syncs the catalog to the organization, clears the deployment\'s billing data and puts every billing entity back on the free plan. Or point BILLING_ACCESS_TOKEN back at the organization the data came from.',

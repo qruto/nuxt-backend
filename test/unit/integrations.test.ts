@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_LIMITS, setupRateLimiter } from '../../src/convex/integrations/rate-limit'
-import { setupWorkflows } from '../../src/convex/integrations/workflows'
-import { setupBilling } from '../../src/convex/integrations/billing'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { search } from '../../src/convex/integrations/search'
+import { DEFAULT_LIMITS } from 'nuxt-backend/server'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { setupWorkflows } from '#hub/workflows'
+import { setupBilling } from '#hub/billing'
+import { setupEmail } from '#hub/email'
+import { search } from 'nuxt-backend/data'
 
 // Every setup* accepts the whole generated `components` object and picks its
 // keys structurally — this fixture stands in for it.
@@ -82,23 +83,25 @@ describe('setup factories', () => {
     const billing = setupBilling(fakeComponents, { email: { sendTemplate: async () => null } })
     // The provider's own client stays inside: a brand-neutral surface.
     expect(billing).not.toHaveProperty('provider')
-    expect(billing.api).toHaveProperty('generateCheckoutLink')
-    expect(billing.api).toHaveProperty('generateCustomerPortalUrl')
-    expect(billing.api).toHaveProperty('giftCheckout')
+    expect(billing.api).toHaveProperty('createCheckout')
+    expect(billing.api).toHaveProperty('createPortal')
+    expect(billing.api).toHaveProperty('createGiftCheckout')
     // Every function the consumer's billing.ts re-exports, in the one bag.
-    expect(billing.api.getCurrentSubscription).toBeDefined()
+    expect(billing.api.getBilling).toBeDefined()
     expect(billing.api.getFeatures).toBeDefined()
     expect(billing.api.getCredits).toBeDefined()
     expect(billing.api.syncEntitlements).toBeDefined()
-    expect(billing.api.getReceivedGifts).toBeDefined()
+    expect(billing.api.listGifts).toBeDefined()
     expect(billing.api.claimGift).toBeDefined()
-    // Webhook handlers keep the reactive cache fresh.
-    expect(billing.webhookEvents['customer.state_changed']).toBeTypeOf('function')
-    expect(billing.webhookEvents['order.created']).toBeTypeOf('function')
-    // SaaS depth: customer state, prepaid-credit spend, discounts.
+    // The four reads of 0.6 are the one `getBilling` now.
+    for (const removed of ['getCurrentSubscription', 'listAllSubscriptions', 'getBillingAccess', 'getConfiguredProducts']) expect(billing.api).not.toHaveProperty(removed)
+    // The one webhook pipeline keeps the records fresh: no per-event handlers to wire.
+    expect(billing).not.toHaveProperty('webhookEvents')
+    // SaaS depth: customer state, prepaid-credit spend, discounts made in the catalog.
     expect(billing.getCustomerState).toBeTypeOf('function')
     expect(billing.spendCredits).toBeTypeOf('function')
-    expect(billing.discounts.create).toBeTypeOf('function')
+    expect(billing.discounts.list).toBeTypeOf('function')
+    expect(billing.discounts).not.toHaveProperty('create')
   })
 
   it('setupEmail exposes transactional + marketing helpers', () => {
@@ -112,7 +115,7 @@ describe('setup factories', () => {
     expect(email.cancel).toBeTypeOf('function')
     expect(email.webhookHandler).toBeTypeOf('function')
     expect(email.segments.create).toBeTypeOf('function')
-    expect(email.contacts.add).toBeTypeOf('function')
+    expect(email.contacts.create).toBeTypeOf('function')
     expect(email.broadcasts.send).toBeTypeOf('function')
   })
 })

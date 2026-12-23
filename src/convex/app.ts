@@ -1,6 +1,7 @@
 import type { EnvDefinition } from 'convex/server'
 import { v } from 'convex/values'
-import { type BackendEnvironment, parseBackendEnvironment } from './environment.js'
+import { parseBackendEnvironment, type Stage } from './core/environment.js'
+import { FORWARDED_ENV } from './core/forwarded-env.js'
 
 // This module imports NOTHING from any `convex.config` — no component
 // definitions, no app helper. Convex discovers its component tree by
@@ -27,7 +28,7 @@ import { type BackendEnvironment, parseBackendEnvironment } from './environment.
  * - `BACKEND_ENVIRONMENT` — the kind of deployment: `development`,
  *   `preview`, `sandbox` or `production`. `env push` derives it from the
  *   deployment; `sandbox` is the one value set by hand. Every mode follows
- *   from it (see `src/convex/environment.ts`): email test mode and the
+ *   from it (see `src/convex/core/environment.ts`): email test mode and the
  *   billing sandbox everywhere but `production`, the local origins trusted
  *   and the sign-in codes logged on `development` alone, and the name the
  *   backend's reports carry. Unset, every provider stays in its test mode and
@@ -58,14 +59,14 @@ import { type BackendEnvironment, parseBackendEnvironment } from './environment.
  *   answer it (a free plan, a self-hosted deployment). Without either, the id
  *   is refused when called.
  * - `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY` — the Azure AI Content
- *   Safety resource `azureContentSafety()` checks images with.
- *   `SECOND_OPINION_KEY` — the OpenAI key `openaiModeration()` asks for a
+ *   Safety resource `contentSafety` checks images with.
+ *   `SECOND_OPINION_KEY` — the OpenAI key `secondOpinion` asks for a
  *   second opinion with. `KNOWN_ABUSE_KEY` — the credentials
- *   `arachnidShield()` matches known abuse material with. Unset, the
+ *   `knownAbuse` matches known abuse material with. Unset, the
  *   provider that reads one refuses every check, and the content is refused
  *   as unchecked.
  * - `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE` — the key that signs
- *   the content credentials `ctx.storeImage` writes (`setupAi({ provenance })`)
+ *   the content credentials `ctx.storeImage` writes (`defineBackend({ ai: { provenance } })`)
  *   and its certificate chain. Unset, generated images carry the IPTC source
  *   type and no signed manifest. `env push` generates both.
  * - `PROTECTION_PROOF_SECRET` — the auth routes that send a code take no
@@ -82,12 +83,12 @@ import { type BackendEnvironment, parseBackendEnvironment } from './environment.
  * providers behind the general capability (auth, email, billing, protection).
  *
  * The scaffolded `convex.config.ts` declares these with
- * `defineApp({ env: backendEnv })` and forwards the `EMAIL_*`,
+ * `defineApp({ env })` and forwards the `EMAIL_*`,
  * `BACKEND_ENVIRONMENT` and `MONITORING_DSN` refs to the `backend` component.
  * Extend the set for your own vars (the env proxy throws on undeclared ones):
- * `defineApp({ env: { ...backendEnv, MY_VAR: v.optional(v.string()) } })`.
+ * `defineApp({ env: { ...env, MY_VAR: v.optional(v.string()) } })`.
  */
-export const backendEnv = {
+export const env = {
   // Auth — required.
   AUTH_SECRET: v.string(),
   SITE_URL: v.string(),
@@ -116,7 +117,7 @@ export const backendEnv = {
   // AI provenance — optional: the key content credentials are signed with, and its certificate chain.
   PROVENANCE_PRIVATE_KEY: v.optional(v.string()),
   PROVENANCE_CERTIFICATE: v.optional(v.string()),
-  // Web push — optional: the deployment's VAPID key pair, which env push generates; read by the app's own setupNotifications, never forwarded.
+  // Web push — optional: the deployment's VAPID key pair, which env push generates; read by the app's own notifications domain, never forwarded.
   PUSH_PUBLIC_KEY: v.optional(v.string()),
   PUSH_PRIVATE_KEY: v.optional(v.string()),
   // Bot protection — optional: the proof the app's server signs once its bot
@@ -127,10 +128,7 @@ export const backendEnv = {
   MONITORING_DSN: v.optional(v.string()),
 } satisfies EnvDefinition
 
-/** The env declaration the scaffolded `convex.config.ts` passes to `defineApp`. */
-export type BackendEnv = typeof backendEnv
-
-export type { BackendEnvironment } from './environment.js'
+export type { Stage } from './core/environment.js'
 
 /**
  * The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT`
@@ -142,12 +140,50 @@ export type { BackendEnvironment } from './environment.js'
  *
  * @example
  * ```ts [backend/strips.ts]
- * import { backendEnvironment } from 'nuxt-backend/app'
+ * import { stage } from 'nuxt-backend/app'
  *
  * // A public demo draws from canned ideas only.
- * const demo = backendEnvironment() === 'sandbox'
+ * const demo = stage() === 'sandbox'
  * ```
  */
-export function backendEnvironment(): BackendEnvironment | undefined {
+export function stage(): Stage | undefined {
   return parseBackendEnvironment((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.BACKEND_ENVIRONMENT)
+}
+
+/**
+ * The variables the `backend` component declares for itself
+ * (components/backend/convex.config.ts), each as the app hands it over.
+ */
+interface ForwardedEnv<Ref = unknown> {
+  BACKEND_ENVIRONMENT: Ref
+  EMAIL_API_KEY: Ref
+  EMAIL_FROM: Ref
+  EMAIL_WEBHOOK_SECRET: Ref
+  MONITORING_DSN: Ref
+}
+
+/**
+ * The app's env references the `backend` component reads, for the managed
+ * `convex.config.ts`: `app.use(backend, { env: forwardEnv(app.env) })`.
+ * `app.env` lists no keys, so each name is read off it; one the app does
+ * not declare fails the push, naming it.
+ *
+ * @example
+ * ```ts [backend/convex.config.ts]
+ * import { defineApp } from 'convex/server'
+ * import { env, forwardEnv } from 'nuxt-backend/app'
+ * import backend from 'nuxt-backend/convex.config'
+ *
+ * const app = defineApp({ env })
+ * app.use(backend, { env: forwardEnv(app.env) })
+ *
+ * export default app
+ * ```
+ *
+ * @param appEnv - `app.env`, from `defineApp({ env })`.
+ */
+export function forwardEnv<E extends ForwardedEnv>(appEnv: E): Pick<E, keyof ForwardedEnv> {
+  const forwarded: Partial<Pick<E, keyof ForwardedEnv>> = {}
+  for (const name of FORWARDED_ENV) forwarded[name] = appEnv[name]
+  return forwarded as Pick<E, keyof ForwardedEnv>
 }

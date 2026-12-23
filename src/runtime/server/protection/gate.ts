@@ -1,6 +1,8 @@
-import { defineEventHandler, getCookie, getRequestIP, getRequestProtocol, getRequestURL, readBody, setCookie, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
-import { backendError, refusalResponse } from '../../../convex/errors.js'
-import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, isActionName, isProtectedAuthPath, newVisitorId, PROOF_HEADER, proofAudience, proofSubject, readVisitor, requestSubject, SECURE_VISITOR_COOKIE, signClientAddress, signProof, signVisitor, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE_SECONDS, VISITOR_METHOD, withVisitor } from '../../../convex/proof.js'
+import { defineEventHandler, getCookie, getRequestProtocol, getRequestURL, readBody, setCookie, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
+import { backendError, refusalResponse } from '../../../convex/core/errors.js'
+import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, isActionName, isProtectedAuthPath, newVisitorId, PROOF_HEADER, proofAudience, proofSubject, readVisitor, requestSubject, SECURE_VISITOR_COOKIE, signClientAddress, signProof, signVisitor, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE_SECONDS, VISITOR_METHOD, withVisitor } from '../../../convex/core/proof.js'
+import { authRoute } from '../../core/utils/auth-route'
+import { clientIp } from '../client-ip'
 import { readSiteUrl } from '../site-url'
 
 // The app's server's half of bot protection: its own bot check, the secret
@@ -75,7 +77,7 @@ export function proofSecret(): string | undefined {
  * `CONVEX_SITE_URL`.
  */
 export function serverAudience(): string {
-  return proofAudience(readSiteUrl() ?? process.env.NUXT_PUBLIC_CONVEX_SITE_URL)
+  return proofAudience(readSiteUrl() ?? process.env.NUXT_PUBLIC_BACKEND_SITE_URL)
 }
 
 /**
@@ -102,20 +104,19 @@ function setProofHeader(event: RequestEvent, proof: string | null): void {
  * Sign the client's address into the request the auth proxy forwards
  * (`CLIENT_ADDRESS_HEADER`), or take off one a caller sent. The deployment
  * sees only this server connect, so this is the address it limits by
- * (clientAddressPlugin). Behind the host's proxy the client's address is the
- * first of `x-forwarded-for`. Without `PROTECTION_PROOF_SECRET` nothing is
+ * (clientAddressPlugin). Without `PROTECTION_PROOF_SECRET` nothing is
  * signed, and the deployment falls back to the address it sees.
  */
 async function setClientAddress(event: RequestEvent): Promise<void> {
   event.req.headers.delete(CLIENT_ADDRESS_HEADER)
   const secret = proofSecret()
-  const address = secret ? getRequestIP(event, { xForwardedFor: true }) : undefined
+  const address = secret ? clientIp(event) : undefined
   if (secret && address) event.req.headers.set(CLIENT_ADDRESS_HEADER, await signClientAddress(secret, address, serverAudience()))
 }
 
 /** Whether a path is under the auth proxy's route. */
-function isAuthPath(path: string, authRoute: string): boolean {
-  return path === authRoute || path.startsWith(`${authRoute}/`)
+function isAuthPath(path: string, route: string): boolean {
+  return path === route || path.startsWith(`${route}/`)
 }
 
 /** The refusal for a failed check, as the auth client and `getBackendError` read it. */
@@ -192,11 +193,11 @@ async function visitorOf(event: RequestEvent, secret: string, audience: string):
 export default defineEventHandler(async (event) => {
   const { method } = event.req
   const path = getRequestURL(event).pathname
-  const authRoute = (useRuntimeConfig().public.backend as { authRoute?: string } | undefined)?.authRoute ?? '/api/auth'
-  if (isAuthPath(path, authRoute)) await setClientAddress(event)
+  const route = authRoute(useRuntimeConfig())
+  if (isAuthPath(path, route)) await setClientAddress(event)
   if (method !== 'POST') return
   if (path === HUMAN_PROOF_ROUTE) return proofForCall(event)
-  if (!isProtectedAuthPath(path, authRoute)) return
+  if (!isProtectedAuthPath(path, route)) return
   setProofHeader(event, null)
   const verdict = await botVerdict()
   if (verdict === 'bot' || verdict === 'unavailable') return verdictRefusal(verdict)

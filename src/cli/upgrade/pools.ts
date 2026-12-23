@@ -24,9 +24,6 @@ const PROBE = '__nuxt_backend_component_listing__'
 /** The workpool mounts a batch worker of this name under itself: never a pool, so never asked. */
 const BATCH_WORKER = 'batchWorker'
 
-/** How many pools are asked at once. */
-const CONCURRENCY = 4
-
 /** Where the workpool half ended. */
 export interface PoolsReport {
   /**
@@ -68,15 +65,6 @@ async function backfill(rootDir: string, component: string, prod: boolean, run: 
   }
 }
 
-/** `items` through `task`, `limit` at a time, the results in order. */
-async function inBatches<T, R>(items: readonly T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = []
-  for (let start = 0; start < items.length; start += limit) {
-    results.push(...await Promise.all(items.slice(start, start + limit).map(task)))
-  }
-  return results
-}
-
 /**
  * Start the workpool backfill on every pool the deployment mounts. A dry
  * run starts nothing and lists nothing: it says the backfill is pending.
@@ -86,11 +74,13 @@ export async function backfillPools(rootDir: string, { prod, dryRun }: { prod: b
   const components = await listComponents(rootDir, prod, run)
   if (!Array.isArray(components)) return { state: 'skipped', pools: [], failed: [], reason: components.reason }
   const candidates = components.filter(path => path.split('/').at(-1) !== BATCH_WORKER)
-  const answers = await inBatches(candidates, CONCURRENCY, component => backfill(rootDir, component, prod, run))
-  const pools = candidates.filter((_, index) => answers[index] === 'started')
-  const failed = candidates.flatMap((component, index) => {
-    const answer = answers[index]
-    return typeof answer === 'object' ? [{ component, reason: answer.reason }] : []
-  })
+  const pools: string[] = []
+  const failed: PoolsReport['failed'] = []
+  // One at a time: each call starts a local deployment that is stopped, and two of them cannot hold its port.
+  for (const component of candidates) {
+    const answer = await backfill(rootDir, component, prod, run)
+    if (answer === 'started') pools.push(component)
+    else if (answer !== 'absent') failed.push({ component, reason: answer.reason })
+  }
   return { state: failed.length > 0 ? 'failed' : pools.length > 0 ? 'started' : 'none', pools, failed }
 }

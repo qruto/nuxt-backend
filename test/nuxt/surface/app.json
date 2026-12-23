@@ -1,0 +1,13 @@
+{
+  "entry": "./app",
+  "source": "src/convex/app.ts",
+  "kind": "convex",
+  "exports": [
+    "env",
+    "forwardEnv",
+    "stage"
+  ],
+  "types": [
+    "Stage"
+  ]
+}

@@ -1,10 +1,16 @@
 import { getFunctionName } from 'convex/server'
 import { v } from 'convex/values'
-import { userWorkspace, type WorkspaceStore } from '../../client/workspaces.js'
+import { userWorkspace, type WorkspaceStore } from '../../auth/workspaces.js'
 import { Migrations } from '@convex-dev/migrations'
-import { PACKAGE_MIGRATIONS, type PackageMigrationName, type PackageMigrationStatus } from '../../package-migrations.js'
+import { CUSTOMER_BY_ADDRESS } from '../../billing/providers/types.js'
+import { logBackend } from '../../core/log.js'
+import { PACKAGE_MIGRATIONS, type PackageMigrationName, type PackageMigrationStatus } from '../../core/package-migrations.js'
 import { components, internal } from './_generated/api.js'
+import { datedHolds, releaseReservation } from './billing.js'
+import { entityKind } from './pipeline.js'
+import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server.js'
+import { clearExperimentCounts } from './funnel.js'
 import schema from './schema.js'
 
 /**
@@ -65,10 +71,212 @@ export const activeWorkspaces = migrations.define({
   },
 })
 
+/**
+ * Link an entity to the customer 0.6 kept for it, in the billing pipeline's
+ * records. A link there already is newer (a checkout's or a delivery's) and
+ * is kept. Dodo and Creem know a customer by the address, so the
+ * workspaces one person paid for share it, and each is linked to it. On
+ * Polar and Stripe a customer is one entity's, as a delivery finds it
+ * (S15): the entity left without one is logged.
+ */
+async function linkLegacyCustomer(ctx: MutationCtx, { provider, entityId, customerId, carried }: Pick<Doc<'billingCustomers'>, 'provider' | 'entityId' | 'customerId' | 'carried'>): Promise<void> {
+  if (await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId).eq('provider', provider)).first()) return
+  if (!CUSTOMER_BY_ADDRESS.has(provider) && await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()) {
+    logBackend('warn', 'billing.customer_link_skipped', `Billing entity ${entityId}'s customer at the provider is linked to another billing entity, so it was not linked to this one: billing resync does not read its plan back.`)
+    return
+  }
+  await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: await entityKind(ctx, entityId) ?? 'user', createdAt: Date.now(), ...(carried ? { carried } : {}) })
+}
+
+/** The providers 0.6's adapter mode sold through. */
+const ADAPTER_PROVIDERS = ['stripe', 'dodo', 'creem'] as const
+
+/**
+ * 0.7.0: 0.6's adapter mode on Stripe, Dodo and Creem kept its own customer
+ * links, orders and held refunds. The links are carried over into the
+ * billing pipeline's records, then deleted: 0.6 put the entity on the
+ * subscription and never on the customer, so the provider cannot find the
+ * customer by its entity, and `billing resync` reads nothing back without
+ * the link. The orders and held refunds are deleted, and the state noted on
+ * each subscription is removed: the resync reads the subscriptions and the
+ * paid orders back from the provider. The credit grants are the pipeline's
+ * own table, kept.
+ */
+export const adapterCustomers = migrations.define({
+  table: 'billingCommerceCustomers',
+  migrateOne: async (ctx, row) => {
+    const provider = ADAPTER_PROVIDERS.find(name => name === row.provider)
+    if (provider) await linkLegacyCustomer(ctx, { provider, entityId: row.entityId, customerId: row.customerId })
+    await ctx.db.delete('billingCommerceCustomers', row._id)
+  },
+})
+
+export const adapterOrders = migrations.define({
+  table: 'billingCommerceOrders',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('billingCommerceOrders', row._id)
+  },
+})
+
+export const adapterReversals = migrations.define({
+  table: 'billingCommerceReversals',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('billingCommerceReversals', row._id)
+  },
+})
+
+export const adapterSubscriptionStates = migrations.define({
+  table: 'billingSubscriptionChanges',
+  migrateOne: (_ctx, row) => row.state === undefined ? undefined : { state: undefined },
+})
+
+/**
+ * 0.7.0: A/B experiments are removed. Each experiment's row goes with the
+ * counts the funnel kept for it, then the kinds it counted, who saw which
+ * variant and the trail's `experiment.exposed` rows that said so; a flag's
+ * stored winner is removed from its override.
+ */
+export const experiments = migrations.define({
+  table: 'experiments',
+  migrateOne: async (ctx, row) => {
+    await clearExperimentCounts(ctx, row.key)
+    await ctx.db.delete('experiments', row._id)
+  },
+})
+
+export const experimentKinds = migrations.define({
+  table: 'experimentKinds',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('experimentKinds', row._id)
+  },
+})
+
+export const experimentExposures = migrations.define({
+  table: 'experimentExposures',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('experimentExposures', row._id)
+  },
+})
+
+export const exposureEvents = migrations.define({
+  table: 'auditEvents',
+  // Walks the exposures only, not the whole trail.
+  customRange: q => q.withIndex('type_entityId', r => r.eq('type', 'experiment.exposed')),
+  migrateOne: async (ctx, row) => {
+    if (row.type === 'experiment.exposed') await ctx.db.delete('auditEvents', row._id)
+  },
+})
+
+export const flagWinners = migrations.define({
+  table: 'flagOverrides',
+  migrateOne: (_ctx, row) => {
+    if (row.override.winner === undefined) return undefined
+    const { winner: _winner, ...override } = row.override
+    return { override }
+  },
+})
+
+/** Polar's customer ids: UUIDs, where Stripe's and Dodo's start `cus_` and Creem's `cust_`. */
+const POLAR_CUSTOMER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * 0.7.0: 0.6 kept a Polar entity's customer in the Polar component, which
+ * 0.7 no longer mounts, and wrote its id on the entity's cached
+ * entitlements. This links each entity to that customer in the records the
+ * billing pipeline keeps, as provider `polar`, so its next delivery and
+ * `billing resync` find it. An id of another shape (a 0.6 adapter's
+ * Stripe, Dodo or Creem customer) is skipped and logged, so an app that
+ * moves to Polar later never inherits it. A link already there, or a
+ * customer already linked to another entity, is left as it is. Nothing is
+ * asked of Polar here: `billing resync` checks each link there.
+ */
+export const polarCustomers = migrations.define({
+  table: 'billingEntitlements',
+  migrateOne: async (ctx, row) => {
+    const customerId = row.customerId
+    if (!customerId) return
+    if (!POLAR_CUSTOMER_ID.test(customerId)) {
+      logBackend('info', 'billing.customer_link_skipped', `Billing entity ${row.userId}'s cached customer id is not a Polar customer's, so it was not linked as one.`)
+      return
+    }
+    await linkLegacyCustomer(ctx, { provider: 'polar', entityId: row.userId, customerId, carried: true })
+  },
+})
+
+/**
+ * 0.7.0: a 0.6 job that ended owing its charge (`chargeOwed`) kept its
+ * credits held while the charge was tried again, and 0.7 tries it no more.
+ * A pending one's hold goes back to the balance, uncharged; the owed
+ * charge's fields go from every row.
+ */
+export const jobHolds = migrations.define({
+  table: 'jobs',
+  migrateOne: async (ctx, job) => {
+    if (job.chargeOwed === undefined && job.chargeAt === undefined && job.chargeMetadata === undefined) return
+    if (job.chargeOwed === 'pending' && job.hold?.reserved && !job.charged) await releaseReservation(ctx, job.owner, job.hold.externalId)
+    return { chargeOwed: undefined, chargeAt: undefined, chargeMetadata: undefined }
+  },
+})
+
+/**
+ * 0.7.0: the hourly maintenance finds a hold that lapsed by the row's
+ * `holdsLapseAt`, which 0.6 wrote on none. A hold that lapsed already goes
+ * back to the balance here, and a row still holding credits is dated. The
+ * credits 0.6 noted ahead of the provider (`pendingCredits`) are on the
+ * balance already, so only the note goes.
+ */
+export const creditHolds = migrations.define({
+  table: 'billingEntitlements',
+  migrateOne: (_ctx, row) => {
+    const undated = Boolean(row.pendingSpends?.length) && row.holdsLapseAt === undefined
+    if (!undated && row.pendingCredits === undefined) return undefined
+    return { ...(undated ? datedHolds(row, Date.now()) : {}), pendingCredits: undefined }
+  },
+})
+
+/**
+ * 0.7.0: what a plan gives is read from the catalog in code, so 0.6's copy
+ * of each benefit's metadata at the provider is deleted.
+ */
+export const benefitMetadata = migrations.define({
+  table: 'billingBenefitMetadata',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('billingBenefitMetadata', row._id)
+  },
+})
+
+/**
+ * 0.7.0: storage registered its quota keys in `quotaCounters`; the plan
+ * quotas count in `billingQuotaKeys` now, beside them. Each registration
+ * moves there, unless the key registered again since, and its row goes.
+ */
+export const quotaCounters = migrations.define({
+  table: 'quotaCounters',
+  migrateOne: async (ctx, row) => {
+    const registered = await ctx.db.query('billingQuotaKeys').withIndex('userId_key', q => q.eq('userId', undefined).eq('key', row.key)).first()
+    if (!registered) await ctx.db.insert('billingQuotaKeys', { key: row.key, source: row.source })
+    await ctx.db.delete('quotaCounters', row._id)
+  },
+})
+
 /** Each package migration's definition, by its registry name. */
 const DEFINED = {
   personalWorkspaces: internal.migrations.personalWorkspaces,
   activeWorkspaces: internal.migrations.activeWorkspaces,
+  adapterCustomers: internal.migrations.adapterCustomers,
+  adapterOrders: internal.migrations.adapterOrders,
+  adapterReversals: internal.migrations.adapterReversals,
+  adapterSubscriptionStates: internal.migrations.adapterSubscriptionStates,
+  experiments: internal.migrations.experiments,
+  experimentKinds: internal.migrations.experimentKinds,
+  experimentExposures: internal.migrations.experimentExposures,
+  exposureEvents: internal.migrations.exposureEvents,
+  flagWinners: internal.migrations.flagWinners,
+  polarCustomers: internal.migrations.polarCustomers,
+  jobHolds: internal.migrations.jobHolds,
+  creditHolds: internal.migrations.creditHolds,
+  benefitMetadata: internal.migrations.benefitMetadata,
+  quotaCounters: internal.migrations.quotaCounters,
 } satisfies Record<PackageMigrationName, unknown>
 
 const ORDER = PACKAGE_MIGRATIONS.map(migration => DEFINED[migration.name])

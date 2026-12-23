@@ -41,7 +41,8 @@
   ],
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "**/monitoring/sdk/**/sentry.*.config.*"
   ],
   "exports": {
     "./package.json": "./package.json",
@@ -49,81 +50,53 @@
       "types": "./dist/types.d.ts",
       "default": "./dist/module.js"
     },
-    "./auth": {
-      "types": "./dist/convex/client/index.d.ts",
-      "default": "./dist/convex/client/index.js"
+    "./server": {
+      "types": "./dist/convex/server.d.ts",
+      "default": "./dist/convex/server.js"
+    },
+    "./api": {
+      "types": "./dist/convex/api.d.ts",
+      "default": "./dist/convex/api.js"
     },
     "./http": {
-      "types": "./dist/convex/integrations/http.d.ts",
-      "default": "./dist/convex/integrations/http.js"
+      "types": "./dist/convex/http.d.ts",
+      "default": "./dist/convex/http.js"
     },
-    "./functions": {
-      "types": "./dist/convex/integrations/functions.d.ts",
-      "default": "./dist/convex/integrations/functions.js"
+    "./auth": {
+      "types": "./dist/convex/entries/auth.d.ts",
+      "default": "./dist/convex/entries/auth.js"
+    },
+    "./billing": {
+      "types": "./dist/convex/entries/billing.d.ts",
+      "default": "./dist/convex/entries/billing.js"
+    },
+    "./email": {
+      "types": "./dist/convex/entries/email.d.ts",
+      "default": "./dist/convex/entries/email.js"
+    },
+    "./ai": {
+      "types": "./dist/convex/entries/ai.d.ts",
+      "default": "./dist/convex/entries/ai.js"
+    },
+    "./data": {
+      "types": "./dist/convex/entries/data.d.ts",
+      "default": "./dist/convex/entries/data.js"
+    },
+    "./access": {
+      "types": "./dist/convex/entries/access.d.ts",
+      "default": "./dist/convex/entries/access.js"
+    },
+    "./flags": {
+      "types": "./dist/convex/entries/flags.d.ts",
+      "default": "./dist/convex/entries/flags.js"
+    },
+    "./events": {
+      "types": "./dist/convex/entries/events.d.ts",
+      "default": "./dist/convex/entries/events.js"
     },
     "./app": {
       "types": "./dist/convex/app.d.ts",
       "default": "./dist/convex/app.js"
-    },
-    "./billing": {
-      "types": "./dist/convex/integrations/billing.d.ts",
-      "default": "./dist/convex/integrations/billing.js"
-    },
-    "./email": {
-      "types": "./dist/convex/integrations/email.d.ts",
-      "default": "./dist/convex/integrations/email.js"
-    },
-    "./presence": {
-      "types": "./dist/convex/integrations/presence.d.ts",
-      "default": "./dist/convex/integrations/presence.js"
-    },
-    "./rate-limit": {
-      "types": "./dist/convex/integrations/rate-limit.d.ts",
-      "default": "./dist/convex/integrations/rate-limit.js"
-    },
-    "./search": {
-      "types": "./dist/convex/integrations/search.d.ts",
-      "default": "./dist/convex/integrations/search.js"
-    },
-    "./audit": {
-      "types": "./dist/convex/integrations/audit.d.ts",
-      "default": "./dist/convex/integrations/audit.js"
-    },
-    "./access": {
-      "types": "./dist/convex/integrations/launch.d.ts",
-      "default": "./dist/convex/integrations/launch.js"
-    },
-    "./account": {
-      "types": "./dist/convex/integrations/account.d.ts",
-      "default": "./dist/convex/integrations/account.js"
-    },
-    "./admin": {
-      "types": "./dist/convex/integrations/admin.d.ts",
-      "default": "./dist/convex/integrations/admin.js"
-    },
-    "./flags": {
-      "types": "./dist/convex/integrations/flags.d.ts",
-      "default": "./dist/convex/integrations/flags.js"
-    },
-    "./workflows": {
-      "types": "./dist/convex/integrations/workflows.d.ts",
-      "default": "./dist/convex/integrations/workflows.js"
-    },
-    "./ai": {
-      "types": "./dist/convex/integrations/ai.d.ts",
-      "default": "./dist/convex/integrations/ai.js"
-    },
-    "./storage": {
-      "types": "./dist/convex/integrations/storage.d.ts",
-      "default": "./dist/convex/integrations/storage.js"
-    },
-    "./notifications": {
-      "types": "./dist/convex/integrations/notifications.d.ts",
-      "default": "./dist/convex/integrations/notifications.js"
-    },
-    "./monitoring": {
-      "types": "./dist/convex/integrations/monitoring.d.ts",
-      "default": "./dist/convex/integrations/monitoring.js"
     },
     "./convex.config": {
       "types": "./dist/convex/components/backend/convex.config.d.ts",
@@ -143,7 +116,10 @@
       "types": "./dist/convex/auth.config.d.ts",
       "default": "./dist/convex/auth.config.js"
     },
-    "./test": "./src/convex/test.ts",
+    "./test": {
+      "types": "./dist/convex/test.d.ts",
+      "default": "./dist/convex/test.js"
+    },
     "./test-utils": {
       "types": "./dist/runtime/test-utils/index.d.ts",
       "default": "./dist/runtime/test-utils/index.js"
@@ -158,9 +134,11 @@
   },
   "files": [
     "dist",
-    "src/convex",
-    "src/runtime/vue/components/**/*.{vue,css}",
-    "src/runtime/vue/pages/*.vue",
+    "src/convex/api.manifest.json",
+    "src/convex/email/emails",
+    "src/runtime/*/components/**/*.{vue,css}",
+    "src/runtime/pages/*.vue",
+    "templates/starter/backend/*.ts",
     "skills"
   ],
   "packageManager": "pnpm@11.26.0+sha512.fc0e2bf890b9f983611f1ab68c0637bce914390653699f83c1a78b005ed25f2c81e77920c8fd8eee2ecf0b58b28cdcb00a84d97f69bcf7c56b2f344710238664",
@@ -169,7 +147,7 @@
   },
   "scripts": {
     "prepare": "test -d .githooks && git config core.hooksPath .githooks || true",
-    "prepack": "pnpm run build",
+    "prepack": "pnpm run build && node scripts/build-convex-component.mjs --for-pack",
     "build": "pnpm run build:nuxt-module && pnpm run build:convex-component && pnpm run build:devtools-client",
     "build:nuxt-module": "node --max-old-space-size=8192 node_modules/@nuxt/module-builder/dist/cli.mjs build && node scripts/normalize-module-ext.mjs",
     "build:devtools-client": "nuxt generate devtools-client-app",
@@ -179,13 +157,17 @@
     "check:budgets": "node scripts/budgets.mjs --check",
     "check:manifest": "installed-check -d --no-workspaces",
     "check:rulesets": "node scripts/check-rulesets.mjs",
+    "check:convex-runtime": "node scripts/check-convex-runtime.mjs",
     "check:consumer-types": "node scripts/check-consumer-types.mjs",
-    "generate": "pnpm run pages:registry && pnpm run labels:messages && pnpm run design:gamut && pnpm run docs:reference && pnpm run docs:includes && pnpm run docs:lookups && pnpm run docs:style && pnpm run design:contrast && pnpm run panels:sync && pnpm run agents:generate",
+    "generate": "pnpm run pages:registry && pnpm run api:generate && pnpm run starter:generate && pnpm run labels:messages && pnpm run design:gamut && pnpm run docs:reference && pnpm run docs:includes && pnpm run cli:schemas && pnpm run docs:lookups && pnpm run docs:style && pnpm run design:contrast && pnpm run panels:sync && pnpm run agents:generate",
     "docs:includes": "node scripts/docs-includes.mjs",
+    "cli:schemas": "node scripts/cli-schemas.mjs",
     "docs:lookups": "node scripts/docs-lookups.mjs",
     "agents:generate": "node --import ./scripts/lib/ts-resolve.mjs scripts/agent-guidance.mjs",
+    "api:generate": "node --import ./scripts/lib/ts-resolve.mjs scripts/packaged-api.mjs",
+    "starter:generate": "node --import ./scripts/lib/ts-resolve.mjs scripts/starter-files.mjs",
     "panels:sync": "node scripts/sync-panels.mjs",
-    "docs:reference": "typedoc && node scripts/typedoc-postprocess.mjs",
+    "docs:reference": "typedoc",
     "icons:generate": "node scripts/generate-icons.mjs",
     "docs:reference:check": "pnpm run docs:reference && git diff --exit-code -- website/content/docs/10.reference/10.api && git ls-files --others --exclude-standard -- website/content/docs/10.reference/10.api | (! grep .)",
     "analyze": "ANALYZE=true nuxt build --dotenv ../.env.local website",
@@ -212,7 +194,7 @@
     "typecheck:convex": "tsc --noEmit -p tsconfig.convex.json",
     "typecheck:devtools-client": "nuxt typecheck devtools-client-app",
     "test": "vitest --run --project \"!e2e\"",
-    "test:coverage": "vitest --run --coverage --project \"!e2e\" --project \"!docs\" --project \"!types\"",
+    "test:coverage": "vitest --run --coverage --project \"!e2e\" --project \"!docs\" --project \"!types\" --project \"!types-app\"",
     "test:watch": "vitest --watch --project \"!e2e\"",
     "test:types": "pnpm run test:types:lib && node scripts/typecheck-website.mjs && pnpm run typecheck:devtools-client",
     "test:types:lib": "pnpm run dev:prepare:lib && pnpm run typecheck && pnpm run typecheck:convex",
@@ -222,14 +204,15 @@
     "test:e2e": "vitest --project e2e --run",
     "test:convex-component": "vitest --project convex-component --run",
     "test:quality": "fallow --fail-on-issues",
-    "test:security": "fallow security --fail-on-issues",
+    "test:security": "fallow security --fail-on-issues && vitest --project security --run",
+    "gate": "node scripts/gate.mjs",
     "skills": "npx -y skills@1.7.0",
     "skills:install": "npx -y skills@1.7.0 experimental_install",
     "skills:update": "npx -y skills@1.7.0 update -p -y",
     "bump": "pnpm exec taze major -w",
     "db:reset": "node scripts/db-reset.mjs",
     "test:docs": "vitest --project docs --run",
-    "typecheck:subpaths": "vitest --project types --run",
+    "typecheck:subpaths": "vitest --project types --project types-app --run",
     "upstream:check": "node scripts/check-upstream.mjs",
     "cli": "node dist/cli.mjs",
     "qa:screenshots": "vitest --project e2e --run test/e2e/screenshots.test.ts",
@@ -243,24 +226,19 @@
     "@better-auth/core": ">=1.7.25 <1.8.0",
     "@better-auth/passkey": ">=1.7.25 <1.8.0",
     "@convex-dev/action-cache": "^0.3.1",
-    "@convex-dev/aggregate": "^0.3.4",
+    "@convex-dev/aggregate": "^0.4.2",
     "@convex-dev/batch-worker": "0.3.7",
-    "@convex-dev/better-auth": "^0.13.0",
+    "@convex-dev/better-auth": "^0.13.1",
     "@convex-dev/migrations": "^0.3.7",
     "@convex-dev/persistent-text-streaming": "^0.3.5",
-    "@convex-dev/polar": "^0.9.2",
     "@convex-dev/rate-limiter": "^0.4.3",
     "@convex-dev/resend": "^0.2.10",
-    "@convex-dev/sharded-counter": "^0.2.3",
     "@convex-dev/workflow": "^0.5.1",
     "@convex-dev/workpool": "^0.5.1",
     "@nuxt/kit": "^4.7.0",
-    "@polar-sh/checkout": "^0.6.0",
-    "@polar-sh/sdk": "^0.49.0",
     "@vue/devtools-api": "^8.2.1",
     "@vueuse/core": "^15.0.0",
     "better-auth": ">=1.7.25 <1.8.0",
-    "buffer": "^6.0.3",
     "citty": "^0.2.2",
     "convex-helpers": "^0.1.136",
     "dedent": "^1.7.2",
@@ -273,12 +251,13 @@
     "resend": "^6.35.0",
     "standardwebhooks": "^1.1.1",
     "std-env": "^4.3.0",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@convex-dev/agent": "^0.7.8",
     "@convex-dev/ai-sdk-provider": "^0.3.0",
-    "@convex-dev/bundle-analyzer": "0.1.1",
+    "@convex-dev/bundle-analyzer": "0.1.2",
     "@convex-dev/crons": "^0.2.3",
     "@convex-dev/eslint-plugin": "^5.0.0",
     "@convex-dev/presence": "^0.4.0",
@@ -288,7 +267,7 @@
     "ai": "^7.0.129",
     "botid": "^1.5.11",
     "convex": ">=1.49.0 <2",
-    "convex-test": ">=0.0.54",
+    "convex-test": ">=0.0.69",
     "eslint": "^9.0.0 || ^10.0.0",
     "heic-to": "^1.6.7",
     "vue": "^3.5.41"
@@ -299,13 +278,13 @@
     "@commitlint/config-conventional": "^21.2.4",
     "@convex-dev/agent": "^0.7.9",
     "@convex-dev/ai-sdk-provider": "^0.3.0",
-    "@convex-dev/bundle-analyzer": "0.1.1",
+    "@convex-dev/bundle-analyzer": "0.1.2",
     "@convex-dev/crons": "^0.2.3",
     "@convex-dev/eslint-plugin": "^5.0.0",
     "@convex-dev/presence": "^0.4.1",
     "@convex-dev/rag": "^0.7.8",
     "@edge-runtime/vm": "^5.0.0",
-    "@intlify/message-compiler": "^11.4.16",
+    "@intlify/message-compiler": "^11.4.26",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@nuxt/devtools": "^3.4.4",
     "@nuxt/devtools-kit": "^3.4.4",
@@ -320,15 +299,15 @@
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^5.0.4",
     "@vue/test-utils": "^2.5.0",
-    "ai": "7.0.184",
+    "ai": "7.1.5",
     "axe-core": "^4.14.0",
     "botid": "^1.5.12",
     "changelogen": "^0.6.2",
     "chokidar-cli": "^3.0.0",
-    "convex": "^1.51.0",
-    "convex-test": "^0.0.75",
+    "convex": "^1.51.1",
+    "convex-test": "^0.0.76",
     "eslint": "^10.13.0",
-    "fallow": "3.38.1",
+    "fallow": "3.54.0",
     "fast-check": "^4.10.2",
     "h3": "^1.15.11",
     "happy-dom": "^21.0.4",
@@ -337,21 +316,19 @@
     "lightningcss": "^1.33.0",
     "npm-run-all2": "^9.0.4",
     "nuxt": "catalog:",
-    "oxc-parser": "^0.160.0",
+    "oxc-parser": "^0.162.0",
     "pkg-pr-new": "^0.0.95",
     "playwright-core": "^1.64.1",
-    "portless": "0.18.1",
+    "portless": "0.19.0",
     "publint": "^0.3.25",
     "semver": "^7.8.5",
     "sharp": "^0.35.5",
     "taze": "^21.3.0",
     "typedoc": "^0.28.20",
-    "typedoc-plugin-frontmatter": "^1.3.3",
-    "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "~6.0.3",
     "vite": "^8.3.5",
     "vitest": "^5.0.4",
-    "vue-i18n": "^11.4.16",
+    "vue-i18n": "^11.4.26",
     "vue-tsc": "^3.3.14",
     "ws": "^8.22.0",
     "yaml": "^2.9.1"

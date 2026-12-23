@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { useCampaign } from '../../src/runtime/vue/composables/use-campaign'
+import { useCampaign } from '../../src/runtime/billing/composables/use-campaign'
 
 // A campaign link's discount code and UTM attribution, read from the address
 // and nothing else: what a checkout carries, and what it never does.

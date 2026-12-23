@@ -1,5 +1,6 @@
-import { HEALTH_ROUTE } from '../convex/constants'
-import { finding, type FindingGroup, type FindingId, type PreflightFinding } from '../findings'
+import { HEALTH_ROUTE } from '../convex/core/constants'
+import { BUILD_COMMAND } from './deploy/host'
+import { finding, type FindingGroup, type FindingId, type PreflightFinding } from '../diagnostics/findings'
 
 // doctor --prod's live half: anonymous requests to production's own site,
 // the origin its SITE_URL names, the way a visitor, an agent or an uptime
@@ -19,7 +20,7 @@ export interface SiteProbeInput {
   /** A page behind the sign-in gate, and the sign-in page it sends visitors to. */
   gatedPath: string
   loginPath: string
-  /** The same-origin auth proxy's route (`backend.authRoute`), `/api/auth` by default. */
+  /** The same-origin auth proxy's route (`backend.pages.auth`), `/api/auth` by default. */
   authRoute: string
   /** The app declares docs for agents (`llms.txt`), so it should serve them. */
   llms: boolean
@@ -177,7 +178,7 @@ function backendFinding(origin: string, html: string, backend: string): Prefligh
   const named = deploymentOrigins(html)
   if (named.includes(expected) || html.includes(expected)) return finding('site-backend-url', 'pass', `${origin} talks to production's deployment, ${expected}.`)
   if (named.length > 0) {
-    return finding('site-backend-url', 'fail', `${origin} talks to ${named.join(', ')}, not production's deployment ${expected}: it was built (or its NUXT_PUBLIC_BACKEND_URL set) against another deployment.`, `Build the app against production: set NUXT_PUBLIC_BACKEND_URL in the app host's production env to ${expected}, or build with npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL; then redeploy the app.`)
+    return finding('site-backend-url', 'fail', `${origin} talks to ${named.join(', ')}, not production's deployment ${expected}: it was built (or its NUXT_PUBLIC_BACKEND_URL set) against another deployment.`, `Build the app against production: set NUXT_PUBLIC_BACKEND_URL in the app host's production env to ${expected}, or build with ${BUILD_COMMAND}; then redeploy the app.`)
   }
   return finding('site-backend-url', 'warn', `${origin}'s page names no deployment URL doctor can read, so whether it talks to production's ${expected} is unknown (a custom domain for the deployment?).`, 'Open the site and check the deployment its requests go to.')
 }
@@ -247,7 +248,7 @@ async function gatedPageFinding(input: SiteProbeInput, fetcher: typeof fetch): P
  * deployment's HTTP routes origin, which the build bakes in from the backend
  * URL it knows; a build that knew none (the URL set only on the host, at
  * runtime) leaves it empty, and every sign-in request fails with a 500 until
- * the host also sets `NUXT_PUBLIC_CONVEX_SITE_URL`.
+ * the host also sets `NUXT_PUBLIC_BACKEND_SITE_URL`.
  */
 async function authProxyFinding(input: SiteProbeInput, fetcher: typeof fetch): Promise<PreflightFinding> {
   const url = `${input.origin}${input.authRoute}/ok`
@@ -257,9 +258,9 @@ async function authProxyFinding(input: SiteProbeInput, fetcher: typeof fetch): P
     return finding('site-auth-proxy', 'pass', `${input.authRoute} reaches the deployment: ${url} answers ok.`)
   }
   if (response.status >= 500) {
-    return finding('site-auth-proxy', 'fail', `${url} answered ${response.status}: the sign-in proxy cannot reach the deployment, so no one can sign in. A build that did not know the backend URL leaves the proxy without the deployment's HTTP routes origin.`, 'Set NUXT_PUBLIC_CONVEX_SITE_URL on the app\'s host to the deployment\'s https://<name>.convex.site URL (a custom domain in front of the HTTP routes goes there too), then redeploy; or set NUXT_PUBLIC_BACKEND_URL where the build runs, so the build derives it.')
+    return finding('site-auth-proxy', 'fail', `${url} answered ${response.status}: the sign-in proxy cannot reach the deployment, so no one can sign in. A build that did not know the backend URL leaves the proxy without the deployment's HTTP routes origin.`, 'Set NUXT_PUBLIC_BACKEND_SITE_URL on the app\'s host to the deployment\'s https://<name>.convex.site URL (a custom domain in front of the HTTP routes goes there too), then redeploy; or set NUXT_PUBLIC_BACKEND_URL where the build runs, so the build derives it.')
   }
-  return finding('site-auth-proxy', 'warn', `${url} answered ${response.status}${response.status === 404 ? ': no auth proxy is mounted there' : ''}.`, 'Check `backend.authRoute` in nuxt.config, and the app host\'s rewrites for that path.')
+  return finding('site-auth-proxy', 'warn', `${url} answered ${response.status}${response.status === 404 ? ': no auth proxy is mounted there' : ''}.`, 'Check `backend.pages.auth` in nuxt.config, and the app host\'s rewrites for that path.')
 }
 
 // --- The docs for agents ---------------------------------------------------------
@@ -299,9 +300,9 @@ async function readHealth(url: string, fetcher: typeof fetch): Promise<{ found: 
 
 /** The health endpoint's finding, once it answers its shape: its detail kept from an anonymous caller, and the app's state. */
 function shapedHealthFinding(url: string, body: Record<string, unknown>, capabilities: Record<string, string>): PreflightFinding {
-  if ('detail' in body) return finding('monitoring-health', 'fail', `${url} shows the capabilities' detail to an anonymous caller: their env names and findings.`, 'Production names itself development (BACKEND_ENVIRONMENT), which shows the detail to everyone: name it production with npx nuxt-backend env push --prod --force BACKEND_ENVIRONMENT (env push leaves a value already set unless forced).')
+  if ('detail' in body) return finding('monitoring-health', 'fail', `${url} shows the capabilities' detail to an anonymous caller: their env names and findings.`, 'Production names itself development (BACKEND_ENVIRONMENT), which shows the detail to everyone: name it production with npx nuxt-backend env push --prod --yes --force BACKEND_ENVIRONMENT (env push leaves a value already set unless forced).')
   const failing = Object.entries(capabilities).filter(([, state]) => state === 'failing').map(([name]) => name)
-  if (body.status === 'failing') return finding('monitoring-health', 'warn', `${url} answers its public shape, and reports the app failing (${failing.join(', ') || 'the backend unreachable'}).`, 'npx nuxt-backend status --prod says why.')
+  if (body.status === 'failing') return finding('monitoring-health', 'warn', `${url} answers its public shape, and reports the app failing (${failing.join(', ') || 'the backend unreachable'}).`, 'npx nuxt-backend doctor --prod says why.')
   return finding('monitoring-health', 'pass', `${url} answers its public shape: ${body.status as string}, ${Object.keys(capabilities).length} capabilities, no detail.`)
 }
 

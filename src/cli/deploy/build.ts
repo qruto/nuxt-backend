@@ -1,4 +1,5 @@
 import { deployKeyType } from '../../env-push'
+import { CommandFailure, refusal } from '../failure'
 import { execBinary, type PackageManager, runScript } from './package-manager'
 import type { DeploymentMigrations } from '../upgrade/data'
 import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrigin, type DeployBackend } from './run'
@@ -9,14 +10,11 @@ import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrig
 // the first push would fail on the env the scaffold requires. This puts
 // that env there, then runs the build command every host uses: the backend
 // first, then the app against it, with the project's own package manager.
-// A new preview deployment also loads the provider's products, so its
-// pricing renders before any product webhook reaches it; production runs the
+// A preview sells from the catalog and billing.generated.ts the push
+// carries, so it needs no step of its own for products; production runs the
 // package's data migrations and the workpool backfill on the backend it
 // pushed, as `upgrade --prod --yes` does, and fails the build only on a
 // migration that failed.
-
-/** What a new preview runs once its functions are pushed: the products table filled from the provider. */
-export const PREVIEW_PRODUCT_SYNC = 'billing:syncProducts'
 
 export interface BuildDeps {
   backend: Pick<DeployBackend, 'envNames' | 'setEnv'>
@@ -45,17 +43,6 @@ export function buildCmd(preview: boolean, env: Readonly<Record<string, string |
 }
 
 /**
- * What a new preview runs after its push: the product sync, when the
- * build's env holds the billing token `env push --preview` puts on it.
- * Without one the sync is refused, and the refusal would fail the build.
- */
-function previewRun(env: Readonly<Record<string, string | undefined>>, print: (line: string) => void): string[] {
-  if (env.BILLING_ACCESS_TOKEN) return ['--preview-run', PREVIEW_PRODUCT_SYNC]
-  print(`[nuxt-backend] deploy --build: the preview's products are not loaded: this build's env has no BILLING_ACCESS_TOKEN. Add a sandbox token to the host's preview env, or run npx convex run --preview-name <branch> ${PREVIEW_PRODUCT_SYNC}.`)
-  return []
-}
-
-/**
  * Production's first-push env: a generated `AUTH_SECRET` and the host's
  * production origin as `SITE_URL`, each only where production has none.
  * `BACKEND_ENVIRONMENT` is left unset, which keeps every provider in its
@@ -79,22 +66,18 @@ async function firstPushEnv(deps: BuildDeps): Promise<string | null> {
   return null
 }
 
-/** Run as the host's build command. Resolves with the exit code the build should end with. */
+/** Run as the host's build command. Resolves with the exit code the build ended with; a build that can't start throws. */
 export async function runBuild(deps: BuildDeps): Promise<number> {
   const type = deployKeyType({ ...deps.env })
   if (type === null || type === 'dev') {
-    deps.print(`[nuxt-backend] deploy --build refused: it runs in the host's build, with a production or preview CONVEX_DEPLOY_KEY in the host's env${type === 'dev' ? ', not a dev one' : ''}. On Vercel, add Convex through the Marketplace, or set the key from the Convex dashboard.`)
-    return 1
+    throw refusal(`--build runs in the host's build, with a production or preview CONVEX_DEPLOY_KEY in the host's env${type === 'dev' ? ', not a dev one' : ''}. On Vercel, add Convex through the Marketplace, or set the key from the Convex dashboard.`)
   }
   const preview = type === 'preview'
   if (!preview) {
-    const refusal = await firstPushEnv(deps)
-    if (refusal) {
-      deps.print(`[nuxt-backend] deploy --build: ${refusal}`)
-      return 1
-    }
+    const lacking = await firstPushEnv(deps)
+    if (lacking) throw new CommandFailure({ code: 'first-push-env', message: lacking })
   }
-  const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL', ...preview ? previewRun(deps.env, deps.print) : []])
+  const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
   if (code !== 0 || preview || !deps.migrate) return code
   return migrateProduction(deps.migrate, deps.print)
 }

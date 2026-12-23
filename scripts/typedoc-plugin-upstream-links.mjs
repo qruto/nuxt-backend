@@ -22,7 +22,6 @@
 import { Converter, DeclarationReflection, ReflectionFlag } from 'typedoc'
 
 const PACKAGE_OF = /node_modules\/((?:@[^/]+\/)?[^/]+)\/(?!.*node_modules\/)/
-const NODE_GLOBALS = /node_modules\/@types\/node\//
 
 /** @param {import('typedoc').Application} app */
 export function load(app) {
@@ -37,8 +36,7 @@ export function load(app) {
   app.converter.on(Converter.EVENT_RESOLVE_BEGIN, (context) => {
     for (const reflection of Object.values(context.project.reflections)) {
       if (!(reflection instanceof DeclarationReflection) || !reflection.flags.hasFlag(ReflectionFlag.Static)) continue
-      const files = reflection.sources?.map(source => source.fullFileName.split('\\').join('/')) ?? []
-      if (files.length > 0 && files.every(file => NODE_GLOBALS.test(file))) context.project.removeReflection(reflection)
+      if (context.project.getSymbolIdFromReflection(reflection)?.packageName === '@types/node') context.project.removeReflection(reflection)
     }
   })
 }

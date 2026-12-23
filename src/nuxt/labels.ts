@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { addVitePlugin, type Resolver } from '@nuxt/kit'
 
 // The English labels, one group at a time. `useLabels(group)` reads a group
-// from the runtime's registry (runtime/vue/utils/label-registry.ts), and a
+// from the runtime's registry (runtime/core/utils/label-registry.ts), and a
 // module that calls it with a group's name written out (`useLabels('auth')`,
 // `lookup('cancelFlow.reasons.price')`) gets that group imported and
 // registered at its end, by the transform below. A page's chunks then carry
@@ -49,14 +49,14 @@ export function registerLabelGroups(code: string, files: ReadonlyMap<string, str
   const groups = labelGroupsIn(code, new Set(files.keys()))
   if (groups.length === 0) return null
   const lines = [
-    `import { registerLabels as __backendRegisterLabels } from ${JSON.stringify(registry)}`,
+    `import { setLabelSource as __backendSetLabelSource } from ${JSON.stringify(registry)}`,
     ...groups.map(group => `import __backendLabels_${group} from ${JSON.stringify(files.get(group))}`),
-    ...groups.map(group => `__backendRegisterLabels(${JSON.stringify(group)}, __backendLabels_${group})`),
+    ...groups.map(group => `__backendSetLabelSource(${JSON.stringify(group)}, __backendLabels_${group})`),
   ]
   return `${code}\n${lines.join('\n')}\n`
 }
 
-/** Every label group's module, by group: `label-groups/<group>.ts` from source, `.js` once built. */
+/** Every label group's module, by group: `labels/groups/<group>.ts` from source, `.js` once built. */
 export function labelGroupFiles(dir: string): Map<string, string> {
   return new Map(readdirSync(dir)
     .filter(file => /\.(?:ts|js)$/.test(file) && !file.endsWith('.d.ts'))
@@ -72,9 +72,9 @@ const bare = (id: string) => id.replace(/\?.*$/, '').replace(/\.(?:ts|js|mjs)$/,
  * ships the groups it does not name.
  */
 export function registerLabels(resolver: Resolver): void {
-  const files = labelGroupFiles(resolver.resolve('./convex/label-groups'))
-  const registry = resolver.resolve('./runtime/vue/utils/label-registry')
-  const fallback = resolver.resolve('./runtime/vue/utils/label-fallback')
+  const files = labelGroupFiles(resolver.resolve('./convex/labels/groups'))
+  const registry = resolver.resolve('./runtime/core/utils/label-registry')
+  const fallback = resolver.resolve('./runtime/core/utils/label-fallback')
   // Before Vite's own loading, so the stub replaces the file.
   addVitePlugin({
     name: 'nuxt-backend:labels-fallback',
@@ -89,7 +89,7 @@ export function registerLabels(resolver: Resolver): void {
     enforce: 'post',
     transform(code, id) {
       if (id.includes('/node_modules/') && !id.includes('/nuxt-backend/')) return
-      if (id.includes('/label-groups/') || bare(id) === registry) return
+      if (id.includes('/labels/groups/') || bare(id) === registry) return
       const registered = registerLabelGroups(code, files, registry)
       return registered === null ? undefined : { code: registered, map: null }
     },

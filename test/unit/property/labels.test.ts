@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { formatLabel, type LabelParams } from '../../../src/convex/labels'
+import { formatLabel, type LabelParams } from '#hub/labels'
 
 // Property tests (fast-check) for the label formatter every packaged word
 // goes through, the app's overrides and translations included. Messages are

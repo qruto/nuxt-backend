@@ -15,10 +15,10 @@ const { github } = useAppConfig()
       aria-label="Project"
       class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm"
     >
-      <ULink to="/docs/ship/releases/stability">
+      <ULink to="/docs/operate/releases/stability">
         Stability
       </ULink>
-      <ULink to="/docs/ship/releases/changelog">
+      <ULink to="/docs/operate/releases/changelog">
         Changelog
       </ULink>
       <ULink

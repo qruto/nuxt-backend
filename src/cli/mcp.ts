@@ -4,11 +4,11 @@
  * into `.mcp.json`, so an agent that reads that file starts it on its own.
  */
 import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { defineCommand } from 'citty'
 import { MCP_SDK } from '../agents'
-import { nonProductionDeployKey, readEnvFiles } from '../env-push'
+import { nonProductionDeployKey } from '../env-push'
+import { readEnvFiles } from '../deployment'
 import { withContract } from './contract'
+import { CommandFailure, refusal } from './failure'
 
 /** Whether `error` is the SDK failing to resolve, as opposed to a failure inside the server. */
 export function isMissingMcpSdk(error: unknown): boolean {
@@ -22,43 +22,32 @@ export function mcpStartRefusal(rootDir: string, prod: boolean): string | null {
   if (!prod) return null
   const type = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...process.env })
   return type
-    ? `--prod refused: CONVEX_DEPLOY_KEY is a ${type} deployment key, and the Convex CLI would read that deployment instead of production.`
+    ? `CONVEX_DEPLOY_KEY is a ${type} deployment key, and the Convex CLI would read that deployment instead of production.`
     : null
 }
 
 export const mcp = withContract('mcp', {
-  sideEffects: ['writes the dev deployment', 'writes provider accounts'],
+  sideEffects: ['writes the dev deployment', 'writes project files', 'writes provider accounts'],
   byFlag: { '--prod': ['reads only'] },
-  json: 'none: it speaks MCP on stdin and stdout until the client closes it',
+  data: null,
   exitCodes: {
     0: 'the client closed the connection',
-    1: 'it could not start: no such project directory, @modelcontextprotocol/sdk not installed, or --prod refused for a deploy key of another deployment',
+    1: '@modelcontextprotocol/sdk is not installed',
+    2: 'no such project directory, or with `--prod` a deploy key of another deployment',
   },
-}, defineCommand({
-  meta: { name: 'mcp', description: 'Run the developer MCP server for your coding agent over stdio: the project\'s state, the docs, and the Convex, billing, email and hosting consoles on your own logins; every tool that writes asks you first' },
+}, {
+  meta: { name: 'mcp', description: 'Run the developer MCP server for your coding agent over stdio: doctor, the capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each as its command\'s --json; fix, upgrade and env_push plan by default and write only with dry_run: false and confirm: true' },
   args: {
-    cwd: { type: 'string', description: 'Project directory', default: '.' },
-    prod: { type: 'boolean', description: 'Read production: the project, billing, email and hosting tools read it, the data tools read only its logs and insights, and every write is refused', default: false },
+    prod: { type: 'boolean', description: 'Read production: the tools that read answer for it, and no tool that writes is listed', default: false },
   },
-  async run({ args }) {
-    const rootDir = resolve(process.cwd(), args.cwd)
-    const refusal = mcpStartRefusal(rootDir, args.prod)
-    if (refusal) {
-      console.error(`[nuxt-backend] ${refusal}`)
-      process.exitCode = 1
-      return
-    }
+  async run({ args, rootDir }) {
+    const refused = mcpStartRefusal(rootDir, args.prod)
+    if (refused) throw refusal(refused)
     // Loaded here, not at the top: every other command runs without the SDK.
-    let server: typeof import('../mcp/server')
-    try {
-      server = await import('../mcp/server')
-    }
-    catch (error) {
+    const server = await import('../mcp/server').catch((error: unknown) => {
       if (!isMissingMcpSdk(error)) throw error
-      console.error(`[nuxt-backend] ${MCP_SDK} is not installed: run \`npm install -D ${MCP_SDK}\` (or \`npx nuxt-backend init --agents\`, which adds it), then restart your agent.`)
-      process.exitCode = 1
-      return
-    }
+      throw new CommandFailure({ code: 'mcp-sdk-missing', message: `${MCP_SDK} is not installed: run \`npm install -D ${MCP_SDK}\` (or \`npx nuxt-backend init --agents\`, which adds it), then restart your agent.`, fix: `npm install -D ${MCP_SDK}` })
+    })
     await server.runDeveloperMcp({ rootDir, prod: args.prod })
   },
-}))
+})

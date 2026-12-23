@@ -1,7 +1,7 @@
-import { DEFAULT_AUTH_ROUTE } from '../convex/constants'
-import { PROOF_HEADER, proofAudience, proofKeys, PROTECTED_AUTH_ROUTES, signProof, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS } from '../convex/proof'
-import { deploymentEnvId, finding, type PreflightFinding } from '../findings'
-import { protectionTakes } from '../capabilities/detect'
+import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
+import { PROOF_HEADER, proofAudience, proofKeys, PROTECTED_AUTH_ROUTES, signProof, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS } from '../convex/core/proof'
+import { deploymentEnvId, finding, type PreflightFinding } from '../diagnostics/findings'
+import { protectionTakes } from '../convex/core/capabilities/detect'
 
 // doctor's bot protection half: what the deployment checks, whether the app
 // side agrees (the proof secret both hold, the challenge's two keys), and on
@@ -25,9 +25,9 @@ export interface ProtectionDoctorInput {
   vercel?: boolean
   /** The deployment's site origin, where the proof probe goes; none skips it. */
   siteUrl?: string
-  /** The app has `backend/waitlist.ts`: its join passes the bot check. */
+  /** The app deploys `joinWaitlist`: its join passes the bot check. */
   waitlist?: boolean
-  /** The app's `backend/email.ts` re-exports `submitContactMessage`: its contact form passes the bot check. */
+  /** `defineBackend` turns the contact form on (`email.contact`), so `submitContactMessage` deploys: its form passes the bot check. */
   contact?: boolean
 }
 

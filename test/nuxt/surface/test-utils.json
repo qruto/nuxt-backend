@@ -1,0 +1,16 @@
+{
+  "entry": "./test-utils",
+  "source": "src/runtime/test-utils/index.ts",
+  "kind": "runtime",
+  "exports": [
+    "backendVitest",
+    "mockBackend",
+    "renderEmail",
+    "unawaited"
+  ],
+  "types": [
+    "MockBackend",
+    "MockBackendOptions",
+    "RenderEmailOptions"
+  ]
+}

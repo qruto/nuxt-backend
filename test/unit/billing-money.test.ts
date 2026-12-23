@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { PresentmentCurrency } from '@polar-sh/sdk/models/components/presentmentcurrency.js'
-import { minorUnitDigits, toMajorUnits } from '../../src/convex/money'
-import { formatBillingAmount, formatBillingDate, formatUnitPrice } from '../../src/runtime/vue/composables/billing-format'
+import { minorUnitDigits, toMajorUnits } from '../../src/convex/core/money'
+import { formatMoney, formatDate, formatUnitPrice } from '../../src/runtime/core/utils/format'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
-import { renewalReminder } from '../../src/convex/emails/renewal-reminder'
-import type { EmailRenderContext } from '../../src/convex/email-templates'
+import { renewalReminder } from '../../src/convex/email/emails/renewal-reminder'
+import type { EmailRenderContext } from '../../src/convex/email/templates'
+
+/** The currencies Polar sells in: its presentment currencies, as its API schema lists them. */
+const PROVIDER_CURRENCIES = [
+  'aed', 'all', 'amd', 'aoa', 'ars', 'aud', 'awg', 'azn', 'bam', 'bbd', 'bdt', 'bif', 'bmd', 'bnd', 'bob', 'brl', 'bsd', 'bwp', 'bzd', 'cad',
+  'cdf', 'chf', 'clp', 'cny', 'cop', 'crc', 'cve', 'czk', 'djf', 'dkk', 'dop', 'dzd', 'egp', 'etb', 'eur', 'fjd', 'fkp', 'gbp', 'gel', 'gip',
+  'gmd', 'gnf', 'gtq', 'gyd', 'hkd', 'hnl', 'htg', 'huf', 'idr', 'ils', 'inr', 'isk', 'jmd', 'jpy', 'kes', 'kgs', 'khr', 'kmf', 'krw', 'kyd',
+  'kzt', 'lak', 'lkr', 'lrd', 'lsl', 'mad', 'mdl', 'mga', 'mkd', 'mnt', 'mop', 'mur', 'mvr', 'mwk', 'mxn', 'myr', 'mzn', 'nad', 'ngn', 'nio',
+  'nok', 'npr', 'nzd', 'pab', 'pen', 'pgk', 'php', 'pkr', 'pln', 'pyg', 'qar', 'ron', 'rsd', 'rwf', 'sar', 'sbd', 'scr', 'sek', 'sgd', 'shp',
+  'sos', 'srd', 'szl', 'thb', 'tjs', 'top', 'try', 'ttd', 'twd', 'tzs', 'uah', 'ugx', 'usd', 'uyu', 'uzs', 'vnd', 'vuv', 'wst', 'xaf', 'xcd',
+  'xcg', 'xof', 'xpf', 'yer', 'zar', 'zmw',
+]
 
 // Money the provider states as an integer in the currency's smallest unit:
 // cents for USD and EUR, hundredths for HUF and ISK too, the yen itself for
@@ -50,30 +60,30 @@ describe('the minor unit of a currency', () => {
   })
 })
 
-describe('formatBillingAmount', () => {
+describe('formatMoney', () => {
   it('formats USD and EUR from cents, a whole amount without decimals', () => {
-    expect(formatBillingAmount(1999, 'usd', 'en-US')).toBe('$19.99')
-    expect(formatBillingAmount(2000, 'usd', 'en-US')).toBe('$20')
-    expect(formatBillingAmount(1950, 'eur', 'en-US')).toBe('€19.50')
-    expect(formatBillingAmount(1999, 'eur', 'de-DE')).toBe('19,99 €')
+    expect(formatMoney(1999, 'usd', 'en-US')).toBe('$19.99')
+    expect(formatMoney(2000, 'usd', 'en-US')).toBe('$20')
+    expect(formatMoney(1950, 'eur', 'en-US')).toBe('€19.50')
+    expect(formatMoney(1999, 'eur', 'de-DE')).toBe('19,99 €')
   })
 
   it('formats JPY from the yen itself: no hundredfold shrink, no decimals', () => {
-    expect(formatBillingAmount(1500, 'jpy', 'en-US')).toBe('¥1,500')
-    expect(formatBillingAmount(1500, 'JPY', 'ja-JP')).toBe('￥1,500')
+    expect(formatMoney(1500, 'jpy', 'en-US')).toBe('¥1,500')
+    expect(formatMoney(1500, 'JPY', 'ja-JP')).toBe('￥1,500')
   })
 
   it('formats HUF and ISK from hundredths: a 5 000 Ft plan is never 500 000 Ft', () => {
-    expect(formatBillingAmount(500000, 'huf', 'en-US')).toBe('HUF\u00A05,000')
-    expect(formatBillingAmount(500000, 'huf', 'hu-HU')).toBe('5000\u00A0Ft')
-    expect(formatBillingAmount(500050, 'huf', 'en-US')).toBe('HUF\u00A05,000.50')
-    expect(formatBillingAmount(70000, 'isk', 'en-US')).toBe('ISK\u00A0700')
+    expect(formatMoney(500000, 'huf', 'en-US')).toBe('HUF\u00A05,000')
+    expect(formatMoney(500000, 'huf', 'hu-HU')).toBe('5000\u00A0Ft')
+    expect(formatMoney(500050, 'huf', 'en-US')).toBe('HUF\u00A05,000.50')
+    expect(formatMoney(70000, 'isk', 'en-US')).toBe('ISK\u00A0700')
   })
 
   it('counts cents without a currency, and falls back to the bare amount for an unknown one', () => {
-    expect(formatBillingAmount(1999)).toBe('19.99')
-    expect(formatBillingAmount(2000)).toBe('20')
-    expect(formatBillingAmount(1999, 'not-a-code')).toBe('19.99')
+    expect(formatMoney(1999)).toBe('19.99')
+    expect(formatMoney(2000)).toBe('20')
+    expect(formatMoney(1999, 'not-a-code')).toBe('19.99')
   })
 })
 
@@ -82,9 +92,9 @@ describe('money and dates without a locale', () => {
   // with no locale named (no @nuxtjs/i18n), both format in the package's
   // English, never in either default.
   const strings = () => [
-    formatBillingAmount(123456, 'usd'),
+    formatMoney(123456, 'usd'),
     formatUnitPrice(5, 'usd'),
-    formatBillingDate(Date.parse('2027-02-01T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }),
+    formatDate(Date.parse('2027-02-01T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }),
   ]
 
   it('read the same on a server and in a browser whose default locales differ', async () => {
@@ -96,11 +106,11 @@ describe('money and dates without a locale', () => {
 
   it('still format in the locale named, and in English for one Intl refuses', async () => {
     await inRuntimeLocale('en-US', () => {
-      expect(formatBillingAmount(123456, 'eur', 'de-DE')).toBe('1.234,56\u00A0€')
-      expect(formatBillingDate(Date.parse('2027-02-01T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }, 'fr')).toBe('1 févr. 2027')
+      expect(formatMoney(123456, 'eur', 'de-DE')).toBe('1.234,56\u00A0€')
+      expect(formatDate(Date.parse('2027-02-01T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }, 'fr')).toBe('1 févr. 2027')
     })
     await inRuntimeLocale('de-DE', () => {
-      expect(formatBillingAmount(123456, 'usd', 'not a tag')).toBe('$1,234.56')
+      expect(formatMoney(123456, 'usd', 'not a tag')).toBe('$1,234.56')
     })
   })
 })
@@ -134,7 +144,7 @@ describe('the renewal reminder\'s price', () => {
   // knows, so a code added to one list and not the other is caught, the
   // two read an amount alike.
   it('reads every currency as money.ts does', () => {
-    const codes = [...new Set([...Object.values(PresentmentCurrency), 'bhd', 'jod', 'kwd', 'omr', 'tnd', ...Intl.supportedValuesOf('currency').map(code => code.toLowerCase())])]
+    const codes = [...new Set([...PROVIDER_CURRENCIES, 'bhd', 'jod', 'kwd', 'omr', 'tnd', ...Intl.supportedValuesOf('currency').map(code => code.toLowerCase())])]
     expect(codes).toEqual(expect.arrayContaining(['usd', 'huf', 'isk', 'jpy', 'ugx', 'bif', 'xpf']))
     for (const code of codes) {
       // Whole here (123400 in every table), so written with no decimals, from money.ts's digits.

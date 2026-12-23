@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline'
+import { Interrupted } from './failure'
 
 /** One question at the terminal, as `deploy` and `doctor --fix` ask it; `secret` answers are not echoed. An empty answer skips. */
 export type DeployAsk = (question: string, options?: { secret?: boolean }) => Promise<string>
@@ -6,7 +7,8 @@ export type DeployAsk = (question: string, options?: { secret?: boolean }) => Pr
 /**
  * Ask on the terminal, on stderr so `stdout` stays the command's own. A
  * secret's keystrokes are not echoed: the question is written, the answer is
- * not, so a provider key lands in no scrollback or screen recording.
+ * not, so a provider key lands in no scrollback or screen recording. Ctrl-C
+ * rejects with {@link Interrupted}, which ends the command with exit code 130.
  */
 export function askOnTerminal(question: string, { secret = false }: { secret?: boolean } = {}): Promise<string> {
   const terminal = createInterface({ input: process.stdin, output: process.stderr, terminal: true })
@@ -21,7 +23,12 @@ export function askOnTerminal(question: string, { secret = false }: { secret?: b
       }
     }
   }
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    terminal.on('SIGINT', () => {
+      process.stderr.write('\n')
+      terminal.close()
+      reject(new Interrupted())
+    })
     terminal.question(question, (answer) => {
       if (secret) process.stderr.write('\n')
       terminal.close()

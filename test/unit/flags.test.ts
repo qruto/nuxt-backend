@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LABELS } from '../../src/convex/labels'
-import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, defineFlags, evaluateFlag, FLAG_TARGETS_MAX, flagBucket, isOverrideProblem, MAINTENANCE_MESSAGE_MAX, normalizeOverride, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../src/convex/flags'
+import { LABELS } from '#hub/labels'
+import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, defineFlags, evaluateFlag, MAX_FLAG_TARGETS, flagBucket, isOverrideProblem, MAX_MAINTENANCE_MESSAGE, normalizeOverride, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../src/convex/flags/rules'
 
 // The flags' rules, runtime-neutral: how a flag is declared, how it is
 // evaluated for one subject, and what an override may hold. The same
@@ -144,8 +144,8 @@ describe('normalizeOverride', () => {
     }
     expect(problem({ users: [''] })).toBe('users')
     expect(problem({ workspaces: ['x'.repeat(129)] })).toBe('workspaces')
-    expect(problem({ plans: ids(FLAG_TARGETS_MAX + 1) })).toBe('plans')
-    expect(problem({ users: ids(FLAG_TARGETS_MAX) })).toBeNull()
+    expect(problem({ plans: ids(MAX_FLAG_TARGETS + 1) })).toBe('plans')
+    expect(problem({ users: ids(MAX_FLAG_TARGETS) })).toBeNull()
     expect(problem({ rollout: 101 })).toBe('rollout')
     expect(problem({ rollout: Number.NaN })).toBe('rollout')
     expect(problem({ enabled: 'yes' as never })).toBe('enabled')
@@ -158,6 +158,6 @@ describe('normalizeOverride', () => {
     expect(normalizeOverride('pause_ai', { message: 'Back soon' })).toMatchObject({ field: 'message' })
     expect(normalizeOverride('labs', { message: 'Back soon' })).toMatchObject({ field: 'message' })
     expect(normalizeOverride('maintenance', { enabled: true, message: '  Back at 3 pm.  ' })).toEqual({ enabled: true, message: 'Back at 3 pm.' })
-    expect(normalizeOverride('maintenance', { message: 'x'.repeat(MAINTENANCE_MESSAGE_MAX + 1) })).toMatchObject({ field: 'message' })
+    expect(normalizeOverride('maintenance', { message: 'x'.repeat(MAX_MAINTENANCE_MESSAGE + 1) })).toMatchObject({ field: 'message' })
   })
 })

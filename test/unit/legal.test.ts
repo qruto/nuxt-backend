@@ -1,14 +1,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CAPABILITY_NAMES } from '../../src/capabilities/registry'
-import { ACCOUNT_DATA_SOURCES } from '../../src/convex/account-data'
-import { LAST_SIGN_IN_COOKIE } from '../../src/convex/constants'
-import { STORAGE_COOKIE, STORAGE_PURPOSES } from '../../src/convex/consent-rules'
-import { PUSH_WORKER_URL } from '../../src/convex/web-push'
-import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, LEGAL_PAGE_KEYS, plainText, SUBPROCESSORS, subprocessorsInUse } from '../../src/convex/legal'
-import { LABELS } from '../../src/convex/labels'
-import { SECURE_VISITOR_COOKIE } from '../../src/convex/proof'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities/registry'
+import { ACCOUNT_DATA_SOURCES } from '../../src/convex/auth/account/data'
+import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
+import { STORAGE_COOKIE, STORAGE_PURPOSES } from '../../src/convex/auth/account/consent'
+import { PUSH_WORKER_URL } from '../../src/convex/email/notifications/web-push'
+import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, LEGAL_PAGE_KEYS, LEGAL_PURPOSES, moderationProcessorsOf, plainText, purposesInUse, SUBPROCESSOR_SETUP, SUBPROCESSORS, subprocessorsInUse } from '../../src/convex/auth/account/legal'
+import { LABELS } from '#hub/labels'
+import { SECURE_VISITOR_COOKIE } from '../../src/convex/core/proof'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
 
 // The facts the legal pages print (LEGAL): the data map regroups every
@@ -49,6 +49,16 @@ describe('the data map', () => {
     expect(capabilityInUse(null, 'billing')).toBe(true)
     expect(subprocessorsInUse(() => true)).toEqual(Object.keys(SUBPROCESSORS))
   })
+
+  it('lists the moderation providers the config names, and leaves an app\'s own provider to the app', () => {
+    const own = { id: 'own', check: async () => ({}) }
+    expect(moderationProcessorsOf(undefined)).toEqual([])
+    expect(moderationProcessorsOf({ contentSafety: [own, { provider: 'azure', region: 'francecentral' }], secondOpinion: own, knownAbuse: { provider: 'arachnid-shield' } })).toEqual(['contentSafety', 'knownAbuse'])
+    const listed = subprocessorsInUse(() => true, ['contentSafety'])
+    expect(listed).toContain('contentSafety')
+    expect(listed).toContain('aiGateway')
+    expect(listed).not.toContain('secondOpinion')
+  })
 })
 
 describe('the processors and the stored items', () => {
@@ -68,7 +78,8 @@ describe('the processors and the stored items', () => {
   })
 
   it('list web push under notifications: the browsers\' push services, and the subscription with the module\'s service worker', () => {
-    expect(SUBPROCESSORS.webPush).toMatchObject({ capability: 'notifications', configuredBy: expect.stringContaining('PUSH_PUBLIC_KEY') })
+    expect(SUBPROCESSORS.webPush).toMatchObject({ capability: 'notifications' })
+    expect(SUBPROCESSOR_SETUP.webPush).toContain('PUSH_PUBLIC_KEY')
     expect(BROWSER_STORAGE.pushSubscription).toMatchObject({ capability: 'notifications', name: PUSH_WORKER_URL, kind: 'push', consent: 'necessary' })
     expect(subprocessorsInUse(capability => capability !== 'notifications')).not.toContain('webPush')
     expect(browserStorageInUse(capability => capability !== 'notifications')).not.toContain('pushSubscription')
@@ -85,9 +96,27 @@ describe('the processors and the stored items', () => {
   })
 })
 
+describe('the purposes and their legal bases', () => {
+  it('cover every capability that stores something of a person', () => {
+    const covered = new Set<string>(Object.values(LEGAL_PURPOSES).map(purpose => purpose.capability))
+    // A flag turned on for an account is part of having the account: its purpose says so.
+    covered.add('flags')
+    expect(dataMap().map(group => group.capability).filter(capability => !covered.has(capability))).toEqual([])
+  })
+
+  it('take the app\'s basis, and leave out what it turned off or does not use', () => {
+    const used = purposesInUse(capability => capability !== 'ai', { growth: 'consent', fairUse: false })
+    expect(used).toContainEqual({ key: 'growth', basis: 'consent' })
+    expect(used).toContainEqual({ key: 'account', basis: 'contract' })
+    expect(used.map(({ key }) => key)).not.toEqual(expect.arrayContaining(['fairUse']))
+    expect(used.map(({ key }) => key)).not.toEqual(expect.arrayContaining(['ai']))
+  })
+})
+
 describe('the legal labels', () => {
   it('give every participant, processor and stored item its words, plain', () => {
     expect(Object.keys(LABELS.legal.data).sort()).toEqual(Object.keys(ACCOUNT_DATA_SOURCES).sort())
+    expect(Object.keys(LABELS.legal.purposes)).toEqual(Object.keys(LEGAL_PURPOSES))
     expect(Object.keys(LABELS.legal.processors)).toEqual(Object.keys(SUBPROCESSORS))
     expect(Object.keys(LABELS.legal.storage)).toEqual(Object.keys(BROWSER_STORAGE))
     expect(Object.keys(LABELS.legal.capabilities).sort()).toEqual([...CAPABILITY_NAMES].sort())

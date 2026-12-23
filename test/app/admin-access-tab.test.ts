@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { backendError } from '../../src/convex/errors'
-import type { AccessConsole } from '../../src/convex/integrations/launch'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { backendError } from '#hub/errors'
+import type { AdminAccess } from 'nuxt-backend/access'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminAccess')
-const { default: AdminAccess } = await import('../../src/runtime/vue/components/admin/AdminAccess.vue')
+const { default: AdminAccess } = await import('../../src/runtime/auth/components/admin/AdminAccess.vue')
 
 // The admin console's Access tab over the backend mock: the codes and links
 // it makes (each shown once, a link as an address on this site), the copy of
@@ -21,23 +21,23 @@ mockNuxtImport('useRequestURL', original => (opts?: Parameters<typeof requestURL
 enableAutoUnmount(afterEach)
 afterEach(() => {
   serverRequest.current = null
-  resetBackendMock()
+  mockBackend().reset()
   vi.restoreAllMocks()
 })
 
 const DAY = 86_400_000
 const AT = Date.parse('2026-10-01T10:00:00.000Z')
 
-function consoleOf(fields: Partial<AccessConsole> = {}): AccessConsole {
+function consoleOf(fields: Partial<AdminAccess> = {}): AdminAccess {
   return { phase: 'invite-only', phases: ['early-access', 'invite-only', 'public'], invites: [], memberTickets: [], admissions: [], ...fields }
 }
 
 /** An administrator, the console answering `fields`, and every change answered. */
-function administrator(fields: Partial<AccessConsole> = {}): BackendMock {
-  const backend = createBackendMock({ user: { role: 'admin' }, queries: { 'access:getAccessConsole': consoleOf(fields) } })
-  backend.stub('access:createInvite', () => ({ id: 'i-new', code: '7KQ2M-XW9PA' }))
-  for (const name of ['access:setAccessPhase', 'access:revokeInvite'] as const) backend.stub(name, () => null)
-  backend.stub('access:admitEmails', () => ({ admitted: [], skipped: [] }))
+function administrator(fields: Partial<AdminAccess> = {}): MockBackend {
+  const backend = mockBackend({ user: { role: 'admin' }, queries: { 'backend:getAdminAccess': consoleOf(fields) } })
+  backend.stub('backend:createInvite', () => ({ id: 'i-new', code: '7KQ2M-XW9PA' }))
+  for (const name of ['backend:setAccessPhase', 'backend:revokeInvite'] as const) backend.stub(name, () => null)
+  backend.stub('backend:admitEmails', () => ({ admitted: [], skipped: [] }))
   return backend
 }
 
@@ -89,7 +89,7 @@ describe('the Access tab', () => {
     await form.trigger('submit')
     await flushPromises()
 
-    expect(backend.callsTo('access:createInvite')).toEqual([{ kind: 'link', label: 'press', maxUses: 5, expiresAt: new Date('2026-12-31T23:59:59').getTime() }])
+    expect(backend.callsTo('backend:createInvite')).toEqual([{ kind: 'link', label: 'press', maxUses: 5, expiresAt: new Date('2026-12-31T23:59:59').getTime() }])
     const shown = wrapper.find('[data-admin="access-shown"]')
     expect(shown.attributes('role')).toBe('status')
     expect(shown.text()).toContain('Copy it now: it is shown once.')
@@ -151,13 +151,13 @@ describe('the Access tab', () => {
     expect(wrapper.find('[data-confirm="text"]').text()).toBe('Revoke meetup? It stops admitting anyone at once.')
     await wrapper.find('[data-confirm="cancel"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('access:revokeInvite')).toEqual([])
+    expect(backend.callsTo('backend:revokeInvite')).toEqual([])
 
     await revoke.trigger('click')
     await flushPromises()
     await wrapper.find('[data-confirm="accept"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('access:revokeInvite')).toEqual([{ id: 'i1' }])
+    expect(backend.callsTo('backend:revokeInvite')).toEqual([{ id: 'i1' }])
   })
 
   it('lists member tickets apart, by member, and revokes one that may still admit once confirmed', async () => {
@@ -178,7 +178,7 @@ describe('the Access tab', () => {
     expect(table.findAll('[data-admin="access-revoke"]')).toHaveLength(2)
     await table.find('[data-admin="access-revoke"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('access:revokeInvite')).toEqual([{ id: 'm1' }])
+    expect(backend.callsTo('backend:revokeInvite')).toEqual([{ id: 'm1' }])
   })
 
   it('shows no member tickets section while no member holds one', async () => {
@@ -199,17 +199,17 @@ describe('the Access tab', () => {
     await toPublic.trigger('click')
     await flushPromises()
     expect(asked).toEqual(['Move the app to Public? This takes effect on the next sign-up.'])
-    expect(backend.callsTo('access:setAccessPhase')).toEqual([])
+    expect(backend.callsTo('backend:setAccessPhase')).toEqual([])
 
     answer = true
     await toPublic.trigger('click')
     await flushPromises()
-    expect(backend.callsTo('access:setAccessPhase')).toEqual([{ phase: 'public' }])
+    expect(backend.callsTo('backend:setAccessPhase')).toEqual([{ phase: 'public' }])
   })
 
   it('invites a pasted list, says how many and what it skipped and why, and empties the list', async () => {
     const backend = administrator()
-    backend.stub('access:admitEmails', () => ({ admitted: ['ada@example.org', 'grace@example.org'], skipped: [{ email: 'alan@example.org', reason: 'account' }, { email: 'nope', reason: 'malformed' }] }))
+    backend.stub('backend:admitEmails', () => ({ admitted: ['ada@example.org', 'grace@example.org'], skipped: [{ email: 'alan@example.org', reason: 'account' }, { email: 'nope', reason: 'malformed' }] }))
     const wrapper = await tab()
     const form = wrapper.find('[data-admin="access-admit-form"]')
     const list = form.find<HTMLTextAreaElement>('textarea')
@@ -222,7 +222,7 @@ describe('the Access tab', () => {
     await form.trigger('submit')
     await flushPromises()
 
-    expect(backend.callsTo('access:admitEmails')).toEqual([{ emails: ['ada@example.org', 'grace@example.org', 'alan@example.org', 'nope'], label: 'beta-2', email: true }])
+    expect(backend.callsTo('backend:admitEmails')).toEqual([{ emails: ['ada@example.org', 'grace@example.org', 'alan@example.org', 'nope'], label: 'beta-2', email: true }])
     expect(message(wrapper).text()).toBe('2 addresses invited.')
     expect(wrapper.findAll('[data-admin="access-skipped"] li').map(row => row.text())).toEqual([
       'Skipped alan@example.org: already has an account',
@@ -234,14 +234,14 @@ describe('the Access tab', () => {
 
   it('sends no label and no email unless asked for, and counts one address as one', async () => {
     const backend = administrator()
-    backend.stub('access:admitEmails', () => ({ admitted: ['ada@example.org'], skipped: [] }))
+    backend.stub('backend:admitEmails', () => ({ admitted: ['ada@example.org'], skipped: [] }))
     const wrapper = await tab()
     const form = wrapper.find('[data-admin="access-admit-form"]')
     await form.find('textarea').setValue('ada@example.org')
     await form.find('input[type="text"]').setValue('   ')
     await form.trigger('submit')
     await flushPromises()
-    expect(backend.callsTo('access:admitEmails')).toEqual([{ emails: ['ada@example.org'] }])
+    expect(backend.callsTo('backend:admitEmails')).toEqual([{ emails: ['ada@example.org'] }])
     expect(message(wrapper).text()).toBe('1 address invited.')
     expect(wrapper.find('[data-admin="access-skipped"]').exists()).toBe(false)
   })
@@ -251,7 +251,7 @@ describe('the Access tab', () => {
       admissions: [
         { id: 'a1', email: 'grace@example.org', source: 'invitation', label: 'beta-1', expiresAt: AT + DAY, usedAt: null, createdAt: AT },
         { id: 'a2', email: 'ada@example.org', source: 'invitation', label: null, expiresAt: AT + DAY, usedAt: AT, createdAt: AT },
-      ] as AccessConsole['admissions'],
+      ] as AdminAccess['admissions'],
     })
     const wrapper = await tab()
     const rows = wrapper.findAll('[data-admin="access-admissions-table"] tbody tr')
@@ -263,7 +263,7 @@ describe('the Access tab', () => {
     expect(rows[1]!.find('[data-admin="access-revoke"]').exists()).toBe(false)
     await rows[0]!.find('[data-admin="access-revoke"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('access:revokeInvite')).toEqual([{ id: 'a1' }])
+    expect(backend.callsTo('backend:revokeInvite')).toEqual([{ id: 'a1' }])
   })
 
   it('says when nothing was made or invited yet', async () => {
@@ -277,7 +277,7 @@ describe('the Access tab', () => {
 
   it('shows nothing once when making a code is refused, and says why as an alert', async () => {
     const backend = administrator()
-    backend.fail('access:createInvite', backendError('invalid_input', { field: 'label' }, 'A label names the cohort.'))
+    backend.fail('backend:createInvite', backendError('invalid_input', { field: 'label' }, 'A label names the cohort.'))
     const wrapper = await tab()
     await wrapper.find('[data-admin="access-create"] input[type="text"]').setValue('x')
     await wrapper.find('[data-admin="access-create"]').trigger('submit')
@@ -292,7 +292,7 @@ describe('the Access tab', () => {
   it('makes one change at a time: the busy button says so, and keeps its focus', async () => {
     const backend = administrator()
     let land!: () => void
-    backend.stub('access:createInvite', () => new Promise((resolve) => {
+    backend.stub('backend:createInvite', () => new Promise((resolve) => {
       land = () => resolve({ id: 'i-new', code: 'SLOW1-CODE2' })
     }))
     const wrapper = await tab()
@@ -305,7 +305,7 @@ describe('the Access tab', () => {
     expect(submit.attributes('disabled')).toBeUndefined()
     await wrapper.find('[data-admin="access-move"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('access:setAccessPhase')).toEqual([])
+    expect(backend.callsTo('backend:setAccessPhase')).toEqual([])
     land()
     await flushPromises()
     expect(submit.text()).toBe('Create')

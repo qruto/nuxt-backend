@@ -3,9 +3,9 @@ import type { AddressInfo } from 'node:net'
 import type { McpToolDefinitionListItem } from '@nuxtjs/mcp-toolkit/server'
 import { createApp, eventHandler, toNodeListener } from 'h3'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BACKEND_ENV } from '../../src/env-registry'
-import { FINDINGS } from '../../src/findings'
-import { RENAMES } from '../../src/guidance/renames'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry'
+import { FINDINGS } from '../../src/diagnostics/findings'
+import { RENAMES, sectionUrl } from '../../src/guidance/renames'
 import { DOCS_MCP_CALLS } from '../../scripts/check-website-agents.mjs'
 import { DOCS_MCP_LOOKUPS_FILE } from '../../scripts/docs-lookups/docs-mcp.mjs'
 import LOOKUPS from '../../website/server/docs-mcp/lookups.generated.json'
@@ -13,6 +13,7 @@ import { lookUp, lookupNames, normalizeName, suggest, upgradeGuide } from '../..
 import { queryTerms, rankSections, SEARCH_LIMIT, type SearchSection } from '../../website/server/docs-mcp/search'
 import { DOCS_MCP_MAX_BODY, DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, DOCS_MCP_TOOLS, DOCS_MCP_URL, docsMcpHost, docsMcpUrl, isDocsMcpHost, MCP_SERVER_CARD_PATH, siteHostOf } from '../../website/shared/docs-mcp'
 import { GENERATED_SECTIONS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
+import { DOCS_VERSION } from '../../website/shared/docs-version'
 import { SITE } from '../../website/shared/site'
 import { contentFile, read } from './helpers'
 
@@ -47,10 +48,10 @@ vi.mock('../../website/server/docs-mcp/sections', () => ({ docsSections: async (
 vi.mock('#agent-discovery', () => ({
   listAgentPages: async () => [
     { route: '/', title: 'Nuxt backend', url: `${SITE_URL}/` },
-    { route: DOCS_MCP_PAGE, title: 'Docs MCP', description: 'These docs as an MCP server.', url: `${SITE_URL}${DOCS_MCP_PAGE}` },
+    { route: DOCS_MCP_PAGE, title: 'Docs for agents', description: 'These docs as an MCP server.', url: `${SITE_URL}${DOCS_MCP_PAGE}` },
   ],
   getAgentDocument: async (_event: unknown, path: string) => path === DOCS_MCP_PAGE
-    ? { title: 'Docs MCP', description: 'These docs as an MCP server.', markdown: '# Docs MCP\n\nVersion: nuxt-backend 0.6.x', canonicalUrl: `${SITE_URL}${DOCS_MCP_PAGE}` }
+    ? { title: 'Docs for agents', description: 'These docs as an MCP server.', markdown: '# Docs for agents\n\nVersion: nuxt-backend 0.7.x', canonicalUrl: `${SITE_URL}${DOCS_MCP_PAGE}` }
     : null,
 }))
 
@@ -147,7 +148,7 @@ describe('the lookups', () => {
 
   it('find a composable by its name or a call, and a component by its tag', () => {
     const composable = lookUp('composables', 'useCredits()', SITE_URL)
-    expect(composable).toMatchObject({ found: true, name: 'useCredits', api: '/docs/reference/api/use-credits', url: `${SITE_URL}/docs/reference/nuxt/composables` })
+    expect(composable).toMatchObject({ found: true, name: 'useCredits', api: '/docs/reference/api/composables#usecredits', url: `${SITE_URL}/docs/reference/nuxt/composables` })
     for (const asked of ['PricingTable', '<PricingTable>', '<PricingTable />', 'pricing-table', 'pricingtable']) {
       expect(lookUp('components', asked, SITE_URL), asked).toMatchObject({ found: true, name: 'PricingTable', url: `${SITE_URL}/docs/reference/components/billing#pricingtable` })
     }
@@ -179,7 +180,7 @@ describe('the lookups', () => {
 
   it('answer every rename by either side, and list the sections without a name', () => {
     // Entries of the test's own, so the rules hold whatever the map holds today.
-    const section = (heading: string) => ({ section: heading, url: `${SITE_URL}/docs/ship/releases/upgrade#${heading.toLowerCase().replace(/\s+/g, '-')}` })
+    const section = (heading: string) => ({ section: heading, url: `${SITE_URL}/docs/operate/releases/upgrade#${heading.toLowerCase().replace(/\s+/g, '-')}` })
     const fixture = [
       { from: 'doctor --only deployment', to: 'doctor --only data', change: 'renamed' as const, ...section('Newer') },
       { from: 'useOldThing', to: 'useNewThing', change: 'renamed' as const, ...section('Newer') },
@@ -192,15 +193,15 @@ describe('the lookups', () => {
     const all = upgradeGuide(undefined, SITE_URL, fixture)
     expect(all.total).toBe(3)
     expect(all.sections).toEqual([{ ...section('Newer'), names: 2 }, { ...section('Older'), names: 1 }])
-    expect(all.guide).toBe(`${SITE_URL}/docs/ship/releases/upgrade`)
+    expect(all.guide).toBe(`${SITE_URL}/docs/operate/releases/upgrade`)
     const none = upgradeGuide('useNothingAtAll', SITE_URL, fixture)
     expect(none.renames).toEqual([])
     expect(none.message).toContain('/.well-known/skills/nuxt-backend/references/surface.json')
   })
 
-  it('answer from the generated rename map by default', () => {
+  it('answer from the generated rename map by default, each entry with its section, its link and its globs in full', () => {
     for (const rename of RENAMES) {
-      expect(upgradeGuide(rename.from, SITE_URL).renames, rename.from).toContainEqual(expect.objectContaining({ from: rename.from, section: rename.section }))
+      expect(upgradeGuide(rename.from, SITE_URL).renames, rename.from).toContainEqual({ ...rename, url: sectionUrl(rename.section) })
     }
     const all = upgradeGuide(undefined, SITE_URL)
     expect(all.total).toBe(RENAMES.length)
@@ -220,7 +221,7 @@ describe('the lookups', () => {
 describe('the search', () => {
   const sections = [
     section('/docs/build/auth/sign-in#passkeys', 'Passkeys', 'Sign in with a passkey instead of a code. A passkey is bound to the device.'),
-    section(`${REFERENCE_ROUTE}/use-passkeys`, 'usePasskeys', 'The passkey composable: register a passkey, list them.', 1),
+    section(`${REFERENCE_ROUTE}/composables`, 'usePasskeys', 'The passkey composable: register a passkey, list them.', 1),
     section(GENERATED_SECTIONS[0]!, 'Tools', 'Passkey is not mentioned much here, passkey.'),
     section('/docs/build/billing/credits', 'Credits', 'Prepaid credits on provider meters.', 1),
   ]
@@ -232,7 +233,7 @@ describe('the search', () => {
 
   it('ranks a hand-written section above a generated one and the API reference, and cuts to the limit', () => {
     const results = rankSections(sections, 'passkey', 10, SITE_URL)
-    expect(results.map(result => result.path)).toEqual(['/docs/build/auth/sign-in', `${REFERENCE_ROUTE}/use-passkeys`, GENERATED_SECTIONS[0]!.split('#')[0]])
+    expect(results.map(result => result.path)).toEqual(['/docs/build/auth/sign-in', `${REFERENCE_ROUTE}/composables`, GENERATED_SECTIONS[0]!.split('#')[0]])
     expect(results[0]).toMatchObject({ title: 'Passkeys', anchor: 'passkeys', url: `${SITE_URL}/docs/build/auth/sign-in#passkeys` })
     expect(results[0]!.snippet.toLowerCase()).toContain('passkey')
     expect(rankSections(sections, 'passkey', 1, SITE_URL)).toHaveLength(1)
@@ -298,7 +299,7 @@ describe('the server', () => {
     const { response, body } = await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
     expect(response.status).toBe(200)
     expect(response.headers.get('mcp-session-id')).toBeNull()
-    expect(body.result?.serverInfo).toMatchObject({ name: DOCS_MCP_NAME, version: '0.6.x' })
+    expect(body.result?.serverInfo).toMatchObject({ name: DOCS_MCP_NAME, version: DOCS_VERSION.line })
     for (const name of toolNames.filter(name => name !== 'get-page' && name !== 'list-pages')) expect(body.result?.instructions, name).toContain(`\`${name}\``)
   })
 
@@ -312,7 +313,7 @@ describe('the server', () => {
     expect(Object.keys(tools.find(entry => entry.name === 'search')!.inputSchema.properties ?? {})).toEqual(['query', 'limit'])
   })
 
-  // The Docs MCP page's table (DOCS_MCP_TOOLS' `input`) against what clients see.
+  // The table under "The docs MCP server" (DOCS_MCP_TOOLS' `input`) against what clients see.
   it('takes exactly the inputs the docs list for each tool', async () => {
     const { body } = await call('tools/list', {})
     for (const entry of body.result?.tools ?? []) {

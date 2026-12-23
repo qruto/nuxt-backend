@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { announceUpgrade, installProject, type InstallSurroundings } from '../../src/nuxt/install'
 import { formatNextSteps } from '../../src/setup'
 import { isSourceDir, runsFromSource } from '../../src/dirs'
-import backendModule from '../../src/module'
+import backendModule from 'nuxt-backend'
 
 // The module's onInstall: what `npx nuxt module add nuxt-backend` sets up.
 

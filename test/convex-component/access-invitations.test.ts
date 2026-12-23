@@ -1,12 +1,13 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { type AdmitResult, setupAccess } from '../../src/convex/integrations/launch'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAudit } from '#hub/audit'
+import { setupEmail } from '#hub/email'
+import type { AdmitResult } from '#hub/access'
+import { setupAccess } from '#hub/access'
 
 // "Email them" on the Access tab: an invitation by address, emailed. The
 // email goes from an action of its own, by the invitations' ids, in the
@@ -42,7 +43,7 @@ const moved = setupAccess(components as never, { audit, email: { compose: email.
 /** When the next invitation email may go, as the pace books it. */
 const nextSlot = mutationGeneric({ args: {}, handler: async ctx => (await ctx.runMutation(components.backend.access.bookInvitationEmails, { count: 0 })).start })
 
-const app = (instance: typeof access) => defineBackendTestApp(defineSchema({}), {
+const app = (instance: typeof access) => backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './access.js': () => Promise.resolve({ ...instance.api, nextSlot }),
   './audit.js': () => Promise.resolve(audit.api),

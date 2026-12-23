@@ -1,7 +1,6 @@
-import { v } from 'convex/values'
 import type { QueryCtx } from './_generated/server.js'
 import type { Doc } from './_generated/dataModel.js'
-import { BACKEND_EVENTS, isBackendEventType } from '../../events.js'
+import { BACKEND_EVENTS, isBackendEventType } from '../../events/catalog.js'
 
 // How the audit trail and the notifications name people: the pseudonym an
 // erased account's id becomes, the names a page reads once, and whether an
@@ -10,13 +9,8 @@ import { BACKEND_EVENTS, isBackendEventType } from '../../events.js'
 /** What an erased account's ids become: one pseudonym per erasure, the same in every row it rewrites. */
 export const ERASED_PREFIX = 'erased:'
 
-/**
- * Who someone named is to the reader: `you`, the reader; `user`, another
- * account, by its name; `administrator`, an administrator, unnamed to the
- * account they acted on; `app`, nobody signed in (a webhook, a job);
- * `erased`, an account since erased.
- */
-export const vPartyKind = v.union(v.literal('you'), v.literal('user'), v.literal('administrator'), v.literal('app'), v.literal('erased'))
+/** Who someone named is to the reader. */
+export { vPartyKind } from '../../events/validators.js'
 
 /** The names a page reads, each once. */
 export function nameReader(ctx: QueryCtx) {

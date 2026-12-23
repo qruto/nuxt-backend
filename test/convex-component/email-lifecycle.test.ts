@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupEmail } from '../../src/convex/integrations/email'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupEmail } from '#hub/email'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 
 // The ready-made lifecycle flows and the provider's automations, as the app
 // declares them: `setupEmail({ lifecycle })` refuses a flow it cannot run as
@@ -41,7 +41,7 @@ const sync = actionGeneric({
   handler: async (ctx, { dryRun }): Promise<EmailSyncReport> => ctx.runAction(makeFunctionReference<'action', { dryRun: boolean, webhook: string }, EmailSyncReport>('email:syncEmail') as never, { dryRun, webhook: 'off' } as never),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
   './test.js': () => Promise.resolve({ track, signedUp, sync }),
@@ -111,7 +111,7 @@ describe('setupEmail({ lifecycle })', () => {
     expect(setup({ firstResult: true })).toThrow(/firstResult starts on an event of your own/)
     expect(setup({ activationNudge: { topic: 'tips' } })).toThrow(/activationNudge stops once the person creates something/)
     expect(setup({ firstResult: { event: 'billing.order_paid' } })).toThrow(/is a billing event/)
-    expect(setup({ winBack: { topic: 'offers', days: [0] } })).toThrow(/winBack.days/)
+    expect(setup({ winBack: { topic: 'offers', after: [7, 30] } })).toThrow(/winBack.after/)
     expect(setup({ birthday: true })).toThrow(/birthday is no ready-made flow/)
   })
 })

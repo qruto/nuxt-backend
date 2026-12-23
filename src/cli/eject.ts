@@ -1,21 +1,26 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, posix, relative, resolve } from 'node:path'
-import { defineCommand } from 'citty'
-import { emailTemplateFile, PACKAGED_EMAIL_TEMPLATES, type EmailTemplateName } from '../convex/email-templates'
+import { dirname, join, posix, relative } from 'node:path'
+import { emailTemplateFile, PACKAGED_EMAIL_TEMPLATES, type EmailTemplateName } from '../convex/email/templates'
 import { packageDir } from '../dirs'
-import { BACKEND_PAGE_DEFS } from '../pages'
+import { BACKEND_PAGE_DEFS, pageFile, resolvePagePath } from '../pages'
+import { appConfigLoader, loadedBackendOptions } from '../diagnostics/context'
 import { REGISTERED_UI, uiEntry, uiPath } from '../ui/registry'
 import { installedVersion } from '../agents'
-import { resolveFunctionsDir } from '../scaffold'
-import { withContract } from './contract'
+import { resolveFunctionsDir } from '../functions-dir'
+import { packagedFunctions } from '../api-lock'
+import { BACKEND_FILE, backendFileName, backendFileOf, readBackendFile } from '../backend-file'
+import { addBackendOption, importLine, listPackagedFunctions } from '../backend-edit'
+import { type Outcome, withContract } from './contract'
+import { CommandFailure, refusal } from './failure'
 
 // `nuxt-backend eject <Part|page:<key>|email:<name>>`: the packaged source
 // copied into the app, stamped with the version it came from, so the app
 // owns it and `upgrade` can show what changed upstream since. A part or a
 // component lands in app/components/ under its own name (a same-named app
 // component replaces the packaged one everywhere), a page at its path in
-// app/pages/, an email in emails/ of the functions directory (backend/,
-// or the one convex.json names), added to `setupEmail`'s `templates`.
+// app/pages/ (the one nuxt.config's `pages` gives it), an email in emails/ of the functions directory (backend/,
+// or the one convex.json names), added to `defineBackend({ email: { templates } })` in backend.ts.
+// `eject api` copies no file: it turns backend.ts's star into the list of the functions it exports.
 
 /** The stamp an ejected file starts with: which packaged source, at which version. */
 const STAMP = /nuxt-backend eject: ([^@\s]+)@([\w.+-]+)/
@@ -25,9 +30,17 @@ export interface Ejectable {
   /** What `eject` takes: `PricingPlanCard`, `page:pricing`, `email:invite`. */
   target: string
   kind: 'part' | 'component' | 'page' | 'email'
-  /** Each file: its packaged source, relative to the package's root, and where it lands, relative to the app's. */
-  files: Array<{ source: string, destination: string }>
+  /**
+   * Each file: its packaged source, relative to the package's root, and
+   * where it lands, relative to the app's. A `shared` one is a stylesheet
+   * several copies load (the admin family's): written once, and kept when
+   * the app already has it.
+   */
+  files: Array<{ source: string, destination: string, shared?: true }>
 }
+
+/** The admin family's stylesheet, which every admin file that renders a `data-admin` hook loads beside it. */
+const ADMIN_STYLESHEET = 'src/runtime/auth/components/admin/admin.css'
 
 /** Where an app keeps its components and pages: `app/` (Nuxt 4) when it has one. */
 function srcDir(rootDir: string): string {
@@ -42,24 +55,32 @@ function packaged(path: string): string | undefined {
   return undefined
 }
 
-/** Everything `eject` can copy, in the order `--list` prints it. */
+/** The file an app's page at `path` has; `undefined` for a path no file name gives. */
+function pageDestination(rootDir: string, path: string): string | undefined {
+  const file = pageFile(path)
+  return file && posix.join(srcDir(rootDir), 'pages', `${file}.vue`)
+}
+
+/** Everything `eject` can copy, in the order `--list` prints it, each page at its default path. */
 export function ejectables(rootDir: string): Ejectable[] {
   const app = srcDir(rootDir)
   const components = REGISTERED_UI.map((entry): Ejectable => {
-    const base = `src/runtime/vue/components/${uiPath(entry)}`
-    const files = [{ source: `${base}.vue`, destination: posix.join(app, 'components', `${entry.name}.vue`) }]
+    const base = `src/runtime/${uiPath(entry)}`
+    const files: Ejectable['files'] = [{ source: `${base}.vue`, destination: posix.join(app, 'components', `${entry.name}.vue`) }]
     if (packaged(`${base}.css`)) files.push({ source: `${base}.css`, destination: posix.join(app, 'components', `${entry.name}.css`) })
+    const vue = packaged(`${base}.vue`)
+    if (vue && readFileSync(vue, 'utf8').includes('<style src="./admin.css">')) files.push({ source: ADMIN_STYLESHEET, destination: posix.join(app, 'components', 'admin.css'), shared: true })
     return { target: entry.name, kind: entry.kind === 'part' ? 'part' : 'component', files }
   })
   const pages = BACKEND_PAGE_DEFS.map((def): Ejectable => ({
     target: `page:${def.key}`,
     kind: 'page',
-    files: [{ source: `src/runtime/vue/pages/${def.file}.vue`, destination: posix.join(app, 'pages', `${def.defaultPath.replace(/^\//, '') || 'index'}.vue`) }],
+    files: [{ source: `src/runtime/pages/${def.file}.vue`, destination: pageDestination(rootDir, def.defaultPath)! }],
   }))
   const emails = (Object.keys(PACKAGED_EMAIL_TEMPLATES) as EmailTemplateName[]).map((name): Ejectable => ({
     target: `email:${name}`,
     kind: 'email',
-    files: [{ source: `src/convex/emails/${emailTemplateFile(name)}`, destination: posix.join(resolveFunctionsDir(rootDir), 'emails', emailTemplateFile(name)) }],
+    files: [{ source: `src/convex/email/emails/${emailTemplateFile(name)}`, destination: posix.join(resolveFunctionsDir(rootDir), 'emails', emailTemplateFile(name)) }],
   }))
   return [...components, ...pages, ...emails]
 }
@@ -91,16 +112,23 @@ export function closeMatches(target: string, names: readonly string[]): string[]
  * A packaged `.vue` file's imports as an app's copy reads them: the part
  * types and the accessibility helpers by their aliases (`#backend/parts`,
  * `#backend/a11y`), and every other file of the package's runtime through
- * `#backend/runtime`, which the module points at it.
+ * `#backend/runtime`, which the module points at it. A stylesheet it loads
+ * (`<style src>`) is read the same way, but for those copied beside it,
+ * named in `beside`.
  */
-export function rewriteImports(text: string, source: string): string {
-  const from = posix.dirname(source.replace(/^src\/runtime\/vue\//, ''))
-  return text.replace(/from '(\.{1,2}\/[^']+)'/g, (match, specifier: string) => {
-    const target = posix.normalize(posix.join(from, specifier))
-    if (target === 'parts') return 'from \'#backend/parts\''
-    if (target === 'a11y') return 'from \'#backend/a11y\''
-    return `from '#backend/runtime/${target}'`
-  })
+export function rewriteImports(text: string, source: string, beside: readonly string[] = []): string {
+  const from = posix.dirname(source.replace(/^src\/runtime\//, ''))
+  const runtime = (specifier: string) => posix.normalize(posix.join(from, specifier))
+  return text
+    .replace(/from '(\.{1,2}\/[^']+)'/g, (match, specifier: string) => {
+      const target = runtime(specifier)
+      if (target === 'parts') return 'from \'#backend/parts\''
+      if (target === 'core/a11y') return 'from \'#backend/a11y\''
+      return `from '#backend/runtime/${target}'`
+    })
+    .replace(/<style src="(\.{1,2}\/[^"]+)"/g, (match, specifier: string) => beside.some(file => posix.basename(file) === posix.basename(specifier))
+      ? match
+      : `<style src="#backend/runtime/${runtime(specifier)}"`)
 }
 
 /** The `definePageMeta` a packaged page's copy needs: the guard the module puts on its own page. */
@@ -112,76 +140,73 @@ function pageMeta(key: string): string | null {
 }
 
 /**
- * A packaged email's copy: its own source (src/convex/emails/), the blocks
+ * A packaged email's copy: its own source (src/convex/email/emails/), the blocks
  * and words as the package writes them, stamped, its imports on
  * `nuxt-backend/email`, which exports every type and helper it reads.
  */
-function emailCopy(name: EmailTemplateName, text: string, stamp: string): string {
-  const source = text.replace(/from '\.\.\/email-(?:templates|helpers)\.js'/g, 'from \'nuxt-backend/email\'')
+function emailCopy(name: EmailTemplateName, text: string, stamp: string, listedIn: string): string {
+  const source = text.replace(/from '\.\.\/(?:templates|helpers)\.js'/g, 'from \'nuxt-backend/email\'')
   return [
     `// ${stamp}`,
-    `// Sent in place of the packaged \`${name}\` email: ../email.ts lists it in \`setupEmail\`'s \`templates\`.`,
+    `// Sent in place of the packaged \`${name}\` email: ${listedIn}.`,
     source,
   ].join('\n')
 }
 
+/** The module an ejected email is imported from in backend.ts. */
+const emailModule = (name: string): string => `./emails/${emailTemplateFile(name as EmailTemplateName).replace(/\.ts$/, '')}`
+
+/** The import of an ejected email in backend.ts. */
+const templateImport = (name: string) => ({ name, from: emailModule(name), named: true })
+
 /**
- * Add an ejected email to `setupEmail`'s `templates` in the functions directory's email.ts.
- * `false` when the file's call has a shape this cannot edit safely: the
+ * List an ejected email in `defineBackend({ email: { templates } })` of backend.ts's text.
+ * `false` when the file has a shape this cannot edit safely: the
  * caller then names the line to add.
  */
-export function addEmailTemplate(text: string, name: string): string | false {
-  const file = emailTemplateFile(name as EmailTemplateName).replace(/\.ts$/, '')
-  if (text.includes(`from './emails/${file}'`)) return text
-  const imported = `import { ${name} } from './emails/${file}'\n`
-  const lastImport = [...text.matchAll(/^import .+$/gm)].at(-1)
-  const withImport = lastImport ? `${text.slice(0, lastImport.index + lastImport[0].length + 1)}${imported}${text.slice(lastImport.index + lastImport[0].length + 1)}` : `${imported}${text}`
-  if (/templates: \{/.test(withImport)) return withImport.replace(/templates: \{/, `templates: { ${name},`)
-  if (/setupEmail\(components\)/.test(withImport)) return withImport.replace(/setupEmail\(components\)/, `setupEmail(components, { templates: { ${name} } })`)
-  if (/setupEmail\(components, \{/.test(withImport)) return withImport.replace(/setupEmail\(components, \{/, `setupEmail(components, { templates: { ${name} },`)
-  return false
+export function addEmailTemplate(text: string, name: string): Promise<string | false> {
+  return addBackendOption(text, { path: ['email', 'templates'], key: name, text: name }, [templateImport(name)])
 }
 
-/** What `eject` wrote, or why it wrote nothing. */
+/** What `eject` wrote, or would write. */
 export interface EjectReport {
+  /** What was ejected, as `--list` names it. */
   target: string
+  /** The package's version, stamped in each file. */
   version: string
+  /** The files, relative to the app's root. */
   written: string[]
-  /** A step left to do by hand: the email template to add when `email.ts` has a shape `eject` does not edit. */
+  /** A step left to do by hand: the email template to add when `backend.ts` has a shape `eject` does not edit. */
   todo?: string
-}
-
-/** Thrown for a target `eject` cannot copy: unknown, or a file in the way. */
-export class EjectError extends Error {
-  override name = 'EjectError'
 }
 
 /** Writes a file of the app's, recording what it wrote. */
 type Write = (destination: string, text: string) => void
 
-/** Copy an email template: its override file, and its place in `setupEmail`'s templates; the step left when `email.ts` has a shape this cannot edit. */
-function copyEmail(rootDir: string, found: Ejectable, stamp: string, write: Write): string | undefined {
+/** Copy an email template: its override file, and its place in `defineBackend({ email: { templates } })`; the step left when `backend.ts` has a shape this cannot edit. */
+async function copyEmail(rootDir: string, found: Ejectable, stamp: string, write: Write): Promise<string | undefined> {
   const name = found.target.slice('email:'.length) as EmailTemplateName
   const file = found.files[0]!
   const source = packaged(file.source)
-  if (!source) throw new EjectError(`The installed nuxt-backend ships no ${file.source}: reinstall it, then eject again.`)
-  write(file.destination, emailCopy(name, readFileSync(source, 'utf8'), stamp))
-  const emailPath = posix.join(resolveFunctionsDir(rootDir), 'email.ts')
+  if (!source) throw new CommandFailure({ code: 'source-missing', message: `The installed nuxt-backend ships no ${file.source}: reinstall it, then eject again.` })
+  const call = '`defineBackend({ email: { templates } })`'
+  const emailPath = posix.join(resolveFunctionsDir(rootDir), BACKEND_FILE)
+  write(file.destination, emailCopy(name, readFileSync(source, 'utf8'), stamp, `../${posix.basename(emailPath)} lists it in ${call}`))
   const emailFile = join(rootDir, emailPath)
   const before = existsSync(emailFile) ? readFileSync(emailFile, 'utf8') : undefined
-  const edited = before === undefined ? false : addEmailTemplate(before, name)
-  if (edited === false) return `Add \`${name}\` to \`setupEmail\`'s \`templates\` in ${emailPath}: \`import { ${name} } from './emails/${emailTemplateFile(name).replace(/\.ts$/, '')}'\`.`
+  const edited = before === undefined ? false : await addEmailTemplate(before, name)
+  if (edited === false) return `Add \`${name}\` to ${call} in ${emailPath}: \`${importLine(templateImport(name))}\`.`
   if (edited !== before) write(emailPath, edited)
   return undefined
 }
 
-/** A packaged `.vue` file as the app's copy holds it: stamped, its imports on the package's aliases, a page with its guard, and its stylesheet beside it. */
+/** A packaged `.vue` file as the app's copy holds it: stamped, its imports on the package's aliases, and a page with its guard. Its `<style src>` names the stylesheets copied beside it. */
 function vueCopy(found: Ejectable, source: string, text: string, stamp: string): string {
-  let copy = `<!-- ${stamp} -->\n${rewriteImports(text, source)}`
+  const beside = found.files.filter(other => other.source.endsWith('.css')).map(other => other.destination)
+  let copy = `<!-- ${stamp} -->\n${rewriteImports(text, source, beside)}`
   const meta = found.kind === 'page' ? pageMeta(found.target.slice('page:'.length)) : null
   if (meta) copy = copy.replace(/\ndefineOptions\(/, `\n${meta}\ndefineOptions(`)
-  const css = found.files.find(other => other.source.endsWith('.css'))
-  return css ? `${copy.trimEnd()}\n\n<style src="./${posix.basename(css.destination)}"></style>\n` : copy
+  return copy
 }
 
 /** The ejectable a target names, or the error that names the close matches. */
@@ -189,31 +214,66 @@ function find(rootDir: string, target: string): Ejectable {
   const all = ejectables(rootDir)
   const found = all.find(entry => entry.target === target) ?? all.find(entry => entry.target.toLowerCase() === target.toLowerCase())
   if (found) return found
-  const matches = closeMatches(target, all.map(entry => entry.target))
-  throw new EjectError(`\`${target}\` is no part, page or email to eject.${matches.length ? ` Did you mean ${matches.map(name => `\`${name}\``).join(', ')}?` : ''} \`npx nuxt-backend eject --list\` prints them all.`)
+  const matches = closeMatches(target, [...all.map(entry => entry.target), 'api'])
+  throw refusal(`\`${target}\` is no part, page or email to eject.${matches.length ? ` Did you mean ${matches.map(name => `\`${name}\``).join(', ')}?` : ''} \`npx nuxt-backend eject --list\` prints them all.`)
 }
 
-/** Copy one packaged part, component, page or email into the app at `rootDir`. */
-export function eject(rootDir: string, target: string, options: { force?: boolean } = {}): EjectReport {
-  const found = find(rootDir, target)
-  const version = installedVersion(rootDir)
-  const stamp = `nuxt-backend eject: ${found.target}@${version}`
-  const taken = found.files.filter(file => existsSync(join(rootDir, file.destination)))
-  if (taken.length && !options.force) throw new EjectError(`${taken.map(file => file.destination).join(' and ')} already exists: pass --force to overwrite it.`)
+/** A page where nuxt.config puts it: `backend.pages.<key>` moves it. Any other target as it is. */
+async function placed(rootDir: string, found: Ejectable): Promise<Ejectable> {
+  if (found.kind !== 'page') return found
+  const key = BACKEND_PAGE_DEFS.find(def => `page:${def.key}` === found.target)!.key
+  const options = await loadedBackendOptions(appConfigLoader(rootDir))
+  if (!options) throw refusal(`no nuxt.config loaded here, and it says where \`${found.target}\` is. Run this in the app's folder, or fix the error \`npx nuxt prepare\` prints, then eject again.`)
+  const path = resolvePagePath(options.pages, key)
+  const destination = pageDestination(rootDir, path)
+  if (!destination) throw refusal(`No page file name gives the path \`pages.${key}\` sets, \`${path}\`. Give the page a path with plain parameters, then eject again.`)
+  return { ...found, files: found.files.map(file => ({ ...file, destination })) }
+}
 
+/**
+ * `eject api`: every packaged function exported by name, in place of the
+ * star, so the app adds a function to its API by adding its name. A name
+ * backend.ts exports itself stays the app's, as it did over the star.
+ */
+async function ejectApi(rootDir: string, write: Write): Promise<void> {
+  const name = backendFileName(rootDir)
+  const file = await readBackendFile(rootDir)
+  if (!file) throw refusal(`There is no ${name} to edit.`, { fix: 'npx nuxt-backend init' })
+  if ('unreadable' in file) throw refusal(`Could not read ${name}: ${file.unreadable}.`)
+  const own = new Set([...file.exports, ...file.listed.map(entry => entry.name)])
+  const edited = await listPackagedFunctions(readFileSync(join(rootDir, name), 'utf8'), packagedFunctions().map(entry => entry.name).filter(entry => !own.has(entry)))
+  if (edited === false) throw refusal(`${name} has no \`export * from 'nuxt-backend/api'\`: it lists its functions already.`)
+  write(name, edited)
+}
+
+/** Copy one packaged part, component, page or email into the app at `rootDir`; a dry run only names the files. Refused: an unknown target, a file in the way. */
+export async function eject(rootDir: string, target: string, options: { force?: boolean, dryRun?: boolean } = {}): Promise<EjectReport> {
+  const version = installedVersion(rootDir)
   const written: string[] = []
   const write: Write = (destination, text) => {
+    written.push(destination)
+    if (options.dryRun) return
     mkdirSync(dirname(join(rootDir, destination)), { recursive: true })
     writeFileSync(join(rootDir, destination), text)
-    written.push(destination)
   }
+  if (target === 'api') {
+    await ejectApi(rootDir, write)
+    return { target, version, written }
+  }
+  const found = await placed(rootDir, find(rootDir, target))
+  const stamp = `nuxt-backend eject: ${found.target}@${version}`
+  const taken = found.files.filter(file => !file.shared && existsSync(join(rootDir, file.destination)))
+  if (taken.length && !options.force) throw refusal(`${taken.map(file => file.destination).join(' and ')} already exists: pass --force to overwrite it.`)
+
   if (found.kind === 'email') {
-    const todo = copyEmail(rootDir, found, stamp, write)
+    const todo = await copyEmail(rootDir, found, stamp, write)
     return { target: found.target, version, written, ...(todo ? { todo } : {}) }
   }
   for (const file of found.files) {
+    // The admin family's rules, once: an earlier copy wrote them, and the app may have changed them since.
+    if (file.shared && existsSync(join(rootDir, file.destination))) continue
     const source = packaged(file.source)
-    if (!source) throw new EjectError(`The installed nuxt-backend ships no ${file.source}: reinstall it, then eject again.`)
+    if (!source) throw new CommandFailure({ code: 'source-missing', message: `The installed nuxt-backend ships no ${file.source}: reinstall it, then eject again.` })
     const text = readFileSync(source, 'utf8')
     write(file.destination, file.source.endsWith('.css') ? `/* ${stamp} */\n${text}` : vueCopy(found, file.source, text, stamp))
   }
@@ -274,8 +334,11 @@ export function packagedSource(installed: string, fetcher: typeof fetch = fetch)
 export function sourceOf(rootDir: string, ejected: EjectedFile): string | undefined {
   const entry = ejectables(rootDir).find(candidate => candidate.target === ejected.target)
   if (!entry) return undefined
+  // By the file's name first: an admin part's copy has its own stylesheet and the family's.
+  const named = entry.files.find(file => posix.basename(file.destination) === posix.basename(ejected.file))
+  if (named) return named.source
   const extension = posix.extname(ejected.file)
-  return entry.files.find(file => posix.extname(file.source) === extension)?.source
+  return entry.files.find(file => !file.shared && posix.extname(file.source) === extension)?.source
 }
 
 /** The part or component an ejected target names, for a message: `undefined` when this version has none by that name. */
@@ -288,45 +351,52 @@ export function stillShipped(target: string): boolean {
 /** The ejected file's path for a message, relative to the current directory. */
 export const shown = (rootDir: string, file: string) => relative(process.cwd(), join(rootDir, file)) || file
 
+/** One thing `eject --list` names. */
+export interface EjectTarget {
+  /** What `eject` takes: `PricingPlanCard`, `page:pricing`, `email:invite`, `api`. */
+  target: string
+  kind: Ejectable['kind'] | 'api'
+  /** Whether the app holds its own copy, or for `api` its own list. */
+  ejected: boolean
+}
+
+/** Every target, with whether the app owns it already. */
+async function listTargets(rootDir: string): Promise<Outcome<EjectTarget[]>> {
+  const file = await backendFileOf(rootDir)
+  const ejected = new Set(ejectedFiles(rootDir).map(file => file.target))
+  const data: EjectTarget[] = [
+    ...ejectables(rootDir).map(({ target, kind }) => ({ target, kind, ejected: ejected.has(target) })),
+    { target: 'api', kind: 'api', ejected: file !== null && !file.star && file.listed.length > 0 },
+  ]
+  return { data, lines: data.map(entry => `${entry.ejected ? '✓' : ' '} ${entry.target.padEnd(28)} ${entry.kind}`) }
+}
+
 export const ejectCommand = withContract('eject', {
   sideEffects: ['writes project files'],
   byFlag: { '--list': ['reads only'] },
-  json: 'each file it wrote, with the version stamped in it: `{ target, version, written, todo? }`; with `--list`, `[{ target, kind, ejected }]`',
+  data: '`{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`',
   exitCodes: {
     0: 'the source was copied',
-    1: 'the name is unknown, or a file is in the way and `--force` was not given',
+    2: 'no target, an unknown one, a file is in the way and `--force` was not given, or no page file gives the path nuxt.config sets',
   },
-}, defineCommand({
-  meta: { name: 'eject', description: 'Copy a part\'s, a page\'s or an email\'s packaged source into the app, stamped with its version, so the app owns it' },
+}, {
+  meta: { name: 'eject', description: 'Copy a part\'s, a page\'s or an email\'s packaged source into the app, stamped with its version, so the app owns it; api lists the packaged functions backend.ts exports, by name' },
   args: {
-    target: { type: 'positional', description: 'A part or a component (`PricingPlanCard`), `page:<key>` or `email:<name>`', required: false },
-    cwd: { type: 'string', description: 'Project directory', default: '.' },
-    list: { type: 'boolean', description: 'Print every name it can eject, and change nothing', default: false },
-    force: { type: 'boolean', description: 'Overwrite a file of that name already in the app', default: false },
-    json: { type: 'boolean', description: 'Machine-readable output', default: false },
+    'target': { type: 'positional', description: 'A part or a component (`PricingPlanCard`), `page:<key>`, `email:<name>`, or `api`: backend.ts\'s star as the list of the functions it exports', required: false },
+    'list': { type: 'boolean', description: 'Print every name it can eject, and change nothing', default: false },
+    'force': { type: 'boolean', description: 'Overwrite a file of that name already in the app', default: false },
+    'dry-run': { type: 'boolean', description: 'Name the files it would write, and write none', default: false },
   },
-  run({ args }) {
-    const rootDir = resolve(process.cwd(), args.cwd)
-    if (args.list || !args.target) {
-      const ejected = new Set(ejectedFiles(rootDir).map(file => file.target))
-      const list = ejectables(rootDir).map(entry => ({ target: entry.target, kind: entry.kind, ejected: ejected.has(entry.target) }))
-      console.log(args.json ? JSON.stringify(list, null, 2) : list.map(entry => `${entry.ejected ? '✓' : ' '} ${entry.target.padEnd(28)} ${entry.kind}`).join('\n'))
-      if (!args.list && !args.target) process.exitCode = 1
-      return
-    }
-    try {
-      const report = eject(rootDir, args.target, { force: args.force })
-      if (args.json) {
-        console.log(JSON.stringify(report, null, 2))
-        return
-      }
-      for (const file of report.written) console.log(`✔ ${shown(rootDir, file).padEnd(40)} from nuxt-backend ${report.version}`)
-      if (report.todo) console.log(`  ↳ ${report.todo}`)
-    }
-    catch (error) {
-      if (!(error instanceof EjectError)) throw error
-      console.error(`[nuxt-backend] eject: ${error.message}`)
-      process.exitCode = 1
+  async run({ args, rootDir, dryRun }): Promise<Outcome<EjectReport | EjectTarget[]>> {
+    if (args.list) return listTargets(rootDir)
+    if (!args.target) throw refusal('name what to eject: a part or a component, page:<key>, email:<name> or api.', { code: 'usage', fix: 'npx nuxt-backend eject --list' })
+    const data = await eject(rootDir, args.target, { force: args.force, dryRun })
+    return {
+      data,
+      lines: [
+        ...data.written.map(file => `${dryRun ? '→' : '✔'} ${shown(rootDir, file).padEnd(40)} from nuxt-backend ${data.version}`),
+        ...data.todo ? [`  ↳ ${data.todo}`] : [],
+      ],
     }
   },
-}))
+})

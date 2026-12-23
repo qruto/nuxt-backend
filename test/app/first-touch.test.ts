@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp } from '#imports'
-import { backendError } from '../../src/convex/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { backendError } from '#hub/errors'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 
 // The growth funnel's first-touch plugin on the test's own Nuxt app, over
 // the backend mock: on an address with `utm_*` parameters, a signed-in
@@ -30,23 +30,23 @@ mockNuxtImport('useRouter', original => () => router.starting
   : (original as () => unknown)())
 const current = router.current
 
-const { default: plugin } = await import('../../src/runtime/vue/plugins/first-touch')
+const { default: plugin } = await import('../../src/runtime/plugins/first-touch')
 
 // The claim loads on demand: its first load is a cold transform under the test runner.
 const LOADED = { timeout: 15_000 }
-const RECORD = 'audit:recordSource'
+const RECORD = 'backend:recordSource'
 const TAGGED = { utm_source: 'newsletter', utm_campaign: 'launch', ref: 'ignored' }
 const TOUCH = { touch: { source: 'newsletter', campaign: 'launch' } }
 
 // The page remembers which campaigns it sent, by account, for as long as it is open: a new account per test.
 let account = 0
-let backend: BackendMock
+let backend: MockBackend
 let mounted: () => Promise<void>
 
 /** Install the plugin on the app, as Nuxt does at start, with the person `user` says signed in. */
-function start(user: Record<string, unknown> | null = {}, init: Parameters<typeof createBackendMock>[0] = {}): void {
+function start(user: Record<string, unknown> | null = {}, init: Parameters<typeof mockBackend>[0] = {}): void {
   router.hooks.length = 0
-  backend = createBackendMock({ ...init, ...(user ? { user: { id: `user-${++account}`, ...user } } : {}) })
+  backend = mockBackend({ ...init, ...(user ? { user: { id: `user-${++account}`, ...user } } : {}) })
   backend.stub(RECORD, () => ({ source: 'newsletter' }))
   const nuxtApp = useNuxtApp()
   const hooks: Array<() => void> = []
@@ -75,7 +75,7 @@ beforeEach(() => {
   router.hooks.length = 0
   current.value = { query: {} }
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 describe('the first-touch plugin', { timeout: 20_000 }, () => {
   it('sends a signed-in person\'s campaign once the app mounts on an address that carries one', async () => {

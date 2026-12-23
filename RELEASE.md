@@ -7,10 +7,30 @@ Everything happens in CI. There is no release script to run locally and no npm t
 anywhere — publishing signs in with OIDC, which only a job running from `main` in the `Release`
 environment can do.
 
+## Release lines
+
+`main` holds the released version and nothing else: nuxt-backend.dev builds from it, and `Release`
+publishes only from it. The next release is built on its own line, `release/<line>` (now
+`release/0.7`), cut from `main`:
+
+- Every pull request for the next release targets the line, or a pull request stacked on one. CI
+  and the pkg.pr.new preview run on its pushes as on `main`'s, Vercel builds it as a preview that
+  search engines skip ([website/README.md](./website/README.md#what-deploys)), and the
+  `release-line-gate` ruleset gates its merges as `main-pr-gate` gates `main`'s
+  ([.github/rulesets](./.github/rulesets/README.md)).
+- A fix for the released version goes to `main`, ships as a patch if it must, and reaches the line
+  through a pull request from `main` into it.
+- Accepting the release is one pull request from the line into `main`, squash-merged like any
+  other; the line's own pull requests keep their commits on GitHub. That merge changes
+  nuxt-backend.dev, so make it on the day you cut the release.
+- The line is not Release Prepare's branch: that one is `release/vX.Y.Z`, made from `main` for the
+  release commit alone.
+
 ## Cut a release
 
 **Before you start.**
 
+- **The line is in `main`.** Merge the release line into `main` first (*Release lines* above).
 - **Production is what you release.** `main` deploys nuxt-backend.dev on every merge: check the
   playground there before cutting the release.
 - **Run CI on `main` if nothing merged for a while** — Actions → CI → Run workflow. Its `pack`
@@ -389,6 +409,10 @@ the June test publish satisfies that, so nothing has to be published by hand.
 
 ## After a release
 
+- **The next line.** Cut `release/<next>` from the release commit
+  (`gh api repos/qruto/nuxt-backend/git/refs -f ref=refs/heads/release/0.8 -f sha=<sha>`). Its first
+  pull request adds the line to `git.deploymentEnabled` in `website/vercel.json`. The finished line
+  can go once its pull request into `main` has merged.
 - **The docs site.** nuxt-backend.dev deploys from this repository (Vercel, root `website`), so the
   release commit is also a site deploy. Check that production redeployed on that commit, that the
   API reference it serves is the one `pnpm docs:reference` generated for the tag (the `API reference
@@ -398,12 +422,13 @@ the June test publish satisfies that, so nothing has to be published by hand.
 - **The upgrade fixture.** Snapshot the starter this release shipped, so the next release's
   `doctor --fix` is tested against it: `node scripts/upgrade-fixture.mjs <tag> <version>`, point
   `UPGRADE_BASE` in `test/helpers/upgrade-fixture.ts` at the new label, empty `ADDED_SINCE_BASE`
-  there, and delete the old snapshot. The repair tests in `test/unit/cli-upgrade.test.ts` need
-  nothing: they take a file, a mount and a forward out of their own copy (`DRIFT` there).
+  there, and delete the old snapshot's `starter.json` (`0.6.0/surface.json` stays: 0.7's rename map
+  is checked against it). The repair tests in `test/unit/cli-upgrade.test.ts` need nothing: they
+  take a file, a mount and a forward out of their own copy (`DRIFT` there).
 - **Deprecate the test publish.** `npm deprecate nuxt-backend@0.1.0 "Test publish — use >=0.2.0"`
   (see *Version numbers* above), then close the issues the release fixes. Only after the 0.2.0
   publish: the templates depend on `nuxt-backend: latest`, and until then `latest` is 0.1.0.
-  Then drop the pre-release note from the [templates page](./website/content/docs/01.start/4.templates.md).
+  Then drop the pre-release note from the [templates page](./website/content/docs/01.start/04.templates.md).
 - **Registry.** The package is listed on [nuxt.com/modules](https://nuxt.com/modules) through
   [nuxt/modules](https://github.com/nuxt/modules): `modules/backend.yml` there, kept in sync weekly
   from this repository's `package.json` and the published `dist/module.json` (its `docs` field is

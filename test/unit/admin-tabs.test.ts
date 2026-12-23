@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeAppTab, ADMIN_TABS, adminAppTabs, DEFAULT_APP_TAB_ORDER, readAdminTab, sortAdminTabs } from '../../src/runtime/vue/components/admin/admin-tabs'
+import { activeAppTab, ADMIN_TABS, adminAppTabs, DEFAULT_APP_TAB_ORDER, readAdminTab, sortAdminTabs } from '../../src/runtime/auth/components/admin/admin-tabs'
 import { adoptChildPages } from '../../src/pages'
 
 // The admin console's own tabs: what `adminTab` in page meta says, which

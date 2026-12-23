@@ -1,12 +1,14 @@
-import { siteFromCloudUrl } from '../../convex/urls'
-import { billingEnvironment } from '../../convex/environment'
-import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec } from '../../env-push'
-import { isHttpUrl } from '../../preflight'
+import { siteFromCloudUrl } from '../../convex/core/urls'
+import { billingEnvironment } from '../../convex/core/environment'
+import { ConvexCliError, runConvex } from '../../convex-cli'
+import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFlags, deploymentFunctionSpec } from '../../env-push'
+import { isHttpUrl } from '../../diagnostics/preflight'
+import { CommandFailure } from '../failure'
 import type { Environment } from './provider'
+import { type DeployedProvider, readDeployedProvider } from './target'
 
 // Where `billing sync` writes: the deployment the Convex CLI acts on, read
-// before anything is written; the webhook endpoint that belongs to it; and
-// whether it can load the products the sync pushed.
+// before anything is written, and the webhook endpoint that belongs to it.
 
 /** What `billing sync` reads from the deployment it writes, before writing anything. */
 export interface SyncDeployment {
@@ -26,6 +28,8 @@ export interface SyncDeployment {
    * name is set.
    */
   billingEnvironment: Environment | null
+  /** The provider its `BILLING_PROVIDER` names: whose key `BILLING_ACCESS_TOKEN` is when the env here names none. */
+  billingProvider: DeployedProvider
 }
 
 /** Read {@link SyncDeployment}: the function spec and the env names side by side. */
@@ -34,10 +38,46 @@ export async function readSyncDeployment(rootDir: string, prod: boolean): Promis
     deploymentFunctionSpec(rootDir, { prod }),
     deploymentEnvNames(rootDir, { prod }),
   ])
-  return {
-    url: spec?.url ?? null,
-    envNames,
-    billingEnvironment: envNames === null ? null : await deployedBillingEnvironment(rootDir, prod, envNames),
+  const [environment, billingProvider] = await Promise.all([
+    envNames === null ? null : deployedBillingEnvironment(rootDir, prod, envNames),
+    readDeployedProvider(rootDir, envNames, prod),
+  ])
+  return { url: spec?.url ?? null, envNames, billingEnvironment: environment, billingProvider }
+}
+
+/**
+ * Whether a page of the entitlements has a user's or a workspace's credit
+ * balance under one of `meterIds`, and the cursor of the next page. One of
+ * an entity that is gone is left out: no resync visits it.
+ */
+export const balancesLeftQuery = (meterIds: string[], cursor: string | null): string => `const read = await ctx.db.query("billingEntitlements").paginate({ numItems: 1000, cursor: ${JSON.stringify(cursor)} })
+for (const row of read.page) {
+  if (!row.meters.some(meter => meter.balance > 0 && ${JSON.stringify(meterIds)}.includes(meter.meterId))) continue
+  const id = ctx.db.normalizeId("organization", row.userId) ?? ctx.db.normalizeId("user", row.userId)
+  if (id && await ctx.db.get(id)) return { left: true, next: null }
+}
+return { left: false, next: read.isDone ? null : read.continueCursor }`
+
+/**
+ * Whether the deployment still keeps a credit balance under one of Polar's
+ * meter ids, as 0.6 cached it: `billing resync` moves each to the
+ * catalog's meter. A deployment the backend was never pushed to keeps none;
+ * one that cannot be read stops the command, since a guess could cost a
+ * customer their credits.
+ */
+export async function balancesLeft(rootDir: string, prod: boolean, meterIds: string[], run: typeof runConvex = runConvex): Promise<boolean> {
+  let cursor: string | null = null
+  try {
+    for (;;) {
+      const { stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', '--inline-query', balancesLeftQuery(meterIds, cursor)])
+      const page = JSON.parse(stdout) as { left: boolean, next: string | null }
+      if (page.left || page.next === null) return page.left
+      cursor = page.next
+    }
+  }
+  catch (error) {
+    if (error instanceof ConvexCliError && error.components) return false
+    throw new CommandFailure({ code: 'credits-unread', kind: 'unanswered', message: `the deployment could not be read for credit balances 0.6 left there, which this sync would empty, so nothing was synced: ${error instanceof Error ? error.message : String(error)}` })
   }
 }
 
@@ -103,7 +143,7 @@ export function planWebhook(option: string | undefined, { prod, deployment, env 
   if (option && !isHttpUrl(option)) return { refusal: '--webhook takes an http(s) URL, or off.' }
   const flag = prod ? ' --prod' : ''
   const unavailable = ({ reason, remedy }: Unavailable): WebhookPlan => prod
-    ? { refusal: `--env production refused: ${reason} ${remedy}, or pass --webhook off to leave the webhook alone.` }
+    ? { refusal: `${reason} ${remedy}, or pass --webhook off to leave the webhook alone.` }
     : { skip: `Webhook skipped: ${reason} ${remedy}.` }
 
   const target = option ? { url: option } : derivedWebhookUrl(deployment, env, flag)
@@ -133,14 +173,14 @@ interface Unavailable {
 function derivedWebhookUrl(deployment: SyncDeployment, env: Record<string, string | undefined>, flag: string): { url: string } | Unavailable {
   const passUrl = 'Pass --webhook <url>'
   const tunnel = `${passUrl} — a public tunnel to it`
-  const site = env.NUXT_PUBLIC_CONVEX_SITE_URL || (deployment.url ? siteFromCloudUrl(deployment.url) : null)
+  const site = env.NUXT_PUBLIC_BACKEND_SITE_URL || (deployment.url ? siteFromCloudUrl(deployment.url) : null)
   if (site) {
     const url = `${site.replace(/\/+$/, '')}/billing/events`
     return isLoopback(url) ? { reason: `the site URL is on this machine (${site}), where the provider cannot deliver.`, remedy: tunnel } : { url }
   }
   if (!deployment.url) return { reason: `the deployment could not be read (\`npx convex function-spec${flag}\` failed), so its site URL is unknown.`, remedy: passUrl }
   if (isLoopback(deployment.url)) return { reason: `the deployment runs on this machine (${deployment.url}), where the provider cannot deliver.`, remedy: tunnel }
-  return { reason: `no site URL derives from the deployment's own (${deployment.url}).`, remedy: 'Set NUXT_PUBLIC_CONVEX_SITE_URL, or pass --webhook <url>' }
+  return { reason: `no site URL derives from the deployment's own (${deployment.url}).`, remedy: 'Set NUXT_PUBLIC_BACKEND_SITE_URL, or pass --webhook <url>' }
 }
 
 /**
@@ -152,28 +192,4 @@ function deploymentMismatch(url: string, deploymentUrl: string | null, flag: str
   const deploymentSlug = deploymentUrl ? CLOUD_URL.exec(deploymentUrl)?.[1] : undefined
   if (!endpointSlug || !deploymentSlug || endpointSlug === deploymentSlug) return null
   return `The webhook URL ${url} is deployment ${endpointSlug}'s, but its secret would be stored on ${deploymentSlug}, the deployment \`convex env set${flag}\` writes. Pass --webhook with ${deploymentSlug}'s URL, or correct the site URL in the env.`
-}
-
-/**
- * Why the deployment cannot load the products this sync pushed, and what to
- * run instead — or null when it can. It reads them with its own access
- * token, from its own billing environment; an environment that differs from
- * the sync's would load the other catalog.
- */
-export function productsRefreshBlocker(deployment: SyncDeployment, environment: Environment, prod: boolean): string | null {
-  const flag = prod ? ' --prod' : ''
-  const refresh = `\`npx convex run${flag} billing:syncProducts\``
-  const where = deploymentLabel(deployment.url, prod)
-  if (deployment.envNames === null) return `the deployment's env could not be read. Once it is reachable, run ${refresh}.`
-  if (!deployment.envNames.includes('BILLING_ACCESS_TOKEN')) {
-    return prod
-      ? `${where} has no BILLING_ACCESS_TOKEN, so it cannot read the products. Set the production organization token there (\`npx convex env set --prod BILLING_ACCESS_TOKEN\` asks for it), then run ${refresh}.`
-      : `${where} has no BILLING_ACCESS_TOKEN yet, so it cannot read the products. Forward it from .env.local with \`npx nuxt-backend env push\`, then run ${refresh}.`
-  }
-  if (deployment.billingEnvironment !== null && deployment.billingEnvironment !== environment) {
-    const why = deployment.envNames.includes('BACKEND_ENVIRONMENT') ? 'BACKEND_ENVIRONMENT says so' : 'BACKEND_ENVIRONMENT is unset'
-    const fix = environment === 'production' ? `Run \`npx convex env set${flag} BACKEND_ENVIRONMENT production\`` : `Set BACKEND_ENVIRONMENT to development, preview or sandbox (\`npx convex env set${flag} BACKEND_ENVIRONMENT sandbox\`)`
-    return `${where} runs the ${deployment.billingEnvironment} billing environment (${why}), not ${environment}, so it would load the other catalog. ${fix}, then ${refresh}.`
-  }
-  return null
 }

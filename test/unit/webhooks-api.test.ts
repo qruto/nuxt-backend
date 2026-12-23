@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setupWebhooks, type SetupWebhooksOptions } from '../../src/convex/integrations/webhooks'
-import { RECENT_SIGN_IN_SECONDS } from '../../src/convex/constants'
+import { setupWebhooks, type SetupWebhooksOptions } from '../../src/convex/auth/admin/webhooks'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 
-// The log's own module, setupWebhooks. `getWebhookDeliveries` serves the
+// The log's own module, setupWebhooks. `listAdminWebhooks` serves the
 // deployment-wide delivery log — every account's provider delivery ids,
 // event types, outcomes and handler errors —
 // so it answers an administrator now, in person, the role read fresh from
-// the user table, never from the token. Anyone else reads `null`, never an
-// error: the DevTools panel subscribes to it reactively, and a throwing
-// query would be retried on every reconnect. `replayWebhookDelivery` is an
+// the user table, never from the token. Anyone else is refused in words
+// (`unauthenticated`, `forbidden`), which the console and DevTools read
+// from the query's error. `replayWebhook` is an
 // administrator's write: in person, recently signed in, and only for a
 // delivery the log holds.
 
@@ -20,11 +20,14 @@ const findOne = 'ref:findOne'
 const components = {
   backend: {
     adapter: { findOne },
-    webhooks: { record: 'ref:webhooks.record', find: 'ref:webhooks.find', listRecent, entry, markReplayed },
+    webhooks: { record: 'ref:webhooks.record', settle: 'ref:webhooks.settle', listRecent, entry, markReplayed },
   },
 }
 
 const log = [{ service: 'billing', deliveryId: 'wh_1', type: 'order.paid', outcome: 'ok', receivedAt: 1 }]
+
+/** The log as an administrator reads it here, where no BACKEND_ENVIRONMENT is set: nothing replays. */
+const served = log.map(row => ({ ...row, canReplay: false }))
 
 const member = { subject: 'u1', email: 'member@example.com' }
 const admin = { ...member, role: 'admin' }
@@ -42,14 +45,14 @@ function read(claims: Record<string, unknown> | null, options: SetupWebhooksOpti
     auth: { getUserIdentity: vi.fn(async () => claims) },
     runQuery: vi.fn(async (ref: unknown, _args?: unknown) => ref === listRecent ? log : ref === findOne ? stored : null),
   }
-  return { ctx, result: (webhooks.api.getWebhookDeliveries as unknown as Handler)._handler(ctx, args) }
+  return { ctx, result: (webhooks.api.listAdminWebhooks as unknown as Handler)._handler(ctx, args) }
 }
 
-describe('getWebhookDeliveries — admin-only', () => {
-  it('answers a signed-out caller null, without reading the log', async () => {
+describe('listAdminWebhooks — admin-only', () => {
+  it('refuses a signed-out caller, without reading the log', async () => {
     const { ctx, result } = read(null)
 
-    await expect(result).resolves.toBeNull()
+    await expect(result).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
     expect(ctx.runQuery).not.toHaveBeenCalled()
   })
 
@@ -61,10 +64,10 @@ describe('getWebhookDeliveries — admin-only', () => {
     ['the admin role in a token, on an account demoted since', admin, { role: 'user' }],
     ['the admin role on a banned account', admin, { role: 'admin', banned: true }],
     ['the admin role in a token, on an account deleted since', admin, null],
-  ])('answers a signed-in member with %s null', async (_, claims, stored) => {
+  ])('refuses a signed-in member with %s', async (_, claims, stored) => {
     const { ctx, result } = read(claims, {}, {}, stored)
 
-    await expect(result).resolves.toBeNull()
+    await expect(result).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'admin_only' } })
     expect(ctx.runQuery).toHaveBeenCalledWith(findOne, { model: 'user', where: [{ field: '_id', value: 'u1' }] })
     expect(ctx.runQuery).not.toHaveBeenCalledWith(listRecent, expect.anything())
   })
@@ -72,25 +75,55 @@ describe('getWebhookDeliveries — admin-only', () => {
   it('serves an admin the log, passing the limit through', async () => {
     const { ctx, result } = read(admin, {}, { limit: 15 })
 
-    await expect(result).resolves.toBe(log)
+    await expect(result).resolves.toEqual(served)
     expect(ctx.runQuery).toHaveBeenCalledWith(listRecent, { limit: 15 })
   })
 
   it('reads a comma-separated role, as the admin plugin stores it', async () => {
-    await expect(read(member, {}, {}, { role: 'user, admin' }).result).resolves.toBe(log)
+    await expect(read(member, {}, {}, { role: 'user, admin' }).result).resolves.toEqual(served)
   })
 
   it('serves an admin promoted since their token was minted, and one named by id', async () => {
-    await expect(read(member, {}, {}, { role: 'admin' }).result).resolves.toBe(log)
-    await expect(read(member, { adminUserIds: ['u1'] }, {}, {}).result).resolves.toBe(log)
+    await expect(read(member, {}, {}, { role: 'admin' }).result).resolves.toEqual(served)
+    await expect(read(member, { adminUserIds: ['u1'] }, {}, {}).result).resolves.toEqual(served)
   })
 
-  it('answers an admin acting as someone else null', async () => {
-    await expect(read({ ...admin, impersonatedBy: 'admin-2' }).result).resolves.toBeNull()
+  it('refuses an admin acting as someone else', async () => {
+    await expect(read({ ...admin, impersonatedBy: 'admin-2' }).result).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'impersonating' } })
   })
 })
 
-describe('replayWebhookDelivery', () => {
+describe('listAdminWebhooks — which rows can be replayed', () => {
+  const paid = { service: 'billing', deliveryId: 'wh_1', type: 'order.paid', outcome: 'ok', receivedAt: 3 }
+  const sent = { service: 'email', deliveryId: 'msg_1', type: 'email.sent', outcome: 'ok', receivedAt: 2 }
+  const tally = { service: 'email', deliveryId: 'msg_x', outcome: 'invalid_signature', receivedAt: 1, count: 4 }
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it.each([
+    ['development', undefined, [true, true, false]],
+    ['production', ' Polar ', [true, true, false]],
+    ['development', 'stripe', [false, true, false]],
+    ['development', 'dodo', [false, true, false]],
+    ['production', 'creem', [false, true, false]],
+    // A typo sells through no provider, and the log still answers.
+    ['development', 'pollar', [false, true, false]],
+    ['preview', 'polar', [false, false, false]],
+  ])('on %s, selling through %s: %j', async (environment, provider, expected) => {
+    vi.stubEnv('BACKEND_ENVIRONMENT', environment)
+    vi.stubEnv('BILLING_PROVIDER', provider)
+    const webhooks = setupWebhooks(components)
+    const ctx = {
+      auth: { getUserIdentity: vi.fn(async () => admin) },
+      runQuery: vi.fn(async (ref: unknown) => ref === listRecent ? [paid, sent, tally] : ref === findOne ? admin : null),
+    }
+    const rows = await (webhooks.api.listAdminWebhooks as unknown as Handler)._handler(ctx, {}) as Array<{ canReplay: boolean }>
+    expect(rows.map(row => row.canReplay)).toEqual(expected)
+  })
+})
+
+describe('replayWebhook', () => {
   // A replay runs on a production or development deployment alone.
   beforeEach(() => {
     vi.stubEnv('BACKEND_ENVIRONMENT', 'development')
@@ -108,14 +141,14 @@ describe('replayWebhookDelivery', () => {
       runQuery: vi.fn(async (ref: unknown) => ref === findOne ? { role: claims?.role } : ref === entry ? held : null),
       runMutation: vi.fn(async (ref: unknown) => ref === markReplayed ? 42 : null),
     }
-    return { ctx, recordBackendEvent, result: (webhooks.api.replayWebhookDelivery as unknown as Handler)._handler(ctx, args) }
+    return { ctx, recordBackendEvent, result: (webhooks.api.replayWebhook as unknown as Handler)._handler(ctx, args) }
   }
 
   it.each([
     ['nobody signed in', null, 'unauthenticated'],
     ['a member', { ...member, authTime: Date.now() }, 'forbidden'],
     ['an admin acting as someone', { ...fresh(), impersonatedBy: 'admin-2' }, 'forbidden'],
-    ['an admin signed in long ago', { ...admin, authTime: Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 }, 'reauthentication_required'],
+    ['an admin signed in long ago', { ...admin, authTime: Date.now() - (RECENT_SIGN_IN_TTL + 60_000) }, 'reauthentication_required'],
   ])('refuses %s before any provider call', async (_, claims, code) => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
@@ -139,12 +172,23 @@ describe('replayWebhookDelivery', () => {
     const { ctx, recordBackendEvent, result } = replay(fresh(), { service: 'billing', deliveryId: 'wh_1' })
 
     await expect(result).resolves.toEqual({ replayedAt: 42 })
-    const request = (fetch.mock.calls[0] as unknown as [Request])[0]
-    expect(request.method).toBe('POST')
-    expect(request.url).toMatch(/\/v1\/webhooks\/events\/wh_1\/redeliver$/)
-    expect(request.url).toMatch(/^https:\/\/sandbox-api\.polar\.sh\//)
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.method).toBe('POST')
+    expect(String(url)).toMatch(/\/v1\/webhooks\/events\/wh_1\/redeliver$/)
+    expect(String(url)).toMatch(/^https:\/\/sandbox-api\.polar\.sh\//)
     expect(ctx.runMutation).toHaveBeenCalledWith(markReplayed, { service: 'billing', deliveryId: 'wh_1' })
     expect(recordBackendEvent).toHaveBeenCalledWith(ctx, { type: 'webhook.replayed', data: { service: 'billing', delivery: 'wh_1', type: 'order.paid' } })
+  })
+
+  it.each(['stripe', 'dodo', 'creem'])('refuses a billing replay on %s, which has no API for it, and calls nobody', async (provider) => {
+    vi.stubEnv('BILLING_ACCESS_TOKEN', 'token')
+    vi.stubEnv('BILLING_PROVIDER', provider)
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const { ctx, result } = replay(fresh(), { service: 'billing', deliveryId: 'wh_1' })
+    await expect(result).rejects.toMatchObject({ data: { code: 'unavailable', service: 'billing', reason: 'provider_unsupported' } })
+    expect(fetch).not.toHaveBeenCalled()
+    expect(ctx.runMutation).not.toHaveBeenCalled()
   })
 
   it('asks the email provider to replay the event on this deployment\'s webhook', async () => {

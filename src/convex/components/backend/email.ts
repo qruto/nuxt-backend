@@ -1,15 +1,16 @@
-import { type EmailId, Resend, type SendEmailOptions, vStatus } from '@convex-dev/resend'
+import { type EmailId, Resend, type SendEmailOptions, type vStatus } from '@convex-dev/resend'
 import { type Infer, v } from 'convex/values'
-import { isSandboxAddress } from '../../delivery.js'
-import { isLive } from '../../environment.js'
-import { sendArgs } from '../../email-validators.js'
-import { backendError } from '../../errors.js'
+import { isSandboxAddress } from '../../core/delivery.js'
+import { isLive } from '../../core/environment.js'
+import { sendArgs, vSandboxMessage } from '../../email/validators.js'
+import { deliveryFields, vEmailStatus } from '../../email/status.js'
+import { backendError } from '../../core/errors.js'
 import { components, internal } from './_generated/api.js'
 import { action, env, internalAction, internalMutation, internalQuery, type MutationCtx, mutation, query } from './_generated/server.js'
-import { logBackend } from '../../log.js'
+import { logBackend } from '../../core/log.js'
 import { inTopic } from './preferences.js'
-import { createSandboxInboxCache, readSandboxMail, SandboxInboxError } from '../../sandbox-inbox.js'
-import { verifyWebhookSignature } from '../../webhook-signatures.js'
+import { createSandboxInboxCache, readSandboxMail, SandboxInboxError } from '../../email/sandbox-inbox.js'
+import { verifiedWebhookId } from '../../core/webhook-signatures.js'
 
 /**
  * Email sending, served by the `backend` component itself via the nested Resend
@@ -40,7 +41,7 @@ const vSendArgs = v.object(sendArgs)
 /** What a send under a topic that the quiet hours hold carries, so its release asks the topic again: the contact and the topic. */
 const vHold = v.object({ contactId: v.string(), topic: v.object({ key: v.string(), subscribedByDefault: v.boolean() }) })
 
-/** How long the email records are kept: see `setupEmail({ retention })`. */
+/** How long the email records are kept: see `defineBackend({ email: { retention } })`. */
 export const vEmailRetention = v.object({
   /** After an email's final status: delivered, bounced, failed or cancelled. */
   finalizedMs: v.optional(v.number()),
@@ -54,7 +55,7 @@ export const vEmailRetention = v.object({
  * row, written only on a change, so sends do not contend on it.
  */
 async function recordRetention(ctx: MutationCtx, retention: Infer<typeof vEmailRetention> | undefined): Promise<void> {
-  // No retention is no opinion: a send made without setupEmail (a workflow
+  // No retention is no opinion: a send made without the email domain (a workflow
   // step calling the component directly) leaves the app's setting alone.
   if (retention === undefined) return
   const current = await ctx.db.query('emailSettings').first()
@@ -101,7 +102,7 @@ function sendMutation(deliver: (ctx: MutationCtx, args: Infer<typeof vSendArgs>,
  * Enqueue a transactional email through the nested Resend component.
  *
  * Exposed as a `public` component function so the parent app (e.g. the auth
- * flows, or `setupEmail`) can call it via `components.backend.email.send`.
+ * flows, or the email domain) can call it via `components.backend.email.send`.
  * Component functions are only reachable through the parent — never directly by
  * browser clients.
  */
@@ -217,8 +218,7 @@ function onlySandboxAddresses(args: Infer<typeof vSendArgs>): boolean {
  * email leaves no record, so it has no id and no status. A caller-supplied
  * `idempotencyKey` dedupes against a message still waiting, and only then.
  * `expiresAt` is when the secret stops working: the message is not sent
- * after it (nor after SECRET_OUTBOX_TTL_MS). Called by `setupEmail`'s
- * `sendTemplate` for the `otp` template.
+ * after it (nor after SECRET_OUTBOX_TTL_MS). Called by `sendTemplate` for the `otp` template.
  */
 export const sendSecret = sendMutation(async (ctx, args, from, secretExpiresAt) => {
   if (!args.template && (args.subject === undefined || (args.html === undefined && args.text === undefined))) {
@@ -416,18 +416,12 @@ const inboxCache = createSandboxInboxCache()
  * emails and a retrieval of the newest one's body, and the answer is shared
  * for five seconds by everyone who asks for the address.
  * Exposed to the app as `components.backend.email.inbox`, and to the CLI as
- * `nuxt-backend inbox`; the app decides whether to publish it
- * (`setupEmail(…).api.getSandboxInbox`).
+ * `nuxt-backend email inbox`; the app decides whether to publish it
+ * (`backend:getSandboxInbox`).
  */
 export const inbox = action({
   args: { address: v.string() },
-  returns: v.array(v.object({
-    from: v.string(),
-    subject: v.string(),
-    text: v.optional(v.string()),
-    html: v.optional(v.string()),
-    receivedAt: v.number(),
-  })),
+  returns: v.array(vSandboxMessage),
   handler: async (_ctx, { address }) => {
     // Only a deployment that says it is no production one: unset reads nothing either.
     if (env.BACKEND_ENVIRONMENT === undefined || isLive(env.BACKEND_ENVIRONMENT)) return []
@@ -441,23 +435,6 @@ export const inbox = action({
     }
   },
 })
-
-/**
- * A sent email's delivery state — what `status` returns and `get` includes.
- * Picked field by field rather than passed through from the provider
- * component, so a field it adds later cannot break these return validators,
- * and the provider's own identifiers stay behind this boundary.
- */
-const deliveryFields = {
-  status: vStatus,
-  errorMessage: v.union(v.string(), v.null()),
-  bounced: v.boolean(),
-  complained: v.boolean(),
-  failed: v.boolean(),
-  deliveryDelayed: v.boolean(),
-  opened: v.boolean(),
-  clicked: v.boolean(),
-}
 
 interface ProviderDelivery {
   status: Infer<typeof vStatus>
@@ -486,7 +463,7 @@ function delivery(email: ProviderDelivery) {
 /** Delivery status for a sent email (waiting → queued → sent → delivered/bounced/…). */
 export const status = query({
   args: { emailId: v.string() },
-  returns: v.union(v.object(deliveryFields), v.null()),
+  returns: vEmailStatus,
   handler: async (ctx, args) => {
     const email = await resendClient().status(ctx, args.emailId as EmailId)
     return email && delivery(email)
@@ -606,23 +583,35 @@ const TRACKED_EMAIL_EVENTS = new Set([
 ])
 
 /**
- * Verify and process an email-provider event webhook. The mounting app routes
- * its public `/email/events` endpoint here (via `setupEmail().webhookHandler`),
- * passing the raw body + headers.
+ * Verify, claim and track an email-provider event webhook. The mounting app
+ * routes its public `/email/events` endpoint here (via
+ * `backend.email.webhookHandler`), passing the raw body + headers.
  *
- * Fail-closed: no `EMAIL_WEBHOOK_SECRET` → `503` (never silent acceptance);
- * signature invalid across the rotation accept-list (comma-separated secrets)
- * → `403`; verified → the 8 status-tracked `email.*` types update the email's
- * delivery record (making `useEmailStatus()` reactive) and everything answers
- * `202` with the parsed type so the app layer can dispatch its handlers.
- * The one webhook verifier (`webhook-signatures.ts`, Standard Webhooks, which
- * Svix's scheme is) refuses a timestamp more than five minutes off either
- * way, so stale replays fail verification.
+ * In order, nothing of the body read before its signature verifies (S6):
+ *
+ * - No `EMAIL_WEBHOOK_SECRET` → `503` (never silent acceptance).
+ * - A signature that verifies under none of the rotation accept-list's
+ *   secrets → `403`. The one webhook verifier (`core/webhook-signatures.ts`,
+ *   Standard Webhooks, which Svix's scheme is) refuses a timestamp more than
+ *   five minutes off either way, so a stale replay fails here.
+ * - Verified: the delivery is claimed under its signed `svix-id` (S7,
+ *   `webhooks.claim`). Claimed already and settled → `200`; claimed and
+ *   still running → `409`, so the provider tries again later.
+ * - Claimed now: the 8 status-tracked `email.*` types update the email's
+ *   delivery record (making `useEmailStatus()` reactive), and it answers
+ *   `202` with the parsed type, so the app layer dispatches its handlers
+ *   and settles the claim. A tracking update that throws answers `500`
+ *   with the claim still leased, for the app layer to give up.
+ *
+ * Every answer past the signature carries the verified id.
  */
+const vWebhookAnswer = v.object({ status: v.number(), body: v.string(), type: v.optional(v.string()), deliveryId: v.optional(v.string()), lease: v.optional(v.number()) })
+
 export const handleWebhook = action({
   args: { body: v.string(), headers: v.record(v.string(), v.string()) },
-  returns: v.object({ status: v.number(), body: v.string(), type: v.optional(v.string()) }),
-  handler: async (ctx, args) => {
+  returns: vWebhookAnswer,
+  // Annotated: the answer carries the claim's lease, which TypeScript cannot infer through `internal`.
+  handler: async (ctx, args): Promise<Infer<typeof vWebhookAnswer>> => {
     const secrets = (env.EMAIL_WEBHOOK_SECRET ?? '')
       .split(',')
       .map(entry => entry.trim())
@@ -631,13 +620,14 @@ export const handleWebhook = action({
       return { status: 503, body: 'Webhook secret not configured' }
     }
 
-    if (!verifyWebhookSignature(secrets, args.body, args.headers)) {
+    const deliveryId = verifiedWebhookId(secrets, args.body, args.headers)
+    if (deliveryId === null) {
       return { status: 403, body: 'Invalid signature' }
     }
 
     // The verifier parses nothing, so the event is parsed here, from the
     // body it verified. An authentic body that is not JSON carries no event
-    // type and takes the unknown-event path below.
+    // type and takes the unknown-event path in the app layer.
     let payload: unknown
     try {
       payload = JSON.parse(args.body)
@@ -649,12 +639,22 @@ export const handleWebhook = action({
     const type = typeof (payload as { type?: unknown } | null)?.type === 'string'
       ? (payload as { type: string }).type
       : undefined
+    const claimed = await ctx.runMutation(internal.webhooks.claim, { service: 'email', deliveryId, sender: 'resend', ...(type === undefined ? {} : { type }) })
+    if (claimed.status === 'duplicate') return { status: 200, body: 'Already processed', type, deliveryId }
+    if (claimed.status === 'in_flight') return { status: 409, body: 'Delivery in progress', type, deliveryId }
+    const { lease } = claimed
     if (type && TRACKED_EMAIL_EVENTS.has(type)) {
       // The exact call the provider component's own webhook handler makes
       // after ITS verification — forwarding pre-verified events skips the
       // duplicate check (and its missing-secret throw). Pinned by tests.
-      await ctx.runMutation(components.resend.lib.handleEmailEvent, { event: payload })
+      try {
+        await ctx.runMutation(components.resend.lib.handleEmailEvent, { event: payload })
+      }
+      catch (error) {
+        logBackend('error', 'webhook.tracking_failed', 'An email delivery event could not update its email\'s status; the provider will send it again.', error)
+        return { status: 500, body: '', type, deliveryId, lease }
+      }
     }
-    return { status: 202, body: '', type }
+    return { status: 202, body: '', type, deliveryId, lease }
   },
 })

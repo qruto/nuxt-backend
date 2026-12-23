@@ -1,0 +1,76 @@
+// The packaged functions the package itself calls by name: a queue that runs
+// its next page, a sweep the component's cron wakes, an erasure. An app
+// deploys them all from `backend/backend.ts`, as `backend:<name>`.
+//
+// The names are live bindings, first under the module a domain's test fixture
+// exports them from (`billing:startFreePlan`): `defineBackend` switches them
+// before it builds a domain, and every reader is a factory or a handler, which
+// runs after. The component tests that build one domain by itself are the
+// only code that reads the first form.
+
+/* eslint-disable import/no-mutable-exports -- `defineBackend` switches the names the single-domain tests read */
+
+/**
+ * The billing function that starts the catalog's free plan for one billing
+ * entity: the queue runs it by this name.
+ */
+export let START_FREE_PLAN_FUNCTION = 'billing:startFreePlan'
+/**
+ * The entitlement resync: `nuxt-backend billing resync` runs it, and it
+ * queues itself for each billing entity and each next page.
+ */
+export let RESYNC_ENTITLEMENTS_FUNCTION = 'billing:resyncEntitlements'
+/**
+ * The gift sweep: the component's cron wakes it, and a gift dated for later
+ * is scheduled on it.
+ */
+export let RUN_GIFT_SWEEP_FUNCTION = 'billing:runGiftSweep'
+/**
+ * The billing outbox's runner: the pipeline's mutation schedules it by its
+ * handle when a delivery owed the app something, and it schedules itself
+ * while effects are due.
+ */
+export let RUN_BILLING_EFFECTS_FUNCTION = 'billing:runBillingEffects'
+/** The referral sweep: the component's cron wakes it when a hold has ended. */
+export let RUN_REFERRAL_SWEEP_FUNCTION = 'referrals:runReferralSweep'
+/**
+ * The account function that runs the providers' and the app's own part of
+ * an erasure: an erasure starts it by this name.
+ */
+export let ERASE_ACCOUNT_FUNCTION = 'account:runErasure'
+/** The access function "Email them" schedules. */
+export let ACCESS_INVITATION_FUNCTION = 'access:emailInvitations'
+/** The function the component schedules a notification's email and push through. */
+export let NOTIFICATION_DELIVERY_FUNCTION = 'notifications:runDelivery'
+
+/** The function the audit trail schedules the app's `'event:recorded'` hook through. */
+export let RUN_HOOKS_FUNCTION = 'events:runHooks'
+
+/* eslint-enable import/no-mutable-exports */
+
+/** Where the app exports a function the package calls by name, for a message about one that is missing: the star of `backend/backend.ts`. */
+export function whereExported(name: string): string {
+  return `backend/backend.ts must keep \`export * from 'nuxt-backend/api'\`, which exports ${name.slice(name.indexOf(':') + 1)} (\`${underBackend(name)}\`)`
+}
+
+/** A function's name as an app deploys it: `billing:startFreePlan` is `backend:startFreePlan`. */
+function underBackend(name: string): string {
+  return `backend:${name.slice(name.indexOf(':') + 1)}`
+}
+
+/**
+ * Name every function above under `backend`. `defineBackend` calls it first:
+ * the functions of an app it wires are all exports of `backend/backend.ts`.
+ * Calling it again changes nothing.
+ */
+export function nameFunctionsUnderBackend(): void {
+  START_FREE_PLAN_FUNCTION = underBackend(START_FREE_PLAN_FUNCTION)
+  RESYNC_ENTITLEMENTS_FUNCTION = underBackend(RESYNC_ENTITLEMENTS_FUNCTION)
+  RUN_GIFT_SWEEP_FUNCTION = underBackend(RUN_GIFT_SWEEP_FUNCTION)
+  RUN_BILLING_EFFECTS_FUNCTION = underBackend(RUN_BILLING_EFFECTS_FUNCTION)
+  RUN_REFERRAL_SWEEP_FUNCTION = underBackend(RUN_REFERRAL_SWEEP_FUNCTION)
+  ERASE_ACCOUNT_FUNCTION = underBackend(ERASE_ACCOUNT_FUNCTION)
+  ACCESS_INVITATION_FUNCTION = underBackend(ACCESS_INVITATION_FUNCTION)
+  NOTIFICATION_DELIVERY_FUNCTION = underBackend(NOTIFICATION_DELIVERY_FUNCTION)
+  RUN_HOOKS_FUNCTION = underBackend(RUN_HOOKS_FUNCTION)
+}

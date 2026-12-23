@@ -1,10 +1,10 @@
 import { describe, expectTypeOf, test } from 'vitest'
 import type * as RealClient from 'nuxt-convex-module/client'
-import type * as RealAuthClient from '../../src/runtime/vue/auth-client'
+import type * as RealAuthClient from '../../src/runtime/auth/client/auth-client'
 import type * as MockClient from '../../src/runtime/test-utils/client'
 import type * as MockAuthClient from '../../src/runtime/test-utils/auth-client'
 
-// backendTestAliases() swaps whole modules, so what an app imports from the
+// backendVitest() swaps whole modules, so what an app imports from the
 // stand-ins must type exactly as the real ones: the mock client keeps every
 // export of the base module's entry with its own type, and the mock auth
 // client every name of the package's.
