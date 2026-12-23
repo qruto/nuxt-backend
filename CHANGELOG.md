@@ -4,63 +4,6 @@
 
 [compare changes](https://github.com/qruto/nuxt-backend/compare/v0.6.0...v0.7.0)
 
-### 🚀 Enhancements
-
-- ⚠️  Set up the whole backend in one file, on records of its own (0.7) ([#397](https://github.com/qruto/nuxt-backend/pull/397))
-
-#### Billing
-
-- Schedule plan changes on Stripe and Dodo, flag catalog drift, harden gift refunds ([#282](https://github.com/qruto/nuxt-backend/pull/282))
-
-### 🩹 Fixes
-
-#### Billing
-
-- Fix the Stripe double grant and make doctor and legal pages provider-aware ([#279](https://github.com/qruto/nuxt-backend/pull/279))
-- Grant a plan change's new price, and end a plan's credits with its subscription ([#281](https://github.com/qruto/nuxt-backend/pull/281))
-- Pause, withdrawal, trials and subscription events on Stripe, Dodo and Creem ([#289](https://github.com/qruto/nuxt-backend/pull/289))
-- Subscription sync, refunds, return URL and duplicate events on Creem and Dodo ([#292](https://github.com/qruto/nuxt-backend/pull/292))
-
-#### Convex
-
-- Stop an idle app from spending function calls ([#356](https://github.com/qruto/nuxt-backend/pull/356))
-- Read no task rows for a check-in a deployment never posts ([#390](https://github.com/qruto/nuxt-backend/pull/390))
-
-### 📦 Build
-
-#### Deps
-
-- ⚠️  Require Convex 1.49, take workflow 0.5 and the pending dependency updates ([#286](https://github.com/qruto/nuxt-backend/pull/286))
-
-### 🏡 Chore
-
-#### Release
-
-- V0.7.0 ([#290](https://github.com/qruto/nuxt-backend/pull/290))
-
-### 🤖 CI
-
-#### Deps
-
-- Bump the actions group across 1 directory with 3 updates ([#293](https://github.com/qruto/nuxt-backend/pull/293))
-
-### ⏪ Reverts
-
-- Chore(release): v0.7.0 ([#290](https://github.com/qruto/nuxt-backend/pull/290), [#291](https://github.com/qruto/nuxt-backend/pull/291))
-
-#### ⚠️ Breaking Changes
-
-- ⚠️  Set up the whole backend in one file, on records of its own (0.7) ([#397](https://github.com/qruto/nuxt-backend/pull/397))
-- **deps:** ⚠️  Require Convex 1.49, take workflow 0.5 and the pending dependency updates ([#286](https://github.com/qruto/nuxt-backend/pull/286))
-
-### ❤️ Contributors
-
-- Slava Razum ([@slavarazum](https://github.com/slavarazum))
-
-## v0.7.0
-
-[compare changes](https://github.com/qruto/nuxt-backend/compare/v0.6.0...v0.7.0)
-
 You now set up the whole backend in one file. `backend/backend.ts` holds one call to `defineBackend`, with a key for each part you use, such as billing or email. Every function that comes with the package is `api.backend.<name>`, and you re-export none. There is less to learn: 19 import paths, and fewer than half the exports of 0.6.
 
 Plans, orders and credits live in your own deployment, whether you sell through Polar, Stripe, Dodo or Creem. One catalog describes what you sell, and `npx nuxt-backend billing sync` creates it at the provider. Plan passes, trials without a card and free months for a referral work with all four. Credits need no provider at all. Stripe, Dodo and Creem are still experimental.
