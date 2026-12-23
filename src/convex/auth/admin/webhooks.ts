@@ -3,17 +3,16 @@ import { v } from 'convex/values'
 import { Resend } from 'resend'
 import { DEFAULT_ADMIN_ROLES } from '../../core/constants.js'
 import { backendEnvironment, readEnv, requireProviderAdminEnvironment } from '../../core/delivery.js'
-import { billingEnvironment } from '../../core/environment.js'
+import { billingEnvironment, runsProviderAdminActions } from '../../core/environment.js'
 import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
 import type { Administrators } from '../../core/policy.js'
 import { packagedBuilders } from '../../core/packaged.js'
 import { vWebhookDeliveryRow } from '../../components/backend/schema.js'
 import { type Audit, setupAudit } from '../../events/index.js'
+import { BILLING_CAPABILITIES, requireCapability } from '../../billing/providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from '../../billing/providers/index.js'
-import type { WebhookDelivery, WebhookOutcome, WebhookService } from '../../core/webhook-guard.js'
-
-export type { WebhookDelivery } from '../../core/webhook-guard.js'
+import type { LoggedDelivery, WebhookOutcome, WebhookService } from '../../core/webhook-guard.js'
 
 // The webhook delivery log, for administrators: the log of both routes
 // (`/billing/events`, `/email/events`) and a replay of any delivery
@@ -22,6 +21,16 @@ export type { WebhookDelivery } from '../../core/webhook-guard.js'
 // `backend/backend.ts` re-exports both. Each is an administrator's, in
 // person, the role read fresh; a replay is a write behind a recent sign-in, stamped on the delivery (`replayedAt`) and recorded on the
 // activity trail (`webhook.replayed`).
+
+/** One row of the delivery log, as an administrator reads it. */
+export interface WebhookDelivery extends LoggedDelivery {
+  /**
+   * Whether `replayWebhook` can have it sent again: a verified delivery, of a
+   * provider whose API does it (`capabilities.replay`; the email provider's
+   * does), on a production or development deployment.
+   */
+  canReplay: boolean
+}
 
 /** What a replay answered: the provider took it, and when the delivery was stamped. */
 export interface WebhookReplay {
@@ -40,12 +49,11 @@ export interface WebhooksApi {
   listAdminWebhooks: RegisteredQuery<'public', { limit?: number }, Promise<WebhookDelivery[]>>
   /**
    * Ask the delivery's provider to send it again: the billing provider
-   * redelivers the webhook event where its API can (Polar), Resend replays it. Only a delivery the log holds
-   * (verified) can be replayed. An administrator's write: refused as
+   * redelivers the webhook event where its API can (Polar), Resend replays it. Only a row with `canReplay` can be replayed. An administrator's write: refused as
    * `unauthenticated`, `forbidden` (`impersonating`, `admin_only`) or
    * `reauthentication_required`; `invalid_input` on `deliveryId` for one the
-   * log does not hold; `unavailable` when the provider is not set up or
-   * refuses.
+   * log does not hold; `unavailable` when the provider is not set up,
+   * refuses, or has no API for it (reason `provider_unsupported`).
    */
   replayWebhook: RegisteredAction<'public', { service: WebhookService, deliveryId: string }, Promise<WebhookReplay>>
 }
@@ -71,7 +79,7 @@ export interface WebhooksComponents {
 }
 
 interface WebhookRefs {
-  listRecent: FunctionReference<'query', 'internal', { limit?: number }, WebhookDelivery[]>
+  listRecent: FunctionReference<'query', 'internal', { limit?: number }, LoggedDelivery[]>
   entry: FunctionReference<'query', 'internal', { service: string, deliveryId: string }, { type?: string, outcome: WebhookOutcome, receivedAt: number, replayedAt?: number } | null>
   markReplayed: FunctionReference<'mutation', 'internal', { service: string, deliveryId: string }, number | null>
 }
@@ -84,13 +92,13 @@ function refused(service: WebhookService, detail: string): Error {
 
 /** The billing provider redelivers a webhook event by its id, the delivery's `webhook-id`. */
 async function replayBilling(deliveryId: string): Promise<void> {
+  const name = billingProviderName(readEnv('BILLING_PROVIDER'))
+  requireCapability(name, 'replay', 'send a webhook delivery again through its API, so resend it from the provider\'s dashboard')
   const accessToken = readEnv('BILLING_ACCESS_TOKEN')
   if (!accessToken) throw backendError('unavailable', { service: 'billing', reason: 'not_configured' }, '[nuxt-backend] Replaying a billing delivery needs BILLING_ACCESS_TOKEN on the deployment.')
-  const name = billingProviderName(readEnv('BILLING_PROVIDER'))
   const client = createBillingProvider(name, { apiKey: accessToken, environment: billingEnvironment(backendEnvironment()) })
-  if (!client.redeliver) throw refused('billing', `${name} sends no delivery again through its API: resend it from the provider's dashboard`)
   try {
-    await client.redeliver(deliveryId)
+    await client.redeliver?.(deliveryId)
   }
   catch (error) {
     throw refused('billing', error instanceof Error ? error.message : String(error))
@@ -123,6 +131,16 @@ async function replayEmail(deliveryId: string): Promise<void> {
   if (error) throw refused('email', error.message)
 }
 
+/** Whether a replay can work here for each service: nothing on a preview or a demo, and billing only where the provider's API does it. */
+function replayable(): (row: LoggedDelivery) => boolean {
+  if (!runsProviderAdminActions(backendEnvironment())) return () => false
+  // An unknown BILLING_PROVIDER replays nothing. It must not take the log away: the log is where to look then.
+  const provider = readEnv('BILLING_PROVIDER')?.trim().toLowerCase() || 'polar'
+  const billing = Object.entries(BILLING_CAPABILITIES).some(([name, { replay }]) => name === provider && replay)
+  // A tally counts requests refused before any signature verified: there is nothing to send again.
+  return row => row.count === undefined && (row.service !== 'billing' || billing)
+}
+
 /** The provider call a replay makes, by service. */
 const REPLAYERS: Record<WebhookService, (deliveryId: string) => Promise<void>> = { billing: replayBilling, email: replayEmail }
 
@@ -141,8 +159,11 @@ export function setupWebhooks(components: WebhooksComponents, options: SetupWebh
   const listAdminWebhooks = fn.query('listAdminWebhooks', {
     policy: { access: 'admin' },
     args: { limit: v.optional(v.number()) },
-    returns: v.array(vWebhookDeliveryRow),
-    handler: async (ctx, { limit }) => ctx.runQuery(refs.listRecent, { limit }),
+    returns: v.array(vWebhookDeliveryRow.extend({ canReplay: v.boolean() })),
+    handler: async (ctx, { limit }): Promise<WebhookDelivery[]> => {
+      const canReplay = replayable()
+      return (await ctx.runQuery(refs.listRecent, { limit })).map(row => ({ ...row, canReplay: canReplay(row) }))
+    },
   })
 
   const replayWebhook = fn.action('replayWebhook', {

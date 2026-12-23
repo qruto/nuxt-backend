@@ -988,6 +988,7 @@ interface BillingCapabilities {
   currencies: boolean
   prefillName: boolean
   erasure: boolean
+  replay: boolean
   checkedAt: string
 }
 

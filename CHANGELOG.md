@@ -90,6 +90,7 @@ What the stricter checks change for an app is [on the Upgrade page](https://nuxt
 - **Leaving or deleting the workspace you are in** opens another of yours, or a new personal one after your last. 0.6 left you in none until your next sign-in.
 - **Someone removed from a workspace** disappears from its presence room `workspace:<id>` at once.
 - **What needs a person raises an alert**: a payment that gave nobody anything, and an email, gift or erasure that ran out of tries. 0.6 only wrote it in the log.
+- **The admin console** offers to replay a webhook only where the provider can send it again: Polar and Resend. On Stripe, Dodo and Creem, use the provider's dashboard.
 - **Events**: your hook for events, now `event:recorded`, hears all of them, those of email, jobs and reports too.
 - **Email webhooks** that arrive twice at the same moment run your code once.
 - **The data export** has what 0.6 left out, such as trials, invitations, devices and AI jobs. Long lists are no longer cut, and the file says when something didn't fit.

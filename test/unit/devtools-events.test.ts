@@ -117,8 +117,8 @@ describe('activity: credits, webhooks, email, connection', () => {
 
   it('tells a duplicate and an unknown event type apart from a refusal', () => {
     const after = snapshot({ webhooks: [
-      { service: 'email', deliveryId: 'd5', type: 'contact.created', outcome: 'unknown_type', receivedAt: 5 },
-      { service: 'billing', deliveryId: 'd4', type: 'order.paid', outcome: 'duplicate', note: 'seen before', receivedAt: 4 },
+      { service: 'email', deliveryId: 'd5', type: 'contact.created', outcome: 'unknown_type', receivedAt: 5, canReplay: true },
+      { service: 'billing', deliveryId: 'd4', type: 'order.paid', outcome: 'duplicate', note: 'seen before', receivedAt: 4, canReplay: true },
     ] })
     expect(diffSection('webhooks', snapshot({ webhooks: [] }), after)).toEqual([
       { kind: 'webhook', level: 'info', title: 'Webhook already handled', detail: 'billing · order.paid · seen before' },
@@ -127,11 +127,11 @@ describe('activity: credits, webhooks, email, connection', () => {
   })
 
   it('records new deliveries oldest first, refusals as errors', () => {
-    const old = { service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 1 }
+    const old = { service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 1, canReplay: true }
     const before = snapshot({ webhooks: [old] })
     const after = snapshot({ webhooks: [
-      { service: 'email', deliveryId: 'd3', outcome: 'invalid_signature', receivedAt: 3 },
-      { service: 'billing', deliveryId: 'd2', type: 'subscription.updated', outcome: 'ok', receivedAt: 2 },
+      { service: 'email', deliveryId: 'd3', outcome: 'invalid_signature', receivedAt: 3, canReplay: true },
+      { service: 'billing', deliveryId: 'd2', type: 'subscription.updated', outcome: 'ok', receivedAt: 2, canReplay: true },
       old,
     ] })
     expect(diffSection('webhooks', before, after)).toEqual([
@@ -141,7 +141,7 @@ describe('activity: credits, webhooks, email, connection', () => {
   })
 
   it('says nothing when the feed opens up: an admin signing in sees the log as it stood', () => {
-    const row = { service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 1 }
+    const row = { service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 1, canReplay: true }
     const hidden = snapshot({ webhookFeed: 'admins-only', webhooks: [] })
     const readable = snapshot({ webhookFeed: 'readable', webhooks: [row] })
     expect(diffSection('webhooks', hidden, readable)).toEqual([])
@@ -152,7 +152,7 @@ describe('activity: credits, webhooks, email, connection', () => {
   })
 
   it('says how many requests a tally stands for when it moves', () => {
-    const tally = { service: 'billing', deliveryId: 'junk_1', outcome: 'invalid_signature', receivedAt: 5, count: 1 }
+    const tally = { service: 'billing', deliveryId: 'junk_1', outcome: 'invalid_signature', receivedAt: 5, count: 1, canReplay: true }
     const before = snapshot({ webhookFeed: 'readable', webhooks: [tally] })
     const after = snapshot({ webhookFeed: 'readable', webhooks: [{ ...tally, deliveryId: 'junk_37', receivedAt: 9, count: 37 }] })
     expect(diffSection('webhooks', before, after)).toEqual([

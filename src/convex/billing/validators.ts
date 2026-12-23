@@ -47,6 +47,7 @@ export const vBillingCapabilities = v.object({
   currencies: v.boolean(),
   prefillName: v.boolean(),
   erasure: v.boolean(),
+  replay: v.boolean(),
   checkedAt: v.string(),
 })
 

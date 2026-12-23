@@ -462,6 +462,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
     it('has the optional members its capabilities promise, and no others', () => {
       expect([adapter.usage !== undefined, adapter.meters !== undefined]).toEqual([capabilities.meters, capabilities.meters])
       expect(adapter.features !== undefined).toBe(capabilities.features)
+      expect(adapter.redeliver !== undefined).toBe(capabilities.replay)
       // What only Polar has, under names of their own rather than widening the rest.
       for (const member of [adapter.organization, adapter.checkoutFields, adapter.checkoutLinks]) expect(member !== undefined).toBe(name === 'polar')
       if (!capabilities.catalog) expect(adapter.discounts).toBeUndefined()
