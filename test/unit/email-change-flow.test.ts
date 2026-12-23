@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { betterAuth } from 'better-auth'
 import { memoryAdapter } from 'better-auth/adapters/memory'
 import { testUtils, type TestHelpers } from 'better-auth/plugins'
-import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
-import { tables } from '../../src/convex/components/backend/schema'
+import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
+import { tables } from '#hub/component-schema'
 import { authFlow, wrong } from '../helpers/auth-flow'
 
 // The email change against real Better Auth on a memory adapter: a code from

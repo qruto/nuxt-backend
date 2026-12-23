@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RECENT_SIGN_IN_SECONDS, REAUTHENTICATE_HEADER } from '../../src/convex/constants'
-import { sessionClaims } from '../../src/convex/client/better-auth-options'
-import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revokeSuperseded } from '../../src/convex/client/guards'
-import { getBackendError } from '../../src/convex/errors'
-import { DEFAULT_LIMITS } from '../../src/convex/integrations/rate-limit'
-import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/sensitive-actions'
+import { RECENT_SIGN_IN_TTL, REAUTHENTICATE_HEADER } from '#hub/constants'
+import { sessionClaims } from '../../src/convex/auth/better-auth-options'
+import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revokeSuperseded } from '../../src/convex/auth/guards'
+import { getBackendError } from '#hub/errors'
+import { DEFAULT_LIMITS } from 'nuxt-backend/server'
+import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/core/sensitive-actions'
+import manifest from '../../src/convex/api.manifest.json'
 import { authFlow, memoryLimiter, ORIGIN } from '../helpers/auth-flow'
 
-// The sensitive-action table (src/convex/sensitive-actions.ts) against the
+// The sensitive-action table (src/convex/core/sensitive-actions.ts) against the
 // auth instance the package builds: every write route has a row, every
 // route's row is what the request guard enforces, and re-authentication —
 // the sign-in a stale session makes to pass a row that asks for a recent
@@ -30,10 +31,24 @@ async function mountedRoutes() {
 /** The GET routes that write: a passkey challenge for a registration, an emailed deletion's confirmation. */
 const GET_WRITES = ['/passkey/generate-register-options', '/delete-user/callback']
 
+/** Every mutation and action a client may call, as `defineBackend` deploys them: the manifest is written from the code. */
+const publicWrites = manifest.functions.filter(entry => entry.visibility === 'public' && entry.kind !== 'query')
+
+/** The public writes anyone may call that take no limit per address or client and no ceiling, and why. */
+const UNLIMITED: Record<string, string> = {
+  appealDecision: 'The emailed link holds 256 random bits, kept as a hash, and appeals its one decision once: a second call, or a guess, is refused and writes nothing. A limit could keep an author from a right with a deadline.',
+  cancelAccountDeletion: 'The emailed link holds 256 random bits, kept as a hash, and undoes its one deletion: a guess writes nothing. A limit could keep a person from saving their account.',
+  confirmEmailTopic: 'The emailed link is signed under the auth secret, and confirms the one topic it names: a forged one reads and writes nothing.',
+  getSandboxInbox: 'Answers nothing on production, nor where EMAIL_DEV_INBOX is not set: it writes nothing, and its reads of the provider are cached whatever address is asked for.',
+  leaveRoom: 'The session token is the authorization: random bits a heartbeat handed one tab, which takes that tab alone out of its room. Leaving is a way out, sent as a page closes.',
+  leaveWaitlist: 'The status link is signed under the auth secret, and takes out its one entry once: a forged or used one writes nothing. Leaving is a way out.',
+  unsubscribeByLink: 'The emailed link is signed under the auth secret, and only takes mail away: a forged one reads and writes nothing. A limiter could keep mail coming that a person refused: the component alone counts, and only what the links of one contact change (20 a minute).',
+}
+
 const routeRows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => key.startsWith('/')) as Array<[string, SensitiveAction]>
 
 /** A sign-in older than the window. */
-const STALE = new Date(Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000)
+const STALE = new Date(Date.now() - (RECENT_SIGN_IN_TTL + 60_000))
 
 /** Age the sessions `token` names, as if the person signed in before the window. */
 function age(flow: Awaited<ReturnType<typeof authFlow>>, token: string, at = STALE) {
@@ -62,16 +77,37 @@ describe('the sensitive-action table', () => {
     expect(routeRows.map(([path]) => path).filter(path => !mounted.has(path)), 'a row for a route nothing mounts').toEqual([])
   })
 
+  it('gives every public mutation and action of the package a row, by the name an app deploys it as, and names no other function', () => {
+    const rows = Object.keys(SENSITIVE_ACTIONS).filter(key => !key.startsWith('/'))
+    expect(publicWrites.length).toBeGreaterThan(70)
+    expect(publicWrites.map(entry => `backend:${entry.name}`).filter(key => !rows.includes(key)), 'a public write without a row').toEqual([])
+    expect(rows.filter(key => !publicWrites.some(entry => key === `backend:${entry.name}`)), 'a row for no public write').toEqual([])
+  })
+
+  // Anyone may call these: a bucket per address or client, then the deployment's ceiling, or the reason there is none.
+  it.each(publicWrites.filter(entry => entry.policy?.access === 'public').map(entry => entry.name))('limits %s, which anyone may call, or says why not', (name) => {
+    const limit = SENSITIVE_ACTIONS[`backend:${name}`]?.limit
+    const limited = Boolean((limit?.address || limit?.client) && limit.global)
+    expect(limited, limited ? 'it has its limits: take its reason out' : 'it has neither its limits nor a reason').toBe(!Object.hasOwn(UNLIMITED, name))
+  })
+
+  it('gives a reason for no other function', () => {
+    const open = publicWrites.filter(entry => entry.policy?.access === 'public').map(entry => entry.name)
+    expect(Object.keys(UNLIMITED).filter(name => !open.includes(name))).toEqual([])
+  })
+
   it('gives every row the three columns, with limits the package defines', () => {
     for (const [key, row] of Object.entries(SENSITIVE_ACTIONS) as Array<[string, SensitiveAction]>) {
       expect(Object.keys(row).sort(), key).toEqual(['impersonation', 'limit', 'recentSignIn'])
-      for (const name of Object.values(row.limit ?? {})) expect(Object.hasOwn(DEFAULT_LIMITS, name), `${key} spends ${name}`).toBe(true)
-      expect(row.recentSignIn === null || row.recentSignIn === RECENT_SIGN_IN_SECONDS, `${key} asks in the package's one window`).toBe(true)
+      for (const name of Object.values(row.limit ?? {}).flat()) expect(Object.hasOwn(DEFAULT_LIMITS, name), `${key} spends ${name}`).toBe(true)
+      expect(row.recentSignIn === null || row.recentSignIn === RECENT_SIGN_IN_TTL, `${key} asks in the package's one window`).toBe(true)
       // A recent sign-in is the account's own: an administrator's visit never gives one.
       if (row.recentSignIn !== null) expect(row.impersonation, key).toBe('refused')
     }
+    // `write` is what the package's functions spend; a route spends the auth limits the request guard knows.
+    expect(routeRows.filter(([, row]) => row.limit?.caller === 'write').map(([path]) => path)).toEqual([])
     // Signing devices out is the account's defence: it never waits on a sign-in.
-    for (const key of ['/revoke-session', '/revoke-sessions', '/revoke-other-sessions', '/admin/revoke-user-session', '/admin/revoke-user-sessions', 'auth:revokeSession']) {
+    for (const key of ['/revoke-session', '/revoke-sessions', '/revoke-other-sessions', '/admin/revoke-user-session', '/admin/revoke-user-sessions', 'backend:revokeSession']) {
       expect(SENSITIVE_ACTIONS[key]?.recentSignIn, key).toBeNull()
     }
   })

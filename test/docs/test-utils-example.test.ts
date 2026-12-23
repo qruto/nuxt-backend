@@ -7,7 +7,7 @@ import { at, contentFile, read } from './helpers'
 // test-utils): each fixture file is its code block, word for word, so the
 // page shows nothing that run has not passed.
 
-const page = read(contentFile('/docs/develop/testing/pages'))
+const page = read(contentFile('/docs/test/pages'))
 
 /** The body of the page's code block titled `title`. */
 function block(title: string): string {

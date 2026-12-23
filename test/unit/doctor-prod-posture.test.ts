@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../../src/cli/main'
-import type { StatusReport } from '../../src/cli/status'
-import type { EmailPosture } from '../../src/convex/email-posture'
-import { runConvex } from '../../src/convex-cli'
+import { diagnose } from '../../src/diagnostics/engine'
+import type { EmailPosture } from '../../src/convex/email/posture'
+import { runConvex } from '#hub/convex-cli'
 
 // `doctor --prod` reads what production's env names alone cannot say: the
 // two switches' values and SITE_URL's origin (`convex env get`), and the
@@ -24,7 +24,7 @@ const deployed = vi.hoisted(() => ({
   posture: null as unknown,
 }))
 
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'get') return { stdout: `${deployed.values[args.at(-1)!] ?? ''}\n`, stderr: '' }
     if (args[0] === 'env') return { stdout: `${deployed.names.join('\n')}\n`, stderr: '' }
@@ -69,7 +69,7 @@ const HEALTHY: EmailPosture = {
   provider: { access: 'full', domain: { status: 'verified', sending: true }, week: { sent: 500, delivered: 495, bounced: 5, complained: 0 }, quota: { monthly: 2400 } },
 }
 
-const MACHINE_ENV = ['NUXT_PUBLIC_CONVEX_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'SITE_URL', 'EMAIL_API_KEY', 'EMAIL_FROM', 'BACKEND_ENVIRONMENT', 'BILLING_ACCESS_TOKEN', 'VERCEL']
+const MACHINE_ENV = ['NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'SITE_URL', 'EMAIL_API_KEY', 'EMAIL_FROM', 'BACKEND_ENVIRONMENT', 'BILLING_ACCESS_TOKEN', 'VERCEL']
 
 beforeEach(() => {
   deployed.names = [...LIVE]
@@ -102,8 +102,8 @@ afterEach(() => {
 
 async function doctor(args: string[] = []) {
   await runCommand(main, { rawArgs: ['doctor', '--json', '--prod', ...args, '--cwd', rootDir] })
-  const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, capability: string, status: string, message: string, fixHint: string }> }
-  return Object.fromEntries(report.findings.map(finding => [finding.id, finding]))
+  const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, capability: string, status: string, message: string, fix: string }> } }
+  return Object.fromEntries(report.data.findings.map(finding => [finding.id, finding]))
 }
 
 const gets = () => vi.mocked(runConvex).mock.calls.map(([, args]) => args).filter(args => args[0] === 'env' && args[1] === 'get')
@@ -158,7 +158,8 @@ describe('production\'s environment and sender', () => {
 
   it('reads the dev deployment\'s switches outside --prod no more than before', async () => {
     await runCommand(main, { rawArgs: ['doctor', '--json', '--cwd', rootDir] })
-    expect(gets()).toEqual([])
+    // The one value read is the one the capability states read: the deployment's kind, once.
+    expect(gets().map(args => args.at(-1))).toEqual(['BACKEND_ENVIRONMENT'])
     expect(vi.mocked(runConvex).mock.calls.some(([, args]) => args.includes('posture:email'))).toBe(false)
     expect(site.asked).toEqual([])
   })
@@ -246,7 +247,7 @@ describe('production\'s site', () => {
     const findings = await doctor(['--only', 'monitoring'])
     expect(findings['monitoring-uptime']).toMatchObject({ status: 'pass', capability: 'monitoring', message: expect.stringContaining('Not checked') })
     expect(findings['monitoring-uptime']!.message).toContain(`${PUBLIC}/api/backend/health`)
-    expect(findings['monitoring-uptime']!.fixHint).toContain('Add Monitor, Uptime')
+    expect(findings['monitoring-uptime']!.fix).toContain('Add Monitor, Uptime')
     vi.mocked(console.log).mockClear()
     // A health endpoint that is not served is monitoring-health's to fix: no uptime finding beside it.
     site.health = false
@@ -261,10 +262,16 @@ describe('production\'s site', () => {
     expect(gets().map(args => args.at(-1))).toEqual(['BACKEND_ENVIRONMENT'])
   })
 
-  it('shows the same in status --prod', async () => {
+  it('reads BACKEND_ENVIRONMENT whatever --only names, so a sandbox production never reads as live', async () => {
+    deployed.values.BACKEND_ENVIRONMENT = 'sandbox'
+    const report = (await diagnose(rootDir, { prod: true, only: ['hosting'] })).report
+    expect(gets().map(args => args.at(-1))).toContain('BACKEND_ENVIRONMENT')
+    expect(report.capabilities).toEqual([expect.objectContaining({ name: 'hosting', state: 'test' })])
+  })
+
+  it('shows the same in production\'s capabilities', async () => {
     site.open = true
-    await runCommand(main, { rawArgs: ['status', '--json', '--prod', '--cwd', rootDir] })
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as StatusReport
+    const report = (await diagnose(rootDir, { prod: true })).report
     expect(report.capabilities.find(capability => capability.name === 'monitoring')).toMatchObject({ state: 'failing', top: { id: 'monitoring-health', status: 'fail' } })
     expect(report.status).toBe('failing')
   })
@@ -282,8 +289,8 @@ describe('the catalog against its production ids', () => {
 }
 `)
     writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = {
-  sandbox: { products: { pro: 's1', 'pro:year': 's2', credits100: 's3' }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
-  production: { products: { pro: 'p1', credits100: 'p3' }, meters: {} },
+  sandbox: { products: { pro: '00000000-0000-4000-8000-000000000004', 'pro:year': '00000000-0000-4000-8000-000000000005', credits100: '00000000-0000-4000-8000-000000000006' }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
+  production: { products: { pro: '00000000-0000-4000-8000-000000000001', credits100: '00000000-0000-4000-8000-000000000003' }, meters: {} },
 }
 `)
   })
@@ -299,15 +306,15 @@ describe('the catalog against its production ids', () => {
 
   it('passes a catalog production can sell whole', async () => {
     writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = {
-  production: { products: { credits100: 'p3' }, plans: { pro: { month: 'p1', year: 'p2' } }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
+  production: { products: { credits100: '00000000-0000-4000-8000-000000000003' }, plans: { pro: { month: '00000000-0000-4000-8000-000000000001', year: '00000000-0000-4000-8000-000000000002' } }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
 }
 `)
     expect((await doctor(['--only', 'billing']))['billing-catalog-production']!.status).toBe('pass')
   })
-  it('checks billing.products.ts instead when production sells through an adapter, read off production\'s own BILLING_PROVIDER', async () => {
-    writeFileSync(join(rootDir, 'backend/billing.products.ts'), `export const products = {
-  sandbox: {},
-  production: { pro: 'price_p1', credits100: 'price_p3' },
+  it('checks the adapter ids of billing.generated.ts instead when production sells through an adapter, read off production\'s own BILLING_PROVIDER', async () => {
+    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const products = {
+  sandbox: { stripe: { products: {}, meters: {} } },
+  production: { stripe: { products: { pro: 'price_p1', credits100: 'price_p3' }, meters: {} } },
 }
 `)
     deployed.names = [...LIVE, 'BILLING_PROVIDER']
@@ -328,7 +335,7 @@ describe('the catalog against its production ids', () => {
 
 describe('billing\'s launch on production', () => {
   /** A catalog whose every product production has an id for, unless `products` says otherwise. */
-  function catalog(products = '{ credits100: \'p3\' }, plans: { pro: { month: \'p1\' } }') {
+  function catalog(products = '{ credits100: \'00000000-0000-4000-8000-000000000003\' }, plans: { pro: { month: \'00000000-0000-4000-8000-000000000001\' } }') {
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), `export default {
   plans: { pro: { name: 'Pro', prices: { month: 1000 } } },
   packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
@@ -347,9 +354,9 @@ describe('billing\'s launch on production', () => {
     const findings = await doctor(['--only', 'billing'])
     expect(findings['billing-launch']).toMatchObject({ status: 'warn', capability: 'billing', message: expect.stringContaining('holds no BILLING_ACCESS_TOKEN') })
     expect(findings['billing-launch']!.message).toContain('Plans open soon')
-    expect(findings['billing-launch']!.fixHint).toContain('env push --prod')
-    expect(findings['billing-launch']!.fixHint).toContain('billing sync --env production')
-    expect(findings['billing-launch']!.fixHint).toContain('billing:startFreePlan')
+    expect(findings['billing-launch']!.fix).toContain('env push --prod')
+    expect(findings['billing-launch']!.fix).toContain('billing sync --prod')
+    expect(findings['billing-launch']!.fix).toContain('npx convex run --prod backend:startFreePlan')
     for (const id of ['deployment-billing-access-token', 'deployment-billing-webhook-secret', 'billing-access']) {
       expect(findings[id], id).toMatchObject({ status: 'warn', message: expect.stringContaining('billing is not launched yet') })
     }
@@ -362,7 +369,7 @@ describe('billing\'s launch on production', () => {
     catalog('{}')
     const findings = await doctor(['--only', 'billing'])
     expect(findings['billing-launch']).toMatchObject({ status: 'warn', message: expect.stringContaining('no production products') })
-    expect(findings['billing-launch']!.fixHint).not.toContain('env push --prod')
+    expect(findings['billing-launch']!.fix).not.toContain('env push --prod')
     expect(findings['billing-catalog-production']).toMatchObject({ status: 'warn', message: expect.stringContaining('not launched') })
   })
 
@@ -372,7 +379,7 @@ describe('billing\'s launch on production', () => {
   })
 
   it('fails a launched production\'s catalog gap as before', async () => {
-    catalog('{ credits100: \'p3\' }')
+    catalog('{ credits100: \'00000000-0000-4000-8000-000000000003\' }')
     const gap = await doctor(['--only', 'billing'])
     expect(gap['billing-launch']).toMatchObject({ status: 'pass' })
     expect(gap['billing-catalog-production']).toMatchObject({ status: 'fail', message: expect.stringContaining('production refuses their checkout') })
@@ -391,11 +398,10 @@ describe('billing\'s launch on production', () => {
     expect(bare['deployment-billing-access-token']).toMatchObject({ status: 'fail' })
   })
 
-  it('shows billing as not launched in status --prod: missing, not failing', async () => {
+  it('shows billing as not launched in production\'s capabilities: missing, not failing', async () => {
     catalog()
     deployed.names = BEFORE_TOKEN
-    await runCommand(main, { rawArgs: ['status', '--json', '--prod', '--cwd', rootDir] })
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as StatusReport
+    const report = (await diagnose(rootDir, { prod: true })).report
     const billing = report.capabilities.find(capability => capability.name === 'billing')
     expect(billing).toMatchObject({ state: 'missing', reason: expect.stringContaining('not launched on production yet'), top: { id: 'billing-launch', status: 'warn' } })
     expect(report.capabilities.find(capability => capability.name === 'ai')!.state).not.toBe('failing')

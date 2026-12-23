@@ -1,11 +1,13 @@
 // What the billing CLI's modules share: the tag every managed provider object
 // carries, the environment and id-map shapes, the sync log entry, and the
-// drain over the provider's paginated list endpoints.
+// Polar adapter as the CLI builds it.
 
-import type { CatalogInterval } from '../../convex/catalog'
-import type { BillingCatalogDiscount, CatalogPassIds } from '../../convex/integrations/billing/types/records'
-
-export const MANAGED_BY = 'nuxt-backend'
+import type { CatalogInterval } from '../../convex/billing/catalog'
+import { createPolarProvider, type PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { ProviderProduct } from '../../convex/billing/providers/provider'
+import type { BillingHttpError } from '../../convex/billing/providers/types'
+import type { PolarTarget } from './target'
+import type { Discount, CatalogPassIds } from '../../convex/billing/types/records'
 
 export type Environment = 'sandbox' | 'production'
 
@@ -15,7 +17,7 @@ interface CreditMeterIds {
   property?: string
 }
 
-export interface CatalogIds {
+export interface ProviderIds {
   /**
    * Product key → provider id, for everything the catalog sells: packs by
    * key, a plan's prices as `<plan>` (monthly) and `<plan>:year`. A retired
@@ -26,11 +28,11 @@ export interface CatalogIds {
   plans?: Record<string, Partial<Record<CatalogInterval, string>>>
   /** The keys of retired plans: archived at the provider, never sold again. */
   retired?: string[]
+  /** A provider id the catalog no longer sells → the product key it sold: a Stripe price a price change replaced, whose subscribers stay on it. */
+  superseded?: Record<string, string>
   /** The keys of `products` that are credit packs: what a gift may buy. */
   packs?: string[]
-  /** Pack key → its private gift product, outside `products`. */
-  gifts?: Record<string, string>
-  /** Plan key → its gift as a pass: the free pass product, and the purchase product per length in months. */
+  /** Plan key → its gift products: the one-time purchase product per length in months, outside `products`. */
   passes?: Record<string, CatalogPassIds>
   meters: Record<string, CreditMeterIds>
   /** Quota key → what it counts (its `description`): what a feature read reports, granted or not. */
@@ -42,42 +44,75 @@ export interface CatalogIds {
   /** The currency a visitor pays in when the catalog does not price their own: the catalog's, else the organization's. */
   currency?: string
   /** Discount key → the discount and its terms as the provider holds them after the sync; retired ones left out. */
-  discounts?: Record<string, BillingCatalogDiscount>
+  discounts?: Record<string, Discount>
+}
+
+/** Every provider id a map holds, in whichever of its fields: 0.6's map had some this release's has not. */
+function idsIn(ids: ProviderIds | undefined): Set<string> {
+  const leaves = (value: unknown): string[] => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(leaves) : []
+  return new Set(leaves(ids))
+}
+
+/**
+ * The provider's products, those the last sync wrote an id for first: the
+ * sync finds a product by its catalog key, which another app in the same
+ * account may use too, and takes the first that carries it.
+ */
+export function ownFirst(products: readonly ProviderProduct[], previous: ProviderIds | undefined): { products: ProviderProduct[], own: ReadonlySet<string> } {
+  const own = idsIn(previous)
+  return { products: [...products.filter(product => own.has(product.id)), ...products.filter(product => !own.has(product.id))], own }
 }
 
 export interface SyncLogEntry {
-  action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'archived' | 'would-archive' | 'drift' | 'warn'
-  kind: 'meter' | 'benefit' | 'product' | 'webhook' | 'custom-field' | 'currency' | 'discount'
+  action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'detached' | 'would-detach' | 'archived' | 'would-archive' | 'drift' | 'warn'
+  kind: 'meter' | 'feature' | 'product' | 'webhook' | 'checkout-field' | 'currency' | 'discount'
   key: string
   id?: string
   note?: string
 }
 
-export function isManaged(metadata: Record<string, unknown> | undefined | null, key: string): boolean {
-  return metadata?.managedBy === MANAGED_BY && metadata?.key === key
+/** The log's note where the provider has no feature flags, so a feature was made as the generic kind (`features.upsert`). */
+export const FLAG_REFUSED = 'the provider refused a feature flag: made as its generic kind instead'
+
+/** Whether a provider object is the one `billing sync` made for a catalog key. */
+export function isManaged(item: { key: string | null, managed?: boolean }, key: string): boolean {
+  return item.managed === true && item.key === key
+}
+
+/** The most of a refusal's body an error quotes. */
+const DETAIL_LIMIT = 600
+
+/** How long one of the CLI's requests may take: nobody's webhook waits on it, and a product's change reaches its subscribers within it. */
+const TIMEOUT_MS = 60_000
+
+/** The `detail` a refusal's JSON body gives: the provider's reasons, per field for a 422. */
+function detailOf(body: string): unknown {
+  try {
+    return (JSON.parse(body) as { detail?: unknown } | null)?.detail
+  }
+  catch {
+    return undefined
+  }
 }
 
 /**
- * The SDK hands back its error as a value, not always an `Error`: wrap it so
- * the CLI prints a message and a stack, and keep the original as `cause`.
+ * Put what the provider said on its refusal: the CLI's own run, so the body
+ * names the field it refused. Its `detail` is kept on the error too, where
+ * `billing sync` reads the reasons of a request found invalid.
  */
-function asError(value: unknown, message: string): Error {
-  if (value instanceof Error) return value
-  if (value === undefined) return new Error(message)
-  const detail = typeof value === 'string' ? value : JSON.stringify(value)
-  return new Error(`${message}: ${detail}`, { cause: value })
+export function quoteRefusal(error: BillingHttpError, body: string): void {
+  if (!body) return
+  const text = body.length > DETAIL_LIMIT ? `${body.slice(0, DETAIL_LIMIT)}…` : body
+  error.message = `${error.message.replace(/\.$/, '')}: ${text}`
+  Object.assign(error, { detail: detailOf(body) })
 }
 
-/** Drain a paginated list endpoint (`{ result: { items, pagination } }`). */
-export async function listAllPages<T extends { id: string, metadata?: unknown }>(
-  fetchPage: (page: number) => Promise<{ ok: boolean, error?: unknown, value?: { result: { items: T[], pagination: { maxPage: number } } } }>,
-): Promise<T[]> {
-  const items: T[] = []
-  for (let page = 1; ; page++) {
-    const result = await fetchPage(page)
-    if (!result.ok || !result.value) throw asError(result.error, '[nuxt-backend] billing sync: list request failed')
-    items.push(...result.value.result.items)
-    if (page >= result.value.result.pagination.maxPage) break
-  }
-  return items
+/**
+ * The Polar adapter for the CLI's own calls: its refusals quote the
+ * provider. `fetch` is the global one, read at each request. The one place
+ * the CLI builds a Polar client, and only for a key named Polar's.
+ */
+export function polarProvider({ provider, accessToken, environment }: PolarTarget): PolarProvider {
+  if ((provider as string) !== 'polar') throw new Error(`[nuxt-backend] BILLING_ACCESS_TOKEN is ${provider}'s key: it is never sent to Polar.`)
+  return createPolarProvider({ apiKey: accessToken, environment, timeoutMs: TIMEOUT_MS, onRefusal: quoteRefusal, fetch: (input, init) => globalThis.fetch(input, init) })
 }

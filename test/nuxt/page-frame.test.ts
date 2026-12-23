@@ -3,9 +3,9 @@ import { Comment, computed, h, nextTick, ref, toValue, type Component, type Mayb
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
-import BackendPageFrame from '../../src/runtime/vue/components/shell/PageFrame.vue'
-import ConnectionStatus from '../../src/runtime/vue/components/shell/ConnectionStatus.vue'
-import MaintenanceBanner from '../../src/runtime/vue/components/shell/NoticeMaintenance.vue'
+import BackendPageFrame from '../../src/runtime/shell/components/PageFrame.vue'
+import ConnectionStatus from '../../src/runtime/data/components/ConnectionStatus.vue'
+import MaintenanceBanner from '../../src/runtime/shell/components/NoticeMaintenance.vue'
 import { ConvexClientKey } from 'nuxt-convex-module/client'
 import { registerComponents } from '../helpers/register-components'
 
@@ -23,11 +23,11 @@ vi.mock('nuxt-convex-module/better-auth/client', async () => ({
 const { impersonating } = vi.hoisted(() => ({ impersonating: { value: false } }))
 // The maintenance switch, as the flags read it: its message while on.
 const maintenance = ref<{ message: string } | null>(null)
-vi.mock('../../src/runtime/vue/composables/use-flags', async importOriginal => ({
+vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useMaintenanceNotice: () => computed(() => maintenance.value),
 }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => ({
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
   isAuthenticated: computed(() => false),
   isLoading: computed(() => true),
   isImpersonating: computed(() => impersonating.value),
@@ -37,6 +37,9 @@ vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () 
   session: computed(() => ({ data: { session: { impersonatedBy: 'root' } } })),
 }),
 }))
+
+// The settings page asks what the caller may read of the workspace.
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => ({ role: computed(() => 'owner') }) }))
 
 // Each test's pages go when it ends: a banner switched on later re-renders no page of an earlier one.
 enableAutoUnmount(afterEach)
@@ -54,7 +57,7 @@ await registerComponents('PageFrame', ...BACKEND_PAGE_DEFS.map(def => `page:${de
 
 const pages = await Promise.all(BACKEND_PAGE_DEFS.map(async def => ({
   key: def.key,
-  Page: (await import(`../../src/runtime/vue/pages/${def.file}.vue`) as { default: Component }).default,
+  Page: (await import(`../../src/runtime/pages/${def.file}.vue`) as { default: Component }).default,
 })))
 
 describe('the module-page frame', () => {

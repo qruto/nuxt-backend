@@ -3,9 +3,11 @@ import {
   admits,
   bucketOf,
   checkQueuePolicy,
+  comingStarts,
   dedicatedInEffect,
   type PickJob,
   pickStarts,
+  POSITION_HORIZON,
   type QueuePolicy,
   resolveTiers,
   retryDelay,
@@ -13,9 +15,9 @@ import {
   succeeded,
   throttled,
   windowStartOf,
-} from '../../src/convex/jobs-policy'
-import { classifyStepError, EMPTY_ATTEMPTS, emptiedForSafety, failurePayload, isPassing, retryAfterOf, upstreamErrorOf } from '../../src/convex/integrations/ai/job-errors'
-import { backendError } from '../../src/convex/errors'
+} from '../../src/convex/ai/jobs-policy'
+import { classifyStepError, EMPTY_ATTEMPTS, emptiedForSafety, failurePayload, isPassing, retryAfterOf, upstreamErrorOf } from '../../src/convex/ai/job-errors'
+import { backendError } from '#hub/errors'
 
 // The queue's policy as plain functions: the define-time checks, the
 // dedicated slots in effect, the pick, the place in line, the adaptive model
@@ -95,18 +97,21 @@ describe('the place in line', () => {
 
   it('counts the starts ahead, and when this one starts', () => {
     const state = { ...base, averageMs: MINUTE, running: [job('r1', 'R1', 0), job('r2', 'R2', 0)], waiting: [job('w1', 'W1', 0), job('w2', 'W2', 0), job('w3', 'W3', 0)] }
-    expect(standingOf(state, 'w1')).toEqual({ waitingOn: 'line', position: 1, estimatedWait: MINUTE })
-    expect(standingOf(state, 'w3')).toEqual({ waitingOn: 'line', position: 3, estimatedWait: 2 * MINUTE })
+    expect(standingOf(comingStarts(state), 'w1', 0)).toEqual({ waitingOn: 'line', position: 1, estimatedWait: MINUTE })
+    expect(standingOf(comingStarts(state), 'w3', 0)).toEqual({ waitingOn: 'line', position: 3, estimatedWait: 2 * MINUTE })
   })
 
   it('says a job waits on its owner, with no position but a wait', () => {
     const state = { ...base, averageMs: MINUTE, running: [job('r1', 'A', 0)], waiting: [job('a2', 'A', 0)] }
-    expect(standingOf(state, 'a2')).toEqual({ waitingOn: 'owner', position: null, estimatedWait: MINUTE })
+    expect(standingOf(comingStarts(state), 'a2', 0)).toEqual({ waitingOn: 'owner', position: null, estimatedWait: MINUTE })
   })
 
-  it('has no wait before any job finished, and nothing but paused while paused', () => {
-    expect(standingOf({ ...base, averageMs: undefined, running: [], waiting: [job('a', 'A', 0)] }, 'a')).toEqual({ waitingOn: 'line', position: 1, estimatedWait: undefined })
-    expect(standingOf({ ...base, paused: true, averageMs: MINUTE, running: [], waiting: [job('a', 'A', 0)] }, 'a')).toEqual({ waitingOn: 'paused', position: null, estimatedWait: undefined })
+  it('has no wait before any job finished, and no position past the starts worked out', () => {
+    const waiting = Array.from({ length: POSITION_HORIZON + 1 }, (_, index) => job(`w${index}`, `W${index}`, 0))
+    const starts = comingStarts({ ...base, averageMs: undefined, running: [], waiting })
+    expect(standingOf(starts, 'w0', 0)).toEqual({ waitingOn: 'line', position: 1, estimatedWait: undefined })
+    expect(starts).toHaveLength(POSITION_HORIZON)
+    expect(standingOf(starts, `w${POSITION_HORIZON}`, 0)).toEqual({ waitingOn: 'line', position: null, estimatedWait: undefined })
   })
 })
 

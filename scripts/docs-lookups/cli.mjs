@@ -1,24 +1,27 @@
 /**
  * Reference › CLI: each command's contract line (COMMAND_CONTRACTS, which
  * every command declares beside itself in src/cli/), and Diagnostics: one
- * entry per `doctor` finding (src/findings/), under its app capability, at the
+ * entry per `doctor` finding (src/diagnostics/findings/), under its app capability, at the
  * anchor `/d/<id>` lands on, with the report's JSON Schema. The finding ids also go into the docs
  * route table, which turns each into a short link.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { main } from '../../src/cli/main.ts'
-import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract.ts'
-import { FINDINGS } from '../../src/findings/index.ts'
-import { CAPABILITY_NAMES } from '../../src/capabilities/index.ts'
+import { COMMAND_CONTRACTS, describeSideEffects, loadCommandTree } from '../../src/cli/contract.ts'
+import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities/index.ts'
 import { PROPER_NOUNS } from '../docs-style.mjs'
 import { blocks, code, table } from './markdown.mjs'
 import { root } from './source.mjs'
 
 // --- Command contracts -------------------------------------------------------
 
+/** The CLI with every subcommand loaded, so each one has registered its contract. */
+export const CLI = await loadCommandTree(main)
+
 /** Every command of the CLI by its path (`env push`), however deep. */
-export function commandPaths(command = main, path = []) {
+export function commandPaths(command = CLI, path = []) {
   const subCommands = command.subCommands ?? {}
   if (Object.keys(subCommands).length === 0) return [path.join(' ')]
   return Object.entries(subCommands).flatMap(([name, sub]) => commandPaths(sub, [...path, name]))
@@ -30,13 +33,16 @@ export function clause(text) {
   return PROPER_NOUNS.some(noun => trimmed.startsWith(noun)) ? trimmed : trimmed.replace(/^([A-Z])(?=[a-z])/, first => first.toLowerCase())
 }
 
-/** A command's contract on one line: what it may change, what `--json` prints, what each exit code means. */
+/** A command's contract on one line: what it may change, what the envelope's `data` holds, and what an exit code says here beyond the CLI's table. */
 export function contractLine(path) {
   const contract = COMMAND_CONTRACTS.get(path)
   if (!contract) throw new Error(`\`${path}\` declares no contract (withContract in src/cli/)`)
-  const json = /^[`n]/.test(contract.json) ? contract.json : code(contract.json)
-  const exits = Object.entries(contract.exitCodes).map(([exit, meaning]) => `${code(exit)} ${clause(meaning)}`).join('; ')
-  return `**Side effects:** ${describeSideEffects(contract)}. **\`--json\`:** ${clause(json)}. **Exit codes:** ${exits}.`
+  const exits = Object.entries(contract.exitCodes ?? {}).map(([exit, meaning]) => `${code(exit)} ${clause(meaning)}`).join('; ')
+  return [
+    `**Side effects:** ${describeSideEffects(contract)}.`,
+    ...contract.data ? [`**\`--json\`:** \`data\` is ${clause(contract.data)}.`] : [],
+    ...exits ? [`**Exit codes:** ${exits}.`] : [],
+  ].join(' ')
 }
 
 /** The region name of a command's contract line: `env push` → `cli-env-push`. */
@@ -55,9 +61,9 @@ export const contractRegion = path => `cli-${path.replace(/ /g, '-')}`
  */
 export const FINDING_DOCS = {
   'backend-site-url': {
-    checks: 'A backend site URL is configured: the site origin derived from `NUXT_PUBLIC_BACKEND_URL` (or the `url` module option, or `CONVEX_DEPLOYMENT`), or `NUXT_PUBLIC_CONVEX_SITE_URL`, the base module\'s own variable, for a custom domain.',
+    checks: 'A backend site URL is configured: the site origin derived from `NUXT_PUBLIC_BACKEND_URL` (or the `url` module option, or `CONVEX_DEPLOYMENT`), or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain; and that 0.6\'s `NUXT_PUBLIC_CONVEX_SITE_URL` is not set without it, since nothing reads that name any more.',
     why: 'Without it the `/api/auth` proxy has no target, so nobody can sign in.',
-    fix: 'Normally derived for you; set `NUXT_PUBLIC_BACKEND_URL` to point at another deployment, or `NUXT_PUBLIC_CONVEX_SITE_URL` for a custom domain or a self-hosted backend.',
+    fix: 'Normally derived for you; set `NUXT_PUBLIC_BACKEND_URL` to point at another deployment, or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain or a self-hosted backend. Rename `NUXT_PUBLIC_CONVEX_SITE_URL` to it, with the same value.',
   },
   'deployment-env': {
     checks: 'The deployment env could be read at all (`npx convex env list`).',
@@ -105,15 +111,10 @@ export const FINDING_DOCS = {
     fix: '`npx nuxt-backend env push` defaults it on a dev deployment; pass `--site-url` everywhere else.',
   },
   'page-paths': {
-    checks: 'The paths the deployment serves on and links to (`paths` from the deployed `auth:authConfig`: the auth route, and the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages) against the ones `nuxt.config` declares (`backend.authRoute` and `backend.pages`). They differ when the deployed code predates the generated `paths.generated.ts`, or does not pass its `paths` to `defineBackendAuthConfig`, `setupAuth` and `setupAccount`. No finding when the deployment or `nuxt.config` cannot be read.',
+    checks: 'The paths the deployment serves on and links to (`paths` from the deployed `backend:authConfig`: the auth route, and the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages) against the ones `nuxt.config` declares (`backend.pages`, `auth` included). They differ when the deployed code predates the generated `config.generated.ts`, or does not pass its `config` to `defineBackend` (`backend.ts`) and `defineAuthConfig` (`auth.config.ts`). No finding when the deployment or `nuxt.config` cannot be read.',
     fails: 'any path differs',
     why: 'A different auth route sends the proxy to routes the deployment does not serve, so nobody signs in; a different page path sends the email that links to it to a 404.',
     fix: 'Pass the generated `paths` on as the scaffold does, then let `npx convex dev` push, or deploy.',
-  },
-  'auth-provider': {
-    checks: 'Whether `nuxt.config` runs Convex Auth (`backend.auth: \'convex-auth\'`). Only then is there a finding: it warns that the app is sign-in only, with the package\'s pages, page guard, workspaces, billing, AI credits and account features off, and doctor leaves out the checks that do not apply: `auth-secret`, `site-url`, `backend-site-url` and every billing check. No finding for a Better Auth app, or when `nuxt.config` cannot be read.',
-    why: 'In this mode the package\'s account features do not run, so a failing check of one says nothing about the app.',
-    fix: 'Nothing to fix: it reports the mode. To run Better Auth again, remove `backend.auth` ([Sign in with Convex Auth](/docs/build/auth/convex-auth)).',
   },
   'email-transport': {
     checks: '`EMAIL_API_KEY` is visible locally or set on the deployment.',
@@ -145,7 +146,7 @@ export const FINDING_DOCS = {
     checks: 'An unsigned empty POST to `/email/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.',
     fails: 'the route answers `404`',
     why: 'The provider delivers events there; unmounted, every delivery is lost.',
-    fix: 'Mount it with `registerBackendRoutes` in `backend/http.ts`, and set `EMAIL_WEBHOOK_SECRET`.',
+    fix: 'Keep the managed `backend/http.ts`, which mounts it, and set `EMAIL_WEBHOOK_SECRET`.',
   },
   'billing-access': {
     prelaunch: true,
@@ -176,12 +177,12 @@ export const FINDING_DOCS = {
     checks: 'An unsigned empty POST to `/billing/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.',
     fails: 'the route answers `404`',
     why: 'The provider delivers events there; unmounted, entitlements never refresh on their own.',
-    fix: 'Mount it with `registerBackendRoutes` in `backend/http.ts`, and run `billing sync`.',
+    fix: 'Keep the managed `backend/http.ts`, which mounts it once `backend.ts` sets `billing`, and run `billing sync`.',
   },
   'billing-webhook-enabled': {
     checks: 'Whether the billing provider still delivers to the deployment\'s `/billing/events` endpoint, read with the token visible here. Polar turns an endpoint off after 10 failed deliveries in a row. No finding without a token, or before `billing sync` made the endpoint.',
     why: 'An endpoint that is off receives nothing: subscriptions, orders and refunds never reach the deployment, and entitlements go stale.',
-    fix: 'Fix what made the deliveries fail (`billing-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the endpoint back on after you confirm, and you can [replay](/docs/ship/operate/replay) what Polar held back.',
+    fix: 'Fix what made the deliveries fail (`billing-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the endpoint back on after you confirm, and you can [replay](/docs/operate/replay) what Polar held back.',
   },
   'billing-webhook-events': {
     checks: 'Whether the deployment\'s billing endpoint is subscribed to every event the package handles (checkouts, customers, members, orders, subscriptions, refunds, products and benefits).',
@@ -193,14 +194,29 @@ export const FINDING_DOCS = {
     why: 'An orphan meter records spends nobody pays for.',
     fix: 'Grant the meter\'s credits from a plan or a pack, bill it with a usage price, or drop it.',
   },
+  'billing-meter-mirror': {
+    checks: 'Whether the provider\'s meter has every spend the credit ledger recorded over an hour ago, read with one query of the component\'s usage records, and on Polar, with `BILLING_ACCESS_TOKEN` in the env doctor reads (the process env alone under `--prod`), whether each meter\'s ingested usage totals what the ledger sent it: the units of a meter that sums a property, the number of spends of one that counts events. Polar counts in whole UTC days, so the totals cover those after the day of the ledger\'s first spend there, up to the end of yesterday and a year at most; before one has passed, there is nothing to compare. The credit ledger grants and keeps the balance, so no balance is compared; each spend is also sent to the provider\'s meter (`usage.ingest`), retried every ten minutes until it takes it. Where no spend goes to a provider meter (Stripe, Dodo and Creem keep none) it says it does not apply. No finding when the deployment cannot be read, and no totals when the provider cannot be read or the deployment holds more than 400,000 sent spends.',
+    why: 'Balances stay right, but the provider\'s usage reports and any usage-based price lag behind the ledger until the mirror catches up, and count the provider\'s total where it took usage the ledger never sent.',
+    fix: 'A lag: read the `billing.meter_mirror_failed` lines in the deployment\'s logs (`npx convex logs`) for the provider\'s answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own. Other totals: look for events your own code ingests under the meter\'s event name, which the meter counts too. An erased account\'s spends stay at the provider and leave the ledger, so a small surplus there is expected.',
+  },
+  'billing-effects': {
+    checks: 'Whether the backend component\'s `billingEffects` table holds a `failed` row: what a billing delivery owed the rest of the app (the activity trail, an email, a gift, a referral, your `billing:event` hook) that failed all five tries. On dev it lists each kind with its `errorCode` and how many; under `--prod`, only how many. It never names an account, an order or a subscription. No finding when the deployment cannot be read.',
+    why: 'The delivery itself, its records and its credits are kept, but somebody never got that email or gift, or your hook never heard of the change, until it runs again.',
+    fix: 'Read the `billing.effect_failed` warnings in the deployment\'s logs (`npx convex logs`) for the error of each try, and fix its cause first. Then run `npx nuxt-backend doctor --fix` (with `--prod` for production): once you confirm, it puts them all back, and each goes on at the step that failed, so nothing it already did is done twice. The emails, gifts and hooks they still owe go out then. Of one more than two hours old, what time has overtaken is left out: an abandoned checkout\'s email, the soft opt-in\'s topics, and the notifications and emails about a failed payment, a cancellation, a start or an end of a plan that is no longer so. The activity trail still gets its entry, dated when the change was. Your hook hears of every change, so compare `event.subscription` or `event.order`, which are read as they are now. One that fails again is tried five times more, then listed again.',
+  },
+  'billing-sweep-handle': {
+    checks: 'Whether the backend component still holds the gift or referral sweep\'s handle after `backend.ts` dropped the `billing` or `referrals` key, read with one query of the component\'s tables. No finding when the deployment cannot be read or the options cannot be read from the source.',
+    why: 'The component wakes the handle\'s function every hour it has work, and that function now refuses with `unavailable`: the sweep fails every hour, and the gifts or rewards it would deliver wait.',
+    fix: 'Put the key back in `defineBackend`, or, to drop the domain for good, delete the table\'s one row in the backend component\'s data (`npx convex dashboard`). Nothing removes it for you.',
+  },
   'billing-organization': {
-    checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not: the provider checks were skipped then, and it says how to run them.',
+    checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not (the process env alone under `--prod`): the provider checks were skipped then, and it says how to run them. It warns too when the provider the token is for is not settled, since doctor sends it to none: `BILLING_PROVIDER` is a name the package does not know, the deployment\'s cannot be read, or only `.env.local` names one for a production token.',
     why: 'The cross-checks of the provider\'s settings below need it; they are skipped without it.',
-    fix: 'Create a token for the environment you sync (an expired one, or one from the other environment, is refused). For a token kept on the deployment only, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`.',
+    fix: 'Create a token for the environment you sync (an expired one, or one from the other environment, is refused). For a token kept on the deployment only, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`. For a provider that is not settled, set `BILLING_PROVIDER` beside the token.',
   },
   'billing-customer-mapping': {
-    checks: 'The billing provider knows the customers the deployment maps billing entities onto: the first ten mapped, read off the provider\'s component and asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
-    why: 'The provider\'s component maps an entity onto a customer once and never forgets it. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and each such entity\'s checkout, portal and free plan are refused as `unavailable` (reason `customer_unknown`).',
+    checks: 'The billing provider knows the customers the deployment maps billing entities onto: the first ten Polar customers the backend links, asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
+    why: 'The backend links an entity to its customer once. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and the provider refuses each such entity\'s portal and plan changes.',
     fix: 'On a dev deployment, run `npx nuxt-backend billing reset`: it syncs the catalog to the token\'s organization, clears the deployment\'s billing data and puts every billing entity back on the free plan. Or point `BILLING_ACCESS_TOKEN` back at the organization the data came from, which is the fix on production.',
   },
   'billing-multiple-subscriptions': {
@@ -213,9 +229,9 @@ export const FINDING_DOCS = {
     why: 'It decides what a customer pays the moment they switch plans.',
     fix: 'Pick the proration behaviour you mean in the provider\'s organization settings.',
   },
-  'billing-benefit-grace': {
-    checks: 'The benefit revocation grace period, when the catalog grants features or credits.',
-    why: 'With a grace period, a customer keeps features and credits after a subscription ends.',
+  'billing-feature-grace': {
+    checks: 'The grace period the provider keeps a plan\'s features for after its subscription ends (Polar\'s benefit revocation grace period), when the catalog has features.',
+    why: 'With a grace period, the provider\'s customer portal keeps listing a plan\'s features after its subscription ends.',
     fix: 'Set the grace period to zero, or keep it on purpose.',
   },
   'billing-trial-abuse': {
@@ -233,11 +249,6 @@ export const FINDING_DOCS = {
     why: 'Without it, `<BillingPortalLink>` opens a portal where the customer cannot switch plans.',
     fix: 'Turn on plan changes in the provider\'s customer portal settings.',
   },
-  'billing-team-customers': {
-    checks: 'Workspaces bill as team customers with members, and the token reads them (it also needs `members:write` and `customer_sessions:write`, which a read cannot check).',
-    why: 'A workspace\'s owner and admins manage its billing through the customer\'s members.',
-    fix: 'Turn on team customers, and give the token the member and customer-session scopes.',
-  },
   'billing-checkout-links': {
     checks: 'No checkout link made in the provider\'s dashboard sells a product of the catalog (an archived product sells nothing). The package never makes one. No finding when the token may not read the organization\'s checkout links.',
     why: 'A purchase through such a link names no billing entity: the provider makes a customer of the buyer\'s email, which the app maps to nobody, so the buyer pays and the app grants nothing, or a second plan lands beside the free one.',
@@ -248,30 +259,35 @@ export const FINDING_DOCS = {
     why: 'The provider makes no product without a price in that currency, so `billing sync` refuses the catalog before it creates anything, and a plan or pack added later is never made.',
     fix: 'Add the currency to those prices in `billing.catalog.ts` (`prices: { usd: …, eur: … }`) and run `npx nuxt-backend billing sync`, or make the catalog\'s currency the organization\'s default in the provider\'s dashboard.',
   },
-  'billing-plan-benefits': {
-    checks: 'Every plan product that exists carries the credit grant for its cycle (`<plan>-credits`, `<plan>-credits-year`) and the plan\'s features. A product not made yet is left to the sync.',
-    why: 'The sync finds a product by its key and keeps what it was made with: a grant or a feature added to the catalog since, or one another app\'s catalog on the same organization left off, reaches none of its subscribers until it is attached.',
-    fix: 'Run `npx nuxt-backend billing sync`: it attaches a missing benefit to the plan\'s product, and the provider grants it to its current subscribers too. A product that grants other credits on the same meter is drift: swap them in the provider\'s dashboard.',
+  'billing-plan-features': {
+    checks: 'Every plan product that exists carries the plan\'s features. Credits are no benefit: the credit ledger grants them. A product not made yet is left to the sync.',
+    why: 'The sync finds a product by its key and keeps what it was made with: a feature added to the catalog since, or one another app\'s catalog on the same organization left off, reaches none of its subscribers until it is attached.',
+    fix: 'Run `npx nuxt-backend billing sync`: it attaches a missing feature to the plan\'s product, and the provider grants it to its current subscribers too.',
   },
   'billing-catalog-drift': {
-    checks: 'On Polar (on Stripe, Dodo and Creem the products are yours, mapped by id, and doctor reads no price there), every plan and pack product that exists is priced as the catalog prices it, in each currency both name, and its credit grant, where it has one, gives the units the catalog says (a plan\'s grant for its cycle; a missing grant is [`billing-plan-benefits`](#billing-plan-benefits)). A retired plan is not checked, and a product not made yet is left to the sync.',
-    why: 'The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount or a grant it made, since an order references its price: a price or a grant changed since, in the catalog or in the provider\'s dashboard, means customers pay and receive what the provider has, while the pricing page shows the catalog\'s credits.',
-    fix: 'A price: put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). A credit grant: change it in the provider\'s dashboard (new grants follow it), or put the catalog back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+    checks: 'On Polar (on Stripe, Dodo and Creem the products are yours, mapped by id, and doctor reads no price there), every plan and pack product that exists is priced as the catalog prices it, in each currency both name. A retired plan is not checked, and a product not made yet is left to the sync.',
+    why: 'The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount it made, since an order references its price: a price changed since, in the catalog or in the provider\'s dashboard, means customers pay what the provider has, while the pricing page shows the catalog\'s.',
+    fix: 'Put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
   },
-  'billing-gift-twins': {
-    checks: 'Every pack has a private gift product with no benefits, at its pack\'s live prices in every currency. A pack or twin with no live fixed price warns too.',
-    why: 'A gift buys the pack\'s twin; without one, gifts of that pack are refused, sold at the wrong price or in the wrong currency, or grant a benefit twice.',
-    fix: 'Run `npx nuxt-backend billing sync`: it creates a missing gift product at the pack\'s live prices, moves one to the pack\'s prices in every currency, and detaches any benefit.',
+  'billing-credit-features': {
+    checks: 'On Polar, no product of this app\'s catalog still carries a `meter_credit` benefit the package attached (`managedBy` in its metadata) before the credit ledger granted credits. A benefit of your own is never counted.',
+    why: 'The credit ledger grants a plan\'s and a pack\'s credits, and the app spends the ledger\'s balance. A package credit benefit left on a product has the provider grant the same credits a second time on its meter, a balance nothing in the app reads.',
+    fix: 'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from the products this app sells, each listed (`--dry-run` lists them first and changes nothing), and never a benefit of your own.',
   },
-  'billing-pass-products': {
-    checks: 'Every plan offered as a gift (`gift: { months }`) has a free, private pass product that carries the plan\'s benefits, and a private one-time purchase product per length with none.',
-    why: 'A pass gift buys the purchase product and is claimed onto the pass product; without them gifts of that plan are refused, charge the recipient\'s card, grant the plan to its purchaser, or grant the recipient nothing.',
-    fix: 'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private in the provider\'s dashboard.',
+  'billing-catalog-missing': {
+    checks: 'Billing is set up (`BILLING_ACCESS_TOKEN` here or on the deployment, or `BILLING_PROVIDER`), and `backend/billing.catalog.ts` declares no catalog.',
+    why: 'The catalog in code is what every provider sells from: without one the deployment runs, but nothing is for sale and the pricing page is empty.',
+    fix: 'Declare the plans and packs in `backend/billing.catalog.ts` ([Catalog](/docs/build/billing/catalog)), then run `npx nuxt-backend billing sync`.',
   },
-  'billing-feature-benefits': {
-    checks: 'Every catalog feature is the provider\'s native feature-flag benefit.',
-    why: '`useFeatures().has(key)` matches the feature benefit\'s metadata; another benefit type never matches.',
-    fix: 'Run `npx nuxt-backend billing sync` to create the feature benefits.',
+  'billing-gift-products': {
+    checks: 'On Polar, every plan offered as a gift (`gift: { months }`) has a private one-time gift product per length, with none of the plan\'s benefits.',
+    why: 'A purchaser buys a plan\'s gift as its gift product for the length; the pass it buys is the backend\'s own record, so no other product is needed. A missing one refuses that gift, a public one shows the plan where nobody should buy it, and one with benefits grants its purchaser what was meant for someone else.',
+    fix: 'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private, and detach a benefit, in the provider\'s dashboard.',
+  },
+  'billing-feature-flags': {
+    checks: 'Every catalog feature is the provider\'s native feature flag.',
+    why: 'The customer portal lists one of another type as a note, not as a feature. `useFeatures().has(key)` works either way: it reads the catalog.',
+    fix: 'Delete it in the provider\'s dashboard, then run `npx nuxt-backend billing sync`, which makes it a feature flag.',
   },
   'billing-promotion-limits': {
     checks: 'Every catalog discount with a `code` (a public promotion) has a `perCustomer` limit, a `maxRedemptions` cap and an `endsAt`. No finding when the catalog has no discounts.',
@@ -282,11 +298,6 @@ export const FINDING_DOCS = {
     checks: 'No `forever` discount is limited to some plans while the customer portal changes plans. No finding when the catalog has no discounts, or when the provider can\'t be read.',
     why: 'The provider keeps a subscription\'s discount across any plan change, so a customer who switches plans in the portal takes a discount meant for one plan onto another.',
     fix: 'Turn off plan changes in the provider\'s customer portal settings and switch plans through your own checkout, or give the discount a `once` or `{ months }` duration.',
-  },
-  'billing-provider-sdk': {
-    checks: 'The provider SDK the billing component resolves (its peer, from `@convex-dev/polar`\'s own location, else the app\'s) is the 0.x line it is built on. No finding when it does not resolve.',
-    why: 'The 1.0 SDK is a rewrite, and the billing component (`@convex-dev/polar` 0.9) breaks on it: its checkout, portal and webhook parsing.',
-    fix: 'Pin `"@polar-sh/sdk": "^0.49.0"` in the app\'s `package.json` and reinstall, until a release of nuxt-backend supports the 1.x SDK.',
   },
   'agent-files': {
     checks: '`AGENTS.md` holds the `nuxt-backend` section the app\'s installed version writes (or the version-free one the templates ship), with its markers paired, `.mcp.json` has the `nuxt-backend` server (the developer MCP server), and every skill copy in `.agents/skills/` (and every copy of its own in `.claude/skills/`) is one the installed version ships, as it ships it: line endings and dotfiles aside. A project with no `AGENTS.md`, or with none or only some of the skills, passes with a note.',
@@ -306,13 +317,13 @@ export const FINDING_DOCS = {
   'bundle-duplicates': {
     checks: 'The last `npx nuxt-backend analyze` run, kept in `node_modules/.cache/nuxt-backend/analyze.json`: a package the Convex bundle holds more than once (the analyzer\'s `duplicate-package` insight) warns, and names each package with what removing the extra copies would save. A package that every component bundles again is not one, since Convex bundles each component on its own. `doctor` never runs the analyzer: there is no finding until a run exists, nor once a lockfile is newer than the run, since the install it measured has changed.',
     why: 'Each copy is code the deployment pushes and loads: two versions of one package, installed under different dependencies, are bundled twice.',
-    fix: 'Dedupe the install (`pnpm dedupe`), or align the version your code asks for with the one a dependency uses, then run `npx nuxt-backend analyze --only convex` again: it names each copy and what imports it ([See what is inside your bundles](/docs/develop/analyze)).',
+    fix: 'Dedupe the install (`pnpm dedupe`), or align the version your code asks for with the one a dependency uses, then run `npx nuxt-backend analyze --only convex` again: it names each copy and what imports it ([See what is inside your bundles](/docs/test/analyze)).',
   },
   'ai-stream-route': {
-    checks: 'An unsigned empty POST to `/ai/stream` on the site URL: `404` is not mounted and fails; any 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns. Checked once `backend/ai.ts` exists.',
+    checks: 'An unsigned empty POST to `/ai/stream` on the site URL: `404` is not mounted and fails; any 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns. Checked once `backend/backend.ts` sets `ai`.',
     fails: 'the route answers `404`',
     why: '`useAiStream` starts its streams there.',
-    fix: 'Mount it with `registerBackendRoutes` in `backend/http.ts`.',
+    fix: 'Keep the managed `backend/http.ts`, which mounts it once `backend.ts` sets `ai`.',
   },
   'ai-components': {
     checks: 'Whether the components `ai.chat` and `ai.knowledge` run on are mounted: a backend file that declares a chat needs `app.use(agent)` of `@convex-dev/agent/convex.config`, and one that declares a knowledge store `app.use(rag)` of `@convex-dev/rag/convex.config`, in `convex.config.ts`. Read from the source.',
@@ -320,54 +331,54 @@ export const FINDING_DOCS = {
     fix: '`pnpm add @convex-dev/agent` (or `@convex-dev/rag`), then import its `convex.config` and `app.use` it in `backend/convex.config.ts`.',
   },
   'ai-spend-limit': {
-    checks: 'On a production whose `BACKEND_ENVIRONMENT` is `sandbox`, a public demo, whether `setupAi` sets a `spendLimit`. Read from the source; no finding off a sandbox, or for a backend without `setupAi`. It runs under `--prod` only.',
+    checks: 'On a production whose `BACKEND_ENVIRONMENT` is `sandbox`, a public demo, whether `defineBackend({ ai })` sets a `spendLimit`. Read from the source; no finding off a sandbox, or for a backend without the `ai` key. It runs under `--prod` only.',
     prodOnly: true,
     why: 'Anyone may sign up to a demo, and its model calls are real: a sandbox refuses every metered call, stream, job and chat reply (`not_ready`, reason `no_budget`) until a daily ceiling caps what they cost.',
-    fix: 'Pass `spendLimit: { usdPerDay }` to `setupAi` in `backend/ai.ts` ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)).',
+    fix: 'Set `defineBackend({ ai: { spendLimit: { usdPerDay } } })` in `backend/backend.ts` ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)).',
   },
   'ai-gateway-budget': {
-    checks: 'Off a sandbox, what caps production\'s model spend in dollars. The gateways its calls go through come from `setupAi({ gateway, routes })`\'s order: in each, the first that answers on production (the Convex AI Gateway with `@convex-dev/ai-sdk-provider` installed on Convex Cloud, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`), and the Vercel one alone for calls pinned to a region, once production holds its key. A `spendLimit` in `setupAi`, read from the source, passes. Each gateway\'s own cap is not checked, as doctor reads no Convex team or Vercel account: the finding names it and how to set it. No finding on a sandbox ([`ai-spend-limit`](#ai-spend-limit)), for a backend without `setupAi`, or when no model call goes anywhere ([`deployment-ai-gateway-api-key`](#deployment-ai-gateway-api-key) says why).',
+    checks: 'Off a sandbox, what caps production\'s model spend in dollars. The gateways its calls go through come from the order of `defineBackend({ ai: { gateway, routes } })`: in each, the first that answers on production (the Convex AI Gateway with `@convex-dev/ai-sdk-provider` installed on Convex Cloud, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`), and the Vercel one alone for calls pinned to a region, once production holds its key. A `spendLimit` under the `ai` key, read from the source, passes. Each gateway\'s own cap is not checked, as doctor reads no Convex team or Vercel account: the finding names it and how to set it. No finding on a sandbox ([`ai-spend-limit`](#ai-spend-limit)), for a backend without the `ai` key, or when no model call goes anywhere ([`deployment-ai-gateway-api-key`](#deployment-ai-gateway-api-key) says why).',
     prodOnly: true,
     why: 'Credits cap what each workspace spends in your prices; a cap in dollars is the last line, whatever the prices say. The Convex usage limit\'s `warning` ([`monitoring-usage-alerts`](#monitoring-usage-alerts)) only emails, and its `disable` pauses the whole deployment.',
-    fix: 'Pass `spendLimit: { usdPerDay }` to `setupAi` in `backend/ai.ts`, which pauses AI alone ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)), and cap each gateway: the Convex team\'s spending limit on its billing page, a Vercel AI Gateway budget with `vercel ai-gateway budgets set` ([Cap what the gateway spends](/docs/build/ai/models#cap-what-the-gateway-spends)).',
+    fix: 'Set `defineBackend({ ai: { spendLimit: { usdPerDay } } })` in `backend/backend.ts`, which pauses AI alone ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)), and cap each gateway: the Convex team\'s spending limit on its billing page, a Vercel AI Gateway budget with `vercel ai-gateway budgets set` ([Cap what the gateway spends](/docs/build/ai/models/gateway#cap-what-the-gateway-spends)).',
   },
   'ai-moderation-images': {
-    checks: 'Whether the image checks a backend file asks for (`images` in an `ai.moderate` or `ai.requireSafe` call, or in a `moderate` option) can run. The default safety classifier follows the gateway that answers: Llama Guard 4 through the Convex AI Gateway, which reads images, and `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway, which reads text only. A classifier named in `setupAi({ moderation: { model } })` passes as the app\'s own choice.',
+    checks: 'Whether the image checks a backend file asks for (`images` in an `ai.moderate` or `ai.requireSafe` call, or in a `moderate` option) can run. The default safety classifier follows the gateway that answers: Llama Guard 4 through the Convex AI Gateway, which reads images, and `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway, which reads text only. A classifier named in `defineBackend({ ai: { moderation: { model } } })` passes as the app\'s own choice.',
     why: 'A check with images that its classifier cannot read is refused as unchecked (`unavailable`, reason `not_configured`) rather than passed: every upload checked that way is refused.',
-    fix: 'Route moderation through the Convex AI Gateway: a paid Convex plan, `@convex-dev/ai-sdk-provider` installed, and `\'convex\'` first in `setupAi({ gateway })`. Or name a classifier that reads images in `setupAi({ moderation: { model } })`. See [Content safety](/docs/build/ai/content-safety).',
+    fix: 'Route moderation through the Convex AI Gateway: a paid Convex plan, `@convex-dev/ai-sdk-provider` installed, and `\'convex\'` first in `defineBackend({ ai: { gateway } })`. Or name a classifier that reads images in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
-    checks: 'The moderation providers a backend file names in `setupAi({ moderation })` (`azureContentSafety`, `openaiModeration`, `arachnidShield`): a backend that checks images has a known-abuse match; and, where `setupAi({ inferenceRegion: \'eu\' })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
+    checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azure`, `openai`, `arachnid-shield`): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
     why: 'Without a known-abuse match, an upload of known child sexual abuse material reaches the other providers. A resource outside the EU processes images there.',
-    fix: 'Add `knownAbuse: arachnidShield()`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
+    fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-endpoint': {
-    checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment, once a backend file names `azureContentSafety()` in `setupAi({ moderation })`. With no provider that reads it, nothing needs it.',
+    checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment, once a backend file names `azure` for `contentSafety` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `CONTENT_SAFETY_ENDPOINT` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-key': {
-    checks: '`CONTENT_SAFETY_KEY` is set on the deployment, once a backend file names `azureContentSafety()` in `setupAi({ moderation })`. With no provider that reads it, nothing needs it.',
+    checks: '`CONTENT_SAFETY_KEY` is set on the deployment, once a backend file names `azure` for `contentSafety` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `CONTENT_SAFETY_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-second-opinion-key': {
-    checks: '`SECOND_OPINION_KEY` is set on the deployment, once a backend file names `openaiModeration()` in `setupAi({ moderation })`. With no provider that reads it, nothing needs it.',
+    checks: '`SECOND_OPINION_KEY` is set on the deployment, once a backend file names `openai` for `secondOpinion` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `SECOND_OPINION_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-known-abuse-key': {
-    checks: '`KNOWN_ABUSE_KEY` is set on the deployment, once a backend file names `arachnidShield()` in `setupAi({ moderation })`. With no provider that reads it, nothing needs it.',
+    checks: '`KNOWN_ABUSE_KEY` is set on the deployment, once a backend file names `arachnid-shield` for `knownAbuse` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `KNOWN_ABUSE_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-ai-gateway-api-key': {
-    checks: 'A route for every `provider/model` id a backend file names (in a `model` option or a `ctx.model()` call, as a string), through the order `setupAi({ gateway })` names as a literal (the default order when it names none). With no model named, nothing needs one. In the default order, on Convex Cloud with `@convex-dev/ai-sdk-provider` installed, the Convex AI Gateway answers on a paid plan, so `AI_GATEWAY_API_KEY` is optional there. `gateway: \'vercel\'` needs the key everywhere; `gateway: \'convex\'` never reads it, and warns without the provider package, on an anonymous local deployment, and on a self-hosted one; a local deployment linked to a project passes, on that team\'s plan. An order it cannot read as a literal (a variable, the shorthand `{ gateway }`, an empty list, spread options, two `setupAi` calls that differ) warns that the route is not checked. An id built at run time is not read.',
+    checks: 'A route for every `provider/model` id a backend file names (in a `model` option or a `ctx.model()` call, as a string), through the order `defineBackend({ ai: { gateway } })` names as a literal (the default order when it names none). With no model named, nothing needs one. In the default order, on Convex Cloud with `@convex-dev/ai-sdk-provider` installed, the Convex AI Gateway answers on a paid plan, so `AI_GATEWAY_API_KEY` is optional there. `gateway: \'vercel\'` needs the key everywhere; `gateway: \'convex\'` never reads it, and warns without the provider package, on an anonymous local deployment, and on a self-hosted one; a local deployment linked to a project passes, on that team\'s plan. An order it cannot read as a literal (a variable, the shorthand `{ gateway }`, an empty list, spread options, two `defineBackend` calls that differ) warns that the route is not checked. An id built at run time is not read.',
     why: 'Without a gateway in the order that can serve the deployment, every call to a named model is refused. Convex runs actions on its own servers, never on Vercel, so the Vercel AI Gateway\'s keyless sign-in never reaches them: it needs the key.',
-    fix: 'For the Vercel AI Gateway, create a key in its dashboard, add it to `.env.local`, then push it: `npx nuxt-backend env push`, or `doctor --fix`. Production takes a key of its own, with its own budget: `npx convex env set --prod AI_GATEWAY_API_KEY` (`env push --prod` never sends `.env.local`\'s). For the Convex AI Gateway, install `@convex-dev/ai-sdk-provider` and use Convex Cloud on a paid plan. See [Choose a gateway](/docs/services/ai-gateway#choose-a-gateway).',
+    fix: 'For the Vercel AI Gateway, create a key in its dashboard, add it to `.env.local`, then push it: `npx nuxt-backend env push`, or `doctor --fix`. Production takes a key of its own, with its own budget: `npx convex env set --prod AI_GATEWAY_API_KEY` (`env push --prod` never sends `.env.local`\'s). For the Convex AI Gateway, install `@convex-dev/ai-sdk-provider` and use Convex Cloud on a paid plan. See [Choose a gateway](/docs/build/ai/models/gateway#choose-a-gateway).',
   },
   'deployment-provenance-private-key': {
-    checks: '`PROVENANCE_PRIVATE_KEY` is set on the deployment, once a backend file turns provenance on (`setupAi({ provenance })` with anything but `false`, or a `ctx.storeImage` call). With provenance off, nothing needs it.',
+    checks: '`PROVENANCE_PRIVATE_KEY` is set on the deployment, once a backend file turns provenance on (`defineBackend({ ai: { provenance } })` with anything but `false`, or a `ctx.storeImage` call). With provenance off, nothing needs it.',
     why: 'It signs the C2PA manifest `ctx.storeImage` writes into every generated image. Without it, images carry the IPTC source type only, with no signed manifest (`ai.provenance_unsigned`), which the EU AI Act\'s machine-readable marking expects from production.',
     fix: 'Run `npx nuxt-backend env push` (`--prod` for production), or `doctor --fix`: when `.env.local` has no key, it generates one with its certificate, keeps both there and sets them on the deployment. See [Label AI-generated content](/docs/build/ai/provenance#the-signing-key).',
   },
@@ -394,21 +405,21 @@ export const FINDING_DOCS = {
     fix: 'Create a widget in the provider\'s dashboard, set its site key for the app and its secret key on the deployment (`npx nuxt-backend env push`), or remove both.',
   },
   'waitlist-bot-check': {
-    checks: 'Whether a waitlist\'s join is checked for bots. An app with `backend/waitlist.ts` passes the join through `verifyHuman`, which lets everyone in while the deployment holds neither `PROTECTION_PROOF_SECRET` nor `PROTECTION_CHALLENGE_SECRET_KEY`. It runs under `--prod` only; development answers human and says so.',
+    checks: 'Whether a waitlist\'s join is checked for bots. An app with a waitlist (`defineBackend({ access: { waitlist } })`) passes the join through `verifyHuman`, which lets everyone in while the deployment holds neither `PROTECTION_PROOF_SECRET` nor `PROTECTION_CHALLENGE_SECRET_KEY`. It runs under `--prod` only; development answers human and says so.',
     prodOnly: true,
     why: 'Each join asks for a sign-in code, so an unchecked form is a way to send mail to any address and to fill the list with addresses nobody owns.',
     fix: 'On Vercel, set production\'s own `PROTECTION_PROOF_SECRET` in the app\'s env and on the deployment; elsewhere set the challenge\'s site key for the app and its secret key on the deployment ([Block bots](/docs/build/auth/sign-in/bots)).',
   },
   'contact-bot-check': {
-    checks: 'Whether the contact form can be used. An app whose `backend/email.ts` re-exports `submitContactMessage` passes each message through `verifyHuman`, and on production the form is refused while the deployment holds neither `PROTECTION_PROOF_SECRET` nor `PROTECTION_CHALLENGE_SECRET_KEY`. It runs under `--prod` only; development answers human and says so.',
+    checks: 'Whether the contact form can be used. An app that turns the form on (`defineBackend({ email: { contact } })`) passes each message through `verifyHuman`, and on production the form is refused while the deployment holds neither `PROTECTION_PROOF_SECRET` nor `PROTECTION_CHALLENGE_SECRET_KEY`. It runs under `--prod` only; development answers human and says so.',
     prodOnly: true,
     why: 'A public form nothing checks is a way to fill your team\'s inbox, so production refuses it until the bot check is set up.',
     fix: 'On Vercel, set production\'s own `PROTECTION_PROOF_SECRET` in the app\'s env and on the deployment; elsewhere set the challenge\'s site key for the app and its secret key on the deployment ([Block bots](/docs/build/auth/sign-in/bots)).',
   },
   'protection-guest-jobs': {
-    checks: 'Whether a job queue open to signed-out visitors (`guest` on `defineJobQueue` or a kind) has `PROTECTION_PROOF_SECRET` on the deployment. No finding when no visitor may start a job.',
+    checks: 'Whether a job queue open to signed-out visitors (`guest` on `backend.ai.defineQueue` or a kind) has `PROTECTION_PROOF_SECRET` on the deployment. No finding when no visitor may start a job.',
     why: 'A guest job needs a proof that names its visitor, signed with `PROTECTION_PROOF_SECRET` like the visitor cookie: without it, every guest job is refused.',
-    fix: 'Add `PROTECTION_PROOF_SECRET` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production); the Nuxt server needs the same value ([Let guests generate](/docs/build/ai/jobs/guests)).',
+    fix: 'Add `PROTECTION_PROOF_SECRET` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production); the Nuxt server needs the same value ([Let guests generate](/docs/build/ai/jobs/priority#guests)).',
   },
   'deployment-protection-proof-secret': {
     checks: '`PROTECTION_PROOF_SECRET` is set on the deployment. Unset passes: the deployment then takes no proof. It warns when `.env.local` holds one the deployment lacks.',
@@ -421,7 +432,7 @@ export const FINDING_DOCS = {
     fix: 'Add it to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production), or `doctor --fix`.',
   },
   'consent-urls': {
-    checks: 'Whether each required consent that `setupAccount({ consents })` declares in `backend/account.ts` has a `url`. It reads the declaration from the source, so a `consents` that is not an object literal in the call is left alone. It runs under `--prod` only.',
+    checks: 'Whether each required consent that `defineBackend({ account: { consents } })` declares in `backend/backend.ts` has a `url`. It reads the declaration from the source, so a `consents` that is not an object literal in the call is left alone. It runs under `--prod` only.',
     prodOnly: true,
     why: 'The agreement line on the sign-up form and the prompt that asks again after a change link each kind to its `url`: a required kind without one points nowhere, and a person cannot read what they agree to.',
     fix: 'Add the page of the document as the kind\'s `url`, such as `/terms` ([Record consents](/docs/build/auth/accounts/consents#declare-your-consents)).',
@@ -441,19 +452,24 @@ export const FINDING_DOCS = {
     fix: 'Drop the `swr`, `isr`, `cache` or `prerender` route rule that reaches the page (the module exempts private pages at their exact paths only), and keep server rendering on for it.',
   },
   'site-auth-proxy': {
-    checks: 'An anonymous `GET <authRoute>/ok` (`/api/auth/ok` by default) on production\'s site, Better Auth\'s own health answer through the sign-in proxy: `{ ok: true }` passes; a `5xx` fails; a `404`, another answer or none warns.',
+    checks: 'An anonymous `GET <pages.auth>/ok` (`/api/auth/ok` by default) on production\'s site, Better Auth\'s own health answer through the sign-in proxy: `{ ok: true }` passes; a `5xx` fails; a `404`, another answer or none warns.',
     prodFails: 'the proxy answers `5xx`: it cannot reach the deployment',
     prodOnly: true,
     why: 'The proxy forwards to the HTTP routes\' origin the build baked in, derived from the backend URL the build knew. A build that knew none (`NUXT_PUBLIC_BACKEND_URL` set for the runtime only) leaves it empty, and every sign-in request fails.',
-    fix: 'Set `NUXT_PUBLIC_BACKEND_URL` where the app builds, or set `NUXT_PUBLIC_CONVEX_SITE_URL` on the app\'s host to the deployment\'s `https://<name>.convex.site` URL, then redeploy ([Deploy to Vercel](/docs/ship/deploy/vercel#the-backends-url-at-build)).',
+    fix: 'Set `NUXT_PUBLIC_BACKEND_URL` where the app builds, or set `NUXT_PUBLIC_BACKEND_SITE_URL` on the app\'s host to the deployment\'s `https://<name>.convex.site` URL, then redeploy ([Deploy to Vercel](/docs/ship/deploy/vercel#keys-and-environment)).',
+  },
+  'account-deletions': {
+    checks: 'The accounts people asked to delete that are still there more than a day past their date: one or more warns. They are counted on the deployment (`convex run --component backend --inline-query`, which answers the count and reads out no account). A deletion put off because the account is the only owner of a workspace others belong to has a new date, and is not counted. No finding when the deployment cannot be read.',
+    why: 'The call that erases an account was scheduled when the deletion was asked for, under the function name of that release. 0.7 moved every function, so a deletion 0.6 scheduled never runs unless `upgrade` scheduled it again: the account and its data stay, though its owner was told they would go.',
+    fix: '`npx nuxt-backend doctor --fix`, confirmed first, or `npx nuxt-backend upgrade` (`--prod --yes` for production): both schedule them again, and an account past its date is erased at once, for good. A cancelled deletion stays cancelled.',
   },
   'admin-bootstrap': {
     checks: 'Whether an account on the deployment holds the `admin` role, read off the auth tables of the `backend` component (`convex run --component backend --inline-query`, which answers `true` or `false` and reads no address). An account whose roles include `admin` passes (`admin,support` too); none warns. Only the `admin` role itself is looked for: administrators who hold only a role of the app\'s own read as none, so give them `admin` as well. No finding when the deployment cannot be read, or when it holds more than 8,000 accounts and none of the first 8,000 is an administrator.',
     why: 'Until an account holds the role, nobody can open the admin console at `/admin`, ban an account, sign its devices out or act as it to help.',
-    fix: 'Sign in once with your address, then run `npx nuxt-backend doctor --fix` at a terminal and enter it: the scaffold\'s `setUserRole` makes that account an administrator and records the change on the activity trail. Without a terminal: `npx convex run functions:setUserRole \'{"email":"you@example.com","role":"admin"}\'` ([Run the admin console](/docs/build/auth/admin)).',
+    fix: 'Sign in once with your address, then run `npx nuxt-backend doctor --fix` at a terminal and enter it: the package\'s `setUserRole` makes that account an administrator and records the change on the activity trail. Without a terminal: `npx convex run backend:setUserRole \'{"email":"you@example.com","role":"admin"}\'` ([Run the admin console](/docs/build/auth/admin)).',
   },
   'deployment-email-dev-inbox': {
-    checks: '`EMAIL_DEV_INBOX`, the dev inbox\'s page reader, once it is set (unset, `getSandboxInbox` answers nothing and there is usually no finding). Set outside production passes. Set on a deployment whose `BACKEND_ENVIRONMENT` is `production` warns, and under `--prod` so does a production that is not a deliberate `sandbox`. Under `--prod`, a deliberate `sandbox` whose `backend/email.ts` re-exports `getSandboxInbox` warns while it is unset: the demo publishes an inbox that answers nothing.',
+    checks: '`EMAIL_DEV_INBOX`, the dev inbox\'s page reader, once it is set (unset, `getSandboxInbox` answers nothing and there is usually no finding). Set outside production passes. Set on a deployment whose `BACKEND_ENVIRONMENT` is `production` warns, and under `--prod` so does a production that is not a deliberate `sandbox`. Under `--prod`, a deliberate `sandbox` whose `backend/backend.ts` re-exports `nuxt-backend/api`, `getSandboxInbox` with it, warns while it is unset: the demo publishes an inbox that answers nothing.',
     why: 'The reader is opt-in and never answers on production: left set there, the variable says the inbox is published when it is not.',
     fix: 'On production, remove it: `npx convex env remove --prod EMAIL_DEV_INBOX`. `npx nuxt-backend dev` sets it on dev deployments and `npx nuxt-backend deploy --sandbox` on a sandbox; set it by hand on a preview that publishes the inbox.',
   },
@@ -472,17 +488,17 @@ export const FINDING_DOCS = {
     fix: 'Find the cause in the email provider\'s dashboard: addresses that no longer exist, or sign-ups by bots ([Turn on bot protection](/docs/build/auth/sign-in/bots)), then send less until the rates fall.',
   },
   'email-key-permission': {
-    checks: 'The reach of the deployment\'s `EMAIL_API_KEY`, as its own email sync reads it (a dry run of `email:syncEmail`): a full-access key passes, a key that may only send warns. No finding without a key, or without `syncEmail` re-exported from `backend/email.ts`.',
+    checks: 'The reach of the deployment\'s `EMAIL_API_KEY`, as its own email sync reads it (a dry run of `backend:syncEmail`): a full-access key passes, a key that may only send warns. No finding without a key.',
     why: 'Topics, contacts, segments and the webhook need a full-access key: with a sending key, nobody\'s choices reach the provider and `email sync` can create nothing.',
     fix: 'Create a full-access key at the email provider, put it in .env.local and run `npx nuxt-backend env push --force`.',
   },
   'email-topics': {
-    checks: 'Whether every topic `setupEmail({ topics })` declares exists at the email provider, with the same name, description and default subscription. Only when topics are declared.',
+    checks: 'Whether every topic `defineBackend({ email: { topics } })` declares exists at the email provider, with the same name, description and default subscription. Only when topics are declared.',
     why: 'A topic missing at the provider has no id on the deployment: a person\'s choice stays on the deployment and never reaches the provider\'s contact, so a broadcast to the topic misses them.',
     fix: 'Run `npx nuxt-backend email sync`, or `doctor --fix`. A topic whose default differs was made by the provider with the other default, which it cannot change: rename the topic to make a new one.',
   },
   'email-flows': {
-    checks: 'Whether every lifecycle flow `setupEmail({ lifecycle })` turns on runs on the deployment as the code declares it, and has its template and its automation at the email provider. Only when flows are declared.',
+    checks: 'Whether every lifecycle flow `defineBackend({ email: { lifecycle } })` turns on runs on the deployment as the code declares it, and has its template and its automation at the email provider. Only when flows are declared.',
     why: 'A flow `email sync` has not caught up with starts nothing: the deployment runs the flows from the settings the last sync kept, and an email whose automation is missing at the provider is never sent.',
     fix: 'Run `npx nuxt-backend email sync`, or `doctor --fix`. A template the provider has already is left as it is, so an edit made in its editor stays.',
   },
@@ -494,7 +510,7 @@ export const FINDING_DOCS = {
   'email-webhook-enabled': {
     checks: 'Whether the email provider still delivers to the deployment\'s webhook, read by the deployment\'s own email sync as a dry run. Resend turns off a webhook whose deliveries keep failing.',
     why: 'A webhook that is off receives nothing: bounces, complaints and topic changes never reach the deployment, so a send may go to an address that bounced or a person who left the topic.',
-    fix: 'Fix what made the deliveries fail (`email-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the webhook back on after you confirm, and you can [replay](/docs/ship/operate/replay) what was held back.',
+    fix: 'Fix what made the deliveries fail (`email-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the webhook back on after you confirm, and you can [replay](/docs/operate/replay) what was held back.',
   },
   'email-region': {
     checks: '`EMAIL_REGION` against the region the email provider sends the sending domain\'s mail from (`EMAIL_FROM`\'s domain), read by the deployment\'s own `email sync` dry run. A mismatch warns, naming the region to set; unset with a known region passes and says so. No finding while the domain\'s region is unknown.',
@@ -502,16 +518,16 @@ export const FINDING_DOCS = {
     fix: 'Set `EMAIL_REGION` to the region the finding names in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
   },
   'email-postal-address': {
-    checks: 'Under `--prod`, whether the brand has a postal address when topics are declared: `brand.address` on setupEmail or in app config.',
+    checks: 'Under `--prod`, whether the brand has a postal address when topics are declared: `backend.brand.address` in `app.config`, or `defineBackend({ brand: { address } })`.',
     prodOnly: true,
     why: 'CAN-SPAM asks every commercial email for the sender\'s valid postal address, and every email under a topic carries it in its footer.',
-    fix: 'Set `brand.address` in `appConfig.backend.brand` (or on setupEmail) to a real, current postal address.',
+    fix: 'Set `backend.brand.address` in `app.config` (or `brand.address` of `defineBackend`) to a real, current postal address.',
   },
   'email-marketing-from': {
     checks: 'Under `--prod`, whether `EMAIL_MARKETING_FROM` is set when topics are declared.',
     prodOnly: true,
     why: 'Without it, marketing mail goes from `EMAIL_FROM`: a spam complaint about a newsletter then counts against the address that sends sign-in codes.',
-    fix: 'Set `EMAIL_MARKETING_FROM` to an address on a subdomain of its own, and run `npx nuxt-backend env push --prod`.',
+    fix: 'Set `EMAIL_MARKETING_FROM` to an address on a subdomain of its own, and run `npx nuxt-backend env push --prod --yes`.',
   },
   'email-quota': {
     checks: 'The sending quota production\'s account has used, as the email provider\'s response headers report it: a daily quota (the free plan\'s) warns, with what it has used today and this month; a monthly quota alone passes. No finding when no header carries it.',
@@ -520,11 +536,11 @@ export const FINDING_DOCS = {
     fix: 'Move the account to a paid plan before launch: it has a monthly quota only.',
   },
   'billing-adapter-ids': {
-    checks: '`BILLING_PROVIDER` names Stripe, Dodo or Creem, so the checks that read Polar\'s organization, its webhook endpoint and its customers do not run. Every price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.products.ts` under the environment billed (`sandbox`, or `production` under `--prod`), with the provider\'s shape: a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). A gap warns in development.',
+    checks: 'Every price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.generated.ts` under the environment billed (`sandbox`, or `production` under `--prod`) and the provider `BILLING_PROVIDER` names, with that provider\'s shape: a Polar product (a UUID), a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). On Stripe, Dodo or Creem the checks that read Polar\'s organization, its webhook endpoint and its customers do not run, and a gap warns in development; on Polar only the shape is checked here, and the organization\'s checks say the rest.',
     fails: 'an id has another shape than the provider\'s',
     prelaunch: true,
     why: 'A catalog key with no id is not for sale, and a Stripe product id (`prod_…`) where its price id belongs fails every checkout of it.',
-    fix: 'Create the products in the provider\'s dashboard and put each id in `billing.products.ts` by catalog key ([Stripe, Dodo and Creem](/docs/services/merchants)).',
+    fix: 'Run `npx nuxt-backend billing sync` against the provider (with `--prod` for production): it creates or updates each product and writes its id to `billing.generated.ts` ([Stripe, Dodo and Creem](/docs/build/billing/providers)).',
   },
   'billing-adapter-token': {
     checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Not under `--prod`: the key that bills there is production\'s own, which doctor does not read.',
@@ -544,17 +560,17 @@ export const FINDING_DOCS = {
     fix: 'Sell more credits as packs, and spend without `allowOverage`, so a spend of your own past the balance is refused (`insufficient_credits`); AI work already done still settles past it, so keep each job\'s and reply\'s price small against what a plan grants. Or bill on Polar, which bills that overage too.',
   },
   'billing-catalog-production': {
-    checks: 'Every price of a plan still sold (`pro`, `pro:year`), every pack and every meter of `billing.catalog.ts` has its production id in `billing.generated.ts`, which `billing sync --env production` writes. A retired plan is not asked for. A gap fails once production bills in the production environment and its billing is launched, and warns while it bills in the sandbox, on purpose or by default, or before billing launches there ([`billing-launch`](#billing-launch)). No finding without a catalog, or when the id map does not load.',
+    checks: 'Every price of a plan still sold (`pro`, `pro:year`), every pack and every meter of `billing.catalog.ts` has its production id in `billing.generated.ts`, which `billing sync --prod` writes. A retired plan is not asked for. A gap fails once production bills in the production environment and its billing is launched, and warns while it bills in the sandbox, on purpose or by default, or before billing launches there ([`billing-launch`](#billing-launch)). No finding without a catalog, or when the id map does not load.',
     prodFails: 'production bills in the production environment, its billing is launched, and an id is missing',
     prodOnly: true,
     why: 'The backend looks a product up by its catalog key in the production ids: one without its id cannot be checked out, and a meter without its id records no spend.',
-    fix: 'Run `npx nuxt-backend billing sync --env production`, and commit the `billing.generated.ts` it writes.',
+    fix: 'Run `npx nuxt-backend billing sync --prod --yes`, and commit the `billing.generated.ts` it writes.',
   },
   'billing-launch': {
-    checks: 'Whether billing sells on production yet, by the rule the deployment follows: a production that bills in the provider\'s production environment (`BACKEND_ENVIRONMENT=production`) is launched once it holds `BILLING_ACCESS_TOKEN` and `billing.generated.ts` has production products. Not launched warns, naming which is missing and the steps that launch it; until then [`billing-access`](#billing-access), [`deployment-billing-access-token`](#deployment-billing-access-token), [`billing-webhook-secret`](#billing-webhook-secret), [`deployment-billing-webhook-secret`](#deployment-billing-webhook-secret), a fail-closed [`billing-webhook-route`](#billing-webhook-route) and [`billing-catalog-production`](#billing-catalog-production) warn rather than fail, and `status --prod` reads billing as missing, not failing. No finding while production bills in the sandbox, where billing is always launched, or for an app with no billing catalog.',
+    checks: 'Whether billing sells on production yet, by the rule the deployment follows: a production that bills in the provider\'s production environment (`BACKEND_ENVIRONMENT=production`) is launched once it holds `BILLING_ACCESS_TOKEN` and `billing.generated.ts` has production products. Not launched warns, naming which is missing and the steps that launch it; until then [`billing-access`](#billing-access), [`deployment-billing-access-token`](#deployment-billing-access-token), [`billing-webhook-secret`](#billing-webhook-secret), [`deployment-billing-webhook-secret`](#deployment-billing-webhook-secret), a fail-closed [`billing-webhook-route`](#billing-webhook-route) and [`billing-catalog-production`](#billing-catalog-production) warn rather than fail, and `doctor --prod` reads billing as missing, not failing. No finding while production bills in the sandbox, where billing is always launched, or for an app with no billing catalog.',
     prodOnly: true,
     why: 'A production deployment can open before its billing does, while the provider reviews the organization: its pricing reads "Plans open soon" and every sale is refused (`unavailable`, reason `not_launched`), by design rather than by a broken setup ([Before billing launches](/docs/build/billing/setup#before-billing-launches)).',
-    fix: 'Launch it as [Go live](/docs/build/billing/setup#go-live) says: set the live token on production, run `npx nuxt-backend billing sync --env production` with production\'s deploy key, commit and deploy the `billing.generated.ts` it writes, then start everyone who joined meanwhile on the free plan with `npx convex run --prod billing:startFreePlan \'{}\'`.',
+    fix: 'Launch it as [Go live](/docs/build/billing/setup#go-live) says: set the live token on production, run `npx nuxt-backend billing sync --prod --yes` with production\'s deploy key, commit and deploy the `billing.generated.ts` it writes, then start everyone who joined meanwhile on the free plan with `npx convex run --prod backend:startFreePlan \'{}\'`.',
   },
   'site-https': {
     checks: 'An anonymous request to the root of production\'s site, at the `https` origin its `SITE_URL` names, following its redirects: answered at that origin, with `Strict-Transport-Security` for a day or more. A redirect to plain HTTP fails; a redirect to another origin, no HSTS, a shorter one or a `5xx` warns. A site that was not probed at all is one warning, on the first probe the run checks (this one, else `site-gated-page`, `mcp-challenge` or `monitoring-health`), and no other probe runs: a site that does not answer, or, in a run without the auth capability, whose `site-url-origin` would say so, a `SITE_URL` that names no `https` origin of its own.',
@@ -575,7 +591,7 @@ export const FINDING_DOCS = {
     prodFails: 'the page talks to another deployment',
     prodOnly: true,
     why: 'An app built against dev serves production\'s visitors dev\'s data, signs them in there, and bills them nowhere.',
-    fix: 'Build the app against production: set `NUXT_PUBLIC_BACKEND_URL` in the app host\'s production env to production\'s deployment, or build with `npx convex deploy --cmd \'npm run build\' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL`; then redeploy the app ([Deployment](/docs/ship/deploy)).',
+    fix: 'Build the app against production: set `NUXT_PUBLIC_BACKEND_URL` in the app host\'s production env to production\'s deployment, or build with `npx nuxt-backend deploy --build`; then redeploy the app ([Deployment](/docs/ship/deploy)).',
   },
   'agent-docs': {
     checks: 'Production\'s `/llms.txt`, where the app serves docs for agents (nuxt-llms configured, as Docus does, or listed as a module): a text document that starts with a heading passes; anything else warns. An app that neither declares nor serves it gets no finding.',
@@ -588,37 +604,58 @@ export const FINDING_DOCS = {
     why: 'Without codegen, the app has no typed API and the platform features no-op.',
     fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`).',
   },
-  'paths-file': {
-    checks: '`<functions dir>/paths.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.authRoute`, and `backend.pages` for the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages), read as the module reads them: options written inline in `modules` over the `backend` key. Missing or out of date warns, naming each path that differs. So does a backend file that does not import it while `nuxt.config` moves a path its helper reads: `auth.config.ts` (the auth route), `auth.ts`, `account.ts` (the keep-account page), `waitlist.ts` (the sign-in page) or `access.ts` (the sign-in and privacy pages). No finding before there is a functions directory, or when `nuxt.config` cannot be loaded.',
-    why: 'The backend reads its paths from that file: without it, with an old one, or in a file that does not pass it on, the auth routes and the links in its emails point at the default paths, or at pages that moved. An `auth.config.ts` kept from `0.1` serves the token keys under `/api/auth` while the proxy moves, and nobody signs in.',
-    fix: 'Run `npx nuxt-backend doctor --fix` (any `nuxt prepare`, `dev` or `build` writes it too), commit the file and push the functions. In a file that does not pass it on, import `paths` from `./paths.generated` and pass it as the scaffold does.',
+  'backend-file': {
+    checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions (`export * from \'nuxt-backend/api\'`, or a list of them), read from the source without running it; and no file of the 0.6 layout (`auth.ts`, `billing.ts`, `functions.ts`, the three `*.generated.ts` and the rest) is left beside it. No finding before there is a functions directory, or in Convex Auth mode. An app still laid out as 0.6 laid it out has no `backend.ts`, and the finding names `npx nuxt-backend upgrade`.',
+    fails: 'the file is missing, calls no `defineBackend`, or exports no packaged function',
+    why: 'Without the call every packaged function refuses with `unavailable`, and without the export the deployment has none of them. A 0.6 file left beside it deploys its functions a second time and builds its domain again.',
+    fix: 'Run `npx nuxt-backend init` for a missing file. Move each 0.6 file\'s options into `defineBackend`, then delete the file ([Project files](/docs/reference/configuration/project-files#from-06)).',
   },
-  'brand-file': {
-    checks: '`<functions dir>/brand.generated.ts` exists and holds the brand `app.config` declares (`backend.brand`: `name`, `logo` and `address`, each written as a literal), the app\'s own over a layer\'s. Missing or out of date warns. No finding before there is a functions directory, or when `nuxt.config` cannot be loaded.',
-    why: 'The backend never reads app config: its emails and passkey prompts read the brand from that file. Without it, or with an old one, the emails name the app otherwise than its pages, and marketing email lacks the postal address.',
+  'config-file': {
+    checks: '`<functions dir>/config.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.pages`, `auth` included) and the brand and labels `app.config` sets (`backend.brand`, `backend.labels`), read as the module reads them. Missing or out of date warns. No finding before there is a functions directory, in Convex Auth mode, or when `nuxt.config` cannot be loaded.',
+    why: 'The backend never reads either config: `backend.ts` and `auth.config.ts` pass the file\'s `config` to the package. Without it, or with an old one, the auth routes and the links in its emails point at other paths than the app serves, and its emails name the app otherwise than its pages.',
     fix: 'Run `npx nuxt-backend doctor --fix` (any `nuxt prepare`, `dev` or `build` writes it too), commit the file and push the functions.',
   },
-  'labels-file': {
-    checks: '`<functions dir>/labels.generated.ts` exists and holds the labels `app.config` sets (`backend.labels`), the app\'s own over a layer\'s, key by key. A label is read as written: a string, an object of them, a `const` of the same file, or a named or default import of a relative file; one written as any other expression is left out. Missing or out of date warns. No finding before there is a functions directory, or when `nuxt.config` cannot be loaded.',
-    why: 'The backend never reads app config: its emails, notification emails and push read the labels from that file, through `setupEmail({ labels })`. Without it, or with an old one, they say otherwise than the pages.',
-    fix: 'Run `npx nuxt-backend doctor --fix` (any `nuxt prepare`, `dev` or `build` writes it too), commit the file and push the functions. A `backend/email.ts` from before 0.3 imports `labels` from `./labels.generated` and passes it to `setupEmail`, as the scaffold does.',
+  'managed-files': {
+    checks: 'The three managed files, `convex.config.ts`, `auth.config.ts` and `http.ts`, each against this version\'s text (`convex.config.ts` mounts `persistentTextStreaming` only for an app that calls `ai.stream`). A managed file opens with `// nuxt-backend: managed <hash>`, the hash of the text under it as the package wrote it (white space, quotes, semicolons and trailing commas aside). It warns for a file that is missing, one that still hashes to its marker but holds another text than this version writes for the app, and one whose text no longer hashes to its marker: edited by hand. A file without the marker line is the app\'s own and passes. No finding before there is a functions directory, or in Convex Auth mode.',
+    why: 'The CLI rewrites a managed file when a version changes it, so the mounts and routes a version adds arrive with it. An edited file is never rewritten, so a later version\'s changes do not arrive, silently.',
+    fix: '`doctor --fix` writes a missing or stale file (`dev`, `deploy` and `upgrade` do too). For an edited one, delete its marker line to own it, or delete the file and run `npx nuxt-backend doctor --fix` to take the package\'s text back.',
   },
+  'api-lock': {
+    checks: '`<functions dir>/api.lock.json` lists the public functions the installed package deploys through `backend.ts` (every one with the star, the listed ones without it): each name with its kind and a hash of its `args` and `returns` validators, read from the package\'s own list.',
+    fails: 'the lock is missing or unreadable, or a public function was added, removed or changed since it was written',
+    otherwise: 'passes',
+    why: 'One star makes a function public the moment a version adds it. The lock makes that a diff in a pull request, and doctor fails a version bump nobody reviewed.',
+    fix: 'A missing lock: `npx nuxt-backend doctor --fix` writes it only when it is missing. A stale one: review the difference, run `npx nuxt-backend upgrade` (it rewrites the lock and prints each change) and commit the lock; `doctor --fix` never writes over it.',
+  },
+  'api-overrides': {
+    checks: 'What `backend.ts` exports under a packaged function\'s name, which wins over the star: an internal packaged function (one of those the package schedules by name among them, such as `startFreePlan` or `runDelivery`) fails; a public one warns until `api.lock.json` lists it under `overrides`; a name two whole re-exports share fails. A name the file exports by name from `nuxt-backend/api` wins over every star, so it is no clash. What the rule cannot read is `api-exports`.',
+    fails: 'an internal packaged function is overridden, or two whole re-exports share a name',
+    prodFails: 'a public packaged function is replaced and `overrides` does not list it',
+    why: 'The package and its CLI call their own internal functions, and would run the app\'s. A replaced public function changes what every page that calls it gets. Convex deploys a name two stars share from neither, and only the type checker says so.',
+    fix: 'Rename the function, or export it by name rather than through `export *`. To keep a replaced public function, add its name to `overrides` in `api.lock.json`.',
+  },
+  'api-exports': {
+    checks: 'What `api-overrides` could not check: each `export * from` in `backend.ts` whose module doctor cannot read (another package\'s, for one), and each name `api.lock.json` lists under `overrides` that the file no longer replaces. Either warns, naming the star or the entry.',
+    why: 'A function of a module doctor cannot read may carry a packaged function\'s name and win over the star unseen. An `overrides` entry that replaces nothing would let a later replacement through without a word.',
+    fix: 'Re-export a relative file, or export the module\'s functions by name, so doctor reads them. Delete a stale entry from `overrides`.',
+  },
+
   'dev-script': {
     checks: 'Reported only when `scripts.dev` is `convex dev --start "nuxt dev"`, which never starts Nuxt on a new deployment.',
     why: 'Convex starts the command only after a successful push, and a new deployment lacks the env that push needs.',
     fix: '`doctor --fix` points it at `nuxt-backend dev`.',
   },
   'convex-config': {
-    checks: '`convex.config.ts` mounts every component the scaffold\'s own mounts, plus each component the scaffold leaves out once a file of the functions directory imports it directly (the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`), and forwards every env name the scaffold forwards to the `backend` component (`MONITORING_DSN` among them) when it forwards an `env` object at all, and forwards none of the names `0.2.0` removed (`EMAIL_TEST_MODE`, `MONITORING_ENVIRONMENT` and the rest), and `http.ts` passes every route group the scaffold\'s passes to `registerBackendRoutes`. Both lists are read from the scaffold of the installed version. A mount anywhere in the file counts, a branch included; a component marked `// nuxt-backend-unmounted: <name>` is left out on purpose. A file that does not parse warns.',
-    fails: 'a missing component is already needed by a backend file (`components.<name>`, a helper that reads it such as `setupRateLimiter`, or a direct import of one the scaffold leaves out), or the mount forwards a name `0.2.0` removed, which the deployment no longer declares, so the push fails',
+    checks: '`convex.config.ts` mounts every component the scaffold\'s own mounts, plus each component the scaffold leaves out once a file of the functions directory imports it directly (the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`), and, when the `backend` mount forwards an `env` object of its own, forwards every name the component declares (`MONITORING_DSN` among them) and none of the names `0.2.0` removed (`EMAIL_TEST_MODE`, `MONITORING_ENVIRONMENT` and the rest). The list is read from the managed `convex.config.ts` of the installed version. A mount anywhere in the file counts, a branch included; a component marked `// nuxt-backend-unmounted: <name>` is left out on purpose. A file that does not parse warns.',
+    fails: 'a missing component is already needed by a backend file (`components.<name>`, an option of `defineBackend` that reads it, or a direct import of one the scaffold leaves out), or the mount forwards a name `0.2.0` removed, which the deployment no longer declares, so the push fails',
     why: 'A project scaffolded by an earlier release lacks what later ones added, and the features that need it stay off; a component the code needs but nothing mounts fails the push.',
-    fix: '`doctor --fix` adds each missing import and `app.use(…)`, each missing forwarded env name, and each missing route group with its import after the ones the scaffold lists before it, and deletes a forward `0.2.0` removed when it is the scaffold\'s own line (`NAME: app.env.NAME`, a comment ending the line going with it; one written another way stays, and it says so), keeping a BOM, CRLF line ends and comments. It mounts only on a top-level `defineApp()` variable, re-parses the result before writing it, and leaves alone, saying why: a file that does not parse, an app built in a function, an import it cannot match to a mount, a scaffold name mounted from another file, and an optional mount while its package is not installed.',
+    fix: '`doctor --fix` adds each missing import and `app.use(…)` after the ones the managed file lists before it, and each missing forwarded name after the one the component declares before it, and deletes a forward `0.2.0` removed when it is the scaffold\'s own line (`NAME: app.env.NAME`, a comment ending the line going with it; one written another way stays, and it says so), keeping a BOM, CRLF line ends and comments. It mounts only on a top-level `defineApp()` variable, re-parses the result before writing it, and leaves alone, saying why: a file that does not parse, an app built in a function, an import it cannot match to a mount, a scaffold name mounted from another file, and an optional mount while its package is not installed.',
   },
   'function-contract': {
-    checks: 'Every function the composables bind to (`auth:getAuthUser`, `billing:getCredits`, `email:getEmailStatus` and the rest) exists in `npx convex function-spec`.',
+    checks: 'Every public function `api.lock.json` lists exists in `npx convex function-spec` as `backend:<name>`.',
     fails: 'any is missing',
     why: 'A composable whose function is gone reads `undefined` without an error.',
-    fix: '`doctor --fix` restores a missing scaffold file; restore a removed export by hand ([Project files](/docs/reference/configuration/project-files)).',
+    fix: 'Push the backend (`npx nuxt-backend dev`, or `deploy` for production): the deployment runs another version. Keep `export * from \'nuxt-backend/api\'` in `backend.ts` ([Project files](/docs/reference/configuration/project-files)).',
   },
   'deployment-push-public-key': {
     checks: '`PUSH_PUBLIC_KEY` is set on the deployment: the public half of the web push key pair.',
@@ -638,12 +675,12 @@ export const FINDING_DOCS = {
   'deployment-monitoring-dsn': {
     checks: '`MONITORING_DSN` is set on the deployment. Unset on a dev deployment passes: the dev server\'s local error log stands in.',
     why: 'Without it the backend reports nothing: errors in its actions and its cron check-ins go nowhere.',
-    fix: 'Add the DSN to `.env.local` and push it: `npx nuxt-backend env push --prod`, or `doctor --fix` on a dev deployment.',
+    fix: 'Add the DSN to `.env.local` and push it: `npx nuxt-backend env push --prod --yes`, or `doctor --fix` on a dev deployment.',
   },
   'monitoring-app': {
     checks: 'Where a DSN is visible to the app (`MONITORING_DSN`, or the `NEXT_PUBLIC_SENTRY_DSN` Sentry\'s Vercel integration sets), that `@sentry/nuxt` is installed for the module to wire it, at 11.10 or later, the first with the managed tunnel: an older one warns. Without a DSN it passes in dev; under `--prod` it warns, unless the app deploys to Vercel and its env is not here to read.',
     why: 'A DSN without the SDK, or no DSN at all, reports nothing from the browser or the Nuxt server; an SDK before 11.10 reports from the browser straight to the ingest, which ad blockers drop.',
-    fix: 'Install it, `npm install @sentry/nuxt@^11.10.0`, and set the DSN where the app runs. The module wires it at the next build ([Monitoring](/docs/ship/operate/monitoring)).',
+    fix: 'Install it, `npm install @sentry/nuxt@^11.10.0`, and set the DSN where the app runs. The module wires it at the next build ([Monitoring](/docs/operate/monitoring)).',
   },
   'monitoring-source-maps': {
     checks: 'Reported only for an app that deploys to Vercel (a Vercel build, or a project linked with `vercel link`) with a DSN and the SDK: that `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are visible, the names Sentry\'s Vercel integration sets.',
@@ -655,30 +692,25 @@ export const FINDING_DOCS = {
     prodFails: 'it shows the capabilities\' detail to an anonymous caller',
     prodOnly: true,
     why: 'Uptime checks read the public shape; the detail names env names and findings, which only admins should see.',
-    fix: 'Production shows the detail to everyone only when its `BACKEND_ENVIRONMENT` says `development`: name it `production` with `npx nuxt-backend env push --prod --force BACKEND_ENVIRONMENT` (`env push` leaves a value already set unless forced).',
+    fix: 'Production shows the detail to everyone only when its `BACKEND_ENVIRONMENT` says `development`: name it `production` with `npx nuxt-backend env push --prod --yes --force BACKEND_ENVIRONMENT` (`env push` leaves a value already set unless forced).',
   },
   'monitoring-uptime': {
     notChecked: true,
     checks: 'Not checked: whether an uptime monitor asks production\'s health endpoint, as doctor reads no monitoring account. Reported once the endpoint answers its public shape ([`monitoring-health`](#monitoring-health)), as a pass that says so, with where to set one up; nothing before that.',
     prodOnly: true,
     why: 'The health endpoint answers anyone; without a monitor asking it, an outage is heard of when someone reports it.',
-    fix: 'In Sentry: **Monitors**, **Add Monitor**, **Uptime**, at `https://<your site>/api/backend/health`, every minute ([Watch the health endpoint](/docs/services/sentry#watch-the-health-endpoint)). Any uptime service that GETs the URL works the same way.',
+    fix: 'In Sentry: **Monitors**, **Add Monitor**, **Uptime**, at `https://<your site>/api/backend/health`, every minute ([Watch the health endpoint](/docs/operate/sentry#watch-the-health-endpoint)). Any uptime service that GETs the URL works the same way.',
   },
   'monitoring-usage-alerts': {
     checks: 'Production\'s usage limits, as `npx convex deployment usage-limits list --prod --json` prints them: an active `warning` limit on some metric, and on `aiGatewayCostDollars` too when models go through the Convex AI Gateway (`@convex-dev/ai-sdk-provider` installed). A limit past its threshold warns. Limits that cannot be read pass, saying so.',
     prodOnly: true,
     why: 'The deployment cannot read its own usage, so the backend raises no alert for it: Convex\'s `warning` usage limit is the alert, an email to the team on a production deployment, before a bill or a `disable` limit that pauses the whole app.',
-    fix: 'Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`, and `--metric aiGatewayCostDollars` in dollars for the gateway ([Alerts](/docs/ship/operate/monitoring#alerts)).',
-  },
-  'analytics-metrics': {
-    checks: 'The billing access token visible here reads the provider\'s metrics: a read of their date limits, which takes the `metrics:read` scope. No token here is `billing-access`\'s finding, so this one is not reported then.',
-    why: 'The admin console\'s Revenue view reads the provider\'s metrics each time it opens. Without the scope, every read is refused as `unavailable` ([Read revenue and usage](/docs/build/growth/measure/revenue)).',
-    fix: 'Issue an organization access token with the `metrics:read` scope besides the ones it has, put it in `.env.local`, and run `npx nuxt-backend env push`.',
+    fix: 'Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`, and `--metric aiGatewayCostDollars` in dollars for the gateway ([Alerts](/docs/operate/monitoring#alerts)).',
   },
   'analytics-activation': {
-    checks: 'The event kind of the app\'s own (`app.…`) that `setupAudit({ activation })` names in `backend/audit.ts` is recorded by another backend file. No activation named (an account\'s first `app.*` event counts) and a package kind say nothing.',
+    checks: 'The event kind of the app\'s own (`app.…`) that `defineBackend({ events: { activation } })` names in `backend/backend.ts` is recorded by another backend file. No activation named (an account\'s first `app.*` event counts) and a package kind say nothing.',
     why: 'The growth funnel counts a person\'s activation when that event is recorded for them. A kind nothing records leaves the activation step at zero ([Measure growth](/docs/build/growth/measure#name-your-activation-event)).',
-    fix: 'Record the kind where a person first gets value, with `audit.recordBackendEvent(ctx, { type })`, or name the kind you already record.',
+    fix: 'Record the kind where a person first gets value, with `backend.events.recordBackendEvent(ctx, { type })`, or name the kind you already record.',
   },
   'monitoring-backend-exceptions': {
     checks: 'A reminder, never a failure: reported under `--prod`, or once `MONITORING_DSN` is on the deployment. Queries and mutations cannot post a report, so their errors are reported where they are called.',
@@ -692,7 +724,7 @@ export const findingIds = () => Object.keys(FINDINGS)
 
 /** When a finding fails, in dev and under `--prod`, as its entry's table says it. */
 function severities(entry, docs) {
-  const dev = docs.prodOnly ? 'Not checked' : docs.fails ? `Fails when ${docs.fails}; otherwise warns` : 'Warns, never fails'
+  const dev = docs.prodOnly ? 'Not checked' : docs.fails ? `Fails when ${docs.fails}; otherwise ${docs.otherwise ?? 'warns'}` : 'Warns, never fails'
   if (docs.devOnly) return { dev, prod: 'Not checked' }
   if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'A warning fails, except before billing launches' : 'A warning fails' }
   if (docs.prodFails) return { dev, prod: `Fails when ${docs.prodFails}; otherwise warns` }
@@ -734,18 +766,24 @@ export function diagnostics() {
   }))
 }
 
-/** The report's fields, from its published JSON Schema. */
+/** The envelope's fields, `data` and its lists included, from its published JSON Schema. */
 export function reportSchema() {
   const schema = JSON.parse(readFileSync(join(root, 'website/public/schemas/doctor.json'), 'utf8'))
   const rows = (properties, prefix) => Object.entries(properties).map(([name, property]) => [code(`${prefix}${name}`), property.description])
-  return table(['Field', 'What it is'], [...rows(schema.properties, ''), ...rows(schema.$defs.finding.properties, 'findings[].')])
+  return table(['Field', 'What it is'], [
+    ...rows(schema.properties, ''),
+    ...rows(schema.$defs.DoctorData.properties, 'data.'),
+    ...rows(schema.$defs.ReportedCapability.properties, 'data.capabilities[].'),
+    ...rows(schema.$defs.Finding.properties, 'data.findings[].'),
+    ...rows(schema.$defs.EnvelopeError.properties, 'errors[].'),
+  ])
 }
 
 /** The finding ids as the docs route table spells them, one per line, for its `/d/<id>` short links. */
 export function findingIdsSource() {
   return [
     '/**',
-    ' * The ids of the findings registry (src/findings/), in report order,',
+    ' * The ids of the findings registry (src/diagnostics/findings/), in report order,',
     ' * written here by `pnpm docs:lookups` because this file imports nothing.',
     ' */',
     'export const FINDING_IDS = [',

@@ -38,6 +38,7 @@ export async function servePanel(request: Request, route: string, root: string):
   // A `..` segment or an absolute path never reaches past the panel's folder.
   const stats = file.startsWith(root + sep) ? await stat(file).catch(() => undefined) : undefined
   if (!stats?.isFile()) return new Response(null, { status: 404 })
+  // fallow-ignore-next-line security-sink -- `file` passed the containment check above (resolved under the panel's folder); verified 2026-12-09
   return new Response(request.method === 'HEAD' ? null : await readFile(file), {
     headers: {
       'content-type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream',

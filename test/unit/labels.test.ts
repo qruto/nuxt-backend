@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { baseCompile } from '@intlify/message-compiler'
 import { createI18n } from 'vue-i18n'
 import { describe, expect, it } from 'vitest'
-import { findLabel, formatLabel, LABELS, type LabelTree } from '../../src/convex/labels'
+import { findLabel, formatLabel, LABELS, type LabelTree } from '#hub/labels'
 import { BACKEND_APP_CONFIG_KEYS } from '../../src/runtime/config'
 import english from '../../src/runtime/locales/en.json'
 

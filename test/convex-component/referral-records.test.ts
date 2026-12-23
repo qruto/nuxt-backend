@@ -2,9 +2,9 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { api } from '../../src/convex/components/backend/_generated/api'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api } from '#hub/component-api'
 import { forgetReferrals } from '../../src/convex/components/backend/referrals'
 
 // The referral program's own records, run as the root app (the pattern of
@@ -198,5 +198,9 @@ describe('an erasure', () => {
     // Ada erases hers: her own counter goes with her.
     await t.run(async ctx => void await forgetReferrals(ctx as never, ada))
     expect(Object.keys(await counters()).filter(key => key.startsWith('referrer:'))).toEqual([])
+    // Nothing of Ada is left, and Grace's mailbox is still referred once.
+    expect(JSON.stringify(await t.run(async ctx => await ctx.db.query('referrals').collect()))).not.toContain(ada)
+    const eve = await codeOf(await account('eve@example.com'))
+    expect(await t.mutation(api.referrals.claim, { code: eve, userId: await account('grace+third@example.com'), terms: TERMS })).toEqual({ claimed: false, reason: 'already_claimed' })
   })
 })

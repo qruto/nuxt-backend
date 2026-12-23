@@ -1,12 +1,13 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 
 // The monitoring layer's capture plugin over a stand-in for the SDK: an
 // event about a refusal from the error catalog is dropped, one about a
 // failed call is tagged with its function, and a composable's failed action
 // is reported unless it is a refusal. How a failure is read loads with the
-// first one, so every check waits on the processor's answer.
+// first one, so every check waits on the processor's answer. The SDK is
+// handed over after the plugin ran, as a start at idle does.
 
 const sdk = vi.hoisted(() => ({
   processors: [] as Array<(event: { tags?: Record<string, unknown> }, hint: { originalException: unknown }) => unknown>,
@@ -19,6 +20,7 @@ vi.mock('@sentry/nuxt', () => ({
 }))
 
 const { default: plugin } = await import('../../src/runtime/monitoring/sdk/capture.client')
+const { handOver } = await import('../../src/runtime/monitoring/sdk/handoff')
 
 describe('the capture plugin', () => {
   let app: ReturnType<typeof useNuxtApp>
@@ -26,7 +28,18 @@ describe('the capture plugin', () => {
   beforeAll(() => {
     app = useNuxtApp()
     ;(plugin as unknown as { setup: (nuxtApp: typeof app) => void }).setup(app)
+  })
+
+  it('holds what it reports until the SDK is handed over, as when it starts at idle', async () => {
+    const early = new Error('[CONVEX Q(files:list)] Server Error')
+    const callHook = app.callHook.bind(app) as unknown as (name: string, context: { cause: unknown }) => Promise<void>
+    await callHook('backend:error', { cause: early })
+    expect(sdk.processors).toEqual([])
+    expect(sdk.captured).toEqual([])
+    handOver(await import('@sentry/nuxt'))
     processor = sdk.processors[0]!
+    expect(sdk.captured.map(entry => entry.error)).toEqual([early])
+    sdk.captured.length = 0
   })
 
   it('drops an event about a catalog refusal, and tags one about a failed call', async () => {

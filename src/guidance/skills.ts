@@ -36,13 +36,13 @@ export interface AgentSkill {
   /** The `npx nuxt-backend` commands it lists, by path (`env push`). */
   commands?: readonly string[]
   /**
-   * The doctor findings it lists: by group, a file of src/findings/
+   * The doctor findings it lists: by group, a file of src/diagnostics/findings/
    * (`billing`), or by id (`agent-files`) for one whose group another skill
    * lists. A finding belongs to the skill that names its id, else to the one
    * that names its group.
    */
   findings?: readonly string[]
-  /** The scaffolded function files whose contract it lists (`billing` for `backend/billing.ts`). */
+  /** The scaffolded function files whose contract it lists (`billing` for `backend/backend.ts`). */
   functions?: readonly string[]
 }
 
@@ -50,9 +50,9 @@ export interface AgentSkill {
 export const CORE_SKILL = {
   name: 'nuxt-backend',
   covers: 'the ground rules, install, the CLI and env, and where each task lives',
-  docs: ['/docs/start', '/docs/develop'],
-  entrypoints: ['nuxt-backend', 'nuxt-backend/app', 'nuxt-backend/convex.config', 'nuxt-backend/_generated/component'],
-  commands: ['init', 'dev'],
+  docs: ['/docs/start', '/docs/test/sandboxes', '/docs/test/doctor', '/docs/test/analyze'],
+  entrypoints: ['nuxt-backend', 'nuxt-backend/server', 'nuxt-backend/api', 'nuxt-backend/app', 'nuxt-backend/convex.config', 'nuxt-backend/_generated/component'],
+  commands: ['init', 'add', 'dev', 'open'],
   // The `scaffold` group holds `agent-files`, which checks the coding-agent files this skill explains.
   findings: ['deployment', 'scaffold'],
 } as const satisfies AgentSkill
@@ -63,8 +63,8 @@ export const TASK_SKILLS = [
     name: 'nuxt-backend-auth',
     covers: 'sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion',
     docs: ['/docs/build/auth', '/docs/build/growth/launch'],
-    entrypoints: ['nuxt-backend/auth', 'nuxt-backend/auth.config', 'nuxt-backend/access', 'nuxt-backend/audit', 'nuxt-backend/account', 'nuxt-backend/admin'],
-    composables: ['useAuth', 'useLoginFlow', 'useReturnPath', 'useEmailChange', 'useWorkspace', 'usePasskeys', 'useTwoFactor', 'useSessions', 'useSignInAlerts', 'useHumanCheck', 'useReauthentication', 'useAccessPhase', 'useInvite', 'useMemberTicket', 'useAccessAdmin', 'useWaitlist', 'useWaitlistAdmin', 'useAuditLog', 'useAccount', 'useConsents', 'useAdmin'],
+    entrypoints: ['nuxt-backend/auth', 'nuxt-backend/auth.config', 'nuxt-backend/access', 'nuxt-backend/events'],
+    composables: ['useAuth', 'useLoginFlow', 'useReturnPath', 'useEmailChange', 'useWorkspace', 'usePasskeys', 'useTwoFactor', 'useSessions', 'useSignInAlerts', 'useHumanCheck', 'useReauthentication', 'useAccessPhase', 'useInvite', 'useMemberTicket', 'useAdminAccess', 'useWaitlist', 'useAdminWaitlist', 'useAuditLog', 'useAccount', 'useConsents', 'useAdminDirectory', 'useAccessDenied', 'useProfileSettings', 'useSecuritySettings', 'useAdminUsers', 'useAdminWorkspaces', 'useAuthForm', 'useReauthenticateDialog', 'useConsentPrompt', 'useOnboardingFlow', 'useAccountData', 'useAcceptInvitation'],
     components: ['AuthForm', 'WaitlistForm', 'ConsentPrompt', 'AccessDenied', 'AcceptInvitation', 'WorkspaceSettings', 'ProfileSettings', 'SecuritySettings', 'ReauthenticateDialog', 'AuditLog', 'AccountData', 'AdminUsers', 'AdminWorkspaces'],
     server: ['backendAuth'],
     commands: ['access admit'],
@@ -76,9 +76,9 @@ export const TASK_SKILLS = [
     covers: 'the catalog, plans, checkout, the portal, feature gates, plan quotas and credits',
     docs: ['/docs/build/billing'],
     entrypoints: ['nuxt-backend/billing'],
-    composables: ['useBilling', 'useFeatures', 'useCredits', 'usePricing', 'usePlanChange', 'useBillingSection', 'useOrders', 'useUsage', 'useWithdrawal', 'formatBillingAmount'],
+    composables: ['useBilling', 'useFeatures', 'useCredits', 'usePricing', 'usePricingTable', 'useWorkspaceBilling', 'useWorkspaceSettings', 'useOrders', 'useUsage', 'useWithdrawal', 'formatMoney', 'useBillingCheckoutLink', 'useBillingPortalLink', 'useUpgradePrompt', 'useCancelFlow', 'useWithdrawalButton'],
     components: ['PricingTable', 'BillingCheckoutLink', 'BillingPortalLink', 'BillingHistory', 'UsageHistory', 'UpgradePrompt', 'CancelFlow', 'WithdrawalButton'],
-    commands: ['billing sync', 'billing reset', 'billing resync'],
+    commands: ['billing sync', 'billing check', 'billing reset', 'billing resync'],
     findings: ['billing'],
     functions: ['billing'],
   },
@@ -86,18 +86,18 @@ export const TASK_SKILLS = [
     name: 'nuxt-backend-growth',
     covers: 'launch phases, offers, referrals, gifts, lifecycle email and the funnel',
     docs: ['/docs/build/growth'],
-    composables: ['useCampaign', 'useGifts', 'useGiftForm', 'useGiftList', 'useOnboarding', 'useActivation', 'useExperiment', 'useReferrals', 'useReferralInvite', 'useReferralAdmin'],
+    composables: ['useCampaign', 'useGifts', 'useGiftForm', 'useGiftList', 'useOnboarding', 'useActivation', 'useReferrals', 'useReferralInvite', 'useAdminReferrals', 'useHowDidYouHear'],
     components: ['OnboardingFlow', 'ActivationChecklist', 'HowDidYouHear', 'ReferralCard', 'GiftForm', 'GiftList'],
     findings: ['analytics'],
   },
   {
     name: 'nuxt-backend-email',
     covers: 'transactional email, templates, delivery tracking, the dev inbox and notifications',
-    docs: ['/docs/build/email', '/docs/develop/dev-inbox'],
-    entrypoints: ['nuxt-backend/email', 'nuxt-backend/notifications'],
-    composables: ['useEmailStatus', 'useSandboxInbox', 'useNotifications', 'useNotificationInbox', 'useEmailPreferences', 'useEmailLink', 'usePushSubscription', 'useInstallPrompt', 'useAnnouncements', 'useAnnouncementsAdmin', 'useContactForm', 'useInboxAdmin'],
+    docs: ['/docs/build/email', '/docs/test/dev-inbox'],
+    entrypoints: ['nuxt-backend/email'],
+    composables: ['useEmailStatus', 'useSandboxInbox', 'useNotifications', 'useNotificationInbox', 'useEmailPreferences', 'useEmailLink', 'usePushSubscription', 'useInstallPrompt', 'useAnnouncements', 'useAdminAnnouncements', 'useContactForm', 'useAdminInbox'],
     components: ['NotificationInbox', 'ContactForm'],
-    commands: ['inbox', 'email sync'],
+    commands: ['email inbox', 'email sync'],
 
     findings: ['email', 'notifications'],
     functions: ['email', 'notifications'],
@@ -115,33 +115,33 @@ export const TASK_SKILLS = [
     name: 'nuxt-backend-data',
     covers: 'the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations',
     docs: ['/docs/build/data'],
-    entrypoints: ['nuxt-backend/functions', 'nuxt-backend/search', 'nuxt-backend/workflows', 'nuxt-backend/storage', 'nuxt-backend/presence'],
-    composables: ['getBackendError', 'useBackendClient', 'useConnectionState', 'useSearch', 'useWorkflowStatus', 'useRoomPresence', 'useShareLink', 'useUploadField', 'preparePhoto', 'isPhotoFile', 'PhotoPrepError'],
+    entrypoints: ['nuxt-backend/data'],
+    composables: ['getBackendError', 'useBackendClient', 'useConnectionState', 'useSearch', 'useWorkflowStatus', 'useRoomPresence', 'useShareLink', 'useUploadField', 'preparePhoto', 'isPhotoFile', 'PhotoPrepError', 'useConnectionStatus'],
     components: ['ConnectionStatus', 'UploadField'],
   },
   {
     name: 'nuxt-backend-ui',
     covers: 'the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject',
     docs: ['/docs/build/ui'],
-    composables: ['useLabels', 'useBackendPagePath', 'useBackendConfig', 'useAppShell'],
+    composables: ['useLabels', 'usePagePath', 'useBackendConfig', 'useAppShell', 'useGate', 'useBackendNotices'],
     components: ['Gate', 'BackendNotices', 'AppShell'],
     commands: ['eject'],
   },
   {
     name: 'nuxt-backend-ship',
     covers: 'provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits',
-    docs: ['/docs/services', '/docs/develop/testing', '/docs/ship'],
-    entrypoints: ['nuxt-backend/http', 'nuxt-backend/rate-limit', 'nuxt-backend/monitoring', 'nuxt-backend/flags', 'nuxt-backend/test', 'nuxt-backend/test-utils', 'nuxt-backend/eslint'],
-    composables: ['useFlag', 'useFlagAdmin', 'useReportForm', 'useReportAppeal'],
+    docs: ['/docs/test', '/docs/ship', '/docs/operate'],
+    entrypoints: ['nuxt-backend/http', 'nuxt-backend/flags', 'nuxt-backend/test', 'nuxt-backend/test-utils', 'nuxt-backend/eslint'],
+    composables: ['useFlag', 'useAdminFlags', 'useReportForm', 'useReportAppeal', 'useLegalProcessors', 'useLegalStorage', 'useLegalDetail', 'useLegalVersion', 'useLegalContactPoints', 'useLegalModeration'],
     components: ['LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration'],
-    commands: ['doctor', 'status', 'env push', 'env rotate', 'deploy', 'analyze', 'mcp'],
+    commands: ['doctor', 'env push', 'env rotate', 'deploy', 'analyze', 'mcp'],
     findings: ['monitoring', 'site'],
     functions: ['flags', 'webhooks'],
   },
   {
     name: 'nuxt-backend-upgrade',
     covers: 'moving an app to a new version, and every name a release renamed or removed',
-    docs: ['/docs/ship/releases'],
+    docs: ['/docs/operate/releases'],
     commands: ['upgrade'],
   },
 ] as const satisfies readonly AgentSkill[]

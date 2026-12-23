@@ -1,4 +1,4 @@
-import { DEFAULT_SECURITY_PATH } from '../convex/constants'
+import { DEFAULT_SECURITY_PATH } from '../convex/core/constants'
 import { definePage } from './define'
 
 /** Passkeys, sessions, account deletion and the account's recent activity (private). Default `/security`. */

@@ -7,9 +7,9 @@ const state = usePanelState()
 const feed = computed(() => state.snapshot?.webhookFeed)
 const account = computed(() => state.snapshot?.identity)
 
-// The scaffolded functions.ts exports setUserRole, the first-admin bootstrap.
+// The package's setUserRole, the first-admin bootstrap, at the path the app's layout gives it.
 const command = computed(() =>
-  `npx convex run functions:setUserRole '${JSON.stringify({ email: account.value?.email ?? 'you@example.com', role: 'admin' })}'`)
+  `npx convex run ${state.info?.setUserRole ?? 'backend:setUserRole'} '${JSON.stringify({ email: account.value?.email ?? 'you@example.com', role: 'admin' })}'`)
 
 const copied = ref(false)
 async function copyCommand() {
@@ -31,8 +31,8 @@ async function copyCommand() {
       <span>{{ account?.isAuthenticated ? `${account.email ?? 'This account'} is not an admin.` : 'Sign in to the inspected app as an admin.' }}</span>
     </div>
     <span class="op65">
-      The log holds every account's deliveries, so <code>getWebhookDeliveries</code> answers only an account with the
-      <code>admin</code> role, or one <code>setupWebhooks({ adminUserIds })</code> in <code>webhooks.ts</code> names.
+      The log holds every account's deliveries, so <code>listAdminWebhooks</code> answers only an account with the
+      <code>admin</code> role, or one that <code>admin.adminUserIds</code> in <code>backend.ts</code> names.
       To make an account an admin on the dev deployment, run this, then sign in again:
     </span>
     <div class="flex items-center gap-2">
@@ -49,7 +49,7 @@ async function copyCommand() {
     v-else-if="feed === 'unavailable'"
     class="op50"
   >
-    The app has no <code>backend/webhooks.ts</code> exporting <code>getWebhookDeliveries</code>, so the log cannot be
-    read. <code>npx nuxt-backend upgrade</code> writes it, re-exporting <code>setupWebhooks(components).api</code>.
+    The app has no <code>listAdminWebhooks</code>, so the log cannot be read. <code>backend/backend.ts</code> deploys it
+    with <code>export * from 'nuxt-backend/api'</code>: run <code>npx nuxt-backend dev</code> once it does.
   </div>
 </template>

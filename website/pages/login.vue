@@ -12,7 +12,7 @@ import { isSandboxIdentity, SANDBOX_IDENTITY_HELP } from '../utils/testEmail'
 definePageMeta({ layout: false, header: false, footer: false })
 
 function validateEmail(value: string): boolean | string {
-  // The server's canSignIn admits the same addresses (backend/auth.ts).
+  // The server's canSignIn admits the same addresses (backend/backend.ts).
   return isSandboxIdentity(value) || SANDBOX_IDENTITY_HELP
 }
 
@@ -22,12 +22,12 @@ function done() {
   return navigateTo(resolveAuthRedirect(useRoute().query.redirect, '/playground'))
 }
 
-// What the slots hand over is the whole login flow; this helper uses two refs of it.
-type Flow = { email: { value: string }, error: { value: unknown } }
+// What the slots hand over is the whole login flow; this helper uses two parts of it.
+type Flow = { email: { value: string }, clearError: () => void }
 
 function fillIdentity(flow: Flow, address: string) {
   flow.email.value = address
-  flow.error.value = null
+  flow.clearError()
 }
 </script>
 
@@ -37,7 +37,7 @@ function fillIdentity(flow: Flow, address: string) {
       <AuthForm
         title="Sign in"
         :validate-email="validateEmail"
-        @success="done"
+        @signed-in="done"
       >
         <template #header="flow">
           <div class="grid gap-4">

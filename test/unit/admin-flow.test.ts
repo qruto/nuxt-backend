@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAccessControl } from 'better-auth/plugins/access'
 import { admin } from 'better-auth/plugins'
 import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access'
-import { IMPERSONATION_SESSION_SECONDS } from '../../src/convex/constants'
-import { getBackendError } from '../../src/convex/errors'
-import { administratorsOf, impersonationSeconds } from '../../src/convex/client/plugins'
-import { isAdministrator } from '../../src/convex/integrations/access'
+import { IMPERSONATION_TTL } from '#hub/constants'
+import { getBackendError } from '#hub/errors'
+import { administratorsOf, impersonationSeconds } from '../../src/convex/auth/plugins'
+import { isAdministrator } from '../../src/convex/core/policy'
 import { authFlow } from '../helpers/auth-flow'
 
 // The administrator's routes, against real Better Auth (test/helpers/
@@ -59,15 +59,23 @@ describe('an impersonation', () => {
     const { session } = await response.json() as { session: { expiresAt: string, impersonatedBy: string } }
     expect(session.impersonatedBy).toBe(root.userId)
     const lasts = new Date(session.expiresAt).getTime() - started
-    expect(lasts).toBeLessThanOrEqual(IMPERSONATION_SESSION_SECONDS * 1000 + 5_000)
-    expect(lasts).toBeGreaterThan((IMPERSONATION_SESSION_SECONDS - 60) * 1000)
+    expect(lasts).toBeLessThanOrEqual(IMPERSONATION_TTL + 5_000)
+    expect(lasts).toBeGreaterThan(IMPERSONATION_TTL - 60_000)
+  })
+
+  it('takes an administrator role Better Auth\'s roles leave undefined, and lets it use the admin routes', async () => {
+    const flow = await authFlow({ build: { admin: { adminRoles: ['admin', 'operator'] } } })
+    const operator = await flow.signedIn('operator@example.com', { role: 'operator' })
+    const member = await flow.signedIn('member@example.com')
+    expect((await flow.get('/admin/list-users', { cookie: operator.cookie })).status).toBe(200)
+    expect((await flow.get('/admin/list-users', { cookie: member.cookie })).status).toBe(403)
   })
 
   it('keeps an app\'s shorter duration, and holds a longer or missing one to the package\'s', () => {
     expect(impersonationSeconds({ impersonationSessionDuration: 600 })).toBe(600)
-    expect(impersonationSeconds({ impersonationSessionDuration: 86_400 })).toBe(IMPERSONATION_SESSION_SECONDS)
-    expect(impersonationSeconds({ impersonationSessionDuration: 0 })).toBe(IMPERSONATION_SESSION_SECONDS)
-    expect(impersonationSeconds(undefined)).toBe(IMPERSONATION_SESSION_SECONDS)
+    expect(impersonationSeconds({ impersonationSessionDuration: 86_400 })).toBe(IMPERSONATION_TTL / 1000)
+    expect(impersonationSeconds({ impersonationSessionDuration: 0 })).toBe(IMPERSONATION_TTL / 1000)
+    expect(impersonationSeconds(undefined)).toBe(IMPERSONATION_TTL / 1000)
   })
 
   it('is refused for an administrator\'s account, even where the app\'s roles grant impersonate-admins', async () => {
@@ -162,6 +170,25 @@ describe('a ban', () => {
 
     expect((await flow.post('/admin/unban-user', { userId: ada.userId }, { cookie: root.cookie })).status).toBe(200)
     expect(trail.of('admin.user_unbanned')).toEqual([{ type: 'admin.user_unbanned', actor: { userId: root.userId }, subjectId: ada.userId }])
+  })
+
+  it('tells the person by email why, until when and how to contest it, and only that the reason is withheld when it must be', async () => {
+    const flow = await authFlow()
+    const ada = await flow.signedIn('ada@example.com')
+    const grace = await flow.signedIn('grace@example.com')
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const banned = () => flow.sent.filter(entry => entry.name === 'accountBanned').map(entry => entry.data)
+    await flow.post('/admin/ban-user', { userId: ada.userId, banReason: 'You posted an address.', banExpiresIn: 3600 }, { cookie: root.cookie })
+    expect(banned()).toEqual([{ email: 'ada@example.com', reason: 'You posted an address.', until: expect.any(Number), contactUrl: expect.stringMatching(/\/legal\/privacy$/) }])
+
+    await flow.post('/admin/ban-user', { userId: grace.userId, banReason: 'Card fraud, case 12', withholdReason: true }, { cookie: root.cookie })
+    expect(banned()[1]).toEqual({ email: 'grace@example.com', contactUrl: expect.any(String) })
+    // The administrators still read it on the account.
+    expect(flow.db.user!.find(user => user.id === grace.userId)?.banReason).toBe('Card fraud, case 12')
+
+    // A refused ban tells nobody anything.
+    await flow.post('/admin/ban-user', { userId: root.userId, banReason: 'No' }, { cookie: root.cookie })
+    expect(banned()).toHaveLength(2)
   })
 
   it('records a ban until lifted with no end', async () => {

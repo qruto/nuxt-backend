@@ -2,7 +2,7 @@
 // imports this file only when the app turns it on, so neither the widget nor
 // the labels it reads reach a page that does not show it.
 import { addIntegration, feedbackIntegration } from '@sentry/nuxt'
-import { useLabels } from '../../vue/composables/use-labels'
+import { useLabels } from '../../core/composables/use-labels'
 
 /**
  * Add the widget, in the words of the `feedback` labels: it asks for no

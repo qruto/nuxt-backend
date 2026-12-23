@@ -16,11 +16,17 @@ const { isSignedIn } = useAuth()
       <NuxtLink
         v-if="isSignedIn"
         to="/app"
-      ><button class="primary">Open the app</button></NuxtLink>
+        class="button primary"
+      >
+        Open the app
+      </NuxtLink>
       <NuxtLink
         v-else
         to="/login"
-      ><button class="primary">Sign in</button></NuxtLink>
+        class="button primary"
+      >
+        Sign in
+      </NuxtLink>
     </div>
   </main>
 </template>

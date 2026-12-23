@@ -2,17 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { backendError } from '../../src/convex/errors'
-import { createBackendMock, type BackendMock } from '../../src/runtime/test-utils'
-import UploadField from '../../src/runtime/vue/components/shell/UploadField.vue'
-import { useShareLink } from '../../src/runtime/vue/composables/use-share-link'
+import { backendError } from '#hub/errors'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import UploadField from '../../src/runtime/data/components/UploadField.vue'
+import { useShareLink } from '../../src/runtime/data/composables/use-share-link'
+import { type UseUploadFieldReturn, useUploadField } from '../../src/runtime/data/composables/use-upload-field'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 // <UploadField> and useShareLink over the backend mock, the way an app tests
 // a page with an upload or a share button: the upload goes to the URL
 // `generateUploadUrl` mints (the browser's request faked here), then to the
 // app's claim, and v-model is set only once the claim went through.
 
-let backend: BackendMock
+let backend: MockBackend
 
 /** A browser upload request that answers with a storage id, never answers until aborted, or drops the next `failNext` sends. */
 class FakeUpload {
@@ -64,8 +66,8 @@ beforeEach(() => {
   FakeUpload.failNext = 0
   FakeUpload.sent = []
   vi.stubGlobal('XMLHttpRequest', FakeUpload)
-  backend = createBackendMock({ user: {} })
-  backend.stub('storage:generateUploadUrl', () => 'https://happy-otter-123.convex.cloud/api/storage/upload?token=t')
+  backend = mockBackend({ user: {} })
+  backend.stub('backend:generateUploadUrl', () => 'https://happy-otter-123.convex.cloud/api/storage/upload?token=t')
 })
 
 afterEach(() => {
@@ -155,6 +157,29 @@ describe('<UploadField>, on the backend mock', () => {
     expect(field.find('[role="alert"]').exists()).toBe(false)
   })
 
+  it('offers Try again for a wait, a service not ready and a crash, and none for a decision about the file', async () => {
+    const outcomes: Array<[unknown, 'error' | 'refused']> = [
+      [backendError('rate_limited', { limit: 'upload', retryAfter: 30_000 }), 'error'],
+      [backendError('not_ready', { reason: 'no_customer' }), 'error'],
+      [backendError('unavailable', { service: 'storage', reason: 'provider_refused' }), 'error'],
+      [new Error('[CONVEX M(files:claim)] Server Error'), 'error'],
+      [backendError('unauthenticated', {}), 'refused'],
+      [backendError('forbidden', { reason: 'not_member' }), 'refused'],
+      [backendError('invalid_input', { field: 'file', reason: 'too_large' }), 'refused'],
+    ]
+    for (const [failure, state] of outcomes) {
+      const claim = vi.fn(async () => {
+        throw failure
+      })
+      const field = await mountSuspended(UploadField, { props: { claim } })
+      await choose(field, photo())
+      const code = failure instanceof Error && !('data' in failure) ? 'crash' : JSON.stringify((failure as { data?: unknown }).data)
+      expect(field.find('[data-upload="field"]').attributes('data-state'), code).toBe(state)
+      expect(field.find('button[data-upload="retry"]').exists(), code).toBe(state === 'error')
+      field.unmount()
+    }
+  })
+
   it('sends the file again when the transfer itself failed', async () => {
     FakeUpload.failNext = 1
     const claim = vi.fn(async () => null)
@@ -188,21 +213,25 @@ describe('<UploadField>, on the backend mock', () => {
     await choose(refusing, photo())
     expect(refusing.find('[data-upload="field"]').attributes('data-state')).toBe('refused')
     expect(refusing.find('[role="alert"]').text()).toBe('That type of file isn\'t accepted. Pick another one.')
-    expect(backend.callsTo('storage:generateUploadUrl')).toHaveLength(1)
+    expect(backend.callsTo('backend:generateUploadUrl')).toHaveLength(1)
   })
 
   it('cancels an upload in flight and says so', async () => {
     FakeUpload.hang = true
     const claim = vi.fn(async () => null)
-    const field = await mountSuspended(UploadField, { props: { claim } })
+    const field = await mountSuspended(UploadField, { props: { claim }, attachTo: document.body })
     await choose(field, photo())
     expect(field.find('[data-upload="field"]').attributes('aria-busy')).toBe('true')
+    ;(field.find('button[data-upload="cancel"]').element as HTMLElement).focus()
     expect(field.find('[role="status"]').text()).toBe('Uploading panel.jpg…')
     await field.find('button[data-upload="cancel"]').trigger('click')
     await flushPromises()
     expect(field.find('[data-upload="field"]').attributes('data-state')).toBe('ready')
     expect(field.find('[role="status"]').text()).toBe('Upload canceled.')
     expect(claim).not.toHaveBeenCalled()
+    // Cancel went with the upload: focus is on the button that picks the next file.
+    expect(document.activeElement).toBe(field.find('button[data-upload="choose"]').element)
+    field.unmount()
   })
 
   it('takes a dropped file as a second path, and its words from the labels prop', async () => {
@@ -230,15 +259,60 @@ const ShareStrip = defineComponent({
   },
 })
 
+describe('useUploadField, on the backend mock', () => {
+  /** The field's state from a component that calls it as an app's own markup would. */
+  async function withField(...args: Parameters<typeof useUploadField>): Promise<UseUploadFieldReturn> {
+    let field: UseUploadFieldReturn | undefined
+    await mountSuspended(defineComponent({
+      setup() {
+        field = useUploadField(...args)
+        return () => h('div')
+      },
+    }))
+    return field!
+  }
+
+  it('takes the claim first and the options second, and resolves pick with the claimed id', async () => {
+    const claim = vi.fn(async () => null)
+    const claimed = vi.fn()
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const enabled = diagnostics.enabled
+    diagnostics.enabled = true
+    const field = await withField(claim, { onClaimed: claimed })
+    diagnostics.enabled = enabled
+    expect(await field.pick(photo())).toBe('kg2upload')
+    expect(claim).toHaveBeenCalledWith('kg2upload')
+    expect(claimed).toHaveBeenCalledWith('kg2upload')
+    expect(field.storageId.value).toBe('kg2upload')
+    expect(field.error.value).toBeNull()
+    expect(warned).not.toHaveBeenCalled()
+    warned.mockRestore()
+  })
+
+  it('warns in development when handed the claim inside an object, the 0.6 call shape', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const enabled = diagnostics.enabled
+    diagnostics.enabled = true
+    try {
+      await withField({ claim: async () => null } as never)
+    }
+    finally {
+      diagnostics.enabled = enabled
+    }
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useUploadField() takes its subject first, as useUploadField(claim, options)'))
+    warned.mockRestore()
+  })
+})
+
 describe('useShareLink, on the backend mock', () => {
   it('reads whether the row is shared, live, and shows the minted link once', async () => {
-    backend.state.queries['storage:getShareLink'] = null
-    backend.stub('storage:enableShareLink', () => {
-      backend.state.queries['storage:getShareLink'] = { sharedAt: 1_700_000_000_000 }
+    backend.state.queries['backend:getShareLink'] = null
+    backend.stub('backend:enableShareLink', () => {
+      backend.state.queries['backend:getShareLink'] = { sharedAt: 1_700_000_000_000 }
       return { token: 'tok', url: 'https://panels.example.com/s/tok' }
     })
-    backend.stub('storage:revokeShareLink', () => {
-      backend.state.queries['storage:getShareLink'] = null
+    backend.stub('backend:revokeShareLink', () => {
+      backend.state.queries['backend:getShareLink'] = null
       return null
     })
     const page = await mountSuspended(ShareStrip, { props: { stripId: 'strip-1' } })
@@ -246,7 +320,7 @@ describe('useShareLink, on the backend mock', () => {
     expect(page.find('[data-test="state"]').text()).toBe('not shared')
     await page.find('[data-test="enable"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('storage:enableShareLink')).toEqual([{ table: 'strips', id: 'strip-1' }])
+    expect(backend.callsTo('backend:enableShareLink')).toEqual([{ table: 'strips', id: 'strip-1' }])
     expect(page.find('[data-test="state"]').text()).toBe('shared since 1700000000000')
     expect(page.find('code').text()).toBe('https://panels.example.com/s/tok')
     await page.find('[data-test="revoke"]').trigger('click')
@@ -256,8 +330,8 @@ describe('useShareLink, on the backend mock', () => {
   })
 
   it('keeps a refusal in error', async () => {
-    backend.state.queries['storage:getShareLink'] = null
-    backend.fail('storage:enableShareLink', backendError('forbidden', { reason: 'cannot_share' }))
+    backend.state.queries['backend:getShareLink'] = null
+    backend.fail('backend:enableShareLink', backendError('forbidden', { reason: 'cannot_share' }))
     const page = await mountSuspended(ShareStrip, { props: { stripId: 'strip-1' } })
     await page.find('[data-test="enable"]').trigger('click')
     await flushPromises()

@@ -1,8 +1,10 @@
 import { componentsGeneric } from 'convex/server'
 import { describe, expect, it } from 'vitest'
-import { setupBilling, setupReferrals } from '../../src/convex/integrations/billing'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { codeFromInput, DEFAULT_REFERRAL_HOLD_MS, mailboxOf, MIN_REFERRAL_HOLD_MS, monthKey, newShareCode, normalizeShareCode } from '../../src/convex/referral-rules'
+import { setupBilling } from '#hub/billing'
+import { setupReferrals } from '#hub/referrals'
+import { setupEmail } from '#hub/email'
+import { withdrawalEnds } from '../../src/convex/billing/lifecycle'
+import { codeFromInput, DEFAULT_REFERRAL_HOLD_MS, mailboxOf, MIN_REFERRAL_HOLD_MS, monthKey, newShareCode, normalizeShareCode } from '../../src/convex/billing/referrals/rules'
 
 // What a referral program accepts at setup, and the vocabulary every side
 // reads: a share code as people type, paste and misread it, the mailbox that
@@ -14,17 +16,21 @@ const billing = setupBilling(components as never, { email: setupEmail(components
 const termsOf = (options: Omit<Parameters<typeof setupReferrals>[1], 'billing'>) => setupReferrals(components as never, { billing, ...options }).terms
 
 describe('setupReferrals', () => {
-  it('refuses anything but the app\'s setupBilling instance', () => {
+  it('refuses anything but the backend\'s own billing', () => {
     for (const given of [undefined, {}, { api: billing.api }]) {
-      expect(() => setupReferrals(components as never, { billing: given as never })).toThrow(/`billing` is not a setupBilling instance/)
+      expect(() => setupReferrals(components as never, { billing: given as never })).toThrow(/paid through the backend's own billing, and was given none/)
     }
   })
 
-  it('holds a reward 30 days by default, never less than the 14-day withdrawal period, and caps nothing', () => {
+  it('holds a reward 30 days by default, never less than the longest withdrawal period, and caps nothing', () => {
     expect(termsOf({})).toEqual({ rewards: {}, holdMs: DEFAULT_REFERRAL_HOLD_MS, caps: { perReferrer: null, perMonth: null } })
     expect(DEFAULT_REFERRAL_HOLD_MS).toBe(30 * DAY)
     expect(termsOf({ hold: DAY }).holdMs).toBe(MIN_REFERRAL_HOLD_MS)
-    expect(MIN_REFERRAL_HOLD_MS).toBe(14 * DAY)
+    // Bought on any hour of a fortnight: the hold outlasts the withdrawal period.
+    for (let hour = 0; hour < 14 * 24; hour++) {
+      const boughtAt = Date.UTC(2026, 10, 2, hour)
+      expect(withdrawalEnds(boughtAt) - boughtAt).toBeLessThanOrEqual(MIN_REFERRAL_HOLD_MS)
+    }
     expect(termsOf({ hold: 45 * DAY, caps: { perReferrer: 1, perMonth: 1_000_000 } })).toMatchObject({ holdMs: 45 * DAY, caps: { perReferrer: 1, perMonth: 1_000_000 } })
   })
 
@@ -59,7 +65,7 @@ describe('setupReferrals', () => {
   it('refuses a referrer reward with a billing setup that resolves its own entities, which hides where the reward would land', () => {
     const own = setupBilling(components as never, { email: setupEmail(components as never), resolveEntity: async () => null })
     for (const referrer of [{ pack: 'credits-100' }, { months: 1 }]) {
-      expect(() => setupReferrals(components as never, { billing: own, rewards: { referrer } })).toThrow(/setupReferrals: rewards\.referrer .*setupBilling's `resolveEntity`.* Drop `resolveEntity`.* or `rewards\.referrer`/)
+      expect(() => setupReferrals(components as never, { billing: own, rewards: { referrer } })).toThrow(/referrals\.rewards\.referrer .*`billing\.resolveEntity` .*Drop one of the two from defineBackend/)
     }
     // The person referred has theirs at checkout, from their own billing: it is kept.
     expect(setupReferrals(components as never, { billing: own, rewards: { referred: { trialDays: 7 } } }).terms.rewards).toEqual({ referred: { trialDays: 7 } })

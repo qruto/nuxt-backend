@@ -2,11 +2,11 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PANEL_TABS } from '../../devtools-client-app/app/nav'
-import { DEVTOOLS_PANELS } from '../../src/devtools/rpc-types'
-import { BACKEND_ENV } from '../../src/env-registry'
-import { finding, FINDING_GROUPS, FINDINGS, type FindingId } from '../../src/findings'
-import type { FindingEntries, FindingGroup, PreflightFinding } from '../../src/findings/types'
-import { detectCapabilities, capabilityHealth, capabilityOfEnv, capabilityOfGroup, CAPABILITY_NAMES, CAPABILITY_STATE_MEANING, CAPABILITY_STATES, CAPABILITIES, capabilityStatus, capabilitySummary, type CapabilityContext, type CapabilityName, type CapabilityStatus } from '../../src/capabilities'
+import { DEVTOOLS_PANELS } from '../../src/convex/core/capabilities/types'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry'
+import { finding, FINDING_GROUPS, FINDINGS, type FindingGroup, type FindingId, type PreflightFinding } from '../../src/diagnostics/findings'
+import type { FindingEntries } from '../../src/diagnostics/findings/types'
+import { detectCapabilities, capabilityHealth, capabilityOfEnv, capabilityOfGroup, CAPABILITY_NAMES, CAPABILITY_STATE_MEANING, CAPABILITY_STATES, CAPABILITIES, capabilityStatus, capabilitySummary, type CapabilityContext, type CapabilityName, type CapabilityStatus } from '../../src/convex/core/capabilities'
 import { aheadOfCode, contentFile, read } from '../docs/helpers'
 import { playgroundRoutes } from '../helpers/playground-routes'
 
@@ -16,10 +16,10 @@ import { playgroundRoutes } from '../helpers/playground-routes'
 
 const root = process.cwd()
 
-/** Each finding group's entries, read from its own file of src/findings/. */
-const groupFiles = await Promise.all(readdirSync(join(root, 'src/findings'))
+/** Each finding group's entries, read from its own file of src/diagnostics/findings/. */
+const groupFiles = await Promise.all(readdirSync(join(root, 'src/diagnostics/findings'))
   .filter(file => !['index.ts', 'types.ts'].includes(file))
-  .map(async file => [file.replace(/\.ts$/, ''), Object.values(await import(`../../src/findings/${file}`) as Record<string, FindingEntries>)[0]!] as const))
+  .map(async file => [file.replace(/\.ts$/, ''), Object.values(await import(`../../src/diagnostics/findings/${file}`) as Record<string, FindingEntries>)[0]!] as const))
 
 /** Every name of a list, and how many capabilities claim it. */
 function claims(list: (name: CapabilityName) => readonly string[]): Map<string, CapabilityName[]> {
@@ -133,11 +133,11 @@ describe('the state of a capability', () => {
   })
 
   it('reads analytics as the billing it reads: missing without the token, its mode with it, failing on its own finding', () => {
-    expect(reason('analytics', with_({}))).toBe('its metrics need billing: BILLING_ACCESS_TOKEN is not set')
+    expect(reason('analytics', with_({}))).toBe('the Revenue view needs billing: BILLING_ACCESS_TOKEN is not set')
     expect(state('analytics', with_({}, ['BILLING_ACCESS_TOKEN']))).toBe('test')
     expect(state('analytics', with_({ switches: { BACKEND_ENVIRONMENT: 'production' } }, ['BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT']))).toBe('live')
-    const scope = finding('analytics-metrics', 'fail', 'Refused.')
-    expect(state('analytics', with_({ findings: [scope] }, ['BILLING_ACCESS_TOKEN']))).toBe('failing')
+    const failed = finding('analytics-activation', 'fail', 'Refused.')
+    expect(state('analytics', with_({ findings: [failed] }, ['BILLING_ACCESS_TOKEN']))).toBe('failing')
   })
 
   it('reads email from its key and the deployment\'s BACKEND_ENVIRONMENT, as the deployment has them', () => {
@@ -375,6 +375,6 @@ describe('the capabilities in the docs', () => {
     }
     const lights = CAPABILITY_STATES.map(state => CAPABILITY_STATE_MEANING[state].light)
     if (pinned('/docs/reference/cli')) expect(read(contentFile('/docs/reference/cli'))).toContain(`in ${lights.slice(0, -1).join(', ')} and ${lights.at(-1)} on a terminal`)
-    if (pinned('/docs/develop/devtools')) expect(read(contentFile('/docs/develop/devtools'))).toContain(CAPABILITY_STATES.map(state => `${CAPABILITY_STATE_MEANING[state].light} ${state}`).join(', '))
+    if (pinned('/docs/start/devtools')) expect(read(contentFile('/docs/start/devtools'))).toContain(CAPABILITY_STATES.map(state => `${CAPABILITY_STATE_MEANING[state].light} ${state}`).join(', '))
   })
 })

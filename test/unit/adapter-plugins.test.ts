@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { getAuthTables } from 'better-auth/db'
 import type { BetterAuthOptions } from 'better-auth/minimal'
-import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
-import { authSchema } from '../../src/convex/components/backend/schema'
+import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
+import { authSchema } from '#hub/component-schema'
 import '../../src/convex/components/backend/adapter'
 
 // The component adapter derives its Better Auth table map from a private,

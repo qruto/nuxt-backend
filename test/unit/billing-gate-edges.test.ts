@@ -1,44 +1,50 @@
-import { Polar } from '@convex-dev/polar'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
-import { eventsIngest } from '@polar-sh/sdk/funcs/eventsIngest.js'
-import { setupBilling, type SetupBillingConfig } from '../../src/convex/integrations/billing'
-import { getBackendError } from '../../src/convex/errors'
+import { BILLING_CAPABILITIES } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
+import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
+import type { Catalog } from '#hub/catalog'
+import { getBackendError } from '#hub/errors'
 
 // The server gates and the credit calls at their edges, against a mocked
-// provider and component (as billing-integration.test.ts runs them): an app
-// that mounts no sharded counter, what a gate takes as a quota, a feature or
-// an amount, the refusal that names no plan, and the spend, refund and cost
-// calls with an entity, a customer or an event name missing; and the
-// pricing read of a deployment whose catalog was never synced.
-
-vi.mock('@polar-sh/sdk/funcs/customersGet.js', () => ({ customersGet: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/eventsIngest.js', () => ({ eventsIngest: vi.fn() }))
-
-const mockEventsIngest = vi.mocked(eventsIngest)
+// component and a provider API that must never be called: the quota
+// counts in the component, what a gate takes as a quota, a feature or an
+// amount, the refusal that names no plan, and the spend and refund calls
+// with an entity or an event name missing; and the pricing read of a
+// deployment whose catalog was never synced.
 
 const ref = (name: string) => `ref:${name}`
-/** The components an app passes, without the sharded counter or the storage module. */
+/** The components an app passes. */
 const components = {
-  polar: { lib: { insertCustomer: ref('insertCustomer') } },
   backend: {
     adapter: { findOne: ref('findOne') },
-    billing: Object.fromEntries(['getByUser', 'getBenefitMetadata', 'deleteByUser', 'quotaKeys', 'recordQuotaKey', 'debit', 'settle', 'finalize', 'release', 'credit'].map(name => [name, ref(name)])),
+    // The modules every backend component has, which billing reads unguarded.
+    account: { isDeleting: ref('account.isDeleting') },
+    audit: { record: ref('audit.record') },
+    flags: { get: ref('flags.get') },
+    quotas: { usage: ref('quotas.usage'), claim: ref('quotas.claim'), release: ref('quotas.release') },
+    referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
+    billing: Object.fromEntries(['getByUser', 'deleteByUser', 'debit', 'finalize', 'release'].map(name => [name, ref(name)])),
+    ledger: { forgetEntity: ref('ledger.forgetEntity'), grantCredits: ref('ledger.grantCredits') },
+    records: { invoiceFilesOf: ref('records.invoiceFilesOf') },
   },
 } as never
+
+/** Pro, by the month and by the year, with reports and three projects, and a pack of credits. */
+const catalog: Catalog = {
+  meters: { credits: {} },
+  plans: { pro: { name: 'Pro', prices: { month: 1200, year: 12000 }, features: ['reports'], quotas: { projects: 3 } } },
+  packs: { pack: { name: 'Pack', price: 500, credits: { meter: 'credits', units: 100 } } },
+  quotas: { projects: { description: 'Projects' } },
+}
 
 const config = {
   email: { sendTemplate: async () => null },
   accessToken: 'oat_test',
   billTo: 'user',
   credits: { credits: { meterId: 'm_sum', property: 'amount' } },
-  catalog: {
-    sandbox: {
-      products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'pack': 'prod_pack' },
-      plans: { pro: { month: 'prod_pro', year: 'prod_pro_year' } },
-      packs: ['pack'],
-      quotas: { projects: 'Projects' },
-    },
+  catalog,
+  products: {
+    sandbox: { polar: { products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'pack': 'prod_pack' }, meters: {} } },
   },
 } as unknown as SetupBillingConfig
 
@@ -56,12 +62,16 @@ const grants = {
 function makeCtx(identity: object | null = { subject: 'u1', email: 'u1@example.com' }) {
   const runQuery = vi.fn(async (name: unknown, args?: unknown): Promise<unknown> => {
     if (name === 'ref:getByUser') return grants
-    if (name === 'ref:getBenefitMetadata') return []
-    if (name === 'ref:quotaKeys') return ['projects']
+    if (name === 'ref:quotas.usage') return { claimed: { projects: 1 }, stored: {} }
     if (name === 'ref:findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false } : null
     return null
   })
-  const runMutation = vi.fn(async (): Promise<unknown> => null)
+  const runMutation = vi.fn(async (name: unknown): Promise<unknown> => {
+    if (name === 'ref:ledger.grantCredits') return { granted: true }
+    if (name === 'ref:quotas.claim') return { used: 1, claimed: true }
+    if (name === 'ref:quotas.release') return 0
+    return null
+  })
   return { runQuery, runMutation, auth: { getUserIdentity: vi.fn(async () => identity) } }
 }
 
@@ -69,32 +79,35 @@ function makeCtx(identity: object | null = { subject: 'u1', email: 'u1@example.c
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error) ?? error)
 
 let billing: ReturnType<typeof setupBilling>
-let getCustomerByUserId: ReturnType<typeof vi.spyOn>
+/** The provider's API: no call here reaches it. */
+let providerFetch: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
+  providerFetch = vi.fn(async () => new Response('{}', { status: 500 }))
+  vi.stubGlobal('fetch', providerFetch)
   billing = setupBilling(components, config)
-  getCustomerByUserId = vi.spyOn(Polar.prototype, 'getCustomerByUserId').mockResolvedValue({ id: 'cus_1', userId: 'u1' } as never)
-  vi.spyOn(Polar.prototype, 'listProducts').mockResolvedValue([] as never)
-  vi.mocked(customersGet).mockResolvedValue({ ok: true, value: { id: 'cus_1', externalId: 'u1', metadata: {} } } as never)
-  mockEventsIngest.mockResolvedValue({ ok: true, value: {} } as never)
 })
 
-describe('quotas in an app that mounts no sharded counter', () => {
-  it('refuse a claim and a release with how to mount it, and read the plan\'s limit with nothing claimed', async () => {
+afterEach(() => vi.unstubAllGlobals())
+
+describe('quotas, counted in the backend component', () => {
+  it('claim and release in one component call each, against the limit the cached grants allow', async () => {
     const ctx = makeCtx()
-    await expect(billing.requireQuota(ctx as never, 'projects')).rejects.toThrow(/sharded counter component.*app\.use\(shardedCounter\)/)
-    await expect(billing.releaseQuota(ctx as never, 'projects')).rejects.toThrow(/app\.use\(shardedCounter\)/)
-    expect(ctx.runMutation).not.toHaveBeenCalled()
-    expect(await billing.getQuota(ctx as never, 'projects')).toEqual({ limit: 3, used: 0, description: 'Projects' })
+    expect(await billing.getQuota(ctx as never, 'projects')).toEqual({ limit: 3, used: 1, description: 'Projects' })
+    expect(await billing.requireQuota(ctx as never, 'projects', 2)).toEqual({ limit: 3, used: 3, description: 'Projects' })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:quotas.claim', { userId: 'u1', key: 'projects', amount: 2, limit: 3 })
+    expect(await billing.releaseQuota(ctx as never, 'projects')).toEqual({ limit: 3, used: 0, description: 'Projects' })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:quotas.release', { userId: 'u1', key: 'projects', amount: 1 })
   })
 
-  it('forget an entity\'s cache row alone: there is no count to clear', async () => {
+  it('forget an entity with its cache row, which its counts go with', async () => {
     const ctx = makeCtx()
     await billing.forgetEntity(ctx as never, 'u1')
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:deleteByUser', { userId: 'u1' })
-    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:quotaKeys', expect.anything())
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ledger.forgetEntity', { entityId: 'u1' })
+    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:quotas.usage', expect.anything())
   })
 })
 
@@ -143,25 +156,19 @@ describe('credit calls with something missing', () => {
   it('a settle needs an event name: one given, or a configured meter\'s', async () => {
     const ctx = makeCtx()
     await expect(billing.settleSpend(ctx as never, { entityId: 'u1', externalId: 'x1', reserved: false, value: 1 })).rejects.toThrow(/settleSpend: pass `name`/)
-    expect(mockEventsIngest).not.toHaveBeenCalled()
+    expect(ctx.runMutation).not.toHaveBeenCalled()
   })
 
   it('a refund goes to the caller\'s own entity when server code names none, and is refused for nobody', async () => {
     const ctx = makeCtx()
-    await billing.refundCredits(ctx as never, { meter: 'credits', value: 2 })
-    expect(mockEventsIngest).toHaveBeenCalledWith(expect.anything(), { events: [expect.objectContaining({ externalCustomerId: 'u1', metadata: { amount: -2 } })] })
-    // Under the event's key, so a read of the provider before it applies the event takes nothing back.
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:credit', { userId: 'u1', meterId: 'm_sum', amount: 2, externalId: expect.any(String) })
+    await billing.refundCredits(ctx as never, { meter: 'credits', value: 2, externalId: 'gen_1' })
+    // A grant of the ledger under the refund's key, so a retried refund credits once; the provider hears nothing.
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ledger.grantCredits', { userId: 'u1', meterId: 'm_sum', amount: 2, externalId: 'refund:gen_1', source: 'grant', rollover: true })
+    expect(providerFetch).not.toHaveBeenCalled()
 
-    expect(await refusal(billing.refundCredits(makeCtx(null) as never, { meter: 'credits', value: 2 }))).toMatchObject({ code: 'unauthenticated' })
-  })
-
-  it('a refund for an entity with no customer is refused as not_ready, and nothing is ingested or credited', async () => {
-    getCustomerByUserId.mockResolvedValue(null as never)
-    const ctx = makeCtx()
-    expect(await refusal(billing.refundCredits(ctx as never, { userId: 'u1', meter: 'credits', value: 2 }))).toMatchObject({ code: 'not_ready', data: { reason: 'no_customer' } })
-    expect(mockEventsIngest).not.toHaveBeenCalled()
-    expect(ctx.runMutation).not.toHaveBeenCalled()
+    const nobody = makeCtx(null)
+    expect(await refusal(billing.refundCredits(nobody as never, { meter: 'credits', value: 2 }))).toMatchObject({ code: 'unauthenticated' })
+    expect(nobody.runMutation).not.toHaveBeenCalled()
   })
 
   it('a release hands back only a spend that reserved something', async () => {
@@ -173,59 +180,13 @@ describe('credit calls with something missing', () => {
   })
 })
 
-describe('reportCost', () => {
-  it('reports a cost and the model\'s tokens on one event, the cached input counted in the total', async () => {
-    await billing.reportCost(makeCtx() as never, {
-      userId: 'u1',
-      name: 'ai.chat',
-      externalId: 'run-1',
-      parentId: 'run-0',
-      memberId: 'u9',
-      cents: 3,
-      llm: { vendor: 'openai', model: 'gpt-5-mini', inputTokens: 100, outputTokens: 20, cachedInputTokens: 30 },
-    })
-    expect(mockEventsIngest).toHaveBeenCalledWith(expect.anything(), {
-      events: [{
-        name: 'ai.chat',
-        externalCustomerId: 'u1',
-        externalId: 'run-1',
-        parentId: 'run-0',
-        externalMemberId: 'u9',
-        metadata: {
-          _cost: { amount: 3, currency: 'usd' },
-          _llm: { vendor: 'openai', model: 'gpt-5-mini', inputTokens: 100, outputTokens: 20, totalTokens: 150, cachedInputTokens: 30 },
-        },
-      }],
-    })
-  })
-
-  it('reports only what it was given: no cost without cents, no cached count at zero, no parent or member left empty', async () => {
-    await billing.reportCost(makeCtx() as never, { userId: 'u1', name: 'ai.chat', externalId: 'run-2', llm: { vendor: 'openai', model: 'gpt-5-mini', inputTokens: 10, outputTokens: 5, cachedInputTokens: 0 } })
-    await billing.reportCost(makeCtx() as never, { userId: 'u1', name: 'ai.image', externalId: 'run-3', cents: 12 })
-    const [first, second] = mockEventsIngest.mock.calls.map(call => (call[1] as { events: unknown[] }).events[0])
-    expect(first).toEqual({ name: 'ai.chat', externalCustomerId: 'u1', externalId: 'run-2', metadata: { _llm: { vendor: 'openai', model: 'gpt-5-mini', inputTokens: 10, outputTokens: 5, totalTokens: 15 } } })
-    expect(second).toEqual({ name: 'ai.image', externalCustomerId: 'u1', externalId: 'run-3', metadata: { _cost: { amount: 12, currency: 'usd' } } })
-  })
-
-  it('reports nothing for an entity with no customer, and refuses a report the provider turned down as unavailable', async () => {
-    getCustomerByUserId.mockResolvedValueOnce(null as never)
-    await billing.reportCost(makeCtx() as never, { userId: 'u1', name: 'ai.chat', externalId: 'run-4', cents: 1 })
-    expect(mockEventsIngest).not.toHaveBeenCalled()
-
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockEventsIngest.mockResolvedValue({ ok: false, error: new Error('ingest refused') } as never)
-    const refused = await refusal(billing.reportCost(makeCtx() as never, { userId: 'u1', name: 'ai.chat', externalId: 'run-5', cents: 1 }))
-    expect(refused).toMatchObject({ code: 'unavailable', data: { service: 'billing' } })
-  })
-})
-
 describe('getPricing', () => {
   it('answers nothing on sale on a deployment whose catalog was never synced, and reads no benefit for it', async () => {
-    const unsynced = setupBilling(components, { ...config, catalog: undefined } as unknown as SetupBillingConfig)
+    const unsynced = setupBilling(components, { ...config, products: undefined } as unknown as SetupBillingConfig)
     const ctx = makeCtx(null)
     const getPricing = unsynced.api.getPricing as unknown as { _handler: (ctx: unknown, args: object) => Promise<unknown> }
-    expect(await getPricing._handler(ctx, {})).toEqual({ plans: [], packs: [], currencies: [], launched: true })
-    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:getBenefitMetadata', expect.anything())
+    expect(await getPricing._handler(ctx, {})).toEqual({ plans: [], packs: [], currencies: [], launched: true, capabilities: BILLING_CAPABILITIES.polar })
+    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:getByUser', expect.anything())
   })
 })
 
@@ -234,16 +195,16 @@ describe('billing not launched', () => {
 
   it('names a production deployment with a token but no production catalog, and refuses its sales by that reason', async () => {
     vi.stubEnv('BACKEND_ENVIRONMENT', 'production')
-    // The catalog has only its sandbox entry: `billing sync --env production` never ran.
+    // The catalog has only its sandbox entry: `billing sync --prod` never ran.
     const unlaunched = setupBilling(components, config)
     expect(unlaunched.launch).toEqual({ launched: false, reason: 'no_catalog' })
     const getPricing = unlaunched.api.getPricing as unknown as { _handler: (ctx: unknown, args: object) => Promise<{ launched?: boolean }> }
     expect((await getPricing._handler(makeCtx(null), {})).launched).toBe(false)
-    const refused = await refusal(unlaunched.checkout(makeCtx() as never, { productIds: ['prod_pro'], origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/pricing' }))
+    const refused = await refusal(unlaunched.checkout(makeCtx() as never, { plan: 'pro', origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/pricing' }))
     expect(refused).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'not_launched' } })
     // A plan change to a paid plan is a sale too; nothing reaches the provider.
-    expect(await refusal(unlaunched.updateSubscription(makeCtx() as never, { productId: 'prod_pro' }))).toMatchObject({ code: 'unavailable', data: { reason: 'not_launched' } })
-    expect(mockEventsIngest).not.toHaveBeenCalled()
+    expect(await refusal(unlaunched.changePlan(makeCtx() as never, { plan: 'pro' }))).toMatchObject({ code: 'unavailable', data: { reason: 'not_launched' } })
+    expect(providerFetch).not.toHaveBeenCalled()
   })
 
   it('is launched everywhere else, its missing token still a setup error', () => {

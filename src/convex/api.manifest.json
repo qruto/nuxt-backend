@@ -1,0 +1,1841 @@
+{
+  "functions": [
+    {
+      "name": "acceptSaveOffer",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "fc0c5d66ab3e286d",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "admitEmails",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "cc04eba69b847d1c",
+      "returns": "523d2364de8f4272",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "admitWaitlist",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "83b9496ea233184e",
+      "returns": "de29e3732477d6c0",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "appealDecision",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "6bf5cf0b199c37a1",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "admin.reports"
+    },
+    {
+      "name": "authConfig",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "614b0e5877e67425",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "cancelAccountDeletion",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "719cffd6966fb0aa",
+      "returns": "7cb541e84f226754",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "cancelAnnouncement",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "c8c3c3873b92f4f7",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "cancelGift",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "30bd241cd1372db9",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "recentSignIn": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "cancelPlanChange",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "cancelSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "aec210c8fc2e565a",
+      "returns": "4f6b6883d4fca959",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "changeGiftRecipient",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "d55a6afb07289b63",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "changePlan",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "2b3cfa15b8d476be",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "checkInvite",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "7ce6507fc4db4d21",
+      "returns": "299557de34864da9",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "chooseStorage",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e27ee7cb7bb5ee73",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "claimGift",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "b53e13e238394180",
+      "returns": "1ef1ca902aead000",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "claimReferral",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "6f1de6fdccdb2666",
+      "returns": "dd5491eda5ef314a",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "referrals"
+    },
+    {
+      "name": "completeOnboarding",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "f733e1633c8e6199",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "confirmEmailTopic",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "0a0481a8978df301",
+      "returns": "07ff8e16bf7cf327",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "createCheckout",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "fe114a2205d32379",
+      "returns": "54a27eed635f2569",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "createGiftCheckout",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "609b9dcc624b871a",
+      "returns": "54a27eed635f2569",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "createInvite",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4ffafafa0bacec7a",
+      "returns": "b276e13066b4b353",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "createPortal",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "b59d01022c4862cc",
+      "returns": "54a27eed635f2569",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "decideAppeal",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "fc9c31fdfbac0106",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      },
+      "needs": "admin.reports"
+    },
+    {
+      "name": "decideReport",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "07a1ec19b65e3905",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      },
+      "needs": "admin.reports"
+    },
+    {
+      "name": "declineWaitlist",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "3701365d8cd2bb26",
+      "returns": "53743f801c8480e1",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "dismissActivation",
+      "domain": "events",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "dismissAnnouncement",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "emailInvitations",
+      "domain": "access",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "b67b074b9a2f2e30",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "enableShareLink",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "9e3d423606adeb8f",
+      "returns": "43c33bdc77c2c013",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "endAnnouncement",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "34a27f26c0f51de8",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "ensureReferralCode",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "6830e7b3108a7fc3",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "referrals"
+    },
+    {
+      "name": "exportAccountData",
+      "domain": "account",
+      "kind": "action",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "971943ca9fb0f300",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "flagCrime",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4969620e64e70e69",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      },
+      "needs": "admin.reports"
+    },
+    {
+      "name": "generateUploadUrl",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "00404e686415370f",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "getAccessPhase",
+      "domain": "access",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "771ddaf716234859",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "getAccountDeletion",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "cb5ceb5b5212c8f2",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "getAccountExport",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "cc8084826b922afc",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "getActivation",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "1821d43a8eff42ac",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "getAdminAccess",
+      "domain": "access",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "71c9916d7cc98bbe",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminAnnouncements",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "c6eae9dafbb53626",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminBilling",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "8d49614b92e13c35",
+      "returns": "b9f7a5eead372c3c",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "getAdminCosts",
+      "domain": "ai",
+      "kind": "query",
+      "visibility": "public",
+      "args": "e78aa252a693279c",
+      "returns": "2865978f41c2b9e0",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "ai"
+    },
+    {
+      "name": "getAdminFunnel",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "a7998442b9f0787d",
+      "returns": "463c8b5630b55973",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminInbox",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "d6d83cfbe340180d",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminReferrals",
+      "domain": "referrals",
+      "kind": "query",
+      "visibility": "public",
+      "args": "be97a5eba404c810",
+      "returns": "9781b3893491e2da",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "referrals"
+    },
+    {
+      "name": "getAdminReports",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "84968352a8050e7a",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "admin.reports"
+    },
+    {
+      "name": "getAdminRevenue",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "e3b79b6fbc1909d2",
+      "returns": "eb5b8a3ce3a04e20",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "getAdminUser",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "3b83ee450a3cde21",
+      "returns": "864c7e5fcbd24321",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminWaitlist",
+      "domain": "waitlist",
+      "kind": "query",
+      "visibility": "public",
+      "args": "6c72de9205a1c222",
+      "returns": "ade5c2bb24032c67",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminWaitlistCaps",
+      "domain": "waitlist",
+      "kind": "action",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "8f6f419644212d85",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminWorkspace",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "654ee45f2e2e313e",
+      "returns": "f4431e31be2ab13f",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAppeal",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": "0bdbd7e5e594bf16",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "admin.reports"
+    },
+    {
+      "name": "getAuthUser",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "63f4e874dd5e4d0c",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "getBilling",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "21a1d366f3286b2e",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "getCancelFlow",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": "e8b31a5bdc1e4fc6",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "getConsentTerms",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "49a78a82282c78d9",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "getConsents",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "aef00783e9e7a30a",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "getCredits",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "a908d904a90de7da",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "getEmailLink",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "06f13d8a258beac3",
+      "returns": "fcaef2725a694758",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "getEmailPreferences",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "add25b8f76d21c0c",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "getEmailStatus",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "89a0bddf79860c14",
+      "returns": "3eabc8af4a3a0254",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "getFeatures",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "9b5c176089ba2de5",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "getFileUrl",
+      "domain": "storage",
+      "kind": "query",
+      "visibility": "public",
+      "args": "8c7a079e770de215",
+      "returns": "9eb9d9bb9dd67fb0",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "getFlags",
+      "domain": "flags",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "3f3940a559ebc6f7",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "getInvoiceUrl",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "05d90b8c910b2b07",
+      "returns": "30d07e05646b4fb5",
+      "policy": {
+        "access": "user",
+        "entity": "manage"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "getMemberTicket",
+      "domain": "access",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "29c95363c041b5c5",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "access.memberTickets"
+    },
+    {
+      "name": "getModerationStatement",
+      "domain": "ai",
+      "kind": "query",
+      "visibility": "public",
+      "args": "acefabfc02a44459",
+      "returns": "96df5d8d01b1104b",
+      "policy": {
+        "access": "user"
+      },
+      "needs": "ai"
+    },
+    {
+      "name": "getNotificationChannels",
+      "domain": "notifications",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "4a06d160ff2c73a5",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "getOnboarding",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "ce2f7399bce03d27",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "getPricing",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "d79be52005dcce59",
+      "returns": "730eb83e1f4441ce",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "getPushConfig",
+      "domain": "notifications",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "c8884188451dbeb5",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "getReferralPreview",
+      "domain": "referrals",
+      "kind": "query",
+      "visibility": "public",
+      "args": "7ce6507fc4db4d21",
+      "returns": "517d04abd964a46c",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "referrals"
+    },
+    {
+      "name": "getReferrals",
+      "domain": "referrals",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "23ef16a8e663221b",
+      "policy": {
+        "access": "user"
+      },
+      "needs": "referrals"
+    },
+    {
+      "name": "getSandboxInbox",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "4065713dec16fc26",
+      "returns": "c3a8800622905a08",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "getShareLink",
+      "domain": "storage",
+      "kind": "query",
+      "visibility": "public",
+      "args": "9e3d423606adeb8f",
+      "returns": "07d1ce80e65e07b6",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "getSource",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "715d6816c17231ba",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "getUnreadCount",
+      "domain": "notifications",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "c2f2509a3094ad23",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "getWaitlistQuestions",
+      "domain": "waitlist",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "fb71d67da152ff27",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "getWaitlistStatus",
+      "domain": "waitlist",
+      "kind": "query",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": "a6e7c39666ad0fd0",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "getWithdrawal",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "da13fbe023e84568",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "grantConsent",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "b008494887eb1b61",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "issueMemberTicket",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "f6904b680319f7ba",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "access.memberTickets"
+    },
+    {
+      "name": "joinWaitlist",
+      "domain": "waitlist",
+      "kind": "action",
+      "visibility": "public",
+      "args": "0348a745758b0170",
+      "returns": "bb3e25606225156f",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "leaveRoom",
+      "domain": "presence",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "7a093977780b784e",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "presence"
+    },
+    {
+      "name": "leaveWaitlist",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "liftSuppression",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "92a026eb059d4cf1",
+      "returns": "f21bb73c37fd4b87",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "listActivity",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": "43186292e83898d2",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "listAdminActivity",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": "d48a23bb42c17e86",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminFlags",
+      "domain": "flags",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "0ec4518581568656",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminModerationFlags",
+      "domain": "ai",
+      "kind": "query",
+      "visibility": "public",
+      "args": "e5b5488147c5a859",
+      "returns": "a73389b6dfebbf4b",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "ai"
+    },
+    {
+      "name": "listAdminSuppressions",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": "9d2909e930955668",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminUsers",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "75f7fd920a06c8b0",
+      "returns": "4a9277a294c8e3fc",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminWebhooks",
+      "domain": "webhooks",
+      "kind": "query",
+      "visibility": "public",
+      "args": "f14bd0a6d604268b",
+      "returns": "d00ceec3b7fc53a7",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminWorkspaces",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "75f7fd920a06c8b0",
+      "returns": "e41909b41cd99024",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAnnouncements",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "41db266c5e6ea425",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "listGifts",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "065a435131b7951f",
+      "returns": "92e811ccba5ed4fb",
+      "policy": {
+        "access": "user"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "listNotifications",
+      "domain": "notifications",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": "73d96a0b7c11a31d",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "listOrders",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "aec95d7e75640c37",
+      "returns": "a46ed7221b50fda9",
+      "policy": {
+        "access": "user",
+        "entity": "manage"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "listRoomMembers",
+      "domain": "presence",
+      "kind": "query",
+      "visibility": "public",
+      "args": "68031d2439304375",
+      "returns": "e6cef1f54662b698",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "presence"
+    },
+    {
+      "name": "listSessions",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "cfccb38dfd5897b6",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "listSignInAlerts",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "8bbecd4f030efdf0",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "listUsageEvents",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "ee3f2b62a9910048",
+      "returns": "6a35606e4d7a16df",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "listWorkspaceActivity",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": "43186292e83898d2",
+      "policy": {
+        "access": "member",
+        "roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    {
+      "name": "markNotificationsRead",
+      "domain": "notifications",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "62f6cca53f179468",
+      "returns": "5600062a76558a25",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "noteWaitlist",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "ede81bbfd632fbd3",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "pauseSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "5c79a2987840e85b",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "planWaitlistWave",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "0657562c39bbab40",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "previewAnnouncement",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "a33de2db0317db10",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "previewEmails",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "internal",
+      "args": "ce54fcef5458a793",
+      "returns": "f205e1ef872d8eb9",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "publishAnnouncement",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4d5f5cc321092147",
+      "returns": "8b114161049d5d20",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "recordSource",
+      "domain": "events",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e2bd072d01c3fde1",
+      "returns": "3189ee9f75319a35",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "recordTimeZone",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "ed1bfbf327d15b4c",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "refundOrder",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "32da53523597964c",
+      "returns": "fbfbbcaafa731324",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "replayWebhook",
+      "domain": "webhooks",
+      "kind": "action",
+      "visibility": "public",
+      "args": "288a17af565adebc",
+      "returns": "2fec056bd5324d83",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "replyToInbox",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "27e5d2ac912b7242",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "reportContent",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "d4b7b66a199523f9",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "admin.reports"
+    },
+    {
+      "name": "rescheduleGift",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "b14512a01f6a0930",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "resendGift",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "30bd241cd1372db9",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "resolveReferral",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "b6daba4adebb2e0a",
+      "returns": "5d89a4f2eef3ef0d",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      },
+      "needs": "referrals"
+    },
+    {
+      "name": "resumeSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "resyncEntitlements",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "7ab400d5d385d2f6",
+      "returns": "655daeae807cc409",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "revokeInvite",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "revokeSession",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4218da486dff337f",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "revokeShareLink",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "9e3d423606adeb8f",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "runBillingEffects",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "5151b7eb8536aa97",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "runDelivery",
+      "domain": "notifications",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "10896ca8082f2381",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "runErasure",
+      "domain": "account",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "623504b3c87503d2",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "runGiftSweep",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "b1a8d90eb744db77",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "runHooks",
+      "domain": "events",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "947c8d5f895cfbc2",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "runReferralSweep",
+      "domain": "referrals",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "1862d1d08274b83f",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "referrals"
+    },
+    {
+      "name": "sendAnnouncement",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "748364b9916b7d73",
+      "returns": "176bb241fb5684aa",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "sendEmailPreview",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "d6880000aae58bbe",
+      "returns": "9eb9d9bb9dd67fb0",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "sendHeartbeat",
+      "domain": "presence",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "3e3e4e7203163b74",
+      "returns": "84f1ae86f49ecf3a",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "presence"
+    },
+    {
+      "name": "sendNotice",
+      "domain": "admin",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cd9da9f3217063a6",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "admin.reports"
+    },
+    {
+      "name": "setAccessPhase",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "d460f38ef261db0b",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "setEmailTopic",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8c3b2235e40243ec",
+      "returns": "985e285a51239b73",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "setFlag",
+      "domain": "flags",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "664a8ca51388bd9d",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
+    },
+    {
+      "name": "setNotificationChannel",
+      "domain": "notifications",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "6cbd4ac7e06d47d6",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "setReferralSharing",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "edd47dbd4e993724",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "referrals"
+    },
+    {
+      "name": "setUserRole",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "2dc10abe5b74ceb5",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "startFreePlan",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "dcfdfc74d2cee2c8",
+      "returns": "239cfa86020ff64b",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "submitContactMessage",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "878e7c9d0ef101e6",
+      "returns": "659c95f1433090dc",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "email.contact"
+    },
+    {
+      "name": "subscribePush",
+      "domain": "notifications",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4376d8ff4f2d6fa7",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "syncEmail",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "1be04099d86f5a63",
+      "returns": "3f18e182180ed928",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "syncEntitlements",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "eea42dd0ecc89d58",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "syncInbound",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "1b331df74005bd80",
+      "returns": "349cdbc62ce54b51",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "uncancelSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "unsubscribeAllTopics",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "unsubscribeByLink",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "d136d6b47d2a66cf",
+      "returns": "7cb541e84f226754",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
+      "name": "unsubscribePush",
+      "domain": "notifications",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e4de164b04a2cca0",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    },
+    {
+      "name": "updateProfile",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "c65d613d63397626",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
+      "name": "withdraw",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": "4ba6aa80b3717c02",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
+      "needs": "billing"
+    },
+    {
+      "name": "withdrawConsent",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "680df0efc0b45b30",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
+    }
+  ]
+}

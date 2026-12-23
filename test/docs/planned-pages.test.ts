@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { currentText, expectedText } from '../../scripts/docs-lookups/index.mjs'
 import { FEATURE_MAP_FILE, STATUS_LABELS, statusCell } from '../../scripts/docs-lookups/feature-map.mjs'
-import { CAPABILITY_NAMES } from '../../src/capabilities/registry'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities/registry'
 import { changingCallout, enrichPage, PLANNED_CALLOUT } from '../../website/modules/docs-pages'
 import { openTwin } from '../../website/shared/agent-markdown'
 import { llmsSections } from '../../website/shared/agent-surfaces'
@@ -40,6 +40,8 @@ const UNITS = new Set([
   'JOBS', 'AI', 'NOTIFY', 'PREFS', 'SHELL', 'THEME', 'ADMINX', 'INBOUND', 'OPS2', 'DEVMCP', 'PROD', 'SEC2',
   'ANALYZE', 'I18N',
   'SETUP', 'UIKIT', 'AUTHSEC', 'LIFECYCLE', 'PROVENANCE', 'LEGAL', 'OBSERVE', 'PLAYDEMO',
+  // The 0.7.0 plan's code lanes the spec pages wait on: billing, server, client, CLI and the security tests.
+  'A3', 'B1', 'B2', 'C1', 'C3', 'D1', 'D4', 'S1',
 ])
 
 const DOCS = 'website/content/docs'
@@ -67,6 +69,15 @@ describe('pages ahead of the code', () => {
     // Try live, API and Source lead into what is built; a planned page has none of it.
     const keyed = pages.filter(page => page.meta.status === PLANNED && (page.meta.playground || page.meta.api || page.meta.source))
     expect(keyed.map(page => page.route)).toEqual([])
+  })
+
+  it('are never changing once the line these docs describe is released', () => {
+    // `released` flips in the release pull request (website/shared/docs-version.ts),
+    // when every reshaped API has landed: a page still `changing` then
+    // describes an API the release does not ship. It drops the marker with
+    // the code that lands it.
+    const changing = DOCS_VERSION.released ? marked.filter(page => page.meta.status === CHANGING).map(page => page.route) : []
+    expect(changing, 'drop `status: changing` and `changedBy` from each, or hold `released` until its code lands').toEqual([])
   })
 
   it('arrive in the next minor once the line these docs describe is released, else in its first release', () => {

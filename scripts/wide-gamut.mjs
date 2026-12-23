@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Writes the wide-gamut tiers of the package's signal colours into
- * src/runtime/vue/components/tokens.css: for each `--bk-*` signal, the sRGB
+ * src/runtime/core/components/tokens.css: for each `--bk-*` signal, the sRGB
  * pair the file declares, raised to the chroma a display-P3 screen and a
  * Rec. 2020 screen can show. Lightness and hue stay, so a signal reads as the
  * same colour, only more vivid, and its contrast holds; a screen without the
@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const TOKENS = join(fileURLToPath(new URL('.', import.meta.url)), '../src/runtime/vue/components/tokens.css')
+const TOKENS = join(fileURLToPath(new URL('.', import.meta.url)), '../src/runtime/core/components/tokens.css')
 const START = '/* wide-gamut:start'
 const END = '/* wide-gamut:end */'
 

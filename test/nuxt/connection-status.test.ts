@@ -37,14 +37,14 @@ function fakeClient(connected: boolean) {
 }
 
 const client = shallowRef<ReturnType<typeof fakeClient> | undefined>()
-vi.mock('../../src/runtime/vue/composables/base-aliases', () => ({
+vi.mock('../../src/runtime/data/composables/base-aliases', () => ({
   useBackendClient: () => client.value,
 }))
 
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('ConnectionStatus', 'FrameConnectionStatus')
-const { default: ConnectionStatus } = await import('../../src/runtime/vue/components/shell/ConnectionStatus.vue')
-const { default: FrameConnectionStatus } = await import('../../src/runtime/vue/components/shell/FrameConnectionStatus.vue')
+const { default: ConnectionStatus } = await import('../../src/runtime/data/components/ConnectionStatus.vue')
+const { default: FrameConnectionStatus } = await import('../../src/runtime/shell/components/FrameConnectionStatus.vue')
 
 /** The browser going offline, or back: what `useOnline` listens to. */
 function setOnline(online: boolean): void {

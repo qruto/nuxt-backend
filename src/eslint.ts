@@ -49,13 +49,17 @@ export interface BackendEslintOptions {
   rules?: Linter.RulesRecord
 }
 
+/** The managed files (src/managed-files.ts MANAGED_FILES, held equal by the preset's test): listed here, since the repository's own ESLint config loads this file as it is. */
+const MANAGED_FILE_NAMES: readonly string[] = Object.freeze(['convex.config.ts', 'auth.config.ts', 'http.ts'])
+
 /**
- * The files the module writes at the top of the functions directory and
- * rewrites from the app's config: the brand, paths and labels files, and the
- * billing id map `billing sync` writes. A lint fix in one is undone by the
- * next write.
+ * The files at the top of the functions directory that the package writes:
+ * `config.generated.ts`, from the app's config, `billing.generated.ts`, the
+ * id map of `billing sync`, and the managed files. The next write undoes a
+ * lint fix in the first two. In a managed file a fix (an import order, say)
+ * would read as an edit by hand.
  */
-const BACKEND_GENERATED_FILES: readonly string[] = Object.freeze(['brand.generated.ts', 'paths.generated.ts', 'labels.generated.ts', 'billing.generated.ts'])
+const BACKEND_GENERATED_FILES: readonly string[] = Object.freeze(['config.generated.ts', 'billing.generated.ts', ...MANAGED_FILE_NAMES])
 
 /** `./backend/` → `backend`: the glob prefix, without a leading `./` or trailing slashes. */
 function normalizeDir(dir: string): string {
@@ -67,8 +71,9 @@ function normalizeDir(dir: string): string {
 /**
  * Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to
  * the functions directory (tests excluded), and `nuxt-backend:generated`
- * ignores every `_generated` folder in it and the files the module generates
- * there (brand, paths, labels and the billing id map).
+ * ignores every `_generated` folder in it and the files the package writes
+ * there (`config.generated.ts`, `billing.generated.ts`, `convex.config.ts`,
+ * `auth.config.ts` and `http.ts`).
  *
  * The rules parse TypeScript. Inside `withNuxt(…)` the parser is already set;
  * a standalone config adds `typescript-eslint`'s parser for `.ts` files.

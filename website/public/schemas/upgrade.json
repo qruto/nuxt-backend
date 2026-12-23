@@ -1,0 +1,570 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nuxt-backend.dev/schemas/upgrade.json",
+  "title": "nuxt-backend upgrade --json",
+  "description": "What `npx nuxt-backend upgrade --json` prints.",
+  "type": "object",
+  "required": [
+    "schema",
+    "ok",
+    "command",
+    "version",
+    "dryRun",
+    "deployment",
+    "data",
+    "errors",
+    "next"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The URL of the document's JSON Schema, `data` included.",
+      "const": "https://nuxt-backend.dev/schemas/upgrade.json"
+    },
+    "ok": {
+      "description": "True exactly when the exit code is `0`: nothing in `errors`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command that printed it.",
+      "const": "upgrade"
+    },
+    "version": {
+      "description": "The installed package's version.",
+      "type": "string"
+    },
+    "dryRun": {
+      "description": "Whether the command wrote nothing because it was asked not to.",
+      "type": "boolean"
+    },
+    "deployment": {
+      "description": "The deployment the command acted on; `null` when it touches none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnvelopeDeployment"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "The command's own result; `null` when it did not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UpgradeData"
+        },
+        {
+          "type": "object",
+          "required": [
+            "ejected"
+          ],
+          "properties": {
+            "ejected": {
+              "description": "The ejected files whose stamp names an older version, with the count of upstream changes since.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/EjectedChange"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "errors": {
+      "description": "What failed, or waits on a person.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/EnvelopeError"
+      }
+    },
+    "next": {
+      "description": "What to run next, in order.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "DataReport": {
+      "description": "What the data half did, on which deployment.",
+      "type": "object",
+      "required": [
+        "deployment",
+        "state",
+        "migrations"
+      ],
+      "properties": {
+        "deployment": {
+          "enum": [
+            "dev",
+            "production"
+          ]
+        },
+        "state": {
+          "enum": [
+            "done",
+            "failed",
+            "needs-push",
+            "none",
+            "pending",
+            "running",
+            "skipped"
+          ]
+        },
+        "reason": {
+          "description": "Why it was skipped, needs a push, or failed.",
+          "type": "string"
+        },
+        "migrations": {
+          "description": "Each package migration and where the deployment is with it; the registry's, unread, when the deployment did not answer.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PackageMigrationStatus"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "EjectedChange": {
+      "description": "One ejected file as `upgrade` reports it: the upstream changes since the version in its stamp.",
+      "type": "object",
+      "required": [
+        "target",
+        "file",
+        "from",
+        "to",
+        "changes"
+      ],
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "from": {
+          "description": "The version in its stamp.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The installed version.",
+          "type": "string"
+        },
+        "changes": {
+          "description": "How many hunks the packaged source changed by; `null` when the old source could not be read.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "removed": {
+          "description": "This version ships no part, page or email by that name any more.",
+          "const": true
+        },
+        "diff": {
+          "description": "The upstream diff, with `--diff`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeDeployment": {
+      "description": "The deployment a command acted on.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "description": "`none` when no deployment is configured.",
+          "enum": [
+            "anonymous",
+            "cloud-dev",
+            "local",
+            "none",
+            "preview",
+            "production",
+            "self-hosted"
+          ]
+        },
+        "id": {
+          "description": "`CONVEX_DEPLOYMENT`'s value, when `.env.local` names it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeError": {
+      "description": "An error of the envelope: a stable `code` (a finding's id when a check raised it), what happened, one command that fixes it, and the page that explains it.",
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "fix",
+        "docs"
+      ],
+      "properties": {
+        "code": {
+          "description": "Stable: a finding's id when a check raised it.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What happened; its wording may change.",
+          "type": "string"
+        },
+        "fix": {
+          "description": "One command to run, or what to set; `null` when nothing the package knows fixes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "docs": {
+          "description": "The page that explains it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ErasuresReport": {
+      "description": "What `upgrade` did about the calls scheduled under an earlier release's names.",
+      "type": "object",
+      "required": [
+        "state",
+        "sweeps",
+        "deletions",
+        "due",
+        "retries"
+      ],
+      "properties": {
+        "state": {
+          "description": "`rescheduled`: every erasure that lost its call has one again; `none`: none had lost it; `pending`: a dry run, with the counts; `skipped`: the deployment was not reached; `needs-push`: it runs an older backend, whose calls still run; `failed`: production could not be read, or the deployment refused.",
+          "enum": [
+            "failed",
+            "needs-push",
+            "none",
+            "pending",
+            "rescheduled",
+            "skipped"
+          ]
+        },
+        "sweeps": {
+          "description": "The component's sweeps (`gift`, `referral`) that wake this version's functions again.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "gift",
+              "referral"
+            ]
+          }
+        },
+        "reason": {
+          "description": "Why it was skipped, or what failed.",
+          "type": "string"
+        },
+        "deletions": {
+          "description": "Scheduled deletions nothing will run.",
+          "type": "number"
+        },
+        "due": {
+          "description": "Those of them whose date has passed: their accounts are erased as soon as they are scheduled again.",
+          "type": "number"
+        },
+        "retries": {
+          "description": "Erasures the billing or email provider refused, whose next try nothing will run.",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PackageMigrationStatus": {
+      "description": "A package migration and where a deployment is with it, as `migrations:status` reports it.",
+      "type": "object",
+      "required": [
+        "name",
+        "since",
+        "does",
+        "state",
+        "processed"
+      ],
+      "properties": {
+        "name": {
+          "enum": [
+            "activeWorkspaces",
+            "adapterCustomers",
+            "adapterOrders",
+            "adapterReversals",
+            "adapterSubscriptionStates",
+            "benefitMetadata",
+            "creditHolds",
+            "experimentExposures",
+            "experimentKinds",
+            "experiments",
+            "exposureEvents",
+            "flagWinners",
+            "jobHolds",
+            "personalWorkspaces",
+            "polarCustomers",
+            "quotaCounters"
+          ]
+        },
+        "since": {
+          "type": "string"
+        },
+        "does": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "done",
+            "failed",
+            "pending",
+            "running"
+          ]
+        },
+        "processed": {
+          "description": "Documents its passes have read so far.",
+          "type": "number"
+        },
+        "error": {
+          "description": "Why it stopped, when it failed or was canceled.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PoolsReport": {
+      "description": "Where the workpool half ended.",
+      "type": "object",
+      "required": [
+        "state",
+        "pools",
+        "failed"
+      ],
+      "properties": {
+        "state": {
+          "description": "`started`: the backfill runs on every pool in `pools`; `none`: the deployment mounts no pool that has it (one from before it, or none at all); `pending`: a dry run; `skipped`: the deployment did not answer, or was not reached; `failed`: a pool refused it.",
+          "enum": [
+            "failed",
+            "none",
+            "pending",
+            "skipped",
+            "started"
+          ]
+        },
+        "pools": {
+          "description": "The component paths the backfill started on.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "failed": {
+          "description": "The pools that refused it, and why.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "component",
+              "reason"
+            ],
+            "properties": {
+              "component": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "reason": {
+          "description": "Why it was skipped or pending.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "UpgradeData": {
+      "description": "What `upgrade` did, or under `--dry-run` would do: the `data` of its envelope.",
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "scaffold",
+        "layout",
+        "api",
+        "ejected",
+        "migrations",
+        "pools",
+        "erasures"
+      ],
+      "properties": {
+        "from": {
+          "description": "The version the app was set up with, as its AGENTS.md section names it; `null` when it names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "This command's own version, which the app upgrades to: a preview runs before it is installed.",
+          "type": "string"
+        },
+        "scaffold": {
+          "description": "The repairs `doctor --fix` makes: the files written, a line per change, and with `--dry-run` the diffs.",
+          "type": "object",
+          "required": [
+            "written",
+            "changes"
+          ],
+          "properties": {
+            "written": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "diffs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "layout": {
+          "description": "The move from 0.6's layout: what became of the three files both layouts name, and the 0.6 files left to delete by hand.",
+          "type": "object",
+          "required": [
+            "moved",
+            "replaced",
+            "kept",
+            "delete"
+          ],
+          "properties": {
+            "moved": {
+              "description": "Whether the app was on the 0.6 layout when the command started.",
+              "type": "boolean"
+            },
+            "replaced": {
+              "description": "Files that held 0.6's scaffold text and now hold the managed file.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kept": {
+              "description": "Files of the app's own, left as they are, each with what it still reads.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "reads"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "reads": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "delete": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "api": {
+          "description": "How `api.lock.json` changed: each public function this version adds (with its kind and domain), removes or changes.",
+          "type": "object",
+          "required": [
+            "added",
+            "removed",
+            "changed"
+          ],
+          "properties": {
+            "added": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "kind",
+                  "domain"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "domain": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "ejected": {
+          "description": "The ejected files whose stamp names an older version, with the count of upstream changes since.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EjectedChange"
+          }
+        },
+        "migrations": {
+          "description": "The package's data migrations on the deployment.",
+          "$ref": "#/$defs/DataReport"
+        },
+        "pools": {
+          "description": "The workpool backfill, on every pool the deployment mounts.",
+          "$ref": "#/$defs/PoolsReport"
+        },
+        "erasures": {
+          "description": "The account deletions and sweeps an earlier release scheduled under names this one moved, scheduled again.",
+          "$ref": "#/$defs/ErasuresReport"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

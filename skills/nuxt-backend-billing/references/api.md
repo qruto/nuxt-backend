@@ -14,26 +14,32 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useBilling()` | Reactive billing state plus the full subscription lifecycle — checkout, portal, plan change and undoing a scheduled one, cancel (with its save offer) and uncancel, pause/resume — linked to your auth user. |
 | `useFeatures()` | Reactive feature-gating for the current user — the SaaS access primitive. |
 | `useCredits()` | Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout and a `refresh()` re-sync. |
-| `usePricing()` | The app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through the scaffolded `getPricing`, in the visitor's currency where the catalog prices it. |
-| `usePlanChange()` | A subscriber's switch to another plan or billing period, without its markup: the prices it can move to, in the subscription's own currency, and one confirmation that says what the switch does before it does it — the price, when it happens (a yearly price left for a monthly one waits for the paid year's end) and how the period's difference is settled, or, in a trial, what becomes of it — then the switch itself, settling that difference at once (`proration: 'invoice'`), so the words stay true whatever the organization's default. |
-| `useBillingSection()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
-| `useOrders()` | The signed-in customer's billing history — past charges straight from the provider's orders API, plus the per-order invoice link. |
-| `useUsage()` | Consumption history for a credit meter, read from the provider's events API — the events your server ingested when it spent credits. |
-| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the 14 days of the Consumer Rights Directive's Art. 9, until when, and the withdrawal itself, the withdrawal function of its Art. 11a — what `<WithdrawalButton>` is built on, for a section of your own around it. |
-| `formatBillingAmount()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
+| `usePricing()` | The app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through `backend:getPricing`, in the visitor's currency where the catalog prices it. |
+| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
+| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
+| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
+| `useOrders()` | The signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link. |
+| `useUsage()` | Consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider. |
+| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the withdrawal period of the Consumer Rights Directive's Art. 9 (the 14 days after the purchase day), until when, and the withdrawal itself, the function its Art. 11a asks for: what `<WithdrawalButton>` is built on, for a section of your own around it. |
+| `formatMoney()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
+| `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
+| `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
+| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
+| `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
+| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its withdrawal period, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
 
 ## Components
 
 | Component | What it renders |
 |---|---|
-| `<PricingTable>` | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, the scaffolded `getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
+| `<PricingTable>` | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, which reads `backend:getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
 | `<BillingCheckoutLink>` | A link that opens a checkout for the caller's billing entity. |
-| `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `generateCustomerPortalUrl`, on click. |
-| `<BillingHistory>` | The customer's past charges with their invoice links — every row read live from the billing provider (this package stores no order ledger), so what renders is what the provider will show on the invoice. |
-| `<UsageHistory>` | Metered consumption, event by event, straight from the provider's events API — the same records that drew the credit balance down. |
+| `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `createPortal`, on click. |
+| `<BillingHistory>` | The customer's past charges with their invoice links — every row read from the records the backend keeps of every paid order. |
+| `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its 14 days, then a confirm step, "Confirm withdrawal". |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, then a confirm step, "Confirm withdrawal". |
 
 ## Import paths
 
@@ -41,65 +47,70 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Export | What it is |
 |---|---|
-| `defineBillingCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
-| `ALL_BILLING_EVENTS` | The provider's full webhook catalog. |
-| `billingProviderName()` | The provider `BILLING_PROVIDER` names, `polar` when it is unset. |
-| `commerceProviderFromEnv()` | The adapter the deployment's env names: `BILLING_PROVIDER`, the key in `BILLING_ACCESS_TOKEN`, and the provider's sandbox everywhere but production. |
-| `consentFromMetadata()` | The proof an order's metadata carries back in a webhook, or `null` when the checkout had none. |
-| `consentMetadata()` | The proof as checkout metadata. |
-| `createCommerceProvider()` | The adapter for `name`. |
-| `DIGITAL_CONTENT_CONSENT_TEXT` | The checkbox's text, in English. |
-| `DIGITAL_CONTENT_CONSENT_VERSION` | The version of the wording below: bump it whenever the text changes, so a record names what was shown. |
-| `PROVIDER_CAPABILITIES` | What each provider's API offers, checked against its docs on 2026-11-24. |
-| `ProviderHttpError` | A provider's HTTP answer that was not a success. |
-| `ProviderUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
-| `recordDigitalContentConsent()` | The proof for a checkout of digital content, from what the page sent: it refuses unless `accepted` is the literal `true` (a pre-ticked box or a missing field is no consent), and hashes the text the page showed. |
-| `webhookSecretsFromEnv()` | The webhook secrets the env accepts: a rotation list, first entry primary. |
-| `createCommerceWebhookHandler()` | The handler an app passes as `billing.webhookHandler` to `registerBackendRoutes` for an adapter provider. |
-| `setupReferrals()` | Set the referral program up in its own backend file (`backend/referrals.ts`). |
-| `setupBilling()` | Configure billing for subscriptions, discounts, prepaid credits, and gift purchases — linked to your auth users and cached reactively inside the `backend` component (so consumers add nothing to their own schema). |
+| `defineCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
+| `BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
+| `DIGITAL_CONSENT` | The checkbox for digital content delivered at once: `text` is its label in English, for you to translate with your own, and `version` names that wording in the proof a checkout with `digitalConsent: true` keeps. |
+| `BILLING_CAPABILITIES` | What each provider's API can do, as values: the one source the runtime, the doctor and the docs read. |
+| `BillingHttpError` | A provider's HTTP answer that was not a success. |
+| `BillingUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
 
-Types: `BillingRateLimiter`, `DiscountInput`, `ProrationBehavior`, `ClientProrationBehavior`, `CancellationReason`, `RefundReason`, `SubscriptionTarget`, `UpdateSubscriptionOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `CurrentSubscriptions`, `OrdersOptions`, `BillingOrder`, `BillingPage`, `UsageHistoryOptions`, `UsageEvent`, `RefundOrderOptions`, `RefundRecord`, `DiscountListOptions`, `BillingDiscounts`, `ApplyDiscountOptions`, `CheckoutPrefill`, `CampaignAttribution`, `CheckoutTrial`, `CheckoutOptions`, `ServerCheckoutOptions`, `FeatureCheckOptions`, `BenefitKind`, `EntitlementBenefit`, `EntitlementMeter`, `CustomerEntitlements`, `CreditMeterConfig`, `BillingCatalogIds`, `CatalogPassIds`, `BillingCatalogDiscount`, `SpendCreditsEvent`, `SpendReservation`, `RefundCreditsEvent`, `CostReport`, `GiftRecord`, `GiftTask`, `PricedCredits`, `PricedTrial`, `PricedPlanPrice`, `PricedPlan`, `PricedPlanGift`, `PricedGiftLength`, `PricedPack`, `PricedOffer`, `PricedPromotion`, `Pricing`, `QuotaUsage`, `BillingWebhookEventHandlers`, `SaveOfferTerms`, `BillingComponents`, `BillingEmail`, `BillingEntity`, `BillingAccessRule`, `BillingEntityCtx`, `EntityProfile`, `SetupBillingConfig`, `CommerceConfig`, `AccountBillingErasure`, `AccountBillingErasureInput`, `AccountBillingExport`, `AccountBillingRecord`, `Billing`, `BillingAudit`, `BillingLifecycle`, `CancelFlowState`, `CancelOutcome`, `BillingConsole`, `SaveOffer`, `SaveOfferRule`, `WithdrawalPeriod`, `MeterUsage`, `RevenueCancellations`, `RevenueInterval`, `RevenueMetric`, `RevenueOptions`, `RevenuePeriod`, `RevenueReport`, `RevenueValues`, `BillingCatalog`, `CatalogCreditGrant`, `CatalogCurrencyPrices`, `CatalogDiscount`, `CatalogDiscountDuration`, `CatalogDiscountProducts`, `CatalogDiscountTerms`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPackPrices`, `CatalogPlan`, `CatalogPlanCreditGrant`, `CatalogPlanGift`, `CatalogPlanPrices`, `CatalogQuota`, `MeterUnit`, `BillingProviderName`, `ChangePlanRequest`, `CheckoutCustomer`, `CheckoutRequest`, `CheckoutSession`, `CommerceProvider`, `DigitalContentConsent`, `InvoiceAnswer`, `NeutralBillingEvent`, `NeutralOrder`, `NeutralRefund`, `NeutralSubscription`, `NeutralSubscriptionStatus`, `ProviderCapabilities`, `ProviderEnvironment`, `ProviderOptions`, `RefundRequest`, `VerifiedDelivery`, `CommerceEventHandler`, `CommerceWebhookOptions`, `BillingLaunch`, `BillingLaunchReason`, `ClaimRefusal`, `DueReferral`, `ReferralCodeView`, `ReferralComponents`, `ReferralRefs`, `ReferralConsole`, `ReferralConsoleRow`, `ReferralConsoleRows`, `ReferralEntry`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralsApi`, `ReferralsView`, `ReferredOffer`, `ReferrerOffer`, `SetupReferralsOptions`, `StoredTerms`, `ReferralCaps`, `ReferralRewards`, `ReferralState`, `ReferralTerms`, `ReferredReward`, `ReferrerReward`.
+Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `OrdersOptions`, `Order`, `BillingPage`, `UsageOptions`, `UsageEvent`, `RefundOrderOptions`, `DiscountListOptions`, `ApplyDiscountOptions`, `CheckoutOptions`, `FeatureCheckOptions`, `Entitlements`, `CatalogIds`, `Discount`, `SpendCreditsOptions`, `Reservation`, `RefundCreditsOptions`, `Gift`, `Price`, `Plan`, `Pack`, `Pricing`, `Quota`, `Billing`, `Subscription`, `PlanChange`, `PlanPass`, `CreditBalance`, `OpenCheckout`, `BillingEntity`, `BillingEvent`, `CancelFlow`, `AdminBilling`, `SaveOffer`, `Withdrawal`, `RevenueMetric`, `RevenueOptions`, `AdminRevenue`, `Catalog`, `CatalogDiscount`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPlan`, `CatalogQuota`, `BillingCapabilities`, `BillingProvider`, `BillingProviderName`, `Checkout`, `Invoice`, `OrderReason`, `OrderStatus`, `ProviderOrder`, `ProviderSubscription`, `Refund`, `SubscriptionStatus`, `VerifiedDelivery`, `BillingLaunch`, `ReferralCode`, `AdminReferrals`, `Referral`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralOffer`, `BillingOptions`, `ReferralsOptions`.
 
 ## CLI
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts — meters, custom fields, feature/credit benefits, plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs — to the billing provider, store the webhook endpoint's secret on the deployment, write billing.generated.ts (find-or-create, never deletes; drift reported) and load the deployment's products. Sandbox writes the deployment .env.local names; production writes the production deployment.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package's credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
 
 - `--cwd`: Project directory
-- `--env`: Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
-- `--dry-run`: Print the plan without creating anything
+- `--prod`: Sync the live catalog to the provider's production, and write the production deployment
+- `--env`: The billing environment to sync, where it is not the target's own: `--prod --env sandbox` syncs the test catalog for a demo app's production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
 - `--webhook`: Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)
 - `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds
 - `--adopt`: Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: { environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? }, products: { status: "synced" | "failed" | "skipped", note? } }.
+`--json`: the envelope, whose `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value.
+
+### `npx nuxt-backend billing check`
+
+Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.generated.ts: doctor's billing findings, and each product, price and webhook endpoint billing sync would create, change or archive, or reports as drift. Reads only, on every provider.
+
+- `--cwd`: Project directory
+- `--prod`: Check production: its provider environment, deployment and webhook endpoint
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it.
 
 ### `npx nuxt-backend billing reset`
 
-Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the billing provider component's customers and subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only.
+Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the customer links, the subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only.
 
 - `--cwd`: Project directory
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--prod`: Refused: it clears a dev deployment only
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: { sync: <billing sync --json>, cleared: [{ component, table, status: "cleared" | "failed" | "skipped", note? }], freePlan: { status: "queued" | "skipped" | "failed", note? } }.
+`--json`: the envelope, whose `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`.
 
 ### `npx nuxt-backend billing resync`
 
-Read every billing entity's entitlements again from the billing provider into the deployment's cache (billing:resyncEntitlements), in turn on the deployment, paced under the provider's rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity.
+Read every billing entity's entitlements again from the billing provider into the deployment's cache (backend:resyncEntitlements), in turn on the deployment, paced under the provider's rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity.
 
 - `--cwd`: Project directory
 - `--prod`: Resync the production deployment
 - `--entity`: Read only these billing entities again, by id, comma-separated (at most 100), and wait for each: the way for an app whose own resolveEntity bills entities of its own
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment: "dev" | "production", status: "queued" | "synced" | "custom_entities" | "refused" | "missing" | "failed", queued, more, entities: [{ id, outcome: "synced" | "gone" | "failed" }], note? }`: `queued` counts the billing entities of the first page, and `more` says further pages follow; the deployment logs each entity it gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`); `entities` lists each one `--entity` named that was read.
+`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`).
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|
@@ -111,25 +122,27 @@ Read every billing entity's entitlements again from the billing provider into th
 | `billing-webhook-enabled` | billing | Billing webhook endpoint |
 | `billing-webhook-events` | billing | Billing webhook events |
 | `billing-meter-usage` | billing | Billing meters |
+| `billing-meter-mirror` | billing | Meter mirror |
+| `billing-effects` | billing | Billing effects |
+| `billing-sweep-handle` | billing | Sweep handles |
 | `billing-organization` | billing | Billing organization |
 | `billing-customer-mapping` | billing | Customer mappings |
 | `billing-multiple-subscriptions` | billing | Multiple subscriptions |
 | `billing-proration` | billing | Plan change proration |
-| `billing-benefit-grace` | billing | Benefit revocation |
+| `billing-feature-grace` | billing | Feature grace period |
 | `billing-trial-abuse` | billing | Trial abuse prevention |
 | `billing-portal` | billing | Customer portal |
 | `billing-customer-emails` | billing | Customer emails |
-| `billing-team-customers` | billing | Team customers |
 | `billing-checkout-links` | billing | Provider checkout links |
 | `billing-currency` | billing | Billing currency |
-| `billing-plan-benefits` | billing | Plan benefits |
+| `billing-plan-features` | billing | Plan features |
 | `billing-catalog-drift` | billing | Catalog drift |
-| `billing-gift-twins` | billing | Gift products |
-| `billing-pass-products` | billing | Plan pass products |
-| `billing-feature-benefits` | billing | Feature benefits |
+| `billing-credit-features` | billing | Credits at the provider |
+| `billing-catalog-missing` | billing | Billing catalog |
+| `billing-gift-products` | billing | Plan gift products |
+| `billing-feature-flags` | billing | Feature flags |
 | `billing-promotion-limits` | billing | Promotion limits |
 | `billing-promotion-portal` | billing | Promotions and plan changes |
-| `billing-provider-sdk` | billing | Billing provider SDK |
 | `billing-adapter-ids` | billing | Provider product ids |
 | `billing-adapter-token` | billing | Provider key |
 | `billing-adapter-promotions` | billing | Promotions on the provider |
@@ -144,8 +157,8 @@ Read every billing entity's entitlements again from the billing provider into th
 | `BILLING_ACCESS_TOKEN` | billing | deployment | optional | billing reads answer empty; on production billing is not launched (the pricing reads "Plans open soon" and every sale is refused as not_launched), elsewhere a checkout is refused as not_configured |
 | `BILLING_WEBHOOK_SECRET` | billing | deployment | optional | billing events are rejected — entitlements refresh only on demand (syncEntitlements) |
 
-## The scaffold's function contract
+## Packaged functions
 
-The composables call these functions by name; keep them exported from the scaffolded files.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
-- `backend/billing.ts`: `generateCheckoutLink`, `generateCustomerPortalUrl`, `getConfiguredProducts`, `getPricing`, `listAllSubscriptions`, `giftCheckout`, `getCurrentSubscription`, `getFeatures`, `getBillingAccess`, `getCredits`, `syncEntitlements`, `syncProducts`, `startFreePlan`, `getReceivedGifts`, `claimGift`, `getSentGifts`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `updateSubscription`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription`, `resumeSubscription`, `getOrders`, `getInvoiceUrl`, `getUsageHistory`, `refundOrder`
+- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`

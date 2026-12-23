@@ -30,6 +30,12 @@
     "website/components/**/*.vue",
     "website/server/**/*.ts",
     "website/backend/**/*.ts",
+    // The website's dev-only layer (website/dev), which nuxt.config.ts extends
+    // under `$development` by path: its page by convention, and the try kit's
+    // runtime files, which its module names with `resolve()`.
+    "website/dev/nuxt.config.ts",
+    "website/dev/pages/**/*.vue",
+    "website/dev/modules/*/runtime/**/*.{ts,vue,css}",
     "test/setup/websocket.ts",
     "test/helpers/nuxt-imports.ts",
     // `nuxt/server` in the unit project (vitest.config.ts aliases it): the
@@ -47,6 +53,11 @@
     // and scaffolding compares it with the templates, so every file there is
     // read by path. The one directory entry, and the reason it is one.
     "test/fixtures/registration/backend/*.ts",
+    // The same for the app on the zero-scaffold layout: Convex function modules,
+    // loaded by glob in test/convex-component/define-backend.test.ts.
+    "test/fixtures/zero-scaffold/backend/*.ts",
+    // The app scripts/check-convex-runtime.mjs pushes to a local deployment.
+    "test/fixtures/convex-runtime/backend/*.ts",
     "src/convex/components/backend/*.ts",
     // Copied into a starter app and run there by CI's `pack` job.
     "test/fixtures/test-utils/**/*.ts",
@@ -89,13 +100,13 @@
     // src/nuxt/installable.ts: the web push worker, and the web app manifest once the icons and the brand name are in place.
     "src/runtime/server/push-worker.ts",
     "src/runtime/server/manifest.ts",
-    "src/runtime/vue/plugins/monitoring-log.client.ts",
+    "src/runtime/plugins/monitoring-log.client.ts",
     "src/runtime/monitoring/sdk/*.ts",
     // nuxt.options.css.unshift() from src/nuxt/styles.ts, by the paths the
     // UI registry (src/ui/registry.ts) names: the tokens, the shared rules and
     // one stylesheet per component and part.
-    "src/runtime/vue/components/**/*.css",
-    // backendTestAliases() (nuxt-backend/test-utils) names them by path, as
+    "src/runtime/*/components/**/*.css",
+    // backendVitest() (nuxt-backend/test-utils) names them by path, as
     // the Vite alias targets that stand in for the base module's client entry
     // and the Better Auth client.
     "src/runtime/test-utils/client.ts",
@@ -112,23 +123,16 @@
 
   "ignoreExports": [
     // The `#convex/auth-client` contract: the base module imports `authClient`
-    // and its `AuthClient` type through the alias src/module.ts points at one
-    // of these two files; nothing here imports them by path.
-    { "file": "src/runtime/vue/auth-client.ts", "exports": ["AuthClient"] },
-    { "file": "src/runtime/vue/auth-client-solo.ts", "exports": ["AuthClient"] },
+    // and its `AuthClient` type through the alias src/module.ts points at this
+    // file; nothing here imports it by path.
+    { "file": "src/runtime/auth/client/auth-client.ts", "exports": ["AuthClient"] },
     // Auto-imports registered by name (addImports / addComponent in
-    // src/nuxt/registry.ts, frozen by test/nuxt/public-surface.test.ts): the app
+    // src/nuxt/registry/, frozen by test/nuxt/public-surface.test.ts): the app
     // reaches them through the auto-import, never by importing the file.
-    { "file": "src/runtime/vue/composables/base-aliases.ts", "exports": ["useAuthState", "useConnectionState", "useBackendClient"] },
-    { "file": "src/runtime/vue/composables/use-ai-stream.ts", "exports": ["useAiStream"] },
-    { "file": "src/runtime/vue/composables/use-access.ts", "exports": ["useAccessPhase"] },
-    { "file": "src/runtime/vue/composables/use-experiment.ts", "exports": ["useExperiment"] },
-    { "file": "src/runtime/vue/components/feature-boundary.ts", "exports": ["FeatureBoundary"] },
-    { "file": "src/runtime/vue/components/gift-claim-banner.ts", "exports": ["GiftClaimBanner"] },
-    { "file": "src/runtime/vue/utils/backend-error.ts", "exports": ["getBackendError"] },
-    // Documented on the useBilling reference page beside formatBillingAmount;
-    // the packaged components read dates through formatBillingDate instead.
-    { "file": "src/runtime/vue/composables/use-billing.ts", "exports": ["toBillingDate"] }
+    { "file": "src/runtime/data/composables/base-aliases.ts", "exports": ["useConnectionState", "useBackendClient"] },
+    { "file": "src/runtime/ai/composables/use-ai-stream.ts", "exports": ["useAiStream"] },
+    { "file": "src/runtime/access/composables/use-access.ts", "exports": ["useAccessPhase"] },
+    { "file": "src/runtime/core/utils/backend-error.ts", "exports": ["getBackendError"] }
   ],
 
   // Installed on purpose, never imported by name.
@@ -142,9 +146,8 @@
     // `pnpm exec attw`) rather than imported, so no static reference exists.
     "publint",
     "@arethetypeswrong/cli",
-    "typedoc-plugin-frontmatter", // both listed as plain strings in typedoc.json "plugin"
-    "typedoc-plugin-markdown",
     "@convex-dev/bundle-analyzer", // `nuxt-backend analyze` runs its entry file as a child process, resolved by name in src/analyze/convex.ts
+    "playwright-core", // the e2e project's browser, which `scripts/check-website-browser.mjs` opens the built site with in CI
     "@iconify-json/carbon", // the DevTools panel's icons; UnoCSS loads the set by name at build time
     // The docs site's Vercel modules, installed by name in a Vercel build
     // only (website/shared/vercel.ts); and its Firewall client and Docus's
@@ -164,8 +167,16 @@
     // Never imported: listed so npm hoists better-auth's own core line,
     // which the passkey plugin's caret peer range would otherwise lift to the
     // next minor (test/unit/peer-ranges.test.ts).
-    "@better-auth/core"
+    "@better-auth/core",
+    // test/docs/docs-mcp.test.ts mocks `#agent-discovery`, the alias the
+    // module registers in the website (which gets it through docus).
+    "nuxt-agent-discovery"
   ],
+
+  // Provided by the system, not a package: scripts/try/index.mjs runs the
+  // Tailscale CLI for `pnpm try --tailscale`, and says so when it is missing,
+  // and `nuxt-backend open` runs Windows' own URL opener.
+  "ignoreBinaries": ["tailscale", "rundll32"],
 
   "ignoreExportsUsedInFile": true,
 
@@ -184,14 +195,14 @@
     "ignore": [
       "**/_generated/**",
       "test/**",
-      "src/runtime/vue/composables/**",
+      "src/runtime/*/composables/**",
       "src/templates.ts",
       // The docs site and the shipped stylesheets: design-system values
       // restated per surface (a custom property's var()s resolve on the
       // element that declares it, so a scoped override restates the whole
       // value) and demo pages that repeat a layout on purpose.
       "website/**",
-      "src/runtime/vue/components/**/*.css"
+      "src/runtime/*/components/**/*.css"
     ],
     // Reviewed clone groups, by fingerprint and instance count: a change to
     // either reports the group again. Each is a Convex function's args that
@@ -202,10 +213,11 @@
     // instead (vGift, vAiRequest, vRenewalConsent, vConsent).
     "ignoredClones": [
       "dup:9a635424:2", // components/backend/inbound.ts storeContact ↔ the contactMessages table
-      "dup:a7dc2fba:2", // the public contact form's args ↔ joinWaitlist's (integrations/inbound.ts, waitlist.ts)
+      "dup:1c763bfa:2", // the public contact form's args ↔ joinWaitlist's (email/inbound/index.ts, access/waitlist/index.ts)
       "dup:0277f76a:2", // notifications.ts: the event a scheduled delivery carries ↔ the notifications table
       "dup:32eeccaa:2", // components/backend/waitlist.ts staging a join ↔ the waitlistJoins table
-      "dup:1713db46:2" // components/backend/access.ts admit ↔ the accessAdmissions table
+      "dup:1713db46:2", // components/backend/access.ts admit ↔ the accessAdmissions table
+      "dup:83d8481e:2" // a refund as the provider records store it (billing.tables.ts) ↔ as an administrator reads it (billing/validators.ts)
     ]
   },
 
@@ -218,7 +230,7 @@
     "ignore": [
       "test/**",
       "**/_generated/**",
-      "src/runtime/vue/composables/**",
+      "src/runtime/*/composables/**",
       // The demo apps, not the library: the playground pages and the DevTools
       // panel are one `<template>` each, and a template's branching is its
       // content. The gate is for what ships in the package.
@@ -230,17 +242,18 @@
     // bigger function fails the build.
     "thresholdOverrides": [
       {
-        "files": ["src/cli/main.ts"],
+        "files": ["src/cli/doctor.ts"],
         "functions": ["run"],
-        "maxCyclomatic": 36,
-        "maxCognitive": 74,
-        "reason": "`doctor` — one command, one report: every finding collector runs in sequence and formats into the same table. Splitting per finding group is the planned refactor; until then the shape is the report's."
+        "maxCyclomatic": 17,
+        "maxCognitive": 16,
+        "reason": "`doctor` — the engine runs the checks and the repairs; what is left is the command's own flags: a refusal, `--fix` or its dry run, and `--json` or the terminal. Each flag is one branch."
       },
       {
-        "files": ["src/cli/main.ts"],
-        "functions": ["reportEnvPush"],
-        "maxCognitive": 23,
-        "reason": "Renders one env-push plan in both json and text with per-outcome wording; a decision table, not a flow."
+        "files": ["src/cli/env.ts"],
+        "functions": ["run"],
+        "maxCyclomatic": 21,
+        "maxCognitive": 25,
+        "reason": "`env push` — one target among dev, production, a preview and the project defaults, each refused on its own terms before anything is written: the branching is the targets' contract."
       },
       {
         "files": ["src/cli/billing/sync.ts"],
@@ -257,7 +270,7 @@
         "reason": "The billing half of `doctor`: one finding per catalog entity state, each with its own fix hint."
       },
       {
-        "files": ["src/convex/client/better-auth-options.ts"],
+        "files": ["src/convex/auth/better-auth-options.ts"],
         "functions": ["buildAuthOptions"],
         "maxCyclomatic": 60,
         "maxCognitive": 56,
@@ -271,14 +284,14 @@
         "reason": "The env-push decision table (set / skip / plan / fail per variable class and deployment kind); the cases are the documented behaviour."
       },
       {
-        "files": ["src/runtime/vue/components/billing/PricingTable.vue"],
+        "files": ["src/runtime/billing/components/PricingTable.vue"],
         "functions": ["planAction"],
         "maxCyclomatic": 27,
         "maxCognitive": 36,
         "reason": "Which button a plan shows (subscribe / switch / current / manage / gift) from subscription state, entitlement and catalog flags — a product decision table the docs spell out."
       },
       {
-        "files": ["src/runtime/vue/components/**/*.vue"],
+        "files": ["src/runtime/*/components/**/*.vue"],
         "functions": ["<template>"],
         "maxCyclomatic": 32,
         "maxCognitive": 72,
@@ -286,15 +299,12 @@
       },
       {
         "files": [
-          "src/convex/integrations/ai/metering.ts",
-          "src/convex/integrations/billing/gifts.ts",
-          "src/convex/integrations/billing/webhooks.ts",
-          "src/convex/integrations/email.ts"
+          "src/convex/ai/metering.ts"
         ],
-        "functions": ["prepare", "handleGiftOrderPaid", "webhookHandler"],
+        "functions": ["prepare"],
         "maxCyclomatic": 22,
         "maxCognitive": 25,
-        "reason": "Fail-closed request handlers: every rejection (missing secret, bad signature, oversized body, unknown event, replay) is an explicit branch with its own status code, per the webhook policy in the docs."
+        "reason": "What a metered call is checked against before it spends: every refusal is an explicit branch with its own error, read in the order it is asked."
       },
       {
         "files": ["src/module.ts"],

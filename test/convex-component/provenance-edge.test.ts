@@ -2,14 +2,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import backendTest, { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError } from '../../src/convex/errors'
-import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS } from '../../src/convex/c2pa/formats'
-import { readCredentials, type SigningCredentials, writeManifest } from '../../src/convex/c2pa/manifest'
-import { setupAi } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError } from '#hub/errors'
+import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS } from '../../src/convex/ai/provenance/formats'
+import { readCredentials, type SigningCredentials, writeManifest } from '../../src/convex/ai/provenance/manifest'
+import { setupAi } from '#hub/ai'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { setupRateLimiter } from '#hub/rate-limit'
 import { generateProvenanceCredentials } from '../../src/provenance-keys'
 
 // ctx.storeImage at its edges, the way a metered action of the app's calls
@@ -30,9 +30,8 @@ const billing = {
   requireEntity: async (ctx: { auth: { getUserIdentity: () => Promise<Record<string, unknown> | null> } }) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
-    return { userId: identity.activeOrganizationId as string, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
-  reportCost: async () => {},
   recordEvent: async () => {},
 } as unknown as Billing
 
@@ -45,6 +44,7 @@ const store = ai.meteredAction({
   meter: false,
   model: 'test/image',
   args: { shape: v.string(), bytes: v.optional(v.bytes()), inputs: v.optional(v.any()), sourceType: v.optional(v.any()) },
+  returns: v.id('_storage'),
   handler: async (ctx, { shape, bytes, inputs, sourceType }) => {
     const raw = bytes ? new Uint8Array(bytes) : PNG
     const file = shape === 'bytes'
@@ -61,11 +61,12 @@ const store = ai.meteredAction({
 const unattributed = ai.meteredAction({
   meter: false,
   args: {},
+  returns: v.id('_storage'),
   handler: async ctx => ctx.storeImage(PNG),
 })
 const provenanceOf = queryGeneric({ args: { storageId: v.string() }, handler: async (ctx, { storageId }) => ai.provenanceOf(ctx, storageId) })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './covers.js': () => Promise.resolve({ store, unattributed, provenanceOf }),
 })
@@ -80,7 +81,7 @@ const backend = (componentsGeneric() as unknown as { backend: Record<string, Rec
 
 function appUnderTest(): App {
   const t = testApp()
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   return t
 }
 
@@ -181,6 +182,27 @@ describe('signing that cannot be done', () => {
     expect(file).toContain('trainedAlgorithmicMedia')
     expect(file).not.toContain('caBX')
     expect(warnings()).toContain('could not be signed')
+    expect(await ada.query(ref.provenanceOf, { storageId })).toMatchObject({ models: ['test/image'] })
+  })
+})
+
+describe('an image whose metadata takes no source type', () => {
+  const xmpOf = (length: number) => new TextEncoder().encode(`http://ns.adobe.com/xap/1.0/\0<rdf:RDF>${' '.repeat(length)}</rdf:RDF>`)
+  const fullJpeg = () => {
+    const xmp = xmpOf(65_450)
+    const size = xmp.length + 2
+    return Uint8Array.of(0xFF, 0xD8, 0xFF, 0xE1, size >> 8, size & 0xFF, ...xmp, 0xFF, 0xDA, 0, 2, 0xFF, 0xD9)
+  }
+  test.each([
+    ['a JPEG whose XMP packet is full', fullJpeg],
+    ['a PNG cut off after its signature', () => PNG.slice(0, 8)],
+  ])('is stored all the same: %s', async (_, image) => {
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const bytes = image()
+    const storageId = await ada.action(ref.store, { shape: 'bytes', bytes: bytes.buffer as ArrayBuffer })
+    // Its own bytes are all there; what credentials it takes are added around them.
+    expect((await storedBytes(t, storageId)).length).toBeGreaterThanOrEqual(bytes.length)
     expect(await ada.query(ref.provenanceOf, { storageId })).toMatchObject({ models: ['test/image'] })
   })
 })

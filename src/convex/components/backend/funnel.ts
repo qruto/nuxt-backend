@@ -1,12 +1,13 @@
 import { DirectAggregate } from '@convex-dev/aggregate'
-import type { FunctionHandle } from 'convex/server'
 import { v } from 'convex/values'
 import { components } from './_generated/api.js'
-import type { Doc, Id } from './_generated/dataModel.js'
+import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { onLifecycleSignal } from './lifecycle.js'
+import { writeEvent } from './trail.js'
 import { vCampaignTouch, vSourceView as vSource } from './schema.js'
-import { logBackend } from '../../log.js'
+import { logBackend } from '../../core/log.js'
+import { vFunnelReport } from '../../auth/admin/validators.js'
 import {
   campaignOf,
   FIRST_TOUCH_WINDOW_MS,
@@ -25,32 +26,30 @@ import {
   SOURCE_DETAIL_MAX,
   WEEK_MS,
   weekOf,
-} from '../../funnel-rules.js'
+} from '../../events/funnel.js'
 
 /**
- * The growth funnel and the experiments' results: the component's half.
+ * The growth funnel: the component's half.
  *
  * Every event the shared event path records passes through
  * {@link countEvent}, which counts the funnel's steps (waitlist, admitted,
  * sign-up, activation, trial, paid) into the nested `funnelCounts`
  * aggregate, marks the account active for its cohort's retention, records
- * the account's activation once, and counts an experiment's goal and
- * guardrails for the variant the account (or its workspace) was exposed to.
+ * the account's activation once.
  *
  * Counts are keyed `[dimension, value, sign-up week]` per step namespace
  * (`signup`, `activation`, …), `['all', 'all', week]` for the whole step,
  * under ids made from a row id here (never an account id), so an erasure
- * that deletes an account's `funnelPeople` row and its exposures leaves
+ * that deletes an account's `funnelPeople` row leaves
  * every count as it was. Nothing here leaves the deployment.
  */
 
 /** A count's key: the dimension (`all` for the whole step), its value, and the week. */
 type CountKey = [string, string, number]
 
-const counts = new DirectAggregate<{ Key: CountKey, Id: string, Namespace: string }>(components.funnelCounts)
-
-/** The namespace an experiment's counts live in. */
-const experimentNamespace = (key: string): string => `experiment:${key}`
+// Unnamed, as it was made: the aggregate keeps each name's counts apart, so a
+// name given now would start from nothing.
+const counts = new DirectAggregate<{ Key: CountKey, Id: string, Namespace: string }>(components.funnelCounts, { name: undefined })
 
 /** The namespace a cohort's weeks of activity live in. */
 const RETENTION = 'retention'
@@ -76,7 +75,7 @@ interface CountedEvent {
 export interface FunnelOptions {
   /** The kind that counts as activation; without one, the account's first `app.*` event. */
   activation?: string
-  /** The app's `onEvent` handle, which hears of `account.activated` too. */
+  /** The handle of the app's `'event:recorded'` hook, which hears of `account.activated` too. */
   forward?: string
 }
 
@@ -183,7 +182,7 @@ async function countAnonymous(ctx: MutationCtx, step: 'waitlist' | 'admitted', e
  * for them (a job, a webhook, no actor), never by someone else acting on
  * them (an administrator's grant) and never during an administrator's
  * visit. Only such an event activates an account, marks it active for its
- * cohort, or counts toward an experiment.
+ * cohort.
  */
 function ownEvent(event: CountedEvent): boolean {
   if (event.impersonatorId !== undefined) return false
@@ -198,7 +197,7 @@ function activates(event: CountedEvent, options: FunnelOptions): boolean {
 
 /**
  * Record a person's activation: its step, its `account.activated` row, its
- * `reviewAsk` start and the app's `onEvent`. `activatedAt` is written last,
+ * `reviewAsk` start and the app's `'event:recorded'` hook. `activatedAt` is written last,
  * once the count and the row are: the event path swallows a failure here
  * without rolling back what was written, so a failed count leaves the
  * account unmarked and a later event activates it (the count is idempotent).
@@ -206,23 +205,13 @@ function activates(event: CountedEvent, options: FunnelOptions): boolean {
 async function activate(ctx: MutationCtx, person: Person, event: CountedEvent, forward: string | undefined): Promise<void> {
   const at = event.at
   await countStep(ctx, { ...person, activatedAt: at }, 'activation')
-  const row = { type: 'account.activated', actorId: person.userId, subjectId: person.userId, data: { kind: event.type } }
-  const id = await ctx.db.insert('auditEvents', { ...row, at })
+  const { id } = await writeEvent(ctx, { type: 'account.activated', actorId: person.userId, subjectId: person.userId, data: { kind: event.type } }, forward, at)
   await ctx.db.patch('funnelPeople', person._id, { activatedAt: at })
-  logBackend('info', 'audit.recorded', `account.activated ${id}`)
   try {
     await onLifecycleSignal(ctx, { type: 'account.activated', userId: person.userId })
   }
   catch (error) {
     logBackend('warn', 'email.lifecycle_failed', `The lifecycle flows did not hear of account.activated ${id}; the event is recorded.`, error)
-  }
-  if (forward) {
-    try {
-      await ctx.scheduler.runAfter(0, forward as FunctionHandle<'action'>, { event: { ...row, id, at } })
-    }
-    catch (error) {
-      logBackend('warn', 'audit.forward_failed', `The app's onEvent action could not be scheduled for account.activated ${id}; the event is recorded.`, error)
-    }
   }
 }
 
@@ -238,21 +227,6 @@ async function billingStep(ctx: MutationCtx, event: CountedEvent, step: 'trial' 
   await countStep(ctx, { ...person, [field]: event.at }, step)
 }
 
-/** Count the goal and guardrails of every experiment that counts this kind, for the variant its subject saw first. */
-async function countExperiments(ctx: MutationCtx, event: CountedEvent): Promise<void> {
-  if (!ownEvent(event)) return
-  const kinds = await ctx.db.query('experimentKinds').withIndex('kind', q => q.eq('kind', event.type)).take(EXPERIMENTS_PER_KIND)
-  for (const { experiment } of kinds) {
-    const row = await ctx.db.query('experiments').withIndex('key', q => q.eq('key', experiment)).unique()
-    if (!row) continue
-    const subject = row.by === 'workspace' ? event.entityId : await accountOf(ctx, event)
-    if (!subject) continue
-    const exposure = await ctx.db.query('experimentExposures').withIndex('experiment_subject', q => q.eq('experiment', experiment).eq('subject', subject)).unique()
-    if (!exposure || exposure.at > event.at) continue
-    await counts.insertIfDoesNotExist(ctx, { namespace: experimentNamespace(experiment), key: [event.type, exposure.variant, 0], id: `${exposure._id}:${event.type}`, sumValue: 1 })
-  }
-}
-
 /** The invite an event names: a sign-up's, or the ticket that admitted it (its label, else its kind). */
 function inviteOf(event: CountedEvent): string | undefined {
   const data = event.data ?? {}
@@ -261,19 +235,14 @@ function inviteOf(event: CountedEvent): string | undefined {
   return typeof data.label === 'string' && data.label ? data.label : typeof data.ticket === 'string' ? data.ticket : undefined
 }
 
-/** The most experiments one kind is counted for. */
-const EXPERIMENTS_PER_KIND = 20
-
 /**
- * Count one event of the path into the funnel and the experiments: the
- * step it is (if any), the account's week of activity, its activation, and
- * the experiments that count its kind. Runs in the transaction that records
+ * Count one event of the path into the funnel: the step it is (if any),
+ * the account's week of activity and its activation. Runs in the transaction that records
  * the event; the caller keeps a failure here from failing the event.
  */
 export async function countEvent(ctx: MutationCtx, event: CountedEvent, options: FunnelOptions = {}): Promise<void> {
   await countStepEvent(ctx, event)
   await countPerson(ctx, event, options)
-  await countExperiments(ctx, event)
 }
 
 /** Count the step an event is, when it is one no account's first event decides: the waitlist's, an admission, a trial, a payment. */
@@ -373,27 +342,6 @@ export const recordSource = mutation({
 
 /** The most "Other" answers the report lists. */
 const OTHER_ANSWERS_MAX = 20
-
-const vStepCounts = v.object({ signup: v.number(), activation: v.number(), trial: v.number(), paid: v.number() })
-
-/** One value of a dimension, with the people of each step counted under it; a referral code with its owner's name while the owner has an account. */
-const vBreakdown = v.array(v.object({ value: v.string(), label: v.optional(v.string()), counts: vStepCounts }))
-
-/** The funnel over a run of weeks, as the Growth view reads it. */
-export const vFunnelReport = v.object({
-  weeks: v.number(),
-  since: v.number(),
-  until: v.number(),
-  waitlist: v.number(),
-  admitted: v.number(),
-  signup: v.number(),
-  activation: v.number(),
-  trial: v.number(),
-  paid: v.number(),
-  breakdowns: v.object({ invite: vBreakdown, campaign: vBreakdown, referral: vBreakdown, promotion: vBreakdown, answer: vBreakdown }),
-  cohorts: v.array(v.object({ week: v.number(), size: v.number(), active: v.array(v.number()) })),
-  otherAnswers: v.array(v.string()),
-})
 
 /** One sum of the report: a step's (or retention's) items between two keys. */
 interface Sum {
@@ -496,86 +444,30 @@ export const report = query({
   },
 })
 
-// ── Experiments ─────────────────────────────────────────────────────────
+// ── 0.6's experiments, until 0.8 ─────────────────────────────────────
 
-const vBy = v.union(v.literal('user'), v.literal('workspace'))
-
-/** Keep an experiment's row and the kinds it counts as the code declares them now. */
-async function keepExperiment(ctx: MutationCtx, args: { experiment: string, variants: string[], by: 'user' | 'workspace', goal?: string, guardrails: string[] }, at: number): Promise<void> {
-  const row = await ctx.db.query('experiments').withIndex('key', q => q.eq('key', args.experiment)).unique()
-  const shape = { variants: args.variants, by: args.by, guardrails: args.guardrails, ...(args.goal ? { goal: args.goal } : {}) }
-  const kinds = [...new Set([...(args.goal ? [args.goal] : []), ...args.guardrails])]
-  if (row && JSON.stringify([row.variants, row.by, row.goal, row.guardrails]) === JSON.stringify([shape.variants, shape.by, shape.goal, shape.guardrails])) return
-  if (row) await ctx.db.replace('experiments', row._id, { key: args.experiment, startedAt: row.startedAt, ...shape })
-  else await ctx.db.insert('experiments', { key: args.experiment, startedAt: at, ...shape })
-  for (const kind of await ctx.db.query('experimentKinds').withIndex('experiment', q => q.eq('experiment', args.experiment)).take(EXPERIMENT_KINDS_MAX)) await ctx.db.delete('experimentKinds', kind._id)
-  for (const kind of kinds) await ctx.db.insert('experimentKinds', { kind, experiment: args.experiment })
+/**
+ * Clear an experiment's counts from the `funnelCounts` aggregate: 0.6 kept
+ * them under `experiment:<key>`, and the 0.7.0 package migration
+ * `experiments` clears them as it deletes the experiment's row. Removed in
+ * 0.8.
+ */
+export async function clearExperimentCounts(ctx: MutationCtx, key: string): Promise<void> {
+  // The aggregate's `clear` deletes the namespace's counts but leaves one
+  // empty tree behind for it: a root node per experiment, which sums to 0 and
+  // which `paginateNamespaces` still lists. The component has no call that
+  // drops a namespace whole.
+  await counts.clear(ctx, { namespace: `experiment:${key}` })
 }
-
-/** The most kinds one experiment counts: its goal and its guardrails. */
-const EXPERIMENT_KINDS_MAX = 16
-
-/**
- * Record that a subject saw a variant of an experiment, the first time
- * only: its exposure row and its count. `exposed` says whether this call
- * was the first; `variant` is the one the subject was counted under.
- */
-export const expose = mutation({
-  args: {
-    experiment: v.string(),
-    subject: v.string(),
-    userId: v.string(),
-    variant: v.string(),
-    variants: v.array(v.string()),
-    by: vBy,
-    goal: v.optional(v.string()),
-    guardrails: v.array(v.string()),
-  },
-  returns: v.object({ exposed: v.boolean(), variant: v.string() }),
-  handler: async (ctx, args) => {
-    const known = await ctx.db.query('experimentExposures').withIndex('experiment_subject', q => q.eq('experiment', args.experiment).eq('subject', args.subject)).unique()
-    if (known) return { exposed: false, variant: known.variant }
-    const at = Date.now()
-    await keepExperiment(ctx, args, at)
-    const id: Id<'experimentExposures'> = await ctx.db.insert('experimentExposures', { experiment: args.experiment, subject: args.subject, userId: args.userId, variant: args.variant, at })
-    await counts.insertIfDoesNotExist(ctx, { namespace: experimentNamespace(args.experiment), key: ['exposed', args.variant, 0], id, sumValue: 1 })
-    return { exposed: true, variant: args.variant }
-  },
-})
-
-/**
- * An experiment's counts: per variant, the subjects exposed and how many of
- * them reached each kind; and when it first exposed someone (`null` before).
- */
-export const experimentCounts = query({
-  args: { experiment: v.string(), variants: v.array(v.string()), kinds: v.array(v.string()) },
-  returns: v.object({
-    startedAt: v.union(v.number(), v.null()),
-    variants: v.array(v.object({ name: v.string(), exposed: v.number(), kinds: v.record(v.string(), v.number()) })),
-  }),
-  handler: async (ctx, { experiment, variants, kinds }) => {
-    const row = await ctx.db.query('experiments').withIndex('key', q => q.eq('key', experiment)).unique()
-    const namespace = experimentNamespace(experiment)
-    const wanted = variants.slice(0, 8).flatMap(variant => ['exposed', ...kinds.slice(0, EXPERIMENT_KINDS_MAX)].map(kind => ({ variant, kind })))
-    const sums = await counts.sumBatch(ctx, wanted.map(({ variant, kind }) => ({ namespace, bounds: { prefix: [kind, variant] as [string, string] } })))
-    return {
-      startedAt: row?.startedAt ?? null,
-      variants: variants.slice(0, 8).map(name => ({
-        name,
-        exposed: sums[wanted.findIndex(entry => entry.variant === name && entry.kind === 'exposed')] ?? 0,
-        kinds: Object.fromEntries(kinds.slice(0, EXPERIMENT_KINDS_MAX).map(kind => [kind, sums[wanted.findIndex(entry => entry.variant === name && entry.kind === kind)] ?? 0])),
-      })),
-    }
-  },
-})
 
 // ── Erasure ─────────────────────────────────────────────────────────────
 
 /**
  * The funnel's part of an account's erasure: its row goes (who it was,
- * its answer, its attribution), its own exposures go, and it leaves the
- * workspace exposures it saw. Every count stays: no count is keyed by the
- * account. Returns whether rows may be left.
+ * its answer, its attribution), and so do 0.6's experiment exposures until
+ * the 0.7.0 migration `experimentExposures` has deleted them all: its own
+ * go, and it leaves the workspace exposures it saw. Every count stays: no
+ * count is keyed by the account. Returns whether rows may be left.
  */
 export async function forgetFunnel(ctx: MutationCtx, userId: string, batch: number): Promise<boolean> {
   let left = batch

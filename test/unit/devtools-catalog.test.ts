@@ -24,7 +24,7 @@ describe('readCatalogSummary', () => {
   features: { priority_support: { description: 'Priority support' } },
 }
 `)
-    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = { sandbox: { plans: { pro: 'prod_1' } }, production: {} }\n`)
+    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const products = { sandbox: { stripe: { products: { pro: 'price_1' }, meters: {} } }, production: {} }\n`)
 
     expect(await readCatalogSummary(rootDir)).toEqual({
       status: 'ok',
@@ -34,6 +34,12 @@ describe('readCatalogSummary', () => {
       features: ['priority_support'],
       synced: ['sandbox'],
     })
+  })
+
+  it('reads a 0.6 map, exported as `catalog`, until billing sync writes `products`', async () => {
+    writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: {} } }\n')
+    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = { sandbox: {}, production: { plans: { pro: 'prod_1' } } }\n`)
+    expect((await readCatalogSummary(rootDir)).synced).toEqual(['production'])
   })
 
   it('reads a file it read before afresh', async () => {

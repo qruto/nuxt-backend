@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { h } from 'vue'
-import { backendError } from '../../src/convex/errors'
-import { createBackendMock, type BackendMock } from '../../src/runtime/test-utils'
-import AppShell from '../../src/runtime/vue/components/shell/AppShell.vue'
-import PageFrame from '../../src/runtime/vue/components/shell/PageFrame.vue'
+import { defineComponent, h } from 'vue'
+import { useNuxtApp } from '#imports'
+import { backendError } from '#hub/errors'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import AppShell from '../../src/runtime/shell/components/AppShell.vue'
+import PageFrame from '../../src/runtime/shell/components/PageFrame.vue'
 import { registerComponents } from '../helpers/register-components'
 
 // <AppShell> over the backend mock, the way an app tests a layout: the
@@ -16,7 +17,7 @@ import { registerComponents } from '../helpers/register-components'
 // The shell's parts and the components it places, by name, as Nuxt registers them.
 await registerComponents('AppShell', 'PageFrame')
 
-let backend: BackendMock
+let backend: MockBackend
 
 const WORKSPACES = [
   { id: 'ws-1', name: 'Personal', slug: 'personal', role: 'owner' },
@@ -32,7 +33,7 @@ const toggle = async (panel: { element: Element }, state: 'open' | 'closed') => 
 const brand = () => h('a', { href: '/' }, 'Panels')
 
 beforeEach(() => {
-  backend = createBackendMock({ user: { name: 'Ada Lovelace', email: 'ada@example.com' }, workspaces: WORKSPACES, activeWorkspace: 'ws-1' })
+  backend = mockBackend({ user: { name: 'Ada Lovelace', email: 'ada@example.com' }, workspaces: WORKSPACES, activeWorkspace: 'ws-1' })
   // The role of the person in a workspace, as the auth client's member list answers it.
   backend.stub('organization.listMembers', (args: { query: { organizationId: string } }) => ({ members: [{ role: WORKSPACES.find(workspace => workspace.id === args.query.organizationId)!.role }] }))
   backend.stub('organization.listUserInvitations', () => [])
@@ -75,6 +76,18 @@ describe('<AppShell> for a signed-in person', () => {
     await flushPromises()
     expect(admin.findAll('[data-shell="account-links"] a').map(link => link.attributes('href'))).toEqual(['/profile', '/security', '/settings', '/admin'])
     admin.unmount()
+
+    // An administrator the app names by a role of its own, or by id: the server says so, not the role's name.
+    const linked = async (user: Parameters<MockBackend['signIn']>[0]) => {
+      backend.signIn(user)
+      const mounted = await mountSuspended(AppShell, { slots: { brand } })
+      await flushPromises()
+      const found = mounted.findAll('[data-shell="account-links"] a').some(link => link.attributes('href') === '/admin')
+      mounted.unmount()
+      return found
+    }
+    expect(await linked({ role: 'support', administrator: true })).toBe(true)
+    expect(await linked({ role: 'admin', administrator: false })).toBe(false)
   })
 
   it('names the account by its address when it has no name yet, and draws an initial for a missing picture', async () => {
@@ -104,6 +117,36 @@ describe('<AppShell> for a signed-in person', () => {
     // The session ended, so the menu is gone with it.
     expect(shell.find('[data-shell="account"]').exists()).toBe(false)
     expect(shell.find('[data-shell="sign-in"]').exists()).toBe(true)
+    shell.unmount()
+  })
+
+  it('speaks the sign-out for the whole page, and moves focus into the sign-in page', async () => {
+    const page = defineComponent({ setup: () => () => [h(AppShell), h('main', { id: 'landing' })] })
+    const wrapper = await mountSuspended(page, { route: '/studio', attachTo: document.body })
+    await flushPromises()
+    const signOut = wrapper.find('[data-shell="sign-out"]')
+    ;(signOut.element as HTMLElement).focus()
+    await signOut.trigger('click')
+    // The menu went with the session, so its own live region could not say it.
+    await expect.poll(() => document.querySelector('[data-backend-announcer]')?.textContent).toBe('You were signed out.')
+    await useNuxtApp().callHook('page:finish')
+    await expect.poll(() => document.activeElement?.tagName).toBe('MAIN')
+    wrapper.unmount()
+  })
+
+  it('closes the menus once a link inside is followed, not when it opens elsewhere', async () => {
+    const shell = await mountSuspended(AppShell, { slots: { brand }, attachTo: document.body })
+    await flushPromises()
+    const panel = shell.find('[data-shell="account-panel"]')
+    const hide = vi.fn()
+    Object.assign(panel.element, { hidePopover: hide })
+    const link = panel.find('a')
+    link.element.addEventListener('click', event => event.preventDefault())
+    await link.trigger('click', { metaKey: true })
+    await panel.find('[data-shell="signed-in-as"]').trigger('click')
+    expect(hide).not.toHaveBeenCalled()
+    await link.trigger('click')
+    expect(hide).toHaveBeenCalledTimes(1)
     shell.unmount()
   })
 
@@ -205,7 +248,7 @@ describe('<AppShell> for a visitor', () => {
   })
 
   it('says it waits, and shows no way in, while the session is read', async () => {
-    backend = createBackendMock({ user: { name: 'Ada' }, isLoading: true })
+    backend = mockBackend({ user: { name: 'Ada' }, isLoading: true })
     const shell = await mountSuspended(AppShell, { slots: { brand } })
     expect(shell.find('[data-shell="root"]').attributes('aria-busy')).toBe('true')
     expect(shell.find('[data-shell="root"] > [data-shell="status"]').text()).toBe('Loading…')

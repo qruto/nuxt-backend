@@ -1,7 +1,7 @@
 // The panel's only colours: a signal per element, never an accent. Every
 // status the panel shows maps to one of four signals here, once.
 
-import type { CapabilityState } from '../../../src/capabilities/types'
+import type { CapabilityState } from '../../../src/convex/core/capabilities/types'
 
 export type Signal = 'ok' | 'warn' | 'err' | 'off'
 

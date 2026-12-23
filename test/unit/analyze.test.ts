@@ -40,13 +40,13 @@ const analyzer: AnalyzerOutput = {
   components: [
     component('app:convex', 'app', '', 5000),
     component('nuxt-backend:convex', 'nuxt-backend', '../../node_modules/nuxt-backend/dist/convex/components/backend', 2000),
-    component('polar:convex', 'polar', '../../node_modules/@convex-dev/polar/dist/component', 1000),
+    component('rateLimiter:convex', 'rateLimiter', '../../node_modules/@convex-dev/rate-limiter/dist/component', 1000),
     component('app:schema', 'app', '', 200),
   ],
   packages: [
     row('zod', 2500, { 'app:convex': 1500, 'nuxt-backend:convex': 1000 }),
     row('nuxt-backend', 900, { 'app:convex': 600, 'nuxt-backend:convex': 300 }),
-    row('your code', 1400, { 'app:convex': 400, 'app:schema': 100, 'polar:convex': 900 }),
+    row('your code', 1400, { 'app:convex': 400, 'app:schema': 100, 'rateLimiter:convex': 900 }),
     row('react', 10, {}, '19.0.0'),
   ],
   insights: [
@@ -88,14 +88,14 @@ describe('the Convex bundle', () => {
     expect(report.parts).toEqual([
       { name: 'your functions', bytes: 5200 },
       { name: 'nuxt-backend', bytes: 2000 },
-      { name: '@convex-dev/polar', bytes: 1000 },
+      { name: '@convex-dev/rate-limiter', bytes: 1000 },
     ])
   })
 
   it('finds the package\'s component by where it is defined, however it is mounted', () => {
     expect(isBackendComponent({ component: 'backend', definitionPath: 'node_modules/nuxt-backend/dist/convex/components/backend' })).toBe(true)
     expect(isBackendComponent({ component: 'backend', definitionPath: '../../dist/convex/components/backend' })).toBe(true)
-    expect(isBackendComponent({ component: 'polar', definitionPath: 'node_modules/@convex-dev/polar/dist/component' })).toBe(false)
+    expect(isBackendComponent({ component: 'rateLimiter', definitionPath: 'node_modules/@convex-dev/rate-limiter/dist/component' })).toBe(false)
   })
 
   it('carries the analyzer\'s insights, and what each would save of the code', () => {

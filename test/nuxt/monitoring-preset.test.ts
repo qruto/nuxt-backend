@@ -42,10 +42,13 @@ vi.mock('@sentry/nuxt', () => ({
 }))
 
 const config = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => config.value }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => config.value }))
 
-const { default: plugin, applyReplay } = await import('../../src/runtime/monitoring/sdk/observe.client')
-const { STORAGE_CHOICE_STATE } = await import('../../src/runtime/vue/utils/storage-choice')
+const { default: plugin, applyReplay, replayControls } = await import('../../src/runtime/monitoring/sdk/observe.client')
+const { handOver } = await import('../../src/runtime/monitoring/sdk/handoff')
+// The SDK started with the app: the package's plugins have it from the first.
+handOver(await import('@sentry/nuxt'))
+const { STORAGE_CHOICE_STATE } = await import('../../src/runtime/auth/utils/storage-choice')
 
 let scope: EffectScope | undefined
 
@@ -95,7 +98,7 @@ describe('session replay', () => {
   })
 
   it('does nothing to stop when it never ran', async () => {
-    await applyReplay(false)
+    await applyReplay(false, replayControls(await import('@sentry/nuxt')))
     expect(sdk.replay.stop).not.toHaveBeenCalled()
   })
 

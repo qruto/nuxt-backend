@@ -5,17 +5,19 @@ import { describe, expect, it } from 'vitest'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { BACKEND_APP_CONFIG_KEYS } from '../../src/runtime/config'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
-import { aheadOfCode, contentFile, readModuleSources } from '../docs/helpers'
+import { aheadOfCode, contentFile, readModuleSources, withoutOldNames } from '../docs/helpers'
 
 /** A path relative to `from`, `/`-separated on every platform, as the assertions and messages name it. */
 const relative = (from: string, to: string): string => nativeRelative(from, to).split(sep).join('/')
 
 // The public surface, frozen. STABILITY.md promises the 0.x line keeps every
 // `nuxt-backend/<subpath>` and every value/type reachable from one; this file
-// makes the promise mechanical. The ENTRY table below is the surface — package
-// `exports`, the per-entry export names, the docs, and the
-// TypeDoc entry points are all checked against it, so a subpath or an export
-// cannot appear, move, or vanish without a deliberate edit here.
+// makes the promise mechanical. The snapshots in test/nuxt/surface/, one per
+// entry, are the surface — package `exports`, the per-entry export names,
+// the registry, the docs, and the TypeDoc entry points are all checked
+// against them, so a subpath or an export cannot appear, move, or vanish
+// without a deliberate edit of one, or a target (`<entry>.next.json`) that
+// plans it.
 //
 // The nuxt environment gives modules an http `import.meta.url`, so the repo
 // root comes from the working directory vitest was started in (its config
@@ -47,34 +49,82 @@ interface Entry {
   typesOnly?: true
 }
 
-/** Every `exports` subpath → its source file. Literal on purpose: this is the freeze. */
-const ENTRIES: Record<string, Entry> = {
-  '.': { source: 'src/module.ts', kind: 'runtime' },
-  './auth': { source: 'src/convex/client/index.ts', kind: 'convex' },
-  './http': { source: 'src/convex/integrations/http.ts', kind: 'convex' },
-  './functions': { source: 'src/convex/integrations/functions.ts', kind: 'convex' },
-  './app': { source: 'src/convex/app.ts', kind: 'convex' },
-  './billing': { source: 'src/convex/integrations/billing.ts', kind: 'convex' },
-  './email': { source: 'src/convex/integrations/email.ts', kind: 'convex' },
-  './presence': { source: 'src/convex/integrations/presence.ts', kind: 'convex' },
-  './rate-limit': { source: 'src/convex/integrations/rate-limit.ts', kind: 'convex' },
-  './search': { source: 'src/convex/integrations/search.ts', kind: 'convex' },
-  './workflows': { source: 'src/convex/integrations/workflows.ts', kind: 'convex' },
-  './audit': { source: 'src/convex/integrations/audit.ts', kind: 'convex' },
-  './access': { source: 'src/convex/integrations/launch.ts', kind: 'convex' },
-  './account': { source: 'src/convex/integrations/account.ts', kind: 'convex' },
-  './admin': { source: 'src/convex/integrations/admin.ts', kind: 'convex' },
-  './flags': { source: 'src/convex/integrations/flags.ts', kind: 'convex' },
-  './ai': { source: 'src/convex/integrations/ai.ts', kind: 'convex' },
-  './storage': { source: 'src/convex/integrations/storage.ts', kind: 'convex' },
-  './notifications': { source: 'src/convex/integrations/notifications.ts', kind: 'convex' },
-  './monitoring': { source: 'src/convex/integrations/monitoring.ts', kind: 'convex' },
-  './convex.config': { source: 'src/convex/components/backend/convex.config.ts', kind: 'convex' },
-  './_generated/component': { source: 'src/convex/components/backend/_generated/component.ts', kind: 'convex', typesOnly: true },
-  './auth.config': { source: 'src/convex/auth.config.ts', kind: 'convex' },
-  './test': { source: 'src/convex/test.ts', kind: 'raw' },
-  './test-utils': { source: 'src/runtime/test-utils/index.ts', kind: 'runtime' },
-  './eslint': { source: 'src/eslint.ts', kind: 'entry' },
+/** The names the module registers in an app (STABILITY.md surface 3), by kind. */
+interface Registry {
+  /** Auto-imports (src/nuxt/registry/). */
+  composables: string[]
+  /**
+   * Components. `StorageImage` aliases the base module's `ConvexImage`, and
+   * `BillingCheckoutLink` and `BillingPortalLink` replace its `CheckoutLink`
+   * and `CustomerPortalLink`; the module hides all three originals.
+   */
+  components: string[]
+  /** The parts of the components (src/ui/registry.ts): an app component of the same name replaces one everywhere. */
+  parts: string[]
+  /** Nitro auto-imports. */
+  server: string[]
+  /** Route middleware: the global page guard behind `definePageMeta({ auth })`, the one way a page says who may open it. */
+  middleware: string[]
+}
+
+/**
+ * One entry's snapshot: test/nuxt/surface/<entry>.json, `nuxt-backend.json`
+ * for the module itself, and `<entry>.next.json` for the surface a plan
+ * moves it to.
+ */
+interface Snapshot extends Entry {
+  /** The `exports` subpath. */
+  entry: string
+  /**
+   * `Object.keys(await import(source)).sort()`, for a JavaScript entry. A
+   * changed array is a surface change: a removal needs the deprecation
+   * cycle in STABILITY.md, an addition needs docs.
+   */
+  exports?: string[]
+  /** The types an app can import from it, frozen the same way. */
+  types?: string[]
+  /** What the module entry registers in an app. */
+  registry?: Registry
+}
+
+const SURFACE = 'test/nuxt/surface'
+
+/** The snapshot file of an `exports` subpath: `./a/b` → `a-b`, `.` → the package's name. */
+const snapshotFile = (key: string) => (key === '.' ? packageJson.name : key.slice(2).replaceAll('/', '-'))
+
+const readSnapshot = (file: string) => JSON.parse(read(`${SURFACE}/${file}`)) as Snapshot
+
+/** Every entry's snapshot, by subpath. */
+const SNAPSHOTS: Record<string, Snapshot> = Object.fromEntries(readdirSync(join(root, SURFACE))
+  .filter(file => file.endsWith('.json') && !file.endsWith('.next.json'))
+  .map(file => readSnapshot(file))
+  .map(snapshot => [snapshot.entry, snapshot]))
+
+/** The surface a plan moves an entry to, when it has written one. */
+const NEXT: Record<string, Snapshot> = Object.fromEntries(Object.keys(SNAPSHOTS)
+  .filter(key => existsSync(join(root, SURFACE, `${snapshotFile(key)}.next.json`)))
+  .map(key => [key, readSnapshot(`${snapshotFile(key)}.next.json`)]))
+
+/** Every `exports` subpath → its source file and how it is built: the snapshots are the freeze. */
+const ENTRIES: Record<string, Entry> = Object.fromEntries(Object.values(SNAPSHOTS)
+  .map(({ entry, source, kind, typesOnly }) => [entry, { source, kind, ...(typesOnly ? { typesOnly } : {}) }]))
+
+/**
+ * What keeps `live` from its snapshot: the ratchet every snapshot runs as.
+ * With no target, the live names must be exactly the snapshot's. With one
+ * (`next`), a name may appear only when the target plans it, and go only
+ * when the target drops it, so the surface moves from its snapshot towards
+ * its target and nowhere else. Each problem reads `+ name` or `- name`.
+ */
+function ratchet(live: readonly string[], snapshot: readonly string[], next?: readonly string[]): string[] {
+  const count = (names: readonly string[]) => names.reduce((counts, name) => counts.set(name, (counts.get(name) ?? 0) + 1), new Map<string, number>())
+  const [now, then] = [count(live), count(snapshot)]
+  return [...new Set([...now.keys(), ...then.keys()])].sort().flatMap((name) => {
+    const [is, was] = [now.get(name) ?? 0, then.get(name) ?? 0]
+    if (is > was && !next?.includes(name)) return [`+ ${name}`]
+    if (is < was && (!next || next.includes(name))) return [`- ${name}`]
+    return []
+  })
 }
 
 /**
@@ -115,6 +165,27 @@ function expectedCondition(key: string, entry: Entry): ExportCondition {
   if (entry.typesOnly) return { types }
   return { types, default: `${base}.js` }
 }
+
+describe('the snapshots', () => {
+  it('name each file after its entry, and pair each target with a snapshot', () => {
+    const files = readdirSync(join(root, SURFACE)).sort()
+    const expected = Object.keys(SNAPSHOTS).flatMap(key => [`${snapshotFile(key)}.json`, ...(NEXT[key] ? [`${snapshotFile(key)}.next.json`] : [])])
+    expect(files).toEqual(expected.sort())
+    for (const [key, next] of Object.entries(NEXT)) expect(next.entry, `${snapshotFile(key)}.next.json`).toBe(key)
+  })
+
+  it('run as a ratchet: exact with no target, towards the target with one', () => {
+    expect(ratchet(['a', 'b'], ['a', 'b'])).toEqual([])
+    expect(ratchet(['a', 'c'], ['a', 'b'])).toEqual(['- b', '+ c'])
+    expect(ratchet(['a', 'a'], ['a'])).toEqual(['+ a'])
+    // Planned: `b` goes, `c` comes; `a` stays. Either move may land first.
+    expect(ratchet(['a', 'b'], ['a', 'b'], ['a', 'c'])).toEqual([])
+    expect(ratchet(['a', 'c'], ['a', 'b'], ['a', 'c'])).toEqual([])
+    expect(ratchet(['a'], ['a', 'b'], ['a', 'c'])).toEqual([])
+    // Unplanned: `a` gone though the target keeps it, `d` added though it plans no `d`.
+    expect(ratchet(['b', 'd'], ['a', 'b'], ['a', 'c'])).toEqual(['- a', '+ d'])
+  })
+})
 
 describe('package exports ↔ ENTRY table', () => {
   it('reads the package under test', () => {
@@ -273,6 +344,14 @@ interface Reachable {
   internal: boolean
 }
 
+/** A module's exports, walked once: the entries re-export a domain's names one by one from the same module. */
+const exportsByFile = new Map<string, Reachable[]>()
+function exportsOf(file: string): Reachable[] {
+  let found = exportsByFile.get(file)
+  if (!found) exportsByFile.set(file, found = reachableExports(file))
+  return found
+}
+
 /**
  * Every export of `file` (values and types) resolved to its declaration, so an
  * `@internal` tag on a declaration re-exported through any hop is found.
@@ -289,7 +368,7 @@ function reachableExports(file: string, seen = new Set<string>()): Reachable[] {
       return
     }
     const target = resolveRelative(file, request)
-    const origin = reachableExports(target, new Set()).find(candidate => candidate.name === importName)
+    const origin = exportsOf(target).find(candidate => candidate.name === importName)
     result.push({ name, origin: origin?.origin ?? target, internal: origin?.internal ?? false })
   }
 
@@ -369,41 +448,11 @@ function internalTakenBy(file: string, text?: string): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Export names — observed at runtime, written down here as literals.
+// Export names — observed at runtime, held by each entry's snapshot.
 
-/**
- * `Object.keys(await import(source)).sort()` per JavaScript entry. A changed
- * array is a surface change: a removal needs the deprecation cycle in
- * STABILITY.md, an addition needs docs.
- */
-const EXPORT_NAMES: Record<string, string[]> = {
-  '.': ['default'],
-  './auth': ['APIError', 'resolveSignInMethod', 'setupAuth', 'storesLastSignInCookie'],
-  './http': ['registerBackendRoutes'],
-  './functions': ['BACKEND_ERRORS', 'RECENT_SIGN_IN_SECONDS', 'SENSITIVE_ACTIONS', 'backendError', 'createFunctions', 'defineRetention', 'getBackendError', 'normalizeEmail', 'randomToken', 'scheduleRetention', 'sha256Hex', 'verifyHuman'],
-  './app': ['backendEnv', 'backendEnvironment'],
-  './billing': ['ALL_BILLING_EVENTS', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'PROVIDER_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'commerceProviderFromEnv', 'consentFromMetadata', 'consentMetadata', 'createCommerceProvider', 'createCommerceWebhookHandler', 'defineBillingCatalog', 'recordDigitalContentConsent', 'setupBilling', 'setupReferrals', 'webhookSecretsFromEnv'],
-  './email': ['ALL_EMAIL_EVENTS', 'describeOrigin', 'escapeHtml', 'forceColorScheme', 'html', 'linkBlocks', 'plainName', 'setupEmail', 'trustedHtml'],
-  './presence': ['setupPresence'],
-  './rate-limit': ['DAY', 'DEFAULT_LIMITS', 'HOUR', 'MINUTE', 'SECOND', 'setupRateLimiter'],
-  './search': ['defineSearch', 'search'],
-  './workflows': ['defineEmailSequence', 'setupWorkflows'],
-  './audit': ['BACKEND_EVENTS', 'defineActivation', 'setupAudit', 'vBackendEvent'],
-  './access': ['ACCESS_PHASES', 'setupAccess', 'setupWaitlist'],
-  './account': ['ACCOUNT_DATA_SOURCES', 'setupAccount'],
-  './admin': ['IMPERSONATION_SESSION_SECONDS', 'setupAdmin', 'setupWebhooks'],
-  './flags': ['BACKEND_FLAGS', 'FLAG_TARGETS_MAX', 'MAINTENANCE_MESSAGE_MAX', 'ROLLOUT_BUCKETS', 'defineFlags', 'flagBucket', 'setupFlags'],
-  './ai': ['DEFAULT_THRESHOLDS', 'MODERATION_CATEGORIES', 'arachnidShield', 'azureContentSafety', 'defineJobQueue', 'openaiModeration', 'priceTokens', 'retryable', 'setupAi', 'vJobEnd', 'vOwedCharge'],
-  './storage': ['DEFAULT_ACCEPTED_TYPES', 'DEFAULT_MAX_FILE_SIZE', 'SIGNED_URL_TTL_MAX_MS', 'SIGNED_URL_TTL_MS', 'setupStorage', 'sniffContentType', 'stripImageMetadata'],
-  './notifications': ['setupNotifications'],
-  './monitoring': ['MONITORING_TAGS', 'checkIn', 'checkingIn', 'isReportable', 'reportError', 'reportingErrors'],
-
-  './convex.config': ['default'],
-  './auth.config': ['default', 'defineBackendAuthConfig'],
-  './test': ['TEST_FAINT', 'TEST_KNOWN_ABUSE', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'asUser', 'default', 'defineBackendTestApp', 'drain', 'fileExists', 'register', 'seedBilling', 'seedCredits', 'seedWorkspace', 'stubBillingProvider', 'stubStorageFetch', 'upload'],
-  './test-utils': ['backendMockProvides', 'backendTestAliases', 'createBackendMock', 'renderEmail', 'resetBackendMock'],
-  './eslint': ['BACKEND_ESLINT_RULES', 'backendEslint'],
-}
+/** Each JavaScript entry's snapshot of its export names, and its target's. */
+const EXPORT_NAMES: Record<string, string[]> = Object.fromEntries(Object.values(SNAPSHOTS).flatMap(snapshot => (snapshot.exports ? [[snapshot.entry, snapshot.exports]] : [])))
+const NEXT_NAMES: Record<string, string[] | undefined> = Object.fromEntries(Object.entries(NEXT).map(([key, next]) => [key, next.exports]))
 
 /**
  * Entries whose module graph only evaluates inside the Convex runtime:
@@ -413,26 +462,64 @@ const EXPORT_NAMES: Record<string, string[]> = {
  */
 const STATIC_ONLY = ['./convex.config']
 
+/** The exported types of a module: every name it exports that is no value. */
+function typeNames(file: string): string[] {
+  const values = new Set(staticExportNames(file))
+  return [...new Set(reachableExports(file).map(candidate => candidate.name))].filter(name => !values.has(name)).sort()
+}
+
+/** The surface 0.7.0 was approved with, per import path. */
+interface Approved { values: string[], types: string[], summary?: string }
+const APPROVED = (JSON.parse(read('test/fixtures/upgrade/0.7.0/surface.next.json')) as { entrypoints: Record<string, Approved> }).entrypoints
+
+describe('the approved surface', () => {
+  const specifier = (key: string) => (key === '.' ? packageJson.name : `${packageJson.name}/${key.slice(2)}`)
+  // The functions of `nuxt-backend/api` are frozen by their own snapshot and the lock; the spec lists them as functions.
+  const entries = Object.entries(SNAPSHOTS).filter(([, entry]) => entry.kind !== 'css' && entry.entry !== './api')
+
+  it('covers every entry', () => {
+    expect(entries.map(([key]) => specifier(key)).filter(path => !APPROVED[path])).toEqual([])
+    expect(Object.keys(APPROVED).filter(path => path !== `${packageJson.name}/api` && !entries.some(([key]) => specifier(key) === path))).toEqual([])
+  })
+
+  it.each(entries)('%s exports what was approved, name for name', (key, { exports: values = [], types = [] }) => {
+    const path = specifier(key)
+    const approved = APPROVED[path]!
+    const live = [...values, ...types]
+    const promised = [...approved.values, ...approved.types]
+    expect(live.filter(name => !promised.includes(name)).sort(), 'exported, never approved').toEqual([])
+    expect(promised.filter(name => !live.includes(name)).sort(), 'approved, not exported').toEqual([])
+    expect(values.filter(name => approved.types.includes(name)), 'a value where a type was approved').toEqual([])
+    expect(types.filter(name => approved.values.includes(name)), 'a type where a value was approved').toEqual([])
+  })
+})
+
 describe('entry export names', () => {
-  it('freezes one literal array per JavaScript entry', () => {
+  it.each(Object.entries(SNAPSHOTS).filter(([, entry]) => entry.kind !== 'css'))('%s exports the types its snapshot holds', (key, { source, types = [] }) => {
+    expect(ratchet(typeNames(join(root, source)), types, NEXT[key]?.types)).toEqual([])
+  })
+
+  it('keeps one snapshot of export names per JavaScript entry', () => {
     expect(Object.keys(EXPORT_NAMES).sort()).toEqual(jsEntries.map(([key]) => key).sort())
   })
 
   // The first import of an entry transforms its module graph: seconds on a loaded machine.
-  it.each(jsEntries.filter(([key]) => !STATIC_ONLY.includes(key)))('%s exports exactly the frozen names', async (key, entry) => {
+  it.each(jsEntries.filter(([key]) => !STATIC_ONLY.includes(key)))('%s exports the names its snapshot holds', async (key, entry) => {
     const namespace = await import(/* @vite-ignore */ resolve(root, entry.source)) as Record<string, unknown>
-    expect(Object.keys(namespace).sort()).toEqual(EXPORT_NAMES[key])
+    const names = Object.keys(namespace).sort()
+    expect(ratchet(names, EXPORT_NAMES[key]!, NEXT_NAMES[key])).toEqual([])
+    // The runtime and static readings must never disagree — a mismatch means
+    // a conditional export or a bundler-only name slipped into an entry.
+    expect(staticExportNames(join(root, entry.source))).toEqual(names)
   }, 30_000)
 
-  it.each(STATIC_ONLY)('%s exports exactly the frozen names (static)', (key) => {
-    expect(staticExportNames(join(root, ENTRIES[key]!.source))).toEqual(EXPORT_NAMES[key])
+  it.each(STATIC_ONLY)('%s exports the names its snapshot holds (static)', (key) => {
+    expect(ratchet(staticExportNames(join(root, ENTRIES[key]!.source)), EXPORT_NAMES[key]!, NEXT_NAMES[key])).toEqual([])
   })
 
   it('agrees with the static view of every entry', () => {
-    // The runtime and static readings must never disagree — a mismatch means
-    // a conditional export or a bundler-only name slipped into an entry.
     for (const [key, entry] of jsEntries) {
-      expect(staticExportNames(join(root, entry.source)), key).toEqual(EXPORT_NAMES[key])
+      expect(ratchet(staticExportNames(join(root, entry.source)), EXPORT_NAMES[key]!, NEXT_NAMES[key]), key).toEqual([])
     }
   })
 })
@@ -472,17 +559,17 @@ describe('@internal', () => {
   }, 30_000)
 
   it('finds an internal declaration a runtime file takes in any form', () => {
-    // Positive control: src/convex/log.ts is internal through and through,
+    // Positive control: src/convex/core/log.ts is internal through and through,
     // and constants.ts has none. Each line is a module of its own, beside
     // the runtime files, so its relative requests resolve as theirs would.
     const fixture = (name: string, text: string) => internalTakenBy(join(root, `src/runtime/monitoring/${name}.fixture.ts`), text)
-    expect(fixture('named', `import { logBackend } from '../../convex/log.js'`)).toEqual([expect.stringContaining('imports logBackend')])
-    expect(fixture('type', `import type { LogCode } from '../../convex/log.js'`)).toEqual([expect.stringContaining('imports LogCode')])
-    expect(fixture('namespace', `import * as log from '../../convex/log.js'\nexport const write = log.logBackend`)).toEqual([expect.stringContaining('imports all of src/convex/log.ts')])
-    expect(fixture('re-export', `export { LOG_CODES as codes } from '../../convex/log.js'`)).toEqual([expect.stringContaining('re-exports LOG_CODES')])
-    expect(fixture('star', `export * from '../../convex/log.js'`)).toEqual([expect.stringContaining('re-exports all of src/convex/log.ts')])
-    expect(fixture('dynamic', `// — a wide character first, as comments here have\nexport const write = () => import('../../convex/log.js').then(log => log.logBackend)`)).toEqual([expect.stringContaining('imports all of src/convex/log.ts')])
-    expect(fixture('clean', `export { LOCAL_LOG_ROUTE } from '../../convex/constants.js'\nexport const load = () => import('../../convex/constants.js')`)).toEqual([])
+    expect(fixture('named', `import { logBackend } from '../../convex/core/log.js'`)).toEqual([expect.stringContaining('imports logBackend')])
+    expect(fixture('type', `import type { LogCode } from '../../convex/core/log.js'`)).toEqual([expect.stringContaining('imports LogCode')])
+    expect(fixture('namespace', `import * as log from '../../convex/core/log.js'\nexport const write = log.logBackend`)).toEqual([expect.stringContaining('imports all of src/convex/core/log.ts')])
+    expect(fixture('re-export', `export { LOG_CODES as codes } from '../../convex/core/log.js'`)).toEqual([expect.stringContaining('re-exports LOG_CODES')])
+    expect(fixture('star', `export * from '../../convex/core/log.js'`)).toEqual([expect.stringContaining('re-exports all of src/convex/core/log.ts')])
+    expect(fixture('dynamic', `// — a wide character first, as comments here have\nexport const write = () => import('../../convex/core/log.js').then(log => log.logBackend)`)).toEqual([expect.stringContaining('imports all of src/convex/core/log.ts')])
+    expect(fixture('clean', `export { LOCAL_LOG_ROUTE } from '../../convex/core/constants.js'\nexport const load = () => import('../../convex/core/constants.js')`)).toEqual([])
   })
 
   it('is spelled as a JSDoc tag only, everywhere under src/', () => {
@@ -500,178 +587,40 @@ describe('@internal', () => {
 
 // ---------------------------------------------------------------------------
 // The registry — the auto-import and component names `src/module.ts`
-// installs through its `src/nuxt/` helpers (STABILITY.md surface 3), frozen
-// the same way as the export names.
+// installs through its `src/nuxt/` helpers (STABILITY.md surface 3), held by
+// the module's snapshot (nuxt-backend.json) the same way as the export names.
 
-const REGISTRY = {
-  composables: [
-    'getBackendError',
-    'formatBillingAmount',
-    'useAccount',
-    'useConsents',
-    'useContactForm',
-    'useReportForm',
-    'useReportAppeal',
-    'useOnboarding',
-    'useActivation',
-    'useAppShell',
-    'useAdmin',
-    'useFlag',
-    'useFlagAdmin',
-    'useAccessPhase',
-    'useInvite',
-    'useMemberTicket',
-    'useAccessAdmin',
-    'useWaitlist',
-    'useWaitlistAdmin',
-    'useAiStream',
-    'useAuditLog',
-    'useAuth',
-    'useBackendClient',
-    'useBackendConfig',
-    'useBackendPagePath',
-    'useReturnPath',
-    'useAiLabel',
-    'useBilling',
-    'useBillingSection',
-    'useCampaign',
-    'useConnectionState',
-    'useCredits',
-    'useEmailChange',
-    'useEmailStatus',
-    'useExperiment',
-    'useFeatures',
-    'useGifts',
-    'useGiftList',
-    'useGiftForm',
-    'useWithdrawal',
-    'useHumanCheck',
-    'useInboxAdmin',
-    'useJob',
-    'useChat',
-    'useLabels',
-    'useLoginFlow',
-    'useNotificationInbox',
-    'useEmailPreferences',
-    'useEmailLink',
-    'usePushSubscription',
-    'useInstallPrompt',
-    'useAnnouncements',
-    'useAnnouncementsAdmin',
-    'useNotifications',
-    'useOrders',
-    'useReferrals',
-    'useReferralInvite',
-    'useReferralAdmin',
-    'useWorkspace',
-    'usePasskeys',
-    'useTwoFactor',
-    'useRoomPresence',
-    'usePlanChange',
-    'usePricing',
-    'useReauthentication',
-    'useSandboxInbox',
-    'useSearch',
-    'useSessions',
-    'useSignInAlerts',
-    'useShareLink',
-    'useUploadField',
-    'preparePhoto',
-    'isPhotoFile',
-    'PhotoPrepError',
-    'useUsage',
-    'useWorkflowStatus',
-  ],
-  // `StorageImage` aliases the base module's `ConvexImage`, and
-  // `BillingCheckoutLink` and `BillingPortalLink` replace its `CheckoutLink`
-  // and `CustomerPortalLink`; the module hides all three originals.
-  components: [
-    'AcceptInvitation',
-    'WaitlistForm',
-    'AppShell',
-    'OnboardingFlow',
-    'ActivationChecklist',
-    'AccessDenied',
-    'AccountData',
-    'AdminUsers',
-    'AdminWorkspaces',
-    'AiLabel',
-    'AuditLog',
-    'AuthForm',
-    'BackendNotices',
-    'BillingCheckoutLink',
-    'BillingHistory',
-    'BillingPortalLink',
-    'CancelFlow',
-    'ConnectionStatus',
-    'ConsentPrompt',
-    'ContactForm',
-    'Gate',
-    'GiftForm',
-    'GiftList',
-    'HowDidYouHear',
-    'LegalContactPoints',
-    'LegalDetail',
-    'LegalModeration',
-    'LegalProcessors',
-    'LegalStorage',
-    'LegalVersion',
-    'NotificationInbox',
-    'NotificationInboxBell',
-    'NotificationInboxItem',
-    'PricingTable',
-    'ProfileSettings',
-    'ReauthenticateDialog',
-    'ReferralCard',
-    'SecuritySettings',
-    'StorageImage',
-    'UpgradePrompt',
-    'UploadField',
-    'UsageHistory',
-    'WithdrawalButton',
-    'WorkspaceSettings',
-  ],
-  // The parts of the components above (src/ui/registry.ts): an app component of
-  // the same name replaces one everywhere.
-  parts: [
-    'AuthFormHeader', 'AuthFormChoose', 'AuthFormPasskey', 'AuthFormEmail', 'AuthFormCode', 'AuthFormRecover', 'AuthFormWaitlisted', 'AuthFormInviteCode', 'AuthFormAge', 'AuthFormTwoFactor', 'AuthFormUndeliverable', 'AuthFormPasskeyOffer', 'AuthFormAgreement', 'AuthFormError',
-    'WaitlistJoin', 'WaitlistCode', 'WaitlistPlace', 'WaitlistShare',
-    'ReauthenticatePasskey', 'ReauthenticateCode',
-    'ProfileIdentity', 'ProfileNameSection', 'ProfileEmailSection', 'ProfileLanguageSection', 'ProfilePreferencesSection',
-    'SecurityPasskeys', 'SecurityTwoFactor', 'SecuritySessions', 'SecurityAlerts', 'AccountExport', 'AccountDeletion',
-    'WorkspaceList', 'WorkspaceBilling', 'WorkspaceCredits', 'AcceptInvitationActions', 'AuditLogEvent',
-    'PricingPeriodSwitch', 'PricingCurrencySelect', 'PricingPlanCard', 'PricingPackCard', 'PricingCancelConfirm', 'PricingChangeConfirm', 'PricingEmailOptOut',
-    'BillingHistoryOrder', 'UsageHistoryEvent',
-    'CancelFlowQuestion', 'CancelFlowOffer', 'CancelFlowConfirm', 'CancelFlowEnd',
-    'AdminUsersTable', 'AdminUserDrawer', 'AdminWorkspacesTable', 'AdminWorkspaceDrawer',
-    'AccountMenu', 'WorkspaceSwitcher',
-    'OnboardingProfile', 'OnboardingWorkspace', 'OnboardingTeammates', 'OnboardingPlan',
-  ],
-  server: ['backendAuth'],
-  // Route middleware: the global page guard behind `definePageMeta({ auth })`,
-  // the one way a page says who may open it.
-  middleware: ['backend-access'],
-}
+const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
+const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', './monitoring', './presence', 'useRoomPresence', 'useAiStream', 'useJob', 'useInboxAdmin', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'defineBackendTestApp', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorageFetch', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBillingProvider', 'StubBillingProviderOptions', 'TestBillingProvider', 'TestUsageEvent', 'DrainOptions', 'ComponentTestKit', 'BackendTestAppOptions', 'BackendTestApp', 'TestFile', 'TestUploadOptions', 'StubStorageFetchOptions', 'TestTimers', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'QuotaUsage', 'PricedPlanGift', 'PricedGiftLength', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'PROVIDER_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'commerceProviderFromEnv', 'consentFromMetadata', 'consentMetadata', 'createCommerceProvider', 'createCommerceWebhookHandler', 'recordDigitalContentConsent', 'webhookSecretsFromEnv', 'CommerceConfig']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
+
+/**
+ * Experimental modules behind a stable import path, tagged on the module:
+ * the file, and the name STABILITY.md lists it by. 0.7.0 folded their own
+ * paths: `nuxt-backend/monitoring` went into `nuxt-backend/server`, and
+ * `nuxt-backend/presence` into the `presence` key of `defineBackend`.
+ */
+const EXPERIMENTAL_MODULES: Record<string, string> = {
+  'src/convex/core/monitoring/index.ts': 'reportError',
+  'src/convex/data/presence.ts': 'defineBackend({ presence })',
+}
 
 /**
  * The experimental members of a stable type, by where the source tags them
  * (`Interface.member`), each with the name STABILITY.md lists it by.
  */
 const EXPERIMENTAL_MEMBERS: Record<string, string> = {
-  'BillingCatalog.quotas': 'BillingCatalog.quotas',
+  'Catalog.quotas': 'Catalog.quotas',
   'CatalogPlan.quotas': 'CatalogPlan.quotas',
   'CatalogPlan.gift': 'CatalogPlan.gift',
-  'BillingCatalogIds.quotas': 'BillingCatalogIds.quotas',
-  'BillingComponents.shardedCounter': 'BillingComponents.shardedCounter',
-  'SetupBillingConfig.commerce': 'setupBilling({ commerce })',
-  'PricedPlan.quotas': 'PricedPlan.quotas',
-  'PricedPlan.gift': 'PricedPlan.gift',
-  'Billing.getQuota': 'billing.getQuota',
-  'Billing.requireQuota': 'billing.requireQuota',
-  'Billing.releaseQuota': 'billing.releaseQuota',
+  'CatalogIds.quotas': 'CatalogIds.quotas',
+  'Plan.quotas': 'Plan.quotas',
+  'Plan.gift': 'Plan.gift',
+  'BillingDomain.getQuota': 'billing.getQuota',
+  'BillingDomain.requireQuota': 'billing.requireQuota',
+  'BillingDomain.releaseQuota': 'billing.releaseQuota',
   'UseFeaturesReturn.quotas': 'useFeatures().quotas',
   'UseFeaturesReturn.quota': 'useFeatures().quota()',
   'UseFeaturesReturn.remaining': 'useFeatures().remaining()',
@@ -685,7 +634,7 @@ describe('the registry', () => {
     const registered = [...readModuleSources().matchAll(/\bname: '(\w[\w-]*)'(?:, as: '(\w+)')?/g)]
       .map(([, name, alias]) => alias ?? name!)
       .filter(name => name !== packageJson.name)
-    expect(registered.sort()).toEqual(Object.values(REGISTRY).flat().sort())
+    expect(ratchet(registered, Object.values(REGISTRY).flat(), NEXT_REGISTRY && Object.values(NEXT_REGISTRY).flat())).toEqual([])
   })
 })
 
@@ -697,12 +646,15 @@ describe('the registry', () => {
 /** A name that says a provider: the billing or the email service this package wraps. */
 const PROVIDER_NAME = /polar|resend/i
 
+/** Names where the word is the verb, not the service: a function that sends something a second time. */
+const SENDS_AGAIN = new Set(['resendGift'])
+
 describe('brand-neutral names', () => {
   it('no export of any entry, value or type, names a provider', () => {
     const named = Object.entries(ENTRIES)
       .filter(([, entry]) => entry.kind !== 'css')
       .flatMap(([key, entry]) => reachableExports(join(root, entry.source))
-        .filter(candidate => PROVIDER_NAME.test(candidate.name))
+        .filter(candidate => PROVIDER_NAME.test(candidate.name) && !SENDS_AGAIN.has(candidate.name))
         .map(candidate => `${key} → ${candidate.name}`))
     expect(named).toEqual([])
   })
@@ -712,16 +664,17 @@ describe('brand-neutral names', () => {
   })
 
   it('the generated reference names no provider type: no identifier in code says Polar or Resend', () => {
-    // Every signature, table cell and code block TypeDoc writes is code: an
-    // identifier there with a provider in it is a type an app would have to
-    // name. Lower-case spellings are component keys (`components.polar`),
-    // which the app's own `convex.config.ts` chooses.
+    // Every declaration and inline code span is code: an identifier there with
+    // a provider in it is a type an app would have to name. A `// …` comment
+    // beside a member is prose, which may say what runs underneath.
+    // Lower-case spellings are component keys (`components.resend`), which the
+    // app's own `convex.config.ts` chooses.
     const pages = walk(GENERATED_REFERENCE, '.md')
     expect(pages.length).toBeGreaterThan(10)
     const named: string[] = []
     for (const page of pages) {
       const text = readFileSync(page, 'utf8')
-      const code = [...text.matchAll(/```[\s\S]*?```|`[^`\n]+`/g)].map(([span]) => span)
+      const code = [...text.matchAll(/```[\s\S]*?```|`[^`\n]+`/g)].map(([span]) => span.replace(/(^|\s)\/\/ .*$/gm, ''))
       for (const span of code) {
         for (const [identifier] of span.matchAll(/\b\w*(?:Polar|Resend)\w*\b/g)) named.push(`${relative(root, page)}: ${identifier}`)
       }
@@ -759,8 +712,9 @@ describe('the surface as documented', () => {
   it('names only published subpaths in README.md and the docs', () => {
     const docs = walk(join(root, 'website/content'), '.md')
     // The Upgrade page and the changelog may name removed subpaths on purpose, and
-    // a planned or changing page one its unit has not published yet.
-    const record = ['/docs/05.ship/6.releases/4.upgrade.md', '/docs/05.ship/6.releases/1.changelog.md']
+    // a planned or changing page one its unit has not published yet. Elsewhere
+    // the first column of a "0.6 | 0.7" table may.
+    const record = ['/docs/07.operate/9.releases/3.upgrade.md', '/docs/07.operate/9.releases/1.changelog.md']
     const files = [join(root, 'README.md'), ...docs.filter(file => !file.startsWith(GENERATED_REFERENCE) && !record.some(page => file.split(sep).join('/').endsWith(page)) && !aheadOfCode(file))]
     // The generated reference is TypeDoc's output, not prose written by hand —
     // it must actually be excluded, or a rename of the content tree silently
@@ -770,7 +724,7 @@ describe('the surface as documented', () => {
     const unpublished: string[] = []
     let mentions = 0
     for (const file of files) {
-      for (const [, raw] of readFileSync(file, 'utf8').matchAll(/['"`]nuxt-backend\/([^'"`\s]+)['"`]/g)) {
+      for (const [, raw] of withoutOldNames(readFileSync(file, 'utf8')).matchAll(/['"`]nuxt-backend\/([^'"`\s]+)['"`]/g)) {
         // A placeholder (`nuxt-backend/<subpath>`) names no subpath.
         if (raw!.includes('<')) continue
         for (const subpath of expandSubpath(raw!)) {
@@ -783,35 +737,29 @@ describe('the surface as documented', () => {
     expect(unpublished).toEqual([])
   })
 
-  it('names every frozen surface in STABILITY.md', () => {
-    const stability = read('STABILITY.md')
-    const mentioned = (text: string) => stability.includes(`\`${text}\``)
-    const missing: string[] = []
-    for (const key of Object.keys(ENTRIES)) {
-      const subpath = key === '.' ? 'nuxt-backend' : `nuxt-backend/${key.slice('./'.length)}`
-      if (!mentioned(subpath)) missing.push(subpath)
-    }
-    for (const name of [...Object.values(REGISTRY).flat(), ...Object.values(REQUIRED_FUNCTION_EXPORTS).flat()]) {
-      if (!mentioned(name)) missing.push(name)
-    }
-    for (const name of EXPERIMENTAL) {
-      if (!mentioned(name.startsWith('./') ? `nuxt-backend/${name.slice('./'.length)}` : name)) missing.push(`experimental ${name}`)
-    }
-    for (const name of Object.values(EXPERIMENTAL_MEMBERS)) {
-      if (!mentioned(name)) missing.push(`experimental ${name}`)
-    }
-    // Surface 2's content layer: every dotted key of `appConfig.backend`.
-    for (const key of BACKEND_APP_CONFIG_KEYS) {
-      if (!mentioned(key)) missing.push(`appConfig.backend.${key}`)
-    }
-    expect(missing).toEqual([])
+  it('lists every frozen name in the surface file STABILITY.md points at', () => {
+    const file = 'skills/nuxt-backend/references/surface.json'
+    expect(read('STABILITY.md')).toContain(`(./${file})`)
+    const surface = JSON.parse(read(file)) as { entrypoints: Record<string, unknown>, autoImports: Record<string, unknown>, functions: Record<string, string[]> }
+    expect(Object.keys(ENTRIES).map(key => key.replace('.', 'nuxt-backend')).filter(subpath => !(subpath in surface.entrypoints))).toEqual([])
+    // The baseline counts two parts among the components: every name is there, whichever list holds it.
+    const registered = new Set(Object.values(surface.autoImports).filter(Array.isArray).flat())
+    expect(Object.values(REGISTRY).flat().filter(name => !registered.has(name))).toEqual([])
+    expect(surface.functions).toEqual(REQUIRED_FUNCTION_EXPORTS)
   })
 
-  it('documents every appConfig.backend key on the labels page', () => {
-    // The "full shape" field-group is the reference for surface 2's content
-    // layer: one `::field{name="<key>"}` per frozen key, no more and no fewer.
-    const page = read(contentFile('/docs/build/ui/customize/labels'))
-    const documented = [...page.matchAll(/:::field\{name="([\w.]+)"/g)].map(([, name]) => name!)
+  it('names the whole experimental tier in STABILITY.md', () => {
+    const stability = read('STABILITY.md')
+    const tier = stability.slice(stability.indexOf('## The experimental tier'), stability.indexOf('## Deprecation'))
+    const names = [...EXPERIMENTAL.map(name => name.startsWith('./') ? `nuxt-backend/${name.slice('./'.length)}` : name), ...Object.values(EXPERIMENTAL_MEMBERS), ...Object.values(EXPERIMENTAL_MODULES)]
+    expect(names.filter(name => !tier.includes(`\`${name}\``))).toEqual([])
+  })
+
+  it('documents every appConfig.backend key on the App config page', () => {
+    // The generated table is the reference for surface 2's content layer:
+    // one row per frozen key, no more and no fewer.
+    const page = read(contentFile('/docs/reference/configuration/app-config'))
+    const documented = [...page.matchAll(/^\| `([\w.]+)` \|/gm)].map(([, name]) => name!)
     expect(documented.sort()).toEqual([...BACKEND_APP_CONFIG_KEYS].sort())
   })
 
@@ -833,7 +781,7 @@ describe('the surface as documented', () => {
           : relative(root, file)
       })
     })
-    const expected = [...EXPERIMENTAL.map(name => (name.startsWith('./') ? ENTRIES[name]!.source : name)), ...Object.keys(EXPERIMENTAL_MEMBERS)]
+    const expected = [...EXPERIMENTAL.map(name => (name.startsWith('./') ? ENTRIES[name]!.source : name)), ...Object.keys(EXPERIMENTAL_MEMBERS), ...Object.keys(EXPERIMENTAL_MODULES)]
     expect(tagged.sort()).toEqual(expected.sort())
   })
 
@@ -845,14 +793,14 @@ describe('the surface as documented', () => {
     // `./_generated/component` is the one subpath left out: Convex
     // generates it and it ships types only, so it is not hand-documented.
     const typedoc = JSON.parse(stripJsonComments(read('typedoc.json'))) as { entryPoints: string[] }
-    const COMPOSABLES = 'src/runtime/vue/composables/'
+    const COMPOSABLES = /^src\/runtime\/[a-z]+\/composables\//
     const documented = Object.values(ENTRIES)
       .filter(entry => (entry.kind === 'runtime' || entry.kind === 'convex' || entry.kind === 'entry') && !entry.typesOnly)
       .map(entry => entry.source)
     expect({
       undocumentedEntries: documented.filter(source => !typedoc.entryPoints.includes(source)).sort(),
       entryPointsWithoutSubpath: typedoc.entryPoints
-        .filter(source => !documented.includes(source) && !source.startsWith(COMPOSABLES))
+        .filter(source => !documented.includes(source) && !COMPOSABLES.test(source))
         .sort(),
     }).toEqual({ undocumentedEntries: [], entryPointsWithoutSubpath: [] })
     // The composable exemption covers only composables that exist: a deleted or
@@ -860,12 +808,13 @@ describe('the surface as documented', () => {
     for (const source of typedoc.entryPoints) expect(existsSync(join(root, source)), source).toBe(true)
   })
 
-  it.each(Object.entries(REQUIRED_FUNCTION_EXPORTS))('scaffolds every contract name of %s.ts', (module, names) => {
+  it('scaffolds a backend.ts that serves every contract name', () => {
     // The doctor contract (`src/contract.ts`) must be a subset of what the
-    // scaffold writes, or a fresh project fails its own doctor.
-    const template = BACKEND_FILE_TEMPLATES[`${module}.ts`]
-    expect(template, `the scaffold has ${module}.ts`).toBeDefined()
-    expect(staticExportNames(`${module}.ts`, template)).toEqual(expect.arrayContaining([...names]))
+    // scaffold deploys, or a fresh project fails its own doctor: the scaffold's
+    // backend.ts re-exports `nuxt-backend/api` whole, and that module exports
+    // every contract name.
+    expect(BACKEND_FILE_TEMPLATES['backend.ts']).toContain('export * from \'nuxt-backend/api\'')
+    expect(staticExportNames(join(root, 'src/convex/api.ts'))).toEqual(expect.arrayContaining(Object.values(REQUIRED_FUNCTION_EXPORTS).flat()))
   })
 })
 

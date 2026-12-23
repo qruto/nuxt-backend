@@ -1,6 +1,6 @@
-import type { StoragePurpose } from '../convex/consent-rules.js'
-import type { SubprocessorKey } from '../convex/legal.js'
-import type { AppLabels } from '../convex/labels.js'
+import type { StoragePurpose } from '../convex/auth/account/consent.js'
+import type { LegalBasis, LegalPurposeKey, SubprocessorKey } from '../convex/auth/account/legal.js'
+import type { AppLabels } from '../convex/labels/index.js'
 
 /**
  * The `appConfig.backend` content layer — everything a designer edits without
@@ -135,6 +135,14 @@ export interface BackendAppConfig {
      * component's `threshold` prop overrides it per placement.
      */
     lowCreditsThreshold: number
+    /**
+     * Ask a credit pack's buyer to tick the EU digital-content box first
+     * ([Digital content bought once](/docs/ship/compliance/subscriptions#digital-content-bought-once)):
+     * they want the credits at once, and lose the right to withdraw. The
+     * order keeps the proof. Default `true`. With `false`, a buyer in the
+     * EU may withdraw from a pack for 14 days, and you handle it.
+     */
+    digitalConsent: boolean
   }
   /** The consent manager for optional storage ([Record consents](/docs/build/auth/accounts/consents#ask-before-optional-storage)). */
   consent: {
@@ -150,7 +158,7 @@ export interface BackendAppConfig {
      */
     purposes: StoragePurpose[]
   }
-  /** The error-reporting service's browser features ([Monitor errors and uptime](/docs/ship/operate/monitoring)). */
+  /** The error-reporting service's browser features ([Monitor errors and uptime](/docs/operate/monitoring)). */
   monitoring: {
     /**
      * Show the service's user feedback widget: a button that sends a report
@@ -201,6 +209,12 @@ export interface BackendAppConfig {
      * place of the processor's general sentence.
      */
     locations?: Partial<Record<SubprocessorKey, string>>
+    /**
+     * The legal basis of what the package uses personal data for (GDPR
+     * Art. 6), where yours differs from the one the privacy page names, by
+     * its key: `{ growth: 'consent' }`. `false` leaves a purpose out.
+     */
+    bases?: Partial<Record<LegalPurposeKey, LegalBasis | false>>
     /** Processors of your own, after the package's: a model provider, an analytics tool. */
     processors?: LegalProcessorRow[]
     /** Cookies and storage keys of your own, after the package's. */
@@ -218,7 +232,7 @@ export interface BackendAppConfig {
     /**
      * The sender's postal address, in the footer of every email under a
      * topic and every announcement. The module carries the brand to the
-     * backend (`brand.generated.ts`), so the emails read it too.
+     * backend (`config.generated.ts`), so the emails read it too.
      */
     address?: string
   }
@@ -230,7 +244,7 @@ export interface BackendAppConfig {
    * ({@link AppLabels}): the words of an app's own notification kinds, by
    * their type without `app.` (`notifications.<kind>.title` and `.body`),
    * its refusals (`errors.<code>_<reason>`) and its checklist tasks. The
-   * module carries them to the backend as `labels.generated.ts`, so the
+   * module carries them to the backend in `config.generated.ts`, so the
    * emails, notification emails and push say the same, the `email` group's
    * included.
    */
@@ -244,7 +258,7 @@ export interface BackendAppConfig {
  * partial.
  */
 export const backendAppConfigDefaults: BackendAppConfig = {
-  billing: { plans: [], packs: [], lowCreditsThreshold: 10 },
+  billing: { plans: [], packs: [], lowCreditsThreshold: 10, digitalConsent: true },
   consent: { purposes: [] },
   monitoring: { feedback: false },
   legal: {},
@@ -262,20 +276,22 @@ type Paths<T> = {
   [K in keyof T & string]: K extends 'billing' | 'brand' | 'consent' | 'monitoring' | 'legal' | 'labels' ? `${K}.${keyof NonNullable<T[K]> & string}` : K
 }[keyof T & string]
 
-/** Every dotted key of {@link BackendAppConfig}, as STABILITY.md §2 lists them. */
+/** Every dotted key of {@link BackendAppConfig}. */
 export type BackendAppConfigPath = Paths<BackendAppConfig>
 
 /**
  * The frozen `appConfig.backend` surface, one dotted key per entry. `satisfies`
  * ties the list to the type both ways: a key added to {@link BackendAppConfig}
  * without an entry here is a type error, and so is a typo. The surface test
- * pins this list to STABILITY.md §2 and to the customization page.
+ * pins this list to the configuration names the package keeps stable, and to
+ * the customization page.
  */
 export const BACKEND_APP_CONFIG_KEYS = [
   'billing.plans',
   'billing.packs',
   'billing.contact',
   'billing.lowCreditsThreshold',
+  'billing.digitalConsent',
   'consent.purposes',
   'monitoring.feedback',
   'legal.company',
@@ -290,6 +306,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'legal.capital',
   'legal.mediator',
   'legal.locations',
+  'legal.bases',
   'legal.processors',
   'legal.storage',
   'legal.contactPoints',

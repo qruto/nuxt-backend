@@ -1,9 +1,10 @@
 import { ref, watchEffect } from 'vue'
-import { useEmailStatus, type UseEmailStatusReturn } from '../vue/composables/use-email-status'
-import { useGifts, type UseGiftsReturn } from '../vue/composables/use-gifts'
-import { useNotifications, type UseNotificationsReturn } from '../vue/composables/use-notifications'
-import { usePasskeys, type UsePasskeysReturn } from '../vue/composables/use-passkeys'
-import { describeUserAgent, useSessions, type UseSessionsReturn } from '../vue/composables/use-sessions'
+import { useEmailStatus, type UseEmailStatusReturn } from '../email/composables/use-email-status'
+import { useGifts, type UseGiftsReturn } from '../billing/composables/use-gifts'
+import { useNotifications, type UseNotificationsReturn } from '../email/composables/use-notifications'
+import { usePasskeys, type UsePasskeysReturn } from '../auth/composables/use-passkeys'
+import { describeUserAgent, useSessions, type UseSessionsReturn } from '../auth/composables/use-sessions'
+import { withoutWarning } from '../core/utils/namespace'
 import type { BackendDevtoolsBridgeHost, DevtoolsBridgeRequests, DevtoolsOnDemandSection } from './types'
 
 type Patch = BackendDevtoolsBridgeHost['patch']
@@ -78,12 +79,12 @@ export function createOnDemandSections(run: <T>(fn: () => T) => T, patch: Patch)
     gifts() {
       if (gifts) return
       // Only looks: a gift is claimed by its recipient's own click.
-      const received = useGifts()
+      const received = withoutWarning('billing', () => useGifts())
       gifts = received
       watchEffect(() => {
         const rows = received.received.value
         patch('gifts', {
-          isLoading: rows === undefined,
+          isLoading: received.isLoading.value,
           received: rows?.length ?? 0,
           unclaimed: received.unclaimed.value.length,
           claimed: (rows ?? []).filter(gift => gift.status === 'claimed').length,
@@ -99,7 +100,7 @@ export function createOnDemandSections(run: <T>(fn: () => T) => T, patch: Patch)
     lookupEmail(id) {
       if (!email) {
         run(() => {
-          const status = useEmailStatus({ emailId })
+          const status = useEmailStatus(emailId)
           email = status
           watchEffect(() => {
             if (!emailId.value) return

@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 import { createApp, toWebHandler } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { notesMarkdown, parseNotes } from '../../scripts/try/notes.mjs'
-import { createNotesHandler, fromOwnPage, NOTES_FILE_LIMIT, notesRefusal, parseReviewNote } from '../../website/modules/try-kit/runtime/notes'
-import { NOTES_ROUTE } from '../../website/modules/try-kit/runtime/route'
+import { createNotesHandler, fromOwnPage, NOTES_FILE_LIMIT, notesRefusal, parseReviewNote } from '../../website/dev/modules/try-kit/runtime/notes'
+import { NOTES_ROUTE } from '../../website/dev/modules/try-kit/runtime/route'
 
 // The try kit's review notes: the dev server takes them, a production
 // server never does, and `pnpm try:notes` turns them into Markdown.
@@ -106,7 +106,7 @@ describe('the notes endpoint', () => {
 
 describe('the try-kit module', () => {
   it('registers nothing in a production build, and the endpoint and the overlay in dev', async () => {
-    const module = (await import('../../website/modules/try-kit/index')).default as unknown as (options: object, nuxt: unknown) => Promise<unknown>
+    const module = (await import('../../website/dev/modules/try-kit/index')).default as unknown as (options: object, nuxt: unknown) => Promise<unknown>
     const nuxtOf = (dev: boolean) => ({ options: { dev, runtimeConfig: {} as Record<string, unknown> }, hook: vi.fn(), hooks: { addHooks: vi.fn() } })
     const production = nuxtOf(false)
     await module({}, production)

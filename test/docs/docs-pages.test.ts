@@ -82,7 +82,7 @@ describe('last-updated dates from git', () => {
 
 describe('a parsed page', () => {
   const body = () => ({ type: 'minimark', value: [['p', {}, 'Text.'], ['agent-prompt-links', {}]] as unknown[] })
-  const keys = { playground: '/playground/platform/email', api: '/docs/reference/api/email', source: 'src/convex/integrations/email.ts' }
+  const keys = { playground: '/playground/platform/email', api: '/docs/reference/api/email', source: 'src/convex/email/index.ts' }
 
   // Docus's sitemap source reads `meta.modifiedAt`; `modifiedAt` is a column
   // of the docs collection, so it never lands in `meta` by itself.

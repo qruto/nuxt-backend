@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBillingCatalog } from '../../src/cli/billing'
-import { DISCOUNT_LIMIT_API_VERSION } from '../../src/cli/billing/discount-limit'
-import type { BillingCatalog, CatalogDiscount } from '../../src/convex/catalog'
+import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
+import type { Catalog, CatalogDiscount } from '#hub/catalog'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
 
 // More of `billing sync`'s promotions, against the fake provider through the
-// provider SDK, as billing-promotions.test.ts runs them: a fixed amount in
+// package's fetch client, as billing-promotions.test.ts runs them: a fixed amount in
 // several currencies, a change of months, a discount made by hand and
 // adopted under a key, what a dry run says of each change, and a
 // per-customer limit the provider will not take.
@@ -15,7 +15,7 @@ const BASE = 'http://127.0.0.1:4747'
 const ENDS = '2099-12-31T23:59:59.000Z'
 
 /** A catalog priced in two currencies, with the discounts given. */
-const catalog = (discounts: Record<string, CatalogDiscount>): BillingCatalog => ({
+const catalog = (discounts: Record<string, CatalogDiscount>): Catalog => ({
   currency: 'usd',
   plans: {
     free: { name: 'Free', prices: { month: 0 } },
@@ -46,8 +46,8 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (shape: BillingCatalog, options: { dryRun?: boolean, adopt?: Record<string, string> } = {}) =>
-  syncBillingCatalog(shape, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: options.adopt ?? {} })
+const sync = (shape: Catalog, options: { dryRun?: boolean, adopt?: Record<string, string> } = {}) =>
+  syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: options.adopt ?? {} })
 
 const discountOf = (key: string) => Object.values(fake.state.discounts).find(discount => discount.metadata.key === key)
 const discountLog = (result: Awaited<ReturnType<typeof sync>>) => result.log.filter(entry => entry.kind === 'discount')

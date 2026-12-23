@@ -1,12 +1,13 @@
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test } from 'vitest'
-import { api } from './_generated/api'
+import { api, internal } from './_generated/api'
 import schema from './schema'
 
 // The strip functions on convex-test, with every component the scaffold
-// mounts and a real session for each caller. No provider is called. A new
-// workspace has no credits yet, so a strip waits for them.
-const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
+// mounts and a real session for each caller. No provider is called, and no
+// queued work runs: a new workspace's free plan has not started yet, so a
+// strip waits for its credits.
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
 
 test('a strip belongs to the workspace it was made in', async () => {
   const t = testApp()
@@ -20,8 +21,23 @@ test('a strip belongs to the workspace it was made in', async () => {
 test('a strip waits for credits', async () => {
   const ada = await asUser(testApp())
   const id = await ada.mutation(api.strips.create, { idea: 'A cat learns to surf' })
-  // No credits have reached the new workspace: generate is refused, and the
-  // refusal rolled the whole mutation back.
-  await expect(ada.mutation(api.strips.generate, { id })).rejects.toMatchObject({ data: { code: 'not_ready' } })
-  expect(await ada.query(api.strips.get, { id })).toMatchObject({ status: 'draft' })
+  // The new workspace's free-plan credits have not landed yet: its start is
+  // queued, and the test runs no queued work. The strip joins the line
+  // holding nothing, and its job takes the credits when its turn comes.
+  await ada.mutation(api.strips.generate, { id })
+  const strip = await ada.query(api.strips.get, { id })
+  expect(strip).toMatchObject({ status: 'queued', jobId: expect.any(String) })
+  expect(await ada.query(api.jobs.getJob, { jobId: strip!.jobId! })).toMatchObject({ status: 'queued', charged: 0 })
+})
+
+test('a deleted workspace takes its strips along, and no other\'s', async () => {
+  const t = testApp()
+  const ada = await asUser(t)
+  const grace = await asUser(t)
+  const gone = await ada.mutation(api.strips.create, { idea: 'A cat learns to surf' })
+  const kept = await grace.mutation(api.strips.create, { idea: 'A dog learns to sail' })
+  const { workspaceId } = (await ada.query(api.strips.get, { id: gone }))!
+  await t.mutation(internal.strips.eraseFor, { workspaceId })
+  expect(await ada.query(api.strips.get, { id: gone })).toBeNull()
+  expect(await grace.query(api.strips.get, { id: kept })).toMatchObject({ idea: 'A dog learns to sail' })
 })

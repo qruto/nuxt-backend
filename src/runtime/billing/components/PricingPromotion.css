@@ -1,0 +1,21 @@
+/*
+ * PricingPromotion's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-pricing='plan-promotion'],
+  [data-pricing='pack-promotion'] {
+    margin: 0;
+    color: var(--bk-accent);
+    font-size: 0.82rem;
+  }
+
+  [data-pricing='promotion-name'] {
+    font-weight: 600;
+  }
+
+  [data-pricing='promotion-ends'] {
+    color: var(--bk-muted);
+  }
+}

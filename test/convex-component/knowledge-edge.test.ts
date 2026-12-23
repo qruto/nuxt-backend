@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, internalActionGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { MockEmbeddingModelV4 } from 'ai/test'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { setupAi } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
-import { testEmbeddingModel } from '../../src/convex/test-models'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { setupAi } from '#hub/ai'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { testEmbeddingModel } from '../../src/convex/ai/test-models'
+import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 
 // ai.knowledge at its edges, the way backend/knowledge.ts uses it: what a
 // store's definition refuses, what a document's title and text may be, who
@@ -36,7 +37,7 @@ const billing = {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
     if (typeof identity.activeOrganizationId !== 'string') throw backendError('forbidden', { reason: 'no_workspace' })
-    return { userId: identity.activeOrganizationId, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number, externalId?: string }) => {
     const externalId = event.externalId ?? crypto.randomUUID()
@@ -44,8 +45,9 @@ const billing = {
     if (!result.ok) throw backendError('insufficient_credits', { meter: 'credits', balance: result.balance, need: event.value })
     return { entityId: event.userId, externalId, reserved: true, meter: 'credits', meterId: METER_ID, value: event.value }
   },
-  settleSpend: async (_ctx: unknown, reservation: { externalId: string }, options: { finalAmount?: number, metadata?: Record<string, unknown> } = {}) => {
+  settleSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string, value: number }, options: { finalAmount?: number, metadata?: Record<string, unknown> } = {}) => {
     provider.charges.push({ externalId: reservation.externalId, ...options })
+    await ctx.runMutation(backend.billing.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: options.finalAmount, spend: { meterId: METER_ID, name: 'spend', amount: reservation.value } })
   },
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })
@@ -65,14 +67,14 @@ const free = ai.knowledge({ model: 'openai/text-embedding-3-small', dimension: 5
 
 const publish = internalActionGeneric({
   args: { namespace: v.string(), title: v.string(), text: v.string() },
-  handler: async (ctx, document) => library.add(ctx, document),
+  handler: async (ctx, document) => library.addDocument(ctx, document),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
-  './library.js': () => Promise.resolve(library.api),
-  './notes.js': () => Promise.resolve(notes.api),
-  './free.js': () => Promise.resolve(free.api),
+  './library.js': () => Promise.resolve(library),
+  './notes.js': () => Promise.resolve(notes),
+  './free.js': () => Promise.resolve(free),
   './server.js': () => Promise.resolve({ publish }),
 })
 type App = ReturnType<typeof testApp>
@@ -110,22 +112,22 @@ async function refusal(call: Promise<unknown>) {
   return getBackendError(await call.then(() => null, (error: unknown) => error))
 }
 
-const TEST_EMBEDDING_MODELS = Symbol.for('nuxt-backend.testEmbeddingModels')
-
 /** Run `body` with the mock embedding model's `doEmbed` wrapped, as ai-chat.test.ts does; `null` takes the mock away. */
 async function withEmbedding(wrap: ((options: Parameters<MockEmbeddingModelV4['doEmbed']>[0], doEmbed: MockEmbeddingModelV4['doEmbed']) => ReturnType<MockEmbeddingModelV4['doEmbed']>) | null, body: () => Promise<void>) {
-  const previous = (globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS]
-  ;(globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS] = wrap && ((id: string, dimension: number) => {
-    const model = testEmbeddingModel(id, dimension) as MockEmbeddingModelV4
-    const doEmbed = model.doEmbed.bind(model)
-    model.doEmbed = async options => wrap(options, doEmbed)
-    return model
-  })
+  const previous = testDoubles().embedding
+  installTestDoubles({ embedding: wrap
+    ? (id: string, dimension: number) => {
+        const model = testEmbeddingModel(id, dimension) as MockEmbeddingModelV4
+        const doEmbed = model.doEmbed.bind(model)
+        model.doEmbed = async options => wrap(options, doEmbed)
+        return model
+      }
+    : undefined })
   try {
     await body()
   }
   finally {
-    ;(globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS] = previous
+    installTestDoubles({ embedding: previous })
   }
 }
 
@@ -212,10 +214,10 @@ describe('a document', () => {
 })
 
 describe('who may use a store', () => {
-  test('signed out, or outside any workspace, reads an empty library and may add nothing', async () => {
+  test('signed out is refused; outside any workspace reads an empty library and may add nothing', async () => {
     const t = testApp()
     const loner = await asUser(t, { workspace: false })
-    expect(await t.query(store.documents, { paginationOpts: firstPage })).toEqual({ page: [], isDone: true, continueCursor: '' })
+    expect(await refusal(t.query(store.documents, { paginationOpts: firstPage }))).toMatchObject({ code: 'unauthenticated' })
     expect(await loner.query(store.documents, { paginationOpts: firstPage })).toEqual({ page: [], isDone: true, continueCursor: '' })
     expect(await refusal(t.mutation(store.add, { title: 'Notes', text: 'x' }))).toMatchObject({ code: 'unauthenticated' })
     expect(await refusal(loner.mutation(store.add, { title: 'Notes', text: 'x' }))).toMatchObject({ code: 'forbidden', data: { reason: 'no_workspace' } })
@@ -333,7 +335,7 @@ describe('a free store', () => {
   })
 })
 
-describe('knowledge.add from server code', () => {
+describe('knowledge.addDocument from server code', () => {
   test('fills a workspace\'s own namespace, charging no one, and its members find it', async () => {
     const t = testApp()
     const ada = await asUser(t)

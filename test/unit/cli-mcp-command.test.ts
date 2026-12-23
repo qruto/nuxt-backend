@@ -39,10 +39,10 @@ describe('nuxt-backend mcp', () => {
     expect(process.exitCode).toBeUndefined()
   })
 
-  it('exits 1 for a project directory that does not exist, and starts nothing', async () => {
+  it('refuses a project directory that does not exist, and starts nothing', async () => {
     await runCommand(mcp, { rawArgs: ['--cwd', join(dir, 'missing')] })
-    expect(process.exitCode).toBe(1)
-    expect(stderr).toEqual([`[nuxt-backend] ${join(dir, 'missing')} does not exist: pass the project directory with --cwd.`])
+    expect(process.exitCode).toBe(2)
+    expect(stderr.join('\n')).toContain(`${join(dir, 'missing')} does not exist: pass the project directory with --cwd.`)
     expect(server.runDeveloperMcp).not.toHaveBeenCalled()
   })
 
@@ -50,8 +50,8 @@ describe('nuxt-backend mcp', () => {
   it('refuses --prod when .env.local holds a deploy key for another deployment', async () => {
     writeFileSync(join(dir, '.env.local'), 'CONVEX_DEPLOY_KEY=preview:team:app|secret-preview-key\n')
     await runCommand(mcp, { rawArgs: ['--cwd', dir, '--prod'] })
-    expect(process.exitCode).toBe(1)
-    expect(stderr.join('\n')).toContain('--prod refused: CONVEX_DEPLOY_KEY is a preview deployment key')
+    expect(process.exitCode).toBe(2)
+    expect(stderr.join('\n')).toContain('mcp refused: CONVEX_DEPLOY_KEY is a preview deployment key')
     expect(stderr.join('\n')).not.toContain('secret-preview-key')
     expect(server.runDeveloperMcp).not.toHaveBeenCalled()
     // Without --prod the same key is the dev server's business, not a refusal.

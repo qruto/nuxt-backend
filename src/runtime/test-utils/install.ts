@@ -5,8 +5,9 @@ import { computed, getCurrentInstance, watch, type App } from 'vue'
 import { clearNuxtState, tryUseNuxtApp } from '#app'
 import { ConvexAuthStateKey, ConvexClientKey } from '#backend-test-utils/base-client'
 import { resetBetterAuthState } from 'nuxt-convex-module/testing'
-import { LAST_SIGN_IN_STATE } from '../vue/utils/last-sign-in.js'
-import { BackendApiKey, beforeApiRead } from '../vue/utils/namespace.js'
+import { LAST_SIGN_IN_STATE } from '../auth/utils/last-sign-in.js'
+import { BackendApiKey, beforeApiRead } from '../core/utils/namespace.js'
+import { BACKEND_MODULE, PACKAGED_NAMESPACES } from '../core/utils/packaged-namespaces.js'
 import { activeBackendMock, callFunction, readQuery, registry } from './mock.js'
 
 // Where the mock meets the base module: a client and an auth state under the
@@ -72,20 +73,25 @@ export const mockClient = {
 
 const references = new Map<string, AnyReference>()
 
+/** A function's name as the app deploys it: a packaged function is `backend:<name>`, and any other namespace is a module of the app's. */
+function deployedName(namespace: string, name: string): string {
+  return `${Object.hasOwn(PACKAGED_NAMESPACES, namespace) ? BACKEND_MODULE : namespace}:${name}`
+}
+
 /** A function namespace (`api.billing`) where every name is a function, so a composable finds each export it looks for. */
-function namespaceOf(module: string): Record<string, AnyReference | undefined> {
+function namespaceOf(namespace: string): Record<string, AnyReference | undefined> {
   return new Proxy({}, {
     get: (_target, property) => {
       // Vue's reactivity flags (`__v_isRef`, …) and symbols are no function names.
       if (typeof property !== 'string' || property === 'then' || property.startsWith('__v_')) return undefined
-      const path = `${module}:${property}`
+      const path = deployedName(namespace, property)
       if (!references.has(path)) references.set(path, makeFunctionReference(path) as AnyReference)
       return references.get(path)
     },
   })
 }
 
-/** The app's function tree (`api`): one namespace per module name. */
+/** The app's function tree (`api`), as the packaged plugin provides it: the names the composables read, and the app's own modules. */
 export const mockApi = new Proxy({} as Record<string, unknown>, {
   get: (target, property) => {
     if (typeof property !== 'string' || property === 'then' || property.startsWith('__v_')) return undefined

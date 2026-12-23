@@ -10,7 +10,7 @@ const TRANSPORT = [
   { name: 'EMAIL_WEBHOOK_SECRET', unset: 'Delivery events are rejected, so statuses stop at "sent".' },
 ] as const
 
-// The packaged emails, as the dev deployment renders them (`email:previewEmails`):
+// The packaged emails, as the dev deployment renders them (`previewEmails`):
 // read when the tab opens, and again on a language change or a refresh.
 const previews = computed(() => state.emailPreviews)
 const locale = ref<string>()
@@ -68,10 +68,10 @@ const lookupSignal = computed<Signal>(() => {
       <NButton
         n="xs"
         icon="carbon-launch"
-        title="Open email.ts in the editor"
-        @click="openBackendFile('email.ts')"
+        title="Open backend.ts in the editor"
+        @click="openBackendFile('backend.ts')"
       >
-        email.ts
+        backend.ts
       </NButton>
     </template>
     <div
@@ -166,10 +166,10 @@ const lookupSignal = computed<Signal>(() => {
       <NButton
         n="xs"
         icon="carbon-launch"
-        title="Open email.ts, where templates, messages and the brand are set"
-        @click="openBackendFile('email.ts')"
+        title="Open backend.ts, where the brand and the emails are set"
+        @click="openBackendFile('backend.ts')"
       >
-        email.ts
+        backend.ts
       </NButton>
     </template>
     <div
@@ -215,7 +215,9 @@ const lookupSignal = computed<Signal>(() => {
           <span class="op50">subject</span>
           <span class="font-mono">{{ preview.subject }}</span>
         </div>
-        <!-- sandbox with no allowances: the email's HTML renders, its scripts never run -->
+        <!-- sandbox with no allowances: the email's HTML renders, its scripts never run. The markup is the
+             app's own email template, rendered by its dev deployment; verified 2026-12-09 -->
+        <!-- fallow-ignore-next-line security-sink -->
         <iframe
           class="block border border-base rounded"
           :class="width === 'narrow' ? 'w-[375px]' : 'w-full'"
@@ -242,12 +244,12 @@ const lookupSignal = computed<Signal>(() => {
           <span
             v-if="sent"
             class="op65"
-          >{{ sent.status === 'sent' ? `Sent to ${sent.to}${sent.emailId ? ` (${sent.emailId})` : ''}: read it with npx nuxt-backend inbox, or in the provider's dashboard.` : sent.reason }}</span>
+          >{{ sent.status === 'sent' ? `Sent to ${sent.to}${sent.emailId ? ` (${sent.emailId})` : ''}: read it with npx nuxt-backend email inbox, or in the provider's dashboard.` : sent.reason }}</span>
         </div>
       </template>
     </template>
     <div class="text-xs op50">
-      Rendered by the dev deployment from <code>email.ts</code>: your <code>templates</code>, <code>messages</code> and <code>brand</code>, in every language your messages cover.
+      Rendered by the dev deployment from <code>backend.ts</code>: your <code>brand</code>, and the <code>templates</code> and <code>messages</code> of its <code>email</code> key, in every language your messages cover.
     </div>
   </PanelCard>
 </template>

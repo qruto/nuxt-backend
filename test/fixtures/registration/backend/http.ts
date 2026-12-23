@@ -1,28 +1,4 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
-// Verbatim copy of templates/starter/backend, present so the scaffolder finds
-// every default file in place. Never built or typechecked (no codegen here).
-import { registerBackendRoutes } from 'nuxt-backend/http'
-import { httpRouter } from 'convex/server'
-import { ai } from './ai'
-import { authComponent, createAuth } from './auth'
-import { billing } from './billing'
-import { email } from './email'
+// nuxt-backend: managed f74d4fc639c5
+import './backend'
 
-// Mounts every inbound route the backend handles: the auth routes, the
-// billing events endpoint (/billing/events, BILLING_WEBHOOK_SECRET) that
-// keeps the reactive feature/credit cache fresh and fulfils gifts, the
-// email events endpoint (/email/events, EMAIL_WEBHOOK_SECRET) that makes
-// useEmailStatus reactive, and the metered AI stream endpoint (/ai/stream).
-// Every webhook delivery is signature-verified, deduped, logged, and
-// fail-closed (503 until its secret is set). React to events via
-// `setupBilling({ events })` / `setupEmail({ events })`.
-const http = httpRouter()
-registerBackendRoutes(http, {
-  auth: { authComponent, createAuth },
-  billing,
-  email,
-  ai,
-})
-
-export default http
+export { default } from 'nuxt-backend/http'

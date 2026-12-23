@@ -1,0 +1,404 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nuxt-backend.dev/schemas/email-sync.json",
+  "title": "nuxt-backend email sync --json",
+  "description": "What `npx nuxt-backend email sync --json` prints.",
+  "type": "object",
+  "required": [
+    "schema",
+    "ok",
+    "command",
+    "version",
+    "dryRun",
+    "deployment",
+    "data",
+    "errors",
+    "next"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The URL of the document's JSON Schema, `data` included.",
+      "const": "https://nuxt-backend.dev/schemas/email-sync.json"
+    },
+    "ok": {
+      "description": "True exactly when the exit code is `0`: nothing in `errors`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command that printed it.",
+      "const": "email sync"
+    },
+    "version": {
+      "description": "The installed package's version.",
+      "type": "string"
+    },
+    "dryRun": {
+      "description": "Whether the command wrote nothing because it was asked not to.",
+      "type": "boolean"
+    },
+    "deployment": {
+      "description": "The deployment the command acted on; `null` when it touches none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnvelopeDeployment"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "The command's own result; `null` when it did not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EmailSyncData"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "errors": {
+      "description": "What failed, or waits on a person.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/EnvelopeError"
+      }
+    },
+    "next": {
+      "description": "What to run next, in order.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "EmailSyncData": {
+      "description": "What `email sync` did: the deployment's report, without the webhook's secret.",
+      "type": "object",
+      "required": [
+        "log",
+        "webhook",
+        "senders",
+        "region",
+        "inbound"
+      ],
+      "properties": {
+        "log": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EmailSyncLogEntry"
+          }
+        },
+        "webhook": {
+          "type": "object",
+          "required": [
+            "url",
+            "action",
+            "secret"
+          ],
+          "properties": {
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "action": {
+              "enum": [
+                "created",
+                "exists",
+                "missing",
+                "skipped",
+                "updated",
+                "would-create",
+                "would-update"
+              ]
+            },
+            "secret": {
+              "enum": [
+                "none",
+                "not-stored",
+                "stored"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "senders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "variable",
+              "domain",
+              "region",
+              "dmarc"
+            ],
+            "properties": {
+              "variable": {
+                "enum": [
+                  "EMAIL_FROM",
+                  "EMAIL_MARKETING_FROM"
+                ]
+              },
+              "domain": {
+                "type": "string"
+              },
+              "region": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "dmarc": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "region": {
+          "type": "object",
+          "required": [
+            "expected",
+            "actual"
+          ],
+          "properties": {
+            "expected": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "actual": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "inbound": {
+          "description": "The support inbox's sync: `null` when it did not run (a dry run, a key that cannot manage the account, or no `backend:syncInbound` on the deployment).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InboundSyncReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "EmailSyncLogEntry": {
+      "description": "One step of the sync, as the CLI's log shows it.",
+      "type": "object",
+      "required": [
+        "action",
+        "kind",
+        "key"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "created",
+            "drift",
+            "exists",
+            "updated",
+            "would-create",
+            "would-update"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "automation",
+            "property",
+            "segment",
+            "template",
+            "topic"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeDeployment": {
+      "description": "The deployment a command acted on.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "description": "`none` when no deployment is configured.",
+          "enum": [
+            "anonymous",
+            "cloud-dev",
+            "local",
+            "none",
+            "preview",
+            "production",
+            "self-hosted"
+          ]
+        },
+        "id": {
+          "description": "`CONVEX_DEPLOYMENT`'s value, when `.env.local` names it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeError": {
+      "description": "An error of the envelope: a stable `code` (a finding's id when a check raised it), what happened, one command that fixes it, and the page that explains it.",
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "fix",
+        "docs"
+      ],
+      "properties": {
+        "code": {
+          "description": "Stable: a finding's id when a check raised it.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What happened; its wording may change.",
+          "type": "string"
+        },
+        "fix": {
+          "description": "One command to run, or what to set; `null` when nothing the package knows fixes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "docs": {
+          "description": "The page that explains it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "InboundSyncReport": {
+      "description": "What `syncInbound` reports to `nuxt-backend email sync`, and to `doctor --fix`, which plans it with a dry run (`{ dryRun: true }`).",
+      "type": "object",
+      "required": [
+        "support",
+        "inbox",
+        "domain",
+        "webhook",
+        "todo"
+      ],
+      "properties": {
+        "support": {
+          "description": "The support address, or `null` when the email domain names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inbox": {
+          "description": "The inbox: found, made now (`would-create` on a dry run), or `null` without a support address or a domain to make it on.",
+          "anyOf": [
+            {
+              "enum": [
+                "created",
+                "found",
+                "would-create"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "domain": {
+          "description": "The receiving domain's state at the provider, or `null` when the address names a domain the account does not hold.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "name",
+                "status",
+                "receiving"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "receiving": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "webhook": {
+          "description": "The webhook that carries the events: found, its events completed (`would-update` on a dry run, with the events it would add), or missing (it needs the route's URL and secret, which only you can set).",
+          "type": "object",
+          "required": [
+            "state",
+            "id",
+            "added"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "missing",
+                "ok",
+                "updated",
+                "would-update"
+              ]
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "added": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "todo": {
+          "description": "What is left to do by hand, in words.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

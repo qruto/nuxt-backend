@@ -1,0 +1,135 @@
+import type { FunctionReference } from 'convex/server'
+import { computed, inject, type ComputedRef } from 'vue'
+import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import type { EmailTopicPreference } from '../../../convex/email/preferences/index'
+import type { NotificationKindChoice } from '../../../convex/email/notifications/index'
+import type { NotificationChannel } from '../../../convex/email/notifications/rules'
+import type { TopicState } from '../../../convex/email/preferences/rules'
+import { useActions } from '../../core/utils/actions'
+import type { BackendError } from '../../core/utils/backend-error'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
+import { combineState } from '../../core/utils/state'
+import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
+
+export type { EmailTopicPreference } from '../../../convex/email/preferences/index'
+export type { NotificationKindChoice } from '../../../convex/email/notifications/index'
+
+/** The channels functions `backend/backend.ts` deploys. */
+export interface NotificationChannelsApiRefs {
+  getNotificationChannels?: FunctionReference<'query', 'public', Record<string, never>, NotificationKindChoice[] | null>
+  setNotificationChannel?: FunctionReference<'mutation', 'public', { type: string, channel: NotificationChannel, enabled: boolean }, null>
+}
+
+/** One channel of one kind of notification, as `set` takes it. */
+export interface NotificationChannelTarget {
+  /** The kind: an event type, such as `auth.passkey_added` or `app.strip_shared`. */
+  kind: string
+  channel: NotificationChannel
+}
+
+/** The preference functions `backend/backend.ts` deploys. */
+export interface EmailPreferencesApiRefs {
+  getEmailPreferences?: FunctionReference<'query', 'public', Record<string, never>, EmailTopicPreference[] | null>
+  setEmailTopic?: FunctionReference<'mutation', 'public', { topic: string, subscribed: boolean }, { state: TopicState }>
+  unsubscribeAllTopics?: FunctionReference<'mutation', 'public', Record<string, never>, null>
+}
+
+export interface UseEmailPreferencesOptions {
+  /** Override the injected `api.backend`. */
+  api?: EmailPreferencesApiRefs
+  /** Override the injected `api.backend`, for the channels. */
+  channelsApi?: NotificationChannelsApiRefs
+}
+
+export interface UseEmailPreferencesReturn {
+  /** The topics your app declares, each with the person's choice, live. `[]` signed out, and while they load. */
+  topics: ComputedRef<EmailTopicPreference[]>
+  /**
+   * The person's notification channels, kind by kind, live: every kind that
+   * notifies them, with each channel it allows (in the app, by email, as
+   * push) on or off. `[]` signed out, while they load, and without
+   * `getNotificationChannels`.
+   */
+  channels: ComputedRef<NotificationKindChoice[]>
+  /** `true` while the topics are read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
+  /** `true` while a change runs. */
+  isPending: ComputedRef<boolean>
+  /** Why the last change failed, else why the read failed, else `null`. */
+  error: ComputedRef<BackendError | null>
+  /**
+   * Join or leave one topic, by its key: joining a topic with double opt-in
+   * sends its confirmation email and leaves it `pending` until the person
+   * presses the link. Or turn one channel of one kind of notification on or
+   * off: `set({ kind: 'auth.passkey_added', channel: 'email' }, false)`.
+   * Rejects on failure.
+   */
+  set: (target: string | NotificationChannelTarget, on: boolean) => Promise<void>
+  /** Leave every topic at once. Rejects on failure. */
+  unsubscribeAll: () => Promise<void>
+}
+
+/**
+ * The email topics the signed-in person receives and their notification
+ * channels, kind by kind, live, and the actions that change them: the same
+ * choices as the profile's Email section, the unsubscribe page and the
+ * provider's own page, which all stay in step.
+ *
+ * @example
+ * ```vue
+ * <script setup lang="ts">
+ * const { topics, set, unsubscribeAll } = useEmailPreferences()
+ * </script>
+ * <template>
+ *   <label v-for="topic in topics" :key="topic.key">
+ *     <input type="checkbox" :checked="topic.subscribed" @change="set(topic.key, !topic.subscribed)">
+ *     {{ topic.name }}
+ *     <span v-if="topic.pending">Check your inbox to confirm.</span>
+ *   </label>
+ *   <button @click="unsubscribeAll">Unsubscribe from all</button>
+ * </template>
+ * ```
+ */
+export function useEmailPreferences(options: UseEmailPreferencesOptions = {}): UseEmailPreferencesReturn {
+  const api = useBackendNamespace<EmailPreferencesApiRefs>('email', 'useEmailPreferences', options.api)
+  const channelsApi = options.channelsApi ?? useApiNamespace<NotificationChannelsApiRefs>('notifications') ?? {}
+  const auth = inject(ConvexAuthStateKey, null)
+  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
+  const read = useLiveQuery(api.getEmailPreferences, () => (signedOut.value ? 'skip' : {}))
+  const channelRead = useLiveQuery(channelsApi.getNotificationChannels, () => (signedOut.value ? 'skip' : {}))
+  const runChannel = channelsApi.setNotificationChannel ? useMutation(channelsApi.setNotificationChannel) : null
+  const runSet = api.setEmailTopic ? useMutation(api.setEmailTopic) : null
+  const runAll = api.unsubscribeAllTopics ? useMutation(api.unsubscribeAllTopics) : null
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+
+  const needs = (name: string): never => {
+    throw missingFunction(name, 'useEmailPreferences()')
+  }
+
+  const state = combineState({ reads: [read, channelRead], session: { isLoading: computed(() => auth != null && auth.isLoading.value) }, actions })
+  return {
+    topics: computed(() => (signedOut.value ? [] : read.data.value ?? [])),
+    channels: computed(() => (signedOut.value ? [] : channelRead.data.value ?? [])),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
+    isPending,
+    error: state.error,
+    set: (target, on) => run(async () => {
+      if (typeof target === 'string') {
+        if (!runSet) needs('setEmailTopic')
+        await runSet!({ topic: target, subscribed: on })
+        return
+      }
+      if (!runChannel) throw missingFunction('setNotificationChannel', 'useEmailPreferences()')
+      await runChannel({ type: target.kind, channel: target.channel, enabled: on })
+    }),
+    unsubscribeAll: () => run(async () => {
+      if (!runAll) needs('unsubscribeAllTopics')
+      await runAll!({})
+    }),
+  }
+}

@@ -81,7 +81,7 @@ describe('the README hero', () => {
     // Two relief layers (or four, for display type) under each ink, all copies of the outlined text.
     expect(svg.match(/<use href="#wm"/g)).toHaveLength(5)
     expect(svg.match(/<use href="#eb"/g)).toHaveLength(3)
-    expect(svg).toContain('role="img" aria-label="nuxt-backend — the all-in-one SaaS backend for Nuxt, built on Convex"')
+    expect(svg).toContain('role="img" aria-label="nuxt-backend — the backend for client apps on Nuxt and Convex"')
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isAcceptedType, signFileUrl, sniffContentType, stripImageMetadata, verifyFileUrl } from '../../src/convex/files'
+import { isAcceptedType, signFileUrl, sniffContentType, stripImageMetadata, verifyFileUrl } from '../../src/convex/data/files'
 import { jpegSegments, orientationOf, webpChunks } from '../helpers/images'
 
 // The byte-level decisions files.test.ts leaves out: the rarer signatures a

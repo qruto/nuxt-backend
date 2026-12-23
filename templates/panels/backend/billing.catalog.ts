@@ -1,4 +1,4 @@
-import { defineBillingCatalog } from 'nuxt-backend/billing'
+import { defineCatalog } from 'nuxt-backend/billing'
 
 // Panels' pricing as code: a `credits` meter, a free plan with a few credits
 // a month, a Studio plan whose `priority_queue` feature gives its strips a
@@ -6,7 +6,7 @@ import { defineBillingCatalog } from 'nuxt-backend/billing'
 // credits, so the free plan draws one strip a month. Prices are in cents.
 // Push it with `npx nuxt-backend billing sync`, which writes the ids to
 // billing.generated.ts.
-export default defineBillingCatalog({
+export default defineCatalog({
   // US dollars and euros, a native price in each on the same product: the
   // pricing page offers both, and a visitor in any other currency pays in US
   // dollars. The organization's default currency needs a price too, since

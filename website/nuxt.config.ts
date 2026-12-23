@@ -5,7 +5,6 @@ import { readDocsPages } from './modules/docs-pages'
 import { AGENT_LINKS, LLMS_DETAILS, llmsSections, SITEMAP_LABELS, skillsAddCommand } from './shared/agent-surfaces'
 import { ASSISTANT_API_PATH, ASSISTANT_RATE_LIMIT, assistantEnabled, assistantFaqQuestions } from './shared/assistant'
 import { DOCS_MCP_CARD, DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, docsMcpUrl, MCP_SERVER_CARD_PATH } from './shared/docs-mcp'
-import { docsRedirectRules } from './shared/docs-routes'
 import { DOCS_VERSION } from './shared/docs-version'
 import { routes } from './backend/routes'
 import { MODULE_PAGES, ROOT_MODULE_PATHS } from './shared/module-pages'
@@ -55,7 +54,7 @@ export default defineNuxtConfig({
     // setup: unlisted, it never reads the site's fonts and sets every social
     // card in its bundled Inter.
     '@nuxt/fonts',
-    // Error reports come through its monitoring layer, as in any app: it
+    // Error reports come through its monitoring capability, as in any app: it
     // wires @sentry/nuxt (a dependency here) once a build sees a DSN, the
     // `NEXT_PUBLIC_SENTRY_DSN` Sentry's Vercel integration sets, or MONITORING_DSN.
     'nuxt-backend',
@@ -75,10 +74,11 @@ export default defineNuxtConfig({
       if (client.vue) client.vue = client.vue.filter(name => name !== 'onServerPrefetch')
     },
   ],
-  // pages/__parts.vue is the parts gallery (design.md §Parts): a dev tool,
-  // so a production build never sees it.
-  $production: {
-    ignore: ['pages/__parts.vue'],
+  // The maintainer's tools, in `nuxt dev` alone: the parts gallery at
+  // /__parts (design.md §Parts) and the try kit's review notes. A build, and
+  // `nuxt prepare`, run as production and never read the layer.
+  $development: {
+    extends: ['./dev'],
   },
   devtools: { enabled: true },
   app: {
@@ -123,6 +123,11 @@ export default defineNuxtConfig({
     url: siteUrl,
     name: 'Nuxt backend',
     description: siteDescription,
+    // A Vercel preview (the next release's `release/<line>` branch) asks search
+    // engines to skip it: robots.txt disallows everything and every page
+    // carries a noindex tag. Production (main), CI and local builds stay
+    // indexable.
+    indexable: process.env.VERCEL_ENV !== 'preview',
   },
   // The visitor's colour mode, under a key of this site's own: another
   // Nuxt app on the same origin (localhost) keeps its choice.
@@ -184,9 +189,9 @@ export default defineNuxtConfig({
   },
   routeRules: {
     // Every route the docs ever published, the aliases and the short links
-    // the CLI prints (shared/docs-routes.ts). Their Markdown twins redirect
-    // in server/middleware/docs-twin-redirects.ts, off the browser's rules.
-    ...docsRedirectRules(),
+    // the CLI prints, with their Markdown twins, redirect in
+    // server/middleware/docs-redirects.ts: Nuxt compiles every route rule
+    // into each page's JavaScript, and these are some 500.
     // The site-wide default OG template — the machined plate. A route rule
     // decides the card's component even under an explicit `defineOgImage()`
     // (nuxt-og-image re-applies it once the page renders), so the homepage
@@ -300,7 +305,7 @@ export default defineNuxtConfig({
   },
   // What agents find on the site (nuxt-agent-discovery, which Docus
   // registers); shared/agent-surfaces.ts says what each document holds, and
-  // /docs/develop/agents/docs-for-agents lists them for people.
+  // /docs/start/agents/docs-for-agents lists them for people.
   agentDiscovery: {
     // The consumer agent skills (the core, nuxt-backend, and a task skill per
     // feature) live at the repository root (skills/), where
@@ -345,7 +350,7 @@ export default defineNuxtConfig({
     // After sign-in, people land on their strips, as in the template.
     redirects: { afterSignIn: routes.strips },
   },
-  // The error-reporting SDK's module, which the monitoring layer installs
+  // The error-reporting SDK's module, which the monitoring capability installs
   // once a build sees a DSN (above), with the options sdkBuildOptions says.
   // Nothing here names a DSN. Spread, as the key is typed only in a build
   // that installs the SDK.
@@ -383,7 +388,7 @@ export default defineNuxtConfig({
   // Self-hosted webfonts. Families are declared in app.css's `@theme` block as
   // `--font-sans` and `--font-display` (Anybody), `--font-mono` (Martian Mono)
   // and `--font-lcd` (Handjet); @nuxt/fonts scans those declarations,
-  // downloads the faces at build time and serves them from `/_fonts/`.
+  // downloads the faces at build time and serves them from `/_nuxt/fonts/`.
   //
   // Providers are pinned rather than discovered: @nuxt/fonts walks its
   // provider list per family, so naming `google` keeps a cold cache from
@@ -401,7 +406,7 @@ export default defineNuxtConfig({
   // No `<link rel="preload" as="font">`. nuxt-security computes its SRI
   // hashes in `nitro:build:before`, but @nuxt/fonts writes the real font
   // bytes into its public-asset dir only in nitro's later `rollup:before`
-  // hook — until then every `_fonts/*.woff2` is an empty placeholder. A
+  // hook — until then every `_nuxt/fonts/*.woff2` is an empty placeholder. A
   // preloaded face would ship `integrity` of an empty file, the browser
   // would reject the response, and the face would silently fall back.
   // `@font-face` URLs carry no integrity, so without the preload they load.
@@ -410,11 +415,13 @@ export default defineNuxtConfig({
   // needs: nuxt-og-image reads its font data out of @nuxt/fonts' generated
   // `nuxt-fonts-global.css`, and a family that only ever arrives through CSS
   // scanning (a Tailwind v4 `@theme --font-*` var, which is how app.css
-  // declares them) never lands there. Global emission adds the `@font-face`
-  // rules to a stylesheet every page already loads; the files themselves stay
-  // lazy. It also skips the metric-matched fallback faces @nuxt/fonts writes
-  // for an injected family, so app.css writes Anybody's and Martian Mono's by
-  // hand (scripts/check-website-css.mjs holds them in the build).
+  // declares them) never lands there. @nuxt/fonts writes a global family's
+  // `@font-face` rules into every page's head; the files themselves stay
+  // lazy. app.css writes Anybody's and Martian Mono's metric-matched fallback
+  // faces by hand, one per width and weight band the site sets, and
+  // `fallbacks: []` keeps @nuxt/fonts from adding its own, one per local
+  // font at the normal width, in front of them in each stack
+  // (scripts/check-website-css.mjs holds both in the build).
   //
   // That only works when og-image can see @nuxt/fonts at all, which is why
   // the module is listed first in `modules`. Probe a card by requesting its
@@ -428,6 +435,7 @@ export default defineNuxtConfig({
         weights: ['100 900'],
         styles: ['normal', 'italic'],
         global: true,
+        fallbacks: [],
         providerOptions: { google: { experimental: { variableAxis: { wdth: [['50', '150']] } } } },
       },
       {
@@ -436,6 +444,7 @@ export default defineNuxtConfig({
         weights: ['100 800'],
         styles: ['normal'],
         global: true,
+        fallbacks: [],
         providerOptions: { google: { experimental: { variableAxis: { wdth: [['75', '112.5']] } } } },
       },
       { name: 'Handjet', provider: 'google', weights: [500, 700], styles: ['normal'] },
@@ -541,7 +550,7 @@ export default defineNuxtConfig({
     defaults: { width: 1200, height: 630 },
     fontSubsets: ['latin', 'latin-ext'],
     // Cards prerender while the build is still writing @nuxt/fonts' files
-    // into .output/public/_fonts, so an early card finds no local file and
+    // into .output/public/_nuxt/fonts, so an early card finds no local file and
     // fetches the face from the provider instead. The default 3 s budget is
     // too short for that under a full parallel prerender: a few cards per
     // build fell back to Inter, a different few each time. The same budget
@@ -554,6 +563,8 @@ export default defineNuxtConfig({
   // client-side content queries). The bundled nuxt-security CSP must allow
   // WebAssembly compilation — extend `script-src` with `'wasm-unsafe-eval'`
   // (these mirror nuxt-security's defaults plus that one addition).
+  // A page rendered at build time gets a `script-src` without
+  // `'strict-dynamic'` from the module (src/runtime/server/security-policy.ts).
   security: {
     // The bundled rate limiter is OFF site-wide, and deliberately so. Its
     // bucket key is `ip + resolveSecurityRoute(event)`, and that route is the

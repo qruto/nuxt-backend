@@ -1,4 +1,5 @@
-import { deployKeyType, nonProductionDeployKey, readEnvFiles } from '../env-push'
+import { deployKeyType, nonProductionDeployKey } from '../env-push'
+import { readEnvFiles } from '../deployment'
 
 /**
  * Why a command that writes the dev deployment, or production with

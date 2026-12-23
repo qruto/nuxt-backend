@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { packageDir } from './dirs'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 
 // doctor's `name-collisions`: the app's own components and composables that
 // share a name with one the package (or the Convex module under it)

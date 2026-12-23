@@ -1,0 +1,20 @@
+{
+  "entry": "./flags",
+  "source": "src/convex/entries/flags.ts",
+  "kind": "convex",
+  "exports": [
+    "BACKEND_FLAGS",
+    "MAX_FLAG_TARGETS",
+    "ROLLOUT_BUCKETS",
+    "defineFlags",
+    "flagBucket"
+  ],
+  "types": [
+    "AdminFlag",
+    "BackendFlag",
+    "FlagDefinition",
+    "FlagOverride",
+    "FlagSubject",
+    "FlagValues"
+  ]
+}

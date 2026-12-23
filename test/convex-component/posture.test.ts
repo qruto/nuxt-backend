@@ -2,9 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { internal } from '../../src/convex/components/backend/_generated/api'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { internal } from '#hub/component-api'
 
 // `posture:email`, the backend component's report to `doctor --prod`: it
 // reads its own forwarded email env, asks the email provider with its own

@@ -1,4 +1,4 @@
-import { defineBillingCatalog } from 'nuxt-backend/billing'
+import { defineCatalog } from 'nuxt-backend/billing'
 
 // Your billing catalog as code: meters, plans, packs, feature benefits, and
 // the checkout fields they collect. Push it with
@@ -6,16 +6,17 @@ import { defineBillingCatalog } from 'nuxt-backend/billing'
 // provider (find-or-create, tagged, never deleted) and the id map lands in
 // billing.generated.ts. A plan is sold at each interval it has a price for,
 // one product per price, so a subscriber switches between monthly and
-// yearly like between plans. Credit granting is provider-native: a plan's
-// `credits` become a meter-credit benefit granted every cycle (a year's
-// worth on the yearly price); a pack's are granted once at purchase. This
+// yearly like between plans. Credits are granted by the credit ledger in
+// the deployment, never as a provider benefit: a plan's `credits` every
+// cycle (a year's worth on the yearly price), a pack's once on its paid
+// order, and each spend is mirrored one way to the provider's meter. This
 // catalog is a starting point for the sandbox: a new plan, pack or price,
-// and a changed trial, reach /pricing on the next sync. A price or credit
-// grant already synced is reported as drift, never rewritten: change it in
+// and a changed trial, reach /pricing on the next sync. A price already
+// synced is reported as drift, never rewritten: change it in
 // the provider dashboard, or publish it under a new key. Retire a plan with
 // `retired: true` — its subscribers keep it, nobody new buys it — rather
 // than deleting it.
-export default defineBillingCatalog({
+export default defineCatalog({
   meters: { credits: {} },
   plans: {
     starter: {

@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { busyAttributes, useActionState, useFocusReturn, useLiveRegion } from '../../src/runtime/vue/a11y'
-import { loginBindings, type LoginBindingsContext } from '../../src/runtime/vue/utils/login-bindings'
-import { pricingBindings } from '../../src/runtime/vue/utils/pricing-bindings'
+import { busyAttributes, useActionState, useFocusReturn, useLiveRegion } from '../../src/runtime/core/a11y'
+import { loginBindings, type LoginBindingsContext } from '../../src/runtime/auth/utils/login-bindings'
+import { pricingBindings } from '../../src/runtime/billing/utils/pricing-bindings'
+import RenameStrip from '../fixtures/a11y/RenameStrip.vue'
 
 // `#backend/a11y` and the bindings the headless composables return: the
 // attribute and handler bags an app spreads on markup of its own, which carry
@@ -19,7 +20,7 @@ describe('#backend/a11y', () => {
     expect(action.bind['aria-disabled']).toBeUndefined()
     expect(action.bind['data-state']).toBe('idle')
     const first = action.run()
-    expect(action.pending.value).toBe(true)
+    expect(action.isPending.value).toBe(true)
     expect(action.bind['aria-disabled']).toBe('true')
     expect(action.bind['data-state']).toBe('pending')
     // A second press while it runs does nothing.
@@ -27,7 +28,7 @@ describe('#backend/a11y', () => {
     expect(fn).toHaveBeenCalledTimes(1)
     release()
     await expect(first).resolves.toBe('done')
-    expect(action.pending.value).toBe(false)
+    expect(action.isPending.value).toBe(false)
   })
 
   it('keeps a failure in `error` and never rejects', async () => {
@@ -58,6 +59,20 @@ describe('#backend/a11y', () => {
     await nextTick()
     expect(wrapper.attributes('role')).toBe('alert')
     expect(wrapper.text()).toBe('It failed.')
+  })
+
+  it('spreads on the native elements of an app\'s own component', async () => {
+    let saved!: () => void
+    const wrapper = mount(RenameStrip, { props: { save: () => new Promise<void>((resolve) => {
+      saved = resolve
+    }) } })
+    const button = wrapper.get('button')
+    await button.trigger('click')
+    expect(button.attributes()).toMatchObject({ 'aria-disabled': 'true', 'data-state': 'pending' })
+    saved()
+    await vi.waitFor(() => expect(wrapper.get('p').text()).toBe('Title saved.'))
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+    expect(wrapper.get('p').attributes()).toMatchObject({ 'role': 'status', 'aria-live': 'polite', 'aria-atomic': 'true' })
   })
 
   it('returns focus to the control that had it, once focus fell off the page', async () => {
@@ -136,7 +151,7 @@ describe('the pricing bindings', () => {
 
   it('switches the interval as a switch, and names each card by its plan', () => {
     const interval = ref<'month' | 'year'>('month')
-    const bind = pricingBindings({ interval, setInterval: next => (interval.value = next), pending: ref(null), manages: () => true, act: vi.fn() })
+    const bind = pricingBindings({ interval, setInterval: next => (interval.value = next), pending: ref(null), manages: () => true, press: () => null })
     expect(bind.periodSwitch).toMatchObject({ 'role': 'switch', 'aria-checked': 'false', 'data-state': 'unchecked' })
     ;(bind.periodSwitch.onClick as () => void)()
     expect(interval.value).toBe('year')
@@ -145,17 +160,25 @@ describe('the pricing bindings', () => {
     expect(bind.packCard({ key: 'credits100', name: '100 credits' })).toEqual({ 'role': 'group', 'aria-label': '100 credits' })
   })
 
-  it('runs the plan\'s action once, keeps its button focusable while it runs, and hides it from who manages no billing', () => {
+  it('runs the plan\'s action once, keeps its button focusable while it runs or with nothing to press, and hides it from who manages no billing', () => {
     const act = vi.fn()
+    const press = vi.fn((): (() => unknown) | null => act)
     const pending = ref<string | null>(null)
-    const bind = pricingBindings({ interval: ref('month'), setInterval: vi.fn(), pending, manages: () => true, act })
+    const bind = pricingBindings({ interval: ref('month'), setInterval: vi.fn(), pending, manages: () => true, press })
     ;(bind.planAction(plan).onClick as () => void)()
-    expect(act).toHaveBeenCalledWith(plan)
+    expect(press).toHaveBeenCalledWith(plan)
+    expect(act).toHaveBeenCalledTimes(1)
+    expect(bind.planAction(plan)['aria-disabled']).toBeUndefined()
     pending.value = 'pro'
     expect(bind.planAction(plan)).toMatchObject({ 'aria-disabled': 'true' })
     ;(bind.planAction(plan).onClick as () => void)()
     expect(act).toHaveBeenCalledTimes(1)
-    const managed = pricingBindings({ interval: ref('month'), setInterval: vi.fn(), pending: ref(null), manages: () => false, act })
+    pending.value = null
+    press.mockReturnValue(null)
+    expect(bind.planAction(plan)).toMatchObject({ 'aria-disabled': 'true', 'data-state': 'idle' })
+    ;(bind.planAction(plan).onClick as () => void)()
+    expect(act).toHaveBeenCalledTimes(1)
+    const managed = pricingBindings({ interval: ref('month'), setInterval: vi.fn(), pending: ref(null), manages: () => false, press })
     expect(managed.planAction(plan)).toEqual({ hidden: true })
   })
 })

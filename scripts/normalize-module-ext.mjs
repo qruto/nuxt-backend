@@ -67,7 +67,7 @@ if (existsSync(toolsDir)) {
 }
 
 // mkdist's declarations append `.js` to a specifier that already ends in it:
-// a runtime file importing `../../../convex/errors.js` (outside the runtime
+// a runtime file importing `../../../convex/core/errors.js` (outside the runtime
 // tree, so written with its extension) declares `errors.js.js`, which
 // resolves to nothing, and the types that cross it read as `any`. Only in a
 // real build: in the stub, dist/runtime is a link to src/runtime.

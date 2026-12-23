@@ -3,14 +3,15 @@ import { APP_CALLABLE, BILLING_BUILT_IN, currentText, DEPLOYMENT_ROUTES, expecte
 import { sectionsOf } from '../../scripts/docs-lookups/sections.mjs'
 import { entrypoints, moduleRegistry } from '../../scripts/lib/surface.mjs'
 import { COMMAND_CONTRACTS } from '../../src/cli/contract'
-import { BACKEND_ERRORS, type BackendErrorCode } from '../../src/convex/errors'
-import { LABELS } from '../../src/convex/labels'
-import { BACKEND_ENV, REQUIRED_DEPLOYMENT_ENV } from '../../src/env-registry'
-import { deploymentEnvId, FINDINGS, type FindingId } from '../../src/findings'
+import { BACKEND_ERRORS, type BackendErrorCode } from '#hub/errors'
+import { LABELS } from '#hub/labels'
+import { BACKEND_ENV, REQUIRED_DEPLOYMENT_ENV } from '../../src/convex/core/env-registry'
+import { deploymentEnvId, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
 import WHAT_YOU_GET from '../../website/shared/what-you-get.json'
 import { DOCS_SHORT_LINKS, ERROR_CODES, FINDING_IDS, GENERATED_SECTIONS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
 import { API_WEIGHT, LOOKUP_WEIGHT, rankByWeight, searchWeight } from '../../website/shared/search-ranking'
 import { contentFile, contentRoute, read, walk } from './helpers'
+import { POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar/read'
 
 // The reference's lookups, generated from the code (scripts/docs-lookups/):
 // every page is what `pnpm docs:lookups` would write from the registries as
@@ -82,19 +83,21 @@ describe('the registry-to-docs pins', () => {
   it.each([...COMMAND_CONTRACTS.keys()])('`%s` states its contract on the CLI page', (path) => {
     const body = region('/docs/reference/cli', `cli-${path.replace(/ /g, '-')}`)
     expect(body).toContain('**Side effects:**')
-    for (const exit of Object.keys(COMMAND_CONTRACTS.get(path)!.exitCodes)) expect(body).toContain(`\`${exit}\``)
+    for (const exit of Object.keys(COMMAND_CONTRACTS.get(path)!.exitCodes ?? {})) expect(body).toContain(`\`${exit}\``)
   })
 })
 
 describe('the hand-kept maps beside the generated rows', () => {
-  it('describes exactly the route options registerBackendRoutes takes', () => {
-    const options = [...read('src/convex/integrations/http.ts').matchAll(/^ {2}(\w+Path)\?: string$/gm)].map(([, name]) => name)
+  it('describes exactly the keys of defineBackend\'s `routes`', () => {
+    const server = read('src/convex/server.ts')
+    const body = server.slice(server.indexOf('interface BackendRoutes {'), server.indexOf('\n}\n', server.indexOf('interface BackendRoutes {')))
+    const options = [...body.matchAll(/^ {2}(\w+)\?: string$/gm)].map(([, name]) => name)
+    expect(options.length).toBeGreaterThan(0)
     expect(Object.keys(DEPLOYMENT_ROUTES).sort()).toEqual(options.sort())
   })
 
-  it('names only billing events the webhook handles itself', () => {
-    const handled = new Set([...read('src/convex/integrations/billing/webhooks.ts').matchAll(/type === '([\w.]+)'/g)].map(([, event]) => event))
-    expect(Object.keys(BILLING_BUILT_IN).sort()).toEqual([...handled].sort())
+  it('describes exactly the Polar events the billing pipeline reads', () => {
+    expect(Object.keys(BILLING_BUILT_IN).sort()).toEqual([...POLAR_READ_EVENTS].sort())
   })
 
   it('calls callable only component functions that exist', () => {
@@ -115,10 +118,10 @@ describe('the hand-kept maps beside the generated rows', () => {
   })
 
   it('says a finding fails exactly where a check can fail it', () => {
-    const doctor = read('src/doctor.ts')
-    // The checks live in doctor and the preflight, and the convex-config, bot protection and
+    const doctor = walk('src/diagnostics/checks', ['.ts']).map(file => read(file.slice(file.indexOf('src/diagnostics/')))).join('\n')
+    // The checks live in the engine's checks and the preflight, and the convex-config, bot protection and
     // production posture checks, the live probes and the catalog's production ids in files of their own.
-    const sources = [doctor, ...['src/preflight.ts', 'src/convex-config.ts', 'src/cli/protection.ts', 'src/cli/posture.ts', 'src/cli/probes.ts', 'src/cli/billing/doctor.ts', 'src/cli/billing/adapter-doctor.ts'].map(read)].join('\n')
+    const sources = [doctor, ...['src/diagnostics/preflight.ts', 'src/api-doctor.ts', 'src/convex-config.ts', 'src/cli/protection.ts', 'src/cli/posture.ts', 'src/cli/probes.ts', 'src/cli/billing/doctor.ts', 'src/cli/billing/adapter-doctor.ts'].map(read)].join('\n')
     const failing = new Set([...sources.matchAll(/finding\(\s*'([a-z0-9-]+)',\s*'fail'/g)].map(([, id]) => id))
     // The checks that fail by a variable id: the page paths, the route probes and the required env.
     if (doctor.includes('finding(check.id, \'fail\'')) for (const [, id] of doctor.matchAll(/id: '([a-z-]+-path)'/g)) failing.add(id!)
@@ -147,13 +150,13 @@ describe('what you get', () => {
 
 describe('search', () => {
   it('ranks exactly the sections the lookups generate below the hand-written ones', () => {
-    const generated = [...new Set(LOOKUPS.filter(lookup => lookup.file.startsWith('website/content/')).map(lookup => lookup.file))]
+    const generated = [...new Set(LOOKUPS.filter(lookup => lookup.file.startsWith('website/content/docs/')).map(lookup => lookup.file))]
       .flatMap(file => sectionsOf(contentRoute(file), read(file)).filter(section => section.generated).map(section => section.id))
     expect([...GENERATED_SECTIONS].sort()).toEqual(generated.sort())
   })
 
   it('weighs a section by where it comes from', () => {
-    expect(searchWeight(`${REFERENCE_ROUTE}/use-auth#returns`)).toBe(API_WEIGHT)
+    expect(searchWeight(`${REFERENCE_ROUTE}/composables#useauth`)).toBe(API_WEIGHT)
     expect(searchWeight(REFERENCE_ROUTE)).toBe(API_WEIGHT)
     expect(searchWeight(GENERATED_SECTIONS[0]!)).toBe(LOOKUP_WEIGHT)
     expect(searchWeight('/docs/build/billing/credits#spend')).toBe(1)

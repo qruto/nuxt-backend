@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock } from '../../src/runtime/test-utils'
-import { backendError } from '../../src/convex/errors'
-import NotificationInbox from '../../src/runtime/vue/components/shell/NotificationInbox.vue'
-import type { NotificationEntry } from '../../src/convex/integrations/notifications'
+import { mockBackend } from 'nuxt-backend/test-utils'
+import { backendError } from '#hub/errors'
+import NotificationInbox from '../../src/runtime/email/components/NotificationInbox.vue'
+import type { NotificationEntry } from 'nuxt-backend/email'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('NotificationInbox')
@@ -33,6 +33,9 @@ const entry = (id: string, fields: Partial<NotificationEntry> = {}): Notificatio
 /** What the deployment keeps, newest first: the mock reads this ref, so a change moves every query. */
 const rows = ref<NotificationEntry[]>([])
 
+/** While set, a page past the first has not answered yet. */
+const holding = ref(false)
+
 const unread = () => rows.value.filter(row => row.readAt === null).length
 
 /** Mark rows read the way the deployment's mutation does. */
@@ -43,21 +46,23 @@ function mark(ids: string[] | undefined, all: boolean | undefined) {
 }
 
 beforeEach(() => {
+  holding.value = false
   rows.value = [
     entry('n4', { type: 'app.other', data: {}, actor: { kind: 'app', name: null }, workspace: null }),
     entry('n3', { type: 'billing.credits_low', actor: { kind: 'app', name: null }, entity: 'workspace', data: { balance: 10, threshold: 20 } }),
     entry('n2', { type: 'app.strip_ready', link: '/strips/s1', data: {}, actor: { kind: 'app', name: null }, workspace: null }),
     entry('n1', { type: 'auth.passkey_added', readAt: 1, data: {}, actor: { kind: 'you', name: 'Ada' }, workspace: null }),
   ]
-  const backend = createBackendMock({ user: { name: 'Ada' } })
-  backend.stub('notifications:listNotifications', ({ paginationOpts }: { paginationOpts: { numItems: number, cursor: string | null } }) => {
+  const backend = mockBackend({ user: { name: 'Ada' } })
+  backend.stub('backend:listNotifications', ({ paginationOpts }: { paginationOpts: { numItems: number, cursor: string | null } }) => {
     const start = paginationOpts.cursor ? Number(paginationOpts.cursor) : 0
+    if (start > 0 && holding.value) return undefined
     const page = rows.value.slice(start, start + paginationOpts.numItems)
     const end = start + page.length
     return { page, isDone: end >= rows.value.length, continueCursor: String(end) }
   })
-  backend.stub('notifications:getUnreadCount', () => ({ count: unread(), more: false }))
-  backend.stub('notifications:markNotificationsRead', ({ ids, all }: { ids?: string[], all?: boolean }) => mark(ids, all))
+  backend.stub('backend:getUnreadCount', () => ({ count: unread(), more: false }))
+  backend.stub('backend:markNotificationsRead', ({ ids, all }: { ids?: string[], all?: boolean }) => mark(ids, all))
 })
 
 describe('<NotificationInbox>, on the backend mock', () => {
@@ -163,10 +168,25 @@ describe('<NotificationInbox>, on the backend mock', () => {
     expect(inbox.find('button[data-notifications="more"]').exists()).toBe(false)
   })
 
+  it('keeps the list and its button while an older page loads, the button pending', async () => {
+    rows.value = Array.from({ length: 30 }, (_, n) => entry(`n${n}`, { data: {}, type: 'auth.passkey_added', workspace: null }))
+    holding.value = true
+    const inbox = await mountSuspended(NotificationInbox, { props: { limit: 20 } })
+    await flushPromises()
+    await inbox.get('button[data-notifications="more"]').trigger('click')
+    await flushPromises()
+    expect(inbox.findAll('[data-notifications="item"]')).toHaveLength(20)
+    expect(inbox.get('button[data-notifications="more"]').attributes('data-state')).toBe('pending')
+    holding.value = false
+    await flushPromises()
+    expect(inbox.findAll('[data-notifications="item"]')).toHaveLength(30)
+    expect(inbox.find('button[data-notifications="more"]').exists()).toBe(false)
+  })
+
   it('says "99+" past the count it keeps exactly, and shows an empty inbox in a polite status', async () => {
-    const backend = createBackendMock({ user: { name: 'Ada' } })
-    backend.stub('notifications:listNotifications', () => ({ page: [], isDone: true, continueCursor: '' }))
-    backend.stub('notifications:getUnreadCount', () => ({ count: 99, more: true }))
+    const backend = mockBackend({ user: { name: 'Ada' } })
+    backend.stub('backend:listNotifications', () => ({ page: [], isDone: true, continueCursor: '' }))
+    backend.stub('backend:getUnreadCount', () => ({ count: 99, more: true }))
     const inbox = await mountSuspended(NotificationInbox)
     await flushPromises()
     expect(inbox.get('[data-notifications="count"]').text()).toBe('99+')
@@ -175,17 +195,17 @@ describe('<NotificationInbox>, on the backend mock', () => {
   })
 
   it('renders nothing for a visitor who is signed out', async () => {
-    createBackendMock({ user: null })
+    mockBackend({ user: null })
     const inbox = await mountSuspended(NotificationInbox)
     await flushPromises()
     expect(inbox.find('[data-notifications="root"]').exists()).toBe(false)
   })
 
   it('renders nothing while an administrator acts as the account, and reads nothing the deployment would refuse', async () => {
-    const backend = createBackendMock({ user: { name: 'Ada' }, session: { impersonatedBy: 'admin-1' } })
+    const backend = mockBackend({ user: { name: 'Ada' }, session: { impersonatedBy: 'admin-1' } })
     const refused = backendError('forbidden', { reason: 'impersonating' }, 'An administrator acting as this account cannot do this.')
-    backend.fail('notifications:listNotifications', refused)
-    backend.fail('notifications:getUnreadCount', refused)
+    backend.fail('backend:listNotifications', refused)
+    backend.fail('backend:getUnreadCount', refused)
     const inbox = await mountSuspended(NotificationInbox)
     await flushPromises()
     expect(inbox.find('[data-notifications="root"]').exists()).toBe(false)
@@ -193,10 +213,10 @@ describe('<NotificationInbox>, on the backend mock', () => {
 
   it('marks every notification read, however many calls it takes', async () => {
     let left = 6000
-    const backend = createBackendMock({ user: { name: 'Ada' } })
-    backend.stub('notifications:listNotifications', () => ({ page: [entry('n1')], isDone: true, continueCursor: '' }))
-    backend.stub('notifications:getUnreadCount', () => ({ count: Math.min(left, 99), more: left > 99 }))
-    backend.stub('notifications:markNotificationsRead', () => {
+    const backend = mockBackend({ user: { name: 'Ada' } })
+    backend.stub('backend:listNotifications', () => ({ page: [entry('n1')], isDone: true, continueCursor: '' }))
+    backend.stub('backend:getUnreadCount', () => ({ count: Math.min(left, 99), more: left > 99 }))
+    backend.stub('backend:markNotificationsRead', () => {
       const marked = Math.min(left, 200)
       left -= marked
       return { marked, done: left === 0 }
@@ -206,7 +226,7 @@ describe('<NotificationInbox>, on the backend mock', () => {
     await inbox.get('button[data-notifications="mark-all"]').trigger('click')
     await flushPromises()
     expect(left).toBe(0)
-    expect(backend.callsTo('notifications:markNotificationsRead')).toHaveLength(30)
+    expect(backend.callsTo('backend:markNotificationsRead')).toHaveLength(30)
   })
 
   it('is reached by keyboard alone: only buttons and links, the bell first, none taken out of the tab order', async () => {

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { LOG_CODES } from '../../src/convex/log'
+import { LOG_CODES } from '../../src/convex/core/log'
 
 // What the package writes to a deployment's logs, held to two rules: every
 // line goes through logBackend() with a registered code, and Convex keeps
@@ -37,7 +37,7 @@ function calls() {
       const args = text.slice(index + 'logBackend('.length, end)
       const head = args.match(/^\s*'(?:info|warn|error)',\s*'([\w.]+)',/)
       // The message and the error argument after it: only `${…}` matters below.
-      if (path !== 'src/convex/log.ts') found.push({ file: path, code: head?.[1] ?? '', message: head ? args.slice(head[0].length) : args })
+      if (path !== 'src/convex/core/log.ts') found.push({ file: path, code: head?.[1] ?? '', message: head ? args.slice(head[0].length) : args })
       index = text.indexOf('logBackend(', end)
     }
   }
@@ -48,7 +48,7 @@ const PERSONAL = /\$\{[^}]*\b(?:email|emails|to|name|subject|otp|code|address|re
 
 describe('the deployment log', () => {
   it('is written through logBackend only', () => {
-    const raw = files.filter(({ path, text }) => path !== 'src/convex/log.ts' && /\bconsole\.(?:log|info|warn|error|debug)\(/.test(text)).map(({ path }) => path)
+    const raw = files.filter(({ path, text }) => path !== 'src/convex/core/log.ts' && /\bconsole\.(?:log|info|warn|error|debug)\(/.test(text)).map(({ path }) => path)
     expect(raw).toEqual([])
   })
 
@@ -66,6 +66,6 @@ describe('the deployment log', () => {
 
   it.each(Object.keys(LOG_CODES))('%s is used and explained in Troubleshooting', (code) => {
     expect(calls().some(call => call.code === code), 'used').toBe(true)
-    expect(readFileSync(join(root, 'website/content/docs/05.ship/5.operate/5.troubleshooting.md'), 'utf8')).toContain(`\`${code}\``)
+    expect(readFileSync(join(root, 'website/content/docs/07.operate/7.troubleshooting.md'), 'utf8')).toContain(`\`${code}\``)
   })
 })

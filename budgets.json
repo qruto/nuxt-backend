@@ -1,30 +1,122 @@
 {
   "tarball": {
     "measured": {
-      "bytes": 18208176,
-      "files": 3153
+      "bytes": 12538506,
+      "files": 2579
     },
     "ceiling": {
-      "bytes": 19200000,
-      "files": 3311
+      "bytes": 13200000,
+      "files": 2708
     }
   },
   "install": {
     "measured": {
-      "bytes": 115568860,
-      "files": 29467
+      "bytes": 74242879,
+      "files": 13213
     },
     "ceiling": {
-      "bytes": 122000000,
-      "files": 30941
+      "bytes": 78000000,
+      "files": 13874
     }
   },
   "starter": {
     "measured": {
-      "bytes": 109351
+      "bytes": 107397
     },
     "ceiling": {
-      "bytes": 115000
+      "bytes": 113000
+    }
+  },
+  "website": {
+    "measured": {
+      "home": {
+        "bytes": 261167
+      },
+      "docs": {
+        "bytes": 311421
+      },
+      "demo": {
+        "bytes": 305504
+      },
+      "demo-start": {
+        "bytes": 59536
+      }
+    },
+    "ceiling": {
+      "home": {
+        "bytes": 275000
+      },
+      "docs": {
+        "bytes": 327000
+      },
+      "demo": {
+        "bytes": 321000
+      },
+      "demo-start": {
+        "bytes": 62600
+      }
+    }
+  },
+  "docs": {
+    "measured": {
+      "start": {
+        "pages": 24,
+        "words": 25856
+      },
+      "build": {
+        "pages": 104,
+        "words": 105742
+      },
+      "test": {
+        "pages": 10,
+        "words": 7296
+      },
+      "ship": {
+        "pages": 23,
+        "words": 31093
+      },
+      "operate": {
+        "pages": 13,
+        "words": 37209
+      },
+      "reference": {
+        "pages": 56,
+        "words": 171168
+      }
+    },
+    "ceiling": {
+      "start": {
+        "pages": 26,
+        "words": 27200
+      },
+      "build": {
+        "pages": 110,
+        "words": 112000
+      },
+      "test": {
+        "pages": 11,
+        "words": 7670
+      },
+      "ship": {
+        "pages": 25,
+        "words": 32700
+      },
+      "operate": {
+        "pages": 14,
+        "words": 39100
+      },
+      "reference": {
+        "pages": 59,
+        "words": 180000
+      }
+    }
+  },
+  "security-sink": {
+    "measured": {
+      "suppressions": 42
+    },
+    "ceiling": {
+      "suppressions": 42
     }
   }
 }

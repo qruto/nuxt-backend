@@ -17,10 +17,10 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
 | `useOnboarding()` | The first run at `/welcome` without its markup: the steps in order, where the person is, moving between them, and the stamp that ends it. |
 | `useActivation()` | The activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it. |
-| `useExperiment()` | The variant of an experiment, a `defineFlags` flag with `variants`, for whoever is looking. |
 | `useReferrals()` | A person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own. |
 | `useReferralInvite()` | The state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim. |
-| `useReferralAdmin()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, through `backend/referrals.ts`, and the decision an administrator makes on a flagged referral. |
+| `useAdminReferrals()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, and the decision an administrator makes on a flagged referral. |
+| `useHowDidYouHear()` | "How did you hear about us?" without its markup: the answers offered, the one picked, an "Other" answer's own words, and keeping the answer (or the skip) once, with the first-touch campaign the address carries. |
 
 ## Components
 
@@ -31,13 +31,12 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `<HowDidYouHear>` | One optional question after sign-up: "How did you hear about us?". |
 | `<ReferralCard>` | A person's referral link, with copy and share buttons and the disclosure of the reward: the link is `/r/<code>` on this site, made the first time the card is read. |
 | `<GiftForm>` | The gift form: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient's email, a note and a delivery day, then the purchaser's own checkout (`useGifts().send`). |
-| `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund behind a recent sign-in. |
+| `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund, asked first and behind a recent sign-in. |
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|
-| `analytics-metrics` | analytics | Billing metrics |
 | `analytics-activation` | analytics | Activation event |

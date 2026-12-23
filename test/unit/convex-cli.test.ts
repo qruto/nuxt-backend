@@ -46,6 +46,10 @@ if (args[0] === 'fail') {
   process.stderr.write('a header line\\nfirst line\\nsecond line\\n\\n\\u001B[31m✖\\u001B[39m deployment says no\\n')
   process.exitCode = 2
 }
+else if (args[0] === 'throw') {
+  process.stderr.write('Uncaught ConvexError: BILLING_ACCESS_TOKEN is not set\\n    at fail (convex/errors.ts:293:8)\\n    at async handler (convex/a.ts:1:2)\\n    at convex/b.ts:3:4\\n')
+  process.exitCode = 1
+}
 else if (args[0] === 'echo-stdin') {
   readStdin(stdin => process.stdout.write(JSON.stringify({ args, stdin })))
 }
@@ -95,13 +99,13 @@ function installFakeConvex(): string {
 
 describe('resolveConvexCli', () => {
   it('prefers the project\'s own convex over this package\'s copy', async () => {
-    const { resolveConvexCli } = await import('../../src/convex-cli')
+    const { resolveConvexCli } = await import('#hub/convex-cli')
     const cli = installFakeConvex()
     expect(resolveConvexCli(rootDir)).toBe(cli)
   })
 
   it('falls back to this package\'s convex when the project has none', async () => {
-    const { resolveConvexCli } = await import('../../src/convex-cli')
+    const { resolveConvexCli } = await import('#hub/convex-cli')
     // `convex/bin/main.js` is outside the package's `exports` map, so the
     // expected path is derived the way the resolver derives it.
     const manifest = createRequire(import.meta.url).resolve('convex/package.json')
@@ -109,7 +113,7 @@ describe('resolveConvexCli', () => {
   })
 
   it('is undefined when neither the project nor this package has it', async () => {
-    const { resolveConvexCli } = await import('../../src/convex-cli')
+    const { resolveConvexCli } = await import('#hub/convex-cli')
     resolver.absent = true
     expect(resolveConvexCli(rootDir)).toBeUndefined()
   })
@@ -117,7 +121,7 @@ describe('resolveConvexCli', () => {
 
 describe('runConvex', () => {
   it('runs the resolved CLI with the current Node, argv verbatim, in the project', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
     installFakeConvex()
     // Everything a shell would mangle: quotes, an expansion, a chained command.
     const args = ['env', 'set', 'EMAIL_API_KEY', 're_"quoted" $HOME; echo owned && exit 1']
@@ -129,7 +133,7 @@ describe('runConvex', () => {
   })
 
   it('rejects with the command, its exit code and the tail of its stderr — never its arguments', async () => {
-    const { ConvexCliError, runConvex } = await import('../../src/convex-cli')
+    const { ConvexCliError, runConvex } = await import('#hub/convex-cli')
     installFakeConvex()
     // Node's own `execFile` error would read `Command failed: … fail SOME_NAME a-value-in-argv`.
     const failure = runConvex(rootDir, ['fail', '--prod', 'SOME_NAME', 'a-value-in-argv'])
@@ -144,14 +148,21 @@ describe('runConvex', () => {
     })
   })
 
+  it('quotes what a function that threw said, not its stack', async () => {
+    const { runConvex } = await import('#hub/convex-cli')
+    installFakeConvex()
+    await expect(runConvex(rootDir, ['throw'])).rejects.toMatchObject({ message: 'convex throw exited with code 1: Uncaught ConvexError: BILLING_ACCESS_TOKEN is not set' })
+  })
+
   it('kills a hung CLI once the timeout passes, and says so', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
     installFakeConvex()
     await expect(runConvex(rootDir, ['hang'], { timeout: 250 })).rejects.toMatchObject({ timedOut: true, message: 'convex hang timed out after 0.25s' })
   })
 
   it('names only the subcommand: env set, never the name or the value after it', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
+    installFakeConvex()
     // A working directory that is gone: the spawn itself fails, and Node's
     // spawn error carries every argument (`spawnargs`).
     const failure = runConvex(join(rootDir, 'gone'), ['env', 'set', '--prod', 'EMAIL_API_KEY', 're_value_in_argv'])
@@ -160,9 +171,20 @@ describe('runConvex', () => {
   })
 
   it('names a project default\'s set as env default set, never its type or name', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
+    installFakeConvex()
     const failure = runConvex(join(rootDir, 'gone'), ['env', 'default', 'set', '--type', 'preview', 'AUTH_SECRET'])
     await expect(failure).rejects.toMatchObject({ message: 'convex env default set could not start (ENOENT)' })
+  })
+})
+
+// test/setup/convex-cli.ts: without it, `doctor` in a temp dir started this
+// repository's own CLI, on whatever deployment the shell names.
+describe('the unit tests\' guard', () => {
+  it('refuses to run this package\'s real convex for a directory that has none', async () => {
+    const { runConvex, spawnConvex } = await import('#hub/convex-cli')
+    await expect(runConvex(rootDir, ['env', 'list'])).rejects.toThrow('ran the real Convex CLI')
+    await expect(spawnConvex(rootDir, ['dev'])).rejects.toThrow('ran the real Convex CLI')
   })
 })
 
@@ -173,7 +195,7 @@ describe('runConvex input', () => {
   const SECRET = 're_"quoted" $HOME; echo owned && exit 1'
 
   it('reaches the child on stdin, never in argv', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
     installFakeConvex()
 
     const { stdout } = await runConvex(rootDir, ['echo-stdin', 'env', 'set', 'EMAIL_API_KEY'], { input: SECRET })
@@ -186,14 +208,14 @@ describe('runConvex input', () => {
   })
 
   it('is an empty, closed stdin without one, so a CLI that reads it never waits', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
     installFakeConvex()
     const { stdout } = await runConvex(rootDir, ['echo-stdin'], { timeout: 5_000 })
     expect(JSON.parse(stdout)).toMatchObject({ stdin: '' })
   })
 
   it('is scrubbed from the stderr a failure quotes', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
     installFakeConvex()
     const failure = runConvex(rootDir, ['echo-stdin-and-fail'], { input: SECRET })
 
@@ -203,7 +225,7 @@ describe('runConvex input', () => {
   })
 
   it('never reaches the error of a run that times out', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
     installFakeConvex()
     const error = await runConvex(rootDir, ['hang', 'env', 'set', 'EMAIL_API_KEY'], { input: SECRET, timeout: 250 }).catch((caught: unknown) => caught) as Error
     expect(error.message).toBe('convex hang timed out after 0.25s')
@@ -211,7 +233,7 @@ describe('runConvex input', () => {
   })
 
   it('rejects up front, without spawning, when convex is not installed', async () => {
-    const { runConvex } = await import('../../src/convex-cli')
+    const { runConvex } = await import('#hub/convex-cli')
     resolver.absent = true
     await expect(runConvex(rootDir, ['env', 'list'])).rejects.toThrow('The `convex` package is not installed')
   })
@@ -219,7 +241,7 @@ describe('runConvex input', () => {
 
 describe('forwardStopSignals', () => {
   it.skipIf(process.platform === 'win32')('passes SIGINT and SIGTERM on to the child as SIGINT, the signal convex dev cleans up on', async () => {
-    const { forwardStopSignals } = await import('../../src/convex-cli')
+    const { forwardStopSignals } = await import('#hub/convex-cli')
     const cli = installFakeConvex()
     const child = spawn(process.execPath, [cli, 'until-sigint'], { stdio: ['ignore', 'pipe', 'inherit'] })
     let out = ''
@@ -239,7 +261,7 @@ describe('forwardStopSignals', () => {
   })
 
   it('stays out of the way on Windows, where kill() would end the child before its cleanup', async () => {
-    const { forwardStopSignals } = await import('../../src/convex-cli')
+    const { forwardStopSignals } = await import('#hub/convex-cli')
     const child = { kill: vi.fn() }
     const target = new EventEmitter()
     forwardStopSignals(child, target, 'win32')
@@ -260,13 +282,13 @@ describe('listedComponents', () => {
   ].join('\n')
 
   it('reads every component path the refusal lists, nested ones included', async () => {
-    const { listedComponents } = await import('../../src/convex-cli')
+    const { listedComponents } = await import('#hub/convex-cli')
     expect(listedComponents(refusal(['backend', 'backend/resend/emailWorkpool', 'workpool', 'workpool/batchWorker'])))
       .toEqual(['backend', 'backend/resend/emailWorkpool', 'workpool', 'workpool/batchWorker'])
   })
 
   it('reads none on a deployment that mounts none, and null for any other failure', async () => {
-    const { listedComponents } = await import('../../src/convex-cli')
+    const { listedComponents } = await import('#hub/convex-cli')
     expect(listedComponents('✖ Component path "x" was not found.\n\nThis deployment has no mounted components.\nOmit `--component` to target the app root.')).toEqual([])
     expect(listedComponents('✖ Could not find function for \'migrations:status\'.')).toBeNull()
   })

@@ -8,7 +8,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { resolveFunctionsDir } from '../scaffold'
+import { endWithProcess } from '../child-processes'
+import { resolveFunctionsDir } from '../functions-dir'
 import type { BundleInsight, BundlePackage, BundlePart, BundleReport, BundleShare } from './types'
 
 /** The analyzer's `components --json` rows that matter here. */
@@ -129,7 +130,7 @@ export function buildConvexReport({ components, packages, insights }: AnalyzerOu
 }
 
 /** The analyzer's pinned version: an optional peer, so only the apps that run `analyze` install it. */
-export const BUNDLE_ANALYZER = '@convex-dev/bundle-analyzer@0.1.1'
+export const BUNDLE_ANALYZER = '@convex-dev/bundle-analyzer@0.1.2'
 
 /** The command that installs the analyzer, for the refusal when it is missing. */
 export const INSTALL_BUNDLE_ANALYZER = `npm install -D ${BUNDLE_ANALYZER}`
@@ -170,14 +171,14 @@ export const runBundleAnalyzer: RunAnalyzer = (rootDir, args) => new Promise((re
     reject(new Error(`@convex-dev/bundle-analyzer is not installed: run \`${INSTALL_BUNDLE_ANALYZER}\` to measure the Convex bundle.`))
     return
   }
-  execFile(process.execPath, [entry, ...args, '--json'], { cwd: rootDir, maxBuffer: 256 * 1024 * 1024, timeout: 300_000, env: { ...process.env, NO_COLOR: '1' } }, (error, stdout, stderr) => {
+  endWithProcess(execFile(process.execPath, [entry, ...args, '--json'], { cwd: rootDir, maxBuffer: 256 * 1024 * 1024, timeout: 300_000, env: { ...process.env, NO_COLOR: '1' } }, (error, stdout, stderr) => {
     if (error) {
       const lines = stripVTControlCharacters(stderr).split('\n').map(line => line.trim()).filter(line => line.startsWith('✘') || line.includes('ERROR') || line.startsWith('Error'))
       reject(new Error(`the Convex bundle analyzer failed: ${(lines.length > 0 ? lines : stripVTControlCharacters(stderr).split('\n').filter(Boolean).slice(-3)).join(' ').slice(0, 600) || error.message}`))
       return
     }
     resolve({ stdout, stderr })
-  })
+  }))
 })
 
 /** Why the Convex half cannot run, or null: it needs the functions' codegen, which `nuxt-backend dev` keeps current. */

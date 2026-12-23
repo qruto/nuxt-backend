@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { satisfies, subset, validRange } from 'semver'
+import { intersects, satisfies, subset, validRange } from 'semver'
 import { describe, expect, it } from 'vitest'
 
 // The upstream ranges this package declares, checked against what is actually
@@ -46,6 +46,19 @@ describe('peer ranges', () => {
     const ourRange = pkg.dependencies!['better-auth']!
     expect(subset(ourRange, adapterRange), `${ourRange} ⊆ ${adapterRange}`).toBe(true)
     expect(satisfies(installed('better-auth').version, ourRange)).toBe(true)
+  })
+
+  it('asks for an adapter that takes the filters Better Auth sends', () => {
+    // Better Auth deletes a used sign-in code with a `ne` filter on the row's
+    // id, which the adapter refused until 0.13.1: every code sign-in answered
+    // 500 in an app whose lockfile held 0.13.0.
+    expect(intersects(pkg.dependencies!['@convex-dev/better-auth']!, '<0.13.1')).toBe(false)
+  })
+
+  it('asks for a convex-test the test kit\'s jobs run under', () => {
+    // 0.0.68, and every release before 0.0.64, leaves `drain` running forever
+    // on a job that fails, or refuses the queue component's own reads.
+    expect(intersects(pkg.peerDependencies!['convex-test']!, '<0.0.69')).toBe(false)
   })
 
   it('ships the passkey plugin on the same better-auth line', () => {

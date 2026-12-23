@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readCredentials } from '../../src/convex/c2pa/manifest'
+import { readCredentials } from '../../src/convex/ai/provenance/manifest'
 import { parseEnvFile } from '../../src/deployment'
-import { runDoctorChecks } from '../../src/doctor'
+import { runDoctorChecks } from '../../src/diagnostics/engine'
 import { planEnvPush, provenanceToGenerate, writeLocalEnv } from '../../src/env-push'
 import { usesProvenance } from '../../src/named-models'
 
@@ -14,7 +14,7 @@ import { usesProvenance } from '../../src/named-models'
 // the deployment; doctor warns while it is missing, and `--prod` fails.
 
 const deployed = vi.hoisted(() => ({ names: 'AUTH_SECRET\nSITE_URL\n' }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'default') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }
     if (args[0] === 'env') return { stdout: deployed.names, stderr: '' }

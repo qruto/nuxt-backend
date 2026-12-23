@@ -2,16 +2,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { type NotificationEmailData, setupEmail } from '../../src/convex/integrations/email'
-import { type NotificationKindChoice, setupNotifications } from '../../src/convex/integrations/notifications'
-import { base64urlEncode, generatePushKeys } from '../../src/convex/web-push'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupAudit } from '#hub/audit'
+import type { NotificationKindChoice } from 'nuxt-backend/email'
+import type { NotificationEmailData } from '../../src/convex/email/templates'
+import { setupEmail } from '#hub/email'
+import { setupNotifications } from '#hub/notifications'
+import { base64urlEncode, generatePushKeys } from '../../src/convex/email/notifications/web-push'
 
 // Email and push notifications end to end: the event is recorded, the
 // component writes the inbox row and only enqueues the email and the push
-// (the app's deliverNotification, by its handle), which reads the person's
+// (the app's runDelivery, by its handle), which reads the person's
 // address and language, words the notification in the app's messages, and
 // sends under the person's channel choices, the weekly cap and the quiet
 // hours, which a transactional kind skips.
@@ -74,7 +76,7 @@ const gift = mutationGeneric({
   handler: async ctx => ctx.runMutation(components.backend.gifts.create, { recipientEmail: 'grace@example.com', purchaserUserId: 'u1', productIds: ['p'] }),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve({ record, gift }),
   './notifications.js': () => Promise.resolve({ ...notifications.api }),
@@ -258,6 +260,14 @@ describe('the person\'s channel choices', () => {
     expect(await t.query(channelsRef, {})).toBeNull()
   })
 
+  // The choices are the person's own: an administrator acting as the account reads none of them, and a page settles on that.
+  test('read nothing for an administrator acting as the account, and change nothing for one', async () => {
+    const admin = await asUser(t, { role: 'admin', workspace: false })
+    const visit = await asUser(t, { impersonatedBy: admin.userId, workspace: false })
+    expect(await visit.query(channelsRef, {})).toBeNull()
+    await expect(visit.mutation(chooseRef, { type: 'auth.passkey_added', channel: 'email', enabled: false })).rejects.toThrow(/acting as this account/)
+  })
+
   test('leave out the kinds of a billing feature the deployment never used, until it does', async () => {
     const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
     const types = async () => (await ada.query(channelsRef, {}))!.map(kind => kind.type)
@@ -271,7 +281,7 @@ describe('the person\'s channel choices', () => {
 
   test('list only the kinds an app says it sends, with its own, and take a choice of no other', async () => {
     const own = setupNotifications(components as never, { kinds: ['auth.passkey_added', 'billing.order_paid', 'gift.claimed'], notify: { 'app.strip_shared': { channels: ['app'] } } })
-    const app = defineBackendTestApp(defineSchema({}), {
+    const app = backendTest(defineSchema({}), {
       './_generated/api.js': () => Promise.resolve({}),
       './notifications.js': () => Promise.resolve({ ...own.api }),
     })()

@@ -24,7 +24,10 @@
 //
 // It also fails when a page names no entry script (a changed cdnURL or
 // buildAssetsDir would leave nothing to check), and prints the heaviest
-// page's initial JavaScript, gzipped, failing above the ceiling.
+// initial JavaScript, gzipped, of each page type (the home page, a docs page,
+// a docs page with a demo), failing above that type's ceiling. The ceilings
+// are budgets.json's `website` budget: `pnpm budgets:update website` moves
+// them after a build, in a reviewed diff.
 //
 // Run after `nuxt build website`: node scripts/check-website-bundle.mjs
 
@@ -51,11 +54,20 @@ export const LIVE_BLOCK = 'data-deferred-backend'
 /** The attribute a docs page with `demo: true` renders on its root (pages/[[lang]]/[...slug].vue). */
 export const DEMO_PAGE = 'data-demo-page'
 
-/** The most initial JavaScript, gzipped, any page may ship: what it measured, plus room to grow. */
-export const CEILING = 420_000
+/** budgets.json's `website` ceilings: what each measured, plus room to grow. Missing, every page is over. */
+const BUDGET = JSON.parse(readFileSync(new URL('../budgets.json', import.meta.url), 'utf8')).website?.ceiling ?? {}
 
-/** The most JavaScript, gzipped, a demo page may load once its block starts: what it measured, plus room to grow. */
-export const DEMO_CEILING = 80_000
+/** The kinds of page, each held to its own ceiling: the home page, a docs page, a docs page with a live demo. */
+export const PAGE_TYPES = ['home', 'docs', 'demo']
+
+/** A checked page's type. */
+export const pageType = ({ route, live }) => route === '/' ? 'home' : live ? 'demo' : 'docs'
+
+/** The most initial JavaScript, gzipped, a page of each type may ship. */
+export const CEILINGS = Object.fromEntries(PAGE_TYPES.map(type => [type, BUDGET[type]?.bytes ?? 0]))
+
+/** The most JavaScript, gzipped, a demo page may load once its block starts. */
+export const DEMO_CEILING = BUDGET['demo-start']?.bytes ?? 0
 
 /** The chunks a script imports statically: `import "./x.js"` and `from "./x.js"`, never `import("./x.js")`. */
 export function staticImports(code) {
@@ -292,11 +304,22 @@ export function formatFailures(failures) {
   })
 }
 
+/** The heaviest of `results` by `key`, or an empty one. */
+const heaviestBy = (results, key) => results.reduce((top, result) => result[key] > top[key] ? result : top, { route: '', [key]: 0 })
+
+/** What budgets.json's `website` budget measures: each page type's heaviest initial JavaScript, and the heaviest demo once it starts. */
+export function siteBytes(results) {
+  return {
+    ...Object.fromEntries(PAGE_TYPES.map(type => [type, { bytes: heaviestBy(results.filter(result => pageType(result) === type), 'bytes').bytes }])),
+    'demo-start': { bytes: heaviestBy(results, 'demoBytes').demoBytes },
+  }
+}
+
 /**
  * Every prerendered page under `dir` (a built site's public folder) that
  * defers the backend client, checked: the home page and the docs. Returns
- * the results, the heaviest page up front and the heaviest demo, and every
- * failure, the ceilings' included.
+ * the results, the heaviest page of each type up front and the heaviest
+ * demo, and every failure, the ceilings' included.
  */
 export function checkSite(dir) {
   const store = chunkStore(join(dir, '_nuxt'))
@@ -304,11 +327,14 @@ export function checkSite(dir) {
     .map(file => ({ route: routeOf(file, dir), html: readFileSync(file, 'utf8') }))
     .filter(({ route, html }) => (route === '/' || route.startsWith('/docs/')) && !isRedirect(html))
     .map(({ route, html }) => checkPage(route, html, store))
-  const heaviest = results.reduce((top, result) => result.bytes > top.bytes ? result : top, { route: '', bytes: 0 })
-  const demoHeaviest = results.reduce((top, result) => result.demoBytes > top.demoBytes ? result : top, { route: '', demoBytes: 0 })
+  const heaviest = Object.fromEntries(PAGE_TYPES.map(type => [type, heaviestBy(results.filter(result => pageType(result) === type), 'bytes')]))
+  const demoHeaviest = heaviestBy(results, 'demoBytes')
   const failures = results.flatMap(result => result.failures)
   if (results.length === 0) failures.push({ route: dir, message: 'holds no prerendered page: did the build prerender the docs?' })
-  if (heaviest.bytes > CEILING) failures.push({ route: heaviest.route, message: `ships ${heaviest.bytes} bytes of initial JavaScript, gzipped, over the ${CEILING} ceiling` })
+  for (const type of PAGE_TYPES) {
+    const { route, bytes } = heaviest[type]
+    if (bytes > CEILINGS[type]) failures.push({ route, message: `ships ${bytes} bytes of initial JavaScript, gzipped, over the ${CEILINGS[type]} ceiling of a ${type} page` })
+  }
   if (demoHeaviest.demoBytes > DEMO_CEILING) failures.push({ route: demoHeaviest.route, message: `loads ${demoHeaviest.demoBytes} bytes of JavaScript, gzipped, once its demo starts, over the ${DEMO_CEILING} demo ceiling` })
   return { results, heaviest, demoHeaviest, failures }
 }
@@ -319,7 +345,8 @@ function main() {
     process.exit(1)
   }
   const { results, heaviest, demoHeaviest, failures } = checkSite(PUBLIC)
-  console.log(`Checked ${results.length} prerendered pages. Heaviest initial JavaScript: ${heaviest.route} at ${(heaviest.bytes / 1000).toFixed(1)} kB gzipped (ceiling ${CEILING / 1000} kB).`)
+  console.log(`Checked ${results.length} prerendered pages. Heaviest initial JavaScript, gzipped, by page type:`)
+  for (const type of PAGE_TYPES) console.log(`  ${type}: ${heaviest[type].route || 'none'} at ${(heaviest[type].bytes / 1000).toFixed(1)} kB (ceiling ${CEILINGS[type] / 1000} kB)`)
   const live = results.filter(result => result.live).map(result => result.route)
   console.log(`Pages that load the backend client when a live block scrolls into view or is started: ${live.join(', ') || 'none'}.`)
   if (demoHeaviest.route) console.log(`Heaviest demo: ${demoHeaviest.route} loads ${(demoHeaviest.demoBytes / 1000).toFixed(1)} kB gzipped once it starts (ceiling ${DEMO_CEILING / 1000} kB).`)

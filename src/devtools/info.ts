@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { computeDeployment } from '../deployment'
-import { detectCapabilities } from '../capabilities'
+import { detectCapabilities } from '../convex/core/capabilities'
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
-import { collectPreflightFindings, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../preflight'
-import { BACKEND_PAGE_DEFS, pagePathShape, type BackendPageKey } from '../pages'
+import { collectPreflightFindings, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../diagnostics/preflight'
+import { BACKEND_PAGE_DEFS, pagePathShape, resolveAuthPath, type BackendPageKey, type ModulePagesOptions } from '../pages'
 import type {
   DevtoolsDeploymentEnv,
   DevtoolsEnvTier,
@@ -18,7 +18,7 @@ import type {
  * `ModuleOptions`) so this file never imports the module entry.
  */
 export interface DevtoolsOptionsInput {
-  authRoute?: string
+  pages?: ModulePagesOptions
 }
 
 export interface BuildDevtoolsInfoInput {
@@ -125,8 +125,9 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
   })
   return {
     functionsDir: input.functionsDir,
+    setUserRole: 'backend:setUserRole',
     options: {
-      authRoute: options.authRoute ?? '/api/auth',
+      authRoute: resolveAuthPath(options.pages),
     },
     deployment,
     pages: input.pages,
@@ -142,7 +143,7 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
 }
 
 /**
- * Map a backend source file named by the panel (`"billing.ts"`, extension
+ * Map a backend source file named by the panel (`"backend.ts"`, extension
  * optional) to its path under the functions dir, for the DevTools
  * open-in-editor action. The name crosses the RPC from the iframe, so only
  * plain relative paths inside the functions dir resolve (segments split on

@@ -1,8 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { liveSiteFindings } from '../../src/diagnostics/checks/hosting'
+import type { ProductionPosture } from '../../src/cli/posture'
 import { cspAllows, deploymentOrigins, hstsMaxAge, parseCsp, parseCspList, siteProbeFindings, type SiteProbeInput } from '../../src/cli/probes'
-import type { FindingGroup, PreflightFinding } from '../../src/findings'
+import type { FindingGroup, PreflightFinding } from '../../src/diagnostics/findings'
 
 // doctor --prod's live probes against a local test server (Node http) that
 // answers the way a healthy production site does, or the way a broken one
@@ -123,14 +125,14 @@ describe('the live probes', () => {
     expect(findings['site-gated-page']).toMatchObject({ status: 'fail', message: expect.stringContaining('x-vercel-cache: HIT') })
     expect(findings['monitoring-health']).toMatchObject({ status: 'fail', message: expect.stringContaining('detail') })
     // env push leaves a value already set, so the fix forces it.
-    expect(findings['monitoring-health']!.fixHint).toContain('env push --prod --force BACKEND_ENVIRONMENT')
+    expect(findings['monitoring-health']!.fixHint).toContain('env push --prod --yes --force BACKEND_ENVIRONMENT')
     // The fix names the package's own variable, never the platform's.
     expect(findings['site-backend-url']!.fixHint).toContain('NUXT_PUBLIC_BACKEND_URL')
     expect(findings['site-backend-url']!.fixHint).not.toContain('CONVEX_DEPLOYMENT')
     expect(findings['agent-docs']).toMatchObject({ status: 'warn', message: expect.stringContaining('answered 404') })
     // The proxy without the deployment's HTTP routes origin: the host names it.
     expect(findings['site-auth-proxy']).toMatchObject({ status: 'fail', capability: 'auth', message: expect.stringContaining('answered 500') })
-    expect(findings['site-auth-proxy']!.fixHint).toContain('NUXT_PUBLIC_CONVEX_SITE_URL')
+    expect(findings['site-auth-proxy']!.fixHint).toContain('NUXT_PUBLIC_BACKEND_SITE_URL')
   })
 
   it('ask the sign-in proxy at the route the app moved it to', async () => {
@@ -159,6 +161,25 @@ describe('the live probes', () => {
     expect(findings.map(finding => finding.id).sort()).toEqual(['agent-docs', 'site-backend-url', 'site-csp', 'site-https'])
     expect(asked).not.toContain('GET /settings')
     expect(asked).not.toContain('GET /api/backend/health')
+  })
+
+  it('ask for no page of the app where no nuxt.config says its path', async () => {
+    // Read before the stub: the fetcher itself asks the local server through it.
+    const real = fetch
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      const response = await real(String(url).replace(PUBLIC, local), init)
+      Object.defineProperty(response, 'url', { value: response.url.replace(local, PUBLIC), configurable: true })
+      return response
+    })
+    onTestFinished(() => void vi.unstubAllGlobals())
+    const posture = Promise.resolve({ siteOrigin: { origin: PUBLIC } } as unknown as ProductionPosture)
+    const ids = async (config: object | null) => (await liveSiteFindings(posture, { appConfig: async () => config, deploymentUrl: PRODUCTION, wants: () => true })).map(finding => finding.id)
+    expect(await ids({})).toEqual(expect.arrayContaining(['site-https', 'site-gated-page', 'site-auth-proxy', 'monitoring-health']))
+    asked = []
+    const without = await ids(null)
+    expect(without).toEqual(expect.arrayContaining(['site-https', 'monitoring-health']))
+    expect(without.filter(id => id === 'site-gated-page' || id === 'site-auth-proxy')).toEqual([])
+    expect(asked).not.toContain('GET /settings')
   })
 
   it('report a site that does not answer once, and ask nothing else', async () => {

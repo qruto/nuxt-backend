@@ -1,0 +1,26 @@
+{
+  "entry": "./events",
+  "kind": "convex",
+  "source": "src/convex/entries/events.ts",
+  "exports": [
+    "BACKEND_EVENTS",
+    "defineActivation",
+    "vBackendEvent"
+  ],
+  "types": [
+    "Activation",
+    "ActivationTask",
+    "AdminFunnel",
+    "AppEventType",
+    "AuditEntry",
+    "AuditPage",
+    "BackendEvent",
+    "BackendEventData",
+    "BackendEventInput",
+    "BackendEventType",
+    "Campaign",
+    "EventsOptions",
+    "FunnelStep",
+    "Source"
+  ]
+}

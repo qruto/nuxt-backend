@@ -3,14 +3,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { convexTest } from 'convex-test'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import { api } from '../../src/convex/components/backend/_generated/api'
-import schema from '../../src/convex/components/backend/schema'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import component, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import { api } from '#hub/component-api'
+import schema from '#hub/component-schema'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { CHANNEL_GATES, CHANNELS } from '../../src/convex/components/backend/notifications'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { type NotificationEntry, type NotificationsPage, setupNotifications, type UnreadCount } from '../../src/convex/integrations/notifications'
+import { getBackendError } from '#hub/errors'
+import { setupAudit } from '#hub/audit'
+import type { NotificationEntry, NotificationPage, UnreadCount } from 'nuxt-backend/email'
+import { setupNotifications } from '#hub/notifications'
 
 // The in-app inbox end to end: the app's audit instance (as `backend/audit.ts`
 // builds it, with the notifications instance beside it) records into the
@@ -51,7 +52,7 @@ const recordMany = mutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve({ record, forget, recordMany }),
   './notifications.js': () => Promise.resolve({ ...notifications.api }),
@@ -59,7 +60,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const recordRef = makeFunctionReference<'mutation'>('audit:record')
-const listRef = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationsPage>('notifications:listNotifications')
+const listRef = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationPage>('notifications:listNotifications')
 const countRef = makeFunctionReference<'query', Record<string, never>, UnreadCount>('notifications:getUnreadCount')
 const readRef = makeFunctionReference<'mutation', { ids?: string[], all?: boolean }, { marked: number, done: boolean }>('notifications:markNotificationsRead')
 const forgetRef = makeFunctionReference<'mutation', { kind: string, target: string }, { deleted: number, done: boolean }>('audit:forget')
@@ -312,7 +313,7 @@ describe('a kind of the app\'s own', () => {
   })
 
   test('forgets only a kind notify names, never a package kind', async () => {
-    await expect(t.mutation(forgetRef, { kind: 'member.role_changed', target: 's1' })).rejects.toThrow('is no kind setupNotifications({ notify }) names')
+    await expect(t.mutation(forgetRef, { kind: 'member.role_changed', target: 's1' })).rejects.toThrow('is no kind defineBackend({ notifications: { notify } }) names')
     await expect(t.mutation(forgetRef, { kind: 'app.strip_archived', target: 's1' })).rejects.toThrow('is no kind')
     await expect(t.mutation(forgetRef, { kind: 'app.strip_ready', target: '' })).rejects.toThrow('targetId')
   })

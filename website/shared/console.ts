@@ -1,6 +1,6 @@
 /**
  * The homepage console: what each detent of the dial runs and what the LCD
- * prints, as `npx nuxt-backend doctor --only <layer>` prints it for a
+ * prints, as `npx nuxt-backend doctor --only <capability>` prints it for a
  * configured app (src/cli/main.ts): every line, in the order the doctor
  * reports them. test/docs/homepage.test.ts runs the doctor against such an
  * app (a dev deployment with the env set, its routes mounted, a billing
@@ -19,17 +19,17 @@ export interface ConsoleLine {
 
 /** One position of the dial. */
 export interface ConsoleDetent {
-  /** The app layer it checks: the name `doctor --only` takes. */
-  layer: string
+  /** The capability it checks: the name `doctor --only` takes. */
+  capability: string
   label: string
-  /** Where the docs of that layer start. */
+  /** Where the docs of that capability start. */
   docs: string
   lines: ConsoleLine[]
 }
 
 export const CONSOLE_DETENTS: ConsoleDetent[] = [
   {
-    layer: 'auth',
+    capability: 'auth',
     label: 'Auth',
     docs: '/docs/build/auth',
     lines: [
@@ -41,7 +41,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
     ],
   },
   {
-    layer: 'billing',
+    capability: 'billing',
     label: 'Billing',
     docs: '/docs/build/billing',
     lines: [
@@ -52,15 +52,14 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
       { id: 'billing-webhook-route', status: 'pass', title: 'Billing webhook route', message: '/billing/events is mounted (the unsigned probe was rejected, as expected).' },
       { id: 'billing-multiple-subscriptions', status: 'pass', title: 'Multiple subscriptions', message: 'A customer holds one subscription at a time.' },
       { id: 'billing-proration', status: 'warn', title: 'Plan change proration', message: 'Plan changes are settled as \'next_period\' — an upgrade grants the new plan\'s credits and features immediately but is not charged until the next cycle.', fixHint: 'Set the organization\'s proration behaviour to `invoice` or `prorate` if an upgrade should be charged when it happens.' },
-      { id: 'billing-benefit-grace', status: 'pass', title: 'Benefit revocation', message: 'Benefits are revoked as soon as a subscription ends.' },
+      { id: 'billing-feature-grace', status: 'pass', title: 'Feature grace period', message: 'Features are revoked as soon as a subscription ends.' },
       { id: 'billing-trial-abuse', status: 'pass', title: 'Trial abuse prevention', message: 'No plan declares a trial.' },
       { id: 'billing-portal', status: 'pass', title: 'Customer portal', message: 'The customer portal offers plan changes (pause: off).' },
       { id: 'billing-customer-emails', status: 'pass', title: 'Customer emails', message: 'The provider\'s customer emails for a confirmed order, a renewal, a failed payment and a cancelled or ended subscription, and its renewal and trial reminders, are on.' },
-      { id: 'billing-team-customers', status: 'pass', title: 'Team customers', message: 'Workspaces bill as team customers; the token reads customer members (it also needs members:write and customer_sessions:write, which a read can\'t check).' },
     ],
   },
   {
-    layer: 'email',
+    capability: 'email',
     label: 'Email',
     docs: '/docs/build/email',
     lines: [
@@ -73,7 +72,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
     ],
   },
   {
-    layer: 'ai',
+    capability: 'ai',
     label: 'AI',
     docs: '/docs/build/ai',
     lines: [
@@ -87,10 +86,11 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
       { id: 'ai-moderation-images', status: 'pass', title: 'Image checks and the safety classifier', message: 'No backend file checks images with the safety classifier.' },
       { id: 'ai-moderation-providers', status: 'pass', title: 'Moderation providers', message: 'The backend names no moderation provider: its safety classifier checks content alone.' },
       { id: 'ai-components', status: 'pass', title: 'Chat and knowledge components', message: 'No backend file declares a chat or a knowledge store.' },
+      { id: 'ai-stream-route', status: 'pass', title: 'AI stream route', message: '/ai/stream is mounted (the unsigned probe was rejected, as expected).' },
     ],
   },
   {
-    layer: 'protection',
+    capability: 'protection',
     label: 'Protection',
     docs: '/docs/build/auth/sign-in/bots',
     lines: [
@@ -100,9 +100,9 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
     ],
   },
   {
-    layer: 'monitoring',
+    capability: 'monitoring',
     label: 'Monitoring',
-    docs: '/docs/ship/operate/monitoring',
+    docs: '/docs/operate/monitoring',
     lines: [
       { id: 'deployment-monitoring-dsn', status: 'pass', title: 'Deployment MONITORING_DSN', message: 'MONITORING_DSN is not set on this dev deployment: the backend reports nothing, and the dev server\'s local error log stands in.' },
       { id: 'monitoring-app', status: 'pass', title: 'App error reports', message: 'No DSN is set for the app: in dev, errors go to the dev server\'s local error log (DevTools › Monitoring).' },
@@ -111,7 +111,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
 ]
 
 /** The command a detent runs. */
-export const consoleCommand = (detent: ConsoleDetent) => `npx nuxt-backend doctor --only ${detent.layer}`
+export const consoleCommand = (detent: ConsoleDetent) => `npx nuxt-backend doctor --only ${detent.capability}`
 
 /** The line under the findings, as the CLI prints it (formatPreflightSummary). */
 export function consoleSummary(lines: readonly ConsoleLine[]): string {

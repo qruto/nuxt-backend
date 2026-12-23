@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arePushKeys } from '../../src/convex/web-push'
+import { arePushKeys } from '../../src/convex/email/notifications/web-push'
 import { planEnvPush, pushKeysToGenerate } from '../../src/env-push'
 
 // `env push` and the web push key pair: generated where the deployment has

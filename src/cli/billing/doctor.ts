@@ -1,38 +1,35 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { Polar } from '@polar-sh/sdk'
-import { benefitsList } from '@polar-sh/sdk/funcs/benefitsList.js'
-import { checkoutLinksList } from '@polar-sh/sdk/funcs/checkoutLinksList.js'
-import { membersListMembers } from '@polar-sh/sdk/funcs/membersListMembers.js'
-import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
-import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
-import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/catalog'
-import { providerClientOptions } from '../../convex/integrations/billing/provider-client'
-import { finding, type PreflightFinding } from '../../findings'
-import { resolveFunctionsDir } from '../../scaffold'
+import { type Catalog, type CatalogPlan, freePlanOf, packPricesByCurrency, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { finding, type PreflightFinding } from '../../diagnostics/findings'
+import { resolveFunctionsDir } from '../../functions-dir'
 import { scopedForeverDiscounts } from './discounts'
 import { loadGenerated } from './generated'
-import { giftablePlans, passProductKey, passPurchaseKey } from './passes'
+import { giftablePlans, productKeys } from './passes'
 import { missingOrganizationCurrency, organizationCurrencyProblem } from './plans'
-import { listAllPages, MANAGED_BY, type CatalogIds, type Environment } from './provider'
+import { PROVIDER_EMAILS, type ProviderEmail, type ProviderFeatureKind } from '../../convex/billing/providers/objects'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { ProviderProduct } from '../../convex/billing/providers/provider'
+import { type ProviderIds, isManaged, polarProvider } from './provider'
+import type { PolarTarget } from './target'
+import { emailWords } from './settings'
 
 // --- doctor: catalog ↔ provider cross-checks ---
 
 /** Load the app's `billing.catalog.ts` via native TS import. */
-export async function loadCatalog(rootDir: string): Promise<{ catalog: BillingCatalog, path: string } | null> {
+export async function loadCatalog(rootDir: string): Promise<{ catalog: Catalog, path: string } | null> {
   const functionsDir = resolveFunctionsDir(rootDir)
   const path = join(rootDir, functionsDir, 'billing.catalog.ts')
   if (!existsSync(path)) return null
-  const module = await import(pathToFileURL(path).href) as { default?: BillingCatalog }
+  const module = await import(pathToFileURL(path).href) as { default?: Catalog }
   return { catalog: module.default ?? {}, path }
 }
 
 /**
  * The provider-side state `doctor` reads once and cross-checks against the
  * catalog: the organization's subscription + customer-portal settings, plus
- * the benefit type behind every managed catalog key. Flattened out of the
+ * the kind of feature behind every managed catalog key. Flattened out of the
  * provider payloads so {@link collectBillingFindings} stays pure.
  */
 export interface BillingOrganizationState {
@@ -50,28 +47,22 @@ export interface BillingOrganizationState {
    * the ones the inbox leans on to tell a person of a charge, a failed payment
    * or an ended subscription (the organization's customer email settings).
    */
-  customerEmailsOff: string[]
+  customerEmailsOff: ProviderEmail[]
   /** Customer-portal toggles. */
   portal: { updatePlan: boolean, pause: boolean }
   /** The organization's default presentment currency, lower-cased: every product the provider makes needs a price in it. */
   defaultCurrency?: string
-  /** Managed catalog key → benefit type (`custom` is the legacy feature shape). */
-  benefitTypeByKey: Record<string, string>
-  /**
-   * Customers have members: what a workspace's team customer and its
-   * member-scoped portal sessions stand on.
-   */
-  memberModel: boolean
-  /** The token may read customer members, the read half of the `members` scopes. */
-  membersReadable: boolean
+  /** Managed catalog key → the kind of its feature (`note` is the legacy shape). */
+  featureKindByKey: Record<string, ProviderFeatureKind>
   /**
    * Managed catalog key → the product's visibility, its live fixed prices
-   * (currency → amount, `''` for one that names no currency; absent when it
+   * (currency → amount; absent when it
    * has none), how many benefits it carries, for the gift twin checks, the
    * catalog keys of the managed ones among them, for the plan benefit check,
-   * and the units its managed credit grant gives, for the drift check.
+   * and how many of them are credit benefits the package attached before
+   * the credit ledger granted credits, which `billing sync` detaches.
    */
-  productByKey: Record<string, { visibility?: string, prices?: Record<string, number>, benefits?: number, benefitKeys?: string[], creditUnits?: number }>
+  productByKey: Record<string, { visibility?: string, prices?: Record<string, number>, benefits?: number, benefitKeys?: string[], creditBenefits?: number }>
   /**
    * The provider's own checkout links that sell a managed catalog product:
    * each link's label (`null` without one) and the catalog keys it sells.
@@ -81,68 +72,36 @@ export interface BillingOrganizationState {
 }
 
 /**
- * The provider's customer emails billing leans on: the app tells a person of
- * these events in the inbox alone, never by email of its own, so the provider's
- * email is the only one that reaches an inbox. The renewal and trial
- * reminders are the provider's too: the package's own reminders fill only
- * the cycles they leave out.
- */
-const RELIED_ON_CUSTOMER_EMAILS = [
-  'orderConfirmation',
-  'subscriptionConfirmation',
-  'subscriptionCycled',
-  'subscriptionPastDue',
-  'subscriptionCancellation',
-  'subscriptionRevoked',
-  'subscriptionRenewalReminder',
-  'subscriptionTrialConversionReminder',
-] as const
-
-/** The names of the customer emails the organization turned off, among the ones billing relies on. */
-function customerEmailsOff(settings: Record<string, unknown> | undefined): string[] {
-  // A setting the provider does not report is not read as off.
-  return RELIED_ON_CUSTOMER_EMAILS.filter(name => settings?.[name] === false)
-}
-
-/**
  * A managed product's catalog key. A plan's yearly product shares its key: it
  * goes by the generated map's `<plan>:year`. One made before plans had
  * intervals is untagged: its own interval says, as the sync finds it
  * (findPlanProduct).
  */
-function managedProductKey(key: string, interval: unknown, recurringInterval: unknown): string {
-  const yearly = interval === 'year' || (interval === undefined && recurringInterval === 'year')
+function managedProductKey({ key, interval, metadata }: ProviderProduct & { key: string }): string {
+  const yearly = metadata?.interval === 'year' || (metadata?.interval === undefined && interval === 'year')
   return yearly ? planProductKey(key, 'year') : key
 }
 
 /**
  * The managed products by catalog key: each one's visibility, its live
- * fixed prices, its benefit count and the units of its credit grant; and
- * each one's catalog key by its id.
+ * fixed prices, how many features it grants and the package's credit grants
+ * it still carries; and each one's catalog key by its id.
  */
-async function readManagedProducts(polar: Polar): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
+async function readManagedProducts(provider: PolarProvider): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
   const productByKey: BillingOrganizationState['productByKey'] = {}
   const keyById = new Map<string, string>()
-  for (const product of await listAllPages(page => productsList(polar, { metadata: { managedBy: MANAGED_BY }, limit: 100, page }))) {
-    const { metadata, prices, visibility, benefits, recurringInterval } = product as {
-      metadata?: Record<string, unknown>
-      recurringInterval?: unknown
-      prices?: Array<{ amountType?: string, priceAmount?: number, priceCurrency?: string, isArchived?: boolean }>
-      visibility?: unknown
-      benefits?: unknown[]
-    }
-    if (typeof metadata?.key !== 'string') continue
-    const fixed = (prices ?? []).filter(price => price.amountType === 'fixed' && !price.isArchived && typeof price.priceAmount === 'number')
-    const key = managedProductKey(metadata.key, metadata.interval, recurringInterval)
-    const managed = (benefits ?? []).filter(benefit => (benefit as { metadata?: Record<string, unknown> }).metadata?.managedBy === MANAGED_BY) as Array<{ type?: string, properties?: { units?: unknown }, metadata: Record<string, unknown> }>
-    const benefitKeys = managed.flatMap(benefit => typeof benefit.metadata.key === 'string' ? [benefit.metadata.key] : [])
-    const creditUnits = managed.find(benefit => benefit.type === 'meter_credit')?.properties?.units
+  for (const product of await provider.catalog.list()) {
+    if (!product.managed || product.key === null) continue
+    const key = managedProductKey({ ...product, key: product.key })
+    const features = product.features ?? []
+    const managed = features.filter(feature => feature.managed)
+    const creditBenefits = managed.filter(feature => feature.kind === 'credits').length
     productByKey[key] = {
-      visibility: typeof visibility === 'string' ? visibility : '',
-      ...(fixed.length > 0 ? { prices: Object.fromEntries(fixed.map(price => [price.priceCurrency ?? '', price.priceAmount!])) } : {}),
-      benefits: benefits?.length ?? 0,
-      benefitKeys,
-      ...(typeof creditUnits === 'number' ? { creditUnits } : {}),
+      visibility: product.private ? 'private' : 'public',
+      ...(product.prices.length > 0 ? { prices: Object.fromEntries(product.prices.map(price => [price.currency, price.amount])) } : {}),
+      benefits: features.length,
+      benefitKeys: managed.flatMap(feature => feature.key ?? []),
+      ...(creditBenefits > 0 ? { creditBenefits } : {}),
     }
     keyById.set(product.id, key)
   }
@@ -154,13 +113,11 @@ async function readManagedProducts(polar: Polar): Promise<{ productByKey: Billin
  * keys they sell (an archived product sells nothing). `undefined` when the
  * links can't be read: a token without the checkout links scope.
  */
-async function readCheckoutLinks(polar: Polar, keyById: ReadonlyMap<string, string>): Promise<BillingOrganizationState['checkoutLinks']> {
+async function readCheckoutLinks(provider: PolarProvider, keyById: ReadonlyMap<string, string>): Promise<BillingOrganizationState['checkoutLinks']> {
   try {
-    const links = await listAllPages(page => checkoutLinksList(polar, { limit: 100, page }))
-    return links.flatMap((link) => {
-      const { label, products } = link as { label?: string | null, products?: Array<{ id: string, isArchived?: boolean }> }
-      const keys = [...new Set((products ?? []).filter(product => !product.isArchived).flatMap(product => keyById.get(product.id) ?? []))]
-      return keys.length > 0 ? [{ label: label ?? null, keys }] : []
+    return (await provider.checkoutLinks.list()).flatMap(({ label, productIds }) => {
+      const keys = [...new Set(productIds.flatMap(id => keyById.get(id) ?? []))]
+      return keys.length > 0 ? [{ label, keys }] : []
     })
   }
   catch {
@@ -176,41 +133,23 @@ async function readCheckoutLinks(polar: Polar, keyById: ReadonlyMap<string, stri
  *
  * @internal
  */
-export async function readBillingOrganizationState(
-  options: { accessToken: string, environment: Environment },
-  client?: Polar,
-): Promise<BillingOrganizationState | null> {
+export async function readBillingOrganizationState(target: PolarTarget, provider: PolarProvider = polarProvider(target)): Promise<BillingOrganizationState | null> {
   try {
-    const polar = client ?? new Polar(providerClientOptions(options))
-    // An organization access token scopes the list to its own organization.
-    const organizations = await organizationsListOrganizations(polar, { limit: 1 })
-    const organization = organizations.ok ? organizations.value?.result.items[0] : undefined
-    if (!organization) return null
-
-    const benefitTypeByKey: Record<string, string> = {}
-    for (const benefit of await listAllPages(page => benefitsList(polar, { limit: 100, page }))) {
-      const metadata = (benefit as { metadata?: Record<string, unknown> }).metadata
-      if (metadata?.managedBy !== MANAGED_BY || typeof metadata.key !== 'string') continue
-      benefitTypeByKey[metadata.key] = (benefit as { type?: string }).type ?? ''
-    }
-
-    const { subscriptionSettings: subscription, customerPortalSettings: portal } = organization
-    const { productByKey, keyById } = await readManagedProducts(polar)
-    const checkoutLinks = await readCheckoutLinks(polar, keyById)
-    // A token without the members scopes is refused here; nothing is written.
-    const members = await membersListMembers(polar, { limit: 1 })
+    const [{ currency, settings }, organization] = await Promise.all([provider.account.read(), provider.organization.read()])
+    const features = (await provider.features.list()).filter(feature => feature.managed)
+    const { productByKey, keyById } = await readManagedProducts(provider)
+    const checkoutLinks = await readCheckoutLinks(provider, keyById)
     return {
       slug: organization.slug,
-      allowMultipleSubscriptions: subscription.allowMultipleSubscriptions,
-      prorationBehavior: String(subscription.prorationBehavior),
-      benefitRevocationGracePeriod: subscription.benefitRevocationGracePeriod,
-      preventTrialAbuse: subscription.preventTrialAbuse,
-      customerEmailsOff: customerEmailsOff(organization.customerEmailSettings as unknown as Record<string, unknown> | undefined),
-      portal: { updatePlan: portal.subscription.updatePlan, pause: portal.subscription.pause ?? false },
-      ...(typeof organization.defaultPresentmentCurrency === 'string' ? { defaultCurrency: organization.defaultPresentmentCurrency.toLowerCase() } : {}),
-      benefitTypeByKey,
-      memberModel: organization.featureSettings?.memberModelEnabled === true,
-      membersReadable: members.ok,
+      allowMultipleSubscriptions: organization.multipleSubscriptions,
+      prorationBehavior: organization.proration,
+      benefitRevocationGracePeriod: organization.featureGracePeriod,
+      preventTrialAbuse: settings.oneTrialPerCustomer,
+      // A setting the provider does not report is not read as off.
+      customerEmailsOff: PROVIDER_EMAILS.filter(name => settings.emails[name] === false),
+      portal: organization.portal,
+      ...(currency ? { defaultCurrency: currency } : {}),
+      featureKindByKey: Object.fromEntries(features.flatMap(({ key, kind }) => key ? [[key, kind]] : [])),
       productByKey,
       ...(checkoutLinks ? { checkoutLinks } : {}),
     }
@@ -220,31 +159,37 @@ export async function readBillingOrganizationState(
   }
 }
 
+/** What one meter at the provider took in a window: its total, and whether it counts events rather than summing a property. */
+export interface MeterIngested { total: number, counts: boolean }
+
 /**
- * Whether workspaces can bill as team customers: the organization has the
- * member model, and the token reads customer members. Writing members and
- * opening member portal sessions need `members:write` and
- * `customer_sessions:write`, which no read can prove without writing, so
- * the pass names them.
+ * The usage each of the given meters at the provider ingested from its
+ * `since` (a UTC midnight, that meter's own) to `until`'s, by the name the
+ * ledger has for it: the provider's side of the meter mirror's totals. That
+ * is its catalog key, matched as `billing sync` matches it, or the
+ * provider's id for a credit hold 0.6 made. A meter the provider no longer
+ * has is left out. `null` when the provider cannot be read.
+ *
+ * @internal
  */
-function teamCustomersFinding(state: BillingOrganizationState): PreflightFinding {
-  if (!state.memberModel) {
-    return finding(
-      'billing-team-customers',
-      'warn',
-      'The provider organization does not have customer members on, so a workspace can\'t bill as a team customer with its owner as a member, and the billing portal can\'t open as the member who asked.',
-      'Turn on customer members (the member model) for the organization in the provider\'s settings, or ask the provider to.',
-    )
+export async function readMeterUsage(
+  target: PolarTarget,
+  since: Readonly<Record<string, number>>,
+  until: number,
+  provider: Pick<PolarProvider, 'meters'> = polarProvider(target),
+): Promise<Record<string, MeterIngested> | null> {
+  try {
+    const ingested: Record<string, MeterIngested> = {}
+    const held = await provider.meters.list()
+    for (const [name, from] of Object.entries(since)) {
+      const meter = held.find(item => isManaged(item, name)) ?? held.find(item => item.id === name)
+      if (meter) ingested[name] = { total: await provider.meters.total(meter.id, { from, until }), counts: meter.aggregation === 'count' }
+    }
+    return ingested
   }
-  if (!state.membersReadable) {
-    return finding(
-      'billing-team-customers',
-      'warn',
-      'BILLING_ACCESS_TOKEN can\'t read customer members — workspace checkouts and the billing portal will be refused at the provider.',
-      'Issue a new organization access token with the members:write and customer_sessions:write scopes (besides the ones it has), put it in .env.local, and run `npx nuxt-backend env push`.',
-    )
+  catch {
+    return null
   }
-  return finding('billing-team-customers', 'pass', 'Workspaces bill as team customers; the token reads customer members (it also needs members:write and customer_sessions:write, which a read can\'t check).')
 }
 
 /**
@@ -258,7 +203,7 @@ function customerEmailsFinding(state: BillingOrganizationState): PreflightFindin
   return finding(
     'billing-customer-emails',
     'warn',
-    `The provider's ${state.customerEmailsOff.map(name => name.replace(/[A-Z]/g, letter => ` ${letter.toLowerCase()}`)).join(', ')} customer email${state.customerEmailsOff.length === 1 ? ' is' : 's are'} off. Billing events reach people in the app only, so a renewal charge, a failed payment or an ended subscription would reach no inbox at all while the person is away, and a renewal or a trial's end would come without a reminder.`,
+    `The provider's ${state.customerEmailsOff.map(emailWords).join(', ')} customer email${state.customerEmailsOff.length === 1 ? ' is' : 's are'} off. Billing events reach people in the app only, so a renewal charge, a failed payment or an ended subscription would reach no inbox at all while the person is away, and a renewal or a trial's end would come without a reminder.`,
     'Turn the provider\'s customer emails back on in its dashboard (Settings, Customer notifications); the app never sends a copy of them.',
   )
 }
@@ -283,7 +228,7 @@ function checkoutLinksFinding(state: BillingOrganizationState): PreflightFinding
 }
 
 /** What stacked subscriptions risk, beside the free plan when the catalog has one. */
-function stackedSubscriptionsMessage(catalog: BillingCatalog, offered: number): string {
+function stackedSubscriptionsMessage(catalog: Catalog, offered: number): string {
   const free = freePlanOf(catalog)
   return free
     ? `The organization lets a customer hold several subscriptions at once beside the free plan (${free[0]}) — every billing entity holds it, so a checkout outside the package, which does not upgrade it in place, leaves the customer on two plans, and useBilling() reports only the first.`
@@ -291,62 +236,14 @@ function stackedSubscriptionsMessage(catalog: BillingCatalog, offered: number): 
 }
 
 /** The way out of stacked subscriptions: beside the free plan, one paid plan already makes two, so only the setting helps. */
-function stackedSubscriptionsFix(catalog: BillingCatalog): string {
+function stackedSubscriptionsFix(catalog: Catalog): string {
   return freePlanOf(catalog)
-    ? 'Turn multiple subscriptions off in the provider dashboard (or set `multipleSubscriptions` in setupBilling on purpose).'
+    ? 'Turn multiple subscriptions off in the provider dashboard (or set `billing.multipleSubscriptions` in defineBackend on purpose).'
     : 'Turn multiple subscriptions off in the provider dashboard, or keep a single plan in billing.catalog.ts.'
 }
 
-/** A product's live fixed prices as doctor shows them: each amount, and its currency when the provider names one. */
-function showPrices(prices: Record<string, number>): string {
-  return Object.entries(prices).map(([currency, amount]) => [amount, currency].filter(part => part !== '').join(' ')).join(', ')
-}
-
-/** Whether two products are priced the same amounts in the same currencies. */
-function samePrices(a: Record<string, number>, b: Record<string, number>): boolean {
-  const entries = (prices: Record<string, number>) => Object.entries(prices).map(([currency, amount]) => `${currency}:${amount}`).sort().join('|')
-  return entries(a) === entries(b)
-}
-
-/** What is wrong with one pack's gift twin, if anything. */
-function giftTwinProblem(key: string, state: BillingOrganizationState): string | undefined {
-  const twin = state.productByKey[`${key}-gift`]
-  if (!twin) return `${key} has no gift product`
-  if (twin.visibility !== 'private') return `${key}'s gift product is not private`
-  if ((twin.benefits ?? 0) > 0) return `${key}'s gift product carries benefits, which its purchaser would receive`
-  const pack = state.productByKey[key]
-  // A price that can't be read (no live fixed price) is not a match.
-  if (!pack?.prices || !twin.prices) return `${key}'s gift price can't be checked: the pack or its gift product has no live fixed price`
-  if (!samePrices(twin.prices, pack.prices)) return `${key}'s gift product is priced ${showPrices(twin.prices)}, the pack ${showPrices(pack.prices)}`
-  return undefined
-}
-
-/**
- * Whether every pack has its gift twin as `billing sync` makes it: there,
- * private, with no benefits, and at the pack's prices in every currency. A
- * missing or public twin, one that grants credits, or one at another price
- * sells gifts the catalog does not describe; a price that can't be read
- * can't be vouched for.
- */
-function giftTwinsFinding(packKeys: string[], state: BillingOrganizationState): PreflightFinding {
-  const problems = packKeys.flatMap(key => giftTwinProblem(key, state) ?? [])
-  return problems.length === 0
-    ? finding('billing-gift-twins', 'pass', 'Every pack has a private gift product at its price, with no benefits.')
-    : finding(
-        'billing-gift-twins',
-        'warn',
-        `${problems.join('; ')} — gifts of ${problems.length === 1 ? 'that pack' : 'those packs'} may be refused, sold at the wrong price, or grant their purchaser credits.`,
-        'Run `npx nuxt-backend billing sync`: it creates a missing gift product, moves one to its pack\'s prices in every currency, and detaches its benefits. Make a public one private in the provider dashboard.',
-      )
-}
-
-/** What is wrong with one plan's pass products, if anything: the free pass product and a purchase product per length. */
-function passProblem(key: string, months: readonly number[], state: BillingOrganizationState): string | undefined {
-  const pass = state.productByKey[passProductKey(key)]
-  if (!pass) return `${key} has no pass product`
-  if (pass.visibility !== 'private') return `${key}'s pass product is not private`
-  if (!pass.prices || !Object.values(pass.prices).every(amount => amount === 0)) return `${key}'s pass product is not free, so claiming it would charge a card`
-  if ((pass.benefits ?? 0) === 0) return `${key}'s pass product carries no benefits, so a workspace on it would hold nothing`
+/** What is wrong with one plan's gift products, if anything: a private one-time product per length, with no benefits. */
+function giftProductProblem(key: string, months: readonly number[], state: BillingOrganizationState): string | undefined {
   for (const length of months) {
     const purchase = state.productByKey[passPurchaseKey(key, length)]
     if (!purchase) return `${key} has no ${length}-month gift product`
@@ -357,74 +254,68 @@ function passProblem(key: string, months: readonly number[], state: BillingOrgan
 }
 
 /**
- * Whether every plan offered as a gift has its pass products as `billing
- * sync` makes them: a free, private pass product that carries the plan's
- * benefits, and a private one-time purchase product per length with none. A
- * missing or public one, a pass that charges, or a purchase that grants the
- * plan to its purchaser sells gifts the catalog does not describe.
+ * A plan a pass holds (a gift's, a reverse trial's) with no product of its
+ * own at any price: a pass of it runs on to its end date with the free
+ * plan's features and no plan credits (`billing.pass_product_missing`).
  */
-function passProductsFinding(plans: Array<[string, readonly number[]]>, state: BillingOrganizationState): PreflightFinding {
-  const problems = plans.flatMap(([key, months]) => passProblem(key, months, state) ?? [])
+function passPlanProblem(key: string, plan: CatalogPlan, state: BillingOrganizationState): string | undefined {
+  return pricedIntervals(plan).some(interval => state.productByKey[planProductKey(key, interval)]) ? undefined : `${key} has no plan product, so a pass of it grants none of the plan`
+}
+
+/**
+ * Whether every plan offered as a gift has its gift products as `billing
+ * sync` makes them: a private one-time product per length, with none of
+ * the plan's benefits; and whether every plan a pass holds (a gift's, a
+ * reverse trial's) has its own product. A missing gift product refuses
+ * that gift; a public one shows the plan where nobody should buy it; one
+ * with benefits grants its purchaser something the gift is for someone
+ * else; a missing plan product leaves a running pass on the free plan.
+ */
+function giftProductsFinding(plans: Array<[string, CatalogPlan, readonly number[]]>, state: BillingOrganizationState): PreflightFinding {
+  const problems = plans.flatMap(([key, plan, months]) => passPlanProblem(key, plan, state) ?? giftProductProblem(key, months, state) ?? [])
   return problems.length === 0
-    ? finding('billing-pass-products', 'pass', 'Every plan offered as a gift has a free pass product with its benefits, and a private purchase product per length.')
+    ? finding('billing-gift-products', 'pass', 'Every plan offered as a gift has a private gift product per length, with no benefits, and every plan a pass holds has its own product.')
     : finding(
-        'billing-pass-products',
+        'billing-gift-products',
         'warn',
-        `${problems.join('; ')} — gifts of ${problems.length === 1 ? 'that plan' : 'those plans'} may be refused, charge the recipient, or grant nothing.`,
-        'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private in the provider dashboard.',
+        `${problems.join('; ')} — gifts of ${problems.length === 1 ? 'that plan' : 'those plans'} may be refused, or grant their purchaser the plan, and a pass of a plan with no product runs on the free plan.`,
+        'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private, and detach a benefit, in the provider dashboard.',
       )
 }
 
 /**
- * The credit benefit a plan's product at one interval grants, as `billing
- * sync` names it: `<plan>-credits` monthly (and yearly on a monthly meter
- * cycle), `<plan>-credits-year` yearly. `undefined` for a plan with no
- * credits every cycle (none, or welcome credits granted once).
+ * What each plan product that exists lacks of the catalog's features. A
+ * product not made yet is left to `billing sync`, which makes it with them.
+ * Credits are no benefit: the credit ledger grants them.
  */
-function planCreditBenefit(key: string, plan: CatalogPlan, interval: CatalogInterval): string | undefined {
-  const monthly = interval === 'month' || plan.meterCycle === 'month'
-  if (!plan.credits || plan.credits.once || planCreditUnits(plan.credits, monthly ? 'month' : interval) === undefined) return undefined
-  return monthly ? `${key}-credits` : `${key}-credits-${interval}`
-}
-
-/**
- * What each plan product that exists lacks of the catalog's benefits: its
- * credit grant for its cycle and its features. A product not made yet is
- * left to `billing sync`, which makes it with them. A credit grant under
- * another of the plan's credit keys (a yearly product made before plans had
- * intervals carries `<plan>-credits`) counts as its grant.
- */
-function planBenefitProblems(catalog: BillingCatalog, state: BillingOrganizationState): string[] {
+function planFeatureProblems(catalog: Catalog, state: BillingOrganizationState): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).flatMap((interval) => {
     const productKey = planProductKey(key, interval)
     const carried = state.productByKey[productKey]?.benefitKeys
     if (!carried) return []
-    const credits = planCreditBenefit(key, plan, interval)
-    const lacks = [
-      ...(credits && !carried.some(name => name === `${key}-credits` || name.startsWith(`${key}-credits-`)) ? [credits] : []),
-      ...(plan.features ?? []).filter(feature => feature in (catalog.features ?? {}) && !carried.includes(feature)),
-    ]
+    const lacks = (plan.features ?? []).filter(feature => feature in (catalog.features ?? {}) && !carried.includes(feature))
     return lacks.length > 0 ? [`product ${productKey} lacks ${lacks.join(', ')}`] : []
   }))
 }
 
 /**
- * Whether every plan product carries the benefits the catalog gives the
- * plan: a product found by its key keeps what it was made with, so a grant
- * or a feature the catalog added since, or one another app's catalog left
- * off, reaches none of its subscribers until it is attached.
+ * Whether every plan product carries the features the catalog gives the
+ * plan: a product found by its key keeps what it was made with, so a
+ * feature the catalog added since, or one another app's catalog left off,
+ * is missing from the provider's pages until it is attached. The app grants
+ * it from the catalog either way.
  */
-function planBenefitsFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
-  const granting = Object.values(catalog.plans ?? {}).some(plan => !plan.retired && ((plan.credits && !plan.credits.once) || (plan.features ?? []).length > 0))
+function planFeaturesFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
+  const granting = Object.values(catalog.plans ?? {}).some(plan => !plan.retired && (plan.features ?? []).length > 0)
   if (!granting) return []
-  const problems = planBenefitProblems(catalog, state)
+  const problems = planFeatureProblems(catalog, state)
   return [problems.length === 0
-    ? finding('billing-plan-benefits', 'pass', 'Every plan product carries the credits and features the catalog gives its plan.')
+    ? finding('billing-plan-features', 'pass', 'Every plan product carries the features the catalog gives its plan.')
     : finding(
-        'billing-plan-benefits',
+        'billing-plan-features',
         'warn',
-        `${problems.join('; ')}: ${problems.length === 1 ? 'its' : 'their'} subscribers are granted none of it.`,
-        'Run `npx nuxt-backend billing sync`: it attaches a missing benefit to the product that exists, and the provider grants it to the product\'s current subscribers too. A product that grants other credits on the same meter is drift there: swap them in the provider dashboard.',
+        `${problems.join('; ')}: ${problems.length === 1 ? 'its' : 'their'} subscribers do not see it in the provider's portal. The app grants it from your catalog all the same.`,
+        'Run `npx nuxt-backend billing sync`: it attaches a missing feature to the product that exists, and the provider lists it to the product\'s current subscribers too.',
       )]
 }
 
@@ -433,7 +324,7 @@ function planBenefitsFinding(catalog: BillingCatalog, state: BillingOrganization
  * presentment currency: the provider makes no product without one, so
  * `billing sync` refuses the catalog before it creates anything.
  */
-function currencyFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function currencyFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   const organization = state.defaultCurrency
   if (!organization || (!catalog.plans && !catalog.packs)) return []
   const missing = missingOrganizationCurrency(catalog, catalog.currency?.toLowerCase() ?? organization, organization)
@@ -447,44 +338,39 @@ function currencyFinding(catalog: BillingCatalog, state: BillingOrganizationStat
       )]
 }
 
-/** What each plan and pack product the catalog sells is priced and grants, as `billing sync` makes it, by product key. */
-function catalogTerms(catalog: BillingCatalog, currency: string | undefined): Array<{ key: string, amounts: Array<[string | undefined, number]>, units?: number }> {
+/** What each plan and pack product the catalog sells is priced, as `billing sync` makes it, by product key. */
+function catalogTerms(catalog: Catalog, currency: string | undefined): Array<{ key: string, amounts: Array<[string | undefined, number]> }> {
   const plans = Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).map((interval) => {
-    const grantInterval = interval === 'year' && plan.meterCycle === 'month' ? 'month' : interval
-    const units = plan.credits && !plan.credits.once ? planCreditUnits(plan.credits, grantInterval) : undefined
     const amounts = planPricesByCurrency(plan, currency).flatMap(([code, byInterval]) => {
       const amount = byInterval[interval]
       return amount === undefined ? [] : [[code, amount] as [string | undefined, number]]
     })
-    return { key: planProductKey(key, interval), amounts, ...(units === undefined ? {} : { units }) }
+    return { key: planProductKey(key, interval), amounts }
   }))
-  const packs = Object.entries(catalog.packs ?? {}).map(([key, pack]) => ({ key, amounts: packPricesByCurrency(pack, currency), units: pack.credits.units }))
+  const packs = Object.entries(catalog.packs ?? {}).map(([key, pack]) => ({ key, amounts: packPricesByCurrency(pack, currency) }))
   return [...plans, ...packs]
 }
 
-/** How one product drifted from the catalog: each price, in a currency both name, and its credit grant's units. */
+/** How one product drifted from the catalog: each price, in a currency both name. */
 function termsDrift(terms: ReturnType<typeof catalogTerms>[number], live: BillingOrganizationState['productByKey'][string]): string[] {
   const prices = live.prices ?? {}
   const values = Object.values(prices)
-  const drift = terms.amounts.flatMap(([code, amount]) => {
+  return terms.amounts.flatMap(([code, amount]) => {
     // A price that names no currency is in the organization's default: the one live price, when there is one.
     const current = code === undefined ? (values.length === 1 ? values[0] : undefined) : prices[code]
     const unit = code ? ` ${code}` : ''
     return current === undefined || current === amount ? [] : [`${terms.key} is priced ${current}${unit}, the catalog ${amount}${unit}`]
   })
-  if (terms.units !== undefined && live.creditUnits !== undefined && live.creditUnits !== terms.units) drift.push(`${terms.key} grants ${live.creditUnits} credits, the catalog ${terms.units}`)
-  return drift
 }
 
 /**
- * Whether each plan and pack product is priced and grants credits as the
- * catalog says. `billing sync` makes a product once and never rewrites it
- * (an order references its price), so a price or a grant changed since, in
- * either place, is drift: customers pay and receive what the provider has,
- * while the pricing page reads the catalog's credits. A product not made
- * yet is left to `billing sync`.
+ * Whether each plan and pack product is priced as the catalog says.
+ * `billing sync` makes a product once and never rewrites it (an order
+ * references its price), so a price changed since, in either place, is
+ * drift: customers pay what the provider has, while the pricing page reads
+ * the catalog. A product not made yet is left to `billing sync`.
  */
-function catalogDriftFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function catalogDriftFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   const made = catalogTerms(catalog, catalog.currency?.toLowerCase() ?? state.defaultCurrency).flatMap((entry) => {
     const live = state.productByKey[entry.key]
     return live ? [{ entry, live }] : []
@@ -493,64 +379,40 @@ function catalogDriftFinding(catalog: BillingCatalog, state: BillingOrganization
   if (made.length === 0) return []
   const problems = made.flatMap(({ entry, live }) => termsDrift(entry, live))
   return [problems.length === 0
-    ? finding('billing-catalog-drift', 'pass', 'Every plan and pack product is priced and grants credits as billing.catalog.ts says.')
+    ? finding('billing-catalog-drift', 'pass', 'Every plan and pack product is priced as billing.catalog.ts says.')
     : finding(
         'billing-catalog-drift',
         'warn',
-        `${problems.join('; ')} (prices in the currency's smallest unit): customers pay and receive what the provider has, not what billing.catalog.ts says.`,
-        'A price: put billing.catalog.ts back to what the provider sells, or rename the key to publish a new product at the catalog\'s price (the provider never rewrites a price that carries orders). A credit grant: change it in the provider dashboard (new grants follow it), or put the catalog back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+        `${problems.join('; ')} (prices in the currency's smallest unit): customers pay what the provider has, not what billing.catalog.ts says.`,
+        'Put billing.catalog.ts back to what the provider sells, or rename the key to publish a new product at the catalog\'s price (the provider never rewrites a price that carries orders). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
       )]
 }
 
-/** The plan pass finding, for a catalog that offers a plan as a gift. */
-function passFindings(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
-  const giftable = giftablePlans(catalog).map(([key, , months]) => [key, months] as [string, readonly number[]])
-  return giftable.length > 0 ? [passProductsFinding(giftable, state)] : []
+/**
+ * The credit benefits the package attached to its products before the
+ * credit ledger granted credits: the ledger grants them now, so a product
+ * that still carries one has the provider grant its credits a second time
+ * on its meter, a balance nothing in the app reads or spends. Only the
+ * products the catalog sells: another app's on the organization are its own.
+ */
+function creditFeaturesFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
+  const sold = new Set(productKeys(catalog).flatMap(key => [key, planProductKey(key, 'year')]))
+  const carrying = Object.entries(state.productByKey).filter(([key, product]) => sold.has(key) && (product.creditBenefits ?? 0) > 0).map(([key]) => key).sort()
+  if (carrying.length === 0) return []
+  return [finding(
+    'billing-credit-features',
+    'warn',
+    `${carrying.join(', ')} still ${carrying.length === 1 ? 'carries' : 'carry'} a credit benefit the package attached before the credit ledger granted credits: the provider grants those credits too, on its meter, beside the ledger's balance the app spends.`,
+    'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from the products this app sells (`--dry-run` lists each one first), and never a benefit of your own.',
+  )]
 }
 
-/**
- * A package as `require` resolves it: its directory and version, read off its
- * own manifest — through `<name>/package.json` where the package exports it,
- * else its entry point and up to the nearest manifest of that name. `null`
- * when it does not resolve.
- */
-function resolvePackage(require: NodeJS.Require, name: string): { dir: string, version: string } | null {
-  for (const request of [`${name}/package.json`, name]) {
-    try {
-      let dir = dirname(require.resolve(request))
-      while (dir !== dirname(dir)) {
-        const manifest = join(dir, 'package.json')
-        // Read, not required: a require is cached for the life of the process.
-        const parsed = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) as { name?: string, version?: string } : null
-        if (parsed?.name === name && parsed.version) return { dir, version: parsed.version }
-        dir = dirname(dir)
-      }
-    }
-    catch {
-      // Not resolvable this way (an exports map without it, no entry for require): try the next.
-    }
-  }
-  return null
-}
-
-/**
- * Whether the provider SDK the billing component runs on is the line it is
- * built on: `@convex-dev/polar` 0.9 needs the 0.x SDK, which 1.0 rewrote.
- * The SDK is resolved where the component resolves it (its peer, from the
- * component's own location, reached through the app or through
- * nuxt-backend), else from the app. No finding when it does not resolve.
- */
-export function providerSdkFindings(rootDir: string): PreflightFinding[] {
-  const requireFrom = (dir: string) => createRequire(join(dir, 'package.json'))
-  const app = requireFrom(rootDir)
-  const backend = resolvePackage(app, 'nuxt-backend')
-  const component = resolvePackage(app, '@convex-dev/polar') ?? (backend ? resolvePackage(requireFrom(backend.dir), '@convex-dev/polar') : null)
-  const sdk = resolvePackage(component ? requireFrom(component.dir) : app, '@polar-sh/sdk') ?? (component ? resolvePackage(app, '@polar-sh/sdk') : null)
-  if (!sdk) return []
-  const { version } = sdk
-  return [Number.parseInt(version, 10) >= 1
-    ? finding('billing-provider-sdk', 'warn', `The billing component (@convex-dev/polar 0.9) resolves @polar-sh/sdk ${version}, but it is built on the 0.x SDK, which 1.0 rewrote: checkout, the portal and webhook parsing break on it.`, 'Pin "@polar-sh/sdk": "^0.49.0" in package.json and reinstall, until nuxt-backend supports the 1.x SDK.')
-    : finding('billing-provider-sdk', 'pass', `The billing component resolves @polar-sh/sdk ${version}, the line it is built on.`)]
+/** The gift products finding, for a catalog that offers a plan as a gift or runs a reverse trial. */
+function giftFindings(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
+  const giftable: Array<[string, CatalogPlan, readonly number[]]> = giftablePlans(catalog)
+  const trials = Object.entries(catalog.plans ?? {}).filter(([key, plan]) => plan.trial?.pass && !plan.retired && !giftable.some(([gifted]) => gifted === key)).map(([key, plan]): [string, CatalogPlan, readonly number[]] => [key, plan, []])
+  const plans = [...giftable, ...trials]
+  return plans.length > 0 ? [giftProductsFinding(plans, state)] : []
 }
 
 /**
@@ -590,7 +452,7 @@ function skippedOrganizationFinding(prod: boolean): PreflightFinding {
     'billing-organization',
     'warn',
     `The ${prod ? 'production' : 'dev'} deployment holds BILLING_ACCESS_TOKEN, and the env doctor reads here does not, so the checks that read the provider were skipped: its organization's settings against the catalog (subscriptions, proration, trials, portal, emails, team customers, checkout links, gift and pass products, feature benefits), the webhook endpoint and the customer mappings.`,
-    `Run them with the deployment's token in the env: \`BILLING_ACCESS_TOKEN=<the deployment's token>${prod ? ' BACKEND_ENVIRONMENT=production' : ''} npx nuxt-backend doctor${flag} --only billing\`, or keep it in .env.local.`,
+    `Run them with the deployment's token in the env: \`BILLING_ACCESS_TOKEN=<the deployment's token>${prod ? ' BACKEND_ENVIRONMENT=production' : ''} npx nuxt-backend doctor${flag} --only billing\`${prod ? '' : ', or keep it in .env.local'}.`,
   )
 }
 
@@ -601,7 +463,7 @@ function skippedOrganizationFinding(prod: boolean): PreflightFinding {
  *
  * @internal
  */
-export function meterUsageFindings(catalog: BillingCatalog): PreflightFinding[] {
+export function meterUsageFindings(catalog: Catalog): PreflightFinding[] {
   const meters = Object.keys(catalog.meters ?? {})
   if (meters.length === 0) return []
   const plans = Object.values(catalog.plans ?? {})
@@ -621,7 +483,7 @@ export function meterUsageFindings(catalog: BillingCatalog): PreflightFinding[] 
 }
 
 export function collectBillingFindings(
-  catalog: BillingCatalog | null,
+  catalog: Catalog | null,
   state: BillingOrganizationState | null,
   { tokenPresent, deployedToken = null }: { tokenPresent: boolean, deployedToken?: { prod: boolean } | null },
 ): PreflightFinding[] {
@@ -635,9 +497,7 @@ export function collectBillingFindings(
   // is not retired — a monthly and a yearly price switch like two plans.
   const sold = plans.filter(([, plan]) => !plan.retired)
   const offered = sold.reduce((count, [, plan]) => count + pricedIntervals(plan).length, 0)
-  const packs = Object.entries(catalog.packs ?? {})
   const features = Object.keys(catalog.features ?? {})
-  const grantsCredits = [...plans, ...packs].some(([, product]) => product.credits)
 
   findings.push(...meterUsageFindings(catalog), ...promotionLimitsFinding(catalog))
 
@@ -663,16 +523,16 @@ export function collectBillingFindings(
       )
     : finding('billing-proration', 'pass', `Plan changes are settled as '${state.prorationBehavior}'.`))
 
-  findings.push(state.benefitRevocationGracePeriod > 0 && (features.length > 0 || grantsCredits)
+  findings.push(state.benefitRevocationGracePeriod > 0 && features.length > 0
     ? finding(
-        'billing-benefit-grace',
+        'billing-feature-grace',
         'warn',
-        `Benefits stay granted for a grace period (${state.benefitRevocationGracePeriod}) after a subscription ends — useFeatures().has() keeps returning true and granted credits stay spendable for that long.`,
-        'Set the benefit revocation grace period to 0 in the provider dashboard if access must stop the moment a subscription ends.',
+        `Features stay granted for a grace period (${state.benefitRevocationGracePeriod}) after a subscription ends — the provider's customer portal keeps listing the plan's features for that long.`,
+        'Set the grace period of revoked benefits to 0 in the provider dashboard if access must stop the moment a subscription ends.',
       )
-    : finding('billing-benefit-grace', 'pass', state.benefitRevocationGracePeriod > 0
-        ? `A benefit revocation grace period (${state.benefitRevocationGracePeriod}) is set, and the catalog grants no benefits.`
-        : 'Benefits are revoked as soon as a subscription ends.'))
+    : finding('billing-feature-grace', 'pass', state.benefitRevocationGracePeriod > 0
+        ? `A grace period (${state.benefitRevocationGracePeriod}) is set, and the catalog has no features.`
+        : 'Features are revoked as soon as a subscription ends.'))
 
   const trialPlans = sold.filter(([, plan]) => plan.trial && !plan.trial.pass)
   findings.push(trialPlans.length > 0 && !state.preventTrialAbuse
@@ -700,23 +560,22 @@ export function collectBillingFindings(
 
   findings.push(customerEmailsFinding(state))
   findings.push(...promotionPortalFinding(catalog, state))
-  findings.push(teamCustomersFinding(state))
   findings.push(...checkoutLinksFinding(state))
   findings.push(...currencyFinding(catalog, state))
-  findings.push(...planBenefitsFinding(catalog, state))
+  findings.push(...planFeaturesFinding(catalog, state))
   findings.push(...catalogDriftFinding(catalog, state))
-  if (packs.length > 0) findings.push(giftTwinsFinding(packs.map(([key]) => key), state))
-  findings.push(...passFindings(catalog, state))
+  findings.push(...creditFeaturesFinding(catalog, state))
+  findings.push(...giftFindings(catalog, state))
 
   if (features.length > 0) {
-    const legacy = features.filter(key => state.benefitTypeByKey[key] === 'custom')
+    const legacy = features.filter(key => state.featureKindByKey[key] === 'note')
     findings.push(legacy.length === 0
-      ? finding('billing-feature-benefits', 'pass', 'Feature benefits use the provider\'s native feature-flag type.')
+      ? finding('billing-feature-flags', 'pass', 'Every catalog feature is the provider\'s native feature flag.')
       : finding(
-          'billing-feature-benefits',
+          'billing-feature-flags',
           'warn',
-          `Feature benefit${legacy.length === 1 ? '' : 's'} ${legacy.join(', ')} still ${legacy.length === 1 ? 'is' : 'are'} the generic custom type — the customer portal lists ${legacy.length === 1 ? 'it' : 'them'} as a note rather than a feature.`,
-          'Delete them in the provider dashboard (or drop their managed tag) and re-run `npx nuxt-backend billing sync` to recreate them as feature flags — gating matches on the metadata key either way, so useFeatures() keeps working meanwhile.',
+          `Feature${legacy.length === 1 ? '' : 's'} ${legacy.join(', ')} still ${legacy.length === 1 ? 'is' : 'are'} the generic custom type — the customer portal lists ${legacy.length === 1 ? 'it' : 'them'} as a note rather than a feature.`,
+          'Delete them in the provider dashboard (or drop their managed tag) and re-run `npx nuxt-backend billing sync` to recreate them as feature flags — gating reads your catalog either way, so useFeatures() keeps working meanwhile.',
         ))
   }
 
@@ -724,7 +583,7 @@ export function collectBillingFindings(
 }
 
 /** The catalog's promotions that still run: every discount it does not retire. */
-function runningPromotions(catalog: BillingCatalog): Array<[string, NonNullable<BillingCatalog['discounts']>[string]]> {
+function runningPromotions(catalog: Catalog): Array<[string, NonNullable<Catalog['discounts']>[string]]> {
   return Object.entries(catalog.discounts ?? {}).filter(([, discount]) => !discount.retired)
 }
 
@@ -734,7 +593,7 @@ function runningPromotions(catalog: BillingCatalog): Array<[string, NonNullable<
  * a public one is redeemed by whoever finds it. No finding without a
  * promotion.
  */
-function promotionLimitsFinding(catalog: BillingCatalog): PreflightFinding[] {
+function promotionLimitsFinding(catalog: Catalog): PreflightFinding[] {
   const promotions = runningPromotions(catalog)
   if (promotions.length === 0) return []
   const open = promotions.flatMap(([key, discount]) => {
@@ -758,7 +617,7 @@ function promotionLimitsFinding(catalog: BillingCatalog): PreflightFinding[] {
  * the portal carries it onto plans it was never for. No finding without a
  * promotion.
  */
-function promotionPortalFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function promotionPortalFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   if (runningPromotions(catalog).length === 0) return []
   const scoped = scopedForeverDiscounts(catalog)
   if (scoped.length === 0 || !state.portal.updatePlan) {
@@ -779,11 +638,11 @@ function promotionPortalFinding(catalog: BillingCatalog, state: BillingOrganizat
 /**
  * The catalog keys the production ids lack: every price of a plan still
  * sold (`pro`, `pro:year`), every pack, every meter and every promotion,
- * as `billing sync --env production` writes them into
+ * as `billing sync --prod` writes them into
  * `billing.generated.ts`. A retired plan or promotion sells nothing new,
  * so it is not asked for.
  */
-export function missingProductionIds(catalog: BillingCatalog, ids: Partial<CatalogIds> | undefined): string[] {
+export function missingProductionIds(catalog: Catalog, ids: Partial<ProviderIds> | undefined): string[] {
   const products = ids?.products ?? {}
   const plans = Object.entries(catalog.plans ?? {})
     .filter(([, plan]) => !plan.retired)
@@ -806,12 +665,12 @@ export function missingProductionIds(catalog: BillingCatalog, ids: Partial<Catal
  * sync` reports that).
  */
 export async function productionCatalogFindings(rootDir: string, environment: 'sandbox' | 'production' | 'unset' | 'unread', launched = true): Promise<PreflightFinding[]> {
-  let catalog: BillingCatalog | undefined
-  let ids: Partial<CatalogIds> | undefined
+  let catalog: Catalog | undefined
+  let ids: Partial<ProviderIds> | undefined
   try {
     catalog = (await loadCatalog(rootDir))?.catalog
     if (!catalog) return []
-    ids = (await loadGenerated(rootDir)).production
+    ids = (await loadGenerated(rootDir)).production?.polar
   }
   catch {
     return []
@@ -819,7 +678,7 @@ export async function productionCatalogFindings(rootDir: string, environment: 's
   const missing = missingProductionIds(catalog, ids)
   if (missing.length === 0) return [finding('billing-catalog-production', 'pass', 'Every plan price, pack, meter and promotion of the catalog has its production id.')]
   const gap = `The catalog has no production id for ${missing.join(', ')}`
-  const hint = 'Run npx nuxt-backend billing sync --env production, and commit the billing.generated.ts it writes.'
+  const hint = 'Run npx nuxt-backend billing sync --prod --yes, and commit the billing.generated.ts it writes.'
   if (environment !== 'production') return [finding('billing-catalog-production', 'warn', `${gap}: once production bills in the production environment, their checkout is refused.`, hint)]
   // Before billing launches, production sells nothing anyway: the gap is a step of the launch.
   return [launched

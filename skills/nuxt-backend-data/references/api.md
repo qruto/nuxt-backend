@@ -17,76 +17,32 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useSearch()` | Reactive, debounced full-text search. |
 | `useWorkflowStatus()` | Reactively track a durable Workflow's status. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
-| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/storage.ts`. |
-| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, where the deployment checks it. |
+| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`. |
+| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
 | `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
+| `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
 
 ## Components
 
 | Component | What it renders |
 |---|---|
 | `<ConnectionStatus>` | The live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile. |
-| `<UploadField>` | A labelled file field that uploads through the upload URL `setupStorage` mints, then calls `claim`, where the deployment checks the file. |
+| `<UploadField>` | A labelled file field that uploads through the upload URL the storage domain mints, then calls `claim`, where the deployment checks the file. |
 
 ## Import paths
 
-### `nuxt-backend/functions`
-
-| Export | What it is |
-|---|---|
-| `BACKEND_ERRORS` | Every code the package throws, with the HTTP status an auth route answers it with and the validator its data is checked against where it is thrown. |
-| `backendError()` | Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. |
-| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
-| `RECENT_SIGN_IN_SECONDS` | How recent a sign-in a sensitive action takes, in seconds: ten minutes. |
-| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by scaffold function (`module:export`, as the client calls it). |
-| `defineRetention()` | Delete a table's rows once they pass an age, a batch per transaction, until none is left. |
-| `scheduleRetention()` | Start every retention rule that has a `schedule` from your `backend/crons.ts`: one cron each, named after the rule's `fn`. |
-| `normalizeEmail()` | The address trimmed and lower-cased: the form to store and compare it in, so `Ana@Example.com ` and `ana@example.com` are one person. |
-| `randomToken()` | A random token from the platform's secure random source: 32 bytes by default, written as 43 URL-safe characters (`A-Z a-z 0-9 - _`), so it goes into a path or a query as it is. |
-| `sha256Hex()` | The text's SHA-256 as 64 lower-case hex characters, from its UTF-8 bytes. |
-| `createFunctions()` | Every access tier of your backend, from one call in `backend/functions.ts`: each a drop-in `{ query, mutation, action }` that checks the caller before the handler runs. |
-| `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
-
-Types: `BackendError`, `BackendErrorArgs`, `BackendErrorCode`, `BackendErrorData`, `BackendErrorPayload`, `RetentionArgs`, `RetentionOptions`, `RetentionResult`, `RetentionSchedule`, `SensitiveAction`, `SensitiveLimit`, `AuthorizationComponents`, `AuthorizationCtx`, `FunctionUser`, `AuthorizationWorkspace`, `CallerRule`, `FunctionWorkspace`, `FunctionDeclaration`, `FunctionsRateLimiter`, `FunctionsBilling`, `FunctionsComponents`, `CreateFunctionsOptions`.
-
-### `nuxt-backend/search`
+### `nuxt-backend/data`
 
 | Export | What it is |
 |---|---|
 | `search()` | A fluent, type-safe builder over Convex's native full-text search. |
-| `defineSearch()` | Define a ready-to-call Convex search query from a search-index config. |
-
-Types: `SearchConfig`.
-
-### `nuxt-backend/workflows`
-
-| Export | What it is |
-|---|---|
-| `setupWorkflows()` | Configure the Workflow component for durable, long-running, multi-step functions. |
-| `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
-
-Types: `WorkflowId`, `WorkflowStatus`, `WorkflowComponents`, `EmailSequenceStep`.
-
-### `nuxt-backend/storage`
-
-| Export | What it is |
-|---|---|
-| `setupStorage()` | Checked uploads, expiring private URLs and share links on Convex file storage, kept in the `backend` component's storage beside one owner record per file: the orphan sweep, an account's export and its erasure see every file the app keeps. |
-| `DEFAULT_ACCEPTED_TYPES` | The types `setupStorage` keeps by default: raster images whose metadata it strips. |
-| `DEFAULT_MAX_FILE_SIZE` | The largest file `setupStorage` keeps by default: 10 MB. |
-| `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
-| `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
+| `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
+| `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
+| `MAX_SIGNED_URL_TTL` | The longest a signed URL works: seven days. |
+| `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
 | `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
 
-Types: `FileOwner`, `StoredFile`, `ResolvedShareLink`, `ShareLinkState`, `MintedShareLink`, `StorageApi`, `StorageReadCtx`, `StorageWriteCtx`, `ShareCtx`, `ShareMutationCtx`, `EnabledShareLink`, `ShareableOptions`, `UploadSafety`, `AcceptUploadOptions`, `StorageQuota`, `SetupStorageOptions`, `Storage`, `StorageComponents`.
-
-### `nuxt-backend/presence`
-
-| Export | What it is |
-|---|---|
-| `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
-
-Types: `PresenceComponents`, `PresenceRoomCheck`, `SetupPresenceOptions`, `RoomMember`, `PresenceSetup`.
+Types: `RoomMember`, `PresenceOptions`, `SearchOptions`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.

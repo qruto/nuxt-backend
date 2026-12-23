@@ -4,19 +4,23 @@ import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import { api } from '../../src/convex/components/backend/_generated/api'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import schema from '../../src/convex/components/backend/schema'
-import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/account-data'
+import component, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import { api } from '#hub/component-api'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import schema from '#hub/component-schema'
+import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data'
 import { ACCOUNT_EXPORT_LINK_MS, ACCOUNT_EXPORTS_PER_DAY, ERASURE_ATTEMPTS, ERASURE_PARTICIPANTS } from '../../src/convex/components/backend/account'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAccount } from '../../src/convex/integrations/account'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { addressDigest } from '../../src/convex/waitlist-rules'
+import { getBackendError } from '#hub/errors'
+import { setupAccount } from '#hub/account'
+import { setupAudit } from '#hub/audit'
+import { addressDigest } from '../../src/convex/access/waitlist/rules'
 import { unzipSync } from 'fflate'
+import { seedRecordCustomer } from '../helpers/billing-records'
+import { exportedAccount } from '../helpers/account-export'
+import { EXPORT_SOURCES } from '../../src/convex/components/backend/exports'
+import { exportReader } from '../../src/convex/auth/account/export'
 
-/** The late rounds the app's part of an erasure retries a participant in, past its quick retries (integrations/account.ts). */
+/** The late rounds the app's part of an erasure retries a participant in, past its quick retries (auth/account/index.ts). */
 const LATE_ROUNDS = 3
 
 // Export and complete erasure. First the component on its own: the erasure
@@ -76,6 +80,16 @@ describe('the erasure sweep', () => {
       await ctx.db.insert('invitation', { organizationId: shared, email: 'next@example.com', role: 'member', status: 'pending', expiresAt: now + 86_400_000, createdAt: now, inviterId: stays })
       for (const entityId of [personal, solo, gone, shared]) {
         await ctx.db.insert('billingEntitlements', { userId: entityId, customerId: `cus-${entityId}`, activeProductIds: [], benefits: [], meters: [], updatedAt: now })
+      }
+      // The records of its own workspace, and of the one that stays.
+      for (const entityId of [personal, shared]) {
+        const of = (id: string) => `${id}-${entityId}`
+        await ctx.db.insert('billingCustomers', { provider: 'polar', customerId: of('cus'), entityId, kind: 'workspace', createdAt: now })
+        await ctx.db.insert('billingSubscriptions', { provider: 'polar', subscriptionId: of('sub'), entityId, customerId: of('cus'), productId: 'p', status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: now, currentPeriodEnd: null, trialEnd: null, endedAt: null, amount: 900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: now, createdAt: now })
+        await ctx.db.insert('billingOrders', { provider: 'polar', orderId: of('ord'), entityId, customerId: of('cus'), productId: 'p', subscriptionId: of('sub'), checkoutId: null, reason: 'subscription_create', amount: 900, taxAmount: 0, currency: 'usd', periodStart: null, periodEnd: null, paidAt: now, metadata: {}, providerUpdatedAt: now, invoiceNumber: null, status: 'paid', refundedAmount: 0, announced: true })
+        await ctx.db.insert('billingReversals', { provider: 'polar', refundId: of('ref'), kind: 'refund', orderId: of('ord'), status: 'succeeded', amount: 100, currency: 'usd', reason: null, createdAt: now, providerUpdatedAt: now, entityId, counted: 100 })
+        await ctx.db.insert('billingCheckouts', { provider: 'polar', entityId, productId: 'p', key: 'k', fingerprint: 'f', status: 'completed', checkoutId: of('co'), createdAt: now, expiresAt: now })
+        await ctx.db.insert('billingEffects', { effectId: of('fx'), kind: 'order.paid', provider: 'polar', entityId, data: {}, status: 'done', attempts: 1, nextAttemptAt: now, createdAt: now, doneAt: now })
       }
       await ctx.db.insert('billingSubscriptionChanges', { subscriptionId: 'sub_1', userId: personal, pendingChange: null, resumesAt: null, modifiedAt: now })
       await ctx.db.insert('billingDiscountAttempts', { userId: personal, refused: 1, windowStart: now })
@@ -162,7 +176,10 @@ describe('the erasure sweep', () => {
   /** Every row of every table of the component. */
   const everything = () => root.run(async ctx => Object.fromEntries(await Promise.all(Object.keys(schema.tables).map(async table => [table, await ctx.db.query(table as 'user').collect()] as const))))
 
-  const erase = async (target: { userId?: string, email?: string }) => {
+  /** The alerts raised so far, as they are handed over. */
+  const alertsRaised = () => root.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.name.includes('alerts')).map(job => (job.args[0] as { alert: { key: string } }).alert))
+
+  const erase = async (target: { userId?: string, email?: string, workspaceId?: string }) => {
     const plan = await root.mutation(api.account.forget, target)
     await root.finishAllScheduledFunctions(() => vi.runAllTimers())
     return plan
@@ -209,6 +226,9 @@ describe('the erasure sweep', () => {
     expect(tables.inboundMessages).toEqual([expect.objectContaining({ emailId: 'em_3', userId: seeded.stays })])
     expect(tables.replyAddresses).toEqual([expect.objectContaining({ token: 'bbbbbbbbbbbbbbbb', userId: seeded.stays })])
     expect(tables.billingEntitlements!.map(row => (row as { userId: string }).userId)).toEqual([seeded.shared])
+    for (const table of ['billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects']) {
+      expect(tables[table]!.map(row => (row as { entityId: string }).entityId), table).toEqual([seeded.shared])
+    }
     // A welcome grant keeps its digest, so signing up again gets none, and no longer names the workspace it went to.
     expect(tables.billingWelcomes).toEqual([expect.objectContaining({ address: 'digest-of-gone', entityId: '' }), expect.objectContaining({ address: 'digest-of-stays', entityId: seeded.shared })])
     expect(tables.notifications).toEqual([expect.objectContaining({ userId: seeded.stays, type: 'workspace.member_removed', actorId: expect.stringMatching(/^erased:/) })])
@@ -252,6 +272,66 @@ describe('the erasure sweep', () => {
     expect(JSON.stringify([tables.reports, tables.reportSubjects, tables.reportDecisions, tables.reportAppeals])).not.toContain('Gone')
     // Its own row goes last, with the address it held.
     expect(tables.accountErasures).toEqual([])
+  })
+
+  test('leaves nothing of a deleted workspace in any table, and its members\' own rows as they were', async () => {
+    const { gone, stays, shared, personal } = await seed()
+    await root.run(async (ctx) => {
+      const now = Date.now()
+      await ctx.db.insert('aiRequests', { streamId: 's2', name: 'chat', entityId: shared, userId: stays, args: '{"prompt":"hi"}', cost: 1, externalId: 'y', status: 'reserved', createdAt: now })
+      await ctx.db.insert('billingRenewalConsents', { checkoutId: 'co_3', entityId: shared, userId: stays, productId: 'p', amount: 900, currency: 'usd', interval: 'month', intervalCount: 1, createdAt: now, consentedAt: now })
+      await ctx.db.insert('inboundMessages', { emailId: 'em_9', route: 'workspace', to: 'acme@in.example.com', from: 'client@example.com', subject: 'Hello', attachments: [], receivedAt: now, workspaceId: shared })
+      await ctx.db.insert('flagOverrides', { key: 'beta', override: { workspaces: [shared, personal] }, updatedAt: now })
+      await ctx.db.insert('files', { storageId: await ctx.storage.store(new Blob(['x'])), userId: stays, workspaceId: shared, holder: shared, contentType: 'text/plain', status: 'ready', size: 1, createdAt: now } as never)
+    })
+    const before = await everything()
+    expect(await erase({ workspaceId: shared })).toEqual({ deleted: [shared], left: [] })
+
+    const after = await everything()
+    expect(after.billingDeletions).toEqual([expect.objectContaining({ entityId: shared })])
+    for (const [table, rows] of Object.entries(after)) {
+      // What a member's own AI calls cost stays with the member, under the id of whoever paid.
+      if (!['billingDeletions', 'aiCosts'].includes(table)) expect(JSON.stringify(rows), `${table} still names the workspace`).not.toContain(shared)
+    }
+    // Its members keep their accounts, their own workspaces and what is theirs.
+    for (const table of ['user', 'session', 'passkey', 'consents', 'contactMessages', 'accountExports', 'accountDeletions'] as const) expect(after[table], table).toEqual(before[table])
+    expect(after.member!.map(row => (row as { userId: string }).userId)).toEqual([gone, gone])
+    expect(after.flagOverrides!.map(row => (row as { override: unknown }).override)).toEqual([{ users: [gone, stays] }, { workspaces: [personal] }])
+    // The proof the law asks for stays under the pseudonym, with the person who gave it.
+    expect(after.billingRenewalConsents!.at(-1)).toMatchObject({ checkoutId: 'co_3', entityId: expect.stringMatching(/^erased:/), userId: stays })
+    await expect(root.mutation(api.account.forget, { workspaceId: shared, userId: gone })).rejects.toThrow('`workspaceId` alone')
+  })
+
+  test('becomes the pseudonym in the billing records of a workspace that stays, however many it opened', async () => {
+    const { gone, stays, shared } = await seed()
+    const tables = ['billingCheckouts', 'billingOrders', 'billingReversals', 'billingEffects'] as const
+    const count = 450
+    const before = await everything()
+    await root.run(async (ctx) => {
+      for (let index = 0; index < count; index++) {
+        const of = { provider: 'polar' as const, entityId: shared }
+        const openedBy = index === 0 ? stays : gone
+        await ctx.db.insert('billingCheckouts', { ...of, productId: 'p', key: `k-${index}`, fingerprint: 'f', status: 'completed', createdAt: index, expiresAt: index, openedBy })
+        await ctx.db.insert('billingOrders', { ...of, orderId: `o-${index}`, customerId: 'c', productId: 'p', subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 900, taxAmount: 0, currency: 'usd', periodStart: null, periodEnd: null, invoiceNumber: null, paidAt: index, metadata: { openedBy, utm_source: 'launch' }, openedBy, providerUpdatedAt: index, status: 'paid', refundedAmount: 0, announced: true })
+        await ctx.db.insert('billingReversals', { ...of, refundId: `r-${index}`, kind: 'refund', orderId: `o-${index}`, status: 'succeeded', amount: 100, currency: 'usd', reason: null, createdAt: index, providerUpdatedAt: index, counted: 100, requestedBy: openedBy })
+        await ctx.db.insert('billingEffects', { ...of, effectId: `checkout.abandoned:k-${index}`, kind: 'checkout.abandoned', data: { productId: 'p', openedBy }, status: 'done', attempts: 1, nextAttemptAt: index, createdAt: index, doneAt: index })
+      }
+    })
+    const plan = await erase({ userId: gone })
+    expect(plan.left).toEqual([shared])
+
+    const after = await everything()
+    const alias = (after.auditEvents![0] as { actorId: string }).actorId
+    expect(alias).toMatch(/^erased:/)
+    for (const table of tables) {
+      const ids = new Set(before[table]!.map(row => row._id as string))
+      const rows = after[table]!.filter(row => !ids.has(row._id)) as unknown as Array<{ openedBy?: string, requestedBy?: string, metadata?: Record<string, string>, data?: Record<string, unknown> }>
+      const actors = rows.map(row => [...new Set([row.openedBy, row.requestedBy, row.metadata?.openedBy, row.data?.openedBy].filter(id => id !== undefined))])
+      expect(actors, table).toEqual([[stays], ...Array.from({ length: count - 1 }, () => [alias])])
+      // The record stays whole beside it.
+      expect(rows.every(row => row.metadata === undefined || row.metadata.utm_source === 'launch'), table).toBe(true)
+      expect(rows.every(row => row.data === undefined || row.data.productId === 'p'), table).toBe(true)
+    }
   })
 
   test('registers every table of the component as a participant, or as holding nothing of a person', () => {
@@ -364,12 +444,23 @@ describe('the erasure sweep', () => {
     const failed = (await everything()).auditEvents!.filter(row => (row as { type: string }).type === 'account.erasure_failed')
     expect(failed).toEqual([expect.objectContaining({ data: { source: 'flags', attempts: ERASURE_ATTEMPTS } })])
     expect(failed[0]).not.toHaveProperty('subjectId')
+    expect(await alertsRaised()).toEqual([expect.objectContaining({ kind: 'needs_attention', key: 'needs_attention:erasure', data: { cause: 'erasure' } })])
+    expect(JSON.stringify(await alertsRaised())).not.toContain(seeded.gone)
     // The participants before it are done; the ones after it wait.
     expect((await everything()).user!.map(row => (row as { _id: string })._id)).toEqual([seeded.stays])
     flags.mockRestore()
     await erase({ userId: seeded.gone })
     expect(await root.query(api.account.failedErasures, {})).toEqual([])
     expect(JSON.stringify((await everything()).flagOverrides)).not.toContain(seeded.gone)
+  })
+
+  test('a provider part out of rounds raises the alert, and one that is tried again does not', async () => {
+    const plan = { userId: 'u_gone', deleted: [], left: [], done: [], failed: ['billingCustomer'] }
+    await root.mutation(api.erasures.keepFailure, { ...plan, rounds: LATE_ROUNDS })
+    expect(await alertsRaised()).toEqual([])
+    await root.mutation(api.erasures.keepFailure, { ...plan, rounds: LATE_ROUNDS + 1 })
+    expect((await alertsRaised()).map(alert => alert.key)).toEqual(['needs_attention:erasure'])
+    expect(JSON.stringify(await alertsRaised())).not.toContain('u_gone')
   })
 
   test('exports the gifts the recipient may see, and nothing of the purchaser\'s billing', async () => {
@@ -382,7 +473,7 @@ describe('the erasure sweep', () => {
       await ctx.db.insert('billingGifts', { ...gift, message: 'Refunded', status: 'refunded', refundedAt: now })
       await ctx.db.insert('billingGifts', { ...gift, message: 'Delivered', status: 'paid', paidAt: now, deliverAt: now - 1000, deliveredAt: now - 1000 })
     })
-    const data = await root.query(api.account.exportData, { userId: seeded.gone }) as Record<string, any>
+    const data = await exportedAccount(root, api, seeded.gone) as Record<string, any>
     expect(data.giftsReceived.map((gift: { message: string }) => gift.message).sort()).toEqual(['Delivered', 'Enjoy'])
     for (const field of ['purchaserUserId', 'purchaserEmail', 'purchaserEntityId', 'billingCustomerId', 'billingOrderId', 'giftProductId', 'discountId', 'amount', 'currency']) {
       for (const gift of data.giftsReceived) expect(gift).not.toHaveProperty(field)
@@ -405,8 +496,11 @@ describe('the erasure sweep', () => {
     const seeded = await seed()
     // A gift the account bought that its friend claimed: the friend's account and workspace stay theirs.
     await root.run(ctx => ctx.db.insert('billingGifts', { recipientEmail: 'claimed@example.com', purchaserUserId: seeded.gone, purchaserEmail: GONE, purchaserName: 'Gone', productIds: ['p'], message: 'Claimed', status: 'claimed', claimingUserId: seeded.stays, claimingEntityId: 'entity-stays', claimedByUserId: seeded.stays, claimedEntityId: 'entity-stays', createdAt: Date.now() }))
-    const data = await root.query(api.account.exportData, { userId: seeded.gone }) as Record<string, any>
-    expect(data.account).toMatchObject({ email: GONE, name: 'Gone', locale: 'de' })
+    await root.run(ctx => ctx.db.patch('user', seeded.gone, { passkeyOnly: true, recoveryCodeHash: 'hash-of-its-recovery-code' }))
+    // The row an account's last pruned device leaves: nothing to export.
+    await root.run(async ctx => ctx.db.insert('knownDevices', { userId: seeded.gone, fingerprint: '', device: '', firstSeenAt: Number.MAX_SAFE_INTEGER, lastSeenAt: Number.MAX_SAFE_INTEGER }))
+    const data = await exportedAccount(root, api, seeded.gone) as Record<string, any>
+    expect(data.account).toMatchObject({ email: GONE, name: 'Gone', locale: 'de', passkeyOnly: true })
     expect(data.ownedAlone.sort()).toEqual([seeded.personal, seeded.solo].sort())
     expect(data.sessions).toEqual([expect.objectContaining({ ipAddress: '203.0.113.7', userAgent: 'Firefox' })])
     expect(data.workspaces.map((workspace: { slug: string }) => workspace.slug).sort()).toEqual(['acme', `personal-${seeded.gone.toLowerCase()}`, 'side-project'])
@@ -418,20 +512,93 @@ describe('the erasure sweep', () => {
     expect(data.giftsReceived[0]).not.toHaveProperty('purchaserEmail')
     expect(data.billing.map((row: { userId: string }) => row.userId).sort()).toEqual([seeded.personal, seeded.solo, seeded.gone].sort())
     expect(data.activity).toEqual([expect.objectContaining({ type: 'auth.signed_in' })])
-    // The ledger, the account's rows only (the one kept by its address is not the export's to carry).
-    expect(data.consents).toEqual([{ kind: 'terms', version: '2026-10-01', granted: true, at: expect.any(Number), source: 'sign-up' }])
-    // What it wrote to the team, and what it mailed the app: the rows of its id only, with no reference and no reply token.
-    expect(data.contactMessages).toEqual([expect.objectContaining({ message: 'Please delete my gallery.', delivery: 'support' })])
+    // The ledger: the account's rows, then what its address agreed to before it had an account.
+    expect(data.consents).toEqual([{ kind: 'terms', version: '2026-10-01', granted: true, at: expect.any(Number), source: 'sign-up' }, { kind: 'launch-news', version: 'waitlist', granted: true, at: expect.any(Number), source: 'waitlist' }])
+    // What it wrote to the team, and what it mailed the app, signed in or not: no reference and no reply token.
+    expect(data.contactMessages.map((row: { message: string }) => row.message)).toEqual(['Please delete my gallery.', 'A message sent before it had an account.'])
     expect(data.contactMessages[0]).not.toHaveProperty('ref')
-    expect(data.inboundMessages).toEqual([expect.objectContaining({ subject: 'Re: comment', thread: 'strip:1' })])
+    expect(data.inboundMessages.map((row: { subject: string }) => row.subject)).toEqual(['Re: comment', 'Question'])
     expect(data).not.toHaveProperty('replyAddresses')
     expect(data.deletion).toEqual({ requestedAt: expect.any(Number), deletesAt: expect.any(Number) })
-    // What it reported in a click, and the decision on its strip with its appeal: never who decided, a crime flag, or a notice sent from its address.
+    // The notice sent from its address, without the name and signature somebody typed on it.
+    expect(data.contentNotices).toEqual([expect.objectContaining({ reason: 'intimate', details: 'It shows a photo of me.', url: 'https://app.example.com/strips/strip-1' })])
+    // The proofs of its renewal consents and its withdrawal, its devices without their hashes, and the bounce of its address.
+    expect(data.billingRenewalConsents.map((row: { checkoutId: string }) => row.checkoutId)).toEqual(['co_1', 'co_2'])
+    expect(data.billingWithdrawals).toEqual([expect.objectContaining({ subscriptionId: 'sub_1' })])
+    expect(data.knownDevices).toEqual([{ browser: 'Firefox', os: 'Linux', firstSeenAt: expect.any(Number), lastSeenAt: expect.any(Number), alertedAt: expect.any(Number) }])
+    expect(data.emailSuppressions).toEqual([expect.objectContaining({ email: GONE, origin: 'bounce' })])
+    // What it reported in a click, and the decision on its strip with its appeal: never who decided or a crime flag.
     expect(data.contentReports).toEqual([{ subject: { table: 'strips', id: 'strip-1' }, reason: 'abuse', details: 'Gone finds it cruel.', status: 'closed', outcome: 'hidden', createdAt: expect.any(Number), closedAt: expect.any(Number) }])
     expect(data.contentDecisions).toEqual([{ subject: { table: 'strips', id: 'strip-1' }, action: 'hidden', reason: 'Harassment, which section 4 of the terms forbids.', ground: 'terms', at: expect.any(Number), appeal: { text: 'Gone appeals: the strip is my own.', status: 'open', createdAt: expect.any(Number), reason: null, closedAt: null } }])
     const text = JSON.stringify(data)
-    for (const secret of [`token-${seeded.gone}`, '"publicKey"', `credential-${seeded.gone}`, '"hash"', 'hash-of-the-keep-token', 'hash-of-its-appeal-token', 'Gone Person', 'A threat.']) expect(text).not.toContain(secret)
-    expect(await root.query(api.account.exportData, { userId: 'nobody' })).toBeNull()
+    for (const secret of [`token-${seeded.gone}`, '"publicKey"', `credential-${seeded.gone}`, '"hash"', 'hash-of-the-keep-token', 'hash-of-its-appeal-token', 'hash-of-its-recovery-code', 'Gone Person', 'A threat.']) expect(text).not.toContain(secret)
+    expect(await exportedAccount(root, api, 'nobody')).toBeNull()
+  })
+
+  /** What {@link seed} leaves out, because the erasure tests count exact rows: a row of the account in every participant left. */
+  async function seedRest({ gone, stays, personal }: Awaited<ReturnType<typeof seed>>) {
+    await root.run(async (ctx) => {
+      const now = Date.now()
+      await ctx.db.insert('accessAdmissions', { email: GONE, source: 'invitation', expiresAt: now, createdBy: stays, createdAt: now })
+      await ctx.db.insert('accessRedemptions', { userId: gone, ticket: 'member', inviterId: stays, at: now })
+      await ctx.db.insert('accessInvites', { kind: 'link', tokenHash: 'hash-of-a-ticket', label: 'member', maxUses: 3, uses: 1, holder: gone, createdAt: now })
+      await ctx.db.insert('waitlistEntries', { email: GONE, domain: 'example.com', status: 'declined', source: 'form', answers: { team: '5' }, note: 'Looks like a bot.', declinedFor: 'abuse', verifiedAt: now, boost: 0 })
+      await ctx.db.insert('billingSaveOffers', { entityId: personal, subscriptionId: 'sub_1', reason: 'too_expensive', offer: { kind: 'pause', months: 1 }, madeAt: now })
+      const storageId = await ctx.storage.store(new Blob(['image']))
+      await ctx.db.insert('files', { storageId, userId: gone, holder: gone, size: 5, status: 'ready', createdAt: now })
+      await ctx.db.insert('shareLinks', { table: 'strips', rowId: 'strip-1', tokenHash: 'hash-of-a-share', sharedBy: gone, sharedAt: now })
+      await ctx.db.insert('pushSubscriptions', { userId: gone, endpoint: 'https://push.example.com/secret-address', p256dh: 'push-key', auth: 'push-auth', at: now })
+      await ctx.db.insert('notificationChoices', { userId: gone, type: 'billing.credits_low', channel: 'email', enabled: false, at: now })
+      const contactId = await ctx.db.insert('emailContacts', { email: GONE, userId: gone, engagedAt: now })
+      await ctx.db.insert('emailTopicChoices', { contactId, topic: 'tips', state: 'subscribed', source: 'settings', at: now })
+      await ctx.db.insert('aiThreads', { threadId: 'thread-1', chat: 'assistant', owner: personal, userId: gone, title: 'Ideas', updatedAt: now, remove: 'handle-remove', read: 'handle-read' })
+      await ctx.db.insert('jobs', { kind: 'strip', args: { prompt: 'A cat on the moon' }, owner: personal, userId: gone, status: 'done', rank: 0, score: 0, joinedAt: now, cost: 1, budgetCounted: 0, charged: true, refunded: false, attempts: 1, retries: 0, result: { url: 'https://app.example.com/cat.png' }, endedAt: now })
+      await ctx.db.insert('lifecycleRuns', { userId: gone, email: GONE, flow: 'tips', step: 0, dueAt: now, state: 'sent', once: false })
+      await ctx.db.insert('funnelPeople', { userId: gone, signedUpAt: now, week: 0, answer: 'friend' })
+      await ctx.db.insert('referralCodes', { code: 'GONE1', ownerKind: 'user', ownerId: gone, createdAt: now })
+      await ctx.db.insert('aiDocuments', { store: 'docs', owner: personal, addedBy: gone, title: 'Handbook', status: 'ready', characters: 5, createdAt: now, remove: 'handle-remove', read: 'handle-read' })
+    })
+  }
+
+  test('exports a part of every participant the inventory says it exports, and of no other', async () => {
+    const seeded = await seed()
+    await seedRest(seeded)
+    const data = await exportedAccount(root, api, seeded.gone) as Record<string, any>
+    const filled = new Set(Object.entries(EXPORT_SOURCES).filter(([part]) => Array.isArray(data[part]) ? data[part].length > 0 : data[part]).map(([, source]) => source))
+    const component = Object.entries(ACCOUNT_DATA_SOURCES).filter(([, source]) => source.where === 'component')
+    expect([...filled].sort()).toEqual(component.filter(([, source]) => source.exported).map(([key]) => key).sort())
+    // Every part of the file is a participant's, and what stays out is said and why.
+    expect(Object.keys(data).filter(part => !(part in EXPORT_SOURCES)).sort()).toEqual(['cut', 'ownedAlone'])
+    for (const [key, source] of Object.entries(ACCOUNT_DATA_SOURCES)) if (!source.exported) expect(source.leftOut, `${key} is not exported, and the inventory doesn't say why`).toBeTruthy()
+    expect(data.waitlist).toEqual([expect.objectContaining({ status: 'declined', answers: { team: '5' } })])
+    expect(data.jobs).toEqual([expect.objectContaining({ kind: 'strip', input: { prompt: 'A cat on the moon' }, output: { url: 'https://app.example.com/cat.png' } })])
+    expect(data.pushDevices).toEqual([{ service: 'push.example.com', at: expect.any(Number) }])
+    const text = JSON.stringify(data)
+    for (const secret of ['secret-address', 'push-key', 'push-auth', 'hash-of-a-ticket', 'hash-of-a-share', 'handle-remove', 'Looks like a bot.', `fp-${seeded.gone}`]) expect(text).not.toContain(secret)
+  })
+
+  test('exports every entry of a long list, and says how many it left out when the file is full', async () => {
+    const { gone } = await seed()
+    await root.run(async (ctx) => {
+      const now = Date.now()
+      for (let i = 0; i < 1100; i++) await ctx.db.insert('auditEvents', { type: 'auth.signed_in', actorId: gone, subjectId: gone, at: now + i })
+      const subject = await ctx.db.insert('reportSubjects', { table: 'strips', subjectId: 'strip-9', status: 'open', open: 0, updatedAt: now })
+      for (let i = 0; i < 250; i++) await ctx.db.insert('reports', { subject, kind: 'report', reason: 'spam', reporterId: gone, status: 'open', createdAt: now })
+    })
+    const data = await exportedAccount(root, api, gone) as Record<string, any>
+    expect(data.activity).toHaveLength(1101)
+    expect(data.contentReports).toHaveLength(251)
+    expect(data.cut).toEqual([])
+
+    const reader = exportReader(1000)
+    const rows = Array.from({ length: 450 }, (_, i) => ({ text: `Entry ${i}`.padEnd(80, '.') }))
+    const kept = await reader.all('notes', async ({ cursor, numItems }) => {
+      const from = Number(cursor ?? 0)
+      return { page: rows.slice(from, from + numItems), isDone: from + numItems >= rows.length, continueCursor: String(from + numItems) }
+    })
+    expect(kept).toEqual(rows.slice(0, kept.length))
+    expect(kept.length).toBeGreaterThan(0)
+    expect(reader.cut).toEqual([{ list: 'notes', kept: kept.length, leftOut: 450 - kept.length }])
   })
 
   test('counts at most three exports a day, and deletes each file when its link expires', async () => {
@@ -456,10 +623,11 @@ describe('the erasure sweep', () => {
 
   test('schedules a deletion once, replaces its keep token, and cancels it by account or by token', async () => {
     const first = await root.mutation(api.account.requestDeletion, { userId: 'u1', graceMs: 1000, tokenHash: 'one' })
-    expect(first).toEqual({ requestedAt: expect.any(Number), deletesAt: first.requestedAt + 1000, created: true })
+    expect(first).toEqual({ requestedAt: expect.any(Number), deletesAt: first.requestedAt + 1000, timer: null })
     // Asking again keeps the date and replaces the token: the old link no longer works.
     vi.advanceTimersByTime(400)
-    expect(await root.mutation(api.account.requestDeletion, { userId: 'u1', graceMs: 1000, tokenHash: 'two' })).toEqual({ ...first, created: false })
+    await root.mutation(api.erasures.timeDeletion, { userId: 'u1', timer: 'backend:erase' })
+    expect(await root.mutation(api.account.requestDeletion, { userId: 'u1', graceMs: 1000, tokenHash: 'two' })).toEqual({ ...first, timer: 'backend:erase' })
     expect(await root.query(api.account.deletion, { userId: 'u1' })).toEqual({ requestedAt: first.requestedAt, deletesAt: first.deletesAt })
     expect(await root.mutation(api.account.cancelDeletion, { tokenHash: 'one' })).toBeNull()
     expect(await root.mutation(api.account.cancelDeletion, { tokenHash: 'two' })).toEqual({ userId: 'u1' })
@@ -526,6 +694,12 @@ describe('the erasure sweep', () => {
       gone: await ctx.storage.store(new Blob(['x'])),
     }))
     await root.run(ctx => ctx.storage.delete(stored.gone))
+    // A part never holds more than a part's memory: a file that would not fit starts the next.
+    const split = await root.action(api.account.bundleFiles, { exportId, files: ['one', 'two', 'three'].map(name => ({ storageId: stored.a, name, size: 5 * 1024 * 1024 })) })
+    expect(split.map(part => part.files)).toEqual([['one'], ['two'], ['three']])
+    await root.run(async (ctx) => {
+      for (const part of await ctx.db.query('accountExportParts').collect()) await ctx.db.delete('accountExportParts', part._id)
+    })
     const parts = await root.action(api.account.bundleFiles, { exportId, files: [
       { storageId: stored.a, name: 'files/a.png', size: 10 },
       { storageId: stored.b, name: 'files/b.png', size: 10 },
@@ -566,11 +740,11 @@ describe('the erasure sweep', () => {
 describe('the app\'s half', () => {
   const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
   const audit = setupAudit(components as never)
-  const billing = { forgetAccount: vi.fn(async (_ctx: unknown, _erasure: unknown) => {}), exportAccount: vi.fn(async (_ctx: unknown, account: { userId: string }) => [{ entityId: account.userId, subscriptions: [], orders: [] }]) }
+  const billing = { forgetAccount: vi.fn(async (_ctx: { runQuery: (ref: never, args: never) => Promise<unknown> }, _erasure: unknown) => {}), exportAccount: vi.fn(async (_ctx: unknown, account: { userId: string }) => [{ entityId: account.userId, subscriptions: [], orders: [] }]) }
   const email = { forgetContact: vi.fn(async (_email: string) => {}), sendTemplate: vi.fn(async (_ctx: unknown, _name: string, _data: unknown, _options?: unknown) => null as string | null) }
   const notesFor = vi.fn((_userId: string) => [{ text: 'a note' }])
   const account = setupAccount(components as never, {
-    graceMs: 7 * 24 * 60 * 60 * 1000,
+    grace: 7 * 24 * 60 * 60 * 1000,
     audit,
     billing,
     email,
@@ -594,10 +768,10 @@ describe('the app\'s half', () => {
       return { done: rows.length < 2 }
     },
   })
-  const forget = mutationGeneric({ args: { userId: v.optional(v.string()), email: v.optional(v.string()) }, handler: async (ctx, target) => account.forget(ctx as never, target) })
+  const forget = mutationGeneric({ args: { userId: v.optional(v.string()), email: v.optional(v.string()), workspaceId: v.optional(v.string()) }, handler: async (ctx, target) => account.forget(ctx as never, target) })
   const forgetEmail = mutationGeneric({ args: { email: v.string() }, handler: async (ctx, { email }) => account.forgetEmail(ctx as never, email) })
   const schedule = mutationGeneric({ args: { userId: v.string() }, handler: async (ctx, { userId }) => account.scheduleDeletion(ctx as never, userId) })
-  const testApp = defineBackendTestApp(appSchema, {
+  const testApp = backendTest(appSchema, {
     './_generated/api.js': () => Promise.resolve({}),
     './account.js': () => Promise.resolve({ ...account.api, exportNotes, forgetNotes, forget, forgetEmail, schedule }),
   })
@@ -797,11 +971,47 @@ describe('the app\'s half', () => {
     // Once the cause is fixed, a retry erases the customer the plan named, and forgets the plan.
     billing.forgetAccount.mockReset().mockResolvedValue(undefined)
     email.forgetContact.mockClear()
-    await t.action(makeFunctionReference<'action', { retryFailed: boolean }>('account:eraseAccountData') as unknown as FunctionReference<'action', 'internal', { retryFailed: boolean }>, { retryFailed: true })
+    await t.action(makeFunctionReference<'action', { retryFailed: boolean }>('account:runErasure') as unknown as FunctionReference<'action', 'internal', { retryFailed: boolean }>, { retryFailed: true })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(billing.forgetAccount).toHaveBeenCalledExactlyOnceWith(expect.anything(), { userId: ada.userId, deleted: [ada.workspaceId], left: [] })
     expect(email.forgetContact).not.toHaveBeenCalled()
     expect(await t.query(components.backend.erasures.failures, {})).toEqual([])
+  })
+
+  test('erases a deleted workspace as an account\'s: its provider customer, retried from the kept plan, and none of a person\'s sources', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    billing.forgetAccount.mockRejectedValue(new Error('provider 503'))
+    const acme = await seedWorkspace(t, { name: 'Acme' })
+    const grace = await asUser(t, { email: 'grace@example.com', workspace: acme, workspaceRole: 'owner' })
+    await t.run(ctx => ctx.db.insert('notes', { userId: grace.userId, text: 'mine' }))
+    expect(await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { workspaceId: acme })).toEqual({ deleted: [acme], left: [] })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(billing.forgetAccount).toHaveBeenCalledTimes(ERASURE_ATTEMPTS * (1 + LATE_ROUNDS))
+    expect(await t.query(components.backend.erasures.failure, { workspaceId: acme })).toMatchObject({ workspaceId: acme, deleted: [acme], failed: ['billingCustomer'] })
+    billing.forgetAccount.mockReset().mockResolvedValue(undefined)
+    await t.action(makeFunctionReference<'action', { retryFailed: boolean }>('account:runErasure') as unknown as FunctionReference<'action', 'internal', { retryFailed: boolean }>, { retryFailed: true })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(billing.forgetAccount).toHaveBeenCalledExactlyOnceWith(expect.anything(), { deleted: [acme], left: [] })
+    expect(await t.query(components.backend.erasures.failures, {})).toEqual([])
+    expect(email.forgetContact).not.toHaveBeenCalled()
+    expect(await t.run(ctx => ctx.db.query('notes').collect())).toHaveLength(1)
+    expect(await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: acme }] } as never)).toBeNull()
+  })
+
+  // The component's part finished in seconds, and took the customer id a retry finds the provider's customer by.
+  test('keeps the record of a provider customer until the provider part that failed got to it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await seedRecordCustomer(t, ada.workspaceId!, 'cus_ada')
+    const found: unknown[] = []
+    billing.forgetAccount.mockImplementation(async (ctx) => {
+      found.push(await ctx.runQuery(components.backend.records.customerOf as never, { entityId: ada.workspaceId!, provider: 'polar' } as never))
+      if (found.length < 3) throw new Error('provider 503')
+    })
+    await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: ada.userId })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(found).toEqual(['cus_ada', 'cus_ada', 'cus_ada'])
   })
 
   test('runs a kept plan again when the account\'s erasure is run again', async () => {
@@ -818,6 +1028,110 @@ describe('the app\'s half', () => {
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(billing.forgetAccount).toHaveBeenCalledExactlyOnceWith(expect.anything(), { userId: ada.userId, deleted: [ada.workspaceId], left: [] })
     expect(await t.query(components.backend.erasures.failure, { userId: ada.userId })).toBeNull()
+  })
+
+  describe('reschedule, what `upgrade` and `doctor --fix` run', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const reschedule = () => t.action(makeFunctionReference<'action', { reschedule: boolean }>('account:runErasure') as unknown as FunctionReference<'action', 'internal', { reschedule: boolean }>, { reschedule: true })
+    /** A deletion as 0.6 left it: the row, and no call this app answers. Its call went to a name that is gone. */
+    const deletionOf06 = (userId: string, graceMs: number) => t.mutation(components.backend.account.requestDeletion, { userId, graceMs, tokenHash: `keep-${userId}` })
+    const exists = async (userId: string) => await t.query(components.backend.adapter.findOne, { model: 'user', where: [{ field: '_id', value: userId }] } as never) !== null
+    /** The calls waiting on the app's scheduler, with when each runs. */
+    const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').map(job => ({ ...(job.args[0] as { due?: string, round?: number }), at: job.scheduledTime })))
+
+    test('erases an account whose date passed now, the others at theirs, and never a cancelled or an erased one', async () => {
+      const [late, later, kept, erased] = [await asUser(t), await asUser(t), await asUser(t), await asUser(t)]
+      await deletionOf06(late.userId, -3 * DAY_MS)
+      const { deletesAt } = await deletionOf06(later.userId, 5 * DAY_MS)
+      await deletionOf06(kept.userId, 5 * DAY_MS)
+      await t.mutation(components.backend.account.cancelDeletion, { userId: kept.userId })
+      await deletionOf06(erased.userId, -DAY_MS)
+      await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: erased.userId })
+      await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000))
+      billing.forgetAccount.mockClear()
+
+      await reschedule()
+      expect(await waiting()).toEqual([{ due: late.userId, at: expect.any(Number) }, { due: later.userId, at: deletesAt }])
+      // The due call, then the app's part it starts, long before the other's date.
+      for (let step = 0; step < 5; step++) {
+        vi.advanceTimersByTime(60_000)
+        await t.finishInProgressScheduledFunctions()
+      }
+      expect(billing.forgetAccount.mock.calls.map(([, erasure]) => erasure)).toEqual([expect.objectContaining({ userId: late.userId })])
+      expect(await exists(later.userId)).toBe(true)
+      await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+      expect(Date.now()).toBeGreaterThanOrEqual(deletesAt)
+      expect(await Promise.all([late, later, kept, erased].map(({ userId }) => exists(userId)))).toEqual([false, false, true, false])
+      expect(billing.forgetAccount).toHaveBeenCalledTimes(2)
+    })
+
+    test('schedules nothing twice, however often it runs, and leaves a deletion 0.7 scheduled alone', async () => {
+      const [old, current] = [await asUser(t), await asUser(t)]
+      await t.mutation(scheduleRef, { userId: current.userId })
+      await deletionOf06(old.userId, 2 * DAY_MS)
+      for (let run = 0; run < 3; run++) await reschedule()
+      expect((await waiting()).map(job => job.due)).toEqual([current.userId, old.userId])
+      // Asked again by the person, 0.6's deletion is scheduled already.
+      await t.mutation(scheduleRef, { userId: old.userId })
+      expect(await waiting()).toHaveLength(2)
+    })
+
+    test('spares an account that is kept after it was scheduled again', async () => {
+      const ada = await asUser(t)
+      await deletionOf06(ada.userId, DAY_MS)
+      await reschedule()
+      expect(await ada.mutation(keepRef, {})).toBe(true)
+      await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+      expect(await exists(ada.userId)).toBe(true)
+      expect(billing.forgetAccount).not.toHaveBeenCalled()
+    })
+
+    test('schedules a 0.6 deletion its person asks for again', async () => {
+      const ada = await asUser(t, { email: 'ada@example.com' })
+      const { deletesAt } = await deletionOf06(ada.userId, DAY_MS)
+      await t.mutation(scheduleRef, { userId: ada.userId })
+      expect(await waiting()).toEqual([{ due: ada.userId, at: deletesAt }])
+    })
+
+    test('starts the ones that are late a second apart, past one page of them', async () => {
+      for (let index = 0; index < 105; index++) await deletionOf06(`gone-${index}`, -DAY_MS)
+      await reschedule()
+      const times = (await waiting()).map(job => job.at)
+      expect(times).toHaveLength(105)
+      expect(times.at(-1)! - times[0]!).toBe(104 * 1000)
+    })
+
+    test('tries one a day past its date again though its call was noted, and only once an hour', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const ada = await asUser(t)
+      await deletionOf06(ada.userId, DAY_MS)
+      // Noted under today's name, and lost all the same.
+      await t.mutation(components.backend.erasures.timeDeletion, { userId: ada.userId, timer: 'account:runErasure' })
+      await reschedule()
+      expect(await waiting()).toEqual([])
+      vi.advanceTimersByTime(2 * DAY_MS + 60_000)
+      await reschedule()
+      await reschedule()
+      expect(await waiting()).toEqual([expect.objectContaining({ due: ada.userId })])
+    })
+
+    test('runs the next round of a kept plan whose retry 0.6 scheduled, and not of one that ran out of rounds', async () => {
+      const plan = { deleted: ['ws_1'], left: [], done: ['emailContact'], failed: ['billingCustomer'] }
+      await t.mutation(components.backend.erasures.keepFailure, { ...plan, userId: 'u_1', rounds: 2 })
+      await t.mutation(components.backend.erasures.keepFailure, { ...plan, email: 'grace@example.com', rounds: LATE_ROUNDS + 1 })
+      const keptAt = Date.now()
+      await reschedule()
+      await reschedule()
+      // The wait after the second round is four hours.
+      const [next, ...more] = await waiting()
+      expect(more).toEqual([])
+      expect(next).toMatchObject({ userId: 'u_1', round: 3, deleted: ['ws_1'], done: ['emailContact'] })
+      expect(next!.at - keptAt).toBeCloseTo(4 * 60 * 60 * 1000, -3)
+      await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+      expect(billing.forgetAccount).toHaveBeenCalledExactlyOnceWith(expect.anything(), { userId: 'u_1', deleted: ['ws_1'], left: [] })
+      expect(email.forgetContact).not.toHaveBeenCalled()
+      expect((await t.query(components.backend.erasures.failures, {})).map(kept => kept.email)).toEqual(['grace@example.com'])
+    })
   })
 
   test('erases someone without an account by address, and refuses an address an account holds', async () => {

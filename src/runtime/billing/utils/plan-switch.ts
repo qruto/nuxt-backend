@@ -1,0 +1,253 @@
+import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { CATALOG_INTERVALS } from '../../../convex/billing/catalog.js'
+import type { Plan, Price } from '../../../convex/billing/types/records.js'
+import { useActions } from '../../core/utils/actions'
+import type { BackendError } from '../../core/utils/backend-error'
+import { formatMoney, formatDate } from '../../core/utils/format'
+import { useLabels, type BackendLabels, type LabelGroupOverrides, type LabelKey } from '../../core/composables/use-labels'
+import { useBilling, type CheckoutOptions, type PlanChangePreview } from '../composables/use-billing'
+import { useCampaign } from '../composables/use-campaign'
+import { usePricing, type PricingInterval, type UsePricingReturn } from '../composables/use-pricing'
+import { CONFIRMED_PRORATION, planChangeWhen, samePrice, type PlanChangeApplies, type PlanChangeTarget } from './plan-change-confirm'
+import { pricingCheckout } from './pricing-checkout'
+
+/** One price the subscription can switch to, in its own currency. */
+export interface PlanSwitchTarget extends PlanChangeTarget {
+  /** What one interval costs, in the currency's smallest unit. */
+  amount: number
+  /** Lower-case ISO 4217 code: the subscription's own, where it is known. */
+  currency: string
+}
+
+/** Options for {@link usePlanSwitch}. */
+export interface PlanSwitchOptions {
+  /** Copy for the confirmation, over `appConfig.backend.labels.pricing` and the translations. */
+  labels?: MaybeRefOrGetter<LabelGroupOverrides<'pricing'> | undefined>
+  /**
+   * The pricing the page reads already: its prices stand for the switch's
+   * wherever they are in the subscription's currency, so no second pricing
+   * is read for a page in it. A page in another currency still reads the
+   * subscription's. Its `currencies` and `error` count too where it has
+   * them: a gifted plan's checkout pays in the currency its card shows
+   * where the catalog prices more than one, and a failed read ends the wait.
+   */
+  pricing?: Pick<UsePricingReturn, 'plans' | 'currency'> & Partial<Pick<UsePricingReturn, 'currencies' | 'error'>>
+  /** While this is `false` no pricing is read for the switch, and nothing is a target (default `true`). */
+  enabled?: MaybeRefOrGetter<boolean>
+}
+
+/** A subscriber's switch to another plan or billing period, and its one confirmation. */
+export interface PlanSwitch {
+  /**
+   * Every price the subscription can switch to: each plan on sale at each
+   * interval in the subscription's own currency, which the provider keeps
+   * on a switch, the plan's own other period included. Never the price it
+   * is on, the free plan, a retired plan, an archived price, the price a
+   * scheduled change moves to (`scheduledFor`), nor one with no price in
+   * that currency, which the provider would refuse. For a gifted plan's
+   * holder, whose switch is a checkout, every paid plan's price as the
+   * pricing shows it. `[]` without a plan to switch from (none, the free
+   * plan, still loading); `undefined` while the prices are read.
+   */
+  targets: ComputedRef<PlanSwitchTarget[] | undefined>
+  /**
+   * The target for one plan's card: the price of the plan `plan` at
+   * `interval`, as `targets` lists it. `null` while its price in the
+   * subscription's currency is read; `undefined` when there is no switch
+   * to it, which a card shows no switch button for.
+   */
+  targetFor: (plan: string, interval: PricingInterval) => PlanSwitchTarget | null | undefined
+  /** When a change scheduled for the period's end moves the subscription to `plan` at `interval`, else `null`. */
+  scheduledFor: (plan: string, interval: PricingInterval) => Date | null
+  /** The switch waiting on the person's confirmation, `null` while none is open. */
+  target: Ref<PlanChangeTarget | null>
+  /** What that switch would do (`useBilling().changeOf`); `null` while none is open, for a gifted plan's, and for one there is nothing to preview. */
+  preview: ComputedRef<PlanChangePreview | null>
+  /** How that switch goes; `null` while none is open, or for one there is nothing to say about. */
+  applies: ComputedRef<PlanChangeApplies | null>
+  /** Whether that switch charges the person at once: an immediate one to a dearer price, or one that ends a trial. Its button then says so. */
+  paysNow: ComputedRef<boolean>
+  /** The confirmation's question, "Switch to Team?"; `''` while none is open. */
+  title: ComputedRef<string>
+  /** When the switch happens and how the period's difference is settled, in the reader's words; `''` while none is open. */
+  when: ComputedRef<string>
+  /** Ask about a switch: `target`, `preview` and the words follow it. */
+  open: (target: PlanChangeTarget) => void
+  /** Close the confirmation without switching. */
+  close: () => void
+  /**
+   * Make the switch the confirmation is open for, then close it: a
+   * subscriber's `changePlan` with `proration: 'invoice'`, so the
+   * difference settles now as `when` says; a gifted plan's holder's
+   * checkout of the plan, which ends the gift, with the address's campaign
+   * and in the currency its price shows. Rejects with what the call threw,
+   * `error` holds it too, and the confirmation stays open.
+   */
+  confirm: (options?: CheckoutOptions) => Promise<void>
+  /** Switch to `plan` at `interval` at once, past any confirmation, settling the period's difference now. */
+  switchTo: (plan: string, interval: PricingInterval) => Promise<void>
+  /** `true` until the switch's prices are known (`false` without a plan to switch from, and once the read failed). */
+  isLoading: ComputedRef<boolean>
+  /** `true` while a switch or a gifted plan's checkout is on its way. */
+  isPending: ComputedRef<boolean>
+  /** Why the last switch failed, else why the prices could not be read, else `null`. */
+  error: ComputedRef<BackendError | null>
+}
+
+/**
+ * A subscriber's switch to another plan or billing period: the prices it
+ * can move to, in the subscription's own currency, and one confirmation
+ * that says what the switch does before it does it, then the switch
+ * itself, settling the period's difference at once (`proration:
+ * 'invoice'`), so the words stay true whatever the organization's default.
+ * A gifted plan's holder is asked too: their switch is a checkout of the
+ * new plan, which ends the gift. What `usePricingTable` and
+ * `useWorkspaceBilling` confirm.
+ *
+ * @internal
+ */
+export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
+  const billing = useBilling()
+  const { t, locale } = useLabels('pricing', () => toValue(options.labels))
+  const enabled = () => toValue(options.enabled) !== false
+  const shown = options.pricing
+  const gifted = computed(() => billing.pass.value !== null)
+  const held = computed(() => billing.subscription.value)
+  // The provider keeps a subscription's currency on a switch; a gifted plan's holder checks out in the page's.
+  // One that takes a single price per product converts it itself (Dodo's Adaptive Currency): the catalog's price stands.
+  const currency = computed(() => {
+    const code = held.value?.currency
+    return !gifted.value && billing.capabilities.value?.currencies !== false && typeof code === 'string' && code !== '' ? code.toLowerCase() : undefined
+  })
+  // The page's pricing stands for the switch's while it is in that currency: read apart, in the browser, only otherwise.
+  const own = usePricing({
+    server: false,
+    currency: () => currency.value,
+    enabled: () => enabled() && billing.isSubscribed.value
+      && (shown === undefined || (currency.value !== undefined && shown.currency.value !== undefined && shown.currency.value !== currency.value)),
+  })
+  const plans = computed(() => (shown ?? own).plans.value)
+
+  /** The price of plan `key` at `interval` a switch moves to: `null` while it is read, `undefined` when there is none in the subscription's currency. */
+  function priceAt(key: string, interval: PricingInterval): Price | null | undefined {
+    const page = shown?.plans.value
+    if (shown && page === undefined) return null
+    const offered = page?.find(plan => plan.key === key)?.prices[interval]
+    if (shown) {
+      if (!offered) return undefined
+      if (currency.value === undefined || offered.currency === currency.value) return offered
+      // The page is in the subscription's currency, and this price came back in the catalog's.
+      if (shown.currency.value === currency.value) return undefined
+    }
+    const read = own.plans.value
+    if (read === undefined) return null
+    const at = read.find(plan => plan.key === key)?.prices[interval]
+    // A product with no price in that currency comes back in the catalog's.
+    return at && (currency.value === undefined || at.currency === currency.value) ? at : undefined
+  }
+
+  const pending = computed(() => billing.pendingChange.value)
+  /** The target for `plan`'s price at `interval`, `undefined` for one no switch moves to. */
+  function targetOf(plan: Plan, interval: PricingInterval, price: Price): PlanSwitchTarget | undefined {
+    if (price.archived) return undefined
+    const at = { plan: plan.key, interval }
+    if ((!gifted.value && samePrice(at, held.value ?? null)) || samePrice(at, pending.value)) return undefined
+    // A provider that schedules no change (Creem) refuses one that waits for the paid year's end.
+    if (!gifted.value && billing.capabilities.value?.scheduledChanges === false && billing.changeOf(at)?.applies === 'period_end') return undefined
+    return {
+      ...at,
+      // Its own plan at the other period is named with it: "Pro, billed yearly".
+      name: plan.key === held.value?.plan && !gifted.value ? t(`billedAt.${interval}` as LabelKey<BackendLabels['pricing']>, { plan: plan.name }) : plan.name,
+      price: `${formatMoney(price.amount, price.currency, locale.value)}${t(`period.${interval}` as LabelKey<BackendLabels['pricing']>)}`,
+      amount: price.amount,
+      currency: price.currency,
+    }
+  }
+  const switches = () => enabled() && billing.isSubscribed.value
+
+  function targetFor(key: string, interval: PricingInterval): PlanSwitchTarget | null | undefined {
+    if (!switches()) return undefined
+    const plan = plans.value?.find(entry => entry.key === key)
+    if (!plan?.prices[interval]) return plans.value === undefined ? null : undefined
+    if (plan.free || plan.retired) return undefined
+    const price = priceAt(key, interval)
+    return price === null ? null : price && targetOf(plan, interval, price)
+  }
+
+  const targets = computed<PlanSwitchTarget[] | undefined>(() => {
+    if (!switches()) return []
+    const found = plans.value?.flatMap(plan => CATALOG_INTERVALS.map(interval => targetFor(plan.key, interval)))
+    // One price still being read leaves the whole list unknown.
+    return found?.includes(null) ? undefined : found?.filter(target => target != null)
+  })
+
+  const target = ref<PlanChangeTarget | null>(null)
+  const preview = computed(() => {
+    if (!target.value) return null
+    const { plan, interval } = target.value
+    const price = plans.value?.find(entry => entry.key === plan)?.prices[interval]
+    // The price's own trial decides whether a running one carries over; a price not listed leaves it open.
+    return billing.changeOf({ plan, interval, ...(price ? { trial: price.trial ?? null } : {}) })
+  })
+  const applies = computed<PlanChangeApplies | null>(() => (target.value === null ? null : gifted.value ? 'checkout' : preview.value?.applies ?? null))
+  const paysNow = computed(() => {
+    if (preview.value?.proration !== 'now') return false
+    const from = held.value?.amount
+    const to = targets.value?.find(entry => samePrice(entry, target.value))?.amount
+    // A cheaper price credits the difference; one that can't be compared counts as a charge.
+    return preview.value.trial || from == null || to === undefined || to > from
+  })
+  const actions = useActions()
+  const { isPending, run } = actions
+  const failure = actions.error
+  // A gifted plan's checkout carries the campaign as the table's does: a held plan is offered no promotion.
+  const { payIn, withCampaign } = pricingCheckout({
+    campaign: useCampaign(),
+    asked: () => undefined,
+    active: () => undefined,
+    currencies: () => shown?.currencies?.value ?? own.currencies.value,
+  })
+  /** The currency the pricing shows a plan's price in. */
+  const currencyOf = (key: string, interval: PricingInterval) => plans.value?.find(entry => entry.key === key)?.prices[interval]?.currency
+
+  const switchTo = (plan: string, interval: PricingInterval) => run(() => billing.changePlan({ plan, interval }, { proration: CONFIRMED_PRORATION }), { silent: true })
+
+  return {
+    targets,
+    targetFor,
+    scheduledFor: (plan, interval) => (samePrice(pending.value, { plan, interval }) ? pending.value!.appliesAt : null),
+    target,
+    preview,
+    applies,
+    paysNow,
+    title: computed(() => (target.value ? t('changeTitle', { plan: target.value.name }) : '')),
+    when: computed(() => target.value
+      ? planChangeWhen({
+          applies: applies.value,
+          preview: preview.value,
+          price: target.value.price,
+          gifted: t('changeGifted', { price: target.value.price }),
+          t,
+          date: value => formatDate(value, { dateStyle: 'medium' }, locale.value) || null,
+        })
+      : ''),
+    open: (next) => {
+      target.value = next
+    },
+    close: () => {
+      target.value = null
+    },
+    confirm: async (checkout = {}) => {
+      const chosen = target.value
+      if (!chosen) return
+      // The provider switches no pass: a gifted plan's holder checks the plan out, which replaces the pass in place.
+      if (gifted.value) await run(() => withCampaign(false, campaign => billing.checkout({ plan: chosen.plan, interval: chosen.interval }, { redirect: true, ...payIn(currencyOf(chosen.plan, chosen.interval)), ...campaign, ...checkout })), { silent: true })
+      else await switchTo(chosen.plan, chosen.interval)
+      if (target.value === chosen) target.value = null
+    },
+    switchTo,
+    isLoading: computed(() => switches() && targets.value === undefined && own.error.value === null && (shown?.error?.value ?? null) === null),
+    isPending,
+    error: computed(() => failure.value ?? own.error.value ?? shown?.error?.value ?? null),
+  }
+}

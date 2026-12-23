@@ -1,0 +1,681 @@
+import { createFunctionHandle, makeFunctionReference } from 'convex/server'
+import { v } from 'convex/values'
+import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
+import { logBackend } from '../core/log.js'
+import { parseSecretList } from '../core/webhook-guard.js'
+import type { BackendEventActor } from '../events/index.js'
+import type { BillingContext } from './context.js'
+import type { BillingCustomers } from './customers.js'
+import type { BillingEntitlements } from './entitlements.js'
+import type { BillingFreePlan, QueueCtx } from './free-plan.js'
+import type { BillingGifts } from './gifts.js'
+import { addMonths } from './catalog.js'
+import { createMeterCarry } from './ledger-carry.js'
+import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
+import { type BillingAdapter, catalogProductsById } from './adapter.js'
+import { createLedgerMirror } from './ledger-mirror.js'
+import type { BillingLifecycleOps } from './lifecycle.js'
+import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
+import { namedEntity } from './pipeline/apply.js'
+import { resyncReads } from './pipeline/deliver.js'
+import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
+import type { ProviderOrder, Refund, ProviderSubscription } from './providers/records.js'
+import { BillingHttpError } from './providers/types.js'
+import type { RewardOrders } from './referral-orders.js'
+import type { BillingSubscription } from './reads.js'
+import type { RunWriteCtx } from './types/base.js'
+import type { BillingEvent, BillingEventHook } from './types/setup.js'
+
+// Where the backend keeps the records (every provider), what follows a
+// verified delivery: `/billing/events` runs the billing pipeline, whose
+// mutation writes the records, moves the credit ledger and puts what each
+// change owes the rest of the app into the outbox; the runner here works
+// the outbox down: the entitlement cache, the activity trail (and the
+// notifications it sends), the app's `billing:event` hook, the lifecycle
+// emails, the referral program and the gifts. Each effect names the change,
+// never the delivery, so a handler that keys what it sends by it sends once
+// however often the effect runs.
+
+/** How long the runner waits before its next run when it could not look at the checkouts or the subscriptions: they are due still, and asking at once would loop. */
+const SWEEP_RETRY_MS = 5 * 60 * 1000
+
+/** A record as the component returns it, before it is shaped for the hook. */
+type EffectRecords = Awaited<ReturnType<typeof readEffectRecords>>
+
+/** What an effect names, as the records hold it now. */
+function readEffectRecords(ctx: RunWriteCtx, ref: BillingContext['components']['backend']['records']['effectRecords'], effect: PendingEffect) {
+  return ctx.runQuery(ref, {
+    provider: effect.provider,
+    ...(effect.subscriptionId === undefined ? {} : { subscriptionId: effect.subscriptionId }),
+    ...(effect.orderId === undefined ? {} : { orderId: effect.orderId }),
+    ...(effect.refundId === undefined ? {} : { refundId: effect.refundId }),
+  })
+}
+
+/** A trial's end and length in days, as the activity trail's entry of a new subscription carries them: none without a trial. */
+function trialOf(subscription: EffectRecords['subscription']): { trialEndsAt?: number, trialDays?: number } {
+  if (subscription?.trialEnd == null || subscription.trialEnd <= subscription.currentPeriodStart) return {}
+  return { trialEndsAt: subscription.trialEnd, trialDays: Math.round((subscription.trialEnd - subscription.currentPeriodStart) / 86_400_000) }
+}
+
+/** A stored subscription in the provider interface's shape. */
+function subscriptionOfRecord(row: NonNullable<EffectRecords['subscription']>): ProviderSubscription {
+  return { id: row.subscriptionId, customerId: row.customerId, entityId: row.entityId, productId: row.productId, status: row.status, cancelAtPeriodEnd: row.cancelAtPeriodEnd, currentPeriodStart: row.currentPeriodStart, currentPeriodEnd: row.currentPeriodEnd, trialEnd: row.trialEnd, endedAt: row.endedAt, amount: row.amount, currency: row.currency, pendingChange: row.pendingChange, resumesAt: row.resumesAt, updatedAt: row.providerUpdatedAt }
+}
+
+/** A stored order in the provider interface's shape. */
+function orderOfRecord(row: NonNullable<EffectRecords['order']>): ProviderOrder {
+  return { id: row.orderId, customerId: row.customerId, entityId: row.entityId, productId: row.productId, subscriptionId: row.subscriptionId, checkoutId: row.checkoutId, reason: row.reason, amount: row.amount, taxAmount: row.taxAmount, currency: row.currency, invoiceNumber: row.invoiceNumber, periodStart: row.periodStart, periodEnd: row.periodEnd, paidAt: row.paidAt, metadata: row.metadata, updatedAt: row.providerUpdatedAt }
+}
+
+/** A stored refund or dispute in the provider interface's shape. */
+function refundOfRecord(row: NonNullable<EffectRecords['refund']>): Refund {
+  return { id: row.refundId, kind: row.kind, orderId: row.orderId, status: row.status, amount: row.amount, currency: row.currency, reason: row.reason, createdAt: row.createdAt, updatedAt: row.providerUpdatedAt }
+}
+
+/**
+ * The `billing:event` hook's event for an effect, with its object as the
+ * records hold it: `subscription.updated` for every change of a
+ * subscription, `order.refunded` for a refund and its failure,
+ * `order.disputed` for a dispute opened, won or lost. A payment announced
+ * before its product was read is heard of once its product is (`order.named`),
+ * unless it ran first. `null` when the object is gone (an erasure since).
+ */
+export function hookEventOf(effect: PendingEffect, records: EffectRecords): BillingEvent | null {
+  const about = { id: effect.effectId, change: effect.kind, provider: effect.provider, entityId: effect.entityId }
+  if (effect.kind.startsWith('subscription.')) return records.subscription ? { type: 'subscription.updated', subscription: subscriptionOfRecord(records.subscription), ...about } : null
+  const order = records.order && orderOfRecord(records.order)
+  // A payment announced with no product, which a read has named since: its `order.named` effect is the one the app hears.
+  if (effect.kind === 'order.paid') return order && (order.productId === null || effect.data.productId != null) ? { type: 'order.paid', order, ...about } : null
+  if (effect.kind === 'order.named') return order ? { type: 'order.paid', order, ...about } : null
+  if (!records.refund) return null
+  return { type: effect.kind.startsWith('order.dispute') ? 'order.disputed' : 'order.refunded', refund: refundOfRecord(records.refund), order, ...about }
+}
+
+/** What the runner needs of the other billing modules. */
+export interface LedgerEventKit {
+  entitlements: Pick<BillingEntitlements, 'refreshEntitlements'>
+  customers: Pick<BillingCustomers, 'recordTrial'>
+  freePlan: BillingFreePlan
+  gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed' | 'passes' | 'registerSweep'>
+  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'confirmPurchase' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
+  referralOrders: RewardOrders
+  hook: BillingEventHook | undefined
+}
+
+/** An open checkout of the app's, as {@link createLedgerEvents}'s `askCheckout` asks the provider about it: its key, its id there, whose and of what, and when it opened. */
+export interface CheckoutAsked { key: string, checkoutId: string, entityId: string, productId: string, createdAt: number }
+
+/** A plan pass 0.6 ran on a provider subscription it switched, as `billing resync` adopts it: its gift, that subscription, when it began, and its length or end where the gift says. */
+interface LegacyPass { giftId: string, subscriptionId: string, startedAt: number, months?: number, endsAt?: number }
+
+/**
+ * How old an effect is when it runs late: past the outbox's own tries (an
+ * hour and a quarter), so `doctor --fix` put it back, or it waited out an
+ * outage. What it owes still runs. Its entry on the activity trail shows when
+ * the change was, and news that is no longer so stays there: nobody is told.
+ */
+const LATE_EFFECT_MS = 2 * 60 * 60_000
+
+/** Whether an effect runs late ({@link LATE_EFFECT_MS}). */
+const isLate = (effect: Pick<PendingEffect, 'createdAt'>): boolean => Date.now() - effect.createdAt > LATE_EFFECT_MS
+
+/** What a late effect's news of a subscription says that the subscription, as it is now, denies: no "payment failed" for one paid since. */
+const OVERTAKEN: Record<string, (subscription: NonNullable<EffectRecords['subscription']>) => boolean> = {
+  'subscription.created': subscription => subscription.endedAt !== null || subscription.cancelAtPeriodEnd,
+  'subscription.past_due': subscription => subscription.status !== 'past_due',
+  'subscription.canceled': subscription => subscription.endedAt !== null || !subscription.cancelAtPeriodEnd,
+}
+
+/** How far a provider's clock may run behind the deployment's: a checkout's own charge is never paid before it opened by more. */
+const CLOCK_SKEW_MS = 5 * 60_000
+
+/** The outbox's runner, the route the provider delivers to, and the credit cycle, for one billing setup whose records the backend keeps. */
+export function createLedgerEvents(context: BillingContext, adapter: BillingAdapter, kit: LedgerEventKit) {
+  const { components, recordEvent, reads, webhookLog, accessToken, freePlan, fn } = context
+  const { pipeline, records, ledger } = components.backend
+  const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
+  const catalog = deliveryCatalogOf(adapter, freePlan?.productId)
+  const cycle = createLedgerCycle(context, adapter, kit.entitlements.refreshEntitlements)
+  const carryMeters = createMeterCarry(context, adapter, catalog, cycle)
+  const mirror = createLedgerMirror(context)
+
+  const recordsOf = (ctx: RunWriteCtx, effect: PendingEffect) => readEffectRecords(ctx, records.effectRecords, effect)
+
+  /** The subscription an effect names, as the public reads show it. */
+  const subscriptionOf = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<BillingSubscription | null> =>
+    (await reads.subscriptions(ctx, effect.entityId)).find(subscription => subscription.id === effect.subscriptionId) ?? null
+
+  /** The recurring interval of a catalog product, as an entry's data carries it (none for a pack). */
+  const intervalOf = (productId: string | undefined) => {
+    const interval = adapter.products.find(product => product.id === productId)?.interval
+    return interval ? { interval } : {}
+  }
+
+  /**
+   * The activity trail's entry of each type, from the effect and its records:
+   * `null` for none (an order of nothing, a record that is gone).
+   */
+  const ACTIVITY_ENTRIES: Record<string, (effect: PendingEffect, records: EffectRecords, productId: string) => { targetId: string, data: Record<string, unknown>, actor?: BackendEventActor } | null> = {
+    'billing.order_paid': (_effect, { subscription, order }) => order && order.amount > 0
+      ? { targetId: order.orderId, data: { amount: order.amount, currency: order.currency, ...intervalOf(subscription?.productId) } }
+      : null,
+    'billing.order_refunded': (_effect, { order, refund }) => order && refund
+      ? { targetId: order.orderId, data: { amount: order.refundedAmount, currency: order.currency }, ...(refund.requestedBy === undefined ? {} : { actor: { userId: refund.requestedBy } }) }
+      : null,
+    // A trial runs from its first period's start, which the provider dates: the row itself may be stored later.
+    'billing.subscription_created': (effect, { subscription }, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, ...intervalOf(productId), ...trialOf(subscription) } }),
+    'billing.subscription_updated': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, status: String(effect.data.status ?? 'unknown') } }),
+    'billing.subscription_revoked': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId } }),
+  }
+
+  /** Whether a late effect's news is no longer so: {@link OVERTAKEN}, or the end of a subscription whose entity has taken another since, which must not be asked back. */
+  const overtaken = async (ctx: RunWriteCtx, effect: PendingEffect, subscription: EffectRecords['subscription']): Promise<boolean> => {
+    if (!isLate(effect) || !subscription) return false
+    if (effect.kind === 'subscription.ended') return (await reads.subscriptions(ctx, effect.entityId)).some(other => other.id !== effect.subscriptionId && other.endedAt === null && ['trialing', 'active', 'past_due', 'paused'].includes(other.status))
+    return OVERTAKEN[effect.kind]?.(subscription) ?? false
+  }
+
+  /**
+   * The activity trail's entry for an effect, which sends its notifications and
+   * starts its lifecycle emails. A late one is dated when the change was, and
+   * one {@link overtaken} since is recorded alone: it did happen, but it is no news.
+   */
+  const recordActivity = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const type = activityOf(effect.kind)
+    if (!type) return
+    const records = await recordsOf(ctx, effect)
+    if (records.subscription?.free) return
+    const productId = String(effect.data.productId ?? records.subscription?.productId ?? 'unknown')
+    // Any other type (a subscription that ended) names the plan alone.
+    const entry = (ACTIVITY_ENTRIES[type] ?? ACTIVITY_ENTRIES['billing.subscription_revoked']!)(effect, records, productId)
+    if (!entry) return
+    const late = isLate(effect) ? { at: effect.createdAt, overtaken: await overtaken(ctx, effect, records.subscription) } : undefined
+    // Each builder writes its type's own fields: the cast names one type for the call.
+    await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: entry.actor ?? null, targetId: entry.targetId, data: entry.data as { productId: string } }, late)
+  }
+
+  /** The plan as the records now hold it: the cache written again, a trial noted, a plan pass ended as kept by a paid plan, the yearly plan's monthly cycle started, the free plan back once a paid one ended. */
+  const followSubscription = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    await kit.entitlements.refreshEntitlements(ctx, effect.entityId)
+    if (effect.kind === 'subscription.created' && effect.data.status === 'trialing') await kit.customers.recordTrial(ctx, effect.entityId)
+    // A paused plan keeps its features until the period it paid for ends: its plan is written again then.
+    if (effect.kind === 'subscription.paused') {
+      const subscription = (await reads.subscriptions(ctx, effect.entityId)).find(row => row.id === effect.subscriptionId)
+      const periodEnd = subscription?.currentPeriodEnd ?? null
+      if (periodEnd !== null) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, periodEnd + 1000)
+    }
+    if (effect.kind === 'subscription.ended') {
+      await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, effect.subscriptionId ?? '')
+      return
+    }
+    if (['subscription.created', 'subscription.activated', 'subscription.renewed', 'subscription.plan_changed', 'subscription.recovered', 'subscription.resumed'].includes(effect.kind) && typeof effect.data.productId === 'string') {
+      // A paid plan the entity took while it held a pass, active and paid (a trial is neither): the pass is over, the plan kept.
+      if (effect.kind !== 'subscription.renewed') await kit.gifts.passes.paidPlanStarted(ctx, effect.entityId, { id: effect.subscriptionId ?? null, productId: effect.data.productId })
+      await cycle.startCycle(ctx as QueueCtx, effect.entityId, effect.data.productId)
+    }
+  }
+
+  /** The annual renewal reminder, on a subscription's start and each renewal. */
+  const remindRenewal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const subscription = await subscriptionOf(ctx, effect)
+    if (subscription) await kit.lifecycle.remindRenewal(ctx, effect.entityId, subscription)
+  }
+
+  /** A step of a paid order, with the order as the records hold it: none once it is gone. */
+  type OrderRecord = NonNullable<EffectRecords['order']>
+  const withOrder = (step: (ctx: RunWriteCtx, order: OrderRecord) => Promise<void>) => async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const { order } = await recordsOf(ctx, effect)
+    if (order) await step(ctx, order)
+  }
+
+  // A paid order's steps, each noted once it is through, so a retry after one failed runs none of them twice.
+  /** Its checkout's consent proof confirmed. */
+  /** A checkout expired unpaid (`checkout.abandoned`): the lifecycle's abandoned-checkout flow, once per checkout. Late, nothing: its person may have bought since, or forgotten it. */
+  const abandonCheckout = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const { checkoutId, productId, openedBy } = effect.data
+    if (typeof checkoutId !== 'string' || isLate(effect)) return
+    await kit.lifecycle.abandonCheckout(ctx, { id: checkoutId, externalCustomerId: effect.entityId, productId, ...(typeof openedBy === 'string' ? { metadata: { openedBy } } : {}) })
+  }
+
+  const confirmConsent = withOrder((ctx, order) => kit.lifecycle.confirmConsent(ctx, { subscriptionId: order.subscriptionId, checkoutId: order.checkoutId, at: order.paidAt }))
+  /** The digital-content consent confirmed to the buyer, late too: it is owed. */
+  const confirmPurchase = withOrder((ctx, order) => kit.lifecycle.confirmPurchase(ctx, order))
+  /** The soft opt-in's topics joined. Late, none: the buyer may have left one since, and is not joined again. */
+  const joinTopics = withOrder((ctx, order) => kit.lifecycle.softOptIn(ctx, order))
+  const softOptIn = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if (!isLate(effect)) await joinTopics(ctx, effect)
+  }
+  /** A referral's hold started. */
+  const holdReferral = withOrder((ctx, order) => kit.referralOrders(ctx, 'order.paid', { id: order.orderId, amount: order.status === 'paid' ? order.amount : 0, metadata: order.metadata }, async () => order.entityId))
+  /** A gift fulfilled. */
+  const fulfilGift = withOrder(async (ctx, order) => {
+    if (order.metadata.giftId === undefined) return
+    // A gift's order the pipeline granted to nobody: the gift's, or the payer's when it bought no gift.
+    await kit.gifts.ledgerOrderPaid(ctx, order, async () => {
+      // Reversed since: its refund found no grant to take back.
+      if (order.status === 'refunded' || order.status === 'disputed') return
+      for (const credit of catalog.credits.filter(entry => entry.productId === order.productId && entry.source === 'pack')) {
+        await ctx.runMutation(ledger.grantCredits, { userId: order.entityId, meterId: credit.meterId, amount: credit.units, externalId: `order:${order.provider}:${order.orderId}:${credit.meterId}`, source: 'pack', rollover: credit.rollover, provider: order.provider, orderId: order.orderId })
+      }
+    })
+  })
+
+  /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim. Late, nothing for an order that counts as paid again (the refund failed, the dispute was won). */
+  const followReversal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if (!effect.orderId || (isLate(effect) && (await recordsOf(ctx, effect)).order?.status === 'paid')) return
+    if (effect.kind === 'order.refunded') await kit.referralOrders(ctx, 'order.refunded', { id: effect.orderId }, async () => effect.entityId)
+    await kit.gifts.ledgerOrderReversed(ctx, effect.orderId)
+  }
+
+  /**
+   * A refund that failed after it went through (Stripe's card refund the
+   * customer's bank returned): the pipeline counted the order paid again and
+   * gave back what the refund took; the gift it voided, if any, stays void.
+   * Said once, for an administrator to refund outside the provider.
+   */
+  const noteRefundFailed = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if (!effect.orderId) return
+    await kit.gifts.ledgerRefundFailed(ctx, { orderId: effect.orderId })
+    const { order } = await recordsOf(ctx, effect)
+    const status = order?.status === 'paid' ? 'paid' : 'partly refunded'
+    logBackend('error', 'billing.refund_failed', `A refund of order ${effect.orderId} failed at ${effect.provider} after it went through (the customer's bank returned it): the order counts as ${status} again, and the credits it took are back where the ledger still had them. Refund the customer outside ${effect.provider} if you still mean to.`)
+  }
+
+  /** The app's own `billing:event` hook, last: it reads the records as the package left them. */
+  const callHook = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if (!kit.hook) return
+    const event = hookEventOf(effect, await recordsOf(ctx, effect))
+    if (event) await kit.hook(ctx, event)
+  }
+
+  /** Every step of the outbox, by effect kind and name; `'*'`'s run for each kind, after its own. */
+  const handlersOf = (ctx: RunWriteCtx): EffectHandlers => {
+    const bind = (handler: (ctx: RunWriteCtx, effect: PendingEffect) => Promise<void>): EffectHandler => effect => handler(ctx, effect)
+    const subscription = { plan: bind(followSubscription) }
+    const reversal = { reversal: bind(followReversal) }
+    return {
+      'subscription.created': { ...subscription, reminder: bind(remindRenewal) },
+      'subscription.renewed': { ...subscription, reminder: bind(remindRenewal) },
+      ...Object.fromEntries(['activated', 'plan_changed', 'past_due', 'recovered', 'paused', 'resumed', 'canceled', 'uncanceled', 'change_scheduled', 'change_canceled', 'ended'].map(kind => [`subscription.${kind}`, subscription])),
+      'order.paid': { consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift) },
+      'order.named': { confirmation: bind(confirmPurchase) },
+      'order.refunded': reversal,
+      'order.disputed': reversal,
+      'order.dispute_lost': reversal,
+      'order.refund_failed': { refundFailed: bind(noteRefundFailed) },
+      'checkout.abandoned': { abandoned: bind(abandonCheckout) },
+      '*': { activity: bind(recordActivity), hook: bind(callHook) },
+    }
+  }
+
+  /** Run one of the runner's sweeps; whether it went through. */
+  const stepOf = async (what: string, sweep: (ctx: RunWriteCtx) => Promise<void>, ctx: RunWriteCtx): Promise<boolean> => {
+    try {
+      await sweep(ctx)
+      return true
+    }
+    catch (error) {
+      logBackend('error', 'billing.effect_failed', `The billing effects runner could not look at the ${what}; it looks again in a few minutes, and runs the effects meanwhile.`, error)
+      return false
+    }
+  }
+
+  /** The outbox runner (`backend:runBillingEffects`): one batch, then itself again while effects are due. */
+  const runBillingEffects = fn.action('runBillingEffects', {
+    policy: { access: 'internal' },
+    args: {},
+    returns: v.null(),
+    handler: async (ctx) => {
+      // The checkouts past their expiry no provider said expired go first, so their abandonment runs in this batch;
+      // then the subscriptions due to change on their own, read back, whose changes join it too.
+      // One that throws stops neither the effects nor the next run, which then waits: what it left is due still.
+      const swept = [await stepOf('open checkouts', sweepCheckouts, ctx), await stepOf('subscriptions due to change', wakeSubscriptions, ctx)]
+      const notBefore = swept.includes(false) ? Date.now() + SWEEP_RETRY_MS : 0
+      const run = await runEffects({
+        lease: limit => ctx.runMutation(pipeline.leaseEffects, { limit }),
+        settle: (effectId, leaseUntil, errorCode) => ctx.runMutation(pipeline.settleEffect, { effectId, leaseUntil, ...(errorCode === undefined ? {} : { errorCode }) }),
+        progress: async (effectId, leaseUntil, step) => {
+          await ctx.runMutation(pipeline.markEffectStep, { effectId, leaseUntil, step })
+        },
+        nextAt: () => ctx.runQuery(pipeline.nextEffectAt, { provider: adapter.name }),
+        schedule: async (at) => {
+          const self = await runnerHandle()
+          if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at: Math.max(at, notBefore) })
+        },
+      }, handlersOf(ctx))
+      if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts and wait as \`failed\`: fix the cause, which \`billing.effect_failed\` logged at each try, then run \`npx nuxt-backend doctor --fix\` to run them again.`)
+      // Then a batch of the meter mirror, where the provider has meters: the same chain of runs takes what is left.
+      const again = await mirror.mirrorBatch(ctx)
+      const self = again === null ? undefined : await runnerHandle()
+      if (again !== null && self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at: again })
+      return null
+    },
+  })
+
+  /** The runner's handle, for the pipeline's mutation to schedule; `undefined` when the app does not export it, logged. */
+  let handle: Promise<string | undefined> | undefined
+  const runnerHandle = () => handle ??= createFunctionHandle(runnerReference).catch((error: unknown) => {
+    handle = undefined
+    logBackend('error', 'billing.effect_failed', `The billing effects runner (\`${RUN_BILLING_EFFECTS_FUNCTION}\`) is not exported: deliveries are kept, and what they owe waits until it is.`, error)
+    return undefined
+  })
+
+  /**
+   * `/billing/events`: the provider's verifier, its reads back and the
+   * pipeline's mutation. Without the API key nothing can be read back, so
+   * a delivery is answered 503 and the provider sends it again.
+   */
+  const webhookHandler = async (ctx: RunWriteCtx, request: Request): Promise<Response> => {
+    if (!accessToken) return new Response('Billing is not configured', { status: 503 })
+    const runEffectsHandle = await runnerHandle()
+    return handleBillingDelivery(request, {
+      provider: adapter.client(),
+      secrets: parseSecretList(context.webhookSecret),
+      catalog,
+      apply: args => ctx.runMutation(pipeline.applyDelivery, { ...args, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }),
+      refuse: async (outcome, deliveryId, note) => {
+        await ctx.runMutation(webhookLog.record, { service: 'billing', deliveryId, outcome, ...(note === undefined ? {} : { note }) })
+      },
+    })
+  }
+
+  /**
+   * The subscriptions due to change with no delivery to say so (a trial's
+   * end, a pause's end: `wakeAt`), each read from the provider and applied
+   * as a delivery of its own (`wake:<id>:<at>`), its effects into the
+   * outbox. One the provider has not moved on yet, or could not be read, is
+   * read again an hour later.
+   */
+  const wakeSubscriptions = async (ctx: RunWriteCtx): Promise<void> => {
+    const due = await ctx.runQuery(pipeline.dueWakes, { provider: adapter.name })
+    if (due.length === 0) return
+    const runEffectsHandle = await runnerHandle()
+    for (const { subscriptionId, wakeAt } of due) {
+      const receivedAt = Date.now()
+      try {
+        // The client inside: without the provider's key there is none, which puts the read off like any other failure, and the batch goes on.
+        const loop = { provider: adapter.client(), now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type: 'subscription.wake', catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+        await readAndApply(loop, { provider: adapter.name, deliveryId: `wake:${subscriptionId}:${wakeAt}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: 'subscription.wake', refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
+      }
+      catch (error) {
+        logBackend('warn', 'billing.provider_failed', `A subscription due to change on its own could not be read from the provider; it is read again in an hour.`, error)
+      }
+      await ctx.runMutation(pipeline.deferWake, { provider: adapter.name, subscriptionId, at: wakeAt })
+    }
+  }
+
+  /**
+   * A buyer came back from a checkout (the return id on the success URL,
+   * which the client's checkout-return plugin passes on): the provider is
+   * asked how the checkout stands, so a paid one applies at once rather
+   * than when its webhook arrives. A completed checkout's order is read and
+   * applied as a delivery of its own (`return:<key>`, once), an expired
+   * one marked so; an open one, or a checkout not the caller's, is left as
+   * it is. The checkout is found by its key: the caller's if they opened it
+   * (`callerId`; a gift's purchaser, back with a team workspace active, settles the one
+   * opened for their own) or it is for the active entity. The provider's
+   * answer, not the redirect, is what counts: a success URL proves nothing
+   * on any provider. A failed read is logged, and the webhook still applies
+   * the order.
+   */
+  const finishCheckout = async (ctx: RunWriteCtx, entityId: string, key: string, callerId?: string): Promise<void> => {
+    const checkout = await ctx.runQuery(records.checkoutOf, { key })
+    const callers = checkout?.entityId === entityId || (callerId !== undefined && checkout?.openedBy === callerId)
+    if (!checkout || !callers || checkout.provider !== adapter.name || checkout.status !== 'open' || !checkout.checkoutId) return
+    try {
+      await askCheckout(ctx, { ...checkout, key, checkoutId: checkout.checkoutId }, { type: 'checkout.returned' })
+    }
+    catch (error) {
+      logBackend('warn', 'billing.return_unread', 'A buyer came back from a checkout, but it could not be read from the provider: its order applies when its webhook arrives.', error)
+    }
+  }
+
+  /**
+   * The order a completed checkout names, read and applied as a delivery of
+   * its own (`return:<key>`, once). `false` when it cannot be read as paid
+   * yet (a payment still processing): nothing is applied, the checkout
+   * stays open, and the provider's refusal is logged. A read that fails in
+   * a way a retry may pass throws.
+   */
+  const applyReturnedOrder = async (ctx: RunWriteCtx, checkout: CheckoutAsked, read: { orderId: string, subscriptionId: string | null }, type: string): Promise<boolean> => {
+    const client = adapter.client()
+    const paid = read.orderId
+    // Its order first: one not paid yet reads as none, and the delivery below is applied once.
+    let order: ProviderOrder
+    try {
+      order = await client.getOrder(paid)
+    }
+    catch (error) {
+      if (error instanceof BillingHttpError && error.retryable) throw error
+      logBackend('warn', 'billing.return_unread', 'A completed checkout\'s order could not be read as paid (its payment may still be processing): the checkout stays open, and its order applies when its webhook arrives.', error)
+      return false
+    }
+    // The checkout's own charge: of the subscription it started (none, for a pack), for a period that starts once it opened.
+    const ours = (charge: ProviderOrder) => charge.id === paid && charge.subscriptionId === read.subscriptionId && (charge.periodStart ?? charge.paidAt) >= checkout.createdAt - CLOCK_SKEW_MS
+    const named = (charge: ProviderOrder): ProviderOrder => !ours(charge) ? charge : { ...charge, productId: charge.productId ?? checkout.productId, checkoutId: charge.checkoutId ?? checkout.checkoutId, entityId: charge.entityId ?? checkout.entityId, checkoutKey: charge.checkoutKey ?? checkout.key }
+    const provider = { ...client, getOrder: async (orderId: string) => named(orderId === paid ? order : await client.getOrder(orderId)) }
+    const runEffectsHandle = await runnerHandle()
+    const receivedAt = Date.now()
+    const loop = { provider, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+    await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${checkout.key}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'order', id: paid } }] }, receivedAt)
+    return true
+  }
+
+  /**
+   * Ask the provider how an open checkout of the app's stands, apply what
+   * it says, and answer it. A paid one's order is read and applied as a
+   * delivery of its own (`return:<key>`, once), then the checkout is
+   * completed. Where that order is the checkout's own charge (of the
+   * subscription it started, for a period from when it opened), what it
+   * does not name (a Creem transaction names no product, no checkout, no
+   * entity: granted as it reads, a pack would grant nothing) is taken from
+   * the checkout the app opened; any other charge, an older one of a plan
+   * changed since, is applied as it reads, and its webhook names the rest.
+   * An expired one, or with `lapsed` an open one past the package's own
+   * lifetime for it (the sweep's), is called abandoned, unless `quiet` (a
+   * reuse: the buyer is here) or it charged nothing. A completed one whose
+   * order cannot be read as paid yet (a payment still processing) is
+   * `processing`: left open, so the next return or the order's webhook
+   * settles it, and never handed out again. Past its lifetime (`lapsed`)
+   * it is marked unread instead: asked again in an hour, and called
+   * abandoned once the sweep gives up on it, so it is not asked about at
+   * every run for good. A read that fails in a way a retry may pass throws.
+   */
+  const askCheckout = async (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, lapsed?: boolean, quiet?: boolean }): Promise<'open' | 'completed' | 'expired' | 'processing'> => {
+    const { type } = how
+    const client = adapter.client()
+    const read = await client.getCheckout(checkout.checkoutId)
+    if (read.status === 'completed') {
+      const paid = read.orderId
+      if (paid && !await applyReturnedOrder(ctx, checkout, { orderId: paid, subscriptionId: read.subscriptionId }, type)) {
+        if (how.lapsed) await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'unread' })
+        return 'processing'
+      }
+      await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'completed', orderId: paid })
+      return 'completed'
+    }
+    if (read.status === 'open' && !how.lapsed) return 'open'
+    const abandoned = await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'expired', amount: read.amount ?? null, quiet: how.quiet === true })
+    const self = abandoned ? await runnerHandle() : undefined
+    if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at: Date.now() })
+    return 'expired'
+  }
+
+  /**
+   * The outbox runner's sweep of the checkouts (`sweepCheckouts`): each of
+   * the provider's open ones past its lifetime asked about before it is
+   * called abandoned, so a buyer who paid where no order named the checkout
+   * abandoned nothing. One the provider could not be read about is asked
+   * again in an hour.
+   */
+  const sweepCheckouts = async (ctx: RunWriteCtx): Promise<void> => {
+    const { due } = await ctx.runMutation(pipeline.sweepCheckouts, { provider: adapter.name })
+    for (const checkout of due) {
+      try {
+        await askCheckout(ctx, checkout, { type: 'checkout.swept', lapsed: true })
+      }
+      catch (error) {
+        logBackend('warn', 'billing.provider_failed', 'An open checkout past its lifetime could not be read from the provider; it is asked about again in an hour.', error)
+        await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'unread' })
+      }
+    }
+  }
+
+  /**
+   * The entity's customer for a resync: the one a delivery or the 0.7 data
+   * migration linked, else the one the provider finds for the entity. A
+   * link the migration carried over from 0.6's cache is checked with the
+   * provider once, where it can say (Polar): one it does not know was made
+   * under another organization, so the link is dropped and logged, and
+   * nothing is linked in its place.
+   * The provider finds the customers 0.7 made, which carry the entity; one a
+   * 0.6 checkout made on Stripe or Dodo carries none, and is found by its
+   * link alone.
+   */
+  const resyncCustomer = async (ctx: RunWriteCtx, entityId: string): Promise<string | null> => {
+    const client = adapter.client()
+    const carried = client.customers.known ? await ctx.runQuery(records.carriedCustomer, { entityId, provider: adapter.name }) : null
+    if (carried) {
+      const known = await client.customers.known!(carried)
+      await ctx.runMutation(records.settleCustomer, { entityId, provider: adapter.name, customerId: carried, known })
+      if (!known) {
+        logBackend('error', 'billing.customer_mapping_stale', `Billing entity ${entityId} was linked to a customer the provider does not know (BILLING_ACCESS_TOKEN names another organization than the one it was made in): the link was dropped, and its next checkout makes its customer again.`)
+        return null
+      }
+    }
+    const linked = await ctx.runQuery(records.customerOf, { entityId, provider: adapter.name })
+    if (linked) return linked
+    const contact = await ctx.runQuery(records.entityContact, { entityId })
+    return contact ? (await client.customers.find({ id: entityId, ...contact }))?.id ?? null : null
+  }
+
+  /** The products the catalog sells at the provider. */
+  const sold = new Set(catalogProductsById(adapter.catalog, adapter.ids).map(([productId]) => productId))
+
+  /** A running subscription that charges nothing, on a product the catalog does not sell: one 0.6 may have held for its free plan or a pass. */
+  const unsoldFree = (subscription: ProviderSubscription): boolean => ['trialing', 'active', 'past_due', 'paused'].includes(subscription.status) && !sold.has(subscription.productId) && (subscription.amount ?? 0) === 0
+
+  /** The ids of the provider's products `billing sync` made, archived ones included, read once per isolate: no product made later matters to 0.6's subscriptions. */
+  let packageProducts: Promise<Set<string>> | null = null
+  const packageProductIds = (): Promise<Set<string>> => {
+    packageProducts ??= adapter.client().catalog.list().then(products => new Set(products.filter(product => product.managed).map(product => product.id)))
+    packageProducts.catch(() => {
+      packageProducts = null
+    })
+    return packageProducts
+  }
+
+  /** Every page of a customer's subscriptions or orders. */
+  const listAll = async <Item>(list: (cursor?: string) => Promise<{ items: Item[], next?: string | null }>): Promise<Item[]> => {
+    const items: Item[] = []
+    for (let cursor: string | undefined, page = 0; page === 0 || cursor; page++) {
+      const listed = await list(cursor)
+      items.push(...listed.items)
+      cursor = listed.next ?? undefined
+    }
+    return items
+  }
+
+  /**
+   * The subscriptions found for a resync, as they are once the two kinds
+   * 0.6 held at the provider are revoked there: one a 0.6 plan pass
+   * switched (held by one of `passHeld`), and a $0 one on a product
+   * `billing sync` made that the catalog no longer sells (0.6's free plan:
+   * the free plan is the app's own now). A $0 subscription on a product of
+   * the merchant's own is never touched, only logged. Whether any was
+   * revoked.
+   */
+  const revokeLegacy = async (listed: ProviderSubscription[], passHeld: ReadonlySet<string>, entityId: string): Promise<{ subscriptions: ProviderSubscription[], revoked: boolean }> => {
+    const client = adapter.client()
+    const candidates = listed.filter(found => found.entityId === entityId && unsoldFree(found) && !passHeld.has(found.id))
+    const ours = candidates.length > 0 ? await packageProductIds() : new Set<string>()
+    const kept = candidates.filter(found => !ours.has(found.productId))
+    if (kept.length > 0) {
+      logBackend('info', 'billing.legacy_subscription_kept', `billing resync left ${kept.length === 1 ? 'a $0 subscription' : `${kept.length} $0 subscriptions`} of billing entity ${entityId} running at the provider (${kept.map(found => found.id).join(', ')}): ${kept.length === 1 ? 'its product is' : 'their products are'} not one billing sync made.`)
+    }
+    const subscriptions = []
+    let revoked = false
+    for (const found of listed) {
+      const revoke = ['trialing', 'active', 'past_due', 'paused'].includes(found.status) && (passHeld.has(found.id) || (found.entityId === entityId && unsoldFree(found) && ours.has(found.productId)))
+      const read = revoke ? await client.cancelSubscription(found.id, { immediately: true }) : found
+      revoked ||= revoke
+      subscriptions.push({ ...read, entityId: found.entityId })
+    }
+    return { subscriptions, revoked }
+  }
+
+  /** Make each 0.6 plan pass the backend's own record, until the end of the period its subscription was held for, and have the sweep end it. */
+  const adoptLegacyPasses = async (ctx: RunWriteCtx, passes: LegacyPass[], listed: ProviderSubscription[]): Promise<void> => {
+    for (const pass of passes) {
+      const held = listed.find(subscription => subscription.id === pass.subscriptionId)
+      const endsAt = pass.endsAt ?? held?.currentPeriodEnd ?? addMonths(pass.startedAt, pass.months ?? 1)
+      await ctx.runMutation(components.backend.gifts.adoptLegacyPass, { giftId: pass.giftId, startedAt: pass.startedAt, endsAt })
+    }
+    if (passes.length > 0) await kit.gifts.registerSweep(ctx)
+  }
+
+  /**
+   * A customer's subscriptions and paid orders as the provider holds them
+   * now, those of `entityId` alone. A Dodo or Creem customer may pay for
+   * several entities: what names another one is left to that one's own
+   * resync, and what names none keeps no entity, for the records to tell.
+   * A Creem transaction names none: it goes by its subscription.
+   */
+  const readCustomer = async (ctx: RunWriteCtx, entityId: string, customerId: string): Promise<{ subscriptions: ProviderSubscription[], orders: ProviderOrder[] }> => {
+    const client = adapter.client()
+    const linked = (await ctx.runQuery(records.customerEntities, { provider: adapter.name, customerId })).map(link => link.entityId)
+    const named = <Item extends { entityId: string | null }>(item: Item): Item => ({ ...item, entityId: namedEntity(item, entityId, linked) })
+    const ours = (item: { entityId: string | null }): boolean => item.entityId === null || item.entityId === entityId
+    const subscriptions = (await listAll(cursor => client.listSubscriptions(customerId, cursor))).map(named)
+    const payers = new Map(subscriptions.map(subscription => [subscription.id, subscription.entityId]))
+    const orders = (await listAll(cursor => client.listOrders(customerId, cursor)))
+      .map(order => named({ ...order, entityId: order.entityId ?? (order.subscriptionId ? payers.get(order.subscriptionId) ?? null : null) }))
+    return { subscriptions: subscriptions.filter(ours), orders: orders.filter(ours) }
+  }
+
+  /** Log the orders a resync could tell no entity of, with no record of the app's: those naming none, paid by a customer of several, and those of a customer it could link to nobody. */
+  const logUnclaimed = async (ctx: RunWriteCtx, entityId: string, orders: ProviderOrder[]): Promise<void> => {
+    const linked = await ctx.runQuery(records.customerOf, { entityId, provider: adapter.name }) !== null
+    const unclaimed: string[] = []
+    for (const { id } of orders.filter(order => order.entityId === null || !linked)) {
+      if (!await ctx.runQuery(records.orderOf, { provider: adapter.name, orderId: id })) unclaimed.push(id)
+    }
+    if (unclaimed.length > 0) logBackend('warn', 'billing.order_unclaimed', `billing resync left out orders of billing entity ${entityId}'s customer (${unclaimed.join(', ')}): neither the provider nor the app's records show which billing entity they are for.`)
+  }
+
+  /**
+   * `billing resync`'s first read of an entity: its subscriptions and paid
+   * orders as the provider holds them now, applied to the records as reads
+   * under a delivery id of their own, quietly (nothing goes into the outbox:
+   * the app heard of them when they happened), then the monthly cycle of the
+   * plan that runs. What rebuilds the records 0.6 kept elsewhere: its
+   * adapters' tables and the Polar component, of which 0.7 carries over the
+   * customer links alone.
+   * The subscriptions 0.6 held for the free plan and for plan passes are
+   * revoked at the provider first ({@link revokeLegacy}), and each pass
+   * becomes the backend's own record. Whether the entity has a customer at
+   * the provider: without one nothing was read there.
+   */
+  const rebuildSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<boolean> => {
+    const passes = await ctx.runQuery(components.backend.gifts.legacyPasses, { entityId })
+    const customerId = await resyncCustomer(ctx, entityId)
+    const { subscriptions: listed, orders } = customerId ? await readCustomer(ctx, entityId, customerId) : { subscriptions: [], orders: [] }
+    const { subscriptions, revoked } = await revokeLegacy(listed, new Set(passes.map(pass => pass.subscriptionId)), entityId)
+    await adoptLegacyPasses(ctx, passes, listed)
+    if (subscriptions.length > 0 || orders.length > 0) {
+      const startedAt = Date.now()
+      await ctx.runMutation(pipeline.applyDelivery, { provider: adapter.name, deliveryId: `resync:${entityId}:${startedAt}`, receivedAt: startedAt, type: 'resync', events: [], reads: resyncReads(adapter.name, { subscriptions, orders }, startedAt), catalog, quiet: true })
+      await logUnclaimed(ctx, entityId, orders)
+    }
+    await carryMeters(ctx, entityId)
+    const running = (await reads.subscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
+    if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
+    else if (passes.length > 0) await cycle.cycle(ctx, entityId, async () => {})
+    // Applied quietly, a revoke here starts nothing: the free plan, the app's own now, is started in its place.
+    else if (revoked) await kit.freePlan.queue(ctx as QueueCtx, entityId)
+    return customerId !== null
+  }
+
+  return { runBillingEffects, webhookHandler, rebuildSubscriptions, finishCheckout, askCheckout, cycle: cycle.cycle }
+}

@@ -1,6 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { installDeclaredDependencies } from '../../src/setup'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { declareConvexDependency, declareMcpSdkDependency, installDeclaredDependencies } from '../../src/setup'
+import { peerDependencies } from '../../package.json'
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn(() => ({ status: 0 })) }))
 
@@ -22,5 +26,46 @@ describe('installDeclaredDependencies', () => {
   it('says when the install failed', () => {
     vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>)
     expect(installDeclaredDependencies('/app', 'npm')).toBe(false)
+  })
+})
+
+// The range an app gets for a peer it has not declared.
+describe('the peers setup declares', () => {
+  let app: string
+  const write = (path: string, content: unknown) => {
+    mkdirSync(join(app, path, '..'), { recursive: true })
+    writeFileSync(join(app, path), JSON.stringify(content))
+  }
+  const declared = () => JSON.parse(readFileSync(join(app, 'package.json'), 'utf8')) as Record<string, Record<string, string>>
+
+  beforeEach(() => {
+    app = mkdtempSync(join(tmpdir(), 'nuxt-backend-peers-'))
+    write('package.json', { name: 'app' })
+  })
+  afterEach(() => rmSync(app, { recursive: true, force: true }))
+
+  it('follow the installed copy', () => {
+    write('node_modules/convex/package.json', { name: 'convex', version: '1.50.3' })
+    expect(declareConvexDependency(app)).toBe('^1.50.3')
+    expect(declared().dependencies).toEqual({ convex: '^1.50.3' })
+  })
+
+  it('read the manifest at the package\'s root, whatever its exports answer', () => {
+    // The MCP SDK's own layout: `./*` points into dist/esm, whose manifest has no version.
+    write('node_modules/@modelcontextprotocol/sdk/package.json', { name: '@modelcontextprotocol/sdk', version: '1.32.1', exports: { './*': './dist/esm/*' } })
+    write('node_modules/@modelcontextprotocol/sdk/dist/esm/package.json', { type: 'module' })
+    expect(declareMcpSdkDependency(app)).toBe('^1.32.1')
+    expect(declared().devDependencies).toEqual({ '@modelcontextprotocol/sdk': '^1.32.1' })
+  })
+
+  it('fall back to this package\'s own range', () => {
+    expect(declareMcpSdkDependency(app)).toBe(peerDependencies['@modelcontextprotocol/sdk'])
+    write('package.json', { name: 'app' })
+    write('node_modules/@modelcontextprotocol/sdk/package.json', { name: '@modelcontextprotocol/sdk' })
+    expect(declareMcpSdkDependency(app)).toBe(peerDependencies['@modelcontextprotocol/sdk'])
+    // Another package under the SDK's name (an npm alias) says nothing about the SDK's version.
+    write('package.json', { name: 'app' })
+    write('node_modules/@modelcontextprotocol/sdk/package.json', { name: 'a-fork', version: '9.0.0' })
+    expect(declareMcpSdkDependency(app)).toBe(peerDependencies['@modelcontextprotocol/sdk'])
   })
 })

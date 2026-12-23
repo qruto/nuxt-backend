@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LABELS } from '../../src/convex/labels'
+import { LABELS } from '#hub/labels'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { AGENT_PROMPT } from '../../website/shared/agent-prompt'
@@ -51,16 +51,21 @@ describe('the Quickstart', () => {
     expect(billing).toContain('BILLING_ACCESS_TOKEN')
     expect(billing).toContain('npx nuxt-backend billing sync')
     expect(billing).toContain('4242 4242 4242 4242')
-    expect(quickstart).toContain('(/docs/develop/sandboxes)')
+    expect(quickstart).toContain('(/docs/test/sandboxes)')
   })
 
-  it('presses buttons the starter has', () => {
-    const buttons = [...section(quickstart, `## ${checkpoints[1]}`).matchAll(/\*\*([^*]+)\*\*/g)].map(([, label]) => label!).filter(label => label !== 'Pay' && !label.startsWith('You should'))
+  it('presses buttons of the page it adds, on a starter that sells nothing yet', () => {
+    const checkpoint = section(quickstart, `## ${checkpoints[1]}`)
+    const buttons = [...checkpoint.matchAll(/\*\*([^*]+)\*\*/g)].map(([, label]) => label!).filter(label => label !== 'Pay' && !label.startsWith('You should'))
     expect(buttons).toEqual(['Buy 500 credits', 'Spend 1 credit'])
-    for (const label of buttons) expect(starterApp, label).toContain(label)
-    // The spend is the scaffold's own metered action.
-    expect(starterApp).toContain('useAction(api.ai.transform)')
-    expect(BACKEND_FILE_TEMPLATES['ai.ts']).toContain('export const transform = ai.meteredAction(')
+    const page = checkpoint.slice(checkpoint.indexOf('```vue [app/pages/credits.vue]'))
+    for (const label of buttons) expect(page, label).toContain(label)
+    // The spend is the metered action the checkpoint adds to backend.ts, which the star's module deploys.
+    expect(page).toContain('useAction(api.backend.transform)')
+    expect(checkpoint).toContain('export const transform = backend.ai.meteredAction(')
+    // The starter turns no billing on: the checkpoint is what adds it.
+    expect(BACKEND_FILE_TEMPLATES['backend.ts']).not.toMatch(/billing\s*:/)
+    expect(starterApp).not.toContain('useBilling')
   })
 
   it('quotes the sign-in refusals in their own words', () => {
@@ -75,19 +80,18 @@ describe('the Quickstart', () => {
   })
 })
 
-describe('What you just got', () => {
-  const page = read(contentFile('/docs/start/what-you-got'))
+describe('What a first run leaves', () => {
   const inventory = WHAT_YOU_GET['first-run'] as Array<{ kind: string, items: Array<{ name: string }> }>
   const names = (kind: string) => inventory.find(group => group.kind === kind)?.items.map(item => item.name) ?? []
 
   it('renders the inventory the registries hold', () => {
-    expect(page).toContain('::what-you-get{area="first-run"}')
+    expect(section(quickstart, '## What you got')).toContain('::what-you-get{area="first-run"}')
   })
 
-  it('lists every file the scaffold writes, and says which are regenerated', () => {
-    const files = [...names('Your files'), ...names('Regenerated files')]
+  it('lists every file the scaffold writes, and says which are yours', () => {
+    const files = [...names('Your files'), ...names('Managed and generated files')]
     expect(files.sort()).toEqual([...Object.keys(BACKEND_FILE_TEMPLATES).map(file => `backend/${file}`), 'backend/_generated/'].sort())
-    expect(names('Regenerated files')).toContain('backend/billing.generated.ts')
+    expect(names('Your files')).toEqual(['backend/backend.ts'])
   })
 
   it('lists every page, the env the first run sets and the maintenance it starts', () => {
@@ -120,23 +124,21 @@ describe('the Start tab', () => {
   const ROUTES = [
     '/docs/start',
     '/docs/start/quickstart',
-    '/docs/start/what-you-got',
     '/docs/start/feature-map',
     '/docs/start/roadmap',
     '/docs/start/installation',
     '/docs/start/templates',
     '/docs/start/playground',
-    '/docs/start/playground/try-everything',
+
     '/docs/start/concepts/how-it-works',
     '/docs/start/concepts/capabilities',
     '/docs/start/concepts/principles',
     '/docs/start/concepts/environments',
-    '/docs/start/concepts/nuxt-convex-module',
-    '/docs/start/concepts/choosing',
-    '/docs/develop/dev-loop',
-    '/docs/develop/doctor',
-    '/docs/develop/devtools',
-    '/docs/develop/sandboxes',
+
+    '/docs/start/dev-loop',
+    '/docs/test/doctor',
+    '/docs/start/devtools',
+    '/docs/test/sandboxes',
     '/docs/reference/glossary',
   ]
 
@@ -144,9 +146,9 @@ describe('the Start tab', () => {
     expect(() => contentFile(route)).not.toThrow()
   })
 
-  it('answers the Develop and Playground folders with pages of their own, not redirects', () => {
+  it('answers the dev loop and the playground with pages of their own, not redirects', () => {
     const redirected = new Set(DOCS_REDIRECTS.map(redirect => redirect.from))
-    for (const route of ['/docs/develop/dev-loop', '/docs/start/playground']) expect(redirected.has(route), route).toBe(false)
+    for (const route of ['/docs/start/dev-loop', '/docs/start/playground']) expect(redirected.has(route), route).toBe(false)
   })
 
   it('tells an evaluator when to pick something else', () => {
@@ -155,13 +157,20 @@ describe('the Start tab', () => {
     expect(intro).toContain('(/docs/start/concepts/principles)')
   })
 
-  it('opens with what the package composes, who it is for, what it is not and what an app has on day one', () => {
+  it('says what an app has on day one, who it is for and what it is not', () => {
     const intro = read(contentFile('/docs/start'))
-    for (const heading of ['What it is made of', 'Who it is for', 'What it is not', 'Day one']) expect(intro).toContain(`\n## ${heading}\n`)
-    // A row of the services table for each service it composes.
-    for (const service of ['Convex', 'Better Auth', 'Polar', 'Resend', 'Vercel', 'Sentry', 'Convex AI Gateway']) expect(intro, service).toContain(`\n| [${service}](`)
-    expect(intro).toContain('(/docs/start/feature-map)')
+    for (const heading of ['Day one', 'Is it for you', 'What it is not']) expect(intro).toContain(`\n## ${heading}\n`)
+    expect(intro).toContain('(/docs/start/concepts/capabilities#what-powers-each)')
+    expect(intro).toContain('to="/docs/start/feature-map"')
     expect(intro).toContain('(/docs/start/roadmap)')
+  })
+
+  it('names the service behind each capability, with its page, once: on the Capabilities page', () => {
+    const table = section(read(contentFile('/docs/start/concepts/capabilities')), '## What powers each').split('\n').filter(line => line.startsWith('| ')).slice(1)
+    for (const service of ['Convex', 'Better Auth', 'Polar', 'Resend', 'The Convex AI Gateway, or Vercel\'s', 'Vercel', 'Vercel BotID or Cloudflare Turnstile', 'Sentry']) expect(table.some(row => row.startsWith(`| [${service}](`)), service).toBe(true)
+    // Every capability is in the table.
+    const named = table.flatMap(row => [...row.split('|')[2]!.matchAll(/`([a-z]+)`/g)].map(([, id]) => id!))
+    expect(APP_CAPABILITY_IDS.filter(id => !named.includes(id))).toEqual([])
   })
 
   it('describes the release\'s twelve capabilities, in the Feature map\'s order', () => {
@@ -173,7 +182,9 @@ describe('the Start tab', () => {
   it('names each service-app feature the release defers, and the upstream holds, on the Roadmap', () => {
     const page = read(contentFile('/docs/start/roadmap'))
     for (const feature of ['API keys', 'Outgoing webhooks', 'An MCP endpoint for your users\' agents', 'Custom workspace roles', 'Workspace ownership transfer', 'Workspace billing permissions', 'The full workspace API', 'Workspace invite links']) expect(page, feature).toContain(`\n| ${feature} |`)
-    for (const hold of ['Polar SDK 1.0', 'Nuxt 5']) expect(page, hold).toContain(`**${hold}.**`)
+    expect(page).toContain('**Nuxt 5.**')
+    // Gone with the Polar SDK: billing calls Polar over fetch.
+    expect(page).not.toContain('Polar SDK')
   })
 
   it('states each principle with its reason', () => {

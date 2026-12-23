@@ -3,32 +3,32 @@
 // CI's `pack` job in a starter app installed from the packed package.
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { PricingTable } from '#components'
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 test('a subscriber cancels the plan they are on', async () => {
-  const backend = createBackendMock({
+  const backend = mockBackend({
     user: { name: 'Ada' },
     queries: {
-      'billing:getPricing': {
+      'backend:getPricing': {
         plans: [{ key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_pro', amount: 900, currency: 'eur', monthly: 900 } } }],
         packs: [],
       },
-      'billing:getCurrentSubscription': { id: 'sub_1', status: 'active', productId: 'prod_pro' },
+      'backend:getBilling': { canManage: true, subscription: { id: 'sub_1', plan: 'pro', interval: 'month', status: 'active', cancelAtPeriodEnd: false } },
     },
   })
-  backend.stub('billing:cancelSubscription', () => null)
+  backend.stub('backend:cancelSubscription', () => null)
 
   const table = await mountSuspended(PricingTable, { props: { plans: [{ key: 'pro' }] } })
   // Cancelling takes one step: the button opens it, and its one button confirms.
   await table.find('[data-intent="cancel"]').trigger('click')
   await table.find('[data-pricing="confirm-cancel"]').trigger('click')
   await flushPromises()
-  expect(backend.callsTo('billing:cancelSubscription')).toEqual([{ atPeriodEnd: true }])
+  expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ atPeriodEnd: true }])
 
   // The state is reactive: the table follows, as it follows the deployment.
   backend.signOut()

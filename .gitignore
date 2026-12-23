@@ -33,7 +33,7 @@ website/backend/_generated/ai/
 !.env.example
 
 # Testing
-reports
+/reports/
 coverage
 *.lcov
 *.junit.xml

@@ -2,9 +2,9 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { api } from '../../src/convex/components/backend/_generated/api'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api } from '#hub/component-api'
 import type { Id } from '../../src/convex/components/backend/_generated/dataModel'
 
 // Run the backend component as the root app (same pattern as billing.test.ts):
@@ -61,15 +61,6 @@ describe('gift lifecycle (component)', () => {
     expect(gift).toMatchObject({ billingOrderId: 'order_1', amount: 2000 })
   })
 
-  test('setDiscount stores the claim discount once, and only on a paid gift', async () => {
-    const giftId = await createGift()
-    expect(await t.mutation(api.gifts.setDiscount, { giftId, discountId: 'disc_early' })).toBe(false)
-    await t.mutation(api.gifts.markPaid, { giftId })
-    expect(await t.mutation(api.gifts.setDiscount, { giftId, discountId: 'disc_1' })).toBe(true)
-    expect(await t.mutation(api.gifts.setDiscount, { giftId, discountId: 'disc_2' })).toBe(false)
-    expect((await t.query(api.gifts.get, { giftId }))?.discountId).toBe('disc_1')
-  })
-
   test('getByOrder finds the gift its paid purchase order bought, and none for another order', async () => {
     const giftId = await createGift()
     expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_1' })).toBeNull()
@@ -80,9 +71,9 @@ describe('gift lifecycle (component)', () => {
 
   test('markPaid ends the gift refunded when its adapter order was refunded since the webhook read it', async () => {
     const giftId = await createGift()
-    await t.mutation(api.commerce.recordOrder, { orderId: 'pay_r', provider: 'stripe', entityId: 'org-1', amount: 500, currency: 'usd' })
-    await t.mutation(api.commerce.refundOrder, { orderId: 'pay_r', refundId: 're_1' })
-    await t.mutation(api.gifts.markPaid, { giftId, billingOrderId: 'pay_r' })
+    // The order as the billing pipeline keeps it, refunded in full since the outbox read it as paid.
+    await t.run(ctx => ctx.db.insert('billingOrders', { provider: 'stripe', orderId: 'pay_r', entityId: 'org-1', customerId: 'cus_1', productId: 'price_pack', subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 500, taxAmount: null, currency: 'usd', invoiceNumber: null, periodStart: null, periodEnd: null, paidAt: Date.now(), metadata: {}, providerUpdatedAt: Date.now(), status: 'refunded', refundedAmount: 500, announced: true }))
+    await t.mutation(api.gifts.markPaid, { giftId, billingOrderId: 'pay_r', provider: 'stripe' })
     expect(await t.query(api.gifts.get, { giftId })).toMatchObject({ status: 'refunded' })
     expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_r' })).toBeNull()
   })
@@ -133,6 +124,20 @@ describe('gift lifecycle (component)', () => {
     await t.mutation(api.gifts.markClaimed, { giftId: claimed, userId: 'u', entityId: 'e' })
     expect(await t.mutation(api.gifts.markRefunded, { giftId: claimed })).toBe(false)
     expect((await t.query(api.gifts.get, { giftId: claimed }))?.status).toBe('claimed')
+  })
+
+  test('a refund never ends a gift its recipient started to claim, and a cancellation is ended only by itself', async () => {
+    const giftId = await createGift()
+    await t.mutation(api.gifts.markPaid, { giftId })
+    const until = now() + 60_000
+    expect(await t.mutation(api.gifts.beginCancel, { giftId, until })).toBe(true)
+    // One cancellation at a time, and only the one that holds the gift lets it go.
+    expect(await t.mutation(api.gifts.beginCancel, { giftId, until: until + 1 })).toBe(false)
+    await t.mutation(api.gifts.refuseCancel, { giftId, until: until + 1 })
+    expect(await t.mutation(api.gifts.startClaim, { giftId, userId: 'u', entityId: 'org-1' })).toBe(false)
+    await t.mutation(api.gifts.refuseCancel, { giftId, until })
+    expect(await t.mutation(api.gifts.startClaim, { giftId, userId: 'u', entityId: 'org-1' })).toBe(true)
+    expect(await t.mutation(api.gifts.markRefunded, { giftId })).toBe(false)
   })
 
   test('listByEmail matches case-insensitively, and lists only paid and claimed gifts', async () => {
@@ -296,42 +301,48 @@ describe('delivery dates, notices and the purchaser\'s changes (component)', () 
     expect((await tasksAt(now() + 8 * DAY)).filter(task => task.startsWith('remind:'))).toEqual([])
   })
 
-  test('a plan pass keeps its end date: claimed once, followed to its return, its notice and its end', async () => {
+  test('a plan pass keeps its end date: claimed once, told a week before, ended on its day, and read as held only until then', async () => {
     const giftId = await paidGift({ plan: 'pro', months: 3, pack: undefined, productIds: ['prod_pass'] })
     await t.mutation(api.gifts.markDelivered, { giftId })
     const endsAt = now() + 90 * DAY
-    // Its last billing cycle begins 28 days before the end.
-    const returnFrom = endsAt - 28 * DAY
     // A claim is recorded only by the one that holds the gift.
     const until = now() + 60_000
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, subscriptionId: 'sub_1', endsAt, returnFrom })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, startedAt: now(), endsAt })).toBe(false)
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u', entityId: 'org-r', until })).toBe('reserved')
     // A second claim waits while the first holds it, and the purchaser's refund is refused meanwhile.
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u2', entityId: 'org-2', until: now() + 60_000 })).toBe('busy')
     expect(await t.mutation(api.gifts.markRefunded, { giftId })).toBe(false)
     expect(await t.mutation(api.gifts.beginCancel, { giftId, until: now() + 60_000 })).toBe(false)
     // Only with the hold it took: a claim that held it once, with another `until`, records nothing.
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until: until - 1, subscriptionId: 'sub_1', endsAt, returnFrom })).toBe(false)
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, subscriptionId: 'sub_1', endsAt, returnFrom })).toBe(true)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until: until - 1, startedAt: now(), endsAt })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, startedAt: now(), endsAt })).toBe(true)
     // A second claim finds it claimed already, and the workspace takes no other pass meanwhile.
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u2', entityId: 'org-2', until: now() + 60_000 })).toBe('closed')
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u2', entityId: 'org-2', until, subscriptionId: 'sub_2', endsAt, returnFrom })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u2', entityId: 'org-2', until, startedAt: now(), endsAt })).toBe(false)
     const other = await paidGift({ plan: 'pro', months: 1, pack: undefined, productIds: ['prod_pass'] })
     expect(await t.mutation(api.gifts.reservePass, { giftId: other, userId: 'u', entityId: 'org-r', until: now() + 60_000 })).toBe('taken')
     await t.mutation(api.gifts.markRefunded, { giftId: other })
-    expect(await t.query(api.gifts.activePass, { entityId: 'org-r' })).toMatchObject({ id: giftId, plan: 'pro', months: 3, endsAt, subscriptionId: 'sub_1' })
+    const held = await t.query(api.gifts.activePass, { entityId: 'org-r' })
+    expect(held).toMatchObject({ id: giftId, plan: 'pro', months: 3, endsAt })
+    // No provider subscription behind it: the pass is the app's own record.
+    expect(held).not.toHaveProperty('subscriptionId')
     expect(await t.query(api.gifts.activePass, { entityId: 'org-other' })).toBeNull()
     const kinds = async (at: number) => (await t.query(api.gifts.due, { now: at })).tasks.map(task => task.kind).sort()
     expect(await kinds(now() + 10 * DAY)).toEqual([])
-    // Not in the cycle before the last, however close the end: the return would land a cycle early.
-    expect(await kinds(returnFrom - 1000)).toEqual([])
-    // The last cycle: the return is scheduled; a week before the end, the workspace is told.
-    expect(await kinds(endsAt - 20 * DAY)).toEqual(['schedule_return'])
-    expect(await kinds(endsAt - 6 * DAY)).toEqual(['pass_notice', 'schedule_return'])
-    await t.mutation(api.gifts.notePass, { giftId, step: 'return_scheduled' })
+    // Nothing to book at a provider before the end: only the notice a week before, then the end.
+    expect(await kinds(endsAt - 20 * DAY)).toEqual([])
+    expect(await kinds(endsAt - 6 * DAY)).toEqual(['pass_notice'])
     await t.mutation(api.gifts.notePass, { giftId, step: 'noticed' })
     expect(await kinds(endsAt - 6 * DAY)).toEqual([])
     expect(await kinds(endsAt + 1000)).toEqual(['end_pass'])
+    // Past its end date it no longer reads as held, though the sweep has not recorded the end yet.
+    vi.useFakeTimers({ now: endsAt + 1000 })
+    try {
+      expect(await t.query(api.gifts.activePass, { entityId: 'org-r' })).toBeNull()
+    }
+    finally {
+      vi.useRealTimers()
+    }
     await t.mutation(api.gifts.notePass, { giftId, step: 'ended' })
     expect(await kinds(endsAt + 1000)).toEqual([])
     expect(await t.query(api.gifts.activePass, { entityId: 'org-r' })).toBeNull()

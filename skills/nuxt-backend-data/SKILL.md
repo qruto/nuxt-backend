@@ -1,89 +1,137 @@
 ---
 name: nuxt-backend-data
-description: Data in a Nuxt app on nuxt-backend. Live Convex queries, mutations, actions and pagination from Vue, server rendering, error codes and how to read and throw them, full-text search, aggregates and high-write counters, file storage, durable workflows, queued work in a workpool, cached action results, scheduled jobs and crons, and schema migrations. Use when reading or writing app data, adding a Convex function or table, handling a refused call, searching or counting, uploading files, caching an expensive action, or running background, bulk and scheduled work. Read the nuxt-backend core skill first.
+description: Data in a Nuxt app on nuxt-backend. Your own Convex tables and functions, live queries, mutations, actions and pagination from Vue, server rendering, error codes and how to read and throw them, search, counts and sums, who is online, checked file uploads, images, private URLs and share links, retention rules, workflows, queued work, cached action results, scheduled jobs, and migrations. Use when adding a Convex table or function, reading or writing app data, handling a refused call, searching or counting, uploading, showing or sharing files, deleting old rows, mounting a Convex component, or running background, bulk and scheduled work. Read the nuxt-backend core skill first.
 ---
 
-# nuxt-backend: data
+# nuxt-backend: data, files and jobs
 
-The app's data lives in its own Convex tables in `backend/`, keyed by the user id; the `backend`
-component owns its schema. The `nuxt-backend` core skill holds the rules every change follows;
-this one covers reading, writing and background work.
+The app's own tables live in `backend/schema.ts` (a new app has none: create it), and its functions
+in other files of `backend/`. The package's tables are sealed inside the `backend` component: reach
+them through functions and composables, never `ctx.db`. The `nuxt-backend` core skill holds the
+rules every change follows.
+
+## Tables and functions
+
+- Build every function with `user`, `member` or `admin` from `backend/backend.ts`, with `returns`
+  (the `nuxt-backend-auth` skill). Data belongs to a workspace unless it is plainly one person's.
+- A workspace's table stores `workspaceId: v.string()` and `authorId: v.string()`, from
+  `ctx.workspace.id` and `ctx.user.id`, never from the arguments. List through
+  `.index('by_workspace', ['workspaceId'])`. A function that takes a row's id compares
+  `row?.workspaceId !== ctx.workspace.id` and throws
+  `backendError('forbidden', { reason: 'other_workspace' })`, the same for a missing row.
+- Read with `withIndex` and a bound (`take`, `paginate`), not `.filter()` or a bare `collect()`.
+- A table that names a person joins export and erasure with the `account.sources` key:
+  https://nuxt-backend.dev/docs/build/auth/accounts/data.
+- A new required field takes three steps: optional, a migration, then required.
 
 ## Reading and writing
 
-- `useQuery`, `useMutation`, `useAction` and `usePaginatedQuery` take refs from `#backend/api`;
-  `useBackendClient()` makes a one-off imperative call, and `<StorageImage>` shows an image in file
-  storage. The base module's brand-named composables and components are not auto-imported in a
-  nuxt-backend app: use these neutral names.
-- For user-scoped functions, use the builders in `backend/functions.ts` (`authed`, `workspace`,
-  `admin`; the `nuxt-backend-auth` skill). Read them with `'skip'` until `useAuth().isReady`:
-  `useQuery(api.strips.list, () => (isReady.value ? {} : 'skip'))`. `isSignedIn` turns `true` on
-  a page load a moment before the connection holds the token, and a read asked then is refused
-  `unauthenticated`.
-- `useConnectionState()` is the live connection; `<ConnectionStatus>` says a drop or going offline
-  in words, and already closes every ready-made page. Do not build a retry button: the client
-  reconnects, resends waiting mutations, and asks before a tab with unsent ones closes.
-
-## Data composables
-
-`useSearch(query, { term })` and `useWorkflowStatus(query, { workflowId })`
-take an options object of values, refs or getters and return a plain object to destructure:
-`data` (or `results`), `isLoading`, `isPending` for actions, and `error` as
-`{ code, data, message } | null`. A read never throws, so bind `error` instead of wrapping it in
-`try`; an action rejects and fills `error` too. `data` is `undefined` until the first read lands.
-Rules: https://nuxt-backend.dev/docs/reference/nuxt/conventions.
+- `useQuery`, `useMutation`, `useAction` and `usePaginatedQuery` take refs from `#backend/api`.
+  They are auto-imported under these names; the base module's brand-named ones are not.
+- Skip a `user`, `member` or `admin` query until `useAuth().isAuthenticated`:
+  `useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))`. `isSignedIn` is `true` a
+  moment before the connection holds the session, and a read asked then is refused
+  `unauthenticated`. The package's own composables wait by themselves.
+- `useQuery` is `undefined` while it loads and throws on a failure. `useQuery_experimental({ query,
+  args })` keeps the error in its result.
+- `await useAsyncQuery(query, args)` renders the data on the server, signed-in reads included, and
+  goes live in the browser: `data`, `error`, `status`, `refresh`. On a server-rendered page, add no
+  `isAuthenticated` guard: it is `false` on the server and turns the read off. With `ssr: false`,
+  pass `'skip'` until it is `true`.
+- Never put `swr`, `isr`, `cache` or `prerender` on a page that reads signed-in data: the stored
+  render is the refusal.
+- In `server/`, `backendAuth(event).fetchAuthQuery`, `fetchAuthMutation` and `fetchAuthAction` run a
+  function as the signed-in person.
+- `<ConnectionStatus>` says a drop in words, and the packaged pages include it. Do not build a
+  retry button: the client reconnects and sends waiting mutations.
+- `useSearch(query, term, { debounce?, args? })`, `useRoomPresence(roomId)`,
+  `useShareLink(table, id)` and `useWorkflowStatus(query, workflowId)` take a value, ref or getter
+  and return a plain object to destructure, with `error` as `{ code, data, message } | null`. A read
+  never throws; an action rejects and fills `error` too.
+  Rules: https://nuxt-backend.dev/docs/reference/nuxt/conventions.
 
 ## Errors
 
-A refusal is a `ConvexError` with a stable code (`unauthenticated`, `forbidden`, `no_workspace`,
-`rate_limited`, `insufficient_credits`, `invalid_input`, `not_ready`, `unavailable`), which
-production keeps where it hides a plain `Error` as "Server Error".
+A refusal is a `ConvexError` with a stable code (`unauthenticated`, `reauthentication_required`,
+`forbidden`, `no_workspace`, `rate_limited`, `insufficient_credits`, `feature_required`,
+`quota_exceeded`, `invalid_input`, `not_ready`, `unavailable`). Production hides a plain `Error` as
+"Server Error".
 
-- Read one with the auto-imported `getBackendError(error)`: branch on `code`, show `message`. It
-  reads auth results and the rate limiter's error too.
-- Refuse from your own functions with `backendError(code, data)` from `nuxt-backend/functions`.
-- Call your own limits with `throws: true` and still throw `rate_limited` when the result is
-  `{ ok: false }`: the limiter throws only when it knows the wait.
+- Read one with the auto-imported `getBackendError(error)`: branch on `code`, show `message`. It is
+  `null` for a crash.
+- Refuse with `throw backendError(code, data)` from `nuxt-backend/server`. `data.message` is for the
+  person; a third argument is for the log.
 - Codes: https://nuxt-backend.dev/docs/reference/backend/errors.
 
-## Search, aggregates and background work
+## Files
 
-- Search: `defineSearch` and `search` from `nuxt-backend/search` over Convex's full-text indexes,
-  read with `useSearch`.
-- Counts and sums: `@convex-dev/aggregate`, kept in step by `convex-helpers` triggers, imported
-  directly and read with `useQuery`.
-- A count many people change at once (views, likes, votes): `new ShardedCounter(components.shardedCounter)`
-  from `@convex-dev/sharded-counter`; `inc`, `dec` and `count` it from your functions.
-- Durable multi-step work: `setupWorkflows` from `nuxt-backend/workflows`, followed with
-  `useWorkflowStatus`.
-- Bulk work a few at a time: `new Workpool(components.workpool, options)` from `@convex-dev/workpool`.
-  Enqueue from a mutation or an action; retries stay opt-in (`retry: true`), so only retry
-  actions that are safe to run twice.
-- An expensive action called again with the same arguments: `new ActionCache(components.actionCache,
-  { action, name, ttl })` from `@convex-dev/action-cache`, mounted in `convex.config.ts`. Without
-  `ttl` a result stays until removed. The arguments are the key, shared by every caller: put the
-  user's id among them when a result is theirs alone.
-- Scheduled jobs: Convex's own `cronJobs()` in `backend/crons.ts`; jobs scheduled at runtime on
-  `@convex-dev/crons`. The `backend` component runs its own maintenance; don't add cron jobs that prune its tables.
-- Schema migrations: `new Migrations(components.migrations)` from `@convex-dev/migrations`, mounted
-  in `convex.config.ts`.
+`backend.storage` is ready in a new app: PNG, JPEG and WebP up to 10 MB, with location data removed.
+The `storage` key of `defineBackend` changes that: `maxSize`, `accept`, `stripMetadata`,
+`quota: { files, bytes }`. Store a file's id as `v.string()`.
+
+- Small photo (up to 16 MiB a call): pass the bytes to your mutation as `v.bytes()`, then
+  `backend.storage.store(ctx, bytes, { userId, workspaceId })`. File and row commit together.
+- Larger, or with progress: `<UploadField :claim>` or `useUpload(api.backend.generateUploadUrl)`, then
+  `backend.storage.claim(ctx, fileId, { userId, workspaceId })` in your mutation. The type check runs
+  just after, and the URL is `null` until then. An upload nobody claims goes after a day.
+- Phone photos: `:prepare="preparePhoto"` on the field. HEIC outside Safari needs `heic-to`.
+- Content check before keeping: `backend.storage.acceptUpload(ctx, id, { check, safety: backend.ai, about, keep })`
+  in an action.
+- When a row lets go of a file, call `backend.storage.release(ctx, id)` in the same mutation;
+  `expire(ctx, id, at)` deletes it later. Neither checks the caller: pass an id from a row you
+  checked, never from the arguments. `discard` deletes only unclaimed uploads.
+- Show one with `<StorageImage :get-url="api.backend.getFileUrl" :storage-id>`, or return
+  `backend.storage.fileUrl(ctx, id)` from a query that checked the reader, for
+  `<NuxtImg provider="backend">`. Such a URL works for whoever has it; `signedUrl(ctx, id, { ttl })` ends.
+- Share a row: `backend.storage.shareable(table, { path, canShare, ogImage, onEnable })` below
+  `defineBackend`, `useShareLink` on the page, `resolveShareLink(ctx, table, token)` in a public query.
+  Serve its images with `signedUrl`, and never store or log the link.
+
+## Search, counts and background work
+
+Several of these are Convex components the app mounts itself: install it, delete the first line
+(`// nuxt-backend: managed`) of `backend/convex.config.ts`, then add one direct import and one
+`app.use` (https://nuxt-backend.dev/docs/build/data/convex#add-a-component).
+
+- Search: a `.searchIndex` on the table and `search(ctx, table)` from `nuxt-backend/data`, with
+  `.eq('workspaceId', …)`. `backend.search.define` searches a whole
+  table, every row of it: public data only.
+- Counts and sums: `@convex-dev/aggregate` with `convex-helpers` triggers, through the `builders` key
+  of `defineBackend`. Every other write to the table needs the same wrapped mutation.
+- A number many people change at once: `@convex-dev/sharded-counter`.
+- Who is here: the `presence: { canJoin }` key of `defineBackend`, on `@convex-dev/presence`.
+  Without `canJoin` anyone signed in enters any room.
+- Old rows: `backend.retention.define({ fn, table, index, match, ttl, schedule, onDelete })` and
+  `backend.retention.schedule(crons, rules)` in `backend/crons.ts`. A row without the time field is
+  deleted on the first run.
+- Once and later: `ctx.scheduler.runAfter`. On a clock: `cronJobs()` in `backend/crons.ts`. A schedule
+  per person: `@convex-dev/crons`. Every run is a billed function call: don't poll.
+- Steps that must all happen: `backend.workflows.define` and `.start`, each effect in a step. Actions
+  are retried only with `{ retry: true }`: ask only when running one twice is safe.
+- Many jobs a few at a time: a `@convex-dev/workpool` mount of your own, with a `name`.
+- The same expensive call again: `@convex-dev/action-cache`. The arguments are the whole key: put the
+  person's id among them when the result is theirs.
+- Migrations: `@convex-dev/migrations`. Dry-run first.
+- The package cleans its own tables. Don't write crons for them.
 
 ## Tasks
 
 <!-- generated:tasks -->
-- [Scope tables to a workspace](https://nuxt-backend.dev/docs/build/data/read-write/workspace-scoped): Keep each workspace's rows to its members: stamp the active workspace on every write, read through an index on it, check a row's workspace before you touch it by id, and gate writes by the member's role.
-- [Render data on the server](https://nuxt-backend.dev/docs/build/data/read-write/server-rendering): Render pages with their data, signed-in reads included, and go live in the browser without a second fetch; preload from a Nitro route, or call the backend from your own API routes.
-- [Handle errors](https://nuxt-backend.dev/docs/build/data/read-write/errors): Read a refusal's code with getBackendError, show the right sentence or the way out, and refuse from your own functions with the same codes. Reach for `nuxt-backend/functions`.
-- [Search your data](https://nuxt-backend.dev/docs/build/data/read-write/search): Find rows by the words in a text field: a search builder checked against your schema, a ready-made search query, and useSearch to drive it from an input. Reach for `nuxt-backend/search`.
-- [Show who is here](https://nuxt-backend.dev/docs/build/data/read-write/presence): Keep the signed-in person in a room while a page is open, and list who else is there, live: Convex's presence component behind the backend's sign-in, and useRoomPresence. Reach for `nuxt-backend/presence`.
-- [Query and update data](https://nuxt-backend.dev/docs/build/data/read-write): Read live data in Vue with useQuery, write with useMutation and optimistic updates, call actions, load long lists a page at a time, and ride out a dropped connection.
-- [Accept checked uploads](https://nuxt-backend.dev/docs/build/data/files/checked-uploads): Accept photos and files checked on the server: size and sniffed type, EXIF and GPS stripped, quotas counted in files and bytes, and the file stored with its row in one mutation, or claimed after an upload URL.
-- [Show images](https://nuxt-backend.dev/docs/build/data/files/images): Show a stored image with `<StorageImage>`, at the size and format a page needs with `<NuxtImg>` and the backend image provider, or behind an expiring private URL that stops working after a set time.
-- [Share by link](https://nuxt-backend.dev/docs/build/data/files/share-links): Let a person share one of their rows by link: mark the table shareable, react when a link is turned on, rotate or revoke it with useShareLink, read the row on a public page whose images stay signed, give the link a preview card, and carry a made-with badge and the sharer's referral code.
-- [Keep storage clean](https://nuxt-backend.dev/docs/build/data/files/cleanup): Release a file when your row lets go of it, give a file an end with storage.expire, let the component's sweep delete uploads nobody claimed or that failed their checks, and see how a person's files join their export and erasure.
-- [Delete old data on a schedule](https://nuxt-backend.dev/docs/build/data/retention): Keep each table's rows only as long as you need them: defineRetention deletes rows past their age in bounded batches that schedule themselves, scheduleRetention starts every rule from one line of crons.ts, and the token helpers keep secrets out of your tables.
-- [Run a durable workflow](https://nuxt-backend.dev/docs/build/data/jobs/workflows): Run work of several steps over minutes or days, each step retried and the whole surviving restarts and deploys, and follow a run's status live from Vue. Reach for `nuxt-backend/workflows`.
-- [Schedule jobs](https://nuxt-backend.dev/docs/build/data/jobs/scheduled): Add your app's fixed jobs to crons.ts with Convex's cronJobs, schedule per-person jobs at runtime with the crons component, and see the maintenance the backend component runs on its own.
+- [Your data](https://nuxt-backend.dev/docs/build/data/your-data): Add tables of your own: a schema, functions that only let the right people in, rows that belong to a workspace, ids of accounts and workspaces, and what to do when a person leaves.
+- [Render data on the server](https://nuxt-backend.dev/docs/build/data/read-write/server-rendering): Send pages with their data already in the HTML, signed-in reads included, and let them go live in the browser. Also call your backend functions from your own server routes.
+- [Handle errors](https://nuxt-backend.dev/docs/build/data/read-write/errors): Find out why a call was refused with getBackendError, show the right message or the way out, and refuse calls in your own functions with the same codes. Reach for `nuxt-backend/server`.
+- [Keep counts and sums](https://nuxt-backend.dev/docs/build/data/read-write/aggregates): Show how many rows there are, or what they add up to, without reading them all: an aggregate that your writes keep up to date, and a counter that many people can change at once.
+- [Show who is here](https://nuxt-backend.dev/docs/build/data/read-write/presence): Show the other people who have the same page open: useRoomPresence lists them live with their names and pictures, and your backend decides who may enter each room. Reach for `nuxt-backend/data`.
+- [Query and update data](https://nuxt-backend.dev/docs/build/data/read-write): Read live data in Vue with useQuery, write with useMutation, show a change before the server answers, call actions, load long lists a page at a time, search, and ride out a dropped connection. Reach for `nuxt-backend/data`.
+- [Accept checked uploads](https://nuxt-backend.dev/docs/build/data/files/checked-uploads): Set which files your app keeps and how many, take large files through an upload URL or the ready-made field, shrink phone photos in the browser, and check what a photo shows before you keep it.
+- [Show images](https://nuxt-backend.dev/docs/build/data/files/images): Show a stored image with StorageImage, resize it for each page with NuxtImg, or hand out a link to a private file that stops working after a while.
+- [Share by link](https://nuxt-backend.dev/docs/build/data/files/share-links): Let a person share one of their rows with anyone who has the link: turn the link on and off, show the row on a public page with a preview image, and credit the sharer when a reader signs up.
+- [Files](https://nuxt-backend.dev/docs/build/data/files): Let people upload photos and files, keep each one with the row it belongs to, give it an end, and know what is cleaned up for you: forgotten uploads, and everything a deleted account leaves behind.
+- [Delete old data on a schedule](https://nuxt-backend.dev/docs/build/data/retention): Keep rows only as long as you need them: a retention rule deletes a table's old rows every night, in small batches, with the files that belong to them. Also how to store a secret token safely.
+- [Run a durable workflow](https://nuxt-backend.dev/docs/build/data/jobs/workflows): Run work of several steps that must all happen, with waits of minutes or days between them. A workflow remembers what is done, survives restarts and deploys, and shows its progress live on a page. Reach for `nuxt-backend/data`.
+- [Migrate data](https://nuxt-backend.dev/docs/build/data/jobs/migrations): Change rows that already exist while the app keeps running: try the migration first, run it in batches, continue where it stopped, and then make a new field required without blocking the deploy.
+- [Background work](https://nuxt-backend.dev/docs/build/data/jobs): Run work after the request is over: once and later, on a schedule, many jobs a few at a time, or not at all because the answer is already cached. And see what the package runs by itself.
+- [Convex](https://nuxt-backend.dev/docs/build/data/convex): Set up Convex, the service that runs your database and functions: the account, the region, development and production, the keys, adding a component, and what it costs.
 <!-- /generated:tasks -->
 
 ## The API

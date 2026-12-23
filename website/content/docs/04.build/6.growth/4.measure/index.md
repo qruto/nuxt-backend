@@ -1,158 +1,152 @@
 ---
 title: Measure growth
-description: "First-party, cookie-free growth funnels in the admin console, from waitlist to paid, broken down by invite, campaign, referral, promotion and the how-did-you-hear answer, with cohort retention counted next to your data."
+description: "See where people come from and where you lose them, from the waitlist to the first payment, and what you earn. Your own deployment counts it, without cookies and without another service."
 kind: how-to
 capability: analytics
-api: /docs/reference/api/admin
+api: /docs/reference/api/auth
 source: src/convex/components/backend/funnel.ts
 navigation:
-  title: Funnel
+  title: Measure
   icon: i-lucide-filter
 ---
 
-See where customers come from and where people drop off. The admin console's **Analytics** tab has a **Growth** view that shows your app's funnel, counted inside your deployment from the events it already records. It is the `analytics` [capability](/docs/start/concepts/capabilities), with the [Revenue](/docs/build/growth/measure/revenue) and [Experiments](/docs/build/growth/measure/experiments) views beside it.
-
-**What powers it natively:** the event path every feature records on, and Convex's aggregate component, which keeps counts current as rows arrive (checked on 2026-10-25). There is no hosted analytics product and no tracking script.
-
-**What the package adds:** the funnel steps, attribution from links and from one optional question, cohorts, and the Growth view.
+Where do people come from, and where do you lose them? Open **Analytics › Growth** in the admin console. There is nothing to set up: your deployment counts from the events it records anyway.
 
 ## The funnel
 
-Waitlist → admitted → sign-up → activation → trial → paid. Each step is counted when its event lands on the [event path](/docs/build/auth/admin/audit-log):
+The view shows how many people reached each step:
 
-| Step | The event that counts it |
+| Step | Counted when |
 |---|---|
-| Waitlist | `waitlist.joined` |
-| Admitted | `waitlist.admitted` and `access.admitted`, by how many each admitted |
-| Sign-up | `account.created`, recorded as each account is made |
-| Activation | `account.activated`, recorded once per account (below) |
-| Trial | a `billing.subscription_created` that starts with a trial, or `billing.trial_pass_started` |
-| Paid | the first `billing.order_paid` |
+| Waitlist | Someone proves their address on the [waitlist](/docs/build/growth/launch/waitlist). |
+| Admitted | You let someone in. |
+| Sign-up | An account is made. |
+| Activation | The person first gets something useful (see below). |
+| Trial | A trial starts. |
+| Paid | The first order is paid. |
 
-A workspace's billing step counts for its owner. A person's steps all count in the week they signed up, so a week's row reads as that week's sign-ups and how far they got. Each person step can be broken down by:
-
-- **Invite**: the invite code, access link or label that admitted the person ([Hand out invite codes and access links](/docs/build/growth/launch/invites)).
-- **Campaign**: the UTM parameters of the link they arrived through ([Share campaign links](/docs/build/growth/offers/campaign-links)).
-- **Referral**: who referred them ([Run a referral program](/docs/build/growth/offers/referrals)).
-- **Promotion**: the discount they bought with ([Run a promotion](/docs/build/growth/offers)).
-- **Answer**: what they said when asked how they heard about you (below).
-- **Cohort**: the week they signed up, with how many are still active in the weeks after.
+Everything a person does counts in the week they signed up. So one row reads like this: of the people who came that week, this many got this far. Below it, you see how many of them still come back in the weeks after.
 
 ## Name your activation event
 
-Activation is the moment a person first got value from your app, which only you can name. In Panels it is the first published strip. Name it in `setupAudit`:
+Only you know when your app becomes useful to someone. In Panels, it is the first published strip:
 
-```ts [backend/audit.ts]
-import { setupAudit } from 'nuxt-backend/audit'
-import { components } from './_generated/api'
-
-export const audit = setupAudit(components, {
-  activation: 'app.strip_published',
+```ts [backend/backend.ts]
+export const backend = defineBackend({
+  ...config,
+  events: { activation: 'app.strip_published' },
 })
 ```
 
-Record the event where it happens, with your own `app.*` kind ([Record and review activity](/docs/build/auth/admin/audit-log)). Until you name one, a person's first `app.*` event counts. It counts when the person records it, or when the app does for them (a job, a webhook); never when someone else acts on the account, nor during an administrator's visit. The first time it counts, the account's trail gains `account.activated`, which starts the [`reviewAsk` email](/docs/build/growth/engage/lifecycle-emails) a week later. The [activation checklist](/docs/build/growth/engage/activation) leads people to this moment, and the funnel shows how many get there.
+[Record that event](/docs/build/auth/admin/audit-log#record-your-own-events) where it happens. Until you name one, a person's first `app.` event counts.
 
-## Show it
+It counts once per person, as `account.activated`. That also starts the [`reviewAsk` email](/docs/build/growth/engage/lifecycle-emails#the-ready-made-flows) a week later. What an administrator does on someone's account never counts.
 
-The Growth view appears once `backend/admin.ts` re-exports `getFunnel`, and the question below once `backend/audit.ts` re-exports `getSource` and `recordSource`, as the scaffold does:
+## See where they came from
 
-```ts [backend/admin.ts]
-export const { listUsers, getUser, listWorkspaces, getWorkspace, getFunnel } = admin.api
-```
+You can split each step by:
 
-```ts [backend/audit.ts]
-export const {
-  // …the other audit functions
-  getSource,
-  recordSource,
-} = audit.api
-```
+- the **invite** that let the person in;
+- the **campaign** in their link: its [`utm_` tags](/docs/build/growth/offers/campaign-links);
+- the **friend** who [referred](/docs/build/growth/offers/referrals) them;
+- the **promotion** they bought with;
+- their **answer** to the question below.
 
-`getFunnel({ weeks, until })` is a live query for administrators: `weeks` is 1 to 26, and `until` any moment of the last week (the view passes now; without it, the newest week anything was counted in). It answers each step's count, `breakdowns` by dimension, `cohorts` with each week's active people, and `otherAnswers`, what people typed under "Somewhere else". Pick the last 4, 12 or 26 weeks in the view.
+The first campaign counts, and only if the person signs up within a day. Nothing is stored on their device: the campaign stays in the address while they sign in.
 
 ## Ask how people found you
 
-UTM parameters only see the links you tagged. Word of mouth, a podcast or an AI assistant's answer leave no parameter. `<HowDidYouHear>` asks once, right after sign-up, and stores the answer next to the first-touch campaign:
+A link's tags don't show word of mouth, a podcast, or a tip from an AI assistant. So ask, once, right after sign-up:
 
 ```vue [app/pages/welcome.vue]
 <script setup lang="ts">
 definePageMeta({ auth: true })
-// The page the person was headed for, else where sign-in lands.
+
+// The page they were on their way to, or the one after sign-in.
 const back = useReturnPath()
 </script>
 
 <template>
-  <OnboardingFlow :steps="['profile', 'source', 'workspace']" @done="navigateTo(back)">
+  <OnboardingFlow :steps="['profile', 'source', 'workspace']" @completed="navigateTo(back)">
     <template #source="{ next }">
       <HowDidYouHear
         :options="['friend', 'search', 'ai-assistant', 'social', 'podcast', 'other']"
-        @done="next"
+        @answered="next"
       />
     </template>
   </OnboardingFlow>
 </template>
 ```
 
-- **Optional.** One question, a "Skip" button, and a free-text field for "Other". Nobody is asked twice.
-- **AI assistants count as a channel.** People hear about apps from ChatGPT, Claude or Perplexity, and no referrer shows it. The `ai-assistant` option makes that channel visible.
-- **Both sources, side by side.** The Growth view breaks the funnel down by the stated answer and by the tracked campaign, so you see where they differ.
+People can skip it, and nobody is asked twice. "Other" opens a text field. For an option of your own, set the [label](/docs/build/ui/customize/labels) `source.options.<name>`, with the name in camel case.
 
-Each option's text is a label (`source.options.<name in camel case>`), so it reads in the person's language ([Change labels](/docs/build/ui/customize/labels)). An option of your own reads its name until you give it a label.
+## Read the numbers in code
 
-The tracked campaign is the first campaign link the person arrived through. The sign-in returns them to the address they left, query included, and the first page they open signed in with `utm_*` parameters sends the campaign once (`recordSource`). It is kept only within a day of the sign-up, like a [referral's claim](/docs/build/growth/offers/referrals#claim-a-referral), and nothing is stored on the device.
+```ts
+const funnel = useQuery(api.backend.getAdminFunnel, { weeks: 4 })
+```
 
-## Why it is counted here
+Only administrators can call it. `weeks` goes from 1 to 26. You get a count per step, `breakdowns`, `cohorts` with the people who came back each week, and `otherAnswers`.
 
-The counts live next to your data, updated as each event is recorded:
+## Revenue
 
-- **First-party and cookie-free.** Nothing is stored on the visitor's device. Attribution travels in the link, with an explicit claim step ([Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features)).
-- **No personal data leaves the deployment.** There is no third party to list in your privacy policy for it.
-- **Erasure keeps the counts.** Erasing an account removes who it was and keeps that it was counted, so the funnel never changes under you.
+**Analytics › Revenue** in the admin console shows the money. It adds up your own records, so it is the same with every provider:
 
-## What happens when…
-
-| Situation | Result |
+| It shows | What it means |
 |---|---|
-| A non-administrator opens the Growth view or calls `getFunnel` | Refused as `forbidden`, reason `admin_only` ([Errors](/docs/reference/backend/errors#forbidden)); an administrator's visit to an account, reason `impersonating` |
-| `activation` names no event kind | `setupAudit` throws when the deployment loads |
-| `activation` names a kind no code records | The activation step stays at zero, and `doctor` warns ([`analytics-activation`](/docs/reference/cli/diagnostics#analytics-activation)) |
-| A campaign link is opened more than a day after the sign-up | Nothing changes: the first campaign stays |
-| A person arrives with no UTM and skips the question | They count under "Direct or unknown" |
-| An account is erased | Its events lose their subject and stay counted |
+| Recurring revenue | What your paying plans bring each month. A yearly plan counts as a twelfth of its price |
+| Revenue, net revenue | What was paid in the period, and the same without tax and refunds |
+| New, renewed and churned | Subscriptions that started, went on and ended. The churn rate compares those that ended with those there at the start |
+| Checkouts | How many were opened, and how many were paid |
+| Usage | What people used of each meter |
+| Save offers | How many the [cancel flow](/docs/build/growth/engage/cancel-flow) made, and how many were taken |
 
-## Limits
+Pick 30, 90 or 365 days. Only orders in your catalog's main `currency` count. Your provider's dashboard may count in another way, so its numbers can differ. What your AI calls cost is in the [Costs tab](/docs/operate/monitoring#ai-cost-per-person).
 
-- **Counting starts at sign-up.** Page views before sign-up are not counted, since there is no visitor id. For traffic, pair it with a cookieless web analytics product, such as Vercel's ([Vercel](/docs/services/vercel)).
-- **First touch, not multi-touch.** A person is attributed to the first campaign they arrived through, within a day of signing up.
-- **Weekly cohorts.** Retention is counted per sign-up week (from Monday, 00:00 UTC), for up to the last 26 weeks. A person is active in a week when an event of their own is recorded in it: one they did, or the app did for them. An administrator acting on their account, or visiting it, makes no week active.
-- **Twenty values per breakdown.** Each dimension lists apart the 20 values that brought the most people (campaigns, answers, invites, codes, promotions); the rest count under "Everything else". A value earns its place by the people it brought, not by arriving first, so accounts made to name new campaigns never push a real one out.
-- **Accounts older than the funnel.** An account made before your deployment counted anything joins it at its first event, counted in the week it was created.
+In code, `getAdminRevenue` has the same numbers, with money in cents:
+
+```ts
+const revenue = await useAction(api.backend.getAdminRevenue)({ since: Date.now() - 30 * 24 * 60 * 60 * 1000 })
+revenue.totals.monthlyRecurringRevenue
+```
+
+Only administrators can call it, and not while visiting someone's account. A period is at most 366 days.
+
+## Good to know
+
+- **Counting starts at sign-up,** or on the waitlist. Page views before that aren't counted. For those, use a web analytics service without cookies, such as [Vercel's](/docs/ship/deploy/vercel).
+- **The numbers stay when an account is deleted.** Who it was is erased.
+- **A week** starts on Monday, 00:00 UTC. A person came back in a week if your app recorded an event of theirs.
+- **Each split shows 20 names,** the ones that brought the most people. The rest are "Everything else".
+- **Very busy periods are cut.** Past 8,000 records of one kind the revenue leaves out the rest, and says so with `capped: true`.
+- **People without a campaign or an answer** are "Direct or unknown".
+- If activation stays at zero, your code never records the event you named. [`doctor`](/docs/reference/cli/diagnostics#analytics-activation) tells you.
 
 ## Test it
 
 ```ts [backend/funnel.test.ts]
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test } from 'vitest'
 import { api } from './_generated/api'
 import schema from './schema'
 
-const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
 
 test('a published strip counts as activation', async () => {
   const t = testApp()
   const ada = await asUser(t)
   await ada.mutation(api.strips.publish, { title: 'First strip' })
   const admin = await asUser(t, { role: 'admin' })
-  const funnel = await admin.query(api.admin.getFunnel, { weeks: 1 })
+  const funnel = await admin.query(api.backend.getAdminFunnel, { weeks: 1 })
   expect(funnel.activation).toBe(1)
 })
 ```
 
+`strips.publish` is your own function that records `app.strip_published`.
+
 ## Related
 
-- [Run an experiment](/docs/build/growth/measure/experiments): compare two versions on one funnel step.
-- [Read revenue and usage](/docs/build/growth/measure/revenue): Polar's metrics in the same console.
-- [Guide people to their first result](/docs/build/growth/engage/activation): the checklist that leads to activation.
-- [Record and review activity](/docs/build/auth/admin/audit-log): the events the funnel counts.
-- [Share campaign links](/docs/build/growth/offers/campaign-links): the UTM parameters attribution reads.
+- [Show orders, invoices and usage](/docs/build/billing/subscriptions/orders): the same for one customer.
+- [Guide people to their first result](/docs/build/growth/engage/activation): get more people to activation.
+- [Share campaign links](/docs/build/growth/offers/campaign-links): links whose results you can see here.
+- [Record and review activity](/docs/build/auth/admin/audit-log): the events behind the counts.

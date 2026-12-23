@@ -1,15 +1,18 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { collectBillingFindings, productionCatalogFindings, providerSdkFindings, type BillingOrganizationState } from '../../src/cli/billing/doctor'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runConvex } from '#hub/convex-cli'
+import { failedEffectFindings } from '../../src/diagnostics/checks/billing'
+import { collectBillingFindings, productionCatalogFindings, type BillingOrganizationState } from '../../src/cli/billing/doctor'
+import type { Catalog } from '#hub/catalog'
 
 // Three of `doctor`'s billing findings, from what a person reads in them:
-// the gift pass products the provider holds, the provider SDK the billing
-// component resolves in the app's install, and whether production has an id
-// for everything the catalog sells. The install and the id map are real
-// files in a throwaway project.
+// the plan gift products the provider holds, whether production has an
+// id for everything the catalog sells, and the effects that ran out of tries. The id map is a real file in a
+// throwaway project.
+
+vi.mock('#hub/convex-cli', async original => ({ ...await original<typeof import('#hub/convex-cli')>(), runConvex: vi.fn() }))
 
 let root: string
 beforeEach(() => {
@@ -30,80 +33,61 @@ function organization(productByKey: BillingOrganizationState['productByKey']): B
     preventTrialAbuse: true,
     customerEmailsOff: [],
     portal: { updatePlan: true, pause: false },
-    benefitTypeByKey: {},
-    memberModel: true,
-    membersReadable: true,
+    featureKindByKey: {},
     productByKey,
   }
 }
 
-const giftCatalog = { plans: { pro: { name: 'Pro', prices: { month: 900 }, gift: { months: [12, 3] } } } } as unknown as BillingCatalog
-const pass = { visibility: 'private', prices: { usd: 0 }, benefits: 2 }
+const giftCatalog = { plans: { pro: { name: 'Pro', prices: { month: 900 }, gift: { months: [12, 3] } } } } as unknown as Catalog
 const purchase = { visibility: 'private', prices: { usd: 2700 }, benefits: 0 }
-const passFinding = (catalog: BillingCatalog, state: BillingOrganizationState) => collectBillingFindings(catalog, state, { tokenPresent: true }).find(entry => entry.id === 'billing-pass-products')
+/** A plan's own product, as `billing sync` makes it: what a pass of the plan reads its features from. */
+const planProduct = { visibility: 'public', prices: { usd: 900 }, benefits: 1 }
+const giftFinding = (catalog: Catalog, state: BillingOrganizationState) => collectBillingFindings(catalog, state, { tokenPresent: true }).find(entry => entry.id === 'billing-gift-products')
 
-describe('doctor\'s gift pass products', () => {
-  it('passes when each gifted plan has a free private pass with its benefits and a private purchase per length', () => {
-    expect(passFinding(giftCatalog, organization({ 'pro-pass': pass, 'pro-gift-3': purchase, 'pro-gift-12': purchase }))).toMatchObject({ status: 'pass' })
+describe('doctor\'s plan gift products', () => {
+  it('passes when each gifted plan has a private gift product per length, with no pass product at all', () => {
+    expect(giftFinding(giftCatalog, organization({ 'pro': planProduct, 'pro-gift-3': purchase, 'pro-gift-12': purchase }))).toMatchObject({ status: 'pass' })
+  })
+
+  it('warns of a gifted plan with no product of its own, which a running pass would read as the free plan', () => {
+    const found = giftFinding(giftCatalog, organization({ 'pro-gift-3': purchase, 'pro-gift-12': purchase }))
+    expect(found).toMatchObject({ status: 'warn' })
+    expect(found!.message).toBe('pro has no plan product, so a pass of it grants none of the plan — gifts of that plan may be refused, or grant their purchaser the plan, and a pass of a plan with no product runs on the free plan.')
   })
 
   it.each([
-    ['no pass product', {}, 'pro has no pass product'],
-    ['a public pass', { 'pro-pass': { ...pass, visibility: 'public' } }, 'pro\'s pass product is not private'],
-    ['a pass that charges', { 'pro-pass': { ...pass, prices: { usd: 900 } } }, 'pro\'s pass product is not free, so claiming it would charge a card'],
-    ['a pass that grants nothing', { 'pro-pass': { ...pass, benefits: 0 } }, 'pro\'s pass product carries no benefits, so a workspace on it would hold nothing'],
-    ['no purchase product for a length', { 'pro-pass': pass, 'pro-gift-12': purchase }, 'pro has no 3-month gift product'],
-    ['a public purchase product', { 'pro-pass': pass, 'pro-gift-3': { ...purchase, visibility: 'public' }, 'pro-gift-12': purchase }, 'pro\'s 3-month gift product is not private'],
-    ['a purchase that grants the plan to its buyer', { 'pro-pass': pass, 'pro-gift-3': purchase, 'pro-gift-12': { ...purchase, benefits: 1 } }, 'pro\'s 12-month gift product carries benefits, which its purchaser would receive'],
+    ['no gift product for a length', { 'pro-gift-12': purchase }, 'pro has no 3-month gift product'],
+    ['a public gift product', { 'pro-gift-3': { ...purchase, visibility: 'public' }, 'pro-gift-12': purchase }, 'pro\'s 3-month gift product is not private'],
+    ['a gift product that grants the plan to its buyer', { 'pro-gift-3': purchase, 'pro-gift-12': { ...purchase, benefits: 1 } }, 'pro\'s 12-month gift product carries benefits, which its purchaser would receive'],
   ])('warns of %s, naming it', (_case, products, problem) => {
-    const found = passFinding(giftCatalog, organization(products as BillingOrganizationState['productByKey']))
+    const found = giftFinding(giftCatalog, organization({ pro: planProduct, ...products } as BillingOrganizationState['productByKey']))
     expect(found).toMatchObject({ status: 'warn' })
-    expect(found!.message).toBe(`${problem} — gifts of that plan may be refused, charge the recipient, or grant nothing.`)
+    expect(found!.message).toBe(`${problem} — gifts of that plan may be refused, or grant their purchaser the plan, and a pass of a plan with no product runs on the free plan.`)
   })
 
-  it('names every plan with a problem, and checks a reverse trial\'s pass alone', () => {
-    const catalog = { plans: { pro: { name: 'Pro', prices: { month: 900 }, gift: { months: [3] } }, team: { name: 'Team', prices: { month: 2900 }, trial: { days: 14, pass: true } } } } as unknown as BillingCatalog
-    const found = passFinding(catalog, organization({}))
-    expect(found!.message).toBe('pro has no pass product; team has no pass product — gifts of those plans may be refused, charge the recipient, or grant nothing.')
-    expect(passFinding(catalog, organization({ 'pro-pass': pass, 'pro-gift-3': purchase, 'team-pass': pass }))).toMatchObject({ status: 'pass' })
+  it('names every plan with a problem, and asks a reverse trial for its plan\'s own product alone', () => {
+    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 }, gift: { months: [3] } }, team: { name: 'Team', prices: { month: 2900 }, gift: { months: [1] } }, max: { name: 'Max', prices: { month: 4900 }, trial: { count: 14, pass: true } } } } as unknown as Catalog
+    const plans = { pro: planProduct, team: planProduct }
+    expect(giftFinding(catalog, organization(plans))!.message).toBe('pro has no 3-month gift product; team has no 1-month gift product; max has no plan product, so a pass of it grants none of the plan — gifts of those plans may be refused, or grant their purchaser the plan, and a pass of a plan with no product runs on the free plan.')
+    expect(giftFinding(catalog, organization({ ...plans, 'max': planProduct, 'pro-gift-3': purchase, 'team-gift-1': purchase }))).toMatchObject({ status: 'pass' })
   })
 
-  it('says nothing of passes for a catalog that offers no plan as a gift', () => {
-    expect(passFinding({ plans: { pro: { name: 'Pro', prices: { month: 900 } } } } as unknown as BillingCatalog, organization({}))).toBeUndefined()
-  })
-})
-
-describe('doctor\'s provider SDK check', () => {
-  /** A package in the app's install, with a manifest and an entry point; `exportsManifest: false` keeps `<name>/package.json` out of its exports. */
-  function install(at: string, name: string, version: string, { exportsManifest = true } = {}) {
-    const dir = join(root, at, 'node_modules', name)
-    mkdirSync(join(dir, 'dist'), { recursive: true })
-    writeFileSync(join(dir, 'dist/index.js'), 'module.exports = {}\n')
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, main: './dist/index.js', ...exportsManifest ? {} : { exports: { '.': { require: './dist/index.js', default: './dist/index.js' } } } }))
-  }
-
-  it('warns when the billing component resolves the 1.x SDK it was not built on', () => {
-    install('.', '@convex-dev/polar', '0.9.1')
-    install('.', '@polar-sh/sdk', '1.2.0')
-    const [found] = providerSdkFindings(root)
-    expect(found).toMatchObject({ id: 'billing-provider-sdk', status: 'warn', fixHint: expect.stringContaining('"@polar-sh/sdk": "^0.49.0"') })
-    expect(found!.message).toContain('resolves @polar-sh/sdk 1.2.0')
+  it('says nothing for a catalog that offers no plan as a gift and runs no reverse trial', () => {
+    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 } } } } as unknown as Catalog
+    expect(giftFinding(catalog, organization({}))).toBeUndefined()
   })
 
-  it('reads the SDK the component resolves, its own copy before the app\'s', () => {
-    install('.', '@convex-dev/polar', '0.9.1')
-    install('.', '@polar-sh/sdk', '1.2.0')
-    install('node_modules/@convex-dev/polar', '@polar-sh/sdk', '0.49.2')
-    expect(providerSdkFindings(root)).toEqual([expect.objectContaining({ status: 'pass', message: 'The billing component resolves @polar-sh/sdk 0.49.2, the line it is built on.' })])
+  it('checks a reverse trial\'s plan for its own product in a catalog that offers no gift', () => {
+    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 }, trial: { count: 14, pass: true } } } } as unknown as Catalog
+    expect(giftFinding(catalog, organization({}))).toMatchObject({ status: 'warn', message: expect.stringContaining('pro has no plan product') })
+    expect(giftFinding(catalog, organization({ pro: planProduct }))).toMatchObject({ status: 'pass' })
   })
 
-  it('finds a package whose exports hide its manifest through its entry point', () => {
-    install('.', '@polar-sh/sdk', '0.49.2', { exportsManifest: false })
-    expect(providerSdkFindings(root)).toEqual([expect.objectContaining({ status: 'pass', message: expect.stringContaining('0.49.2') })])
-  })
-
-  it('says nothing when the app resolves no SDK', () => {
-    expect(providerSdkFindings(root)).toEqual([])
+  it('no longer checks a pack\'s gift twin or a plan\'s pass product', () => {
+    const catalog = { ...giftCatalog, packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } } } as unknown as Catalog
+    const ids = collectBillingFindings(catalog, organization({ 'pro-gift-3': purchase, 'pro-gift-12': purchase }), { tokenPresent: true }).map(entry => entry.id as string)
+    expect(ids).not.toContain('billing-gift-twins')
+    expect(ids).not.toContain('billing-pass-products')
   })
 })
 
@@ -118,7 +102,7 @@ describe('doctor\'s production catalog check', () => {
     const [sandbox] = await productionCatalogFindings(root, 'sandbox')
     expect(sandbox).toMatchObject({ id: 'billing-catalog-production', status: 'warn', message: 'The catalog has no production id for pro:year, meter credits: once production bills in the production environment, their checkout is refused.' })
     const [live] = await productionCatalogFindings(root, 'production')
-    expect(live).toMatchObject({ status: 'fail', message: 'The catalog has no production id for pro:year, meter credits: production refuses their checkout.', fixHint: expect.stringContaining('billing sync --env production') })
+    expect(live).toMatchObject({ status: 'fail', message: 'The catalog has no production id for pro:year, meter credits: production refuses their checkout.', fixHint: expect.stringContaining('billing sync --prod') })
   })
 
   it('passes once every price and meter has its production id', async () => {
@@ -131,5 +115,55 @@ describe('doctor\'s production catalog check', () => {
     expect(await productionCatalogFindings(root, 'production')).toEqual([])
     rmSync(join(root, 'backend/billing.catalog.ts'))
     expect(await productionCatalogFindings(root, 'production')).toEqual([])
+  })
+})
+
+describe('doctor\'s failed billing effects', () => {
+  const effect = (kind: string, errorCode?: string) => ({ effectId: 'order:ord_secret', kind, entityId: 'user_secret', orderId: 'ord_secret', data: { email: 'ada@resend.dev' }, status: 'failed', ...(errorCode ? { errorCode } : {}) })
+  const answers: string[] = []
+  /** A deployment whose outbox holds these failed effects: the doctor's own query runs over them. */
+  function outbox(rows: Array<ReturnType<typeof effect>>) {
+    answers.length = 0
+    const read = { withIndex: (_name: string, range: (q: unknown) => unknown) => {
+      const eq = vi.fn()
+      range({ eq })
+      expect(eq).toHaveBeenCalledWith('status', 'failed')
+      return { take: async (count: number) => rows.slice(0, count) }
+    } }
+    vi.mocked(runConvex).mockImplementation((async (_root: string, args: string[]) => {
+      const query = args[args.indexOf('--inline-query') + 1]!
+      const run = new Function('ctx', `return (async () => { ${query} })()`) as (ctx: unknown) => Promise<unknown>
+      answers.push(JSON.stringify(await run({ db: { query: (table: string) => table === 'billingEffects' ? read : undefined } })))
+      return { stdout: answers.at(-1)!, stderr: '' }
+    }) as never)
+  }
+
+  it('lists each kind with its error code and how many on dev, and names nobody', async () => {
+    outbox([effect('order.paid', 'unavailable/provider_refused'), effect('gift.paid'), effect('order.paid', 'unavailable/provider_refused')])
+    const [found] = await failedEffectFindings(root, { prod: false })
+    expect(found).toMatchObject({ id: 'billing-effects', status: 'warn', message: expect.stringContaining('3 billing effects ran out of tries: 2 order.paid (unavailable/provider_refused), 1 gift.paid (unexpected).') })
+    expect(found!.fixHint).toMatch(/^Fix the cause first: .*npx convex logs\).*Then run npx nuxt-backend doctor --fix, /)
+    expect(found!.fixHint).not.toContain('delete')
+    expect(JSON.stringify([found, answers])).not.toMatch(/secret|resend\.dev/)
+  })
+
+  it('counts them alone on production: no kind or code leaves the deployment', async () => {
+    outbox([effect('order.paid', 'unavailable/provider_refused')])
+    const [found] = await failedEffectFindings(root, { prod: true })
+    expect(answers).toEqual(['{"count":1}'])
+    expect(found!.message).toMatch(/^1 billing effect ran out of tries\. /)
+    expect(found!.fixHint).toMatch(/npx convex logs --prod\).*npx nuxt-backend doctor --fix --prod, /)
+    expect(vi.mocked(runConvex).mock.lastCall![1]).toContain('--prod')
+  })
+
+  it('says "or more" past what it reads, passes with none, and says nothing when the deployment cannot be read', async () => {
+    outbox(Array.from({ length: 1200 }, () => effect('order.paid')))
+    expect((await failedEffectFindings(root, { prod: true }))[0]!.message).toMatch(/^1,000 or more billing effects/)
+    outbox([])
+    expect((await failedEffectFindings(root, { prod: false }))[0]).toMatchObject({ id: 'billing-effects', status: 'pass' })
+    vi.mocked(runConvex).mockResolvedValue({ stdout: '{}', stderr: '' } as never)
+    expect(await failedEffectFindings(root, { prod: false })).toEqual([])
+    vi.mocked(runConvex).mockRejectedValue(new Error('offline'))
+    expect(await failedEffectFindings(root, { prod: false })).toEqual([])
   })
 })

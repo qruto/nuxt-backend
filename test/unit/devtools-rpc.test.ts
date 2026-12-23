@@ -5,14 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDevtoolsRpc, DEPLOYMENT_ENV_TTL_MS } from '../../src/devtools/rpc'
 import type { AnalyzeReport } from '../../src/analyze/types'
 import type { DevtoolsBackendHealth, DevtoolsServerInfo } from '../../src/devtools/rpc-types'
-import { finding } from '../../src/findings'
+import { doctorEnvelope, type Diagnosis } from '../../src/diagnostics/engine'
+import { finding } from '../../src/diagnostics/findings'
+import type { PreflightFinding } from '../../src/diagnostics/preflight'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { readBackendHealth } from '../../src/devtools/health'
-import { PREVIEW_EXPORT, readEmailPreviews, sendEmailPreview } from '../../src/devtools/email-previews'
+import { readEmailPreviews, sendEmailPreview } from '../../src/devtools/email-previews'
 
 // The Convex CLI, which the email previews run: no test here reaches a deployment.
 const cli = vi.hoisted(() => ({ runConvex: vi.fn() }))
-vi.mock('../../src/convex-cli', async original => ({ ...await original<typeof import('../../src/convex-cli')>(), runConvex: cli.runConvex }))
+vi.mock('#hub/convex-cli', async original => ({ ...await original<typeof import('#hub/convex-cli')>(), runConvex: cli.runConvex }))
 
 let rootDir: string
 let clock: number
@@ -28,6 +30,16 @@ afterEach(() => {
   rmSync(rootDir, { recursive: true, force: true })
   vi.unstubAllEnvs()
 })
+
+/** A run of the diagnostics engine with these findings, as `diagnose` answers it. */
+const diagnosisOf = (findings: PreflightFinding[]): Diagnosis => ({
+  findings,
+  report: { deployment: { kind: 'cloud-dev', id: 'dev:brave-fox-123' }, status: 'ok', capabilities: [], summary: '' },
+  project: { package: null, installed: '0.7.0', backend: null },
+})
+
+/** The engine, for the panel: `checks` answers each run's findings. */
+const engineOf = (checks: (rootDir: string, only?: string[]) => Promise<PreflightFinding[]>) => async (root: string, only?: string[]) => diagnosisOf(await checks(root, only))
 
 function rpcWith(list: (rootDir: string) => Promise<string[] | null>) {
   const onRead = vi.fn()
@@ -118,7 +130,7 @@ describe('getInfo', () => {
     const buildInfo = vi.fn(() => ({}) as DevtoolsServerInfo)
     const onDoctorRun = vi.fn()
     let clock = 1
-    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo, onDoctorRun, runDoctorChecks: checks, now: () => clock })
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo, onDoctorRun, diagnose: engineOf(checks), now: () => clock })
 
     await rpc.functions.runDoctor()
     expect(onDoctorRun).toHaveBeenCalledOnce()
@@ -153,13 +165,14 @@ describe('runDoctor', () => {
     const checks = vi.fn(() => new Promise<never[]>((resolve) => {
       finish = resolve
     }))
-    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, runDoctorChecks: checks, now: () => clock })
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, diagnose: engineOf(checks), now: () => clock })
 
     const first = rpc.functions.runDoctor()
     const second = rpc.functions.runDoctor()
     finish([])
-    // The report is what `doctor --json` prints, for the panel's copy button.
-    expect(await first).toEqual({ ranAt: 1_000, findings: [], report: JSON.stringify({ $schema: 'https://nuxt-backend.dev/schemas/doctor.json', findings: [], summary: 'no checks ran' }, null, 2) })
+    // The panel's copy button copies what `doctor --json` prints: the envelope, as the MCP server's `doctor` tool answers it.
+    expect(await first).toEqual({ ranAt: 1_000, findings: [], report: JSON.stringify(doctorEnvelope(diagnosisOf([]), { prod: false, dryRun: false }), null, 2) })
+    expect(JSON.parse((await first).report!)).toMatchObject({ schema: 'https://nuxt-backend.dev/schemas/doctor.json', command: 'doctor', data: { findings: [], summary: 'no checks ran' } })
     expect(await second).toBe(await first)
     expect(checks).toHaveBeenCalledOnce()
 
@@ -170,7 +183,7 @@ describe('runDoctor', () => {
   it('runs only the layers asked for, one run per selection', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
     const checks = vi.fn(async () => [])
-    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, runDoctorChecks: checks })
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, diagnose: engineOf(checks) })
     const billing = rpc.functions.runDoctor({ only: ['billing'] })
     const all = rpc.functions.runDoctor()
     await Promise.all([billing, all])
@@ -182,7 +195,7 @@ describe('runDoctor', () => {
   it('refuses a deployment that is not a dev one', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=prod:steady-owl-456\n')
     const checks = vi.fn(async () => [])
-    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, runDoctorChecks: checks })
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, diagnose: engineOf(checks) })
     expect(await rpc.functions.runDoctor()).toMatchObject({ error: expect.stringContaining('doctor --prod') })
     expect(checks).not.toHaveBeenCalled()
   })
@@ -223,7 +236,7 @@ describe('the bundles', () => {
 describe('getHealth', () => {
   it('reads once a minute, shares one read in flight, and reads again on refresh or invalidate', async () => {
     let reads = 0
-    const health = vi.fn(async () => ({ readAt: clock, mounts: [], missingRoutes: [], maintenance: { status: 'ok', tasks: [] }, reads: ++reads }) as unknown as DevtoolsBackendHealth)
+    const health = vi.fn(async () => ({ readAt: clock, mounts: [], maintenance: { status: 'ok', tasks: [] }, reads: ++reads }) as unknown as DevtoolsBackendHealth)
     const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, readBackendHealth: health, now: () => clock })
     const [first, second] = await Promise.all([rpc.functions.getHealth(), rpc.functions.getHealth()])
     expect(first).toBe(second)
@@ -239,13 +252,11 @@ describe('getHealth', () => {
   it('reads the mounts from the app\'s files, and no maintenance without a dev deployment', async () => {
     const { mkdirSync } = await import('node:fs')
     mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend/convex.config.ts'), BACKEND_FILE_TEMPLATES['convex.config.ts']!.replace('app.use(shardedCounter)\n', '').replace('import shardedCounter from \'@convex-dev/sharded-counter/convex.config\'\n', ''))
-    writeFileSync(join(rootDir, 'backend/http.ts'), BACKEND_FILE_TEMPLATES['http.ts']!)
+    writeFileSync(join(rootDir, 'backend/convex.config.ts'), BACKEND_FILE_TEMPLATES['convex.config.ts']!.replace('app.use(workflow)\n', '').replace('import workflow from \'@convex-dev/workflow/convex.config\'\n', ''))
     const health = await readBackendHealth(rootDir, () => 7)
     expect(health.readAt).toBe(7)
-    expect(health.mounts.find(mount => mount.name === 'shardedCounter')).toMatchObject({ mounted: false, scaffold: true })
+    expect(health.mounts.find(mount => mount.name === 'workflow')).toMatchObject({ mounted: false, scaffold: true })
     expect(health.mounts.find(mount => mount.name === 'backend')).toMatchObject({ mounted: true })
-    expect(health.missingRoutes).toEqual([])
     expect(health.maintenance).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('No deployment') })
   })
 })
@@ -273,24 +284,24 @@ describe('the email previews', () => {
     const html = '<html><style>@media (prefers-color-scheme: dark){.x{}}</style></html>'
     cli.runConvex.mockResolvedValueOnce({ stdout: JSON.stringify({ locales: ['en', 'de'], locale: 'de', previews: [{ key: 'welcome', template: 'welcome', note: 'n', to: 'a@b.com', subject: 'S', html, text: 't' }, { key: 42 }] }), stderr: '' })
     const read = await readEmailPreviews(rootDir, 'DE', () => 5)
-    expect(cli.runConvex).toHaveBeenCalledWith(rootDir, ['run', 'email:previewEmails', '{"locale":"de"}'], expect.anything())
+    expect(cli.runConvex).toHaveBeenCalledWith(rootDir, ['run', 'backend:previewEmails', '{"locale":"de"}'], expect.anything())
     expect(read).toMatchObject({ status: 'ok', readAt: 5, locale: 'de', locales: ['en', 'de'] })
     expect(read.previews).toHaveLength(1)
     expect(read.previews[0]).toMatchObject({ key: 'welcome', html: expect.stringContaining('@media not all{'), htmlDark: expect.stringContaining('@media all{') })
   })
 
-  it('say which line to add when the app does not export them, and send only a preview\'s key', async () => {
+  it('say what keeps them exported when the deployment lacks them, and send only a preview\'s key', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
-    cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Could not find public function for \'email:previewEmails\'' }))
-    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'missing', reason: expect.stringContaining(PREVIEW_EXPORT) })
+    cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Could not find public function for \'backend:previewEmails\'' }))
+    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'missing', reason: expect.stringContaining('The deployment has no preview functions: backend/backend.ts must keep') })
     // A deployment the CLI cannot find is no missing export.
     cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Deployment not found' }))
-    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'unavailable', reason: expect.not.stringContaining(PREVIEW_EXPORT) })
+    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'unavailable', reason: 'The Convex CLI could not run backend:previewEmails (is the dev deployment running this version?).' })
 
     expect(await sendEmailPreview(rootDir, { key: 'welcome"; rm -rf' })).toMatchObject({ status: 'unavailable' })
     expect(cli.runConvex).toHaveBeenCalledTimes(2)
     cli.runConvex.mockResolvedValueOnce({ stdout: '"email_1"', stderr: '' })
     expect(await sendEmailPreview(rootDir, { key: 'otp-sign-in', locale: 'fr' })).toEqual({ status: 'sent', to: 'delivered@resend.dev', emailId: 'email_1' })
-    expect(cli.runConvex).toHaveBeenLastCalledWith(rootDir, ['run', 'email:sendEmailPreview', '{"key":"otp-sign-in","to":"delivered@resend.dev","locale":"fr"}'], expect.anything())
+    expect(cli.runConvex).toHaveBeenLastCalledWith(rootDir, ['run', 'backend:sendEmailPreview', '{"key":"otp-sign-in","to":"delivered@resend.dev","locale":"fr"}'], expect.anything())
   })
 })

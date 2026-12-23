@@ -1,0 +1,416 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nuxt-backend.dev/schemas/analyze.json",
+  "title": "nuxt-backend analyze --json",
+  "description": "What `npx nuxt-backend analyze --json` prints.",
+  "type": "object",
+  "required": [
+    "schema",
+    "ok",
+    "command",
+    "version",
+    "dryRun",
+    "deployment",
+    "data",
+    "errors",
+    "next"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The URL of the document's JSON Schema, `data` included.",
+      "const": "https://nuxt-backend.dev/schemas/analyze.json"
+    },
+    "ok": {
+      "description": "True exactly when the exit code is `0`: nothing in `errors`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command that printed it.",
+      "const": "analyze"
+    },
+    "version": {
+      "description": "The installed package's version.",
+      "type": "string"
+    },
+    "dryRun": {
+      "description": "Whether the command wrote nothing because it was asked not to.",
+      "type": "boolean"
+    },
+    "deployment": {
+      "description": "The deployment the command acted on; `null` when it touches none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnvelopeDeployment"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "The command's own result; `null` when it did not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnalyzeReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "errors": {
+      "description": "What failed, or waits on a person.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/EnvelopeError"
+      }
+    },
+    "next": {
+      "description": "What to run next, in order.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "AnalyzeFailure": {
+      "description": "A half that could not be measured.",
+      "type": "object",
+      "required": [
+        "half",
+        "message"
+      ],
+      "properties": {
+        "half": {
+          "enum": [
+            "convex",
+            "nuxt"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "AnalyzeReport": {
+      "description": "What `analyze --json` prints.",
+      "type": "object",
+      "required": [
+        "version",
+        "ranAt",
+        "bundles",
+        "budgets",
+        "failures"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ranAt": {
+          "description": "When the run finished (ISO 8601).",
+          "type": "string"
+        },
+        "bundles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BundleReport"
+          }
+        },
+        "budgets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BudgetCheck"
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnalyzeFailure"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "BudgetCheck": {
+      "description": "A bundle held to a budget.",
+      "type": "object",
+      "required": [
+        "bundle",
+        "flag",
+        "limit",
+        "bytes",
+        "over",
+        "grew"
+      ],
+      "properties": {
+        "bundle": {
+          "enum": [
+            "client",
+            "convex",
+            "server"
+          ]
+        },
+        "flag": {
+          "description": "The flag that set it: `--max-convex`, `--max-client` or `--max-server`.",
+          "type": "string"
+        },
+        "limit": {
+          "type": "number"
+        },
+        "bytes": {
+          "type": "number"
+        },
+        "over": {
+          "type": "boolean"
+        },
+        "grew": {
+          "description": "When over, the packages that grew most since the run before (by how much); none without a run to compare with.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BundlePackage"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "BundleInsight": {
+      "description": "Something that would make a bundle smaller.",
+      "type": "object",
+      "required": [
+        "kind",
+        "level",
+        "title",
+        "savedBytes"
+      ],
+      "properties": {
+        "kind": {
+          "description": "The finding's kind: the Convex analyzer's own (`duplicate-package`, `package-in-many-components`, …) or this command's (`large-package`).",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "info",
+            "warn"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "savedBytes": {
+          "description": "What fixing it would take out of the code, in bytes.",
+          "type": "number"
+        },
+        "subject": {
+          "description": "The package or file it is about.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "BundlePackage": {
+      "description": "One package in a bundle, by the code it adds.",
+      "type": "object",
+      "required": [
+        "name",
+        "bytes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "description": "Known for the Convex bundle, which reads it off the install; the Nuxt bundles do not know it.",
+          "type": "string"
+        },
+        "bytes": {
+          "description": "Code bytes, without source maps.",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "BundlePart": {
+      "description": "A part of the Convex bundle: the app's functions, or one component.",
+      "type": "object",
+      "required": [
+        "name",
+        "bytes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "BundleReport": {
+      "description": "One measured bundle.",
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "bytes",
+        "parts",
+        "packages",
+        "shares",
+        "insights",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "client",
+            "convex",
+            "server"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "bytes": {
+          "description": "The code's size, without source maps: what a budget is held to.",
+          "type": "number"
+        },
+        "gzipBytes": {
+          "description": "The browser bundle's size once gzipped.",
+          "type": "number"
+        },
+        "sourceMapBytes": {
+          "description": "Convex only: the size of the source maps, which `bytes` leaves out.",
+          "type": "number"
+        },
+        "parts": {
+          "description": "Convex only: the app's functions and each component, largest first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BundlePart"
+          }
+        },
+        "packages": {
+          "description": "The largest packages, and the app's own code under the name `your code`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BundlePackage"
+          }
+        },
+        "shares": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BundleShare"
+          }
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BundleInsight"
+          }
+        },
+        "notes": {
+          "description": "What the measurement could not be exact about.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "BundleShare": {
+      "description": "How much of a bundle one party brings.",
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "bytes",
+        "share"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "app",
+            "nuxt-backend",
+            "other"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "number"
+        },
+        "share": {
+          "description": "`bytes` over the bundle's, from 0 to 1.",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeDeployment": {
+      "description": "The deployment a command acted on.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "description": "`none` when no deployment is configured.",
+          "enum": [
+            "anonymous",
+            "cloud-dev",
+            "local",
+            "none",
+            "preview",
+            "production",
+            "self-hosted"
+          ]
+        },
+        "id": {
+          "description": "`CONVEX_DEPLOYMENT`'s value, when `.env.local` names it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeError": {
+      "description": "An error of the envelope: a stable `code` (a finding's id when a check raised it), what happened, one command that fixes it, and the page that explains it.",
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "fix",
+        "docs"
+      ],
+      "properties": {
+        "code": {
+          "description": "Stable: a finding's id when a check raised it.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What happened; its wording may change.",
+          "type": "string"
+        },
+        "fix": {
+          "description": "One command to run, or what to set; `null` when nothing the package knows fixes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "docs": {
+          "description": "The page that explains it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

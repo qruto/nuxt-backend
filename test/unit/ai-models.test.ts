@@ -3,23 +3,29 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { generateImage, generateText, simulateReadableStream, streamText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
+import { v } from 'convex/values'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setupAi, type AiComponents } from '../../src/convex/integrations/ai'
-import type { Billing, SpendReservation } from '../../src/convex/integrations/billing'
-import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, TEST_EMBEDDING_MODELS, TEST_IMAGE_MODELS, TEST_MODELS, type ModelCall } from '../../src/convex/integrations/ai/models'
-import { embeddingReachable } from '../../src/convex/integrations/ai/embeddings'
-import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/integrations/ai/moderation'
-import { meteredImageModel, routeImage } from '../../src/convex/integrations/ai/images'
-import { priceModelCalls } from '../../src/convex/integrations/ai/pricing'
-import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_CODE, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/test-models'
-import { classifyStepError } from '../../src/convex/integrations/ai/job-errors'
-import { getBackendError } from '../../src/convex/errors'
+import { setupAi, type AiComponents } from '#hub/ai'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { BILLING_SETTLE } from '../../src/convex/billing/context'
+import type { SettleOutcome } from '#hub/billing-records'
+import type { Reservation } from 'nuxt-backend/billing'
+import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, type ModelCall } from '../../src/convex/ai/models'
+import { embeddingReachable } from '../../src/convex/ai/embeddings'
+import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/ai/moderation'
+import { meteredImageModel, routeImage } from '../../src/convex/ai/images'
+import { priceModelCalls } from '../../src/convex/ai/pricing'
+import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/ai/test-models'
+import { unsafeMarker } from '../../src/convex/ai/test-moderation'
+import { classifyStepError } from '../../src/convex/ai/job-errors'
+import { getBackendError } from '#hub/errors'
+import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 
 // Models by id, through the AI Gateway: where an id goes on each kind of
 // deployment, and the credits a run settles at from the cost each call
 // reports. Nothing here reaches a model: the gateway's own provider runs
 // against a stubbed fetch, and a model object of your own is the mock
-// `nuxt-backend/test` gives every id (src/convex/test-models.ts).
+// `nuxt-backend/test` gives every id (src/convex/ai/test-models.ts).
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -95,18 +101,25 @@ const components = {
     },
     costs: { record: 'ref:costs.record', summary: 'ref:costs.summary' },
     adapter: { findOne: 'ref:adapter.findOne' },
+    flags: { get: 'ref:flags.get' },
   },
   persistentTextStreaming: { lib: { createStream: 'ref:pts.createStream' } },
 } as unknown as AiComponents
 
 function makeBilling(value = 50): Billing {
-  const reservation: SpendReservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value }
-  return {
-    requireEntity: vi.fn(async () => ({ userId: 'org_1', email: 'a@b.co' })),
+  const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value }
+  const billing = {
+    requireEntity: vi.fn(async () => ({ kind: 'workspace', id: 'org_1', email: 'a@b.co' })),
     reserveCredits: vi.fn(async () => reservation),
     settleSpend: vi.fn(async () => {}),
     releaseSpend: vi.fn(async () => {}),
   } as unknown as Billing
+  // What the component's settle answers, as the package's own billing hands it to the AI kit.
+  BILLING_SETTLE.set(billing, async (ctx, reservation, options) => {
+    await billing.settleSpend(ctx, reservation, options)
+    return await (ctx as unknown as { runMutation: (ref: unknown, args: unknown) => Promise<SettleOutcome> }).runMutation('ref:billing.finalize', { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: options?.finalAmount })
+  })
+  return billing
 }
 
 const signedIn = () => ({
@@ -114,7 +127,8 @@ const signedIn = () => ({
   runMutation: vi.fn(async (ref: unknown) => ref === 'ref:billing.finalize'
     ? { settled: true, released: 0, balance: 10, balanceBefore: 20 }
     : null),
-  runQuery: vi.fn(async () => null),
+  // The caller's account, as the builder reads it fresh before a write: present, not banned.
+  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : null)),
   scheduler: { runAfter: vi.fn(async () => 'job_1'), cancel: vi.fn(async () => {}) },
 })
 
@@ -241,8 +255,8 @@ describe('routing a model', () => {
   it('refuses an id that is no provider/model id where it is configured', () => {
     expect(() => setupAi(components, { billing: makeBilling(), model: 'gpt-5' })).toThrow(/not a provider\/model id/)
     const ai = setupAi(components, { billing: makeBilling() })
-    expect(() => ai.meteredAction({ meter: 'credits', model: 'gpt-5', args: {}, handler: async () => null })).toThrow(/ai\.meteredAction: model 'gpt-5'/)
-    expect(() => ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 0 }, args: {}, handler: async () => null })).toThrow(/creditsPerUsd/)
+    expect(() => ai.meteredAction({ meter: 'credits', model: 'gpt-5', args: {}, returns: v.null(), handler: async () => null })).toThrow(/ai\.meteredAction: model 'gpt-5'/)
+    expect(() => ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 0 }, args: {}, returns: v.null(), handler: async () => null })).toThrow(/creditsPerUsd/)
   })
 
   it('reads setupAi\'s model in modelStatus, from the deployment\'s env', () => {
@@ -280,6 +294,7 @@ describe('a metered call through the gateway', () => {
     meter: 'credits',
     cost,
     args: {},
+    returns: v.string(),
     handler: async (ctx, args: { text?: string }) => {
       const { text } = await generateText({ model: ctx.model(), prompt: `Summarize: ${args.text ?? ''}` })
       return text
@@ -380,6 +395,7 @@ describe('a metered call through the gateway', () => {
       meter: 'credits',
       cost: 5,
       args: {},
+      returns: v.string(),
       handler: async ctx => (await generateText({ model: ctx.model('openai/gpt-5-mini'), prompt: 'hi' })).text,
     })
 
@@ -392,7 +408,7 @@ describe('a metered call through the gateway', () => {
 
   it('says when there is no model to call at all', async () => {
     const ai = setupAi(components, { billing: makeBilling() })
-    const action = ai.meteredAction({ meter: false, args: {}, handler: async ctx => ctx.model() })
+    const action = ai.meteredAction({ meter: false, args: {}, returns: v.any(), handler: async ctx => ctx.model() })
     await expect(invoke(action, signedIn(), {})).rejects.toThrow(/no model to call/)
   })
 })
@@ -416,6 +432,7 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
     meter: 'credits',
     cost: { estimate: 50, creditsPerUsd: 1000 },
     args: {},
+    returns: v.string(),
     handler: async (ctx) => {
       const { text } = await generateText({ model: ctx.model(), prompt: 'Say hello in French.', ...(providerOptions ? { providerOptions: providerOptions as never } : {}) })
       return text
@@ -488,22 +505,21 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
 
   it('pins the model nuxt-backend/test answers an id with, so a test sees the option', async () => {
     const seen: unknown[] = []
-    const symbol = Symbol.for('nuxt-backend.testModels')
-    const previous = (globalThis as Record<symbol, unknown>)[symbol]
-    ;(globalThis as Record<symbol, unknown>)[symbol] = (id: string) => new MockLanguageModelV4({
+    const previous = testDoubles().model
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
       provider: 'test',
       modelId: id,
       doGenerate: async (options) => {
         seen.push(options.providerOptions)
         return answerFrom('eu') as never
       },
-    })
+    }) })
     try {
       const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' })
       await invoke(translate(ai), signedIn(), {})
     }
     finally {
-      ;(globalThis as Record<symbol, unknown>)[symbol] = previous
+      installTestDoubles({ model: previous })
     }
     expect(seen).toEqual([{ gateway: { inferenceRegion: { scope: 'zone', geoRegion: 'eu' } } }])
   })
@@ -523,6 +539,7 @@ describe('a metered call through the Convex AI Gateway', () => {
     meter: 'credits',
     cost: { estimate: 50, creditsPerUsd: 1000 },
     args: {},
+    returns: v.string(),
     handler: async ctx => (await generateText({ model: ctx.model(), prompt: 'Summarize' })).text,
   })
 
@@ -611,6 +628,7 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
     meter: 'credits',
     cost: { estimate: 50, creditsPerUsd: 1000 },
     args: {},
+    returns: v.string(),
     handler: async ctx => (await generateText({ model: ctx.model(), prompt: 'Summarize' })).text,
   })
 
@@ -667,9 +685,8 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
   })
 
   it('lets the model a test installed answer last, whatever the order', () => {
-    const globals = globalThis as Record<symbol, unknown>
-    const previous = globals[TEST_MODELS]
-    globals[TEST_MODELS] = testModel
+    const previous = testDoubles().model
+    installTestDoubles({ model: testModel })
     try {
       for (const gateway of ['convex', 'vercel', ['vercel', 'convex'], undefined] as const) {
         const route = routeModel(ID, { CONVEX_CLOUD_URL: SELF_HOSTED }, routingOf({ gateway }))
@@ -677,7 +694,7 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
       }
     }
     finally {
-      globals[TEST_MODELS] = previous
+      installTestDoubles({ model: previous })
     }
   })
 
@@ -687,21 +704,20 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
     expect(embeddingReachable(embedding, routingOf({ gateway: 'convex' }), keyed(SELF_HOSTED))).toBe(false)
     expect(embeddingReachable(embedding, routingOf({ gateway: 'vercel' }), { CONVEX_CLOUD_URL: CLOUD })).toBe(false)
     expect(embeddingReachable(embedding, routingOf({ gateway: 'vercel' }), keyed(SELF_HOSTED))).toBe(true)
-    const globals = globalThis as Record<symbol, unknown>
-    const previous = globals[TEST_EMBEDDING_MODELS]
-    globals[TEST_EMBEDDING_MODELS] = () => ({ modelId: embedding })
+    const previous = testDoubles().embedding
+    installTestDoubles({ embedding: () => ({ modelId: embedding }) as never })
     try {
       expect(embeddingReachable(embedding, routingOf({ gateway: 'vercel' }), {})).toBe(true)
     }
     finally {
-      globals[TEST_EMBEDDING_MODELS] = previous
+      installTestDoubles({ embedding: previous })
     }
   })
 
   it('says, refusing a call, what the order allowed', () => {
-    expect(modelRefusal({ id: ID, gateways: ['convex'] }).message).toMatch(/cannot use .*setupAi\(\{ gateway: 'convex' \}\) names no other gateway.*add 'vercel'/)
-    expect(modelRefusal({ id: ID, gateways: ['convex'] }, 'AiGatewayDisabled: paid plans only').message).toMatch(/did not answer openai\/gpt-5-mini \(AiGatewayDisabled: paid plans only\), and setupAi\(\{ gateway: 'convex' \}\)/)
-    expect(modelRefusal({ id: ID, gateways: ['vercel'] }).message).toMatch(/through the Vercel AI Gateway \(setupAi\(\{ gateway: 'vercel' \}\)\), and AI_GATEWAY_API_KEY is not set/)
+    expect(modelRefusal({ id: ID, gateways: ['convex'] }).message).toMatch(/cannot use .*defineBackend\(\{ ai: \{ gateway: 'convex' \} \}\) names no other gateway.*add 'vercel'/)
+    expect(modelRefusal({ id: ID, gateways: ['convex'] }, 'AiGatewayDisabled: paid plans only').message).toMatch(/did not answer openai\/gpt-5-mini \(AiGatewayDisabled: paid plans only\), and defineBackend\(\{ ai: \{ gateway: 'convex' \} \}\)/)
+    expect(modelRefusal({ id: ID, gateways: ['vercel'] }).message).toMatch(/through the Vercel AI Gateway \(defineBackend\(\{ ai: \{ gateway: 'vercel' \} \}\)\), and AI_GATEWAY_API_KEY is not set/)
     // The default order keeps its words.
     expect(modelRefusal({ id: ID }).message).toBe(modelRefusal({ id: ID, gateways: ['convex', 'vercel'] }).message)
     expect(modelRefusal({ id: ID }).message).toMatch(/needs AI_GATEWAY_API_KEY on this deployment, which cannot use the Convex AI Gateway/)
@@ -766,6 +782,7 @@ describe('the model nuxt-backend/test gives every id', () => {
       meter: 'credits',
       cost: { estimate: 50, creditsPerUsd: 10_000 },
       args: {},
+      returns: v.string(),
       handler: async (ctx, args: { prompt?: string }) => (await generateText({ model: ctx.model(), prompt: args.prompt ?? '' })).text,
     })
 
@@ -788,11 +805,11 @@ describe('the model nuxt-backend/test gives every id', () => {
   it('answers the codes a marker chooses, in text or in an image\'s bytes', async () => {
     const guard = testModel('meta-llama/llama-guard-4-12b')
     const ask = async (content: unknown) => (await guard.doGenerate({ prompt: [{ role: 'user', content }] } as never)).content.find(part => part.type === 'text')
-    expect(TEST_UNSAFE_CODE('S7')).toBe('[[unsafe:S7]]')
-    expect(await ask([{ type: 'text', text: `My address is ${TEST_UNSAFE_CODE('S7')}` }])).toMatchObject({ text: 'unsafe\nS7' })
-    expect(await ask([{ type: 'text', text: TEST_UNSAFE_CODE('S1,S10') }])).toMatchObject({ text: 'unsafe\nS1,S10' })
+    expect(unsafeMarker('S7')).toBe('[[unsafe:S7]]')
+    expect(await ask([{ type: 'text', text: `My address is ${unsafeMarker('S7')}` }])).toMatchObject({ text: 'unsafe\nS7' })
+    expect(await ask([{ type: 'text', text: unsafeMarker('S1,S10') }])).toMatchObject({ text: 'unsafe\nS1,S10' })
     // A marker after a valid PNG's bytes, as raw bytes and as base64.
-    const marked = new Uint8Array([...TEST_IMAGE_PNG, ...new TextEncoder().encode(TEST_UNSAFE_CODE('S12'))])
+    const marked = new Uint8Array([...TEST_IMAGE_PNG, ...new TextEncoder().encode(unsafeMarker('S12'))])
     expect(await ask([{ type: 'text', text: 'Is this safe?' }, { type: 'file', mediaType: 'image/png', data: { type: 'data', data: marked } }])).toMatchObject({ text: 'unsafe\nS12' })
     expect(await ask([{ type: 'file', mediaType: 'image/png', data: { type: 'data', data: Buffer.from(marked).toString('base64') } }])).toMatchObject({ text: 'unsafe\nS12' })
     expect(await ask([{ type: 'file', mediaType: 'image/png', data: { type: 'data', data: TEST_IMAGE_PNG } }])).toMatchObject({ text: 'safe' })
@@ -828,6 +845,7 @@ describe('the model nuxt-backend/test gives every id', () => {
       meter: 'credits',
       cost: { estimate: 50, creditsPerUsd: 10_000 },
       args: {},
+      returns: v.string(),
       handler: async (ctx) => {
         const result = streamText({ model: ctx.model(), prompt: 'Stream this' })
         for await (const chunk of result.textStream) chunks.push(chunk)
@@ -927,11 +945,11 @@ describe('the model nuxt-backend/test gives every id', () => {
   })
 
   it('has no stand-in in the package: models.ts never loads a model of its own for an id', () => {
-    const models = readFileSync(join(root, 'src/convex/integrations/ai/models.ts'), 'utf8')
+    const models = readFileSync(join(root, 'src/convex/ai/models.ts'), 'utf8')
     expect(models).not.toMatch(/simulated|stand-in|SIMULATE_MODELS/i)
-    expect(readdirSync(join(root, 'src/convex/integrations/ai'))).not.toContain('simulated.ts')
+    expect(readdirSync(join(root, 'src/convex/ai'))).not.toContain('simulated.ts')
     // The AI SDK itself is an optional peer: only `import type` reaches it statically.
-    const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter(file => /\.(?:ts|vue)$/.test(file) && file.startsWith(join('convex', 'integrations', 'ai')))
+    const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter(file => /\.(?:ts|vue)$/.test(file) && file.startsWith(join('convex', 'ai')))
     for (const file of files) {
       expect(readFileSync(join(root, 'src', file), 'utf8'), file).not.toMatch(/^import (?!type )[^\n]*from 'ai(?:\/[^']*)?'/m)
     }
@@ -954,7 +972,7 @@ describe('a run whose model calls fail or stop early', () => {
     const error = silenceErrors()
     const billing = makeBilling(5)
     const ai = setupAi(components, { billing, model: 'openai/gpt-5-mini' })
-    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 1000, minimum: 1 }, args: {}, handler: async ctx => readAll(ctx.model()) })
+    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 1000, minimum: 1 }, args: {}, returns: v.string(), handler: async ctx => readAll(ctx.model()) })
 
     const refusal = await invoke(action, signedIn(), {}).catch((caught: unknown) => caught)
 
@@ -971,7 +989,7 @@ describe('a run whose model calls fail or stop early', () => {
     const billing = makeBilling(5)
     // A fixed cost and no model on the action: nothing is checked up front.
     const ai = setupAi(components, { billing })
-    const action = ai.meteredAction({ meter: 'credits', cost: 5, args: {}, handler: async ctx => readAll(ctx.model('openai/gpt-5-mini')) })
+    const action = ai.meteredAction({ meter: 'credits', cost: 5, args: {}, returns: v.string(), handler: async ctx => readAll(ctx.model('openai/gpt-5-mini')) })
 
     const refusal = await invoke(action, signedIn(), {}).catch((caught: unknown) => caught)
 
@@ -990,7 +1008,7 @@ describe('a run whose model calls fail or stop early', () => {
       { type: 'text-delta', id: 't', delta: 'Half an ans' },
       { type: 'error', error: new Error('upstream reset') },
     ])
-    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 1000 }, args: {}, handler: async ctx => readAll(ctx.model(broken)) })
+    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 1000 }, args: {}, returns: v.string(), handler: async ctx => readAll(ctx.model(broken)) })
 
     const refusal = await invoke(action, signedIn(), {}).catch((caught: unknown) => caught)
 
@@ -1007,6 +1025,7 @@ describe('a run whose model calls fail or stop early', () => {
       meter: 'credits',
       cost: { estimate: 50, creditsPerUsd: 100_000, minimum: 1 },
       args: {},
+      returns: v.string(),
       handler: async (ctx) => {
         const result = streamText({ model: ctx.model(), prompt: 'one two three four five six seven' })
         for await (const chunk of result.textStream) return chunk
@@ -1027,6 +1046,7 @@ describe('a run whose model calls fail or stop early', () => {
       meter: 'credits',
       cost: { estimate: 50, creditsPerUsd: 10_000 },
       args: {},
+      returns: v.string(),
       handler: async (ctx) => {
         try {
           await generateText({ model: ctx.model(refusingModel()), prompt: 'Name three colours' })
@@ -1222,21 +1242,20 @@ describe('a gateway order for some models (setupAi({ routes }))', () => {
     expect(modelStatusOf(image, keyed(CLOUD), routing)).toEqual({ model: image, state: 'live', route: 'vercel-gateway' })
     expect(modelStatusOf('google/gemini-3-flash', keyed(SELF_HOSTED), routing)).toEqual({ model: 'google/gemini-3-flash', state: 'missing', route: null })
     // The refusal names the order the id went through.
-    expect(String(modelRefusal(refusalRouting('google/gemini-3-flash', routing)).message)).toMatch(/setupAi\(\{ routes: \{ 'google\/gemini-3-flash': 'convex' \} \}\) names no other gateway: .* add 'vercel' to its route in `routes`/)
+    expect(String(modelRefusal(refusalRouting('google/gemini-3-flash', routing)).message)).toMatch(/defineBackend\(\{ ai: \{ routes: \{ 'google\/gemini-3-flash': 'convex' \} \} \}\) names no other gateway: .* add 'vercel' to its route in `routes`/)
   })
 
   it('routes an image model through the same resolver, the test\'s mock last', () => {
     const id = 'openai/gpt-image-2'
     expect(routeImage(id, routing, keyed(CLOUD))).toEqual({ route: 'gateway', id, apiKey: 'k' })
     expect(routeImage(id, routing, { CONVEX_CLOUD_URL: CLOUD })).toEqual({ route: 'convex', id, fallback: { route: 'missing', id, gateways: ['vercel', 'convex'], routedBy: id } })
-    const globals = globalThis as Record<symbol, unknown>
-    const previous = globals[TEST_IMAGE_MODELS]
-    globals[TEST_IMAGE_MODELS] = (model: string) => ({ modelId: model })
+    const previous = testDoubles().image
+    installTestDoubles({ image: (model: string) => ({ modelId: model }) as never })
     try {
       expect(routeImage(id, routing, {})).toMatchObject({ route: 'own', id, double: true })
     }
     finally {
-      globals[TEST_IMAGE_MODELS] = previous
+      installTestDoubles({ image: previous })
     }
   })
 
@@ -1244,8 +1263,8 @@ describe('a gateway order for some models (setupAi({ routes }))', () => {
     const refused = (routes: unknown) => () => setupAi(components, { billing: makeBilling(), routes: routes as never })
     expect(refused({ gemini: 'vercel' })).toThrow(TypeError)
     expect(refused({ gemini: 'vercel' })).toThrow(/'gemini' is no provider\/model id or pattern ending in \*/)
-    expect(refused({ 'google/*': 'openrouter' })).toThrow(/setupAi\(\{ routes: \{ 'google\/\*' \} \}\): 'openrouter' is no gateway; use 'convex' or 'vercel'/)
-    expect(refused({ 'google/*': [] })).toThrow(/setupAi\(\{ routes: \{ 'google\/\*' \} \}\): name at least one gateway/)
+    expect(refused({ 'google/*': 'openrouter' })).toThrow(/defineBackend\(\{ ai: \{ routes: \{ 'google\/\*' \} \} \}\): 'openrouter' is no gateway; use 'convex' or 'vercel'/)
+    expect(refused({ 'google/*': [] })).toThrow(/defineBackend\(\{ ai: \{ routes: \{ 'google\/\*' \} \} \}\): name at least one gateway/)
     expect(refused({ 'google/*': 'vercel-gateway' })).toThrow(TypeError)
     expect(refused(['google/*'])).toThrow(/map model ids or `provider\/\*` patterns/)
   })
@@ -1327,7 +1346,7 @@ describe('an image edit (ctx.image() with input images or a mask)', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     const calls: ModelCall[] = []
-    await expect(meteredImageModel(ID, calls, { routing: routingOf({ gateway: 'convex' }) }).doGenerate(edit as never)).rejects.toThrow(`setupAi({ routes: { '${ID}': 'vercel' } })`)
+    await expect(meteredImageModel(ID, calls, { routing: routingOf({ gateway: 'convex' }) }).doGenerate(edit as never)).rejects.toThrow(`defineBackend({ ai: { routes: { '${ID}': 'vercel' } } })`)
     expect(fetch).not.toHaveBeenCalled()
     expect(calls).toEqual([expect.objectContaining({ model: ID, state: 'refused' })])
   })

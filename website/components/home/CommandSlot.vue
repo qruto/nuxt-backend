@@ -7,7 +7,8 @@ import { INSTALL_COMMAND } from '~~/shared/console'
  * names another (the agents section's connect line), and `name` says what
  * it is to a screen reader. The line wraps where it does not fit and never
  * clips: it is the page's main call to action, and the closing plate
- * leaves it less room than the hero. The pill is as wide as its line
+ * leaves it less room than the hero; a line breaks between words, so an
+ * option such as `--agents` stays whole. The pill is as wide as its line
  * (`inline-flex`), so the closing plate's centred text centres it, and
  * a line that wraps reads from the start. The key keeps one width through
  * Copy, Copied and Failed, and a polite status tells a screen reader how
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<{
   name?: string
 }>(), { command: INSTALL_COMMAND, name: 'install command' })
 
+const words = computed(() => props.command.split(' '))
 const { state, copy } = useCopy()
 const LABEL = { idle: 'Copy', copied: 'Copied', failed: 'Failed' } as const
 const ICON = { idle: 'i-lucide-copy', copied: 'i-lucide-check', failed: 'i-lucide-x' } as const
@@ -33,7 +35,10 @@ const said = computed(() => ({
     <code class="min-w-0 text-start font-mono text-sm wrap-anywhere"><span
       class="text-(--ink-dim) select-none"
       aria-hidden="true"
-    >$ </span>{{ props.command }}</code>
+    >$ </span><template
+      v-for="(word, index) in words"
+      :key="index"
+    >{{ index ? ' ' : '' }}<span class="inline-block max-w-full">{{ word }}</span></template></code>
     <button
       type="button"
       class="k k-xs ms-auto shrink-0"

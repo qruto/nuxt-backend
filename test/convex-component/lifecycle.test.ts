@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { api, internal } from '../../src/convex/components/backend/_generated/api'
-import { resolveCaps } from '../../src/convex/email-preferences'
-import { lifecycleSettings } from '../../src/convex/integrations/email-lifecycle'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api, internal } from '#hub/component-api'
+import { resolveCaps } from '../../src/convex/email/preferences/rules'
+import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
 
 // The lifecycle flows' runs, as the backend component keeps them: a
 // sign-up, an event of the app's own and a billing event start and stop
@@ -30,7 +30,7 @@ const FLOWS = lifecycleSettings({
   creditsLow: true,
   trialEnding: true,
   checkoutAbandoned: { topic: 'offers' },
-  winBack: { topic: 'offers', days: [7, 30] },
+  winBack: { topic: 'offers', after: [7 * 86_400_000, 30 * 86_400_000] },
   stalled: { topic: 'tips' },
   annualSwitch: { topic: 'offers' },
 }, TOPICS)
@@ -155,6 +155,20 @@ describe('a flow a billing event starts', () => {
     await after(30 * DAY)
     expect(sent).toEqual([`lifecycle.win_back → ${keen.email}`])
     expect(await runsOf(keen.userId)).toContain('winBack#1:stopped(billing.subscription_created)')
+  })
+
+  test('is neither started nor stopped by an event that was overtaken before it was recorded', async () => {
+    const keen = await account('keen')
+    await join(keen, 'offers')
+    const record = (type: string, late?: { at: number, overtaken: boolean }) => t.mutation(api.audit.record, { event: { type, entityId: keen.userId, targetId: 'sub_1', data: { productId: 'p' } }, ...(late ? { late } : {}) })
+    const overtaken = { at: Date.now() - DAY, overtaken: true }
+    await record('billing.subscription_revoked', overtaken)
+    expect(await runsOf(keen.userId)).toEqual([])
+    await record('billing.subscription_revoked', { ...overtaken, overtaken: false })
+    await record('billing.subscription_created', overtaken)
+    expect(await runsOf(keen.userId)).toEqual(['winBack#0:waiting', 'winBack#1:waiting'])
+    await record('billing.subscription_created')
+    expect(await runsOf(keen.userId)).toEqual(['winBack#0:stopped(billing.subscription_created)', 'winBack#1:stopped(billing.subscription_created)'])
   })
 
   test('a win-back carries the cancellation reason to its automation', async () => {

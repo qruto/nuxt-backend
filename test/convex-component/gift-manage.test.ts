@@ -2,18 +2,19 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, httpActionGeneric, httpRouter, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { AUTH_TIME_CLAIM } from '../../src/convex/constants'
-import { getBackendError } from '../../src/convex/errors'
-import { setupBilling } from '../../src/convex/integrations/billing'
-import type { BillingCatalogIds } from '../../src/convex/integrations/billing/types/records'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
+import type { Catalog } from '#hub/catalog'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { AUTH_TIME_CLAIM } from '#hub/constants'
+import { getBackendError } from '#hub/errors'
+import { setupBilling } from '#hub/billing'
+import type { CatalogIds } from '#hub/billing-records'
+import { setupEmail } from '#hub/email'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { catalogItem } from '../helpers/catalog-item'
 
 // A gift after it is paid, as an app builds billing from the package's
 // sources, on the fake provider: what its purchaser sees and may still do
@@ -25,24 +26,22 @@ import { signingSecret } from '../helpers/secrets'
 // manages.
 
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4795'
+const FAKE = 'https://127.0.0.1:4795'
 const ENDPOINT = 'https://gift-manage.convex.site/billing/events'
 const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
 }
 
 const PACK = stableId('product', 'credits500')
-const GIFT = stableId('product', 'credits500-gift')
-const GENERATED: BillingCatalogIds = {
+const GENERATED: CatalogIds = {
   products: { credits500: PACK },
   packs: ['credits500'],
-  gifts: { credits500: GIFT },
   meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
 }
 
@@ -68,19 +67,20 @@ const gifts = {
 }
 
 const BLOCKED = 'This address opted out of gifts.'
-const catalog = { sandbox: GENERATED }
+const catalog = { sandbox: { polar: GENERATED } }
 const billing = setupBilling(components as never, {
   email: gifts,
-  catalog,
+  catalog: CATALOG,
+  products: catalog,
   canGift: (_ctx, { recipientEmail }) => recipientEmail === 'delivered+blocked@resend.dev' ? { allowed: false, message: BLOCKED } : true,
 })
 /** The same gifts, read by an app that bills each account on its own. */
-const perUser = setupBilling(components as never, { email: gifts, catalog, billTo: 'user' })
+const perUser = setupBilling(components as never, { email: gifts, catalog: CATALOG, products: catalog, billTo: 'user' })
 
 const http = httpRouter()
 http.route({ path: '/billing/events', method: 'POST', handler: httpActionGeneric((ctx, request) => billing.webhookHandler(ctx as never, request)) })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve(billing.api),
   './perUser.js': () => Promise.resolve({ claimGift: perUser.api.claimGift }),
@@ -118,7 +118,7 @@ beforeEach(async () => {
   })
   vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
-  const { ids } = await syncBillingCatalog(CATALOG, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
+  const { ids } = await syncBillingCatalog(CATALOG, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
   expect(ids).toEqual(GENERATED)
   await fake.idle()
 })
@@ -134,16 +134,26 @@ type Caller = Awaited<ReturnType<typeof asUser>>
 type Sent = { id: string, status: string, item: string, recipientEmail: string, deliverAt?: number, deliveredAt?: number } & Record<string, unknown>
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-const sent = (caller: Pick<Caller, 'query'>) => caller.query(fn<'query'>('billing:getSentGifts'), {}) as Promise<Sent[] | null>
+const sent = (caller: Pick<Caller, 'query'>) => caller.query(fn<'query'>('billing:listGifts'), { direction: 'sent' }) as Promise<Sent[] | null>
 const sweep = (args: Record<string, unknown> = { op: 'sweep' }) => t.action(internalFn('billing:runGiftSweep'), args)
 const stored = (giftId: string) => t.query(components.backend.gifts.get, { giftId })
+/** A billing entity's credit balance, as the entitlement cache holds it. */
+const balanceOf = async (entityId: string) => (await t.query(components.backend.billing.getByUser, { userId: entityId }))?.meters[0]?.balance
+
 /** The notices a gift sent its recipient so far. */
 const notices = (address: string) => mailed.filter(mail => mail.name === 'gift' && mail.data.recipientEmail === address)
+
+/** Let the fake provider's deliveries land, then run the outbox they filled, as the deployment's scheduler would. */
+async function settle(): Promise<void> {
+  await fake.idle()
+  await t.action(internalFn('billing:runBillingEffects'), {})
+  await fake.idle()
+}
 
 /** Pay a checkout on its page, then let its events land. */
 async function pay(url: string): Promise<void> {
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
-  await fake.idle()
+  await settle()
 }
 
 /** The same account on a session signed in `ago` ms ago. */
@@ -152,13 +162,13 @@ const signedInAgo = (caller: Caller, ago: number) => t.withIdentity({ subject: c
 /** A purchaser who has paid for a pack already, as a gift needs. */
 async function purchaser(address = 'ada@example.com') {
   const ada = await asUser(t, { email: address })
-  await pay((await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [PACK], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }).url)
+  await pay((await ada.action(fn<'action'>('billing:createCheckout'), { ...catalogItem('credits500'), origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }).url)
   return ada
 }
 
 /** Open a gift's checkout. */
 const giftCheckout = (ada: Caller, recipientEmail: string, extra: Record<string, unknown> = {}) =>
-  ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail, origin: SITE, successUrl: `${SITE}/gifts`, ...extra }) as Promise<{ url: string }>
+  ada.action(fn<'action'>('billing:createGiftCheckout'), { pack: 'credits500', recipientEmail, origin: SITE, successUrl: `${SITE}/gifts`, ...extra }) as Promise<{ url: string }>
 
 /** Send a gift and pay for it: the gift as the purchaser's list shows it. */
 async function send(ada: Caller, recipientEmail: string, extra: Record<string, unknown> = {}): Promise<Sent> {
@@ -167,19 +177,19 @@ async function send(ada: Caller, recipientEmail: string, extra: Record<string, u
   return (await sent(ada))!.find(gift => gift.recipientEmail === recipientEmail && !['refunded', 'claimed'].includes(gift.status))!
 }
 
-/** The paid order that bought a gift. */
-const purchaseOf = (giftId: string) => Object.values(fake.state.orders).find(order => order.metadata.giftId === giftId && order.productId === GIFT)!
+/** The paid order that bought a gift: the pack's own product, the gift named in its metadata. */
+const purchaseOf = (giftId: string) => Object.values(fake.state.orders).find(order => order.metadata.giftId === giftId && order.productId === PACK)!
 
 /** Have the provider send a delivery of one of its records now. */
 async function fire(type: string, id: string): Promise<void> {
   await fake.handle(new Request(`${FAKE}/_fake/fire`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type, id }) }))
-  await fake.idle()
+  await settle()
 }
 
 /** Ask the provider to refund part of an order, as its dashboard would. */
 async function refund(orderId: string, amount: number): Promise<void> {
   await fake.handle(new Request(`${FAKE}/v1/refunds`, { method: 'POST', headers: { 'authorization': 'Bearer polar_oat_fake', 'content-type': 'application/json' }, body: JSON.stringify({ order_id: orderId, reason: 'customer_request', amount }) }))
-  await fake.idle()
+  await settle()
 }
 
 /** Whether the provider sends its deliveries to the deployment. */
@@ -196,9 +206,9 @@ describe('the purchaser\'s list', () => {
     const cancelled = await send(ada, 'delivered+cancelled@resend.dev')
     const recipient = await asUser(t, { email: 'delivered+claimed@resend.dev' })
     await recipient.action(fn<'action'>('billing:claimGift'), { giftId: claimed.id })
-    await fake.idle()
+    await settle()
     await signedInAgo(ada, 0).action(fn<'action'>('billing:cancelGift'), { giftId: cancelled.id })
-    await fake.idle()
+    await settle()
     const list = (await sent(ada))!
     expect(Object.fromEntries(list.map(gift => [gift.id, gift.status]))).toEqual({ [later.id]: 'scheduled', [now.id]: 'delivered', [claimed.id]: 'claimed', [cancelled.id]: 'refunded' })
     expect(list.map(gift => gift.id)).toEqual([cancelled.id, claimed.id, now.id, later.id])
@@ -335,35 +345,75 @@ describe('moving the date', () => {
 })
 
 describe('cancelling a gift', () => {
-  test('is refused to anyone but its purchaser, before a recent sign-in is even asked', async () => {
+  // The policy asks for the recent sign-in first, for anyone: a stale session learns nothing of the gift.
+  test('asks a stale session to sign in again, and refuses anyone but its purchaser', async () => {
     const ada = await purchaser()
     const gift = await send(ada, 'delivered+friend@resend.dev')
     const stranger = await asUser(t, { email: 'linus@example.com' })
-    expect(await refusal(signedInAgo(stranger, 2 * HOUR).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })
+    expect(await refusal(signedInAgo(stranger, 2 * HOUR).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'reauthentication_required' })
+    expect(await refusal(signedInAgo(stranger, 0).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })
   })
 
-  test('leaves the gift as it was when the refund fails, so its recipient can still claim it', async () => {
-    const ada = await purchaser()
-    const gift = await send(ada, 'delivered+friend@resend.dev')
+  /** Have the provider answer the refund's POST with `answer`, given how to carry it out. */
+  const refundAnswers = (answer: (made: () => Promise<Response>) => Response | Promise<Response>) => {
     const route = routeToFake(fake, FAKE)
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init)
-      return request.method === 'POST' && new URL(request.url).pathname.startsWith('/v1/refunds') ? Response.json({ error: 'Unavailable' }, { status: 500 }) : route(request)
+      return request.method === 'POST' && new URL(request.url).pathname.startsWith('/v1/refunds') ? answer(() => route(request)) : route(request)
     })
-    expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
-    vi.stubGlobal('fetch', route)
+    return () => vi.stubGlobal('fetch', route)
+  }
+  const cancel = (caller: Caller, giftId: string) => refusal(signedInAgo(caller, 0).action(fn<'action'>('billing:cancelGift'), { giftId }))
+  const claim = (caller: Caller, giftId: string) => refusal(caller.action(fn<'action'>('billing:claimGift'), { giftId }))
+
+  test('keeps the gift from its recipient while nobody knows whether the refund went through, and may be asked again', async () => {
+    const ada = await purchaser()
+    const gift = await send(ada, 'delivered+friend@resend.dev')
+    const friend = await asUser(t, { email: 'delivered+friend@resend.dev' })
+    const restore = refundAnswers(() => Response.json({ error: 'Unavailable' }, { status: 500 }))
+    expect(await cancel(ada, gift.id)).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
+    // Held for as long as it takes: no time lets it go.
+    expect(await claim(friend, gift.id)).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+    vi.setSystemTime(Date.now() + 2 * DAY)
+    expect(await claim(friend, gift.id)).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+    restore()
+    expect(await cancel(ada, gift.id)).toBeNull()
+    await settle()
+    expect((await sent(ada))![0]).toMatchObject({ status: 'refunded' })
+    expect(Object.values(fake.state.refunds)).toHaveLength(1)
+  })
+
+  test('ends the gift when the refund went through but its answer was lost', async () => {
+    const ada = await purchaser()
+    const gift = await send(ada, 'delivered+friend@resend.dev')
+    deliveries(false)
+    const restore = refundAnswers(async (made) => {
+      await made()
+      throw new TypeError('fetch failed')
+    })
+    expect(await cancel(ada, gift.id)).toBeNull()
+    restore()
+    deliveries(true)
+    expect((await stored(gift.id))!.status).toBe('refunded')
+  })
+
+  test('leaves the gift as it was when the provider refuses the refund, so its recipient can still claim it', async () => {
+    const ada = await purchaser()
+    const gift = await send(ada, 'delivered+friend@resend.dev')
+    const restore = refundAnswers(() => Response.json({ error: 'Forbidden' }, { status: 403 }))
+    expect(await cancel(ada, gift.id)).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
+    restore()
     expect(Object.values(fake.state.refunds)).toEqual([])
     expect((await sent(ada))![0]).toMatchObject({ status: 'delivered' })
     const recipient = await asUser(t, { email: 'delivered+friend@resend.dev' })
     expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId: gift.id })).toEqual({ url: null })
-    await fake.idle()
+    await settle()
     expect((await sent(ada))![0]).toMatchObject({ status: 'claimed' })
   })
 
-  test('refunds what is left of the purchase, ends the gift and deletes its discount', async () => {
+  test('refunds what is left of the purchase and ends the gift', async () => {
     const ada = await purchaser()
     const gift = await send(ada, 'delivered+friend@resend.dev')
-    const { discountId } = (await stored(gift.id))!
     const order = purchaseOf(gift.id)
     // Part of it was refunded at the provider already, before the gift was voided by its webhook... once the webhook is lost.
     deliveries(false)
@@ -371,10 +421,9 @@ describe('cancelling a gift', () => {
     deliveries(true)
     expect((await stored(gift.id))!.status).toBe('paid')
     await signedInAgo(ada, 0).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id })
-    await fake.idle()
+    await settle()
     expect(Object.values(fake.state.refunds).filter(entry => entry.orderId === order.id).map(entry => entry.amount)).toEqual([500, 1500])
     expect((await stored(gift.id))!.status).toBe('refunded')
-    expect(fake.state.discounts[discountId!]).toMatchObject({ deleted: true, endsAt: expect.any(Number) })
   })
 })
 
@@ -435,13 +484,15 @@ describe('the sweep', () => {
 })
 
 describe('the provider\'s deliveries', () => {
-  test('a payment delivered twice tells the recipient once and mints one discount', async () => {
+  test('a payment delivered twice tells the recipient once, and the recipient claims the pack once', async () => {
     const ada = await purchaser()
     const gift = await send(ada, 'delivered+friend@resend.dev')
     await fire('order.paid', purchaseOf(gift.id).id)
     await fire('order.paid', purchaseOf(gift.id).id)
     expect(notices('delivered+friend@resend.dev')).toHaveLength(1)
-    expect(Object.values(fake.state.discounts).filter(discount => discount.metadata.giftId === gift.id)).toHaveLength(1)
+    const friend = await asUser(t, { email: 'delivered+friend@resend.dev' })
+    await friend.action(fn<'action'>('billing:claimGift'), { giftId: gift.id })
+    expect(await balanceOf(friend.workspaceId!)).toBe(500)
   })
 
   test('a paid order that names a gift it did not buy leaves the gift pending; its own purchase delivers it', async () => {
@@ -467,31 +518,33 @@ describe('the provider\'s deliveries', () => {
     await pay(url)
     const giftId = String(Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!.metadata.giftId)
     const order = purchaseOf(giftId)
+    // A minute on: Polar versions an order by its `modified_at`, which the refund moves.
+    vi.setSystemTime(Date.now() + 60_000)
     await refund(order.id, 2000)
     deliveries(true)
+    // The refund's own delivery, then the order's: the refund is held until its order lands.
+    await fire('refund.created', Object.values(fake.state.refunds).find(entry => entry.orderId === order.id)!.id)
     await fire('order.refunded', order.id)
     await fire('order.paid', order.id)
     expect((await stored(giftId))!.status).toBe('refunded')
     expect(notices('delivered+friend@resend.dev')).toEqual([])
-    expect(Object.values(fake.state.discounts).filter(discount => discount.metadata.giftId === giftId)).toEqual([])
   })
 
-  test('a refund of part of the purchase before the claim voids the gift and its discount; after the claim the gift stays the recipient\'s', async () => {
+  test('a refund of part of the purchase before the claim voids the gift; after the claim the gift stays the recipient\'s', async () => {
     const ada = await purchaser()
     const voided = await send(ada, 'delivered+voided@resend.dev')
-    const { discountId } = (await stored(voided.id))!
     await refund(purchaseOf(voided.id).id, 500)
     expect((await stored(voided.id))!.status).toBe('refunded')
-    expect(fake.state.discounts[discountId!]!.deleted).toBe(true)
     const late = await asUser(t, { email: 'delivered+voided@resend.dev' })
     expect(await refusal(late.action(fn<'action'>('billing:claimGift'), { giftId: voided.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
 
     const kept = await send(ada, 'delivered+kept@resend.dev')
     const recipient = await asUser(t, { email: 'delivered+kept@resend.dev' })
     await recipient.action(fn<'action'>('billing:claimGift'), { giftId: kept.id })
-    await fake.idle()
+    await settle()
     await refund(purchaseOf(kept.id).id, 2000)
     expect((await stored(kept.id))!.status).toBe('claimed')
+    expect(await balanceOf(recipient.workspaceId!)).toBe(500)
   })
 })
 
@@ -512,22 +565,23 @@ describe('claiming into a workspace', () => {
     // With billTo: user there is no workspace to name.
     expect(await refusal(rita.action(fn<'action'>('perUser:claimGift'), { giftId: gift.id, workspaceId: managed }))).toMatchObject({ code: 'invalid_input', data: { field: 'workspaceId' } })
     expect(await claim(managed)).toEqual({ url: null })
-    await fake.idle()
-    const claimOrder = Object.values(fake.state.orders).find(order => order.metadata.giftId === gift.id && order.productId === PACK)!
-    expect(fake.state.customers[claimOrder.customerId]!.externalId).toBe(managed)
+    await settle()
+    // The pack's credits land on the managed workspace, through the ledger: no claim checkout.
+    expect(await balanceOf(managed)).toBe(500)
     expect(await stored(gift.id)).toMatchObject({ status: 'claimed', claimedEntityId: managed })
-    // Claimed once: claiming again opens no second checkout.
+    // Claimed once: claiming again opens no checkout and grants nothing more.
     const checkouts = Object.keys(fake.state.checkouts).length
     expect(await claim(managed)).toEqual({ url: null })
     expect(Object.keys(fake.state.checkouts)).toHaveLength(checkouts)
+    expect(await balanceOf(managed)).toBe(500)
   })
 
   test('a banned recipient sees no gifts, whatever their token says', async () => {
     const ada = await purchaser()
     await send(ada, 'delivered+rita@resend.dev')
     const rita = await asUser(t, { email: 'delivered+rita@resend.dev' })
-    expect(await rita.query(fn<'query'>('billing:getReceivedGifts'), {})).toHaveLength(1)
+    expect(await rita.query(fn<'query'>('billing:listGifts'), { direction: 'received' })).toHaveLength(1)
     await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: rita.userId }], update: { banned: true } } } as never)
-    expect(await rita.query(fn<'query'>('billing:getReceivedGifts'), {})).toBeNull()
+    expect(await rita.query(fn<'query'>('billing:listGifts'), { direction: 'received' })).toBeNull()
   })
 })

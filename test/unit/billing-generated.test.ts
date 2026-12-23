@@ -21,15 +21,15 @@ describe('generated catalog file', () => {
   })
 
   it('renders the pack keys as an array', () => {
-    const rendered = renderGenerated({ sandbox: { products: { pro: 'p1', credits500: 'p2' }, packs: ['credits500'], meters: {} } })
-    expect(rendered).toContain('    packs: [\'credits500\'],\n')
+    const rendered = renderGenerated({ sandbox: { polar: { products: { pro: 'p1', credits500: 'p2' }, packs: ['credits500'], meters: {} } } })
+    expect(rendered).toContain('      packs: [\'credits500\'],\n')
   })
 
   it('quotes every key of an object once one needs it, as the linter asks', () => {
-    const rendered = renderGenerated({ sandbox: { products: { 'pro': 'p1', 'pro:year': 'p2' }, plans: { pro: { month: 'p1', year: 'p2' } }, meters: {} } })
-    expect(rendered).toContain('      \'pro\': \'p1\',\n      \'pro:year\': \'p2\',\n')
+    const rendered = renderGenerated({ sandbox: { polar: { products: { 'pro': 'p1', 'pro:year': 'p2' }, plans: { pro: { month: 'p1', year: 'p2' } }, meters: {} } } })
+    expect(rendered).toContain('        \'pro\': \'p1\',\n        \'pro:year\': \'p2\',\n')
     // An object of plain keys keeps them bare.
-    expect(rendered).toContain('      pro: {\n        month: \'p1\',\n')
+    expect(rendered).toContain('        pro: {\n          month: \'p1\',\n')
   })
 
   it('the committed playground map matches the renderer\'s output shape', () => {

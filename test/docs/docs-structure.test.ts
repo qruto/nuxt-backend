@@ -5,14 +5,17 @@ import {
   DOCS_REDIRECTS,
   DOCS_SHORT_LINKS,
   DOCS_TABS,
-  docsRedirectRules,
+  docsPageRedirects,
+  docsRedirect,
   docsTwinRedirects,
 } from '../../website/shared/docs-routes'
 import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
-import { PREVIEW_UPGRADE_PAGE } from '../../src/guidance/renames'
+import { ARCHIVED_UPGRADE_PAGE, PREVIEW_UPGRADE_PAGE } from '../../src/guidance/renames'
 import { contentRoute, read, walk } from './helpers'
 import published from './links-0.2.1.json'
+import archived from './upgrade-links-0.6.0.json'
 import snapshot from './routes-0.1.json'
+import released from './routes-0.6.0.json'
 
 // The docs' structure against its route table (website/shared/docs-routes.ts):
 // pages that parse and describe themselves, a redirect for every route the
@@ -54,6 +57,20 @@ const redirectSources = new Set([
   ...Object.keys(DOCS_ALIASES),
 ])
 
+/**
+ * Whether a published docs link still lands on its heading. A redirect keeps
+ * the fragment unless its target names one, and DOCS_FRAGMENT_MOVES finishes
+ * the trip for an anchor that moved.
+ */
+const redirects = new Map<string, string>([...DOCS_REDIRECTS.map(({ from, to }) => [from, to] as const), ...Object.entries(DOCS_ALIASES)])
+function lands(link: string): boolean {
+  const [route, anchor] = link.split('#') as [string, string | undefined]
+  const to = redirects.get(route)
+  const at = to === undefined || to.includes('#') || !anchor ? to ?? link : `${to}#${anchor}`
+  const moved = DOCS_FRAGMENT_MOVES[at]
+  return resolves(at) || (moved !== undefined && resolves(moved))
+}
+
 describe('pages', () => {
   it.each([...pages])('%s has a title and a description of at least 40 characters', (route, file) => {
     const meta = frontmatterOf(file)
@@ -71,28 +88,33 @@ describe('the route table', () => {
     expect(served.filter(route => !pages.has(route) && !redirectSources.has(route))).toEqual([])
   })
 
+  it('answers every route the site served in 0.6.0, as a page or a redirect', () => {
+    const served = [...released.handWritten, ...released.generated, ...released.redirects]
+    expect(served.length).toBeGreaterThan(500)
+    expect(served.filter(route => !pages.has(route) && !docsRedirect(route))).toEqual([])
+  })
+
   it('lands every docs link the published 0.2.1 carries, anchor included', () => {
-    // An installed 0.2.1 keeps these in its errors, warnings and skills after
-    // the site moves on. A redirect keeps the fragment unless its target names
-    // one, and DOCS_FRAGMENT_MOVES finishes the trip for an anchor that moved.
-    const redirects = new Map<string, string>([...DOCS_REDIRECTS.map(({ from, to }) => [from, to] as const), ...Object.entries(DOCS_ALIASES)])
-    const lands = (link: string) => {
-      const [route, anchor] = link.split('#') as [string, string | undefined]
-      const to = redirects.get(route)
-      const at = to === undefined || to.includes('#') || !anchor ? to ?? link : `${to}#${anchor}`
-      const moved = DOCS_FRAGMENT_MOVES[at]
-      return resolves(at) || (moved !== undefined && resolves(moved))
-    }
+    // An installed 0.2.1 keeps these in its errors, warnings and skills after the site moves on.
     expect(published.links.length).toBeGreaterThan(200)
     expect(published.links.filter(link => !lands(link))).toEqual([])
   })
 
   it('opens each Upgrade section 0.2.1 links on the page as 0.2.1 published it', () => {
     // The page keeps a heading for each, under "Before 0.2.0", with its link.
-    const upgrade = read(pages.get('/docs/ship/releases/upgrade')!)
+    const upgrade = read(pages.get('/docs/operate/releases/upgrade')!)
     const anchors = published.links.filter(link => link.startsWith('/docs/ship/releases/upgrade#')).map(link => link.split('#')[1]!)
     expect(anchors.length).toBeGreaterThan(30)
     expect(anchors.filter(anchor => !upgrade.includes(`](${PREVIEW_UPGRADE_PAGE}#${anchor})`))).toEqual([])
+  })
+
+  it('keeps each Upgrade section 0.3.0 to 0.6.0 link, and opens it on the page as 0.6.0 published it', () => {
+    // The page keeps a heading for each, under "Before 0.7.0", with its link.
+    const upgrade = read(pages.get('/docs/operate/releases/upgrade')!)
+    expect(archived.links.length).toBeGreaterThan(20)
+    expect(archived.links.filter(link => !lands(link))).toEqual([])
+    const anchors = archived.links.map(link => link.split('#')[1]!)
+    expect(anchors.filter(anchor => !upgrade.includes(`](${ARCHIVED_UPGRADE_PAGE}#${anchor})`))).toEqual([])
   })
 
   it('points every redirect, alias and short link at a page and a heading that exist', () => {
@@ -119,24 +141,33 @@ describe('the route table', () => {
   })
 
   it('redirects both Markdown twins of every route it redirects, on the server alone', () => {
-    const rules = docsRedirectRules()
+    const rules = docsPageRedirects()
     const twins = docsTwinRedirects()
     for (const from of redirectSources) {
       expect(rules[from], from).toBeDefined()
       expect(twins[`${from}.md`], `${from}.md`).toBeDefined()
       expect(twins[`/raw${from}.md`], `/raw${from}.md`).toBeDefined()
     }
-    // The browser gets every route rule: no twin is one.
+    // A twin is no HTML route.
     expect(Object.keys(rules).filter(route => route.endsWith('.md'))).toEqual([])
     // One hop: no twin redirects to another twin that redirects again.
     expect(Object.values(twins).filter(({ to }) => twins[to]).map(({ to }) => to)).toEqual([])
   })
 
+  it('keeps a request\'s query on the way, before the target\'s fragment', () => {
+    const [from, { to, statusCode }] = Object.entries(docsPageRedirects()).find(([, target]) => target.to.includes('#'))!
+    const [page, fragment] = to.split('#')
+    expect(docsRedirect(from)).toEqual({ to, statusCode })
+    expect(docsRedirect(`${from}?ref=news&utm_source=x`)).toEqual({ to: `${page}?ref=news&utm_source=x#${fragment}`, statusCode })
+    expect(docsRedirect(`${from}.md?ref=news`)?.to).toBe(`${page}.md?ref=news`)
+    expect(docsRedirect('/docs/start?ref=news')).toBeUndefined()
+  })
+
   it('keeps temporary redirects temporary, and the pending list only shrinks', () => {
-    const rules = docsRedirectRules()
+    const rules = docsPageRedirects()
     const pending = [...DOCS_REDIRECTS.filter(redirect => redirect.pending), ...DOCS_SHORT_LINKS.filter(link => link.pending)]
     // Short links stay temporary whether or not their home has landed: the page they name can move.
-    for (const { from } of [...pending, ...DOCS_SHORT_LINKS]) expect(rules[from]?.redirect.statusCode, from).toBe(302)
+    for (const { from } of [...pending, ...DOCS_SHORT_LINKS]) expect(rules[from]?.statusCode, from).toBe(302)
     // A ratchet: lower it as each pending home lands — the group landings,
     // split pages (D3c), the Diagnostics page (D6), the Start pages (D5); the
     // 0.2.0 docs pass (D11) brings it to zero.
@@ -157,7 +188,6 @@ describe('links', () => {
   it('lands every docs link and card in the content on a page, never on a redirect', () => {
     const broken: string[] = []
     for (const [route, file] of pages) {
-      if (file.includes('/10.reference/10.api/')) continue
       // Markdown links, and the `to="…"` of MDC components (cards, playground links).
       for (const [, target] of read(file).matchAll(/\]\((\/[^)\s]*)\)|\bto="(\/[^"]*)"/g).map(([, md, to]) => [undefined, md ?? to])) {
         const path = target!.split('#')[0]!

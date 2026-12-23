@@ -30,6 +30,8 @@ export const EVENT_DATA = {
   'subscription.revoked': 'subscription',
   'subscription.past_due': 'subscription',
   'refund.created': 'refund',
+  'dispute.created': 'dispute',
+  'dispute.updated': 'dispute',
   'product.created': 'product',
   'product.updated': 'product',
   'benefit.created': 'benefit',

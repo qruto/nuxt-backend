@@ -3,7 +3,7 @@ import { computed, defineComponent, h, nextTick, ref, toValue, type Component, t
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { clearNuxtState, useNuxtApp } from '#imports'
 import { ConvexError } from 'convex/values'
-import type { ConsentsView, ConsentTerms } from '../../src/convex/integrations/account'
+import type { Consents, ConsentTerms } from 'nuxt-backend/auth'
 
 // The consent ledger on the page: useConsents over a stand-in for
 // `backend/account.ts`, <ConsentPrompt> as a dialog that holds the page
@@ -13,7 +13,7 @@ import type { ConsentsView, ConsentTerms } from '../../src/convex/integrations/a
 
 const authenticated = ref(true)
 const visiting = ref(false)
-const view = ref<ConsentsView | null | undefined>(undefined)
+const view = ref<Consents | null | undefined>(undefined)
 const terms = ref<ConsentTerms | undefined>(undefined)
 const purposes = ref<string[]>([])
 
@@ -30,7 +30,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     authVersion: computed(() => null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({
   useBackendConfig: () => ({ billing: { plans: [], packs: [], lowCreditsThreshold: 10 }, brand: {}, labels: {}, consent: { purposes: purposes.value } }),
 }))
 
@@ -45,11 +45,11 @@ vi.mock('nuxt-convex-module/client', async original => ({
   useMutation: (reference: string) => (args: unknown) => (reference === 'account:grantConsent' ? calls.grant : reference === 'account:withdrawConsent' ? calls.withdraw : calls.choose)(args),
 }))
 
-const { useConsents } = await import('../../src/runtime/vue/composables/use-consents')
+const { useConsents } = await import('../../src/runtime/auth/composables/use-consents')
 const { registerComponents } = await import('../helpers/register-components')
 const { ConsentPrompt, AuthForm } = await registerComponents('ConsentPrompt', 'AuthForm') as Record<'ConsentPrompt' | 'AuthForm', Component>
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
 const api = {
   getConsents: 'account:getConsents',
@@ -83,7 +83,7 @@ const render = (component: object, props: Record<string, unknown> = {}, slots: R
 const TERMS = { kind: 'terms', version: '2026-10-01', url: '/terms', required: true, grantedVersion: null, grantedAt: null, current: false }
 const PRIVACY = { kind: 'privacy', version: '2026-10-01', url: '/privacy', required: true, grantedVersion: '2026-10-01', grantedAt: 1, current: true }
 const GALLERY = { kind: 'gallery', version: '2026-10-01', url: '/gallery-rules', required: false, grantedVersion: null, grantedAt: null, current: false }
-const viewOf = (overrides: Partial<ConsentsView> = {}): ConsentsView => ({ consents: [TERMS, PRIVACY, GALLERY], missing: ['terms'], storage: null, minimumAge: null, ...overrides })
+const viewOf = (overrides: Partial<Consents> = {}): Consents => ({ consents: [TERMS, PRIVACY, GALLERY], missing: ['terms'], storage: null, minimumAge: null, ...overrides })
 
 const STORAGE_COOKIE = 'backend.storage'
 const clearCookie = () => {
@@ -360,7 +360,7 @@ describe('<ConsentPrompt>', () => {
     dialog()!.querySelector<HTMLButtonElement>('[data-consent="submit"]')!.click()
     await flushPromises()
     expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('We can\'t create an account for you.')
-    expect(wrapper.emitted('error')).toEqual([['We can\'t create an account for you.']])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'We can\'t create an account for you.' })]])
   })
 
   it('fills the consent slot per kind, with the box a slot ticks and unticks', async () => {

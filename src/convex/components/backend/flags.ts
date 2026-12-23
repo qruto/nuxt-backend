@@ -1,12 +1,13 @@
-import { v } from 'convex/values'
-import { backendError } from '../../errors.js'
-import { FLAG_ROWS_MAX } from '../../flags.js'
+import { type Infer, v } from 'convex/values'
+import { backendError } from '../../core/errors.js'
+import { FLAG_ROWS_MAX } from '../../flags/rules.js'
+import { dayOf } from './costs.js'
 import { mutation, type MutationCtx, query } from './_generated/server.js'
 import { vFlagOverride } from './schema.js'
 
 /**
  * Feature flags: the component's half. One row per flag an administrator
- * overrode (`setupFlags`'s `setFlag` writes it, checked and normalized
+ * overrode (`setFlag` writes it, checked and normalized
  * there); a flag without one holds its default from code. `list` serves
  * every evaluation of a request at once, `get` one flag (the package's kill
  * switches, read where it honors them), and `forgetUser` is the flags' part
@@ -15,13 +16,16 @@ import { vFlagOverride } from './schema.js'
 
 const vFlagRow = v.object({ key: v.string(), override: vFlagOverride, updatedAt: v.number() })
 
+/** A stored override as the flag functions read it: without the `winner` 0.6's experiments kept, which the `flagWinners` migration removes. */
+const overrideOf = ({ winner: _winner, ...override }: { winner?: string } & Infer<typeof vFlagOverride>): Infer<typeof vFlagOverride> => override
+
 /** Every stored override, by key order. */
 export const list = query({
   args: {},
   returns: v.array(vFlagRow),
   handler: async (ctx) => {
     const rows = await ctx.db.query('flagOverrides').withIndex('key').take(FLAG_ROWS_MAX)
-    return rows.map(({ key, override, updatedAt }) => ({ key, override, updatedAt }))
+    return rows.map(({ key, override, updatedAt }) => ({ key, override: overrideOf(override), updatedAt }))
   },
 })
 
@@ -31,13 +35,14 @@ export const get = query({
   returns: v.union(v.null(), vFlagRow),
   handler: async (ctx, { key }) => {
     const row = await ctx.db.query('flagOverrides').withIndex('key', q => q.eq('key', key)).unique()
-    return row ? { key: row.key, override: row.override, updatedAt: row.updatedAt } : null
+    return row ? { key: row.key, override: overrideOf(row.override), updatedAt: row.updatedAt } : null
   },
 })
 
 /**
  * Store a flag's override, replacing the one before; `null` removes it, so
- * the flag holds its default again. A new override past
+ * the flag holds its default again (a `pause_ai` the AI spend limit turned
+ * on today is held off until the day ends instead). A new override past
  * {@link FLAG_ROWS_MAX} is refused, so `list` and `forgetUser` always read
  * every one.
  */
@@ -46,11 +51,13 @@ export const set = mutation({
   returns: v.null(),
   handler: async (ctx, { key, override }) => {
     const row = await ctx.db.query('flagOverrides').withIndex('key', q => q.eq('key', key)).unique()
+    const updatedAt = Date.now()
     if (override === null) {
-      if (row) await ctx.db.delete('flagOverrides', row._id)
+      // Turned off after the AI spend limit turned it on today: the row stays, off, so the next call's cost does not pause AI again. The limit's own reset clears it.
+      if (row?.limitReachedAt !== undefined && dayOf(row.limitReachedAt) === dayOf(updatedAt)) await ctx.db.patch('flagOverrides', row._id, { override: { enabled: false }, updatedAt, setBy: 'spend_limit' })
+      else if (row) await ctx.db.delete('flagOverrides', row._id)
       return null
     }
-    const updatedAt = Date.now()
     if (row) {
       // An administrator's write: the override is theirs now, which no automatic reset clears.
       await ctx.db.patch('flagOverrides', row._id, { override, updatedAt, setBy: undefined })
@@ -64,13 +71,15 @@ export const set = mutation({
   },
 })
 
-/** Take an account's id out of every override that targets it: at most {@link FLAG_ROWS_MAX} rows, so one transaction does. */
-export async function forgetFlagTargets(ctx: MutationCtx, userId: string): Promise<void> {
+/** Take accounts and workspaces, by their ids, out of every override that targets them: at most {@link FLAG_ROWS_MAX} rows, so one transaction does. */
+export async function forgetFlagTargets(ctx: MutationCtx, gone: readonly string[]): Promise<void> {
+  if (gone.length === 0) return
   for (const row of await ctx.db.query('flagOverrides').take(FLAG_ROWS_MAX)) {
-    if (!row.override.users?.includes(userId)) continue
-    const users = row.override.users.filter(id => id !== userId)
-    const { users: _users, ...rest } = row.override
-    await ctx.db.patch('flagOverrides', row._id, { override: users.length ? { ...rest, users } : rest })
+    const { users, workspaces, ...rest } = row.override
+    if (![...users ?? [], ...workspaces ?? []].some(id => gone.includes(id))) continue
+    const stay = (ids: string[] | undefined) => ids?.filter(id => !gone.includes(id)) ?? []
+    const [people, teams] = [stay(users), stay(workspaces)]
+    await ctx.db.patch('flagOverrides', row._id, { override: { ...rest, ...(people.length ? { users: people } : {}), ...(teams.length ? { workspaces: teams } : {}) } })
   }
 }
 
@@ -79,7 +88,7 @@ export const forgetUser = mutation({
   args: { userId: v.string() },
   returns: v.null(),
   handler: async (ctx, { userId }) => {
-    await forgetFlagTargets(ctx, userId)
+    await forgetFlagTargets(ctx, [userId])
     return null
   },
 })

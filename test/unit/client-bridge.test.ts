@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AnyComponents } from 'convex/server'
-import * as clientBridge from '../../src/convex/client'
-import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { DEFAULT_BACKEND_PATHS } from '../../src/convex/paths'
+import * as clientBridge from '#hub/auth'
+import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
+import { setupEmail } from '#hub/email'
+import { DEFAULT_BACKEND_PATHS } from '../../src/convex/core/paths'
 
 const fakeComponent = {
   adapter: {
@@ -40,20 +40,18 @@ describe('Convex component client bridge', () => {
   // And the sign-in method resolver, for an app that passes its own
   // lastLoginMethod plugin: a helper, not a second way to build auth.
   it('exports one builder and the error class: setupAuth builds every auth instance', () => {
-    expect(Object.keys(clientBridge).sort()).toEqual(['APIError', 'resolveSignInMethod', 'setupAuth', 'storesLastSignInCookie'])
+    expect(Object.keys(clientBridge).sort()).toEqual(['setupAuth', 'storesLastSignInCookie'])
   })
 
-  it('remounts the auth queries through setupAuth', async () => {
+  it('builds the auth functions on the package\'s own builder, not the one it is passed', async () => {
     const queryBuilder = vi.fn(definition => definition)
 
     const authApi = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email })
 
-    // One query per api member: getAuthUser, the authConfig diagnostics,
-    // the session list and the new-device alerts (updateProfile and
-    // revokeSession are mutationGeneric, not built here). Workspaces are
-    // read through useWorkspace, never here.
-    expect(queryBuilder).toHaveBeenCalledTimes(4)
-    expect(queryBuilder).toHaveBeenCalledWith(expect.objectContaining({ args: {} }))
+    // Every function names its policy, args and returns on the package's
+    // builder; the app's query builder is left alone. Workspaces are read
+    // through useWorkspace, never here.
+    expect(queryBuilder).not.toHaveBeenCalled()
     expect(authApi).toHaveProperty('getAuthUser')
     expect(authApi).toHaveProperty('authConfig')
     expect(authApi).not.toHaveProperty('listWorkspaces')
@@ -62,7 +60,7 @@ describe('Convex component client bridge', () => {
     expect(authApi).toHaveProperty('listSessions')
     expect(authApi).toHaveProperty('revokeSession')
     // The diagnostics query reports the resolved paths for doctor to compare.
-    const config = await (authApi.authConfig as unknown as { handler: () => Promise<Record<string, string>> }).handler()
+    const config = await (authApi.authConfig as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<Record<string, string>> })._handler({}, {})
     expect(config).toEqual({ paths: DEFAULT_BACKEND_PATHS })
   })
 
@@ -81,22 +79,6 @@ describe('Convex component client bridge', () => {
     expect(authSetup).not.toHaveProperty('mcp')
   })
 
-  // The types require `email`, but an import cycle hands setupAuth
-  // `undefined` all the same — and then every code, invitation and welcome
-  // email would stop without a word.
-  it('refuses to start without the email instance, naming the likely import cycle', () => {
-    const setup = (options: unknown) => () => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, options as never)
-    expect(setup({ email: undefined })).toThrow('setupAuth needs `email`, the app\'s setupEmail instance, and got undefined')
-    expect(setup({ email: undefined })).toThrow('import cycle')
-    expect(setup({})).toThrow('got undefined')
-    expect(setup({ email: { send: vi.fn() } })).toThrow('got something else')
-  })
-
-  it('refuses the 0.1 integrations key instead of ignoring what it holds', () => {
-    const setup = () => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, integrations: { rateLimiter: {} } } as never)
-    expect(setup).toThrow('setupAuth no longer takes `integrations`')
-  })
-
   it('refuses a workspaces key it does not read, so a kept guard never fails open', () => {
     const setup = (workspaces: Record<string, unknown>) => () => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, workspaces } as never)
     expect(setup({ organizationHooks: { beforeCreateInvitation: vi.fn() } })).toThrow('does not take `organizationHooks` (its invitation guard is `canInvite`')
@@ -105,14 +87,20 @@ describe('Convex component client bridge', () => {
     expect(setup({ canInvite: vi.fn() })).not.toThrow()
   })
 
-  it('takes its paths from the generated file, and refuses the removed basePath and a path that is not one', async () => {
+  it('takes an invitation\'s length in milliseconds, and refuses one that reads as seconds', () => {
+    const setup = (invitationExpiresIn: unknown) => () => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, workspaces: { invitationExpiresIn } } as never)
+    expect(setup(7 * 86_400_000)).not.toThrow()
+    // 0.6 took seconds: seven days of them is ten minutes here.
+    for (const wrong of [7 * 86_400, 0, Number.NaN, '7 days']) expect(setup(wrong), String(wrong)).toThrow('`workspaces.invitationExpiresIn` is a number of milliseconds, an hour at least')
+  })
+
+  it('takes its paths from the generated file, and refuses an authOptions.basePath and a path that is not one', async () => {
     const queryBuilder = vi.fn(definition => definition)
-    const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, paths: { authRoute: '/auth', acceptInvitation: '/join' } })
-    const config = await (auth.authConfig as unknown as { handler: () => Promise<{ paths: Record<string, string> }> }).handler()
-    expect(config.paths).toMatchObject({ authRoute: '/auth', acceptInvitation: '/join', security: '/security' })
-    expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, basePath: '/auth' } as never)).toThrow('no longer takes `basePath`')
-    // Once a fallback, now overridden by the paths file: refused, not dropped.
-    expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, authOptions: { basePath: '/auth' } } as never)).toThrow('no longer takes `authOptions.basePath`')
+    const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, paths: { auth: '/auth', acceptInvitation: '/join' } })
+    const config = await (auth.authConfig as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<{ paths: Record<string, string> }> })._handler({}, {})
+    expect(config.paths).toMatchObject({ auth: '/auth', acceptInvitation: '/join', security: '/security' })
+    // The auth library's own type takes it, and nothing would read it: refused, not dropped.
+    expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, authOptions: { basePath: '/auth' } } as never)).toThrow('`authOptions.basePath` is not read. Set the auth route with `backend.pages.auth`')
     expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, paths: { security: 'https://evil.example' } })).toThrow('paths.security')
   })
 
@@ -120,7 +108,7 @@ describe('Convex component client bridge', () => {
     const queryBuilder = vi.fn(definition => definition)
     const account = { forget: vi.fn(), soleOwnerships: vi.fn(), keepPath: '/account/stay' }
     const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, account: account as never, paths: { keepAccount: '/keep' } })
-    const config = await (auth.authConfig as unknown as { handler: () => Promise<{ paths: Record<string, string> }> }).handler()
+    const config = await (auth.authConfig as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<{ paths: Record<string, string> }> })._handler({}, {})
     expect(config.paths.keepAccount).toBe('/account/stay')
   })
 })
@@ -200,7 +188,7 @@ describe('profile api', () => {
       }),
     }))
 
-    await expect(api.updateProfile._handler(identityCtx({}), { name: 'Ada' })).rejects.toThrow('Sign in')
+    await expect(api.updateProfile._handler(identityCtx({}), { name: 'Ada' })).rejects.toThrow('Unauthenticated')
     await expect(api.updateProfile._handler(ctx, { name: '   ' })).rejects.toThrow('1-256')
   })
 })

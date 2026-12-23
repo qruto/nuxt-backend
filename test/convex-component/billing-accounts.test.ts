@@ -1,46 +1,50 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { customersCreate } from '@polar-sh/sdk/funcs/customersCreate.js'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric, type FunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import { getBackendError } from '../../src/convex/errors'
-import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import type { Catalog } from '#hub/catalog'
+import { getBackendError } from '#hub/errors'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // Billing per account (`billTo: 'user'`) from the package's sources, on the
-// fake provider: every account starts on its own free plan, adopting the
-// customer its proven email already had and leaving alone one another
-// account's customer holds; the backfill pages the accounts, not their
-// workspaces; the entitlement resync pages them too, and rebuilds every
-// account's cache from the provider; and a quota refuses in an account's words.
+// fake provider: every account starts on its own free plan, the app's own,
+// with no customer at the provider; the backfill pages the accounts, not
+// their workspaces; the entitlement resync pages them too, and rebuilds every
+// account's cache from the records; and a quota refuses in an account's words.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const FAKE = 'http://127.0.0.1:4764'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 
-const CATALOG: BillingCatalog = {
+// The catalog the scaffold's billing.catalog.ts holds in this suite, hoisted for its mock.
+const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
   plans: {
     free: { name: 'Free', prices: { month: 0 }, quotas: { projects: 1 } },
     pro: { name: 'Pro', prices: { month: 2900 }, quotas: { projects: 10 } },
   },
   quotas: { projects: { description: 'Projects' } },
-}
+} as Catalog }))
 
-/** The billing setup the scaffold's billing.ts built. */
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
+
+/** The billing setup the scaffold's backend.ts built. */
 const built = vi.hoisted(() => ({ billing: null as unknown }))
 
 // The scaffold's `nuxt-backend/billing` (the built package) is the
 // sources' here, so every line this suite runs counts against src/, and
 // its billing is per account.
-vi.mock('nuxt-backend/billing', async () => {
-  const source = await import('../../src/convex/integrations/billing')
+vi.mock('#hub/built-billing', async () => {
+  const source = await import('#hub/billing')
+  // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
+  const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
+  nameFunctionsUnderBackend()
   const setupBilling: typeof source.setupBilling = (components, config) => {
     const billing = source.setupBilling(components, { ...config, billTo: 'user' })
     built.billing = billing
@@ -53,14 +57,14 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { free: product('free'), pro: product('pro') },
         meters: {},
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
         quotas: { projects: 'Projects' },
-      },
+      } },
     },
   }
 })
@@ -71,11 +75,11 @@ vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'billing-accounts-suite-secret-0123456789abcdefgh')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   [`${SCAFFOLD}projects.ts`]: async () => {
-    const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
+    const { billing } = await registrationBackend<{ billing: Billing }>()
     return { create: mutationGeneric({ args: {}, handler: ctx => billing.requireQuota(ctx, 'projects') }) }
   },
   // The backend component's entitlement cache, read and emptied as a test sees it.
@@ -99,8 +103,8 @@ beforeAll(async () => {
   // The clock too: the workpool's loop schedules itself by it, and drains only while it stands still.
   vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] })
   for (const level of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
-  // Loaded once, before any function runs: every module of the scaffold then imports this one billing.
-  const { billing } = await import('../fixtures/registration/backend/billing') as { billing: unknown }
+  // Loaded once, before any function runs: defineBackend builds the one billing every packaged function reads.
+  const { billing } = await registrationBackend<{ billing: unknown }>()
   expect(billing).toBe(built.billing)
 })
 
@@ -119,9 +123,9 @@ beforeEach(async () => {
   })
   vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
-  ids = (await syncBillingCatalog(CATALOG, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
-  const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-  expect(ids).toEqual(catalog.sandbox)
+  ids = (await syncBillingCatalog(CATALOG, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
+  const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+  expect(ids).toEqual(catalog.sandbox.polar)
   await fake.idle()
 })
 
@@ -132,60 +136,23 @@ afterEach(async () => {
   vi.mocked(console.warn).mockClear()
 })
 
-const start = (entityId: string) => t.action(internalFn('billing:startFreePlan'), { entityId })
-const polar = () => new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
-
-/** A customer made at the provider before this account was ever billed: by a checkout of an earlier app, say. */
-async function earlierCustomer(email: string, externalId?: string) {
-  const created = await customersCreate(polar(), { email, name: 'Earlier', ...(externalId ? { externalId } : {}) })
-  if (!created.ok) throw created.error
-  await fake.idle()
-  return created.value
-}
-
-/** The account's subscriptions at the provider, as the fake keeps them. */
-function subscriptionsOf(entityId: string) {
-  const customer = Object.values(fake.state.customers).find(entry => entry.externalId === entityId)
-  return Object.values(fake.state.subscriptions).filter(subscription => subscription.customerId === customer?.id)
-}
+const start = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
+const cached = (userId: string) => t.query(fn<'query'>('cache:read'), { userId }) as Promise<{ activeProductIds: string[] } | null>
+/** The free plan's product: the app's own, which no provider holds. */
+const FREE = 'local:plan:free'
 
 describe('the free plan, per account', { timeout: 30_000 }, () => {
-  test('starts on the customer the account\'s proven email already had, now keyed to the account', async () => {
-    const earlier = await earlierCustomer('ada@example.com')
+  test('starts the account on the app\'s own free plan, with no customer or subscription at the provider', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
 
     expect(await start(ada.userId)).toBe('started')
     await fake.idle()
 
-    expect(Object.values(fake.state.customers)).toEqual([expect.objectContaining({ id: earlier.id, externalId: ada.userId })])
-    expect(subscriptionsOf(ada.userId)).toEqual([expect.objectContaining({ productId: ids.products.free, status: 'active' })])
-  })
-
-  test('leaves off the plan an account whose email another account\'s customer holds, and says why', async () => {
-    await earlierCustomer('grace@example.com', 'another-account')
-    const grace = await asUser(t, { email: 'grace@example.com' })
-
-    expect(await start(grace.userId)).toBe('customer_taken')
-
-    expect(vi.mocked(console.warn).mock.calls.flat().join('\n')).toContain('billing.free_plan_customer_taken')
+    expect(await cached(ada.userId)).toMatchObject({ activeProductIds: [FREE] })
+    expect(Object.values(fake.state.customers)).toEqual([])
     expect(Object.values(fake.state.subscriptions)).toEqual([])
-  })
-
-  test('leaves alone, with a code and one log line, an account mapped onto a customer of another organization', async () => {
-    const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await start(ada.userId)).toBe('started')
-    await fake.idle()
-    // BILLING_ACCESS_TOKEN moves to another organization: the provider knows none of the customers the deployment mapped.
-    for (const table of [fake.state.customers, fake.state.subscriptions]) {
-      for (const id of Object.keys(table)) Reflect.deleteProperty(table, id)
-    }
-    vi.mocked(console.error).mockClear()
-
-    expect(await start(ada.userId)).toBe('customer_unknown')
-    const logged = vi.mocked(console.error).mock.calls.flat().join('\n')
-    expect(logged).toContain('billing.customer_mapping_stale')
-    expect(logged).not.toContain('billing.provider_failed')
-    expect(Object.values(fake.state.subscriptions)).toEqual([])
+    // Started again, it is the same plan.
+    expect(await start(ada.userId)).toBe('subscribed')
   })
 
   test('starts nothing for an account that no longer exists', async () => {
@@ -196,19 +163,20 @@ describe('the free plan, per account', { timeout: 30_000 }, () => {
   test('is queued for every account by the backfill, never for their workspaces', async () => {
     const accounts = [await asUser(t, { email: 'ada@example.com' }), await asUser(t, { email: 'grace@example.com' })]
 
-    await t.action(internalFn('billing:startFreePlan'), {})
+    await t.action(internalFn('backend:startFreePlan'), {})
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     await fake.idle()
 
-    for (const account of accounts) expect(subscriptionsOf(account.userId), account.email).toEqual([expect.objectContaining({ productId: ids.products.free })])
-    expect(Object.values(fake.state.customers).map(customer => customer.externalId).sort()).toEqual(accounts.map(account => account.userId).sort())
+    for (const account of accounts) {
+      expect(await cached(account.userId), account.email).toMatchObject({ activeProductIds: [FREE] })
+      expect(await cached(account.workspaceId!), account.email).toBeNull()
+    }
+    expect(Object.values(fake.state.customers)).toEqual([])
   })
 })
 
 describe('the entitlement resync, per account', { timeout: 30_000 }, () => {
-  const cached = (userId: string) => t.query(fn<'query'>('cache:read'), { userId }) as Promise<{ activeProductIds: string[] } | null>
-
-  test('rebuilds every account\'s cache from the provider, a page at a time, on the queue', async () => {
+  test('rebuilds every account\'s cache from the records, a page at a time, on the queue', async () => {
     const accounts = [await asUser(t, { email: 'ada@example.com' }), await asUser(t, { email: 'grace@example.com' })]
     for (const account of accounts) expect(await start(account.userId)).toBe('started')
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -217,16 +185,16 @@ describe('the entitlement resync, per account', { timeout: 30_000 }, () => {
     await t.mutation(fn<'mutation'>('cache:clear'), {})
     for (const account of accounts) expect(await cached(account.userId)).toBeNull()
 
-    expect(await t.action(internalFn('billing:resyncEntitlements'), {})).toEqual({ queued: 2, more: false })
+    expect(await t.action(internalFn('backend:resyncEntitlements'), {})).toEqual({ queued: 2, more: false })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
 
-    for (const account of accounts) expect(await cached(account.userId), account.email).toMatchObject({ activeProductIds: [ids.products.free] })
+    for (const account of accounts) expect(await cached(account.userId), account.email).toMatchObject({ activeProductIds: [FREE] })
   })
 
-  test('reads one account again: one never billed caches nothing held', async () => {
+  test('reads one account again: one never billed is on the free plan', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await t.action(internalFn('billing:resyncEntitlements'), { entityId: ada.userId })).toBe('synced')
-    expect(await cached(ada.userId)).toMatchObject({ activeProductIds: [] })
+    expect(await t.action(internalFn('backend:resyncEntitlements'), { entityId: ada.userId })).toBe('synced')
+    expect(await cached(ada.userId)).toMatchObject({ activeProductIds: [FREE] })
   })
 })
 

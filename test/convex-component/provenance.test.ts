@@ -3,16 +3,17 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateImage, generateText } from 'ai'
-import backendTest, { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { defineJobQueue, setupAi } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
-import { setupStorage } from '../../src/convex/integrations/storage'
+import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { defineJobQueue, setupAi } from '#hub/ai'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { setupStorage } from '#hub/storage'
 import { generateProvenanceCredentials } from '../../src/provenance-keys'
 import { recordImage, storeGeneratedImage } from '../../src/convex/components/backend/ai'
 import { withoutJobSweep } from '../helpers/job-sweep'
+import { exportedAccount } from '../helpers/account-export'
 
 // setupAi({ provenance }) the way a strips module uses it: a job step stores
 // the panel a model drew through ctx.storeImage, which writes the IPTC
@@ -36,12 +37,11 @@ const billing = {
   requireEntity: async (ctx: { auth: { getUserIdentity: () => Promise<Record<string, unknown> | null> } }) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
-    return { userId: identity.activeOrganizationId as string, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
   requireFeature: async (_ctx: unknown, feature: string) => {
     throw backendError('feature_required', { feature, plans: [] })
   },
-  reportCost: async () => {},
   recordEvent: async () => {},
 } as unknown as Billing
 
@@ -145,17 +145,19 @@ const cover = ai.meteredAction({
   meter: false,
   model: 'test/image',
   args: { kind: v.union(v.literal('png'), v.literal('gif')), composite: v.optional(v.boolean()) },
+  returns: v.id('_storage'),
   handler: async (ctx, { kind, composite }) => ctx.storeImage(kind === 'png' ? new Blob([PNG], { type: 'image/png' }) : new Blob([GIF], { type: 'image/gif' }), composite ? { sourceType: 'composite' } : {}),
 })
 const unprovenanced = plain.meteredAction({
   meter: false,
   args: {},
+  returns: v.id('_storage'),
   handler: async ctx => ctx.storeImage(PNG),
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
-  './jobs.js': () => Promise.resolve(jobs.api),
+  './jobs.js': () => Promise.resolve(jobs),
   './strips.js': () => Promise.resolve({ render, illustrate, drawImage, paid, seed, drawPanel, create, savePanel, get, provenanceOf, cover, unprovenanced, addPhoto, fileUrl }),
   './storage.js': () => Promise.resolve(storage.api),
 })
@@ -180,7 +182,7 @@ const backend = (componentsGeneric() as unknown as { backend: Record<string, Rec
 /** The app under test, with the component's test-only module beside its own. */
 function appUnderTest(): App {
   const t = testApp()
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   return t
 }
 
@@ -299,7 +301,7 @@ describe('ctx.storeImage in a metered action', () => {
   test('is refused while provenance is off: ctx.storage.store is the plain way', async () => {
     const t = appUnderTest()
     const ada = await asUser(t)
-    await expect(ada.action(ref.unprovenanced, {})).rejects.toThrow(/setupAi\(\{ provenance: true \}\)/)
+    await expect(ada.action(ref.unprovenanced, {})).rejects.toThrow(/defineBackend\(\{ ai: \{ provenance: true \} \}\)/)
   })
 
   test('a file nothing recorded has no provenance', async () => {
@@ -347,7 +349,7 @@ describe('a generated image is its owner\'s file', () => {
     await drain(t)
     const [panelId] = (await ada.query(ref.get, { id: stripId }))!.panels
 
-    const exported = await t.query(backend.account!.exportData as unknown as FunctionReference<'query', 'internal'>, { userId: ada.userId }) as { files: Array<{ storageId: string, contentType: string | null, url: string | null }> }
+    const exported = await exportedAccount(t, backend, ada.userId) as { files: Array<{ storageId: string, contentType: string | null, url: string | null }> }
     expect(exported.files.map(file => file.storageId).sort()).toEqual([storageId, panelId].sort())
     expect(exported.files.every(file => file.contentType === 'image/png' && file.url?.startsWith('https:'))).toBe(true)
 
@@ -372,7 +374,7 @@ describe('an image a job the app runs for itself stores', () => {
     expect(await ada.query(ref.fileUrl, { storageId: storageId! })).toMatch(/^https:/)
     expect(await ada.query(ref.getFileUrl, { storageId: storageId! })).toBeNull()
     // No account's export lists it, and no erasure deletes it.
-    const exported = await t.query(backend.account!.exportData as unknown as FunctionReference<'query', 'internal'>, { userId: ada.userId }) as { files: Array<{ storageId: string }> }
+    const exported = await exportedAccount(t, backend, ada.userId) as { files: Array<{ storageId: string }> }
     expect(exported.files).toEqual([])
     await t.mutation(backend.account!.forget as unknown as FunctionReference<'mutation', 'internal'>, { userId: ada.userId })
     await withoutJobSweep(() => t.finishAllScheduledFunctions(() => vi.runAllTimers()))

@@ -1,29 +1,26 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { ENV_EXAMPLE } from '../../src/setup'
-import { backendEnv } from '../../src/convex/app'
-import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REMOVED_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/env-registry'
+import { env } from 'nuxt-backend/app'
+import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REMOVED_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/convex/core/env-registry'
 import { BACKEND_ENV_NAMES, planEnvPush } from '../../src/env-push'
-import { capabilityOfEnv, CAPABILITIES } from '../../src/capabilities'
+import { capabilityOfEnv, CAPABILITIES } from '../../src/convex/core/capabilities'
+import before from '../fixtures/upgrade/0.6.0/surface.json'
 
 // The env registry against every other list of env names: the deployment's
-// contract (backendEnv), the lists the preflight and `env push` use, the
-// .env.example `init` writes, STABILITY.md and the env docs page.
+// contract (env), the lists the preflight and `env push` use, the
+// .env.example `init` writes, the names the last release published and the
+// env docs page.
 
-const root = fileURLToPath(new URL('../..', import.meta.url))
-const read = (path: string) => readFileSync(join(root, path), 'utf8')
 const names = Object.keys(BACKEND_ENV) as BackendEnvName[]
 
 describe('the env registry', () => {
-  it('declares in backendEnv exactly its contract, in its order', () => {
-    expect(Object.keys(backendEnv)).toEqual(CONTRACT_ENV_NAMES)
+  it('declares in env exactly its contract, in its order', () => {
+    expect(Object.keys(env)).toEqual(CONTRACT_ENV_NAMES)
     expect(BACKEND_ENV_NAMES).toEqual(CONTRACT_ENV_NAMES)
   })
 
-  it('agrees with backendEnv on what a deploy needs', () => {
-    const validators = backendEnv as Record<string, { isOptional: 'required' | 'optional' }>
+  it('agrees with env on what a deploy needs', () => {
+    const validators = env as Record<string, { isOptional: 'required' | 'optional' }>
     expect(CONTRACT_ENV_NAMES.filter(name => validators[name]!.isOptional === 'required')).toEqual(REQUIRED_DEPLOYMENT_ENV)
     expect(Object.keys(OPTIONAL_DEPLOYMENT_ENV)).toEqual(CONTRACT_ENV_NAMES.filter(name => validators[name]!.isOptional === 'optional'))
   })
@@ -38,13 +35,14 @@ describe('the env registry', () => {
   })
 
   it('has no name for a variable 0.2.0 removed: its replacement is the only way to say it', () => {
-    expect(Object.keys(REMOVED_ENV)).toEqual(['EMAIL_TEST_MODE', 'BILLING_ENVIRONMENT', 'MONITORING_ENVIRONMENT', 'AUTH_TRUST_LOCAL_ORIGINS', 'NUXT_BACKEND_LOG_OTP', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'BILLING_SIMULATOR_URL', 'NUXT_BACKEND_SIMULATE_MODELS'])
-    expect(REMOVED_DEPLOYMENT_ENV).not.toContain('NUXT_PUBLIC_BACKEND_SITE_URL')
+    expect(Object.keys(REMOVED_ENV)).toEqual(['EMAIL_TEST_MODE', 'BILLING_ENVIRONMENT', 'MONITORING_ENVIRONMENT', 'AUTH_TRUST_LOCAL_ORIGINS', 'NUXT_BACKEND_LOG_OTP', 'BILLING_SIMULATOR_URL', 'NUXT_BACKEND_SIMULATE_MODELS', 'NUXT_PUBLIC_CONVEX_SITE_URL'])
+    // The site URL is the app's to read, never the deployment's.
+    expect(REMOVED_DEPLOYMENT_ENV).toEqual(Object.keys(REMOVED_ENV).filter(name => name !== 'NUXT_PUBLIC_CONVEX_SITE_URL'))
     for (const name of Object.keys(REMOVED_ENV)) {
       expect(Object.keys(BACKEND_ENV)).not.toContain(name)
       expect(CONTRACT_ENV_NAMES).not.toContain(name)
       expect(BACKEND_ENV_NAMES).not.toContain(name)
-      expect(Object.keys(backendEnv)).not.toContain(name)
+      expect(Object.keys(env)).not.toContain(name)
       // A leftover in .env.local is never forwarded.
       for (const dev of [true, false]) expect(planEnvPush({ deployedNames: [], localEnv: { [name]: 'x' }, dev }).map(action => action.name)).not.toContain(name)
     }
@@ -55,7 +53,7 @@ describe('the env registry', () => {
       expect(CONTRACT_ENV_NAMES).toContain(name)
       expect(BACKEND_ENV[name].findings).toEqual([])
     }
-    const region = (backendEnv as unknown as Record<string, { kind: string, isOptional: string }>).EMAIL_REGION!
+    const region = (env as unknown as Record<string, { kind: string, isOptional: string }>).EMAIL_REGION!
     expect(region.isOptional).toBe('optional')
   })
 
@@ -104,10 +102,11 @@ describe('.env.example', () => {
 })
 
 describe('the env names in the docs', () => {
-  it('freezes every name in STABILITY.md', () => {
-    const stability = read('STABILITY.md')
-    const section = stability.slice(stability.indexOf('The environment variables the package reads'), stability.indexOf('## The experimental tier'))
-    expect([...section.matchAll(/^- `([A-Z][A-Z0-9_]+)`$/gm)].map(match => match[1])).toEqual([...names].sort())
+  // STABILITY.md promises the names: the surface 0.6.0 published is the frozen list.
+  it('keeps every name 0.6.0 published, or says what replaces it', () => {
+    const published = Object.keys(before.env)
+    expect(published.length).toBeGreaterThan(20)
+    expect(published.filter(name => !(name in BACKEND_ENV) && !(name in REMOVED_ENV))).toEqual([])
   })
 
   // The environment variables page's table is generated from the registry:

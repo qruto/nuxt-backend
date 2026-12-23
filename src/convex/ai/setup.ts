@@ -1,0 +1,59 @@
+import { createChats } from './chat.js'
+import type { Ai, AiComponents, SetupAiConfig } from './config.js'
+import { AI_CONTEXTS, createAiContext } from './context.js'
+import { costsApi } from './costs.js'
+import { createKnowledge } from './knowledge.js'
+import { createMetering } from './metering.js'
+import { modelStatusOf } from './models.js'
+import { provenanceReader, type ProvenanceRefs } from './provenance/index.js'
+import { createStreams } from './stream.js'
+
+/**
+ * Configure the AI rails over billing + rate limiting + streaming.
+ *
+ * @example
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
+ *
+ * export const backend = defineBackend({
+ *   ...config,
+ *   billing: { catalog, products },
+ *   ai: { model: 'openai/gpt-5-mini' },
+ * })
+ *
+ * export const generate = backend.ai.meteredAction({ ... })
+ * export const { start: startEcho, body: echoBody } = backend.ai.stream({ name: 'echo', ... })
+ * ```
+ */
+export function setupAi(components: AiComponents, config: SetupAiConfig): Ai {
+  const context = createAiContext(components, config)
+  const metering = createMetering(context)
+  const { stream, httpHandler } = createStreams(context, metering)
+  const { meteredAction } = metering
+  const { corsOrigin } = context
+  const modelStatus: Ai['modelStatus'] = model => modelStatusOf(model ?? config.model, undefined, context.routing)
+
+  // The Agent and RAG components are the app's own mounts, reached only when a chat or a store runs.
+  const mounted = components as AiComponents & { agent?: unknown, rag?: unknown }
+  const { chat } = createChats(context, metering, mounted.agent)
+  const { knowledge } = createKnowledge(context, metering, mounted.rag, (components.backend as unknown as { storage: Parameters<typeof createKnowledge>[3] }).storage)
+
+  const provenanceOf = provenanceReader(context.requests as unknown as ProvenanceRefs)
+
+  // A check of the app's own is a model call like any other: refused on a
+  // sandbox without a spendLimit and while pause_ai is on. A metered call's
+  // or a job's check already passed both.
+  const moderate: Ai['moderate'] = async (ctx, input, about) => {
+    await context.refuseAi(ctx)
+    return context.moderation.moderate(ctx, input, about)
+  }
+  const requireSafe: Ai['requireSafe'] = async (ctx, input, about) => {
+    await context.refuseAi(ctx)
+    await context.moderation.requireSafe(ctx, input, about)
+  }
+
+  const ai: Ai = { meteredAction, stream, httpHandler, corsOrigin, modelStatus, chat, knowledge, provenanceOf, moderate, requireSafe, api: costsApi(components, context.administrators) }
+  AI_CONTEXTS.set(ai, context)
+  return ai
+}

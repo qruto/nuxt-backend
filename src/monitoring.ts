@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { runConvex } from './convex-cli'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 
 /** The SDK the app reports errors through: an optional peer, wired only when it is installed and a DSN is set. */
 export const MONITORING_SDK = '@sentry/nuxt'
@@ -80,7 +80,7 @@ export function monitoringDsnFinding(isSet: boolean, { prod }: { prod: boolean }
     'deployment-monitoring-dsn',
     'warn',
     'MONITORING_DSN is not set on the production deployment: errors in its actions and its cron check-ins go unreported.',
-    'Add the DSN to .env.local and run `npx nuxt-backend env push --prod`.',
+    'Add the DSN to .env.local and run `npx nuxt-backend env push --prod --yes`.',
   )
 }
 

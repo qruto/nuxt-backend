@@ -2,13 +2,14 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { action, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { isAcceptedType, sniffContentType, STRIPPABLE_TYPES, stripImageMetadata } from '../../files.js'
-import { logBackend } from '../../log.js'
-import { toHex } from '../../tokens.js'
+import { isAcceptedType, sniffContentType, STRIPPABLE_TYPES, stripImageMetadata, UNCLAIMED_FILE_MS } from '../../data/files.js'
+import { logBackend } from '../../core/log.js'
+import { toHex } from '../../core/tokens.js'
+import { registerQuotaCounters } from './quotas.js'
 import { vFileOwner } from './schema.js'
 
 /**
- * Files: the component's half of `setupStorage`. The bytes live in the
+ * Files: the component's half of the storage domain. The bytes live in the
  * component's own storage, beside one owner record per file (`files`), so
  * the orphan sweep, an export and an erasure see every file the app keeps,
  * and the app's schema holds only ids.
@@ -23,7 +24,7 @@ import { vFileOwner } from './schema.js'
  * transaction, so two claims at once never overshoot a limit.
  *
  * Share links live here too: one per shared row, the token's SHA-256 only.
- * Every function trusts its caller, the app's `setupStorage`, which decides
+ * Every function trusts its caller, the app's storage domain, which decides
  * who may call it.
  */
 
@@ -32,8 +33,6 @@ const vLimits = v.object({ files: v.optional(v.number()), bytes: v.optional(v.nu
 
 /** The billing quota keys the file and byte counts are registered under, when the app's quotas are catalog keys. */
 const vCounters = v.object({ files: v.optional(v.string()), bytes: v.optional(v.string()) })
-
-type Counters = { files?: string, bytes?: string }
 
 /** A quota that has no room: which one, its limit, what is used and what the file adds. */
 const vQuotaRefusal = v.object({ quota: v.union(v.literal('files'), v.literal('bytes')), limit: v.number(), used: v.number(), amount: v.number() })
@@ -57,25 +56,6 @@ async function count(ctx: MutationCtx, holder: string, files: number, bytes: num
   if (usage.row && next.files === 0 && next.bytes === 0) await ctx.db.delete('fileUsage', usage.row._id)
   else if (usage.row) await ctx.db.patch('fileUsage', usage.row._id, next)
   else if (next.files > 0 || next.bytes > 0) await ctx.db.insert('fileUsage', { holder, ...next })
-}
-
-/**
- * Register the quota keys the counts answer to, once per key and source, so
- * a billing quota read finds them: the count is zero until a file is stored,
- * so a key registers with its first store.
- */
-async function registerCounters(ctx: MutationCtx, counters: Counters | undefined): Promise<void> {
-  for (const source of ['files', 'bytes'] as const) {
-    const key = counters?.[source]
-    if (key === undefined) continue
-    const rows = await ctx.db.query('quotaCounters').withIndex('key', q => q.eq('key', key)).take(2)
-    const row = rows.find(each => each.source === source)
-    // A key that answered another source is now this one's: a key counts one thing.
-    if (!row) {
-      for (const other of rows) await ctx.db.delete('quotaCounters', other._id)
-      await ctx.db.insert('quotaCounters', { key, source })
-    }
-  }
 }
 
 /** The quota one more file of `size` would exceed, or `null` when it fits. */
@@ -153,7 +133,7 @@ export const store = mutation({
     const storageId = await ctx.storage.store(new Blob([bytes], { type: contentType }))
     await ctx.db.insert('files', { storageId, ...owner, holder, size, contentType, sha256, status: 'ready', createdAt: Date.now() })
     await count(ctx, holder, 1, size)
-    await registerCounters(ctx, counters)
+    await registerQuotaCounters(ctx, counters)
     return { storageId }
   },
 })
@@ -239,9 +219,11 @@ export const claim = mutation({
     if (file.size > maxSize) return { invalid: 'too_large' as const }
     const refused = await overQuota(ctx, holder, limits, file.size)
     if (refused) return { refused }
-    await ctx.db.insert('files', { storageId, ...owner, holder, size: file.size, status: 'checking', check, createdAt: Date.now() })
+    // A check that never finishes leaves the file to the maintenance, a day on, like an upload nobody claimed.
+    const now = Date.now()
+    await ctx.db.insert('files', { storageId, ...owner, holder, size: file.size, status: 'checking', check, createdAt: now, expiresAt: now + UNCLAIMED_FILE_MS })
     await count(ctx, holder, 1, file.size)
-    await registerCounters(ctx, counters)
+    await registerQuotaCounters(ctx, counters)
     await ctx.scheduler.runAfter(0, internal.storage.check, { storageId })
     return { size: file.size }
   },
@@ -288,6 +270,9 @@ export const check = internalAction({
   },
 })
 
+/** When a claimed upload whose check never finished goes. */
+const unchecked = (record: Doc<'files'>): number => record.createdAt + UNCLAIMED_FILE_MS
+
 /** What a claimed upload's check looks for, while it waits for one. */
 export const pendingCheck = internalQuery({
   args: { storageId: v.id('_storage') },
@@ -326,7 +311,7 @@ export const finishCheck = internalMutation({
     if (await removedOnCheck(ctx, record, outcome)) return null
     const { contentType, size, servedId, sha256 } = outcome
     if (servedId && await ctx.db.system.get('_storage', record.storageId)) await ctx.storage.delete(record.storageId)
-    await ctx.db.patch('files', record._id, { status: 'ready', contentType, size, check: undefined, ...(servedId ? { servedId } : {}), ...(sha256 ? { sha256 } : {}) })
+    await ctx.db.patch('files', record._id, { status: 'ready', contentType, size, check: undefined, ...(record.expiresAt === unchecked(record) ? { expiresAt: undefined } : {}), ...(servedId ? { servedId } : {}), ...(sha256 ? { sha256 } : {}) })
     await count(ctx, record.holder, 0, size - record.size)
     return null
   },
@@ -345,22 +330,6 @@ async function removedOnCheck(ctx: MutationCtx, record: Doc<'files'>, { servedId
   await deleteFile(ctx, record)
   return true
 }
-
-/**
- * What a holder keeps, by the billing quota key it was registered under:
- * billing's quota reads add it to the count the app claims itself, so a quota
- * shows one number whoever counts. A key nobody stored under is not listed.
- */
-export const quotaUsage = query({
-  args: { holder: v.string() },
-  returns: v.record(v.string(), v.number()),
-  handler: async (ctx, { holder }) => {
-    const registered = await ctx.db.query('quotaCounters').take(100)
-    if (registered.length === 0) return {}
-    const usage = await usageOf(ctx, holder)
-    return Object.fromEntries(registered.map(row => [row.key, usage[row.source]]))
-  },
-})
 
 /** Delete a file, its record and its count; nothing for an id without a record. Returns whether one went. */
 export const release = mutation({
@@ -469,7 +438,8 @@ export const expire = mutation({
     const record = await recordById(ctx, id)
     if (!record) return false
     // The prune reads the index above 0, so a time at or before the epoch is kept as its first millisecond.
-    await ctx.db.patch('files', record._id, { expiresAt: at === null ? undefined : Math.max(at, 1) })
+    const kept = record.status === 'checking' ? unchecked(record) : undefined
+    await ctx.db.patch('files', record._id, { expiresAt: at === null ? kept : Math.max(at, 1) })
     return true
   },
 })
@@ -533,7 +503,7 @@ export const removeCopies = mutation({
     for (const id of storageIds.slice(0, 20)) {
       const record = await recordById(ctx, id)
       if (!record) {
-        logBackend('warn', 'reports.copies_unmatched', 'A removed intimate image names a file setupStorage does not keep: its identical copies were not looked for.')
+        logBackend('warn', 'reports.copies_unmatched', 'A removed intimate image names a file the storage domain does not keep: its identical copies were not looked for.')
         continue
       }
       removed += await removeNamed(ctx, record, decision)
@@ -675,11 +645,8 @@ export async function sweepUnclaimed(ctx: MutationCtx, cutoff: number, cursor: n
 
 // ── Export and erasure ─────────────────────────────────────────────────
 
-/** The most file records one export lists, and one erasure batch reads. */
-const FILES_MAX = 500
-
 /** A file as an account's export lists it: its record, and a link to its bytes while the file is kept. */
-async function exportedFile(ctx: QueryCtx, record: Doc<'files'>) {
+export async function exportedFile(record: Doc<'files'>, ctx: QueryCtx) {
   return {
     storageId: record.storageId,
     contentType: record.contentType ?? null,
@@ -687,23 +654,6 @@ async function exportedFile(ctx: QueryCtx, record: Doc<'files'>) {
     workspaceId: record.workspaceId ?? null,
     createdAt: record.createdAt,
     url: record.status === 'ready' ? await ctx.storage.getUrl(record.servedId ?? record.storageId) : null,
-  }
-}
-
-/**
- * An account's files for its export: the ones it uploaded for itself, and
- * every file of the workspaces it is the only member of; and the links it
- * shared.
- *
- * @internal
- */
-export async function exportFiles(ctx: QueryCtx, userId: string, ownedAlone: readonly string[]) {
-  const own = await ctx.db.query('files').withIndex('userId_workspaceId', q => q.eq('userId', userId).eq('workspaceId', undefined)).take(FILES_MAX)
-  const workspaces = await Promise.all(ownedAlone.map(workspaceId => ctx.db.query('files').withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)).take(FILES_MAX)))
-  const links = await ctx.db.query('shareLinks').withIndex('sharedBy', q => q.eq('sharedBy', userId)).take(FILES_MAX)
-  return {
-    files: await Promise.all([...own, ...workspaces.flat()].map(record => exportedFile(ctx, record))),
-    shareLinks: links.map(({ table, rowId, sharedAt }) => ({ table, rowId, sharedAt })),
   }
 }
 

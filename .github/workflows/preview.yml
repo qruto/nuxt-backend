@@ -1,7 +1,8 @@
 name: Preview
 
-# Continuous preview releases via pkg.pr.new (StackBlitz): every PR and every
-# push to main gets an installable build —
+# Continuous preview releases via pkg.pr.new (StackBlitz): every PR into main
+# or the next release's line (`release/0.7`, not Release Prepare's
+# `release/vX.Y.Z`), and every push to either, gets an installable build —
 #   npm i https://pkg.pr.new/qruto/nuxt-backend@<sha>
 # — and a runnable one, as a StackBlitz playground built from
 # `templates/starter` with that same build wired in, so a change can be tried
@@ -17,6 +18,7 @@ on:
   push:
     branches:
       - main
+      - 'release/[0-9]*'
     paths: &published
       - 'src/**'
       - 'skills/**'
@@ -34,6 +36,7 @@ on:
   pull_request:
     branches:
       - main
+      - 'release/[0-9]*'
     paths: *published
 
 # Cancel superseded runs on a pull request, never on main: every commit on main

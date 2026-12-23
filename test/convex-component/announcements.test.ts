@@ -2,13 +2,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/integrations/announcements'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { RECENT_SIGN_IN_SECONDS } from '../../src/convex/constants'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAudit } from '#hub/audit'
+import type { AdminAnnouncements, Announcement } from '../../src/convex/email/announcements/index'
+import { setupEmail } from '#hub/email'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 
 // Announcements end to end: an administrator publishes a notice from the
 // admin console's Announcements tab, every signed-in person sees it live
@@ -28,7 +28,7 @@ const saveIds = mutationGeneric({
   handler: async (ctx, { ids }) => ctx.runMutation(components.backend.preferences.saveProviderIds, { ids }),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
   './audit.js': () => Promise.resolve(audit.api),
@@ -36,9 +36,9 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 })
 type App = ReturnType<typeof testApp>
 
-const getAnnouncements = makeFunctionReference<'query', Record<string, never>, LiveAnnouncement[]>('email:getAnnouncements')
+const listAnnouncements = makeFunctionReference<'query', Record<string, never>, Announcement[]>('email:listAnnouncements')
 const dismiss = makeFunctionReference<'mutation', { id: string }, null>('email:dismissAnnouncement')
-const consoleRef = makeFunctionReference<'query', Record<string, never>, AnnouncementsConsole | null>('email:getAnnouncementsConsole')
+const consoleRef = makeFunctionReference<'query', Record<string, never>, AdminAnnouncements>('email:getAdminAnnouncements')
 const publish = makeFunctionReference<'mutation', Record<string, unknown>, { id: string }>('email:publishAnnouncement')
 const end = makeFunctionReference<'mutation', { id: string }, { ended: boolean }>('email:endAnnouncement')
 const preview = makeFunctionReference<'mutation', { id: string }, { emailId: string | null }>('email:previewAnnouncement')
@@ -93,11 +93,11 @@ describe('the notice', () => {
     vi.advanceTimersByTime(1000)
     await root.mutation(publish, { message: 'Dark mode too.', link: { url: '/changelog' }, expiresAt: Date.now() + 24 * HOUR })
     const ada = await asUser(t)
-    expect((await ada.query(getAnnouncements, {})).map(item => item.message)).toEqual(['Dark mode too.', 'Boards are here.'])
-    expect((await ada.query(getAnnouncements, {}))[0]).toMatchObject({ link: { url: '/changelog' } })
-    expect(await t.query(getAnnouncements, {})).toEqual([])
+    expect((await ada.query(listAnnouncements, {})).map(item => item.message)).toEqual(['Dark mode too.', 'Boards are here.'])
+    expect((await ada.query(listAnnouncements, {}))[0]).toMatchObject({ link: { url: '/changelog' } })
+    expect(await t.query(listAnnouncements, {})).toEqual([])
     vi.advanceTimersByTime(3 * HOUR)
-    expect((await ada.query(getAnnouncements, {})).map(item => item.id)).not.toContain(first.id)
+    expect((await ada.query(listAnnouncements, {})).map(item => item.id)).not.toContain(first.id)
   })
 
   test('stays dismissed for the person who dismissed it, and only for them', async () => {
@@ -107,8 +107,8 @@ describe('the notice', () => {
     const bob = await asUser(t)
     await ada.mutation(dismiss, { id })
     await ada.mutation(dismiss, { id })
-    expect(await ada.query(getAnnouncements, {})).toEqual([])
-    expect(await bob.query(getAnnouncements, {})).toHaveLength(1)
+    expect(await ada.query(listAnnouncements, {})).toEqual([])
+    expect(await bob.query(listAnnouncements, {})).toHaveLength(1)
     expect(await refusal(t.mutation(dismiss, { id }))).toMatchObject({ code: 'unauthenticated' })
   })
 
@@ -117,19 +117,20 @@ describe('the notice', () => {
     const { id } = await root.mutation(publish, { message: 'Boards are here.', expiresAt: Date.now() + HOUR })
     expect(await root.mutation(end, { id })).toEqual({ ended: true })
     expect(await root.mutation(end, { id })).toEqual({ ended: false })
-    expect(await (await asUser(t)).query(getAnnouncements, {})).toEqual([])
-    expect((await root.query(consoleRef, {}))!.announcements[0]).toMatchObject({ id, endedAt: expect.any(Number) })
+    expect(await (await asUser(t)).query(listAnnouncements, {})).toEqual([])
+    expect((await root.query(consoleRef, {})).announcements[0]).toMatchObject({ id, endedAt: expect.any(Number) })
   })
 })
 
 describe('the Announcements tab', () => {
   test('is for an administrator in person with a recent sign-in', async () => {
     const input = { message: 'Hi', expiresAt: Date.now() + HOUR }
-    expect(await (await asUser(t)).query(consoleRef, {})).toBeNull()
+    expect(await refusal((await asUser(t)).query(consoleRef, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusal(t.query(consoleRef, {}))).toMatchObject({ code: 'unauthenticated' })
     expect(await refusal((await asUser(t)).mutation(publish, input))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const root = await administrator()
     expect(await refusal((await asUser(t, { role: 'admin', impersonatedBy: root.userId })).mutation(publish, input))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 })
+    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_TTL + 60_000) })
     expect(await refusal(stale.mutation(publish, input))).toMatchObject({ code: 'reauthentication_required' })
     expect(await root.query(consoleRef, {})).toMatchObject({ topics: [{ key: 'productNews', name: 'Product news' }], canBroadcast: false, postalAddress: true, audiences: { accounts: false, waitlist: false } })
   })
@@ -195,7 +196,7 @@ describe('the broadcast', () => {
     expect(await root.action(send, { id })).toEqual({ sendAt: Date.now() })
     expect(calls.filter(call => call.method === 'POST' && call.path === '/broadcasts')).toHaveLength(1)
     expect(calls.filter(call => call.path === '/broadcasts/bc_1/send')).toHaveLength(1)
-    expect((await root.query(consoleRef, {}))!.announcements[0]!.broadcast).toMatchObject({ state: 'sent', sendAt: Date.now() })
+    expect((await root.query(consoleRef, {})).announcements[0]!.broadcast).toMatchObject({ state: 'sent', sendAt: Date.now() })
   })
 
   test('sends the broadcast it already made when the first send failed after making it', async () => {
@@ -245,10 +246,10 @@ describe('the broadcast', () => {
     await root.action(send, { id, scheduledAt: Date.now() + 2 * HOUR })
     expect(await refusal(root.action(cancel, { id }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     // Still going out as scheduled, as the console says.
-    expect((await root.query(consoleRef, {}))!.announcements[0]!.broadcast).toMatchObject({ state: 'sent', sendAt: Date.now() + 2 * HOUR })
+    expect((await root.query(consoleRef, {})).announcements[0]!.broadcast).toMatchObject({ state: 'sent', sendAt: Date.now() + 2 * HOUR })
     provider()
     expect(await root.action(cancel, { id })).toEqual({ cancelled: true })
-    expect((await root.query(consoleRef, {}))!.announcements[0]!.broadcast).toMatchObject({ state: 'cancelled' })
+    expect((await root.query(consoleRef, {})).announcements[0]!.broadcast).toMatchObject({ state: 'cancelled' })
     const trail = (await root.query(listActivity, { paginationOpts: { numItems: 20, cursor: null } }))!.page.map(row => row.type)
     expect(trail.filter(type => type === 'announcement.cancelled')).toHaveLength(1)
   })

@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
-import { backendError } from '../../src/convex/errors'
-import { createBackendMock, type BackendMock } from '../../src/runtime/test-utils'
-import OnboardingFlow from '../../src/runtime/vue/components/account/OnboardingFlow.vue'
-import { useOnboarding } from '../../src/runtime/vue/composables/use-onboarding'
+import { backendError } from '#hub/errors'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import OnboardingFlow from '../../src/runtime/auth/components/account/OnboardingFlow.vue'
+import { useOnboarding } from '../../src/runtime/auth/composables/use-onboarding'
 import { registerComponents } from '../helpers/register-components'
 
 // The first run over the backend mock: the steps in order, what each one
@@ -14,7 +14,7 @@ import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('OnboardingFlow')
 
-let backend: BackendMock
+let backend: MockBackend
 
 type Wrapper = Awaited<ReturnType<typeof mountSuspended>>
 const step = (wrapper: Wrapper) => wrapper.find('[data-onboarding="step"]').attributes('data-step')
@@ -24,9 +24,9 @@ const press = async (wrapper: Wrapper, selector: string) => {
 }
 
 beforeEach(() => {
-  backend = createBackendMock({ user: { name: '', email: 'ada@example.com' }, workspaces: [{ id: 'ws-1', name: 'Personal', slug: 'personal' }] })
-  backend.state.queries['account:getOnboarding'] = { onboardedAt: null }
-  backend.stub('account:completeOnboarding', () => ({ onboardedAt: 1_000 }))
+  backend = mockBackend({ user: { name: '', email: 'ada@example.com' }, workspaces: [{ id: 'ws-1', name: 'Personal', slug: 'personal' }] })
+  backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
+  backend.stub('backend:completeOnboarding', () => ({ onboardedAt: 1_000 }))
   backend.stub('organization.listUserInvitations', () => [])
   backend.stub('updateUser', () => ({ status: true }))
   backend.stub('organization.update', () => ({}))
@@ -68,10 +68,10 @@ describe('<OnboardingFlow>', () => {
     expect(backend.callsTo('organization.inviteMember')).toEqual([{ email: 'grace@example.com', role: 'member', organizationId: undefined }])
     expect(wrapper.find('[data-onboarding="invited"]').text()).toBe('grace@example.com')
     expect(wrapper.find('[data-onboarding="teammates"] [data-onboarding="status"]').text()).toBe('Invitation sent to grace@example.com.')
-    expect(backend.callsTo('account:completeOnboarding')).toEqual([])
+    expect(backend.callsTo('backend:completeOnboarding')).toEqual([])
     await press(wrapper, '[data-onboarding="teammates"] [data-onboarding="next"]')
-    expect(backend.callsTo('account:completeOnboarding')).toHaveLength(1)
-    expect(wrapper.emitted('done')).toHaveLength(1)
+    expect(backend.callsTo('backend:completeOnboarding')).toHaveLength(1)
+    expect(wrapper.emitted('completed')).toHaveLength(1)
     expect(wrapper.find('[data-onboarding="finished"]').text()).toBe('You are all set.')
     wrapper.unmount()
   })
@@ -86,7 +86,7 @@ describe('<OnboardingFlow>', () => {
     await press(wrapper, '[data-onboarding="back"]')
     expect(step(wrapper)).toBe('profile')
     expect(wrapper.find('[data-onboarding="back"]').exists()).toBe(false)
-    expect(backend.callsTo('account:completeOnboarding')).toEqual([])
+    expect(backend.callsTo('backend:completeOnboarding')).toEqual([])
     wrapper.unmount()
   })
 
@@ -94,8 +94,8 @@ describe('<OnboardingFlow>', () => {
     const wrapper = await mountSuspended(OnboardingFlow, { props: { steps: ['profile', 'workspace'] } })
     await flushPromises()
     await press(wrapper, '[data-onboarding="skip-all"]')
-    expect(backend.callsTo('account:completeOnboarding')).toHaveLength(1)
-    expect(wrapper.emitted('done')).toHaveLength(1)
+    expect(backend.callsTo('backend:completeOnboarding')).toHaveLength(1)
+    expect(wrapper.emitted('completed')).toHaveLength(1)
     expect(wrapper.find('[data-onboarding="finished"]').exists()).toBe(true)
     wrapper.unmount()
   })
@@ -194,7 +194,7 @@ describe('<OnboardingFlow>', () => {
     expect(wrapper.findAll('[data-onboarding="step-name"]').map(name => name.text())).toEqual(['About you', 'Your workspace', 'Your team'])
     wrapper.unmount()
 
-    backend.state.queries['billing:getPricing'] = {
+    backend.state.queries['backend:getPricing'] = {
       currency: 'usd',
       currencies: ['usd'],
       packs: [],
@@ -220,7 +220,7 @@ describe('useOnboarding', () => {
     await flushPromises()
     expect(onboarding.onboardedAt.value).toBeNull()
     expect(onboarding.isOnboarded.value).toBe(false)
-    backend.state.queries['account:getOnboarding'] = { onboardedAt: 5 }
+    backend.state.queries['backend:getOnboarding'] = { onboardedAt: 5 }
     await flushPromises()
     expect(onboarding.isOnboarded.value).toBe(true)
     wrapper.unmount()
@@ -250,12 +250,12 @@ describe('useOnboarding', () => {
     expect(onboarding.isDone.value).toBe(true)
     // A second finish stamps nothing more.
     await onboarding.finish()
-    expect(backend.callsTo('account:completeOnboarding')).toHaveLength(1)
+    expect(backend.callsTo('backend:completeOnboarding')).toHaveLength(1)
     wrapper.unmount()
   })
 
   it('resolves false and stays unfinished when stamping fails, so the person can try again', async () => {
-    backend.fail('account:completeOnboarding', backendError('unavailable', { service: 'backend', reason: 'down' }))
+    backend.fail('backend:completeOnboarding', backendError('unavailable', { service: 'backend', reason: 'down' }))
     let onboarding!: ReturnType<typeof useOnboarding>
     const wrapper = await mountSuspended(defineComponent({
       setup() {
@@ -266,9 +266,33 @@ describe('useOnboarding', () => {
     expect(await onboarding.finish()).toBe(false)
     expect(onboarding.isDone.value).toBe(false)
     expect(onboarding.error.value).not.toBeNull()
-    backend.stub('account:completeOnboarding', () => ({ onboardedAt: 2 }))
+    backend.stub('backend:completeOnboarding', () => ({ onboardedAt: 2 }))
     expect(await onboarding.finish()).toBe(true)
     expect(onboarding.isDone.value).toBe(true)
+    wrapper.unmount()
+  })
+})
+
+describe('focus in <OnboardingFlow>', () => {
+  it('moves to the next invitation once one is declined, then to the step\'s heading, then to the last words', async () => {
+    const invitation = (id: string) => ({ id, email: 'ada@example.com', status: 'pending', workspaceId: `ws-${id}`, workspaceName: `Team ${id}`, inviterId: 'u9', expiresAt: Date.now() + 1e7, role: 'member' })
+    backend.stub('organization.listUserInvitations', () => [invitation('a'), invitation('b')])
+    backend.stub('organization.rejectInvitation', () => ({}))
+    const wrapper = await mountSuspended(OnboardingFlow, { props: { steps: ['workspace'] }, attachTo: document.body })
+    await flushPromises()
+    const pressFirst = async (part: string) => {
+      const button = wrapper.find(`[data-onboarding="${part}"]`)
+      ;(button.element as HTMLElement).focus()
+      await button.trigger('click')
+      await flushPromises()
+    }
+    await pressFirst('decline')
+    expect(document.activeElement).toBe(wrapper.find('[data-onboarding="accept"]').element)
+    await pressFirst('decline')
+    expect(wrapper.find('[data-onboarding="accept"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('[data-onboarding="step-title"]').element)
+    await pressFirst('skip')
+    expect(document.activeElement).toBe(wrapper.find('[data-onboarding="finished"]').element)
     wrapper.unmount()
   })
 })

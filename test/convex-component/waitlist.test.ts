@@ -2,15 +2,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAccount } from '../../src/convex/integrations/account'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { type AccessConsole, setupAccess } from '../../src/convex/integrations/launch'
-import { setupWaitlist, type WaitlistConsole, type WaitlistStatusView } from '../../src/convex/integrations/waitlist'
-import { readStatusToken, statusToken } from '../../src/convex/waitlist-rules'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAccount } from '#hub/account'
+import { setupAudit } from '#hub/audit'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { setupEmail } from '#hub/email'
+import type { AdminAccess } from 'nuxt-backend/access'
+import { setupAccess } from '#hub/access'
+import { setupWaitlist, type AdminWaitlist, type WaitlistPlace } from '../../src/convex/access/waitlist/index'
+import { readStatusToken, statusToken } from '../../src/convex/access/waitlist/rules'
 
 // The waitlist over the mounted component: a join staged by the action, the
 // entry made when the sign-in code checks (the gate), the order people wait
@@ -44,7 +46,7 @@ const audience = queryGeneric({ args: {}, handler: async ctx => waitlist.launchA
 const account = setupAccount(components as never, { audit })
 const signUp = mutationGeneric({ args: { userId: v.string(), email: v.string() }, handler: async (ctx, input) => account.gate.signUp(ctx as never, input) })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './access.js': () => Promise.resolve({ ...access.api }),
   './audit.js': () => Promise.resolve(audit.api),
@@ -54,14 +56,14 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const joinWaitlist = makeFunctionReference<'action', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, { join: string }>('waitlist:joinWaitlist')
-const waitlistStatus = makeFunctionReference<'query', { token: string }, WaitlistStatusView | null>('waitlist:waitlistStatus')
+const getWaitlistStatus = makeFunctionReference<'query', { token: string }, WaitlistPlace | null>('waitlist:getWaitlistStatus')
 const leaveWaitlist = makeFunctionReference<'mutation', { token: string }, null>('waitlist:leaveWaitlist')
-const getWaitlistConsole = makeFunctionReference<'query', { status?: string, domain?: string, source?: string, question?: string, answer?: string }, WaitlistConsole | null>('waitlist:getWaitlistConsole')
+const getAdminWaitlist = makeFunctionReference<'query', { status?: string, domain?: string, source?: string, question?: string, answer?: string }, AdminWaitlist | null>('waitlist:getAdminWaitlist')
 const admitWaitlist = makeFunctionReference<'mutation', { ids?: string[], next?: number }, { admitted: number }>('waitlist:admitWaitlist')
 const declineWaitlist = makeFunctionReference<'mutation', { ids: string[], abuse?: boolean }, { declined: number }>('waitlist:declineWaitlist')
 const noteWaitlist = makeFunctionReference<'mutation', { id: string, note: string }, null>('waitlist:noteWaitlist')
-const getWaitlistCaps = makeFunctionReference<'action', Record<string, never>, { codes: { left: number, limit: number } | null, emails: { used: number, limit: number | null } | null } | null>('waitlist:getWaitlistCaps')
-const getAccessConsole = makeFunctionReference<'query', Record<string, never>, AccessConsole | null>('access:getAccessConsole')
+const getAdminWaitlistCaps = makeFunctionReference<'action', Record<string, never>, { codes: { left: number, limit: number } | null, emails: { used: number, limit: number | null } | null }>('waitlist:getAdminWaitlistCaps')
+const getAdminAccess = makeFunctionReference<'query', Record<string, never>, AdminAccess | null>('access:getAdminAccess')
 const setAccessPhase = makeFunctionReference<'mutation', { phase: string }, null>('access:setAccessPhase')
 const checkCodeRef = makeFunctionReference<'mutation', { email: string, join?: string }, { id: string, created: boolean, position: number | null, total: number, token: string, source: string, referred: boolean, news: boolean }>('waitlist:checkCode')
 const ticketOfRef = makeFunctionReference<'query', { email: string }, string | null>('waitlist:ticketOf')
@@ -105,15 +107,15 @@ async function join(address: string, extra: { answers?: Record<string, string>, 
   return entry
 }
 
-const statusOf = async (entry: { token: string }) => t.query(waitlistStatus, { token: entry.token })
+const statusOf = async (entry: { token: string }) => t.query(getWaitlistStatus, { token: entry.token })
 
 describe('joining', () => {
   test('a join nobody verified has no place, and a stranger cannot make one up', async () => {
     await t.action(joinWaitlist, { email: 'mo@panels.example', answers: { role: 'Illustrator' } })
-    expect(await t.query(waitlistStatus, { token: 'nope' })).toBeNull()
-    expect(await t.query(waitlistStatus, { token: `${'a'.repeat(20)}.${'b'.repeat(22)}` })).toBeNull()
+    expect(await t.query(getWaitlistStatus, { token: 'nope' })).toBeNull()
+    expect(await t.query(getWaitlistStatus, { token: `${'a'.repeat(20)}.${'b'.repeat(22)}` })).toBeNull()
     const admin = await asUser(t, { role: 'admin' })
-    const rows = await admin.query(getWaitlistConsole, {})
+    const rows = await admin.query(getAdminWaitlist, {})
     expect(rows!.entries).toEqual([])
   })
 
@@ -127,14 +129,26 @@ describe('joining', () => {
     expect(entry).toMatchObject({ created: true, referred: false, news: false, source: 'sign-in' })
     expect((await statusOf(sharer))!.friends).toBe(0)
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(getWaitlistConsole, {}))!.entries.find(row => row.email === 'victim@panels.example')!.answers).toEqual({})
+    expect((await admin.query(getAdminWaitlist, {}))!.entries.find(row => row.email === 'victim@panels.example')!.answers).toEqual({})
     // Another browser's key applies nothing either, and the owner's own join still does.
     const { join: own } = await t.action(joinWaitlist, { email: 'victim@panels.example', answers: { role: 'Writer' } })
     await t.action(joinWaitlist, { email: 'victim@panels.example', answers: { role: 'Reader' } })
     await t.mutation(checkCodeRef, { email: 'victim@panels.example', join: 'not-the-key' })
-    expect((await admin.query(getWaitlistConsole, {}))!.entries.find(row => row.email === 'victim@panels.example')!.answers).toEqual({})
+    expect((await admin.query(getAdminWaitlist, {}))!.entries.find(row => row.email === 'victim@panels.example')!.answers).toEqual({})
     await t.mutation(checkCodeRef, { email: 'victim@panels.example', join: own })
-    expect((await admin.query(getWaitlistConsole, {}))!.entries.find(row => row.email === 'victim@panels.example')!.answers).toEqual({ role: 'Writer' })
+    expect((await admin.query(getAdminWaitlist, {}))!.entries.find(row => row.email === 'victim@panels.example')!.answers).toEqual({ role: 'Writer' })
+  })
+
+  test('strangers who keep typing an address never push out the owner\'s own join', async () => {
+    const { join: own } = await t.action(joinWaitlist, { email: 'victim@panels.example', answers: { role: 'Writer' } })
+    for (let hour = 0; hour < 8; hour++) {
+      vi.advanceTimersByTime(60 * 60 * 1000)
+      await t.action(joinWaitlist, { email: 'victim@panels.example', answers: { role: 'Reader' } })
+    }
+    await t.mutation(checkCodeRef, { email: 'victim@panels.example', join: own })
+    await settle()
+    const admin = await asUser(t, { role: 'admin' })
+    expect((await admin.query(getAdminWaitlist, {}))!.entries[0]!.answers).toEqual({ role: 'Writer' })
   })
 
   test('the code\'s check makes the entry, with its answers, and shows the place', async () => {
@@ -142,7 +156,7 @@ describe('joining', () => {
     expect(entry).toMatchObject({ created: true, position: 1, total: 1, source: 'launch-week', referred: false, news: false })
     expect(await statusOf(entry)).toMatchObject({ status: 'waiting', position: 1, total: 1, friends: 0, cap: 10, launchNews: false })
     const admin = await asUser(t, { role: 'admin' })
-    const console = await admin.query(getWaitlistConsole, {})
+    const console = await admin.query(getAdminWaitlist, {})
     expect(console!.counts).toEqual({ waiting: 1, admitted: 0, declined: 0, joined: 0 })
     expect(console!.entries[0]).toMatchObject({ email: 'mo@panels.example', source: 'launch-week', answers: { role: 'Illustrator' }, status: 'waiting' })
   })
@@ -153,7 +167,7 @@ describe('joining', () => {
     const again = await join('mo@panels.example')
     expect(again).toMatchObject({ id: first.id, created: false, position: 1, total: 2 })
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(getWaitlistConsole, {}))!.entries.find(row => row.email === 'mo@panels.example')!.answers).toEqual({ role: 'Illustrator' })
+    expect((await admin.query(getAdminWaitlist, {}))!.entries.find(row => row.email === 'mo@panels.example')!.answers).toEqual({ role: 'Illustrator' })
   })
 
   test('a person who comes through the sign-in page has no answers and the sign-in source', async () => {
@@ -201,7 +215,7 @@ describe('the status link', () => {
     const entry = await join('mo@panels.example')
     expect(await statusOf(entry)).not.toBeNull()
     const [id] = entry.token.split('.')
-    expect(await t.query(waitlistStatus, { token: `${id}.${'A'.repeat(22)}` })).toBeNull()
+    expect(await t.query(getWaitlistStatus, { token: `${id}.${'A'.repeat(22)}` })).toBeNull()
   })
 })
 
@@ -271,7 +285,7 @@ describe('the order', () => {
     const bot = await join('bot@panels.example', { ref: code })
     const real = await join('real@panels.example', { ref: code })
     expect((await statusOf(mo))!.friends).toBe(2)
-    const rows = (await admin.query(getWaitlistConsole, {}))!.entries
+    const rows = (await admin.query(getAdminWaitlist, {}))!.entries
     await admin.mutation(declineWaitlist, { ids: [rows.find(row => row.email === 'bot@panels.example')!.id], abuse: true })
     await settle()
     expect((await statusOf(mo))!.friends).toBe(1)
@@ -297,10 +311,10 @@ describe('waves', () => {
     expect(await t.query(ticketOfRef, { email: 'second@panels.example' })).toBe('waitlist')
     expect(await t.query(ticketOfRef, { email: 'third@panels.example' })).toBeNull()
     expect(await statusOf(first)).toMatchObject({ status: 'admitted', position: null })
-    const console = await admin.query(getWaitlistConsole, {})
+    const console = await admin.query(getAdminWaitlist, {})
     expect(console!.counts).toEqual({ waiting: 1, admitted: 2, declined: 0, joined: 0 })
     // The Access tab lists the invitations they made.
-    expect((await admin.query(getAccessConsole, {}))!.admissions.filter(row => row.source === 'waitlist')).toHaveLength(2)
+    expect((await admin.query(getAdminAccess, {}))!.admissions.filter(row => row.source === 'waitlist')).toHaveLength(2)
     // The next wave starts from the third.
     expect(await admin.mutation(admitWaitlist, { next: 5 })).toEqual({ admitted: 1 })
   })
@@ -308,7 +322,7 @@ describe('waves', () => {
   test('are sent to their chosen entries, and a signed-up address turns its entry into an account', async () => {
     const mo = await join('mo@panels.example')
     const admin = await asUser(t, { role: 'admin' })
-    const [row] = (await admin.query(getWaitlistConsole, {}))!.entries
+    const [row] = (await admin.query(getAdminWaitlist, {}))!.entries
     expect(await admin.mutation(admitWaitlist, { ids: [row!.id] })).toEqual({ admitted: 1 })
     expect(await t.mutation(redeemRef, { email: 'mo@panels.example' })).toMatchObject({ ticket: 'waitlist' })
     expect(await statusOf(mo)).toMatchObject({ status: 'joined', position: null })
@@ -331,7 +345,7 @@ describe('waves', () => {
     const ada = await asUser(t)
     expect(await refusalOf(ada.mutation(admitWaitlist, { next: 1 }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(await refusalOf(t.mutation(declineWaitlist, { ids: [] }))).toMatchObject({ code: 'unauthenticated' })
-    expect(await ada.query(getWaitlistConsole, {})).toBeNull()
+    expect(await refusalOf(ada.query(getAdminWaitlist, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const admin = await asUser(t, { role: 'admin' })
     expect(await refusalOf(admin.mutation(admitWaitlist, {}))).toMatchObject({ code: 'invalid_input', data: { field: 'ids' } })
     expect(await refusalOf(admin.mutation(admitWaitlist, { next: 0 }))).toMatchObject({ code: 'invalid_input', data: { field: 'next' } })
@@ -342,7 +356,7 @@ describe('waves', () => {
     await join('mo@panels.example')
     const admin = await asUser(t, { role: 'admin' })
     await admin.mutation(admitWaitlist, { next: 1 })
-    const list = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string, data?: Record<string, unknown> }> } | null>('audit:listAllActivity')
+    const list = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string, data?: Record<string, unknown> }> } | null>('audit:listAdminActivity')
     const page = await admin.query(list, { paginationOpts: { numItems: 20, cursor: null } })
     expect(page!.page.find(event => event.type === 'waitlist.admitted')).toMatchObject({ data: { count: 1 } })
     expect(JSON.stringify(page)).not.toContain('mo@panels.example')
@@ -351,25 +365,37 @@ describe('waves', () => {
   test('decline entries, withdraw a ticket and keep a note', async () => {
     const mo = await join('mo@panels.example')
     const admin = await asUser(t, { role: 'admin' })
-    const [row] = (await admin.query(getWaitlistConsole, {}))!.entries
+    const [row] = (await admin.query(getAdminWaitlist, {}))!.entries
     await admin.mutation(admitWaitlist, { ids: [row!.id] })
     expect(await admin.mutation(declineWaitlist, { ids: [row!.id] })).toEqual({ declined: 1 })
     expect(await t.query(ticketOfRef, { email: 'mo@panels.example' })).toBeNull()
     expect(await statusOf(mo)).toMatchObject({ status: 'declined', position: null })
     await admin.mutation(noteWaitlist, { id: row!.id, note: ' spoke on the phone ' })
-    const declined = await admin.query(getWaitlistConsole, { status: 'declined' })
+    const declined = await admin.query(getAdminWaitlist, { status: 'declined' })
     expect(declined!.entries[0]).toMatchObject({ note: 'spoke on the phone', status: 'declined' })
     expect(declined!.counts).toMatchObject({ waiting: 0, declined: 1 })
   })
 
   test('show the room a wave has: the sign-in codes left this hour, and the email plan\'s quota when the provider answers', async () => {
     const admin = await asUser(t, { role: 'admin' })
-    expect(await admin.action(getWaitlistCaps, {})).toEqual({ codes: { left: 200, limit: 200 }, emails: null })
+    expect(await admin.action(getAdminWaitlistCaps, {})).toEqual({ codes: { left: 200, limit: 200 }, emails: null })
     const ada = await asUser(t)
-    expect(await ada.action(getWaitlistCaps, {})).toBeNull()
+    // An action is not rerun: it refuses anyone but an administrator, as one.
+    expect(getBackendError(await ada.action(getAdminWaitlistCaps, {}).catch((error: unknown) => error))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     vi.stubEnv('EMAIL_API_KEY', 're_test_key')
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ object: 'usage', emails: { daily: { used: 12, limit: 100, sent: 12, received: 0, resets_at: '2026-10-28T00:00:00Z' }, monthly: { used: 12, limit: 3000, sent: 12, received: 0, resets_at: '2026-11-01T00:00:00Z' } }, contacts: {} }), { status: 200, headers: { 'content-type': 'application/json' } })))
-    expect(await admin.action(getWaitlistCaps, {})).toMatchObject({ emails: { used: 12, limit: 100 } })
+    expect(await admin.action(getAdminWaitlistCaps, {})).toMatchObject({ emails: { used: 12, limit: 100 } })
+  })
+
+  test('count the sign-in codes against the limit the app set', async () => {
+    const limited = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit })
+    const raised = setupWaitlist(components as never, { access: limited, email, rateLimiter: setupRateLimiter(components as never, { signUpOtpGlobal: { kind: 'fixed window', rate: 5000, period: 60 * 60 * 1000 } }) as never })
+    const app = backendTest(defineSchema({}), {
+      './_generated/api.js': () => Promise.resolve({}),
+      './waitlist.js': () => Promise.resolve(raised.api),
+    })()
+    const admin = await asUser(app, { role: 'admin' })
+    expect(await admin.action(getAdminWaitlistCaps, {})).toMatchObject({ codes: { left: 5000, limit: 5000 } })
   })
 
   test('are listed oldest first, narrowed by domain, source or answer', async () => {
@@ -379,13 +405,13 @@ describe('waves', () => {
     vi.advanceTimersByTime(1000)
     await join('c@two.example', { source: 'landing', answers: { role: 'Reader' } })
     const admin = await asUser(t, { role: 'admin' })
-    const emails = async (filter: Parameters<typeof admin.query<typeof getWaitlistConsole>>[1]) => (await admin.query(getWaitlistConsole, filter))!.entries.map(row => row.email)
+    const emails = async (filter: Parameters<typeof admin.query<typeof getAdminWaitlist>>[1]) => (await admin.query(getAdminWaitlist, filter))!.entries.map(row => row.email)
     expect(await emails({})).toEqual(['a@one.example', 'b@two.example', 'c@two.example'])
     expect(await emails({ domain: '@two.example' })).toEqual(['b@two.example', 'c@two.example'])
     expect(await emails({ source: 'landing' })).toEqual(['a@one.example', 'c@two.example'])
     expect(await emails({ question: 'role', answer: 'Reader' })).toEqual(['b@two.example', 'c@two.example'])
     expect(await emails({ domain: 'two.example', source: 'landing', question: 'role', answer: 'Reader' })).toEqual(['c@two.example'])
-    expect((await admin.query(getWaitlistConsole, {}))!.questions).toEqual({ role: ['Writer', 'Illustrator', 'Reader'] })
+    expect((await admin.query(getAdminWaitlist, {}))!.questions).toEqual({ role: ['Writer', 'Illustrator', 'Reader'] })
   })
 })
 
@@ -399,10 +425,15 @@ describe('leaving and erasure', () => {
     expect(await statusOf(first)).toBeNull()
     expect(await statusOf(second)).toMatchObject({ position: 1, total: 1 })
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(getWaitlistConsole, {}))!.counts.waiting).toBe(1)
+    expect((await admin.query(getAdminWaitlist, {}))!.counts.waiting).toBe(1)
     // A forged token leaves nobody.
     await t.mutation(leaveWaitlist, { token: 'forged' })
     expect(await statusOf(second)).not.toBeNull()
+    // Nor does the link a second time, and the trail keeps one event for the one person who left.
+    await t.mutation(leaveWaitlist, { token: first.token })
+    const list = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string }> } | null>('audit:listAdminActivity')
+    const trail = (await admin.query(list, { paginationOpts: { numItems: 20, cursor: null } }))!.page
+    expect(trail.filter(event => event.type === 'waitlist.left')).toHaveLength(1)
   })
 
   test('erasing an address removes its entry, its staged join and what it gave a friend', async () => {
@@ -413,7 +444,7 @@ describe('leaving and erasure', () => {
     await t.mutation(componentRef('account:forget'), { email: 'friend@panels.example' })
     await settle()
     const admin = await asUser(t, { role: 'admin' })
-    const rows = (await admin.query(getWaitlistConsole, {}))!
+    const rows = (await admin.query(getAdminWaitlist, {}))!
     expect(rows.entries.map(row => row.email)).toEqual(['mo@panels.example'])
     expect((await statusOf(mo))!.friends).toBe(0)
   })
@@ -454,7 +485,7 @@ describe('launch news', () => {
     expect(contacts).toHaveLength(1)
     expect(contacts[0]!.body).toMatchObject({ email: 'asked@panels.example', segments: [{ id: 'seg_1' }], topics: [{ id: 'top_1', subscription: 'opt_in' }] })
     const admin = await asUser(t, { role: 'admin' })
-    const rows = (await admin.query(getWaitlistConsole, {}))!
+    const rows = (await admin.query(getAdminWaitlist, {}))!
     expect(rows.entries.find(row => row.email === 'asked@panels.example')).toMatchObject({ launchNews: true, mirror: 'synced' })
     expect(rows.entries.find(row => row.email === 'quiet@panels.example')).toMatchObject({ launchNews: false, mirror: null })
     expect(await t.query(audienceRef, {})).toEqual({ segmentId: 'seg_1', topicId: 'top_1' })
@@ -464,14 +495,14 @@ describe('launch news', () => {
     provider(url => (new URL(url).pathname === '/contacts' ? 503 : null))
     await join('asked@panels.example', { launchNews: true })
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(getWaitlistConsole, {}))!.entries[0]).toMatchObject({ mirror: 'drift' })
-    expect((await admin.query(getWaitlistConsole, {}))!.mirror).toEqual({ pending: 0, drift: 1 })
+    expect((await admin.query(getAdminWaitlist, {}))!.entries[0]).toMatchObject({ mirror: 'drift' })
+    expect((await admin.query(getAdminWaitlist, {}))!.mirror).toEqual({ pending: 0, drift: 1 })
     // The provider is back; an hour on, the maintenance pass writes the contact again.
     provider()
     vi.advanceTimersByTime(2 * 60 * 60 * 1000)
     await t.mutation(componentRef('maintenance:run'), {})
     await settle()
-    expect((await admin.query(getWaitlistConsole, {}))!.entries[0]).toMatchObject({ mirror: 'synced' })
+    expect((await admin.query(getAdminWaitlist, {}))!.entries[0]).toMatchObject({ mirror: 'synced' })
   })
 
   test('writes nothing where the deployment would not deliver to the address (test mode)', async () => {
@@ -480,7 +511,7 @@ describe('launch news', () => {
     await join('asked@panels.example', { launchNews: true })
     expect(calls).toEqual([])
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(getWaitlistConsole, {}))!.entries[0]).toMatchObject({ launchNews: true, mirror: 'skipped' })
+    expect((await admin.query(getAdminWaitlist, {}))!.entries[0]).toMatchObject({ launchNews: true, mirror: 'skipped' })
   })
 
   test('removes the contact of a person who leaves', async () => {

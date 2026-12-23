@@ -5,8 +5,11 @@ import { PassThrough } from 'node:stream'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deploy } from '../../src/cli/deploy'
-import { PACKAGE_MIGRATIONS } from '../../src/convex/package-migrations'
+import { PACKAGE_MIGRATIONS } from '../../src/convex/core/package-migrations'
 import { createPolarFake } from '../fixtures/polar-fake/server'
+import { asPerson } from '../helpers/person'
+import type { Envelope } from '../../src/cli/contract'
+import type { DeployReport } from '../../src/cli/deploy/run'
 
 // `nuxt-backend deploy` as a person or a host's build runs it: the flags,
 // the refusals, what reaches production through the project's Convex CLI
@@ -29,8 +32,8 @@ const production = vi.hoisted(() => ({
   /** Answers to those calls ahead of `migrations`, the first first. */
   migrationAnswers: [] as unknown[][],
 }))
-vi.mock('../../src/convex-cli', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../src/convex-cli')>()
+vi.mock('#hub/convex-cli', async (importOriginal) => {
+  const original = await importOriginal<typeof import('#hub/convex-cli')>()
   return {
     ...original,
     runConvex: vi.fn(async (_rootDir: string, args: string[], options: { input?: string } = {}) => {
@@ -54,6 +57,7 @@ vi.mock('../../src/convex-cli', async (importOriginal) => {
       if (words.includes('migrations:status') || words.includes('migrations:run')) return { stdout: JSON.stringify(production.migrationAnswers.shift() ?? production.migrations), stderr: '' }
       if (words.includes('__nuxt_backend_component_listing__')) throw new original.ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '', components: ['workpool'] })
       if (words.includes('migrations:backfillPendingStartIds')) return { stdout: 'null', stderr: '' }
+      if (words.includes('erasures:lost')) return { stdout: '{"deletions":0,"due":0,"retries":0}', stderr: '' }
       throw Object.assign(new Error(`convex ${words[0]} exited with code 1: Could not find function`), { missingFunction: true })
     }),
     spawnConvex: vi.fn(async (_rootDir: string, args: string[]) => {
@@ -135,9 +139,9 @@ describe('nuxt-backend deploy, the command', () => {
     for (const flag of ['--sandbox', '--dry-run']) {
       process.exitCode = undefined
       await run('--build', flag)
-      expect(process.exitCode).toBe(1)
+      expect(process.exitCode).toBe(2)
     }
-    expect(stderr).toEqual(Array.from({ length: 2 }, () => '[nuxt-backend] deploy --build takes no other flag: it never sets BACKEND_ENVIRONMENT, and it writes.'))
+    expect(stderr).toEqual(Array.from({ length: 2 }, () => '[nuxt-backend] deploy refused: --build takes no other flag: it never sets BACKEND_ENVIRONMENT, it writes, and its output is the build\'s.'))
     expect(production.calls).toEqual([])
     expect(production.spawned).toEqual([])
   })
@@ -145,8 +149,8 @@ describe('nuxt-backend deploy, the command', () => {
   it('refuses a deploy key for another deployment, without quoting it', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOY_KEY=dev:happy-otter-123|dev-key-secret\n')
     await run()
-    expect(process.exitCode).toBe(1)
-    expect(stderr.join('\n')).toContain('deploy refused: CONVEX_DEPLOY_KEY is a dev deployment key')
+    expect(process.exitCode).toBe(2)
+    expect(stderr.join('\n')).toContain('deploy refused: CONVEX_DEPLOY_KEY is a dev deploy key')
     expect(stderr.join('\n')).not.toContain('dev-key-secret')
     expect(production.calls).toEqual([])
   })
@@ -159,9 +163,9 @@ describe('nuxt-backend deploy, the command', () => {
     expect(production.env.get('SITE_URL')).toBe('https://panels.vercel.app')
     expect(production.spawned).toEqual([['deploy', '--cmd', 'npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL']])
     // Then production's data migrations and the workpool backfill, on the backend just pushed.
-    expect(production.calls.map(call => call.args).filter(args => args.includes('--component')).map(args => args.at(-2))).toEqual(['migrations:status', '--inline-query', 'migrations:backfillPendingStartIds'])
-    expect(stderr.join('\n')).toContain('deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool')
-    expect(process.exitCode).toBe(0)
+    expect(production.calls.map(call => call.args).filter(args => args.includes('--component')).map(args => args.at(-2))).toEqual(['migrations:status', '--inline-query', 'migrations:backfillPendingStartIds', 'erasures:lost', '--inline-query'])
+    expect(stderr.join('\n')).toContain('deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool; every account deletion has its call')
+    expect(process.exitCode).toBeUndefined()
     expect(stderr.join('\n')).not.toContain(production.env.get('AUTH_SECRET')!)
   })
 
@@ -174,7 +178,7 @@ describe('nuxt-backend deploy, the command', () => {
     await run('--build')
     const progress = stderr.filter(line => line.includes('package migrations done'))
     expect(progress).toEqual([`[nuxt-backend] deploy --build: 0 of ${PACKAGE_MIGRATIONS.length} package migrations done…`])
-    expect(process.exitCode).toBe(0)
+    expect(process.exitCode).toBeUndefined()
   })
 
   it('prints every step it would take as one JSON document under --dry-run --json, and writes nothing', async () => {
@@ -182,9 +186,9 @@ describe('nuxt-backend deploy, the command', () => {
     production.env.set('BACKEND_ENVIRONMENT', 'production')
     await run('--dry-run', '--json')
     expect(stdout).toHaveLength(1)
-    const report = JSON.parse(stdout[0]!) as { dryRun: boolean, host: string, steps: Array<{ id: string, outcome: string }>, doctor: unknown }
-    expect(report).toMatchObject({ dryRun: true, host: 'other', doctor: null })
-    expect(report.steps.every(step => step.outcome !== 'done')).toBe(true)
+    const report = JSON.parse(stdout[0]!) as Envelope<DeployReport>
+    expect(report).toMatchObject({ command: 'deploy', ok: true, dryRun: true, deployment: { kind: 'production' }, data: { host: 'other', doctor: null } })
+    expect(report.data.steps.every(step => step.outcome !== 'done')).toBe(true)
     expect(stderr[0]).toBe('[nuxt-backend] deploy → production, a host you set by hand — dry run')
     expect(sets()).toEqual([])
     expect(production.calls.some(call => call.args[0] === 'deploy')).toBe(false)
@@ -205,12 +209,12 @@ describe('nuxt-backend deploy, the command', () => {
     const key = 're_shell-only-production-email-key'
     vi.stubEnv('EMAIL_API_KEY', key)
     await run('--json')
-    const report = JSON.parse(stdout.at(-1)!) as { steps: Array<{ id: string, outcome: string, detail: string }>, doctor: unknown }
+    const { data: report } = JSON.parse(stdout.at(-1)!) as Envelope<DeployReport>
     const steps = Object.fromEntries(report.steps.map(step => [step.id, step]))
     expect(steps['email-webhook']).toMatchObject({ outcome: 'failed', detail: expect.stringContaining('(a key restricted to sending cannot manage webhooks)') })
     // Production's own email sync ran on the deployment, which has none to run.
-    expect(steps['email-sync']).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('production has no email:syncEmail') })
-    expect(production.calls.some(call => call.args.join(' ').startsWith('run --prod email:syncEmail'))).toBe(true)
+    expect(steps['email-sync']).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('production has no syncEmail function') })
+    expect(production.calls.some(call => call.args.join(' ').startsWith('run --prod backend:syncEmail'))).toBe(true)
     expect(report.doctor).not.toBeNull()
     expect(process.exitCode).toBe(1)
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(key)
@@ -218,7 +222,7 @@ describe('nuxt-backend deploy, the command', () => {
 
   it('at a terminal, creates the production deployment only after a person says yes, and asks for each key it lacks', async () => {
     production.exists = false
-    vi.stubEnv('CI', '')
+    asPerson()
     vi.stubEnv('SITE_URL', 'https://panels.example')
     const terminal = Object.assign(new PassThrough(), { isTTY: true })
     vi.spyOn(process, 'stdin', 'get').mockReturnValue(terminal as unknown as typeof process.stdin)
@@ -238,12 +242,25 @@ describe('nuxt-backend deploy, the command', () => {
     expect(production.spawned).toEqual([['deploy']])
   }, 60_000)
 
+  it('under a coding agent, asks nothing at a terminal, and creates no production deployment', async () => {
+    production.exists = false
+    asPerson()
+    vi.stubEnv('CLAUDECODE', '1')
+    vi.spyOn(process, 'stdin', 'get').mockReturnValue(Object.assign(new PassThrough(), { isTTY: true }) as unknown as typeof process.stdin)
+    await run()
+    // A step only a person can take.
+    expect(process.exitCode).toBe(3)
+    expect(production.calls.some(call => call.args[0] === 'deployment')).toBe(false)
+    expect(stdout.join('\n')).toContain('npx convex deployment create --type prod --default')
+  })
+
   it('in CI, asks nothing, and creates no production deployment', async () => {
     production.exists = false
     vi.stubEnv('CI', '1')
     vi.spyOn(process, 'stdin', 'get').mockReturnValue(Object.assign(new PassThrough(), { isTTY: true }) as unknown as typeof process.stdin)
     await run()
-    expect(process.exitCode).toBe(1)
+    // A step only a person can take.
+    expect(process.exitCode).toBe(3)
     expect(production.calls.some(call => call.args[0] === 'deployment')).toBe(false)
     expect(stdout.join('\n')).toContain('npx convex deployment create --type prod --default')
   })
@@ -259,7 +276,7 @@ describe('nuxt-backend deploy, the command', () => {
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => fake.handle(new Request(input, init)))
     try {
       await run('--json')
-      const report = JSON.parse(stdout.at(-1)!) as { steps: Array<{ id: string, outcome: string, detail: string }> }
+      const { data: report } = JSON.parse(stdout.at(-1)!) as Envelope<DeployReport>
       const steps = Object.fromEntries(report.steps.map(step => [step.id, step]))
       expect(steps['billing-catalog']).toMatchObject({ outcome: 'done', detail: expect.stringContaining('synced to Polar\'s production; webhook created, secret stored') })
       const endpoint = Object.values(fake.state.endpoints).find(entry => entry.url === 'https://happy-otter-123.convex.site/billing/events')!
@@ -281,8 +298,8 @@ describe('nuxt-backend deploy, the command', () => {
     { provider: 'cannot be reached', says: 'fetch failed', answer: (): Response => {
       throw new TypeError('fetch failed')
     } },
-    // A provider that quotes the refused token back in its answer, which the SDK puts in its error.
-    { provider: 'refuses the token', says: 'Status 401', answer: (token: string): Response => Response.json({ error: 'invalid_token', detail: `The access token ${token} is invalid.` }, { status: 401 }) },
+    // A provider that quotes the refused token back in its answer, which the provider client puts in its error.
+    { provider: 'refuses the token', says: 'HTTP 401', answer: (token: string): Response => Response.json({ error: 'invalid_token', detail: `The access token ${token} is invalid.` }, { status: 401 }) },
   ])('fails the billing catalog step when the provider $provider, runs every step after it, and prints one JSON report, the token never printed', async ({ says, answer }) => {
     mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 900 } } } }\n')
@@ -298,7 +315,7 @@ describe('nuxt-backend deploy, the command', () => {
     })
     await run('--json')
     expect(stdout).toHaveLength(1)
-    const report = JSON.parse(stdout[0]!) as { steps: Array<{ id: string, outcome: string, detail: string }>, doctor: unknown }
+    const { data: report } = JSON.parse(stdout[0]!) as Envelope<DeployReport>
     const ids = report.steps.map(step => step.id)
     expect(report.steps.find(step => step.id === 'billing-catalog')).toMatchObject({ outcome: 'failed', detail: expect.stringContaining(says) })
     expect(ids.slice(ids.indexOf('billing-catalog') + 1)).toEqual(['data-migrations', 'email-webhook', 'email-sync', 'app-env', 'gate'])
@@ -324,11 +341,11 @@ describe('nuxt-backend deploy, the command', () => {
     ])
     expect(added.map(call => call.stdin).slice(0, 2)).toEqual([CLOUD, DEPLOY_KEY])
     expect(added[2]!.stdin).toBe(production.env.get('PROTECTION_PROOF_SECRET'))
-    const report = JSON.parse(stdout.at(-1)!) as { host: string, doctor: { fail: number } | null }
+    const { data: report } = JSON.parse(stdout.at(-1)!) as Envelope<DeployReport>
     expect(report.host).toBe('vercel')
     expect(report.doctor).not.toBeNull()
-    // doctor --prod gates the exit code.
-    expect(process.exitCode).toBe(report.doctor!.fail > 0 ? 1 : undefined)
+    // doctor --prod gates the exit code, and what it misses here is a key only a person has.
+    expect(process.exitCode).toBe(report.doctor!.fail > 0 ? 3 : undefined)
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain('host-deploy-key-secret')
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(production.env.get('PROTECTION_PROOF_SECRET')!)
   }, 60_000)

@@ -4,11 +4,19 @@
   "compilerOptions": {
     "composite": false,
     "incremental": false,
+    // A build that fails writes nothing. Otherwise tsc answers an import from
+    // outside `rootDir` with an error, and writes that file's output into src/.
+    "noEmitOnError": true,
     // `@internal`-tagged declarations never reach the published d.ts files
     // (test/nuxt/public-surface.test.ts keeps the tag off anything an entry
     // re-exports, so runtime and types cannot diverge).
-    "stripInternal": true
+    "stripInternal": true,
+    // No declaration maps: they only served go-to-definition into sources an
+    // app does not edit. The JavaScript maps stay in local builds, where test
+    // coverage reads through them to src/convex; `prepack` strips them from
+    // the package (scripts/build-convex-component.mjs --strip-maps).
+    "declarationMap": false
   },
   "include": ["src/convex/**/*"],
-  "exclude": ["src/convex/**/*.test.*", "./src/convex/test.ts"]
+  "exclude": ["src/convex/**/*.test.*"]
 }

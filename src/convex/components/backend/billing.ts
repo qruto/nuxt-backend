@@ -1,20 +1,21 @@
-import { type Infer, v } from 'convex/values'
+import { v } from 'convex/values'
+import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { PENDING_CREDIT_TTL_MS } from '../../constants.js'
 import { retierOwner } from './jobs.js'
-import type { vPendingCredit } from './schema.js'
+import { recordUsage, usageOf, vUsageMirror } from './usage.js'
 import { vEntitlementBenefit, vEntitlementMeter } from './schema.js'
 
 /**
- * How long an unsettled spend reservation stays effective. A flow that
- * crashed between `debit` and `settle`/`release` self-heals: its reservation
- * is pruned on the next touch and the balance re-syncs from the provider.
+ * How long a credit hold lasts when its spend asks for no longer: the longest
+ * a Convex action runs, so one past it belongs to a run that is over. It
+ * lapses then, its credits back on the balance ({@link lapsed}).
  */
 const PENDING_SPEND_TTL_MS = 10 * 60 * 1000
 
 type PendingSpend = {
   meterId: string
   amount: number
+  overage?: number
   externalId: string
   at: number
   until?: number
@@ -29,31 +30,52 @@ function entitlementOf(ctx: QueryCtx, userId: string) {
   return ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', userId)).unique()
 }
 
-/** The credits the cache added within {@link PENDING_CREDIT_TTL_MS}. */
-function activeCredits(credits: Array<typeof vPendingCredit.type> | undefined, now: number): Array<typeof vPendingCredit.type> {
-  return (credits ?? []).filter(credit => now - credit.at < PENDING_CREDIT_TTL_MS)
+/** When a hold lapses: at its own time, else ten minutes after it was taken. */
+const lapseOf = (hold: PendingSpend): number => hold.until ?? hold.at + PENDING_SPEND_TTL_MS
+
+/** The meters with `amount` of a hold's credits back on the balance. */
+function giveBack(meters: Array<typeof vEntitlementMeter.type>, meterId: string, amount: number): Array<typeof vEntitlementMeter.type> {
+  if (amount === 0) return meters
+  return meters.map(meter => meter.meterId === meterId ? { ...meter, balance: meter.balance + amount, consumedUnits: Math.max(0, meter.consumedUnits - amount) } : meter)
+}
+
+/** A row's holds as it stores them, with the time the first one lapses, which the sweep reads. */
+function holdFields(holds: PendingSpend[]): { pendingSpends: PendingSpend[], holdsLapseAt: number | undefined } {
+  return { pendingSpends: holds, holdsLapseAt: holds.length > 0 ? Math.min(...holds.map(lapseOf)) : undefined }
 }
 
 /**
- * A provider read's meters with the credits the cache added ahead of it: within
- * a credit's window, a meter never reads below what the cache holds, and one
- * the provider does not list yet stays as the cache has it.
+ * A row with the holds that lapsed by `now` let go: a run that died between
+ * its reserve and its settle never spends a person's credits, so they are
+ * back on the balance. The hold named `except` stays, whatever its time: its
+ * own settle or release is closing it now.
  */
-function keepPendingCredits(meters: Array<typeof vEntitlementMeter.type>, cached: ReadonlyArray<typeof vEntitlementMeter.type>, credits: Array<typeof vPendingCredit.type>): Array<typeof vEntitlementMeter.type> {
-  const kept = [...meters]
-  for (const meterId of new Set(credits.map(credit => credit.meterId))) {
-    const own = cached.find(meter => meter.meterId === meterId)
-    if (!own) continue
-    const index = kept.findIndex(meter => meter.meterId === meterId)
-    if (index < 0) kept.push(own)
-    else if (kept[index]!.balance < own.balance) kept[index] = { ...kept[index]!, balance: own.balance, consumedUnits: Math.max(0, kept[index]!.creditedUnits - own.balance) }
+function lapsed(row: Pick<Doc<'billingEntitlements'>, 'meters' | 'pendingSpends'>, now: number, except?: string): { meters: Array<typeof vEntitlementMeter.type>, holds: PendingSpend[] } {
+  let meters = [...row.meters]
+  const holds: PendingSpend[] = []
+  for (const hold of row.pendingSpends ?? []) {
+    if (now < lapseOf(hold) || hold.externalId === except) holds.push(hold)
+    else meters = giveBack(meters, hold.meterId, hold.amount)
   }
-  return kept
+  return { meters, holds }
 }
 
-/** The reservations still in force: a held one until its time, else ten minutes. */
-export function activePendings(pendings: PendingSpend[] | undefined, now: number): PendingSpend[] {
-  return (pendings ?? []).filter(pending => pending.until === undefined ? now - pending.at < PENDING_SPEND_TTL_MS : now < pending.until)
+/** What an entitlement row stores once its lapsed holds are let go. */
+export function datedHolds(row: Pick<Doc<'billingEntitlements'>, 'meters' | 'pendingSpends'>, now: number) {
+  const { meters, holds } = lapsed(row, now)
+  return { meters, ...holdFields(holds) }
+}
+
+/** Let the lapsed holds of up to `batch` entities go: the hourly sweep, for balances nothing touches. */
+export async function lapseHolds(ctx: MutationCtx, now: number, batch: number): Promise<{ pruned: number, done: boolean }> {
+  const rows = await ctx.db.query('billingEntitlements').withIndex('holdsLapseAt', q => q.gt('holdsLapseAt', 0).lte('holdsLapseAt', now)).take(batch)
+  let pruned = 0
+  for (const row of rows) {
+    const left = datedHolds(row, now)
+    pruned += (row.pendingSpends?.length ?? 0) - left.pendingSpends.length
+    await ctx.db.patch('billingEntitlements', row._id, { ...left, updatedAt: Date.now() })
+  }
+  return { pruned, done: rows.length < batch }
 }
 
 /**
@@ -61,7 +83,7 @@ export function activePendings(pendings: PendingSpend[] | undefined, now: number
  * above zero — or, for a settle's `finalAmount`, zero or more. `v.number()`
  * admits `NaN` and the infinities, a negative debit is a credit, and a balance
  * that once turns `NaN` compares false against every amount. The app layer
- * checks first (`setupBilling`'s spends); this holds the same line for any
+ * checks first (the billing domain's spends); this holds the same line for any
  * other caller, before anything is written.
  */
 function assertAmount(value: number, label: string, { orZero = false } = {}): void {
@@ -73,8 +95,8 @@ function assertAmount(value: number, label: string, { orZero = false } = {}): vo
  * Reactive billing-entitlement cache served by the `backend` component itself
  * (the `billingEntitlements` table lives in this component's schema). Consumers
  * get feature-gating + credit balances out of the box without adding anything to
- * their own schema — the app-level `setupBilling` (see
- * `src/convex/integrations/billing.ts`) syncs Polar's customer state into this
+ * their own schema — the app-level billing domain (see
+ * `src/convex/billing/index.ts`) syncs Polar's customer state into this
  * cache and reads it back reactively.
  *
  * These are `public` component functions so the parent app can call them via
@@ -113,9 +135,7 @@ export const getByUser = query({
  * still-active `pendingSpends` are re-subtracted — otherwise a webhook-driven
  * refresh landing between `debit` and the event's ingestion would resurrect
  * balance that is being spent. Invariant: cache = last provider state − active
- * reservations. A credit the cache added ahead of the provider (`credit` with
- * an `externalId`) is kept the same way for a few minutes: the read may not
- * count its event yet.
+ * reservations.
  */
 export const upsert = mutation({
   args: {
@@ -129,7 +149,8 @@ export const upsert = mutation({
   handler: async (ctx, args) => {
     const existing = await entitlementOf(ctx, args.userId)
     const now = Date.now()
-    const pending = activePendings(existing?.pendingSpends, now)
+    // A lapsed hold is left out: the provider's read never knew of it.
+    const pending = existing ? lapsed(existing, now).holds : []
     const meters = args.meters.map((meter) => {
       const reserved = pending
         .filter(entry => entry.meterId === meter.meterId)
@@ -141,8 +162,7 @@ export const upsert = mutation({
         consumedUnits: meter.consumedUnits + reserved,
       }
     })
-    const credits = activeCredits(existing?.pendingCredits, now)
-    const doc = { ...args, meters: keepPendingCredits(meters, existing?.meters ?? [], credits), pendingSpends: pending, pendingCredits: credits, updatedAt: now }
+    const doc = { ...args, meters, ...holdFields(pending), updatedAt: now }
     if (existing) await ctx.db.patch('billingEntitlements', existing._id, doc)
     else await ctx.db.insert('billingEntitlements', doc)
     // A plan that changed moves the owner's waiting jobs up a tier, never down.
@@ -155,7 +175,8 @@ export const upsert = mutation({
  * Atomically reserve credits against the cached balance (reserve → run →
  * settle). Convex mutations are serializable, so two concurrent spends of the
  * same entity serialize here — the second sees the decremented balance.
- * Re-reserving an already-pending `externalId` succeeds idempotently.
+ * Re-reserving a pending `externalId` takes nothing more, and renews a long
+ * hold; one that settled already takes nothing at all.
  *
  * `reason` distinguishes a genuinely insufficient balance from a cache that
  * has never synced (`no-row`) or lacks the meter (`no-meter`) — callers
@@ -192,20 +213,27 @@ export const debit = mutation({
     if (hold !== undefined) assertAmount(hold, 'debit: `hold`')
     const row = await entitlementOf(ctx, userId)
     if (!row) return { ok: false, balance: 0, reason: 'no-row' as const }
-    const index = row.meters.findIndex(meter => meter.meterId === meterId)
-    if (index === -1) return { ok: false, balance: 0, reason: 'no-meter' as const }
     const now = Date.now()
-    const pending = activePendings(row.pendingSpends, now)
-    if (pending.some(entry => entry.externalId === externalId)) {
-      return { ok: true, balance: row.meters[index]!.balance }
+    const { meters, holds } = lapsed(row, now)
+    const index = meters.findIndex(meter => meter.meterId === meterId)
+    if (index === -1) return { ok: false, balance: 0, reason: 'no-meter' as const }
+    const meter = meters[index]!
+    const until = hold === undefined ? undefined : now + Math.min(hold, MAX_HOLD_MS)
+    const held = holds.find(entry => entry.externalId === externalId)
+    if (held) {
+      // Reserved already: a job that starts renews its hold here, so it never lapses while it runs.
+      if (until !== undefined && until > lapseOf(held)) {
+        await ctx.db.patch('billingEntitlements', row._id, { meters, ...holdFields(holds.map(entry => entry === held ? { ...entry, until } : entry)), updatedAt: now })
+      }
+      return { ok: true, balance: meter.balance }
     }
-    const meter = row.meters[index]!
+    // Settled already: a run that died after its settle and is tried again takes nothing twice.
+    if (await usageOf(ctx, userId, externalId)) return { ok: true, balance: meter.balance }
     // Written to fail closed: a balance that is not a number at all refuses
     // the spend, where `balance < amount` would be false and let it through.
     if (!(meter.balance >= amount) && !allowOverage) {
       return { ok: false, balance: meter.balance, reason: 'insufficient' as const }
     }
-    const meters = [...row.meters]
     meters[index] = {
       ...meter,
       balance: meter.balance - amount,
@@ -213,128 +241,96 @@ export const debit = mutation({
     }
     await ctx.db.patch('billingEntitlements', row._id, {
       meters,
-      pendingSpends: [...pending, { meterId, amount, externalId, at: now, ...(hold === undefined ? {} : { until: now + Math.min(hold, MAX_HOLD_MS) }) }],
+      // What the balance could not cover now: the overage, counted once even when spends reserve side by side.
+      ...holdFields([...holds, { meterId, amount, externalId, at: now, ...(amount > Math.max(0, meter.balance) ? { overage: amount - Math.max(0, meter.balance) } : {}), ...(until === undefined ? {} : { until }) }]),
       updatedAt: now,
     })
     return { ok: true, balance: meters[index]!.balance }
   },
 })
 
-/** What closing a reservation did to the meter — see {@link finalize}. */
-type SettleOutcome = {
+/** What closing a reservation did to the meter. */
+export interface SettleOutcome {
+  /** `false` when there was nothing to settle: the spend settled before, or nothing of it was left to charge. */
   settled: boolean
+  /** Reserved minus actual: the credits handed back to the balance. */
   released: number
+  /** The meter's balance after settling. */
   balance: number
+  /** The meter's balance as it was before this spend reserved. */
   balanceBefore: number
+  /** The scheduled auto-release `attachReleaseJob` recorded, if any. */
   releaseJobId?: string
 }
 
 const NOTHING_SETTLED: SettleOutcome = { settled: false, released: 0, balance: 0, balanceBefore: 0 }
 
 /**
- * Close a reservation at its final amount: drop the entry and hand back the
- * difference between what was reserved and what was actually spent.
+ * Close a reservation at its final amount, once: hand back what it did not
+ * spend, and record the spend in the usage history, in one transaction. A
+ * crash comes before both or after both, so the history always says whether a
+ * spend was charged.
  *
  * A token-priced call can only reserve an *estimate*, so the amount that
  * settles is usually lower than the amount that was debited. `finalAmount` is
- * clamped to the reservation — settling MORE than was reserved would be a
- * second, unguarded debit, and the reservation is the only thing that made the
- * spend safe against a concurrent one. Below that it must be a finite number
- * of zero or more: `settle` and `finalize` refuse anything else before this
- * runs.
+ * clamped to the reservation: more would be a second, unguarded debit.
  *
- * `balanceBefore` is what the balance would be *without* this spend (what is
- * left plus what this reservation still holds), so a caller can tell whether
- * the spend crossed a low-balance threshold — the crossing, not the level, is
- * what a notification hook fires on. Other in-flight reservations are not
- * added back: each spend's crossing is judged against the balance its own
- * siblings have already committed to.
- */
-async function closeReservation(
-  ctx: MutationCtx,
-  userId: string,
-  externalId: string,
-  finalAmount?: number,
-): Promise<SettleOutcome> {
-  const row = await entitlementOf(ctx, userId)
-  if (!row) return NOTHING_SETTLED
-  const now = Date.now()
-  const pending = activePendings(row.pendingSpends, now)
-  const remaining = pending.filter(entry => entry.externalId !== externalId)
-  const entry = pending.find(candidate => candidate.externalId === externalId)
-  if (!entry) {
-    // Already settled, released, or pruned past the TTL: nothing to unwind,
-    // but the prune above is still worth persisting (settle always did).
-    await ctx.db.patch('billingEntitlements', row._id, { pendingSpends: remaining, updatedAt: now })
-    return NOTHING_SETTLED
-  }
-  const final = Math.min(finalAmount ?? entry.amount, entry.amount)
-  const released = entry.amount - final
-  const index = row.meters.findIndex(meter => meter.meterId === entry.meterId)
-  const meter = index === -1 ? undefined : row.meters[index]!
-  const meters = [...row.meters]
-  if (meter && released !== 0) {
-    meters[index] = {
-      ...meter,
-      balance: meter.balance + released,
-      consumedUnits: Math.max(0, meter.consumedUnits - released),
-    }
-  }
-  await ctx.db.patch('billingEntitlements', row._id, { meters, pendingSpends: remaining, updatedAt: now })
-  const held = meter?.balance ?? 0
-  return {
-    settled: true,
-    released,
-    balance: held + released,
-    balanceBefore: held + entry.amount,
-    releaseJobId: entry.releaseJobId,
-  }
-}
-
-/**
- * Drop a reservation after its provider event ingested — balance stays spent.
- * Pass `finalAmount` when the actual cost came in under the reserved estimate
- * and the remainder goes back to the balance in the same transaction.
+ * With `spend`, a settle that comes after its hold lapsed or was released
+ * takes the amount from the balance then, below zero if it must: the work was
+ * done, and the credits had gone back. One the history already has takes
+ * nothing.
  *
- * Returns nothing: this is the shape the app-side `settleSpend` calls, and its
- * declared reference (see `BillingComponents` in `integrations/billing.ts`)
- * types the return as `null`. {@link finalize} is the same operation for
- * callers that need the numbers back.
- */
-export const settle = mutation({
-  args: { userId: v.string(), externalId: v.string(), finalAmount: v.optional(v.number()) },
-  returns: v.null(),
-  handler: async (ctx, { userId, externalId, finalAmount }) => {
-    if (finalAmount !== undefined) assertAmount(finalAmount, 'settle: `finalAmount`', { orZero: true })
-    await closeReservation(ctx, userId, externalId, finalAmount)
-    return null
-  },
-})
-
-/**
- * {@link settle}, reporting what it did: how much of the reservation went back
- * to the balance, where the balance landed, and the auto-release job the
- * caller can now cancel. `setupAi` settles through this one — it needs the
- * balance to fire the low-balance hook and the job id to cancel the abandoned
- * stream timer.
+ * `balanceBefore` is what the balance would be *without* this spend, so a
+ * caller can tell whether the spend crossed a low-balance threshold: the
+ * crossing, not the level, is what a notification hook fires on. Other
+ * in-flight reservations are not added back: each spend's crossing is judged
+ * against the balance its own siblings have already committed to.
  */
 export const finalize = mutation({
-  args: { userId: v.string(), externalId: v.string(), finalAmount: v.optional(v.number()) },
+  args: {
+    userId: v.string(),
+    externalId: v.string(),
+    finalAmount: v.optional(v.number()),
+    /** What the usage history records, and where the spend's overage is mirrored. Left out, nothing is recorded, and a hold that is gone is not charged. */
+    spend: v.optional(v.object({ meterId: v.string(), name: v.string(), amount: v.number(), mirror: v.optional(vUsageMirror) })),
+  },
   returns: v.object({
-    /** `false` when there was nothing to settle (already closed, or pruned). */
     settled: v.boolean(),
-    /** Reserved minus actual — credits handed back to the balance. */
     released: v.number(),
-    /** The meter's balance after settling. */
     balance: v.number(),
-    /** The meter's balance as of before this spend reserved. */
     balanceBefore: v.number(),
-    /** The scheduled auto-release recorded by `attachReleaseJob`, if any. */
     releaseJobId: v.optional(v.string()),
   }),
-  handler: async (ctx, { userId, externalId, finalAmount }) => {
+  handler: async (ctx, { userId, externalId, finalAmount, spend }) => {
     if (finalAmount !== undefined) assertAmount(finalAmount, 'finalize: `finalAmount`', { orZero: true })
-    return closeReservation(ctx, userId, externalId, finalAmount)
+    if (spend) assertAmount(spend.amount, 'finalize: `spend.amount`')
+    const row = await entitlementOf(ctx, userId)
+    // No row: the entity's data was erased, and a late settle brings none of it back.
+    if (!row) return NOTHING_SETTLED
+    const now = Date.now()
+    const { meters, holds } = lapsed(row, now, externalId)
+    const hold = holds.find(entry => entry.externalId === externalId)
+    const write = (after: Array<typeof vEntitlementMeter.type>) => ctx.db.patch('billingEntitlements', row._id, { meters: after, ...holdFields(holds.filter(entry => entry !== hold)), updatedAt: now })
+    const balanceOf = (of: Array<typeof vEntitlementMeter.type>, meterId: string) => of.find(meter => meter.meterId === meterId)?.balance ?? 0
+    if (!hold) {
+      const amount = Math.min(finalAmount ?? spend?.amount ?? 0, spend?.amount ?? 0)
+      if (!spend || amount === 0 || await usageOf(ctx, userId, externalId)) {
+        await write(meters)
+        return NOTHING_SETTLED
+      }
+      const balanceBefore = balanceOf(meters, spend.meterId)
+      await write(giveBack(meters, spend.meterId, -amount))
+      await recordUsage(ctx, { userId, externalId, meterId: spend.meterId, name: spend.name, amount, overage: Math.max(0, amount - Math.max(0, balanceBefore)), mirror: spend.mirror })
+      return { settled: true, released: 0, balance: balanceBefore - amount, balanceBefore }
+    }
+    const final = Math.min(finalAmount ?? hold.amount, hold.amount)
+    const released = hold.amount - final
+    const after = giveBack(meters, hold.meterId, released)
+    await write(after)
+    // What was handed back comes off the overage first: the credits covered the rest.
+    if (spend && final > 0) await recordUsage(ctx, { userId, externalId, meterId: hold.meterId, name: spend.name, amount: final, overage: Math.max(0, (hold.overage ?? 0) - released), mirror: spend.mirror })
+    const balance = balanceOf(after, hold.meterId)
+    return { settled: true, released, balance, balanceBefore: balance + final, ...(hold.releaseJobId === undefined ? {} : { releaseJobId: hold.releaseJobId }) }
   },
 })
 
@@ -350,11 +346,11 @@ export const attachReleaseJob = mutation({
     const row = await entitlementOf(ctx, userId)
     if (!row) return null
     const now = Date.now()
-    const pending = activePendings(row.pendingSpends, now)
-    if (!pending.some(entry => entry.externalId === externalId)) return null
+    const { meters, holds } = lapsed(row, now)
+    if (!holds.some(entry => entry.externalId === externalId)) return null
     await ctx.db.patch('billingEntitlements', row._id, {
-      pendingSpends: pending.map(entry =>
-        entry.externalId === externalId ? { ...entry, releaseJobId: jobId } : entry),
+      meters,
+      ...holdFields(holds.map(entry => entry.externalId === externalId ? { ...entry, releaseJobId: jobId } : entry)),
       updatedAt: now,
     })
     return null
@@ -375,6 +371,26 @@ export const attachReleaseJob = mutation({
  * again, keeps what it would charge without a moment in which another
  * spend could take it.
  */
+/**
+ * Hand a reservation's credits back to the balance, all but `keep` of
+ * them: nothing when the entity or the reservation is gone. What
+ * {@link release} does, and the 0.7 migration of a 0.6 job's owed charge.
+ */
+export async function releaseReservation(ctx: MutationCtx, userId: string, externalId: string, keep?: number): Promise<void> {
+  const row = await entitlementOf(ctx, userId)
+  if (!row) return
+  const now = Date.now()
+  const { meters, holds } = lapsed(row, now, externalId)
+  const hold = holds.find(candidate => candidate.externalId === externalId)
+  if (!hold) return
+  const kept = Math.min(keep ?? 0, hold.amount)
+  await ctx.db.patch('billingEntitlements', row._id, {
+    meters: giveBack(meters, hold.meterId, hold.amount - kept),
+    ...holdFields(holds.flatMap(candidate => candidate !== hold ? [candidate] : kept > 0 ? [{ ...candidate, amount: kept }] : [])),
+    updatedAt: now,
+  })
+}
+
 export const release = mutation({
   args: {
     userId: v.string(),
@@ -385,159 +401,40 @@ export const release = mutation({
   returns: v.null(),
   handler: async (ctx, { userId, externalId, keep }) => {
     if (keep !== undefined) assertAmount(keep, 'release: `keep`', { orZero: true })
-    const row = await entitlementOf(ctx, userId)
-    if (!row) return null
-    const now = Date.now()
-    const pending = activePendings(row.pendingSpends, now)
-    const entry = pending.find(candidate => candidate.externalId === externalId)
-    if (!entry) return null
-    const kept = Math.min(keep ?? 0, entry.amount)
-    const back = entry.amount - kept
-    const meters = row.meters.map(meter => meter.meterId === entry.meterId
-      ? {
-          ...meter,
-          balance: meter.balance + back,
-          consumedUnits: Math.max(0, meter.consumedUnits - back),
-        }
-      : meter)
-    await ctx.db.patch('billingEntitlements', row._id, {
-      meters,
-      pendingSpends: pending.flatMap(candidate => candidate.externalId !== externalId ? [candidate] : kept > 0 ? [{ ...candidate, amount: kept }] : []),
-      updatedAt: now,
-    })
+    await releaseReservation(ctx, userId, externalId, keep)
     return null
   },
 })
 
 /**
- * Drop every in-flight spend reservation for one entity without re-crediting
- * the meters. Used after a refund: the provider's balance is already the
- * truth, and `upsert`'s re-subtraction of active reservations would push the
- * cache below it. The reserving flows self-heal — their `settle`/`release`
- * finds nothing, and the next sync is authoritative.
+ * How long a welcome grant is remembered: a person who signs up again within
+ * the year gets no second one. Its digest goes with the maintenance pass.
  */
-export const clearPendingSpends = mutation({
-  args: { userId: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { userId }) => {
-    const row = await entitlementOf(ctx, userId)
-    if (!row) return null
-    await ctx.db.patch('billingEntitlements', row._id, { pendingSpends: [], updatedAt: Date.now() })
-    return null
-  },
-})
-
-/**
- * Optimistically re-credit a meter after a refund event ingested (sum meters
- * only — see `refundCredits`). The next provider sync overwrites with truth.
- */
-/**
- * Credit a meter ahead of the provider (a refund, welcome credits), once per
- * `externalId`: a meter the cache does not list yet is added with the
- * credit, and the credit is kept from a provider read for a few minutes
- * ({@link PENDING_CREDIT_TTL_MS}). Nothing for an entity never synced.
- */
-export const credit = mutation({
-  args: { userId: v.string(), meterId: v.string(), amount: v.number(), externalId: v.optional(v.string()) },
-  returns: v.null(),
-  handler: async (ctx, { userId, meterId, amount, externalId }) => {
-    assertAmount(amount, 'credit: `amount`')
-    const row = await entitlementOf(ctx, userId)
-    if (!row) return null
-    const now = Date.now()
-    const credits = activeCredits(row.pendingCredits, now)
-    if (externalId !== undefined && credits.some(entry => entry.externalId === externalId)) return null
-    const known = row.meters.some(meter => meter.meterId === meterId)
-    const meters = known
-      ? row.meters.map(meter => meter.meterId === meterId
-          ? {
-              ...meter,
-              balance: meter.balance + amount,
-              consumedUnits: Math.max(0, meter.consumedUnits - amount),
-            }
-          : meter)
-      : [...row.meters, { meterId, consumedUnits: 0, creditedUnits: 0, balance: amount }]
-    await ctx.db.patch('billingEntitlements', row._id, {
-      meters,
-      ...(externalId === undefined ? {} : { pendingCredits: [...credits, { meterId, amount, externalId, at: now }] }),
-      updatedAt: now,
-    })
-    return null
-  },
-})
+export const WELCOME_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 
 /**
  * Take a person's one welcome grant for a billing entity: `true` when the
- * address (its hash) has none yet, or this entity already holds it (a retry,
+ * address (its keyed hash, and under `previous` the ones the older live
+ * auth secrets gave it) has none yet, or this entity already holds it (a retry,
  * a second start of the same entity); `false` once another entity has it,
  * and for an entity an account's erasure is deleting: its mark is set
  * before the erasure runs, so no row it already cleared can name the entity
  * again.
  */
 export const claimWelcome = mutation({
-  args: { address: v.string(), entityId: v.string() },
+  args: { address: v.string(), previous: v.optional(v.array(v.string())), entityId: v.string() },
   returns: v.boolean(),
-  handler: async (ctx, { address, entityId }) => {
+  handler: async (ctx, { address, previous = [], entityId }) => {
     if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entityId)).first()) return false
-    const taken = await ctx.db.query('billingWelcomes').withIndex('address', q => q.eq('address', address)).first()
-    if (taken) return taken.entityId === entityId
+    for (const digest of [address, ...previous]) {
+      const taken = await ctx.db.query('billingWelcomes').withIndex('address', q => q.eq('address', digest)).first()
+      if (!taken) continue
+      // Found under an older secret: moved to the current one, so it outlives the older one's retirement.
+      if (digest !== address) await ctx.db.patch('billingWelcomes', taken._id, { address })
+      return taken.entityId === entityId
+    }
     await ctx.db.insert('billingWelcomes', { address, entityId, at: Date.now() })
     return true
-  },
-})
-
-/** Read the live-metadata snapshot (and the name) for a set of benefits (feature gating join). */
-export const getBenefitMetadata = query({
-  args: { benefitIds: v.array(v.string()) },
-  returns: v.array(v.object({
-    benefitId: v.string(),
-    metadata: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
-    description: v.optional(v.string()),
-    updatedAt: v.number(),
-  })),
-  handler: async (ctx, { benefitIds }) => {
-    const rows = await Promise.all(benefitIds.map(benefitId =>
-      ctx.db
-        .query('billingBenefitMetadata')
-        .withIndex('benefitId', q => q.eq('benefitId', benefitId))
-        .unique(),
-    ))
-    return rows
-      .filter(row => row !== null)
-      .map(row => ({
-        benefitId: row.benefitId,
-        metadata: row.metadata,
-        ...(row.description === undefined ? {} : { description: row.description }),
-        updatedAt: row.updatedAt,
-      }))
-  },
-})
-
-/**
- * Upsert benefit-metadata snapshots (post-sync, or from a benefit.updated
- * webhook). An entry without a description keeps the one the row has.
- */
-export const upsertBenefitMetadata = mutation({
-  args: {
-    entries: v.array(v.object({
-      benefitId: v.string(),
-      metadata: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
-      description: v.optional(v.string()),
-    })),
-  },
-  returns: v.null(),
-  handler: async (ctx, { entries }) => {
-    const now = Date.now()
-    for (const entry of entries) {
-      const existing = await ctx.db
-        .query('billingBenefitMetadata')
-        .withIndex('benefitId', q => q.eq('benefitId', entry.benefitId))
-        .unique()
-      const description = entry.description === undefined ? {} : { description: entry.description }
-      if (existing) await ctx.db.patch('billingBenefitMetadata', existing._id, { metadata: entry.metadata, ...description, updatedAt: now })
-      else await ctx.db.insert('billingBenefitMetadata', { ...entry, updatedAt: now })
-    }
-    return null
   },
 })
 
@@ -560,7 +457,7 @@ export const clear = mutation({
 /**
  * Forget one billing entity: delete its entitlement cache row(s). The
  * erasure half of account deletion (`billing.forgetEntity`, typically from
- * the `onUserDeleted` auth hook) — the provider keeps its own customer
+ * the `user:deleted` hook) — the provider keeps its own customer
  * record; this only drops the cache derived from it. A no-op for an unknown
  * entity.
  */
@@ -587,36 +484,6 @@ export const deleteByUser = mutation({
       await ctx.db.delete('billingQuotaKeys', row._id)
     }
     return null
-  },
-})
-
-/**
- * Note that a billing entity counts a plan quota, once per entity and key:
- * `billing.requireQuota` calls it with the first claim, in the same
- * transaction, so a refused or failed claim notes nothing.
- */
-export const recordQuotaKey = mutation({
-  args: { userId: v.string(), key: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { userId, key }) => {
-    const existing = await ctx.db.query('billingQuotaKeys').withIndex('userId_key', q => q.eq('userId', userId).eq('key', key)).first()
-    if (!existing) await ctx.db.insert('billingQuotaKeys', { userId, key })
-    return null
-  },
-})
-
-/**
- * Every plan quota a billing entity has counted, by key: what
- * `billing.forgetEntity` resets in the app's counter before
- * `deleteByUser` drops these rows.
- */
-export const quotaKeys = query({
-  args: { userId: v.string() },
-  returns: v.array(v.string()),
-  handler: async (ctx, { userId }) => {
-    // An app declares a handful of quotas; the bound only keeps the read finite.
-    const rows = await ctx.db.query('billingQuotaKeys').withIndex('userId_key', q => q.eq('userId', userId)).take(1000)
-    return rows.map(row => row.key)
   },
 })
 
@@ -647,50 +514,6 @@ export const recordSubscriptionChange = mutation({
     return null
   },
 })
-
-const vSubscriptionState = v.object({ status: v.string(), ending: v.boolean(), ended: v.boolean() })
-
-/** Write a subscription's noted state, beside the plan change it may have recorded: `modifiedAt` 0 lets any recorded one write over it. */
-async function writeSubscriptionState(ctx: MutationCtx, subscriptionId: string, userId: string, state: Infer<typeof vSubscriptionState> | null, keep: boolean): Promise<Infer<typeof vSubscriptionState> | null> {
-  const existing = await ctx.db
-    .query('billingSubscriptionChanges')
-    .withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId))
-    .first()
-  if (!existing) await ctx.db.insert('billingSubscriptionChanges', { subscriptionId, userId, pendingChange: null, resumesAt: null, modifiedAt: 0, state })
-  else if (!keep || existing.state === undefined) await ctx.db.patch('billingSubscriptionChanges', existing._id, { state })
-  return existing?.state ?? null
-}
-
-/**
- * Note the state a subscription is in before a delivery on Stripe, Dodo or
- * Creem saves it (`null` for none yet), unless one is noted already: the
- * first delivery to read it fixes what {@link swapSubscriptionState} judges
- * the next state against, so a delivery that reads the row another one just
- * saved can't hide that one's change.
- */
-export const noteSubscriptionState = mutation({
-  args: { subscriptionId: v.string(), userId: v.string(), state: v.union(v.null(), vSubscriptionState) },
-  returns: v.null(),
-  handler: async (ctx, { subscriptionId, userId, state }) => {
-    await writeSubscriptionState(ctx, subscriptionId, userId, state, true)
-    return null
-  },
-})
-
-/**
- * Note the state a delivery leaves a subscription in on Stripe, Dodo or
- * Creem (its status, whether it is set to end, whether it ended), and answer
- * the one noted before it, `null` for none: in one transaction, so two
- * deliveries of the same change at once (Dodo sends `subscription.updated`
- * beside each of its events) find it changed once between them, and its
- * start, cancellation, failed renewal and end are each recorded once.
- */
-export const swapSubscriptionState = mutation({
-  args: { subscriptionId: v.string(), userId: v.string(), state: vSubscriptionState },
-  returns: v.union(v.null(), vSubscriptionState),
-  handler: async (ctx, { subscriptionId, userId, state }) => writeSubscriptionState(ctx, subscriptionId, userId, state, false),
-})
-
 /**
  * The recorded plan changes and resume dates of these subscriptions, with
  * the provider time each was recorded at: one indexed read per id, so an
@@ -781,7 +604,7 @@ export const userByCustomer = query({
 })
 
 /** Whether a member row's role — comma-separated when it holds several — names the owner. */
-function isOwnerRole(role: string): boolean {
+export function isOwnerRole(role: string): boolean {
   return role.split(',').some(entry => entry.trim() === 'owner')
 }
 
@@ -838,9 +661,13 @@ export const entityProfile = query({
 })
 
 /** The trial rows of one owner: a bounded read, since an owner holds few workspaces. */
-function ownerTrials(ctx: MutationCtx, ownerUserId: string) {
+function ownerTrials(ctx: QueryCtx, ownerUserId: string) {
   return ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', ownerUserId)).take(OWNED_ENTITIES_CAP)
 }
+
+/** Whether the owner of these rows has their trial left for this entity: none ran, and no other entity's checkout opened less than `holdMs` ago holds it. */
+const leftFor = (rows: Doc<'billingTrials'>[], { entityId, holdMs }: { entityId: string, holdMs: number }): boolean =>
+  !rows.some(row => row.used || (row.entityId !== entityId && Date.now() - row.at < holdMs))
 
 /**
  * Whether a checkout for this entity may offer its owner a trial, decided
@@ -854,14 +681,20 @@ export const claimTrial = mutation({
   args: { ownerUserId: v.string(), entityId: v.string(), holdMs: v.number() },
   returns: v.boolean(),
   handler: async (ctx, { ownerUserId, entityId, holdMs }) => {
-    const now = Date.now()
     const rows = await ownerTrials(ctx, ownerUserId)
-    if (rows.some(row => row.used || (row.entityId !== entityId && now - row.at < holdMs))) return false
+    if (!leftFor(rows, { entityId, holdMs })) return false
     const own = rows.find(row => row.entityId === entityId)
-    if (own) await ctx.db.patch('billingTrials', own._id, { at: now })
-    else await ctx.db.insert('billingTrials', { ownerUserId, entityId, used: false, at: now })
+    if (own) await ctx.db.patch('billingTrials', own._id, { at: Date.now() })
+    else await ctx.db.insert('billingTrials', { ownerUserId, entityId, used: false, at: Date.now() })
     return true
   },
+})
+
+/** What `claimTrial` would answer now, for a page that says whether a trial is left: it holds nothing. */
+export const trialLeft = query({
+  args: { ownerUserId: v.string(), entityId: v.string(), holdMs: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { ownerUserId, ...asked }) => leftFor(await ownerTrials(ctx, ownerUserId), asked),
 })
 
 /** Record that an entity's subscription started its owner's one trial. Idempotent. */

@@ -28,23 +28,17 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Export | What it is |
 |---|---|
-| `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
-| `setupAi()` | Configure the AI rails over billing + rate limiting + streaming. |
-| `arachnidShield()` | Project Arachnid Shield (the Canadian Centre for Child Protection): a match of an image's hashes against known child sexual abuse material, free once your organization is vetted. |
-| `azureContentSafety()` | Azure AI Content Safety, on your own Azure resource: text and images, in the region you created it in (processing stays there, and inputs are neither stored nor trained on). |
-| `openaiModeration()` | OpenAI's moderation endpoint (`omni-moderation-latest`), free with an OpenAI API key: text and images. |
 | `DEFAULT_THRESHOLDS` | The score at or above which a category flags the content. |
 | `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
-| `defineJobQueue()` | Declare the app's generation queue, once, in `backend/jobs.ts`: kinds of jobs (`jobs.define`) run their steps (`jobs.step`) in a fair line with tiers from plan features, each model under a limit that adapts to `429`s, credits held while a job waits, charged when it starts and refunded when it fails, and each job's cost reported to the billing provider. |
-| `vJobEnd` | How a job ended, as `onJobEnd` receives it: use these as your function's `args` (`internalMutation({ args: vJobEnd, handler })`). |
-| `vOwedCharge` | How an owed charge ended, as `onOwedCharge` receives it: use these as your function's `args` (`internalMutation({ args: vOwedCharge, handler })`). |
+| `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
+| `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
 
-Types: `AiRateLimiter`, `AiComponents`, `AiBudget`, `AiSpendLimit`, `CreditsBalanceEvent`, `AiCreditsConfig`, `AiModel`, `AiGateway`, `ModelRoutes`, `InferenceRegion`, `MeteredModel`, `ModelStatus`, `SetupAiConfig`, `AiGuestConfig`, `GuestClaim`, `MeteredUsage`, `FinalizedCost`, `ReportedCost`, `MeteredCost`, `MeteredContext`, `MeteredActionConfig`, `MeteredStreamConfig`, `PersonCost`, `AiCosts`, `AiApi`, `Ai`, `ModelPrice`, `TokenPriceTable`, `TokenUsage`, `GeneratedImage`, `ImageStoreContext`, `JobProvenance`, `ProvenanceConfig`, `StoreImageOptions`, `Chat`, `ChatConfig`, `ChatMessage`, `ChatReply`, `ChatThread`, `AiEmbeddingModel`, `Knowledge`, `KnowledgeAddCost`, `KnowledgeApi`, `KnowledgeConfig`, `KnowledgeDocument`, `KnowledgePassage`, `ModerationConfig`, `ModerationCtx`, `ModerationFlag`, `ModerationInput`, `ModerationLog`, `ModerationStatement`, `ModerationSubject`, `ModerationVerdict`, `AzureContentSafetyOptions`, `KnownAbuseProvider`, `ModerationImage`, `ModerationProvider`, `ProviderEnv`, `ProviderInput`, `CategoryScore`, `ModerationCategory`, `ProviderReading`, `AdminJobView`, `CancelOptions`, `DefineJobQueueOptions`, `EnqueueOptions`, `GuestJobs`, `JobContext`, `JobDefinition`, `JobChargeOptions`, `JobEnd`, `JobModelLimit`, `JobOwed`, `JobProgress`, `JobRecord`, `JobQueue`, `JobQueueApi`, `JobQueueComponents`, `JobStepContext`, `JobStepDefinition`, `JobTier`, `JobView`, `OnJobEnd`, `OnOwedCharge`, `OwedCharge`, `QueueChange`, `StepJob`, `StepResult`, `AiImageModel`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|
@@ -66,10 +60,10 @@ Types: `AiRateLimiter`, `AiComponents`, `AiBudget`, `AiSpendLimit`, `CreditsBala
 
 | Name | Capability | Read on | Tier | Without it |
 |---|---|---|---|---|
-| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under setupAi({ gateway: 'vercel' }) it is refused everywhere |
-| `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | azureContentSafety() refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
+| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
+| `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | Azure AI Content Safety refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
-| `SECOND_OPINION_KEY` | ai | deployment | optional | openaiModeration() refuses every check it is asked for, so a score in the gray band is refused as unchecked |
-| `KNOWN_ABUSE_KEY` | ai | deployment | optional | arachnidShield() refuses every check, so every image the app moderates is refused as unchecked |
+| `SECOND_OPINION_KEY` | ai | deployment | optional | the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked |
+| `KNOWN_ABUSE_KEY` | ai | deployment | optional | Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked |
 | `PROVENANCE_PRIVATE_KEY` | ai | deployment | optional | generated images are stored with the IPTC source type and no signed C2PA manifest (`ai.provenance_unsigned`); `doctor --prod` fails once the backend turns provenance on |
 | `PROVENANCE_CERTIFICATE` | ai | deployment | optional | as without PROVENANCE_PRIVATE_KEY: the two sign together |

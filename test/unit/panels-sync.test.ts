@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BASE, BASE_LINE, drift, expected, mountRoutes, OWNED, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MOUNT, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
 import { routes as siteRoutes } from '../../website/backend/routes'
 import { MODULE_PAGES } from '../../website/shared/module-pages'
@@ -43,7 +43,7 @@ describe('the sync', () => {
   })
 
   it('keeps the site\'s own files in place, and writes none of them', () => {
-    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/personas.ts', 'backend/billing.generated.ts', 'backend/paths.generated.ts', 'backend/_generated/api.d.ts']
+    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/personas.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
     for (const file of own) {
       expect(existsSync(join(TARGET, file)), file).toBe(true)
       expect(OWNED.some(pattern => pattern.test(file)), file).toBe(true)
@@ -57,7 +57,7 @@ describe('the sync', () => {
     expect(targetOf('app/layouts/default.vue')).toBe('layouts/panels.vue')
     expect(targetOf('app/pages/index.vue')).toBe('pages/playground/index.vue')
     expect(targetOf('backend/strips.ts')).toBe('backend/strips.ts')
-    for (const file of ['app/app.vue', 'app/app.config.ts', 'app/assets/main.css', 'backend/billing.generated.ts', 'backend/paths.generated.ts', 'backend/strips.test.ts', 'nuxt.config.ts', 'package.json', 'test/app/strips.test.ts']) {
+    for (const file of ['app/app.vue', 'app/app.config.ts', 'app/assets/main.css', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/strips.test.ts', 'nuxt.config.ts', 'package.json', 'test/app/strips.test.ts']) {
       expect(targetOf(file), file).toBeNull()
     }
   })
@@ -74,6 +74,17 @@ describe('the mount', () => {
     expect(() => mountRoutes('export const base = \'/x\'\n')).toThrow(BASE_LINE)
   })
 
+  it('mounts the docs demos\' sharded counter beside Panels\' components, which mount none', () => {
+    const template = read('templates/panels/backend/convex.config.ts')
+    expect(template).not.toContain(SITE_MOUNT.from)
+    const site = read('website/backend/convex.config.ts')
+    expect(site).toBe(mountSiteComponents(template))
+    expect(site).toContain(`import ${SITE_MOUNT.local} from '${SITE_MOUNT.from}'\n`)
+    expect(site.split('\n').filter(line => line.startsWith('app.use(')).at(-1)).toBe(`app.use(${SITE_MOUNT.local})`)
+    expect(read('website/backend/counter.ts')).toContain(`components.${SITE_MOUNT.local}`)
+    expect(() => mountSiteComponents('export default 1\n')).toThrow(/app\.use/)
+  })
+
   it('moves Panels\' pages and leaves the site\'s own where they are', () => {
     const dir = '/site/pages'
     const pages = [
@@ -85,7 +96,7 @@ describe('the mount', () => {
       { path: '/playground/offline', file: `${dir}/playground/offline.vue` },
       { path: '/login', file: `${dir}/login.vue` },
       { path: '/:lang?/:slug(.*)*', file: `${dir}/[[lang]]/[...slug].vue` },
-      { path: '/pricing', file: '/module/runtime/vue/pages/pricing.vue' },
+      { path: '/pricing', file: '/module/runtime/pages/pricing.vue' },
     ]
     mountPanelsPages(pages, dir)
     expect(pages.map(page => page.path)).toEqual(['/playground/strips', '/playground/strips/:id()', '/playground/welcome', '/playground/admin/demo', '/playground', '/playground/offline', '/login', '/:lang?/:slug(.*)*', '/pricing'])
@@ -101,8 +112,9 @@ describe('the mount', () => {
     for (const path of Object.values(MODULE_PAGES)) expect(path.startsWith(`${BASE}/`), path).toBe(true)
   })
 
-  it('shows the codes it sends on the sign-in page: the site\'s login reads the sandbox inbox Panels exports', () => {
-    expect(read('templates/panels/backend/email.ts')).toMatch(/^export const \{ getSandboxInbox \} = email\.api$/m)
+  it('shows the codes it sends on the sign-in page: the site\'s login reads the sandbox inbox Panels deploys', () => {
+    expect(read('templates/panels/backend/backend.ts')).toMatch(/^export \* from 'nuxt-backend\/api'$/m)
+    expect(JSON.parse(read('templates/panels/backend/api.lock.json')).functions).toHaveProperty('getSandboxInbox')
     expect(read('website/pages/login.vue')).toMatch(/SandboxInbox/)
   })
 

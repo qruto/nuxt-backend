@@ -1,0 +1,28 @@
+{
+  "entry": "./data",
+  "kind": "convex",
+  "source": "src/convex/entries/data.ts",
+  "exports": [
+    "DEFAULT_ACCEPTED_TYPES",
+    "DEFAULT_MAX_FILE_SIZE",
+    "MAX_SIGNED_URL_TTL",
+    "SIGNED_URL_TTL",
+    "search",
+    "sniffContentType",
+    "stripImageMetadata"
+  ],
+  "types": [
+    "AcceptUploadOptions",
+    "FileOwner",
+    "PresenceOptions",
+    "ResolvedShareLink",
+    "RoomMember",
+    "SearchOptions",
+    "ShareLink",
+    "ShareableOptions",
+    "StorageOptions",
+    "StoredFile",
+    "WorkflowId",
+    "WorkflowStatus"
+  ]
+}

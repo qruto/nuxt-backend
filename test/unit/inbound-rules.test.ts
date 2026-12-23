@@ -13,7 +13,7 @@ import {
   replyAddressFor,
   replyTokenOf,
   routeOf,
-} from '../../src/convex/inbound-rules'
+} from '../../src/convex/email/inbound/rules'
 
 describe('addresses', () => {
   it('takes a bare address and a named one apart, in lower case', () => {

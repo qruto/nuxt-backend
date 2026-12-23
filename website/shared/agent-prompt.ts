@@ -4,7 +4,7 @@
 // references/install.md is the install guide; `skills add -y` puts it under
 // .agents/skills/.
 export const AGENT_PROMPT = [
-  'Install nuxt-backend, the all-in-one SaaS backend for Nuxt on Convex, in this project:',
+  'Install nuxt-backend, the backend for client apps on Nuxt and Convex, in this project:',
   'run `npx -y skills@1.7.0 add https://nuxt-backend.dev --skill nuxt-backend -y`,',
   'then follow .agents/skills/nuxt-backend/references/install.md.',
 ].join('\n')

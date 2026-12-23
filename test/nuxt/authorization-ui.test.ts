@@ -67,20 +67,20 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
 }))
 vi.mock('nuxt-convex-module/client', () => ({
   useConvex: () => ({ setAuth }),
-  // No connection is provided here: useAuth().isReady reads the session alone.
+  // No connection is provided here: useAuth().isAuthenticated reads the session alone.
   ConvexAuthStateKey: Symbol('convex-auth-state'),
 }))
 
-const { useAuthSession: useAuth } = await import('../../src/runtime/vue/utils/auth-session')
-const { useWorkspace } = await import('../../src/runtime/vue/composables/use-workspace')
-const { useLoginFlow } = await import('../../src/runtime/vue/composables/use-login-flow')
-const { useActionState } = await import('../../src/runtime/vue/utils/action-state')
-const { getBackendError } = await import('../../src/runtime/vue/utils/backend-error')
-const { takeLocalSignOut } = await import('../../src/runtime/vue/utils/local-sign-out')
+const { useAuthSession: useAuth } = await import('#hub/auth-session')
+const { useWorkspace } = await import('../../src/runtime/auth/composables/use-workspace')
+const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
+const { useActions } = await import('../../src/runtime/core/utils/actions')
+const { getBackendError } = await import('../../src/runtime/core/utils/backend-error')
+const { takeLocalSignOut } = await import('../../src/runtime/auth/utils/local-sign-out')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('Gate')
-const { default: Gate } = await import('../../src/runtime/vue/components/shell/Gate.vue')
-const { useAuth: usePublicAuth } = await import('../../src/runtime/vue/composables/use-auth')
+const { default: Gate } = await import('../../src/runtime/shell/components/Gate.vue')
+const { useAuth: usePublicAuth } = await import('../../src/runtime/auth/composables/use-auth')
 
 /**
  * Mount a boundary as the browser hydrates a server render of it: what its
@@ -209,7 +209,7 @@ describe('extended useAuth', () => {
     const auth = inSetup(() => useAuth())
     client.updateUser.mockResolvedValueOnce({ data: null, error: { status: 400, message: 'Bad name', statusText: 'Bad Request' } })
     await expect(auth.updateUser({ name: '' })).rejects.toThrow('Bad name')
-    expect(auth.error.value?.message).toBe('Bad name')
+    expect(auth.error.value?.message).toBe('Something went wrong.')
     user.value = null
     await nextTick()
     expect(auth.error.value).toBeNull()
@@ -230,12 +230,24 @@ describe('extended useAuth', () => {
   it('hands an app only the session, the role, the visit and signing out', () => {
     user.value = { id: 'u1', role: 'support,admin', banned: false }
     const auth = inSetup(() => usePublicAuth())
-    expect(Object.keys(auth).sort()).toEqual(['hasRole', 'impersonating', 'isLoading', 'isReady', 'isSignedIn', 'role', 'session', 'signOut', 'user'])
+    expect(Object.keys(auth).sort()).toEqual(['hasRole', 'impersonating', 'isAdmin', 'isAuthenticated', 'isLoading', 'isSignedIn', 'role', 'session', 'signOut', 'user'])
     expect(auth.hasRole('admin')).toBe(true)
     expect(auth.isSignedIn.value).toBe(true)
-    expect(auth.isReady.value).toBe(true)
+    expect(auth.isAuthenticated.value).toBe(true)
     expect(auth.impersonating.value).toBe(false)
     expect(auth.user.value).toMatchObject({ id: 'u1', banned: false })
+  })
+
+  it('takes the server\'s word on who is an administrator, never the role\'s name', () => {
+    const auth = inSetup(() => usePublicAuth())
+    user.value = { id: 'u1', role: 'support', administrator: true }
+    expect(auth.isAdmin.value).toBe(true)
+    // An app whose `adminRoles` leave `admin` out.
+    user.value = { id: 'u1', role: 'admin', administrator: false }
+    expect(auth.isAdmin.value).toBe(false)
+    expect(auth.hasRole('admin')).toBe(true)
+    user.value = null
+    expect(auth.isAdmin.value).toBe(false)
   })
 })
 
@@ -283,7 +295,7 @@ describe('the backend:error hook', () => {
   })
 
   it('never hears a run marked silent', async () => {
-    const { run } = inSetup(() => useActionState())
+    const { run } = inSetup(() => useActions())
     expect(await heard(() => run(() => Promise.reject(new Error('read failed')), { silent: true }))).toEqual([])
     expect(await heard(() => run(() => Promise.reject(new Error('action failed'))))).toHaveLength(1)
   })
@@ -293,7 +305,7 @@ describe('<Gate role>', () => {
   const slots = {
     default: () => h('div', { id: 'granted' }, 'granted'),
     fallback: () => h('div', { id: 'denied' }, 'denied'),
-    placeholder: () => h('div', { id: 'pending' }, 'pending'),
+    loading: () => h('div', { id: 'pending' }, 'pending'),
   }
 
   it('renders placeholder while loading, fallback when signed out', () => {
@@ -470,7 +482,7 @@ describe('useWorkspace', () => {
     user.value = { id: 'u1' }
     activeOrganization.value = { data: null, isPending: false, error: { status: 500, message: 'Database down', statusText: 'Internal Server Error' } }
     const organization = inSetup(() => useWorkspace())
-    expect(organization.error.value).toMatchObject({ code: 'unavailable', message: 'Database down' })
+    expect(organization.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong.' })
 
     // An action's failure goes over the read's.
     client.organization.setActive.mockResolvedValueOnce({ data: null, error: { status: 403, code: 'NOT_A_MEMBER', message: 'Not a member', statusText: 'Forbidden' } })
@@ -487,7 +499,7 @@ describe('<Gate workspace>', () => {
   const slots = {
     default: (props: { workspace?: { name: string } }) => h('div', { id: 'inside' }, props.workspace?.name),
     fallback: () => h('div', { id: 'no-workspace' }),
-    placeholder: () => h('div', { id: 'pending' }),
+    loading: () => h('div', { id: 'pending' }),
   }
 
   it('renders fallback without an active workspace and the slot with one', () => {

@@ -93,7 +93,7 @@ async function logout() {
       <p class="muted">
         {{ billing.isSubscribed.value ? 'Subscribed' : 'Free plan' }} —
         webhooks arrive on the custom <code>/hooks/billing</code> path, and the
-        <code>order.paid</code> hook in <code>backend/billing.ts</code> writes
+        <code>billing:event</code> hook in <code>backend/backend.ts</code> writes
         each paid order to the app's own <code>orders</code> table.
       </p>
       <Gate feature="premium">

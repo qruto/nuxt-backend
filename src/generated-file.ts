@@ -1,13 +1,13 @@
 /**
  * The files the module writes into the functions directory from the app's
- * config (`brand.generated.ts`, `labels.generated.ts`): where each one is,
+ * config (`config.generated.ts`): where each one is,
  * and writing it only when its text changes, so a start that finds it
  * current touches nothing and the dev server reloads nothing.
  */
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { finding, type FindingId, type PreflightFinding } from './findings'
-import { resolveFunctionsDir } from './scaffold'
+import { finding, type FindingId, type PreflightFinding } from './diagnostics/findings'
+import { resolveFunctionsDir } from './functions-dir'
 import { readTextIfPresent } from './source-text'
 
 /** A generated file's location in the functions directory, relative to the project and absolute. */

@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { BillingCatalog } from '../convex/catalog'
-import { resolveFunctionsDir } from '../scaffold'
+import type { Catalog } from '../convex/billing/catalog'
+import { resolveFunctionsDir } from '../functions-dir'
 import type { DevtoolsCatalogSummary } from './rpc-types'
 
 /**
@@ -28,10 +28,11 @@ export async function readCatalogSummary(rootDir: string): Promise<DevtoolsCatal
   const empty = { meters: [], plans: [], packs: [], features: [], synced: [] }
   if (!existsSync(catalogPath)) return { status: 'missing', ...empty }
   try {
-    const catalog = (await importFresh<{ default?: BillingCatalog }>(catalogPath)).default ?? {}
+    const catalog = (await importFresh<{ default?: Catalog }>(catalogPath)).default ?? {}
     const generatedPath = join(dir, 'billing.generated.ts')
     const generated = existsSync(generatedPath)
-      ? (await importFresh<{ catalog?: Record<string, unknown> }>(generatedPath)).catalog ?? {}
+      // `products` by environment, then provider; 0.6 exported `catalog`, by environment alone.
+      ? await importFresh<{ products?: Record<string, unknown>, catalog?: Record<string, unknown> }>(generatedPath).then(module => module.products ?? module.catalog ?? {})
       : {}
     return {
       status: 'ok',

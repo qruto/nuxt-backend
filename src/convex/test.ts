@@ -1,29 +1,44 @@
-/// <reference types="vite/client" />
+/// <reference types="vite/client" preserve="true" />
+/**
+ * Test helpers for an app's Convex functions — `nuxt-backend/test`:
+ * {@link backendTest}, your app in `convex-test` with the
+ * `backend` component and every component the scaffold mounts;
+ * {@link asUser}, a caller signed in as a real session leaves one; and the
+ * helpers around them for uploads, billing state, scheduled work and storage
+ * URLs; and {@link fixtures}, the inputs a test hands them. Add
+ * `backendVitest()` from `nuxt-backend/test-utils` to the Vitest project
+ * that runs them.
+ *
+ * @module
+ */
 import { convexTest, type TestConvex } from 'convex-test'
-import { actionGeneric, componentsGeneric, type FunctionReference, type GenericSchema, queryGeneric, type SchemaDefinition } from 'convex/server'
-import { v } from 'convex/values'
+import { actionGeneric, componentsGeneric, type FunctionReference, type GenericSchema, mutationGeneric, queryGeneric, type SchemaDefinition } from 'convex/server'
+import { type GenericId, v } from 'convex/values'
 import actionCache from '@convex-dev/action-cache/test'
 import aggregate from '@convex-dev/aggregate/test'
 import batchWorker from '@convex-dev/batch-worker/test'
 import migrations from '@convex-dev/migrations/test'
 import persistentTextStreaming from '@convex-dev/persistent-text-streaming/test'
-import polar from '@convex-dev/polar/test'
 import rateLimiter from '@convex-dev/rate-limiter/test'
 import resend from '@convex-dev/resend/test'
-import shardedCounter from '@convex-dev/sharded-counter/test'
 import workflow from '@convex-dev/workflow/test'
 import workpool from '@convex-dev/workpool/test'
-import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, SIGN_IN_METHOD_CLAIM, type SignInMethod } from './constants.js'
+import { billingProviderName } from './billing/providers/index.js'
+import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, SIGN_IN_METHOD_CLAIM, type SignInMethod } from './core/constants.js'
 import schema from './components/backend/schema.js'
-import { installTestModels } from './test-models.js'
-import { installTestModerationProviders } from './test-moderation.js'
+import { installTestModels } from './ai/test-models.js'
+import { borderlineMarker, installTestModerationProviders, KNOWN_ABUSE_MARKER, unsafeMarker } from './ai/test-moderation.js'
 
-const modules = import.meta.glob('./components/backend/**/*.ts')
+// The component's modules as this file finds them: the TypeScript sources
+// in this repository, the built JavaScript where the package is installed
+// (`nuxt-backend/test` is served from `dist/convex`). Never a declaration,
+// which convex-test would read as a module of its own.
+const modules = import.meta.glob(['./components/backend/**/*.{ts,js}', '!./components/backend/**/*.d.ts'])
 
 /** The module the test kit adds to the `backend` component: an upload into its storage, as an upload URL leaves one. */
 const TEST_KIT_MODULE = './components/backend/testKit.ts'
 
-/** The test kit's own functions inside the component. Never deployed: only `register` mounts them. */
+/** The test kit's own functions inside the component. Never deployed: only the kit's `register` mounts them. */
 const testKitModule = {
   upload: actionGeneric({
     args: { bytes: v.bytes(), type: v.optional(v.string()) },
@@ -36,14 +51,23 @@ const testKitModule = {
       return id !== null && await ctx.db.system.get('_storage', id) !== null
     },
   }),
+  /** A billing row, whole: a subscription or an order as a delivery writes it, or the cached entitlements, a gift and an adapter's customer as 0.6 left them. Its id. For the package's own tests. */
+  putRecord: mutationGeneric({
+    args: { table: v.union(v.literal('billingSubscriptions'), v.literal('billingOrders'), v.literal('billingEntitlements'), v.literal('billingGifts'), v.literal('billingCommerceCustomers')), row: v.any() },
+    handler: async (ctx, { table, row }) => await ctx.db.insert(table, row),
+  }),
+  linkCustomer: mutationGeneric({
+    args: { provider: v.string(), entityId: v.string(), customerId: v.string() },
+    handler: async (ctx, { provider, entityId, customerId }) => {
+      await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: 'user', createdAt: Date.now() })
+    },
+  }),
 }
 
 /**
  * A component's test helper, as `@convex-dev/<name>/test` exports it.
- *
- * @experimental
  */
-export type ComponentTestKit = { register: (t: TestConvex<AnySchema>, name?: string) => unknown }
+type ComponentTestKit = { register: (t: TestConvex<AnySchema>, name?: string) => unknown }
 
 /**
  * The Agent and RAG components' test helpers, when the app installs them:
@@ -85,10 +109,10 @@ type AnySchema = SchemaDefinition<GenericSchema, boolean>
  * // `modules` is your functions directory's import.meta.glob
  * const t = convexTest(schema, modules)
  * component.register(t)
- * await t.query(components.backend.billing.getEntitlements, { ... })
+ * await t.query(components.backend.billing.getByUser, { userId: 'user_1' })
  * ```
  */
-export function register<Schema extends AnySchema>(
+function register<Schema extends AnySchema>(
   t: TestConvex<Schema>,
   name: string = 'backend',
 ): void {
@@ -109,14 +133,14 @@ export function register<Schema extends AnySchema>(
  * Your app under test: a fresh convex-test instance per call, with the
  * `backend` component and every component the scaffolded `convex.config.ts`
  * mounts (the action cache, aggregate, migrations, persistent text
- * streaming, the billing provider, the rate limiter, the sharded counter,
- * workflows and the workpool) registered under the names it mounts them by,
+ * streaming, the billing provider, the rate limiter, workflows and the
+ * workpool) registered under the names it mounts them by,
  * and the Agent and RAG components (`agent`, `rag`) when the app installs
  * them.
  * Call it once per test, so no test sees another's rows.
  *
  * The environment a deployment holds is set once, when
- * `defineBackendTestApp` runs, for each variable the test file has not set
+ * `backendTest` runs, for each variable the test file has not set
  * by then: `AUTH_SECRET` (signed file URLs, share links and invite codes
  * are keyed with it), `SITE_URL` (`https://app.test`, the origin of a
  * share link) and `CONVEX_SITE_URL` (`https://convex.test`, the origin of
@@ -130,7 +154,7 @@ export function register<Schema extends AnySchema>(
  * test helper: `{ generation: workflow }`, `workflow` from
  * `@convex-dev/workflow/test`.
  *
- * Each instance also has `upload` ({@link BackendTestApp}): a file sent
+ * Each instance also has `upload` ({@link BackendTest}): a file sent
  * into the `backend` component's storage, as an upload URL leaves it; and
  * `fileExists`: whether a file is still in that storage.
  *
@@ -142,11 +166,11 @@ export function register<Schema extends AnySchema>(
  *
  * @example
  * ```ts [backend/todos.test.ts]
- * import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+ * import { asUser, backendTest } from 'nuxt-backend/test'
  * import { api } from './_generated/api'
  * import schema from './schema'
  *
- * const testApp = defineBackendTestApp(schema, import.meta.glob('./**\/*.ts'))
+ * const testApp = backendTest(schema, import.meta.glob('./**\/*.ts'))
  *
  * test('a member adds a todo to their workspace', async () => {
  *   const ada = await asUser(testApp(), { workspace: true })
@@ -154,11 +178,11 @@ export function register<Schema extends AnySchema>(
  * })
  * ```
  */
-export function defineBackendTestApp<Schema extends AnySchema>(
+export function backendTest<Schema extends AnySchema>(
   appSchema: Schema,
   appModules: Record<string, () => Promise<unknown>>,
-  options: BackendTestAppOptions = {},
-): () => BackendTestApp<Schema> {
+  options: BackendTestOptions = {},
+): () => BackendTest<Schema> {
   // Every `provider/model` id answers with the AI SDK's mock, with no key.
   installTestModels()
   // Every moderation provider answers with its fake, from the markers the content holds.
@@ -167,10 +191,10 @@ export function defineBackendTestApp<Schema extends AnySchema>(
   setDeploymentEnv()
   const mounts = Object.entries(options.mounts ?? {})
   for (const [mount, kit] of mounts) {
-    if (typeof kit?.register !== 'function') throw new TypeError(`[nuxt-backend] defineBackendTestApp: mounts.${mount} is a component's test helper, the default export of its \`/test\` entry (\`import workflow from '@convex-dev/workflow/test'\`).`)
+    if (typeof kit?.register !== 'function') throw new TypeError(`[nuxt-backend] backendTest: mounts.${mount} is a component's test helper, the default export of its \`/test\` entry (\`import workflow from '@convex-dev/workflow/test'\`).`)
   }
   return () => {
-    // A fresh instance has stored nothing yet: what stubStorageFetch serves starts empty.
+    // A fresh instance has stored nothing yet: what stubStorage serves starts empty.
     storedFiles.clear()
     const t = convexTest(appSchema, appModules as Record<string, () => Promise<never>>) as unknown as TestConvex<Schema>
     supportMutationStorage()
@@ -181,9 +205,7 @@ export function defineBackendTestApp<Schema extends AnySchema>(
     aggregate.register(any)
     migrations.register(any)
     persistentTextStreaming.register(any)
-    polar.register(any)
     rateLimiter.register(any)
-    shardedCounter.register(any)
     workflow.register(any)
     workpool.register(any)
     for (const kit of optionalKits) kit?.register(any)
@@ -196,11 +218,11 @@ export function defineBackendTestApp<Schema extends AnySchema>(
 }
 
 /**
- * The options of {@link defineBackendTestApp}.
+ * The options of {@link backendTest}.
  *
  * @experimental
  */
-export interface BackendTestAppOptions {
+export interface BackendTestOptions {
   /**
    * Components your app mounts under a name of its own, beside the ones the
    * scaffold mounts: the mount name from `convex.config.ts`, and the
@@ -212,10 +234,8 @@ export interface BackendTestAppOptions {
 /**
  * A file {@link upload} sends: bytes (a Node `Buffer` included), a `Blob`
  * (its type kept), or text.
- *
- * @experimental
  */
-export type TestFile = Uint8Array | ArrayBuffer | Blob | string
+type TestFile = Uint8Array | ArrayBuffer | Blob | string
 
 /**
  * How {@link upload} sends a file.
@@ -228,18 +248,18 @@ export interface TestUploadOptions {
 }
 
 /**
- * Your app under test, from {@link defineBackendTestApp}: the convex-test instance, and `upload`.
+ * Your app under test, from {@link backendTest}: the convex-test instance, with `upload` and `fileExists`.
  *
  * @experimental
  */
-export type BackendTestApp<Schema extends AnySchema = AnySchema> = TestConvex<Schema> & {
+export type BackendTest<Schema extends AnySchema = AnySchema> = TestConvex<Schema> & {
   /**
    * Send a file into the `backend` component's storage, claimed by nobody,
    * as an upload URL leaves it, and return its storage id: what your
    * function then claims (`storage.claim`) or discards. With no file, a
-   * valid 2 × 2 PNG ({@link TEST_PNG}).
+   * valid 2 × 2 PNG (`fixtures.png`).
    */
-  upload: (file?: TestFile, options?: TestUploadOptions) => Promise<string>
+  upload: (file?: TestFile, options?: TestUploadOptions) => Promise<GenericId<'_storage'>>
   /**
    * Whether a file is in the `backend` component's storage, by its
    * storage id: `false` once it was deleted, or for an id it never held
@@ -268,23 +288,21 @@ function setDeploymentEnv(): void {
   for (const [key, value] of Object.entries(DEPLOYMENT_ENV)) env[key] ??= value
 }
 
-/**
- * A valid 2 × 2 PNG: what the storage check sniffs, strips and serves.
- *
- * @experimental
- */
-export const TEST_PNG: Uint8Array<ArrayBuffer> = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGN4Eq4nKy3GAMRAFgAZigNvRWdDygAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
+/** A valid 2 × 2 PNG: `fixtures.png`. */
+const png: Uint8Array<ArrayBuffer> = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGN4Eq4nKy3GAMRAFgAZigNvRWdDygAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
+
+type UploadRef = FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, GenericId<'_storage'>>
 
 /** The test kit's upload, by mount name, through the generic component refs. */
-function uploadRef(name: string): FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, string> {
-  return (componentsGeneric() as unknown as Record<string, { testKit: { upload: FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, string> } }>)[name]!.testKit.upload
+function uploadRef(name: string): UploadRef {
+  return (componentsGeneric() as unknown as Record<string, { testKit: { upload: UploadRef } }>)[name]!.testKit.upload
 }
 
 /**
  * Send a file into the `backend` component's storage, claimed by nobody,
  * as the browser leaves it after posting to an upload URL, and return its
- * storage id. With no file, a valid 2 × 2 PNG ({@link TEST_PNG}). An
- * instance from {@link defineBackendTestApp} has it as `t.upload()`.
+ * storage id. With no file, a valid 2 × 2 PNG (`fixtures.png`). An
+ * instance from {@link backendTest} has it as `t.upload()`.
  *
  * @experimental
  *
@@ -295,10 +313,10 @@ function uploadRef(name: string): FunctionReference<'action', 'internal', { byte
  */
 export async function upload<Schema extends AnySchema>(
   t: TestConvex<Schema>,
-  file: TestFile = TEST_PNG,
+  file: TestFile = png,
   options: TestUploadOptions = {},
   name: string = 'backend',
-): Promise<string> {
+): Promise<GenericId<'_storage'>> {
   const type = options.type ?? (file instanceof Blob && file.type ? file.type : undefined)
   const bytes = file instanceof Blob
     ? await file.arrayBuffer()
@@ -320,7 +338,7 @@ function existsRef(name: string): FunctionReference<'query', 'internal', { stora
  * Whether a file is in the `backend` component's storage, by its storage
  * id: what a test of a deletion, a sweep or an erasure checks. `false`
  * once the file is deleted, and for an id the storage never held. An
- * instance from {@link defineBackendTestApp} has it as `t.fileExists(id)`.
+ * instance from {@link backendTest} has it as `t.fileExists(id)`.
  *
  * @experimental
  *
@@ -356,8 +374,8 @@ let mutationStorage = false
 
 /**
  * Every file the latest test instance stored, by the SHA-256 (base64)
- * convex-test names its URL after: what {@link stubStorageFetch} serves.
- * Emptied each time {@link defineBackendTestApp} makes an instance.
+ * convex-test names its URL after: what {@link stubStorage} serves.
+ * Emptied each time {@link backendTest} makes an instance.
  */
 const storedFiles = new Map<string, Blob>()
 
@@ -413,19 +431,15 @@ function supportMutationStorage(): void {
   }
 }
 
-/**
- * Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist.
- *
- * @experimental
- */
-export const TEST_STORAGE_URL = 'https://some-deployment.convex.cloud/api/storage/'
+/** Where convex-test's `ctx.storage.getUrl` points: `fixtures.storageUrl`. */
+const storageUrl = 'https://some-deployment.convex.cloud/api/storage/'
 
 /**
- * How {@link stubStorageFetch} answers.
+ * How {@link stubStorage} answers.
  *
  * @experimental
  */
-export interface StubStorageFetchOptions {
+export interface StubStorageOptions {
   /**
    * What answers a request that is not for a stored file. Default: none, so
    * the call throws `No network under test` and the step that made it
@@ -442,7 +456,7 @@ export interface StubStorageFetchOptions {
  * function that puts the original `fetch` back: call it after the test.
  *
  * It serves the files stored by the latest instance of
- * {@link defineBackendTestApp}, uploads ({@link upload}) included: making
+ * {@link backendTest}, uploads ({@link upload}) included: making
  * an instance forgets the files of the ones before. A storage URL of no
  * stored file answers 404.
  *
@@ -451,21 +465,21 @@ export interface StubStorageFetchOptions {
  * @example
  * ```ts
  * let restoreFetch: () => void
- * beforeEach(() => { restoreFetch = stubStorageFetch() })
+ * beforeEach(() => { restoreFetch = stubStorage() })
  * afterEach(() => restoreFetch())
  * ```
  */
-export function stubStorageFetch(options: StubStorageFetchOptions = {}): () => void {
+export function stubStorage(options: StubStorageOptions = {}): () => void {
   const original = globalThis.fetch
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init)
-    if (request.url.startsWith(TEST_STORAGE_URL)) {
-      const file = storedFiles.get(decodeURIComponent(request.url.slice(TEST_STORAGE_URL.length)))
+    if (request.url.startsWith(storageUrl)) {
+      const file = storedFiles.get(decodeURIComponent(request.url.slice(storageUrl.length)))
       if (!file) return new Response('Not found', { status: 404 })
       return new Response(file.slice(), { headers: { 'content-type': file.type || 'application/octet-stream', 'content-length': String(file.size) } })
     }
     if (options.network) return options.network(request)
-    throw new Error(`[nuxt-backend] No network under test: ${request.method} ${request.url}. Pass stubStorageFetch({ network }) to answer it.`)
+    throw new Error(`[nuxt-backend] No network under test: ${request.method} ${request.url}. Pass stubStorage({ network }) to answer it.`)
   }
   return () => {
     globalThis.fetch = original
@@ -474,10 +488,8 @@ export function stubStorageFetch(options: StubStorageFetchOptions = {}): () => v
 
 /**
  * The fake timers {@link drain} steps: Vitest's `vi` after `vi.useFakeTimers()`.
- *
- * @experimental
  */
-export interface TestTimers {
+interface TestTimers {
   getTimerCount: () => number
   advanceTimersToNextTimer: () => unknown
   isFakeTimers?: () => boolean
@@ -498,7 +510,7 @@ export interface TestTimers {
  *
  * @experimental
  *
- * @param t - A test instance, e.g. from {@link defineBackendTestApp}.
+ * @param t - A test instance, e.g. from {@link backendTest}.
  * @param timers - Vitest's `vi`, its fake timers on.
  * @param options - How many timers it fires at most before it gives up, and when to stop early.
  * @param options.maxSteps - The timers fired at most. Default 5000.
@@ -558,7 +570,7 @@ export interface TestBilling {
   products?: string[]
   /** The feature keys its benefits grant, as `hasFeature` reads them. Default none. */
   features?: string[]
-  /** The balance of each meter, by the provider's meter id. Default none. */
+  /** The balance of each meter, by its key in your catalog's `meters`. Default none. */
   credits?: Record<string, number>
   /**
    * The provider's customer the entity is: an id, or `true` for its
@@ -578,23 +590,21 @@ type BillingRefs = {
   }
 }
 
-/** The billing provider component's customer functions, as the app mounts it at `polar`. */
-type ProviderRefs = {
-  lib: {
-    insertCustomer: FunctionReference<'mutation', 'internal', { id: string, userId: string }, string>
-    getCustomerByUserId: FunctionReference<'query', 'internal', { userId: string }, { id: string } | null>
-  }
+/** The records' customer functions, and the test kit's link, in the `backend` component. */
+type CustomerRefs = {
+  records: { customerOf: FunctionReference<'query', 'internal', { entityId: string, provider: string }, string | null> }
+  testKit: { linkCustomer: FunctionReference<'mutation', 'internal', { provider: string, entityId: string, customerId: string }, null> }
 }
 
-/** The entity's customer at the provider: the one it has, a fresh one for `true`, or the id given. */
-async function seedCustomer<Schema extends AnySchema>(t: TestConvex<Schema>, entityId: string, customer: string | true): Promise<string> {
-  const provider = (componentsGeneric() as unknown as { polar?: ProviderRefs }).polar
-  if (!provider) throw new TypeError('[nuxt-backend] seedBilling: a customer is kept by the billing provider\'s component, mounted at `polar`. Build the instance with defineBackendTestApp.')
-  const existing = await t.query(provider.lib.getCustomerByUserId, { userId: entityId })
-  if (existing && customer !== true && existing.id !== customer) throw new TypeError(`[nuxt-backend] seedBilling: ${entityId} is already the provider's customer ${existing.id}, not ${customer}. An entity has one customer.`)
-  if (existing) return existing.id
+/** The entity's customer at the provider `BILLING_PROVIDER` names, in the records: the one it has, a fresh one for `true`, or the id given. */
+async function seedCustomer<Schema extends AnySchema>(t: TestConvex<Schema>, entityId: string, customer: string | true, name: string): Promise<string> {
+  const refs = (componentsGeneric() as unknown as Record<string, CustomerRefs>)[name]!
+  const provider = billingProviderName(process.env.BILLING_PROVIDER)
+  const existing = await t.query(refs.records.customerOf, { entityId, provider })
+  if (existing && customer !== true && existing !== customer) throw new TypeError(`[nuxt-backend] seedBilling: ${entityId} is already the provider's customer ${existing}, not ${customer}. An entity has one customer.`)
+  if (existing) return existing
   const customerId = customer === true ? `cus_test_${++created}` : customer
-  await t.mutation(provider.lib.insertCustomer, { id: customerId, userId: entityId })
+  await t.mutation(refs.testKit.linkCustomer, { provider, entityId, customerId })
   return customerId
 }
 
@@ -609,7 +619,7 @@ async function seedCustomer<Schema extends AnySchema>(t: TestConvex<Schema>, ent
  *
  * @experimental
  *
- * @param t - A test instance, e.g. from {@link defineBackendTestApp}.
+ * @param t - A test instance, e.g. from {@link backendTest}.
  * @param entityId - The billing entity's id.
  * @param billing - Its products, features, meter balances and customer.
  * @param name - The name the `backend` component is mounted under.
@@ -621,7 +631,7 @@ async function seedCustomer<Schema extends AnySchema>(t: TestConvex<Schema>, ent
  */
 export async function seedBilling<Schema extends AnySchema>(t: TestConvex<Schema>, entityId: string, billing: TestBilling = {}, name: string = 'backend'): Promise<void> {
   const refs = (componentsGeneric() as unknown as Record<string, BillingRefs>)[name]!
-  const customerId = billing.customer ? await seedCustomer(t, entityId, billing.customer) : undefined
+  const customerId = billing.customer ? await seedCustomer(t, entityId, billing.customer, name) : undefined
   await t.mutation(refs.billing.upsert, {
     userId: entityId,
     ...(customerId ? { customerId } : {}),
@@ -638,9 +648,9 @@ export async function seedBilling<Schema extends AnySchema>(t: TestConvex<Schema
  *
  * @experimental
  *
- * @param t - A test instance, e.g. from {@link defineBackendTestApp}.
+ * @param t - A test instance, e.g. from {@link backendTest}.
  * @param entityId - The billing entity's id (see {@link seedBilling}).
- * @param meterId - The provider's meter id, as your catalog's `meters` hold it.
+ * @param meterId - The meter's key in your catalog's `meters`, which is its id in the credit ledger.
  * @param balance - The units left.
  * @param name - The name the `backend` component is mounted under.
  */
@@ -712,7 +722,7 @@ let created = 0
  *
  * @experimental
  *
- * @param t - A test instance, e.g. from {@link defineBackendTestApp}.
+ * @param t - A test instance, e.g. from {@link backendTest}.
  * @param options - What to create.
  * @param options.name - The workspace's name. Default: `Test workspace`.
  * @param name - The name the `backend` component is mounted under.
@@ -778,7 +788,7 @@ function openSession(insert: Insert, userId: string, workspaceId: string | undef
  *
  * @experimental
  *
- * @param t - A test instance, e.g. from {@link defineBackendTestApp}.
+ * @param t - A test instance, e.g. from {@link backendTest}.
  * @param options - Who to sign in as.
  * @param name - The name the `backend` component is mounted under.
  */
@@ -809,21 +819,40 @@ export async function asUser<Schema extends AnySchema>(
 }
 
 /**
- * The markers the moderation providers' fakes read: `TEST_UNSAFE('sexual')`
- * in text or an image's bytes finds that category at full strength,
- * `TEST_FAINT('violence')` faintly, and `TEST_KNOWN_ABUSE` matches the
- * known-abuse list.
+ * The inputs a test hands its functions: markers that the stand-ins for the
+ * content checks answer to, in a text or anywhere in an image's bytes, a
+ * small image, and the origin of a stored file's URL.
+ *
+ * @experimental
+ *
+ * @example
+ * ```ts
+ * const idea = `A fox ${fixtures.unsafe('violence')}`
+ * await expect(ada.action(api.captions.write, { idea })).rejects.toThrow()
+ * ```
  */
-export { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from './test-moderation.js'
+export const fixtures = {
+  /**
+   * Found unsafe. With a moderation category (`unsafe('sexual')`), each
+   * provider of content checks finds it at full strength. With Llama Guard
+   * codes (`unsafe('S7')`, or several as `unsafe('S1,S10')`), a Llama
+   * Guard model answers `unsafe` and the codes.
+   */
+  unsafe: unsafeMarker,
+  /** A moderation category found only a little, just under its threshold: `borderline('violence')`. */
+  borderline: borderlineMarker,
+  /** Put in an image's bytes: a match on the list of known abuse images. */
+  knownAbuse: KNOWN_ABUSE_MARKER,
+  /** A valid 2 × 2 PNG: what the storage check sniffs, strips and serves. */
+  png,
+  /** Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist. */
+  storageUrl,
+} as const
 
-/**
- * The marker the mock safety classifier (a Llama Guard model's id under
- * test) answers with chosen codes: `TEST_UNSAFE_CODE('S7')` in text or an
- * image's bytes is answered `unsafe` and `S7`. `[[unsafe]]` still
- * answers `S1`.
- */
-export { TEST_UNSAFE_CODE } from './test-models.js'
+export { stubBilling, type StubBillingOptions } from './billing/test-billing.js'
 
-export { stubBillingProvider, type StubBillingProviderOptions, type TestBillingProvider, type TestUsageEvent } from './test-billing.js'
+// Typed by name, so the built declaration reads the schema's type from its
+// own file rather than writing all of it out again here.
+const kit: { register: typeof register, schema: typeof schema, modules: typeof modules } = { register, schema, modules }
 
-export default { register, schema, modules }
+export default kit

@@ -2,45 +2,49 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { benefitsUpdate } from '@polar-sh/sdk/funcs/benefitsUpdate.js'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import { getBackendError } from '../../src/convex/errors'
-import type { Pricing } from '../../src/convex/integrations/billing/types/records'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import type { Catalog } from '#hub/catalog'
+import { getBackendError } from '#hub/errors'
+import type { Pricing, Billing, Subscription } from '#hub/billing-records'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { catalogItem } from '../helpers/catalog-item'
 
 // Pricing on the fake provider, end to end: a catalog with monthly and
 // yearly prices, a retired plan and two packs is synced to the fake provider,
-// its products reach the scaffold's deployment as webhooks, and the public
-// `getPricing` reads them as the pricing page does — every figure the live
-// product's. A retired plan is refused at checkout and as a plan change; a
-// switch from the yearly price to the monthly one waits for the paid year's
-// end; a benefit edited at the provider re-syncs the products, so the
-// pricing follows it.
+// and the public `getPricing` reads the catalog in code by the ids the sync
+// wrote, as the pricing page does. A retired plan is refused at checkout and
+// as a plan change; a switch from the yearly price to the monthly one waits
+// for the paid year's end; a benefit edited at the provider changes nothing
+// the pricing shows.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4748'
+// https: a checkout's page is refused on any other scheme.
+const FAKE = 'https://127.0.0.1:4748'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 
-const CATALOG: BillingCatalog = {
-  meters: { credits: { eventName: 'credits', property: 'amount' } },
-  plans: {
-    pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], trial: { interval: 'day', count: 14 } },
-    legacy: { name: 'Legacy', prices: { month: 1900 } },
-  },
-  packs: {
-    credits100: { name: '100 credits', price: 1000, credits: { meter: 'credits', units: 100 } },
-    credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } },
-  },
-  features: { priority: { description: 'Priority support' } },
-}
-/** The same catalog once `legacy` is retired. */
-const RETIRED: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, legacy: { ...CATALOG.plans!.legacy!, retired: true } } }
+// The catalog, and the same once `legacy` is retired: what the scaffold's billing.catalog.ts holds in this suite, hoisted for its mock.
+const { CATALOG, RETIRED } = vi.hoisted(() => {
+  const CATALOG: Catalog = {
+    meters: { credits: { eventName: 'credits', property: 'amount' } },
+    plans: {
+      pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], trial: { interval: 'day', count: 14 } },
+      legacy: { name: 'Legacy', prices: { month: 1900 } },
+    },
+    packs: {
+      credits100: { name: '100 credits', price: 1000, credits: { meter: 'credits', units: 100 } },
+      credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } },
+    },
+    features: { priority: { description: 'Priority support' } },
+  }
+  const RETIRED: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, legacy: { ...CATALOG.plans!.legacy!, retired: true } } }
+  return { CATALOG, RETIRED }
+})
+
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: RETIRED }))
 
 // What `billing sync` writes once `legacy` is retired: the fake provider's ids are
 // the same on every machine (checked against the real syncs below).
@@ -48,15 +52,14 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { 'pro': product('pro'), 'pro:year': product('pro:year'), 'legacy': product('legacy'), 'credits100': product('credits100'), 'credits500': product('credits500') },
         plans: { pro: { month: product('pro'), year: product('pro:year') }, legacy: { month: product('legacy') } },
         retired: ['legacy'],
         packs: ['credits100', 'credits500'],
-        gifts: { credits100: product('credits100-gift'), credits500: product('credits500-gift') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
-      },
+      } },
     },
   }
 })
@@ -67,7 +70,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'pricing-suite-secret-0123456789abcdefghijklmnopqr')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })
@@ -97,12 +100,12 @@ beforeEach(async () => {
   })
   vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
-  const sync = (catalog: BillingCatalog) => syncBillingCatalog(catalog, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
+  const sync = (catalog: Catalog) => syncBillingCatalog(catalog, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
   // Sold first, then retired: the second sync archives what the first created.
   await sync(CATALOG)
   const { ids, log } = await sync(RETIRED)
-  const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-  expect(ids).toEqual(catalog.sandbox)
+  const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+  expect(ids).toEqual(catalog.sandbox.polar)
   expect(log).toContainEqual(expect.objectContaining({ action: 'archived', key: 'legacy' }))
   await fake.idle()
 })
@@ -113,7 +116,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const pricing = () => t.query(fn<'query'>('billing:getPricing'), {}) as Promise<Pricing>
+const pricing = () => t.query(fn<'query'>('backend:getPricing'), {}) as Promise<Pricing>
 
 /** Pay a checkout on its page, then let its events land. */
 async function pay(url: string): Promise<void> {
@@ -121,17 +124,18 @@ async function pay(url: string): Promise<void> {
   await fake.idle()
 }
 
-/** Ada, subscribed to `productId` through a paid checkout. */
-async function subscribed(productId: string) {
+/** Ada, subscribed to the catalog's `key` through a paid checkout. */
+async function subscribed(key: string) {
   const ada = await asUser(t, { email: 'ada@example.com' })
-  const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+  const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { ...catalogItem(key), origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
   await pay(url)
   return ada
 }
 
 type Caller = Awaited<ReturnType<typeof asUser>>
-const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<{ productId: string, pendingChange: { productId: string } | null } | null>
-const balance = async (caller: Caller) => (await caller.query(fn<'query'>('billing:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
+type Current = Subscription | null
+const current = async (caller: Caller): Promise<Current> => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing | null)?.subscription ?? null
+const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
 
 describe('pricing on the fake provider, end to end', () => {
   test('is public, and reads every plan price, trial and credit grant off the live products', async () => {
@@ -159,60 +163,54 @@ describe('pricing on the fake provider, end to end', () => {
   test('refuses a checkout of a retired plan, and sells its siblings', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const { plans } = await pricing()
-    const legacy = plans.find(plan => plan.key === 'legacy')!.prices.month!.productId
-    const refused = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [legacy], origin: SITE, successUrl: `${SITE}/pricing` })
+    expect(plans.find(plan => plan.key === 'legacy')?.retired).toBe(true)
+    const refused = await ada.action(fn<'action'>('backend:createCheckout'), { plan: 'legacy', origin: SITE, successUrl: `${SITE}/pricing` })
       .catch((error: unknown) => getBackendError(error))
-    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'productIds', reason: 'retired' } })
-    const yearly = plans.find(plan => plan.key === 'pro')!.prices.year!.productId
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [yearly], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'plan', reason: 'retired' } })
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', interval: 'year', origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     expect(url).toMatch(`${FAKE}/checkout/`)
   })
 
   test('refuses a plan change to a retired plan as retired, before the provider hears of it', async () => {
     const { plans } = await pricing()
-    const ada = await subscribed(plans.find(plan => plan.key === 'pro')!.prices.month!.productId)
-    const legacy = plans.find(plan => plan.key === 'legacy')!.prices.month!.productId
+    expect(plans.find(plan => plan.key === 'legacy')?.retired).toBe(true)
+    const ada = await subscribed('pro')
     const changes = Object.keys(fake.state.subscriptions).length
-    const refused = await ada.action(fn<'action'>('billing:updateSubscription'), { productId: legacy })
+    const refused = await ada.action(fn<'action'>('backend:changePlan'), { plan: 'legacy' })
       .catch((error: unknown) => getBackendError(error))
-    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'productId', reason: 'retired' } })
+    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'plan', reason: 'retired' } })
     await fake.idle()
     expect(Object.keys(fake.state.subscriptions)).toHaveLength(changes)
-    expect((await current(ada))?.productId).toBe(plans.find(plan => plan.key === 'pro')!.prices.month!.productId)
+    expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'month' })
   })
 
   test('switches a yearly subscriber to the monthly price only when the paid year ends, keeping the year\'s credits and the money', async () => {
     const { plans } = await pricing()
-    const { month, year } = plans.find(plan => plan.key === 'pro')!.prices
-    const ada = await subscribed(year!.productId)
+    expect(plans.find(plan => plan.key === 'pro')!.prices).toMatchObject({ month: expect.anything(), year: expect.anything() })
+    const ada = await subscribed('pro:year')
     expect(await balance(ada)).toBe(6000)
     const orders = Object.keys(fake.state.orders).length
 
     // Asked to settle the difference now, it is scheduled all the same.
-    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: month!.productId, proration: 'prorate' })
+    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'month', proration: 'prorate' })
     await fake.idle()
 
-    expect(await current(ada)).toMatchObject({ productId: year!.productId, pendingChange: { productId: month!.productId } })
+    expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'pro', interval: 'month' } })
     expect(await balance(ada)).toBe(6000)
     // Nothing charged or credited back.
     expect(Object.keys(fake.state.orders)).toHaveLength(orders)
 
     // Undone, the year runs on.
-    await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+    await ada.action(fn<'action'>('backend:cancelPlanChange'), {})
     await fake.idle()
-    expect(await current(ada)).toMatchObject({ productId: year!.productId, pendingChange: null })
+    expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: null })
   })
 
-  test('follows a benefit edited at the provider: the products table re-syncs on benefit.updated', async () => {
-    const { packs } = await pricing()
-    const benefitId = Object.values(fake.state.benefits).find(benefit => benefit.metadata.key === 'credits500-credits')!.id
-    const core = new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
-    const updated = await benefitsUpdate(core, { id: benefitId, requestBody: { type: 'meter_credit', properties: { units: 600, rollover: true, meterId: fake.state.meters[Object.keys(fake.state.meters)[0]!]!.id } } })
-    expect(updated.ok).toBe(true)
-    await fake.idle()
-    expect(packs[1]!.credits!.units).toBe(500)
-    const after = (await pricing()).packs.find(pack => pack.key === 'credits500')!
-    expect(after.credits!.units).toBe(600)
-    expect(after.perCredit).toBeCloseTo(4000 / 600)
+  test('reads the catalog in code: the credits come from it, with no credit benefit at the provider to edit', async () => {
+    // The ledger alone grants credits: `billing sync` puts none on the provider's products.
+    expect(Object.values(fake.state.benefits).filter(benefit => benefit.type === 'meter_credit')).toEqual([])
+    const pack = (await pricing()).packs.find(pack => pack.key === 'credits500')!
+    expect(pack.credits!.units).toBe(500)
+    expect(pack.perCredit).toBe(8)
   })
 })

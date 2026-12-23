@@ -36,7 +36,7 @@ export const WRONG_NAMES: readonly WrongName[] = [
   { wrong: 'useInvitations()', right: 'useWorkspace().invitations', kind: 'composable' },
   { wrong: 'useSubscription()', right: 'useBilling().subscription', kind: 'composable' },
   { wrong: 'useCheckout()', right: 'useBilling().checkout', kind: 'composable' },
-  { wrong: 'usePlans()', right: 'useBilling().products', kind: 'composable' },
+  { wrong: 'usePlans()', right: 'usePricing().plans', kind: 'composable' },
   { wrong: 'useCreditBalance()', right: 'useCredits().balance', kind: 'composable' },
   { wrong: 'useEntitlements()', right: 'useFeatures()', kind: 'composable' },
   { wrong: 'useBackendError()', right: 'getBackendError(error)', kind: 'composable' },
@@ -62,13 +62,12 @@ export const WRONG_NAMES: readonly WrongName[] = [
   { wrong: 'npx nuxt-backend check', right: 'npx nuxt-backend doctor', kind: 'command' },
   { wrong: 'npx nuxt-backend sync', right: 'npx nuxt-backend billing sync', kind: 'command' },
 
-  { wrong: 'nuxt-backend/server', right: '#backend/server', kind: 'import' },
   { wrong: 'nuxt-backend/better-auth', right: 'nuxt-backend/auth', kind: 'import' },
   { wrong: 'nuxt-backend/polar', right: 'nuxt-backend/billing', kind: 'import' },
   { wrong: 'nuxt-backend/resend', right: 'nuxt-backend/email', kind: 'import' },
   { wrong: 'nuxt-backend/convex', right: 'nuxt-backend/convex.config', kind: 'import' },
 
-  { wrong: 'api.auth.getCurrentUser', right: 'api.auth.getAuthUser', kind: 'function' },
-  { wrong: 'api.billing.getSubscription', right: 'api.billing.getCurrentSubscription', kind: 'function' },
-  { wrong: 'api.billing.getBalance', right: 'api.billing.getCredits', kind: 'function' },
+  { wrong: 'api.auth.getCurrentUser', right: 'api.backend.getAuthUser', kind: 'function' },
+  { wrong: 'api.billing.getSubscription', right: 'api.backend.getBilling', kind: 'function' },
+  { wrong: 'api.billing.getBalance', right: 'api.backend.getCredits', kind: 'function' },
 ]

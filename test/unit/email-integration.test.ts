@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Resend } from 'resend'
-import { setupEmail } from '../../src/convex/integrations/email'
-import type { EmailComponents } from '../../src/convex/integrations/email'
+import { setupEmail } from '#hub/email'
+import type { EmailComponents } from '#hub/email'
 
 // Mock the marketing Resend SDK. The factory's segment/contact/broadcast
 // objects are stable across `new Resend()` calls, so `new Resend().segments.*`
 // in a test is the very spy the helper invokes internally.
 vi.mock('resend', () => {
   const segments = { create: vi.fn(), list: vi.fn(), remove: vi.fn() }
-  const contacts = { create: vi.fn(), list: vi.fn(), update: vi.fn(), remove: vi.fn(), segments: { add: vi.fn(), remove: vi.fn() } }
-  const broadcasts = { create: vi.fn(), send: vi.fn() }
+  const contacts = { create: vi.fn(), get: vi.fn(), list: vi.fn(), update: vi.fn(), remove: vi.fn(), segments: { add: vi.fn(), remove: vi.fn() } }
+  const broadcasts = { create: vi.fn(), list: vi.fn(), send: vi.fn(), remove: vi.fn() }
   class Resend {
     segments = segments
     contacts = contacts
@@ -28,7 +28,7 @@ const refs = {
   handleWebhook: 'ref:handleWebhook',
 }
 // Every delivery goes through the webhook log, so the component carries it.
-const webhooks = { record: 'ref:webhooks.record', find: 'ref:webhooks.find', listRecent: 'ref:webhooks.listRecent' }
+const webhooks = { record: 'ref:webhooks.record', settle: 'ref:webhooks.settle', listRecent: 'ref:webhooks.listRecent' }
 const component = { backend: { email: refs, webhooks } } as unknown as EmailComponents
 
 // The guarded webhook edge fails closed (503) without a configured secret.
@@ -52,12 +52,13 @@ type MarketingSdk = {
   segments: { create: ReturnType<typeof vi.fn>, list: ReturnType<typeof vi.fn>, remove: ReturnType<typeof vi.fn> }
   contacts: {
     create: ReturnType<typeof vi.fn>
+    get: ReturnType<typeof vi.fn>
     list: ReturnType<typeof vi.fn>
     update: ReturnType<typeof vi.fn>
     remove: ReturnType<typeof vi.fn>
     segments: { add: ReturnType<typeof vi.fn>, remove: ReturnType<typeof vi.fn> }
   }
-  broadcasts: { create: ReturnType<typeof vi.fn>, send: ReturnType<typeof vi.fn> }
+  broadcasts: { create: ReturnType<typeof vi.fn>, list: ReturnType<typeof vi.fn>, send: ReturnType<typeof vi.fn>, remove: ReturnType<typeof vi.fn> }
 }
 const sdk = new (Resend as unknown as new () => MarketingSdk)()
 
@@ -102,15 +103,15 @@ describe('setupEmail transactional helpers', () => {
   it('cleanup / cleanupAbandoned schedule the component pruning with the retention window', async () => {
     const email = setupEmail(component)
     const ctx = makeCtx()
-    await email.cleanup(ctx, { olderThanMs: 1_000 })
+    await email.cleanup(ctx, { olderThan: 1_000 })
     await email.cleanupAbandoned(ctx)
     expect(ctx.runMutation).toHaveBeenNthCalledWith(1, 'ref:cleanup', { olderThanMs: 1_000 })
     expect(ctx.runMutation).toHaveBeenNthCalledWith(2, 'ref:cleanupAbandoned', {})
   })
 
-  it('webhookHandler forwards body + headers and passes the verified response through', async () => {
+  it('webhookHandler forwards the body and the signature headers, and answers a verified delivery 200', async () => {
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered', deliveryId: 'msg_1', lease: 1 })
     const email = setupEmail(component)
     const request = new Request('https://app.test/resend-webhook', {
       method: 'POST',
@@ -121,14 +122,25 @@ describe('setupEmail transactional helpers', () => {
     const res = await email.webhookHandler(ctx, request)
 
     expect(res).toBeInstanceOf(Response)
-    expect(res.status).toBe(202)
-    expect(ctx.runAction).toHaveBeenCalledWith(
-      refs.handleWebhook,
-      expect.objectContaining({
-        body: '{"type":"email.delivered"}',
-        headers: expect.objectContaining({ 'svix-id': 'msg_1' }),
-      }),
-    )
+    expect(res.status).toBe(200)
+    expect(ctx.runAction).toHaveBeenCalledWith(refs.handleWebhook, { body: '{"type":"email.delivered"}', headers: { 'svix-id': 'msg_1' } })
+    expect(ctx.runMutation).toHaveBeenCalledWith(webhooks.settle, expect.objectContaining({ deliveryId: 'msg_1', lease: 1, outcome: 'ok' }))
+  })
+
+  // A 2xx without the signed id ran nothing the edge could settle: passed on, the provider would never retry the event.
+  it('webhookHandler answers 500 to a component 2xx that names no delivery id', async () => {
+    const ctx = makeCtx()
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered' })
+    const onDelivered = vi.fn()
+
+    const res = await setupEmail(component, { onEvent: onDelivered }).webhookHandler(ctx, new Request('https://app.test/resend-webhook', {
+      method: 'POST',
+      body: '{"type":"email.delivered"}',
+      headers: { 'svix-id': 'msg_1' },
+    }))
+
+    expect(res.status).toBe(500)
+    expect(onDelivered).not.toHaveBeenCalled()
   })
 
   it('webhookHandler fails closed with 503 while the secret env is unset', async () => {
@@ -226,65 +238,82 @@ describe('setupEmail transactional helpers', () => {
 })
 
 describe('setupEmail marketing helpers', () => {
-  it('segments create/list/remove call the Resend SDK and unwrap data', async () => {
-    sdk.segments.create.mockResolvedValue({ data: { id: 'seg_1' }, error: null })
-    sdk.segments.list.mockResolvedValue({ data: { object: 'list', data: [{ id: 'seg_1', name: 'Newsletter' }], has_more: false }, error: null })
+  // The app's own shapes on both sides: what the provider answers beside them never reaches it.
+  const createdAt = '2026-01-02T03:04:05.000Z'
+  const at = Date.parse(createdAt)
+
+  it('makes, lists and removes segments, every page of them', async () => {
+    sdk.segments.create.mockResolvedValue({ data: { object: 'segment', id: 'seg_1', name: 'Newsletter' }, error: null })
+    sdk.segments.list
+      .mockResolvedValueOnce({ data: { object: 'list', data: [{ id: 'seg_1', name: 'Newsletter', created_at: createdAt }], has_more: true }, error: null })
+      .mockResolvedValueOnce({ data: { object: 'list', data: [{ id: 'seg_2', name: 'Beta', created_at: createdAt }], has_more: false }, error: null })
     sdk.segments.remove.mockResolvedValue({ data: { id: 'seg_1', deleted: true }, error: null })
     const email = setupEmail(component)
 
     expect(await email.segments.create({ name: 'Newsletter' })).toStrictEqual({ id: 'seg_1' })
     expect(sdk.segments.create).toHaveBeenCalledWith({ name: 'Newsletter' })
-    expect(await email.segments.list()).toStrictEqual({ object: 'list', data: [{ id: 'seg_1', name: 'Newsletter' }], has_more: false })
-    expect(await email.segments.remove('seg_1')).toStrictEqual({ id: 'seg_1', deleted: true })
+    expect(await email.segments.list()).toStrictEqual([{ id: 'seg_1', name: 'Newsletter', createdAt: at }, { id: 'seg_2', name: 'Beta', createdAt: at }])
+    expect(sdk.segments.list).toHaveBeenLastCalledWith({ limit: 100, after: 'seg_1' })
+    expect(await email.segments.remove('seg_1')).toBeUndefined()
     expect(sdk.segments.remove).toHaveBeenCalledWith('seg_1')
   })
 
-  it('segments addContact/removeContact move an existing contact in and out', async () => {
+  it('puts an existing contact in a segment and takes it out, by its address', async () => {
     sdk.contacts.segments.add.mockResolvedValue({ data: { id: 'seg_1' }, error: null })
     sdk.contacts.segments.remove.mockResolvedValue({ data: { id: 'seg_1', deleted: true }, error: null })
     const email = setupEmail(component)
 
-    expect(await email.segments.addContact({ email: 'a@b.com', segmentId: 'seg_1' })).toStrictEqual({ id: 'seg_1' })
-    expect(sdk.contacts.segments.add).toHaveBeenCalledWith({ email: 'a@b.com', segmentId: 'seg_1' })
-    await email.segments.removeContact({ contactId: 'c1', segmentId: 'seg_1' })
-    expect(sdk.contacts.segments.remove).toHaveBeenCalledWith({ contactId: 'c1', segmentId: 'seg_1' })
+    await email.segments.addContact({ email: 'Ada@B.com', segmentId: 'seg_1' })
+    expect(sdk.contacts.segments.add).toHaveBeenCalledWith({ email: 'ada@b.com', segmentId: 'seg_1' })
+    await email.segments.removeContact({ email: 'ada@b.com', segmentId: 'seg_1' })
+    expect(sdk.contacts.segments.remove).toHaveBeenCalledWith({ email: 'ada@b.com', segmentId: 'seg_1' })
   })
 
-  it('contacts add/list/update/remove proxy to the SDK', async () => {
-    sdk.contacts.create.mockResolvedValue({ data: { id: 'c1' }, error: null })
-    sdk.contacts.list.mockResolvedValue({ data: [], error: null })
+  it('keeps contacts by their address: made, read, paged, changed and removed', async () => {
+    const row = { object: 'contact', id: 'c1', email: 'ada@b.com', first_name: 'Ada', last_name: null, unsubscribed: false, created_at: createdAt }
+    const contact = { id: 'c1', email: 'ada@b.com', firstName: 'Ada', lastName: null, unsubscribed: false, createdAt: at }
+    sdk.contacts.create.mockResolvedValue({ data: { object: 'contact', id: 'c1' }, error: null })
+    sdk.contacts.get.mockResolvedValueOnce({ data: { ...row, properties: { strips: { type: 'number', value: 12 } } }, error: null }).mockResolvedValueOnce({ data: null, error: { name: 'not_found', message: 'Contact not found' } })
+    sdk.contacts.list.mockResolvedValue({ data: { object: 'list', data: [row], has_more: true }, error: null })
     sdk.contacts.update.mockResolvedValue({ data: { id: 'c1' }, error: null })
-    sdk.contacts.remove.mockResolvedValue({ data: { id: 'c1', deleted: true }, error: null })
+    sdk.contacts.remove.mockResolvedValue({ data: null, error: { name: 'not_found', message: 'Contact not found' } })
     const email = setupEmail(component)
 
-    await email.contacts.add({ email: 'a@b.com', segments: [{ id: 'seg_1' }] })
-    expect(sdk.contacts.create).toHaveBeenCalledWith({ email: 'a@b.com', segments: [{ id: 'seg_1' }] })
-    await email.contacts.list({ segmentId: 'seg_1' })
-    expect(sdk.contacts.list).toHaveBeenCalledWith({ segmentId: 'seg_1' })
-    await email.contacts.update({ id: 'c1', unsubscribed: true })
-    expect(sdk.contacts.update).toHaveBeenCalled()
-    await email.contacts.remove('c1')
-    expect(sdk.contacts.remove).toHaveBeenCalled()
+    expect(await email.contacts.create({ email: 'Ada@B.com', firstName: 'Ada', segmentIds: ['seg_1'] })).toStrictEqual({ id: 'c1' })
+    expect(sdk.contacts.create).toHaveBeenCalledWith({ email: 'ada@b.com', firstName: 'Ada', segments: [{ id: 'seg_1' }] })
+    expect(await email.contacts.get('ada@b.com')).toStrictEqual({ ...contact, properties: { strips: 12 } })
+    expect(await email.contacts.get('gone@b.com')).toBeNull()
+    expect(await email.contacts.list({ segmentId: 'seg_1', paginationOpts: { numItems: 500, cursor: 'c0' } })).toStrictEqual({ page: [contact], isDone: false, continueCursor: 'c1' })
+    expect(sdk.contacts.list).toHaveBeenCalledWith({ segmentId: 'seg_1', limit: 100, after: 'c0' })
+    await email.contacts.update({ email: 'ada@b.com', properties: { strips: 13 } })
+    expect(sdk.contacts.update).toHaveBeenCalledWith({ email: 'ada@b.com', properties: { strips: 13 } })
+    // One already gone is what removing asks for.
+    expect(await email.contacts.remove('ada@b.com')).toBeUndefined()
   })
 
-  it('broadcasts create/send proxy to the SDK', async () => {
+  it('makes, lists, sends and removes broadcasts, with times in epoch milliseconds', async () => {
     sdk.broadcasts.create.mockResolvedValue({ data: { id: 'b1' }, error: null })
+    sdk.broadcasts.list.mockResolvedValue({ data: { object: 'list', data: [{ id: 'b1', name: 'May news', audience_id: 'seg_1', segment_id: 'seg_1', status: 'queued', created_at: createdAt, scheduled_at: createdAt, sent_at: null }], has_more: false }, error: null })
     sdk.broadcasts.send.mockResolvedValue({ data: { id: 'b1' }, error: null })
+    sdk.broadcasts.remove.mockResolvedValue({ data: { object: 'broadcast', id: 'b1', deleted: true }, error: null })
     const email = setupEmail(component)
 
-    // Cast: the SDK's CreateBroadcastOptions requires render fields we don't exercise here.
-    await email.broadcasts.create({ segmentId: 'seg_1', from: 'x@y.com', subject: 'Hi' } as never)
-    expect(sdk.broadcasts.create).toHaveBeenCalled()
-    await email.broadcasts.send('b1', { scheduledAt: 'in 1 hour' })
-    expect(sdk.broadcasts.send).toHaveBeenCalledWith('b1', { scheduledAt: 'in 1 hour' })
+    expect(await email.broadcasts.create({ segmentId: 'seg_1', from: 'x@y.com', subject: 'Hi', html: '<p>Hi</p>' })).toStrictEqual({ id: 'b1' })
+    expect(sdk.broadcasts.create).toHaveBeenCalledWith({ segmentId: 'seg_1', from: 'x@y.com', subject: 'Hi', html: '<p>Hi</p>' })
+    expect(await email.broadcasts.list()).toStrictEqual([{ id: 'b1', name: 'May news', segmentId: 'seg_1', status: 'queued', createdAt: at, scheduledAt: at, sentAt: null }])
+    await email.broadcasts.send('b1', { scheduledAt: at })
+    expect(sdk.broadcasts.send).toHaveBeenCalledWith('b1', { scheduledAt: createdAt })
+    await email.broadcasts.send('b1')
+    expect(sdk.broadcasts.send).toHaveBeenLastCalledWith('b1', undefined)
+    expect(await email.broadcasts.remove('b1')).toBeUndefined()
   })
 
   it('sends a broadcast from the marketing sender, else the transactional one, unless it names its own', async () => {
     sdk.broadcasts.create.mockResolvedValue({ data: { id: 'b1' }, error: null })
     const email = setupEmail(component)
-    const sender = async (payload: Record<string, unknown> = {}) => {
+    const sender = async (payload: { from?: string } = {}) => {
       sdk.broadcasts.create.mockClear()
-      await email.broadcasts.create({ segmentId: 'seg_1', subject: 'Hi', ...payload } as never)
+      await email.broadcasts.create({ segmentId: 'seg_1', subject: 'Hi', html: '<p>Hi</p>', ...payload })
       return (sdk.broadcasts.create.mock.calls[0]![0] as { from: string }).from
     }
     vi.stubEnv('EMAIL_FROM', 'Acme <hello@mail.acme.com>')
@@ -317,11 +346,11 @@ describe('email event hooks', () => {
     })
   }
 
-  it('runs the matching typed handler after the component verifies the event', async () => {
+  it('runs the app\'s hook after the component verifies the event, under its signed id', async () => {
     const onBounced = vi.fn()
-    const email = setupEmail(component, { events: { 'email.bounced': onBounced } })
+    const email = setupEmail(component, { onEvent: onBounced })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced', deliveryId: 'msg_1', lease: 1 })
 
     await email.webhookHandler(ctx as never, webhookRequest({
       type: 'email.bounced',
@@ -329,16 +358,17 @@ describe('email event hooks', () => {
     }))
 
     expect(onBounced).toHaveBeenCalledWith(ctx, expect.objectContaining({
+      id: 'msg_1',
       type: 'email.bounced',
       data: expect.objectContaining({ email_id: 'em_1', to: ['bounced@resend.dev'] }),
     }))
   })
 
-  it('dispatches contact events to their typed handlers too', async () => {
+  it('tells the hook of contact events too', async () => {
     const onContact = vi.fn()
-    const email = setupEmail(component, { events: { 'contact.created': onContact } })
+    const email = setupEmail(component, { onEvent: onContact })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'contact.created' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'contact.created', deliveryId: 'msg_1', lease: 1 })
 
     await email.webhookHandler(ctx as never, webhookRequest({
       type: 'contact.created',
@@ -348,21 +378,21 @@ describe('email event hooks', () => {
     expect(onContact).toHaveBeenCalledWith(ctx, expect.objectContaining({ type: 'contact.created' }))
   })
 
-  it('acknowledges verified-but-unknown types with 202 and the onUnknownEvent hook', async () => {
-    const onUnknownEvent = vi.fn()
-    const email = setupEmail(component, { onUnknownEvent })
+  it('acknowledges a verified type it does not know with 202, and tells the hook', async () => {
+    const onEvent = vi.fn()
+    const email = setupEmail(component, { onEvent })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.some_future_thing' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.some_future_thing', deliveryId: 'msg_1', lease: 1 })
 
     const res = await email.webhookHandler(ctx as never, webhookRequest({ type: 'email.some_future_thing' }))
 
     expect(res.status).toBe(202)
-    expect(onUnknownEvent).toHaveBeenCalledWith(ctx, expect.objectContaining({ type: 'email.some_future_thing' }))
+    expect(onEvent).toHaveBeenCalledWith(ctx, expect.objectContaining({ id: 'msg_1', type: 'email.some_future_thing' }))
   })
 
   it('does not run handlers when the component rejects the event (bad signature)', async () => {
     const onDelivered = vi.fn()
-    const email = setupEmail(component, { events: { 'email.delivered': onDelivered } })
+    const email = setupEmail(component, { onEvent: onDelivered })
     const ctx = makeCtx()
     ctx.runAction.mockResolvedValue({ status: 403, body: 'invalid signature' })
 
@@ -371,14 +401,21 @@ describe('email event hooks', () => {
     expect(onDelivered).toHaveBeenCalledTimes(0)
   })
 
-  it('ignores event types without a configured hook and malformed bodies', async () => {
-    const onComplained = vi.fn()
-    const email = setupEmail(component, { events: { 'email.complained': onComplained } })
-    const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.opened' })
+  it('tells the hook nothing of a malformed body', async () => {
+    const onEvent = vi.fn()
+    const email = setupEmail(component, { onEvent })
+    const verified = (type?: string) => {
+      const ctx = makeCtx()
+      ctx.runAction.mockResolvedValue({ status: 202, body: '', ...(type === undefined ? {} : { type }), deliveryId: 'msg_1', lease: 1 })
+      return ctx
+    }
 
-    await email.webhookHandler(ctx as never, webhookRequest({ type: 'email.opened', data: {} }))
+    // The hook runs for a delivery that reads, so the check below is not vacuous.
+    expect((await email.webhookHandler(verified('email.complained') as never, webhookRequest({ type: 'email.complained', data: {} }))).status).toBe(200)
+    expect(onEvent).toHaveBeenCalledOnce()
 
-    expect(onComplained).not.toHaveBeenCalled()
+    const malformed = new Request('https://x.convex.site/resend-webhook', { method: 'POST', body: 'not json' })
+    expect((await email.webhookHandler(verified() as never, malformed)).status).toBe(202)
+    expect(onEvent).toHaveBeenCalledOnce()
   })
 })

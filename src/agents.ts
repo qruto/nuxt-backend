@@ -10,7 +10,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { packageDir, packageVersion } from './dirs'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 import { CORE_SKILL, TASK_SKILLS } from './guidance/skills'
 
 /** The markers around the section `init` owns in AGENTS.md. Text outside them is never touched. */
@@ -60,8 +60,8 @@ export function agentsSection(version?: string): string {
 ## nuxt-backend
 
 This app runs on ${runsOn}: a Nuxt module plus an all-in-one Convex
-backend (passwordless auth, workspaces, billing with credits and gifts, email, webhooks, an agent
-endpoint).
+backend (passwordless auth, workspaces, email, webhooks). Every other domain is
+one key of \`defineBackend\` in \`backend/backend.ts\`.
 
 - Read \`${INSTALLED_SKILL}/SKILL.md\` first: the core skill, with the rules
   every change follows and the names that don't exist. The package ships its agent skills, so those
@@ -69,27 +69,28 @@ endpoint).
 ${wrapItem(`Each task has a task skill beside the core in \`${INSTALLED_SKILLS}/\`: ${TASK_SKILL_LIST}. \`init\` copies them all into \`${PROJECT_SKILLS}/\` too.`)}
 - After an upgrade, \`npx nuxt-backend init --agents\` refreshes those copies and rewrites this
   section for the new version.
-- \`backend/\` holds the Convex functions (\`convex.json\` points there). The scaffolded files
-  re-export the package's setup; add your own functions beside them. Never edit
-  \`backend/_generated/\`: \`convex dev\` rewrites it.
+- \`backend/\` holds the Convex functions (\`convex.json\` points there). \`backend/backend.ts\`
+  configures the package (\`defineBackend\`) and exports its functions; add your own beside it.
+  Never edit a file that starts with \`// nuxt-backend: managed\`, \`config.generated.ts\` or
+  \`backend/_generated/\`: the CLI, the module and \`convex dev\` rewrite them.
 - The app imports them through \`#backend/api\` and \`#backend/dataModel\`. Composables such as
-  \`useAuth\`, \`useBilling\`, \`useCredits\` and \`useWorkspace\` are auto-imported.
-- Names are neutral: auth, billing, email, backend. Keep provider names out of app code, labels and
+  \`useAuth\` and \`useWorkspace\` are auto-imported.
+- Names are neutral: auth, email, backend. Keep provider names out of app code, labels and
   env var names.
 - \`npx nuxt-backend dev\` runs Convex and Nuxt together, and \`npx nuxt-backend doctor\` checks the
-  whole setup. \`npx nuxt-backend env push\` syncs \`.env.local\` to the deployment, and
-  \`npx nuxt-backend billing sync\` turns \`backend/billing.catalog.ts\` into products.
+  whole setup. \`npx nuxt-backend env push\` syncs \`.env.local\` to the deployment.
 - The CLI never prompts: every input is a flag, \`--json\` prints one JSON document, and \`--help\`
   ends with what a command may change. To sign in on a dev deployment without a mailbox, request a
   code for \`delivered+agent@resend.dev\` and read it with
-  \`npx nuxt-backend inbox delivered+agent@resend.dev --json\`.
-- The deployment's env: \`AUTH_SECRET\` and \`SITE_URL\` are required, and \`EMAIL_*\` and
-  \`BILLING_*\` are optional. \`CONVEX_DEPLOYMENT\` belongs to the Convex CLI: read it, never rename
-  it.
+  \`npx nuxt-backend email inbox delivered+agent@resend.dev --json\`.
+- The deployment's env: \`AUTH_SECRET\` and \`SITE_URL\` are required; \`EMAIL_*\` and the names of
+  the domains \`backend.ts\` turns on are optional. \`CONVEX_DEPLOYMENT\` belongs to the Convex CLI:
+  read it, never rename it.
 - Docs for agents: https://nuxt-backend.dev/llms.txt.
-- The \`nuxt-backend\` server in \`.mcp.json\` (\`npx nuxt-backend mcp\`) answers \`doctor\`, \`status\`, the
-  env names, the docs, and the Convex, billing, email and hosting consoles. A tool that writes asks
-  first.
+- The \`nuxt-backend\` server in \`.mcp.json\` (\`npx nuxt-backend mcp\`) answers \`doctor\`, the
+  capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each as its
+  command's \`--json\`. \`fix\`, \`upgrade\` and \`env_push\` plan first, and write only with
+  \`dry_run: false\` and \`confirm: true\`.
 - For Convex itself, \`npx convex ai-files install\` writes its guidelines.
 ${AGENTS_END}
 `
@@ -173,8 +174,8 @@ export const MCP_SDK = '@modelcontextprotocol/sdk'
 
 /**
  * The developer MCP server (`nuxt-backend mcp`): the project's state, the
- * docs and the providers' consoles, Convex's tools passed through, run by
- * the app's own copy of the package.
+ * upgrade plan, the billing check, the dev inbox and the docs, run by the
+ * app's own copy of the package.
  */
 export const DEVELOPER_MCP_SERVER = { command: 'npx', args: ['nuxt-backend', 'mcp'] } as const
 
@@ -192,44 +193,36 @@ export const AGENT_HINT = 'A coding agent is running this app, which runs on nux
 
 export type McpJsonAction = 'created' | 'added' | 'replaced' | 'unchanged' | 'invalid'
 
-/** Whether a server entry runs the Convex CLI's own MCP server, as `init` wrote it before 0.2.0. */
-function isConvexServer(server: unknown): boolean {
-  return isRecord(server) && Array.isArray(server.args) && server.args.join(' ').includes('convex mcp start')
-}
-
 /**
  * `.mcp.json` with a `nuxt-backend` server. A missing file is created; an
  * existing one gains the server only when it has none by that name, keeping
  * its indentation, final newline and every other server. `force` replaces
  * a `nuxt-backend` server that differs (`replaced`). A file that is not a
- * JSON object is left alone (`invalid`). `convexServer` says whether it
- * still holds the Convex server an earlier version wrote, which the
- * developer server makes redundant.
+ * JSON object is left alone (`invalid`).
  */
-export function mergeMcpJson(existing: string | undefined, { force = false }: { force?: boolean } = {}): { content: string | undefined, action: McpJsonAction, convexServer: boolean } {
+export function mergeMcpJson(existing: string | undefined, { force = false }: { force?: boolean } = {}): { content: string | undefined, action: McpJsonAction } {
   if (existing === undefined) {
-    return { content: `${JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } }, null, 2)}\n`, action: 'created', convexServer: false }
+    return { content: `${JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } }, null, 2)}\n`, action: 'created' }
   }
   let config: unknown
   try {
     config = JSON.parse(existing)
   }
   catch {
-    return { content: undefined, action: 'invalid', convexServer: false }
+    return { content: undefined, action: 'invalid' }
   }
   if (!isRecord(config) || (config.mcpServers !== undefined && !isRecord(config.mcpServers))) {
-    return { content: undefined, action: 'invalid', convexServer: false }
+    return { content: undefined, action: 'invalid' }
   }
   const servers = (config.mcpServers ?? {}) as Record<string, unknown>
-  const convexServer = Object.values(servers).some(isConvexServer)
   const current = servers[MCP_SERVER_NAME]
   if (current !== undefined && (!force || JSON.stringify(current) === JSON.stringify(DEVELOPER_MCP_SERVER))) {
-    return { content: existing, action: 'unchanged', convexServer }
+    return { content: existing, action: 'unchanged' }
   }
   const indent = /^(\s+)"/m.exec(existing)?.[1] ?? '  '
   const eol = existing.endsWith('\n') ? '\n' : ''
   const content = JSON.stringify({ ...config, mcpServers: { ...servers, [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } }, null, indent) + eol
-  return { content, action: current === undefined ? 'added' : 'replaced', convexServer }
+  return { content, action: current === undefined ? 'added' : 'replaced' }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -514,9 +507,6 @@ const MCP_MESSAGES: Record<McpJsonAction, string | undefined> = {
   invalid: '.mcp.json is not a JSON object, so it was left alone. Add the developer MCP server yourself: "nuxt-backend": { "command": "npx", "args": ["nuxt-backend", "mcp"] }',
 }
 
-/** What `init` says about a Convex server an earlier version wrote: it stays, and may go. */
-const CONVEX_SERVER_NOTE = 'The convex server in .mcp.json is no longer needed: the nuxt-backend server passes Convex\'s tools through. Remove it when you like'
-
 /** What `writeAgentFiles` did to each file, and the lines `init` prints about it. */
 export interface AgentFilesResult {
   agentsMd: AgentsMdAction
@@ -545,7 +535,6 @@ export function writeAgentFiles(rootDir: string, { force = false, version }: { f
   const mcp = mergeMcpJson(readIfExists(mcpPath), { force })
   if ((mcp.action === 'created' || mcp.action === 'added' || mcp.action === 'replaced') && mcp.content) writeFileSync(mcpPath, mcp.content)
   if (MCP_MESSAGES[mcp.action]) messages.push(MCP_MESSAGES[mcp.action]!)
-  if (mcp.convexServer) messages.push(CONVEX_SERVER_NOTE)
 
   const skills = applyAgentSkills(rootDir, force)
   messages.push(...skills.messages)
@@ -641,7 +630,7 @@ export function agentFilesFinding(rootDir: string, version: string): PreflightFi
   if (stale) return stale
   const mcp = mergeMcpJson(readIfExists(join(rootDir, '.mcp.json')))
   if (mcp.action === 'invalid') return finding('agent-files', 'warn', '.mcp.json is not a JSON object, so agents get no developer MCP server.', 'Make .mcp.json a JSON object, then run `npx nuxt-backend init --agents`.')
-  if (mcp.action !== 'unchanged') return finding('agent-files', 'warn', '.mcp.json has no nuxt-backend server, so agents get no developer MCP server: no project state, docs or provider consoles.', REFRESH_AGENT_FILES)
+  if (mcp.action !== 'unchanged') return finding('agent-files', 'warn', '.mcp.json has no nuxt-backend server, so agents get no developer MCP server: no project state, docs or dev inbox.', REFRESH_AGENT_FILES)
   if (skills) return skills
   const held = [`AGENTS.md holds the nuxt-backend section ${version} writes`, '.mcp.json the developer MCP server', ...[heldSkills(rootDir, project)].filter(text => text !== undefined)]
   return finding('agent-files', 'pass', `${held.slice(0, -1).join(', ')}, and ${held.at(-1)}.`)

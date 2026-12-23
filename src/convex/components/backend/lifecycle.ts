@@ -1,17 +1,17 @@
 import { v } from 'convex/values'
 import { Resend } from 'resend'
-import { undeliverableReason } from '../../delivery.js'
-import { DAY_MS, vResolvedCaps } from '../../email-preferences.js'
-import { ANNUAL_SWITCH_AFTER_PAYMENTS, type FlowSettings, TRIAL_ENDING_MIN_DAYS, vFlowSettings } from '../../lifecycle-flows.js'
-import { logBackend } from '../../log.js'
-import { normalizeEmail } from '../../tokens.js'
+import { undeliverableReason } from '../../core/delivery.js'
+import { DAY_MS, vResolvedCaps } from '../../email/preferences/rules.js'
+import { ANNUAL_SWITCH_AFTER_PAYMENTS, type FlowSettings, TRIAL_ENDING_MIN_DAYS, vFlowSettings } from '../../email/lifecycle/flows.js'
+import { logBackend } from '../../core/log.js'
+import { normalizeEmail } from '../../core/tokens.js'
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { env, internalAction, internalMutation, mutation, type MutationCtx, query } from './_generated/server.js'
 import { contactFor, decideSend, inTopic, queueProviderSync } from './preferences.js'
 
 /**
- * Lifecycle email: the component's half of `setupEmail({ lifecycle })` and
+ * Lifecycle email: the component's half of `defineBackend({ email: { lifecycle } })` and
  * `email.automations.track`. Each flow's email is a template and an
  * automation at the email provider, started by an event the package sends
  * it; here each person's run of a flow waits for its step, is checked

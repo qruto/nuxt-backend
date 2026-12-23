@@ -11,13 +11,14 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 ### `npx nuxt-backend upgrade`
 
-Move the app to the installed version: repair the scaffold as doctor --fix does, run the package's data migrations, and start the workpool backfill on every pool. It rewrites none of the app's code.
+Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, reshaping billing.generated.ts, deleting none), rewrite api.lock.json, run the package's data migrations, start the workpool backfill on every pool, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app's code, and names the steps left in order, billing resync among them, without running them.
 
 - `--cwd`: Project directory
 - `--dry-run`: Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing
-- `--diff`: Print the upstream changes to each ejected file, or to the one named, as a unified diff; write nothing
-- `--prod`: Run the data migrations on the production deployment; needs --yes
-- `--yes`: Confirm --prod: the production data is migrated
-- `--json`: Machine-readable output
+- `--diff`: Print the upstream changes to each ejected file, or to the one named after it (`--diff PricingTable`), as a unified diff; write nothing
+- `<name>`: With --diff: the ejected file to diff
+- `--prod`: Run the data migrations on the production deployment
+- `--yes`: Confirm the write to production: the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ to, dryRun, scaffold: { written, changes, diffs }, ejected: [{ target, file, from, to, changes }], data: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, next }`: `data.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `[{ target, file, from, to, changes, diff }]` alone; progress goes to stderr.
+`--json`: the envelope, whose `data` is `{ from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`.

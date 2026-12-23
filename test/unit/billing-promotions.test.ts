@@ -1,22 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Polar } from '@polar-sh/sdk'
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
-import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import { collectBillingFindings, syncBillingCatalog, type BillingOrganizationState } from '../../src/cli/billing'
-import { DISCOUNT_LIMIT_API_VERSION } from '../../src/cli/billing/discount-limit'
+import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
 import { syncDiscounts } from '../../src/cli/billing/discounts'
 import { missingProductionIds } from '../../src/cli/billing/doctor'
+import { polarProvider } from '../../src/cli/billing/provider'
+import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
-import { type BillingCatalog, type CatalogDiscount, discountProductKeys } from '../../src/convex/catalog'
+import { type Catalog, type CatalogDiscount, discountProductKeys } from '#hub/catalog'
 
 // Promotions in the catalog: `billing sync` pushes each discount as the
 // provider's own, finds it again by its key, keeps it in line in place
 // (its amount only while nobody redeemed it), retires it on request and
 // refuses what the provider would refuse or what would give away more than
 // the catalog says. All of it against the fake provider, through the
-// provider SDK and the raw per-customer call, never a live provider.
+// package's fetch client and the raw per-customer call, never a live provider.
 
 const BASE = 'http://127.0.0.1:4747'
 const ENDS = '2099-12-31T23:59:59.000Z'
@@ -32,7 +30,7 @@ const launch: CatalogDiscount = {
   products: { plans: ['pro'], interval: 'month' },
 }
 
-const catalog = (discounts: Record<string, CatalogDiscount>, extra: Partial<BillingCatalog> = {}): BillingCatalog => ({
+const catalog = (discounts: Record<string, CatalogDiscount>, extra: Partial<Catalog> = {}): Catalog => ({
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
@@ -65,8 +63,8 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (shape: BillingCatalog, options: { dryRun?: boolean } = {}) =>
-  syncBillingCatalog(shape, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: {} })
+const sync = (shape: Catalog, options: { dryRun?: boolean } = {}) =>
+  syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: {} })
 
 /** The fake provider's discount by its catalog key. */
 const discountOf = (key: string) => Object.values(fake.state.discounts).find(discount => discount.metadata.key === key)
@@ -163,8 +161,8 @@ describe('billing sync — promotions', () => {
 
   it('never pushes a discount for a product it has no id for: the provider would read none as every product', async () => {
     const ids = { products: {}, meters: {} }
-    const client = new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' }) as unknown as Polar
-    await expect(syncDiscounts(catalog({ launch }), { client, limitTarget: { environment: 'sandbox', accessToken: 'polar_oat_fake' }, ids, currency: 'usd', dryRun: false, adopt: {}, log: [] }))
+    const provider = polarProvider({ provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' })
+    await expect(syncDiscounts(catalog({ launch }), { provider, ids, currency: 'usd', dryRun: false, adopt: {}, log: [] }))
       .rejects.toThrow(/applies to pro, which the sync has no product id for/)
     expect(fake.state.discounts).toEqual({})
   })
@@ -195,35 +193,36 @@ describe('billing sync — promotions', () => {
 })
 
 describe('the fake provider\'s discounts, as the provider keeps them', () => {
-  const core = () => new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
+  const checkoutsCreate = (body: Record<string, unknown>) => polarCall<{ url: string, discountAmount: number }>('POST', 'checkouts/', body)
+  const subscriptionsUpdate = (id: string, body: Record<string, unknown>) => polarCall<{ discountId: string | null }>('PATCH', `subscriptions/${id}`, body)
 
   it('takes a fixed amount in the checkout\'s currency only, and holds a customer to the per-customer limit', async () => {
     await sync(catalog({ packdeal: { name: 'Pack deal', amountOff: 500, duration: 'once', perCustomer: 1, products: { packs: ['credits500'] } } }))
     const discountId = stableId('discount', 'packdeal')
-    const first = await checkoutsCreate(core(), { products: [product('credits500')], externalCustomerId: 'org_1', discountId })
+    const first = await checkoutsCreate({ products: [product('credits500')], externalCustomerId: 'org_1', discountId })
     expect(first.ok && first.value.discountAmount).toBe(500)
     await fake.handle(new Request(`${first.ok ? first.value.url : ''}/pay`, { method: 'POST', headers: { 'origin': BASE, 'content-type': 'application/x-www-form-urlencoded' } }))
     // The same customer again: refused at checkout, as the provider does.
-    const second = await checkoutsCreate(core(), { products: [product('credits500')], externalCustomerId: 'org_1', discountId })
+    const second = await checkoutsCreate({ products: [product('credits500')], externalCustomerId: 'org_1', discountId })
     expect(second.ok).toBe(false)
     // Another customer, in a currency the discount names no amount in: refused too.
     fake.state.discounts[discountId]!.maxRedemptionsPerCustomer = null
     fake.state.discounts[discountId]!.amounts = { eur: 400 }
-    const euro = await checkoutsCreate(core(), { products: [product('credits500')], externalCustomerId: 'org_2', discountId })
+    const euro = await checkoutsCreate({ products: [product('credits500')], externalCustomerId: 'org_2', discountId })
     expect(euro.ok).toBe(false)
   })
 
   it('puts a discount on a subscription from its next payment, takes it off for its months, then lets it lapse', async () => {
     await sync(catalog({ founder: { name: 'Founder', percentOff: 30, duration: { months: 1 }, products: { plans: ['pro'], interval: 'month' } } }))
-    const checkout = await checkoutsCreate(core(), { products: [product('pro')], externalCustomerId: 'org_1' })
+    const checkout = await checkoutsCreate({ products: [product('pro')], externalCustomerId: 'org_1' })
     await fake.handle(new Request(`${checkout.ok ? checkout.value.url : ''}/pay`, { method: 'POST', headers: { 'origin': BASE, 'content-type': 'application/x-www-form-urlencoded' } }))
     const subscription = Object.values(fake.state.subscriptions)[0]!
     const discountId = stableId('discount', 'founder')
-    const applied = await subscriptionsUpdate(core(), { id: subscription.id, subscriptionUpdate: { discountId } })
+    const applied = await subscriptionsUpdate(subscription.id, { discountId })
     expect(applied.ok && applied.value.discountId).toBe(discountId)
     // The redemption counts towards the cap; the per-customer limit is never asked on this path.
     expect(fake.state.discounts[discountId]).toMatchObject({ redemptionsCount: 1 })
-    expect((await subscriptionsUpdate(core(), { id: subscription.id, subscriptionUpdate: { discountId } })).ok).toBe(false)
+    expect((await subscriptionsUpdate(subscription.id, { discountId })).ok).toBe(false)
     const renew = () => fake.handle(new Request(`${BASE}/_fake/clock`, { method: 'POST', body: JSON.stringify({ action: 'renew' }) }))
     await renew()
     const cycles = () => Object.values(fake.state.orders).filter(order => order.billingReason === 'subscription_cycle').map(order => [order.subtotalAmount, order.discountAmount])
@@ -258,12 +257,10 @@ describe('doctor — promotions', () => {
     preventTrialAbuse: true,
     customerEmailsOff: [],
     portal: { updatePlan: true, pause: false },
-    benefitTypeByKey: {},
-    memberModel: true,
-    membersReadable: true,
+    featureKindByKey: {},
     productByKey: {},
   }
-  const finding = (shape: BillingCatalog, id: string, organization: BillingOrganizationState | null = state) =>
+  const finding = (shape: Catalog, id: string, organization: BillingOrganizationState | null = state) =>
     collectBillingFindings(shape, organization, { tokenPresent: true }).find(entry => entry.id === id)
 
   it('warns about a public promotion without a per-customer limit, a cap or an end', () => {

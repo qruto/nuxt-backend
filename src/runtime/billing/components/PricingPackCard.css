@@ -1,0 +1,66 @@
+/*
+ * PricingPackCard's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  /* What the pack is on the left, its price on the right, the button below both. */
+  [data-pricing='pack'] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.3rem 0.9rem;
+    align-content: start;
+    max-width: 28rem;
+    padding: 0.9rem 1.1rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    box-shadow: var(--bk-shadow);
+    border-radius: var(--bk-radius);
+  }
+
+  [data-pricing='pack'] > * {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  [data-pricing='pack'] > [data-pricing='pack-name'] {
+    grid-column: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+  }
+
+  [data-pricing='pack'] > [data-pricing='pack-price'] {
+    grid-column: 2;
+    font-weight: 700;
+  }
+
+  [data-pricing='best-value'] {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: var(--bk-tracking-label, 0.06em);
+    text-transform: uppercase;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bk-accent) 15%, transparent);
+    color: var(--bk-accent);
+  }
+
+  [data-pricing='pack-credits'],
+  [data-pricing='pack-per-credit'],
+  [data-pricing='pack-blurb'] {
+    color: var(--bk-muted);
+    font-size: 0.82rem;
+  }
+
+  [data-pricing='pack-saving'] {
+    margin-inline-start: 0.5rem;
+    color: var(--bk-accent);
+    font-weight: 600;
+  }
+
+  [data-pricing='pack'] > [data-pricing='pack-action'] {
+    margin-top: 0.4rem;
+  }
+}

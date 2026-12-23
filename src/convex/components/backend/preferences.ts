@@ -1,10 +1,10 @@
 import { v } from 'convex/values'
 import { Resend } from 'resend'
-import { undeliverableReason } from '../../delivery.js'
-import { ALL_TOPICS, CONFIRMATION_TTL_MS, MINUTE_MS, PER_WEEK_MAX, quietHoursEnd, topicConsentKind, type TopicState, vResolvedCaps, WEEK_MS } from '../../email-preferences.js'
-import { logBackend } from '../../log.js'
-import { normalizeEmail } from '../../tokens.js'
-import { addressDigest } from '../../waitlist-rules.js'
+import { undeliverableReason } from '../../core/delivery.js'
+import { ALL_TOPICS, CONFIRMATION_TTL_MS, MINUTE_MS, PER_WEEK_MAX, quietHoursEnd, topicConsentKind, type TopicState, vResolvedCaps, WEEK_MS } from '../../email/preferences/rules.js'
+import { logBackend } from '../../core/log.js'
+import { normalizeEmail } from '../../core/tokens.js'
+import { addressDigest } from '../../access/waitlist/rules.js'
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { env, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
@@ -12,7 +12,7 @@ import { recordFor } from './consents.js'
 import { armStalled } from './lifecycleActivity.js'
 
 /**
- * Email preferences: the component's half of `setupEmail({ topics, caps })`.
+ * Email preferences: the component's half of `defineBackend({ email: { topics, caps } })`.
  * Each person's topic choices live here, beside the sends that read them,
  * so a send under a topic checks the choice and the sending rules (the
  * weekly cap, quiet hours, the sunset) in its own transaction. A choice made
@@ -21,7 +21,7 @@ import { armStalled } from './lifecycleActivity.js'
  * `contact.topics.updated` webhook (`providerTopics`), and an unsubscribe
  * from everything there by its `contact.updated` (`providerContact`).
  *
- * The app's `setupEmail` holds the topics' words and defaults and passes
+ * The app's email domain holds the topics' words and defaults and passes
  * what a call needs; nothing here knows a topic it was not told about. Every
  * function trusts its caller, the app, which decides who may call it.
  */
@@ -66,17 +66,29 @@ async function accountAt(ctx: QueryCtx, address: string): Promise<string | undef
  * follows its address: a new address moves the account's row, so its
  * choices stay with the person. A call by address alone (a send under a
  * topic) reaches the account that holds the address, so a send right after
- * an address change reads the account's choices.
+ * an address change reads the account's choices. An address taken over from
+ * an account that has moved on starts a contact of its own: the other
+ * account's follows that account first.
  */
 export async function contactFor(ctx: MutationCtx, email: string, userId?: string): Promise<Contact> {
   const address = normalizeEmail(email)
   const account = userId ?? await accountAt(ctx, address)
   const owned = account ? await contactByUser(ctx, account) : null
   if (owned) return await followAddress(ctx, owned, address)
-  const existing = await contactByEmail(ctx, address)
+  const found = await contactByEmail(ctx, address)
+  const existing = found && account && found.userId !== account && await leftBehind(ctx, found) ? null : found
   if (!existing) return (await ctx.db.get('emailContacts', await ctx.db.insert('emailContacts', { email: address, ...(account ? { userId: account } : {}) })))!
   if (account && existing.userId !== account) await ctx.db.patch('emailContacts', existing._id, { userId: account })
   return (await ctx.db.get('emailContacts', existing._id))!
+}
+
+/** Move a contact whose account has another address now onto that address. Whether it moved. */
+async function leftBehind(ctx: MutationCtx, contact: Contact): Promise<boolean> {
+  const id = contact.userId ? ctx.db.normalizeId('user', contact.userId) : null
+  const owner = id ? await ctx.db.get('user', id) : null
+  if (!owner || normalizeEmail(owner.email) === contact.email) return false
+  await followAddress(ctx, contact, normalizeEmail(owner.email))
+  return true
 }
 
 /**
@@ -171,10 +183,30 @@ function emailHashOf(email: string): Promise<string> {
   return addressDigest(email)
 }
 
-/** Queue the write of a contact's choices to the provider. */
+/** Whether a scheduled write still waits or runs. */
+async function syncAlive(ctx: MutationCtx, job: Id<'_scheduled_functions'> | undefined): Promise<boolean> {
+  const state = job ? (await ctx.db.system.get('_scheduled_functions', job))?.state.kind : undefined
+  return state === 'pending' || state === 'inProgress'
+}
+
+/** Schedule the contact's one write, after `delay` ms, and remember it. */
+async function scheduleSync(ctx: MutationCtx, contactId: Id<'emailContacts'>, attempt: number, delay = 0): Promise<void> {
+  const syncJob = await ctx.scheduler.runAfter(delay, internal.preferences.writeContact, { contactId, attempt })
+  await ctx.db.patch('emailContacts', contactId, { syncJob })
+}
+
+/**
+ * Queue the write of a contact's choices to the provider. One write per
+ * contact waits at a time: a change while one waits or runs joins it, and
+ * the write reads the choices when it runs, so a run of toggles costs the
+ * provider one call, not one each. A write that read the choices before the
+ * latest change writes again once it is done.
+ */
 export async function queueProviderSync(ctx: MutationCtx, contactId: Id<'emailContacts'>): Promise<void> {
-  await ctx.db.patch('emailContacts', contactId, { pendingSync: true })
-  await ctx.scheduler.runAfter(0, internal.preferences.writeContact, { contactId, attempt: 1 })
+  const contact = await ctx.db.get('emailContacts', contactId)
+  if (!contact) return
+  await ctx.db.patch('emailContacts', contactId, { pendingSync: true, syncVersion: (contact.syncVersion ?? 0) + 1 })
+  if (!await syncAlive(ctx, contact.syncJob)) await scheduleSync(ctx, contactId, 1)
 }
 
 // ── Reading ───────────────────────────────────────────────────────────────
@@ -276,9 +308,10 @@ export const confirm = mutation({
 /**
  * Leave one topic, or every topic named (`*`): the unsubscribe link, the
  * one-click route, the profile's "Unsubscribe from all". By the contact's
- * id (from a signed link) or the account's. `false` for a contact that does
- * not exist, or one past the per-token limit, so a caller answers the same
- * either way.
+ * id (from a signed link) or the account's. `null` once nothing is left to
+ * leave: it left, it had left before, or no such contact exists, which a
+ * caller answers the same way. Past the per-contact limit of a link,
+ * nothing changes and the answer is how long to wait, in milliseconds.
  */
 export const unsubscribe = mutation({
   args: {
@@ -288,18 +321,20 @@ export const unsubscribe = mutation({
     topics: v.array(v.object({ key: v.string(), subscribedByDefault: v.boolean(), consent: v.optional(vConsent) })),
     source: v.string(),
   },
-  returns: v.boolean(),
+  returns: v.union(v.null(), v.object({ retryAfter: v.number() })),
   handler: async (ctx, { contactId, userId, topic, topics, source }) => {
     const contact = await namedContact(ctx, contactId, userId)
-    if (!contact) return false
-    if (contactId && !await counted(ctx, contact)) return false
+    if (!contact) return null
     const now = Date.now()
-    let changed = false
-    for (const entry of topics.filter(entry => topic === ALL_TOPICS || entry.key === topic)) {
-      changed = await leave(ctx, contact, entry, source, now) || changed
-    }
-    if (changed) await queueProviderSync(ctx, contact._id)
-    return true
+    const named = topics.filter(entry => topic === ALL_TOPICS || entry.key === topic)
+    const states = await Promise.all(named.map(async entry => stateOf(await choiceOf(ctx, contact._id, entry.key), entry.subscribedByDefault, now)))
+    // Already out: nothing to write, so nothing is counted either.
+    if (states.every(state => state === 'unsubscribed')) return null
+    const retryAfter = contactId ? await countUnsubscribe(ctx, contact, now) : 0
+    if (retryAfter > 0) return { retryAfter }
+    for (const entry of named) await leave(ctx, contact, entry, source, now)
+    await queueProviderSync(ctx, contact._id)
+    return null
   },
 })
 
@@ -309,13 +344,12 @@ async function namedContact(ctx: MutationCtx, contactId: string | undefined, use
   return userId ? await contactByUser(ctx, userId) : null
 }
 
-/** Count one unsubscribe by a contact's token, in fixed one-minute windows: `false` past the limit. */
-async function counted(ctx: MutationCtx, contact: Contact): Promise<boolean> {
-  const now = Date.now()
+/** Count one unsubscribe by a contact's link, in fixed one-minute windows: 0, or past the limit, how long until the window ends. */
+async function countUnsubscribe(ctx: MutationCtx, contact: Contact, now: number): Promise<number> {
   const hits = contact.unsubscribeHits && now - contact.unsubscribeHits.windowStart < MINUTE_MS ? contact.unsubscribeHits : { windowStart: now, count: 0 }
-  if (hits.count >= UNSUBSCRIBES_PER_MINUTE) return false
+  if (hits.count >= UNSUBSCRIBES_PER_MINUTE) return hits.windowStart + MINUTE_MS - now
   await ctx.db.patch('emailContacts', contact._id, { unsubscribeHits: { windowStart: hits.windowStart, count: hits.count + 1 } })
-  return true
+  return 0
 }
 
 /** Leave one topic: whether anything changed. A topic the contact was in withdraws its consent. */
@@ -551,7 +585,7 @@ const alreadyGone = (error: { name?: string, statusCode?: number | null }) => er
 /** A contact as the provider is given it: the address, the accounts' segment for an account's contact (no other), and each topic with an id, opted in or out. */
 export const contactForProvider = internalQuery({
   args: { contactId: v.id('emailContacts') },
-  returns: v.union(v.null(), v.object({ email: v.string(), segmentId: v.union(v.string(), v.null()), topics: v.array(v.object({ id: v.string(), subscription: v.union(v.literal('opt_in'), v.literal('opt_out')) })) })),
+  returns: v.union(v.null(), v.object({ email: v.string(), version: v.number(), segmentId: v.union(v.string(), v.null()), topics: v.array(v.object({ id: v.string(), subscription: v.union(v.literal('opt_in'), v.literal('opt_out')) })) })),
   handler: async (ctx, { contactId }) => {
     const contact = await ctx.db.get('emailContacts', contactId)
     if (!contact || !contact.pendingSync) return null
@@ -563,16 +597,33 @@ export const contactForProvider = internalQuery({
     }
     // Only an account joins the accounts' segment, which announcements to every account reach.
     const segment = contact.userId ? await ctx.db.query('emailProviderIds').withIndex('kind_key', q => q.eq('kind', 'segment').eq('key', ACCOUNTS_SEGMENT)).first() : null
-    return { email: contact.email, segmentId: segment?.providerId ?? null, topics }
+    return { email: contact.email, version: contact.syncVersion ?? 0, segmentId: segment?.providerId ?? null, topics }
   },
 })
 
-/** The contact is written: nothing pending until the next change. */
+/**
+ * The contact is written as it stood at `version`: nothing pending until
+ * the next change, unless one came after the write read it, which is
+ * written next.
+ */
 export const contactWritten = internalMutation({
-  args: { contactId: v.id('emailContacts') },
+  args: { contactId: v.id('emailContacts'), version: v.number() },
   returns: v.null(),
-  handler: async (ctx, { contactId }) => {
-    if (await ctx.db.get('emailContacts', contactId)) await ctx.db.patch('emailContacts', contactId, { pendingSync: false })
+  handler: async (ctx, { contactId, version }) => {
+    const contact = await ctx.db.get('emailContacts', contactId)
+    if (!contact) return null
+    if ((contact.syncVersion ?? 0) !== version) await scheduleSync(ctx, contactId, 1)
+    else await ctx.db.patch('emailContacts', contactId, { pendingSync: false, syncJob: undefined })
+    return null
+  },
+})
+
+/** A write that failed tries again after `delay` ms, as the contact's one write. */
+export const retryContactWrite = internalMutation({
+  args: { contactId: v.id('emailContacts'), attempt: v.number(), delay: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { contactId, attempt, delay }) => {
+    if (await ctx.db.get('emailContacts', contactId)) await scheduleSync(ctx, contactId, attempt, delay)
     return null
   },
 })
@@ -605,19 +656,19 @@ export const writeContact = internalAction({
     if (!contact) return null
     const key = env.EMAIL_API_KEY
     if (!key || undeliverableReason(contact.email)) {
-      await ctx.runMutation(internal.preferences.contactWritten, { contactId })
+      await ctx.runMutation(internal.preferences.contactWritten, { contactId, version: contact.version })
       return null
     }
     try {
       await writeToProvider(new Resend(key), contact)
-      await ctx.runMutation(internal.preferences.contactWritten, { contactId })
+      await ctx.runMutation(internal.preferences.contactWritten, { contactId, version: contact.version })
     }
     catch (error) {
       if (attempt >= PROVIDER_ATTEMPTS) {
         logBackend('warn', 'email.preferences_unsynced', 'An email contact\'s topic choices did not reach the email provider; the deployment\'s copy holds them, and the next change writes them again.', error)
         return null
       }
-      await ctx.scheduler.runAfter(2 ** attempt * 1000, internal.preferences.writeContact, { contactId, attempt: attempt + 1 })
+      await ctx.runMutation(internal.preferences.retryContactWrite, { contactId, attempt: attempt + 1, delay: 2 ** attempt * 1000 })
     }
     return null
   },
@@ -686,5 +737,5 @@ export async function exportEmailPreferences(ctx: QueryCtx, userId: string) {
   const contact = await contactByUser(ctx, userId)
   if (!contact) return { emailTopics: [] }
   const choices = await ctx.db.query('emailTopicChoices').withIndex('contactId_topic', q => q.eq('contactId', contact._id)).take(200)
-  return { emailTopics: choices.map(({ topic, state, source, at }) => ({ topic, state, source, at })), ...(contact.timeZone ? { timeZone: contact.timeZone } : {}) }
+  return { emailTopics: choices.map(({ topic, state, source, at }) => ({ topic, state, source, at })), ...(contact.timeZone ? { timeZone: contact.timeZone } : {}), emailActivity: { engagedAt: contact.engagedAt ?? null, marketingSentAt: contact.recentSends ?? [] } }
 }

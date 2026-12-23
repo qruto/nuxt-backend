@@ -86,11 +86,11 @@ describe('the skills registry', () => {
   })
 
   it('gives a page to the skill with the longest prefix of its route', () => {
-    expect(skillOf('/docs/ship/releases/upgrade')?.name).toBe('nuxt-backend-upgrade')
+    expect(skillOf('/docs/operate/releases/upgrade')?.name).toBe('nuxt-backend-upgrade')
     expect(skillOf('/docs/ship/deploy')?.name).toBe('nuxt-backend-ship')
-    expect(skillOf('/docs/develop/agents')?.name).toBe('nuxt-backend')
-    expect(skillOf('/docs/develop/agents/mcp')?.name).toBe('nuxt-backend')
-    expect(skillOf('/docs/develop/testing/e2e')?.name).toBe('nuxt-backend-ship')
+    expect(skillOf('/docs/start/agents')?.name).toBe('nuxt-backend')
+    expect(skillOf('/docs/start/agents/mcp')?.name).toBe('nuxt-backend')
+    expect(skillOf('/docs/test/e2e')?.name).toBe('nuxt-backend-ship')
     expect(skillOf('/docs/build/growth/offers')?.name).toBe('nuxt-backend-growth')
     expect(skillOf('/docs/shipping')).toBeUndefined()
   })
@@ -119,24 +119,29 @@ describe('the public-surface manifest', () => {
   })
 
   it('names what the setup functions return beside what they export', () => {
-    expect(manifest.entrypoints['nuxt-backend/auth']!.values).toContain('setupAuth')
+    expect(manifest.entrypoints['nuxt-backend/server']!.values).toContain('defineBackend')
     expect(manifest.functions.auth).toContain('getAuthUser')
     expect(manifest.aliases).toEqual(expect.arrayContaining(['#backend/api', '#backend/dataModel', '#backend/server']))
   })
 })
 
 describe('the rename map', () => {
-  // The page's sections down to "Before 0.2.0": the headings under it only keep
-  // the anchors 0.2.1 links (test/docs/docs-structure.test.ts), and their
-  // names are in the rename map as 0.2.1 published it.
-  const whole = read(contentFile('/docs/ship/releases/upgrade'))
-  const page = whole.includes('\n## Before 0.2.0\n') ? whole.slice(0, whole.indexOf('\n## Before 0.2.0\n')) : whole
-  const sections = new Map(page.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))
+  // The page's sections down to the first "Before" ("Before 0.7.0", then
+  // "Before 0.2.0"): the headings under those only keep the anchors an
+  // earlier release links (test/docs/docs-structure.test.ts), and their names
+  // are in the rename map as that release published it, 0.6.0's and 0.2.1's.
+  const whole = read(contentFile('/docs/operate/releases/upgrade'))
+  const archives = whole.search(/^## Before \d/m)
+  const page = archives === -1 ? whole : whole.slice(0, archives)
+  const chunks = (text: string) => new Map(text.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))
+  // A section's names are in its prose, or in its table on the page of renamed names.
+  const tables = chunks(read(contentFile('/docs/operate/releases/renames')))
+  const sections = new Map([...chunks(page)].map(([heading, chunk]) => [heading, chunk + (tables.get(heading) ?? '')]))
 
   it('has an entry for every section of the Upgrade page, as every breaking change adds one', () => {
     const covered = new Set(RENAMES.map(entry => entry.section))
     for (const heading of sections.keys()) {
-      expect(covered.has(heading), `"## ${heading}" on the Upgrade page has no entry in src/guidance/renames.ts`).toBe(true)
+      expect(covered.has(heading), `"## ${heading}" on the Upgrade page has no entry in src/guidance/renames/`).toBe(true)
     }
   })
 
@@ -145,11 +150,33 @@ describe('the rename map', () => {
     expect(order).toEqual([...sections.keys()].filter(heading => order.includes(heading)))
   })
 
+  /**
+   * Whether a section names `name`: in its text, or by a code span that
+   * stands for a family of names (`setup<Domain>` names `setupAuth`), or,
+   * for an import path, by the path's subpath in a code span (`audit`).
+   */
+  const names = (text: string, name: string) => text.includes(name)
+    || [...text.matchAll(/`([^`]*<[A-Z]\w*>[^`]*)`/g)].some(([, span]) => new RegExp(`^${span!.split(/<[A-Z]\w*>/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[A-Z]\\w*')}$`).test(name))
+    || (name.startsWith('nuxt-backend/') && text.includes(`\`${name.slice('nuxt-backend/'.length)}\``))
+  /** What replaces a name, read as public: the name, or the root of the expression it is (`defineBackend` of `defineBackend({ auth })`, `backend` of `backend.functions`), a public name or one the section names. */
+  const replaces = (text: string, to: string) => {
+    const root = /^[\w$]+/.exec(to)?.[0]
+    return names(text, to) || known.has(bareName(to)) || (root !== undefined && (known.has(root) || new RegExp(`\\b${root}\\b`).test(text)))
+  }
+
+  it('reads a family of names and an import path by the spans that stand for them', () => {
+    expect(names('Move each `setup<Domain>` call', 'setupAuth')).toBe(true)
+    expect(names('Move each `setup<Domain>` call', 'SetupAuthOptions')).toBe(false)
+    expect(names('Move each `setup<Domain>` call', 'setupauth')).toBe(false)
+    expect(names('a path that moved whole: `audit`', 'nuxt-backend/audit')).toBe(true)
+    expect(names('a path that moved whole: `audit`', 'nuxt-backend/account')).toBe(false)
+  })
+
   it.each(RENAMES.map(entry => [entry.from, entry] as const))('`%s` is named in its section, beside what replaces it', (_from, entry) => {
     const text = sections.get(entry.section)
     expect(text, `the Upgrade page has no "## ${entry.section}"`).toBeDefined()
-    expect(text).toContain(entry.from)
-    if (entry.to !== null) expect(text!.includes(entry.to) || known.has(bareName(entry.to)), `${entry.to} is neither in the section nor a public name`).toBe(true)
+    expect(names(text!, entry.from), `"## ${entry.section}" does not name ${entry.from}`).toBe(true)
+    if (entry.to !== null) expect(replaces(text!, entry.to), `${entry.to} is neither in the section nor a public name`).toBe(true)
   })
 
   // Every API-shaped name a Gone column lists that the package no longer has:
@@ -182,7 +209,7 @@ describe('the rename map', () => {
   })
 
   it.each(gone)('carries `%s`, which a Gone column lists', (name) => {
-    expect(RENAMES.some(entry => entry.from.includes(name) || entry.from.includes(bareName(name))), `add ${name} to src/guidance/renames.ts`).toBe(true)
+    expect(RENAMES.some(entry => entry.from.includes(name) || entry.from.includes(bareName(name))), `add ${name} to src/guidance/renames/`).toBe(true)
   })
 
   it('links a section by the anchor the site gives its heading', () => {
@@ -193,7 +220,7 @@ describe('the rename map', () => {
   })
 
   it('is the rule CONTRIBUTING.md gives a breaking change', () => {
-    expect(read('CONTRIBUTING.md')).toContain('src/guidance/renames.ts')
+    expect(read('CONTRIBUTING.md')).toContain('src/guidance/renames/')
   })
 })
 
@@ -209,8 +236,9 @@ describe('the wrong-name list', () => {
       case 'command': return text.slice('npx nuxt-backend '.length) in manifest.cli
       case 'import': return text in manifest.entrypoints || manifest.aliases.includes(text)
       case 'function': {
+        // Every packaged function deploys from backend.ts: `api.backend.<name>`.
         const [, module, name] = text.split('.')
-        return manifest.functions[module!]?.includes(name!) ?? false
+        return module === 'backend' && Object.values(manifest.functions).flat().includes(name!)
       }
     }
   }

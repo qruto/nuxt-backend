@@ -91,17 +91,17 @@ Check what `init` printed:
   line. The skill this guide came from follows the website, and the app needs the skills of the
   version it installed.
 
-Existing Convex files: `init` keeps a `convex.config.ts`, `http.ts`, `schema.ts` or
-`auth.config.ts` that was already in the functions folder, and says nothing about it. The backend
-does not run until those four carry its parts: `env: backendEnv` in `defineApp` and
-`app.use(backend, { env: { … } })` forwarding `BACKEND_ENVIRONMENT`, the email variables
-(`EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_WEBHOOK_SECRET`) and `MONITORING_DSN`, each as `app.env.<NAME>`, in
-`convex.config.ts` (a bare `app.use(backend)` leaves the component without them, and it sends no
-email, sign-in codes included, even with `EMAIL_API_KEY` on the deployment), `registerBackendRoutes`
-in `http.ts`, the auth tables in `schema.ts` and the auth provider in `auth.config.ts`. Compare
-each kept file with the
-[scaffolded files](https://nuxt-backend.dev/raw/docs/build/auth/setup.md) and propose the merge to
-the user before editing it; don't overwrite their code.
+Existing Convex files: `init` keeps a `convex.config.ts`, `http.ts` or `auth.config.ts` that was
+already in the functions folder: without the `// nuxt-backend: managed` first line it is the app's
+own, and no command rewrites it. The backend does not run until those three carry its parts:
+`convex.config.ts` mounts the `backend` component with `env: forwardEnv(app.env)` (from
+`nuxt-backend/app`, with `defineApp({ env })`) and the components beside it, `http.ts` imports
+`./backend` and default-exports the router of `nuxt-backend/http`, and `auth.config.ts`
+default-exports `defineAuthConfig(config)`. The package's own copies are in
+`node_modules/nuxt-backend/templates/starter/backend/`: compare each kept file with its copy and
+propose the merge to the user before editing it, or, when the file holds nothing of theirs,
+deleting it and running `npx nuxt-backend doctor --fix`, which writes the managed one. Don't
+overwrite their code.
 
 pnpm notes:
 
@@ -164,17 +164,17 @@ push of a new deployment fails until `AUTH_SECRET` and `SITE_URL` are on it, and
 3. Request `/login` with `curl` and check for HTTP 200. With no email provider connected, sign-in
    codes are printed in the `dev` output instead of being emailed. To sign in yourself, use a
    sandbox address such as `delivered+agent@resend.dev` and read its code with
-   `npx nuxt-backend inbox delivered+agent@resend.dev --json` (the `code` field). Sign-in works
-   on the origin `SITE_URL` names, `http://localhost:3000` on a dev deployment. When Nuxt
-   started on another port (3000 was taken), sign-in answers "Invalid origin": tell the user, and
-   suggest setting `SITE_URL` in `.env.local` to that origin, followed by `npx nuxt-backend env push --force SITE_URL`
-   (a `development` `BACKEND_ENVIRONMENT`, which `dev` sets, trusts every `localhost` port already).
+   `npx nuxt-backend email inbox delivered+agent@resend.dev --json` (the `data.code` field). Sign-in works
+   on every `localhost` port of a dev deployment. On another address (a tunnel, a `.test` host) it
+   answers "Invalid origin": set `SITE_URL` in `.env.local` to that address, then run
+   `npx nuxt-backend env push --force SITE_URL`. "Invalid origin" on `localhost` means the
+   deployment lacks `BACKEND_ENVIRONMENT=development`: run `npx nuxt-backend env push`.
 4. Stop the dev process when you are done, with Ctrl-C or `kill -INT <pid>` on macOS and Linux.
    It stops Convex, Nuxt and a local backend together. On Windows, `taskkill /PID <pid> /T /F`
    ends it with the processes it started.
 
 If something fails, every message the package prints is listed with its fix in
-[Troubleshooting](https://nuxt-backend.dev/raw/docs/ship/operate/troubleshooting.md), and the CLI's
+[Troubleshooting](https://nuxt-backend.dev/raw/docs/operate/troubleshooting.md), and the CLI's
 findings in [CLI](https://nuxt-backend.dev/raw/docs/reference/cli.md).
 
 ## 4. Tell the user

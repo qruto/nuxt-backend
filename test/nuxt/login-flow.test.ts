@@ -49,14 +49,14 @@ const backendConfig = {
   brand: {} as { name?: string, logo?: string },
   labels: {} as { auth?: Record<string, string> },
 }
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => backendConfig }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => backendConfig }))
 
-const { useLoginFlow } = await import('../../src/runtime/vue/composables/use-login-flow')
-type UseLoginFlowReturn = import('../../src/runtime/vue/composables/use-login-flow').UseLoginFlowReturn
+const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
+type UseLoginFlowReturn = import('../../src/runtime/auth/composables/use-login-flow').UseLoginFlowReturn
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AuthForm')
-const { default: AuthForm } = await import('../../src/runtime/vue/components/auth/AuthForm.vue')
-const { AUTOFILL_RENEW_MS } = await import('../../src/runtime/vue/passkey-ceremony')
+const { default: AuthForm } = await import('../../src/runtime/auth/components/AuthForm.vue')
+const { AUTOFILL_RENEW_MS } = await import('../../src/runtime/auth/client/passkey-ceremony')
 
 function inSetup<T>(runner: () => T): T {
   let result: T
@@ -241,7 +241,7 @@ describe('useLoginFlow', () => {
 
     client.passkey.addPasskey.mockResolvedValueOnce({ data: null, error: { message: 'User cancelled', status: 400, statusText: 'Bad Request' } })
     await expect(flow.addPasskey()).resolves.toBeUndefined()
-    expect(flow.error.value?.message).toBe('User cancelled')
+    expect(flow.error.value?.message).toBe('Something went wrong.')
     expect(flow.isPending.value).toBe(false)
     expect(onSuccess).not.toHaveBeenCalled()
     // The passkey ceremony runs on the already-authenticated session — no
@@ -321,6 +321,55 @@ describe('useLoginFlow', () => {
     release()
     await sending
     expect(flow.isPending.value).toBe(false)
+  })
+
+  it('drops a step on its way when the flow resets: no longer pending, and its late answer moves nothing', async () => {
+    let release!: (answer: Answer) => void
+    client.emailOtp.sendVerificationOtp.mockImplementation(() => new Promise<Answer>((resolve) => {
+      release = resolve
+    }))
+    const flow = inSetup(() => useLoginFlow())
+    flow.goTo('request-code')
+    flow.email.value = 'ada@example.com'
+    const sending = flow.sendCode()
+    expect(flow.isPending.value).toBe(true)
+    flow.reset()
+    expect(flow.isPending.value).toBe(false)
+    release(ok())
+    await sending
+    expect([flow.step.value, flow.isPending.value, flow.error.value]).toEqual(['choose', false, null])
+
+    // A late refusal lands nowhere either.
+    flow.goTo('request-code')
+    flow.email.value = 'ada@example.com'
+    const refused = flow.sendCode()
+    flow.goTo('request-code')
+    release({ data: null, error: { code: 'rate_limited', retryAfter: 30_000, status: 429 } })
+    await refused
+    expect([flow.step.value, flow.isPending.value, flow.error.value]).toEqual(['request-code', false, null])
+    client.emailOtp.sendVerificationOtp.mockImplementation(async () => ok())
+  })
+
+  it('tells the error hook nothing of a refusal it reads as its next step', async () => {
+    const heard = vi.fn()
+    const unhook = useNuxtApp().hook('backend:error', heard)
+    const refusal = (reason: string) => ({ data: null, error: { code: 'forbidden', reason, ...(reason === 'ticket_required' ? { phase: 'invite-only' } : {}), status: 403, statusText: 'FORBIDDEN' } })
+    const flow = inSetup(() => useLoginFlow())
+    flow.email.value = 'new@resend.dev'
+    flow.otp.value = '123456'
+    client.signIn.emailOtp.mockResolvedValueOnce(refusal('ticket_required'))
+    await flow.verifyCode()
+    expect(flow.step.value).toBe('invite-code')
+    flow.inviteCode.value = '7KQ2M-XW9PA'
+    client.signIn.emailOtp.mockResolvedValueOnce(refusal('two_factor_required'))
+    await flow.redeemInviteCode()
+    expect(flow.step.value).toBe('two-factor')
+    flow.goTo('invite-code')
+    client.signIn.emailOtp.mockResolvedValueOnce(refusal('age_required'))
+    await flow.redeemInviteCode()
+    expect(flow.step.value).toBe('age')
+    expect(heard).not.toHaveBeenCalled()
+    unhook()
   })
 
   it('reset returns to a clean choose step', async () => {
@@ -420,7 +469,7 @@ describe('AuthForm', () => {
     vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {})
     const wrapper = mount(AuthForm)
     await wrapper.find('[data-auth="otp-start"]').trigger('click')
-    expect(wrapper.emitted('step')).toStrictEqual([['request-code']])
+    expect(wrapper.emitted('step-changed')).toStrictEqual([['request-code']])
 
     await wrapper.find('[data-auth="input-email"]').setValue('ada@example.com')
     await wrapper.find('[data-auth="step-request-code"]').trigger('submit')
@@ -431,7 +480,7 @@ describe('AuthForm', () => {
     await vi.waitFor(() => expect(wrapper.find('[data-auth="step-add-passkey"]').exists()).toBe(true))
 
     await wrapper.find('[data-auth="skip"]').trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('success')).toHaveLength(1))
+    await vi.waitFor(() => expect(wrapper.emitted('signed-in')).toHaveLength(1))
   })
 
   it('slot overrides receive the flow object', async () => {
@@ -451,7 +500,7 @@ describe('AuthForm', () => {
     // A browser that can save a passkey, so the offer stays on screen.
     vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {})
     const FLOW_KEYS = [
-      'addPasskey', 'age', 'bind', 'email', 'emailValid', 'error', 'goTo', 'inviteCode', 'isPending', 'lastMethod', 'otp',
+      'addPasskey', 'age', 'bind', 'clearError', 'email', 'emailValid', 'error', 'goTo', 'inviteCode', 'isPending', 'lastMethod', 'otp',
       'passkeyRequired', 'recover', 'recoveryCode', 'redeemInviteCode', 'reset', 'retryAfter', 'sendCode', 'signInWithPasskey', 'skipPasskey', 'step', 'submitAge', 'trustDevice', 'twoFactorCode', 'verifyCode', 'verifyTwoFactor', 'waitlist', 'webAuthnSupported', 'withBackupCode',
     ]
     const seen = new Map<string, string[]>()
@@ -468,7 +517,9 @@ describe('AuthForm', () => {
       await nextTick()
       expect(wrapper.find(`[data-slot="${step}"]`).exists()).toBe(true)
     }
-    flow.error.value = { code: 'unauthenticated', data: {}, message: 'Sign in to continue.' }
+    // A refused address: `error` is read-only, so a step fails to fill it.
+    flow.email.value = 'not-an-address'
+    await flow.sendCode()
     await nextTick()
 
     expect([...seen.keys()].sort()).toEqual([...names].sort())
@@ -479,8 +530,8 @@ describe('AuthForm', () => {
     client.signIn.passkey.mockResolvedValueOnce({ data: null, error: { message: 'No passkey found', status: 400, statusText: 'Bad Request' } })
     const wrapper = mount(AuthForm)
     await wrapper.find('[data-auth="passkey-sign-in"]').trigger('click')
-    await vi.waitFor(() => expect(wrapper.find('[data-auth="error"]').text()).toBe('No passkey found'))
-    expect(wrapper.emitted('error')).toStrictEqual([['No passkey found']])
+    await vi.waitFor(() => expect(wrapper.find('[data-auth="error"]').text()).toBe('Something went wrong.'))
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong.' })]])
   })
 
   it('is busy while a ceremony runs', async () => {
@@ -722,8 +773,8 @@ describe('useLoginFlow rate limits', () => {
     await flow.sendCode()
     flow.otp.value = '000000'
     await flow.verifyCode()
-    // No catalog code: unavailable/unexpected, keeping the auth server's sentence.
-    expect(flow.error.value).toMatchObject({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Invalid code' })
+    // No catalog code: unavailable/unexpected, in the catalog's sentence rather than the auth server's.
+    expect(flow.error.value).toMatchObject({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' })
     expect(flow.retryAfter.value).toBeNull()
     expect(flow.step.value).toBe('verify-code')
   })
@@ -775,7 +826,7 @@ describe('AuthForm heading', () => {
   })
 })
 
-const { useAuthSession: useAuth } = await import('../../src/runtime/vue/utils/auth-session')
+const { useAuthSession: useAuth } = await import('#hub/auth-session')
 
 /** A browser that signed in on this site before, as the cookie that sign-in set says. */
 function signedInBefore(method: string) {
@@ -862,7 +913,7 @@ describe('<AuthForm> and the last way in', () => {
     const wrapper = mount(AuthForm)
     expect(wrapper.find('[data-auth="step-request-code"]').exists()).toBe(true)
     // The step the form opened on is no step the person took.
-    expect(wrapper.emitted('step')).toBeUndefined()
+    expect(wrapper.emitted('step-changed')).toBeUndefined()
 
     await wrapper.find('[data-auth="back"]').trigger('click')
     const start = wrapper.find('[data-auth="otp-start"]')
@@ -969,7 +1020,7 @@ describe('passkey autofill', () => {
     expect(wrapper.find('[data-auth="submit"]').attributes('aria-disabled')).toBeUndefined()
 
     offer.pick(ok({ session: { id: 's1' }, user: ada }))
-    await vi.waitFor(() => expect(wrapper.emitted('success')).toHaveLength(1))
+    await vi.waitFor(() => expect(wrapper.emitted('signed-in')).toHaveLength(1))
     expect(sessionRefetch).toHaveBeenCalled()
     expect(wrapper.find('[data-auth="error"]').exists()).toBe(false)
     wrapper.unmount()

@@ -1,10 +1,10 @@
 import { computed, type ComputedRef } from 'vue'
-import { activeWorkspaceOf, BUILT_IN, fullWorkspace, memberOf, Refusal, sessionOf, workspaceFields } from './auth-answers.js'
-import { activeBackendMock, internalsOf, type BackendMock } from './mock.js'
+import { activeWorkspaceOf, BUILT_IN, fullWorkspace, isAdministratorOf, memberOf, Refusal, sessionOf, workspaceFields } from './auth-answers.js'
+import { activeBackendMock, internalsOf, type MockBackend } from './mock.js'
 // Provides the mock on the Nuxt app as soon as the session layer loads.
 import './install.js'
 
-// What `backendTestAliases()` puts in place of `#convex/auth-client`, the
+// What `backendVitest()` puts in place of `#convex/auth-client`, the
 // Better Auth client the base module's session layer (`useBetterAuth`, the
 // page guard, `useAuth()` on top) is built on. Every method answers
 // the way Better Auth's client does (`{ data, error }`, never a throw), from
@@ -55,7 +55,7 @@ const refetch = async () => {}
  * `fail(name, error)` fails. While the session loads it is pending with no
  * data, as Better Auth's are; signed out, it has none.
  */
-function authRead<T>(name: string, data: (mock: BackendMock) => T | null): ComputedRef<AuthRead<T>> {
+function authRead<T>(name: string, data: (mock: MockBackend) => T | null): ComputedRef<AuthRead<T>> {
   return computed(() => {
     const mock = activeBackendMock()
     const error = internalsOf(mock).failures.get(name) ?? null
@@ -64,7 +64,7 @@ function authRead<T>(name: string, data: (mock: BackendMock) => T | null): Compu
   })
 }
 
-const sessionRead = authRead('useSession', mock => ({ user: mock.state.user!, session: sessionOf(mock)! }))
+const sessionRead = authRead('useSession', mock => ({ user: { ...mock.state.user!, administrator: isAdministratorOf(mock) }, session: sessionOf(mock)! }))
 
 /** The hooks the session and workspace composables read through, as computed refs over the active mock. */
 const READS: Record<string, () => ComputedRef<AuthRead<unknown>>> = {

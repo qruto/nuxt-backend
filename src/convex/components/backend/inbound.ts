@@ -1,20 +1,21 @@
 import { v } from 'convex/values'
-import { isSandboxAddress } from '../../delivery.js'
-import { isLive } from '../../environment.js'
+import { isSandboxAddress } from '../../core/delivery.js'
+import { isLive } from '../../core/environment.js'
 import {
   contactEmail,
   INBOX_CONSOLE_ROWS,
   newContactRef,
   newReplyToken,
-} from '../../inbound-rules.js'
-import { logBackend } from '../../log.js'
+} from '../../email/inbound/rules.js'
+import { logBackend } from '../../core/log.js'
+import { inboxRowFields, vContactDelivery } from '../../email/inbound/validators.js'
 import type { Doc } from './_generated/dataModel.js'
-import { env, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { env, mutation, type MutationCtx, query } from './_generated/server.js'
 import { resendClient } from './email.js'
 
 /**
  * The contact form and inbound mail: the component's half. The app layer
- * (`setupEmail`, `integrations/inbound.ts`) checks the caller, the bot check
+ * (the email domain, `email/inbound/index.ts`) checks the caller, the bot check
  * and the limits, then writes here: a contact message is stored first and
  * its copy for the team queued in the same transaction (the email
  * component's queue retries it, so a provider outage never loses one); an
@@ -37,17 +38,8 @@ const FORGET_BATCH = 200
  */
 const FORGET_BYTES_RESERVE = 4 * 1024 * 1024
 
-/** The most rows one account's export carries of each kind. */
-const EXPORT_ROWS_MAX = 500
-
-/** About the most bytes one account's export reads of each kind of message, beside everything else the export reads. */
-const EXPORT_BYTES_MAX = 2 * 1024 * 1024
-
 /** How old a reply address's clock may get before handing the address out again moves it to now: a day, so the year it is kept counts from about its last email, without a write for every email. */
 const REPLY_ADDRESS_REFRESH_MS = 24 * 60 * 60 * 1000
-
-/** Where a contact message went. */
-const vDelivery = v.union(v.literal('support'), v.literal('copy'), v.literal('kept'), v.literal('held'), v.literal('failed'))
 
 /**
  * The reply address of a person and a thread: the same one every time, made
@@ -87,7 +79,7 @@ export const replyOf = query({
 
 /** Where a contact message's copy for the team went, with what the provider answered. */
 interface Copy {
-  delivery: typeof vDelivery.type
+  delivery: typeof vContactDelivery.type
   emailId?: string
   error?: string
 }
@@ -139,7 +131,7 @@ export const storeContact = mutation({
     support: v.optional(v.string()),
     to: v.optional(v.string()),
   },
-  returns: v.object({ id: v.id('contactMessages'), ref: v.string(), delivery: vDelivery }),
+  returns: v.object({ id: v.id('contactMessages'), ref: v.string(), delivery: vContactDelivery }),
   handler: async (ctx, { support, to, ...args }) => {
     const ref = newContactRef()
     const copy = await queueCopy(ctx, { ref, ...(args.name ? { name: args.name } : {}), ...(args.email ? { email: args.email } : {}), ...(args.userId ? { userId: args.userId } : {}), body: args.message }, { ...(support ? { support } : {}), ...(to ? { to } : {}) })
@@ -254,23 +246,7 @@ export const markReplied = mutation({
 })
 
 /** One row of the Inbox tab, before the app adds who the account is. */
-const vRow = v.object({
-  id: v.string(),
-  kind: v.union(v.literal('contact'), v.literal('reply'), v.literal('workspace'), v.literal('support')),
-  at: v.number(),
-  from: v.union(v.string(), v.null()),
-  name: v.union(v.string(), v.null()),
-  subject: v.union(v.string(), v.null()),
-  text: v.string(),
-  attachments: v.array(v.object({ name: v.string(), size: v.optional(v.number()) })),
-  userId: v.union(v.string(), v.null()),
-  delivery: v.union(vDelivery, v.null()),
-  workspaceId: v.union(v.string(), v.null()),
-  thread: v.union(v.string(), v.null()),
-  threadId: v.union(v.string(), v.null()),
-  canReply: v.boolean(),
-  repliedAt: v.union(v.number(), v.null()),
-})
+const vRow = v.object(inboxRowFields)
 
 /** The newest messages of both kinds, newest first: what the Inbox tab lists. */
 export const consoleRows = query({
@@ -319,37 +295,6 @@ export const consoleRows = query({
   },
 })
 
-/** A message as an export carries it: its own fields, without the store's. */
-function exported<T extends { _id: unknown, _creationTime: unknown }>(row: T): Omit<T, '_id' | '_creationTime'> {
-  const { _id, _creationTime, ...fields } = row
-  return fields
-}
-
-/**
- * What the component keeps of an account, for its export: the contact
- * messages it sent and the mail it sent to the app (the reply addresses, which
- * hold only a token, a thread and a person, are left out).
- *
- * @internal
- */
-export async function inboundRows(ctx: QueryCtx, userId: string): Promise<{ contactMessages: unknown[], inboundMessages: unknown[] }> {
-  return {
-    contactMessages: (await newest(ctx, ctx.db.query('contactMessages').withIndex('userId_sentAt', q => q.eq('userId', userId)).order('desc'))).map(({ ref: _ref, ...row }) => exported(row)),
-    inboundMessages: (await newest(ctx, ctx.db.query('inboundMessages').withIndex('userId_receivedAt', q => q.eq('userId', userId)).order('desc'))).map(row => exported(row)),
-  }
-}
-
-/** The newest rows a read yields for an export: up to {@link EXPORT_ROWS_MAX}, and about {@link EXPORT_BYTES_MAX} read. */
-async function newest<Row>(ctx: QueryCtx, rows: AsyncIterable<Row>): Promise<Row[]> {
-  const from = (await ctx.meta.getTransactionMetrics()).bytesRead.used
-  const kept: Row[] = []
-  for await (const row of rows) {
-    kept.push(row)
-    if (kept.length >= EXPORT_ROWS_MAX || (await ctx.meta.getTransactionMetrics()).bytesRead.used - from >= EXPORT_BYTES_MAX) break
-  }
-  return kept
-}
-
 /**
  * The inbound part of an erasure: the messages the account sent and those
  * sent from its address, and the reply addresses made for it, in batches.
@@ -359,7 +304,7 @@ async function newest<Row>(ctx: QueryCtx, rows: AsyncIterable<Row>): Promise<Row
  *
  * @internal
  */
-export async function forgetInbound(ctx: MutationCtx, { userId, email }: { userId?: string, email?: string }): Promise<boolean> {
+export async function forgetInbound(ctx: MutationCtx, { userId, email, workspaces = [] }: { userId?: string, email?: string, workspaces?: readonly string[] }): Promise<boolean> {
   let left = FORGET_BATCH
   /** Delete what a read yields while the batch lasts; `false` once it ran out. */
   async function drain<Table extends 'contactMessages' | 'inboundMessages' | 'replyAddresses'>(table: Table, rows: AsyncIterable<Doc<Table>>): Promise<boolean> {
@@ -382,6 +327,7 @@ export async function forgetInbound(ctx: MutationCtx, { userId, email }: { userI
           () => drain('inboundMessages', ctx.db.query('inboundMessages').withIndex('from_receivedAt', q => q.eq('from', email))),
         ]
       : []),
+    ...workspaces.map(workspaceId => () => drain('inboundMessages', ctx.db.query('inboundMessages').withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)))),
     ...(userId ? [() => drain('replyAddresses', ctx.db.query('replyAddresses').withIndex('userId_thread', q => q.eq('userId', userId)))] : []),
   ]
   for (const read of reads) {

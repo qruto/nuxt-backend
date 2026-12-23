@@ -18,64 +18,54 @@
 export const REQUIRED_FUNCTION_EXPORTS = {
   auth: ['getAuthUser', 'authConfig', 'updateProfile', 'listSessions', 'revokeSession', 'listSignInAlerts'],
   billing: [
-    'generateCheckoutLink',
-    'generateCustomerPortalUrl',
-    'getConfiguredProducts',
+    'getBilling',
     'getPricing',
-    'listAllSubscriptions',
-    'giftCheckout',
-    'getCurrentSubscription',
+    'createCheckout',
+    'createPortal',
+    'createGiftCheckout',
     'getFeatures',
-    'getBillingAccess',
     'getCredits',
     'syncEntitlements',
-    'syncProducts',
     'startFreePlan',
-    'getReceivedGifts',
+    'listGifts',
     'claimGift',
-    'getSentGifts',
     'resendGift',
     'changeGiftRecipient',
     'rescheduleGift',
     'cancelGift',
     'runGiftSweep',
-    'updateSubscription',
+    'runBillingEffects',
+    'changePlan',
     'cancelSubscription',
     'getCancelFlow',
     'acceptSaveOffer',
     'getWithdrawal',
     'withdraw',
     'uncancelSubscription',
-    'cancelPendingChange',
+    'cancelPlanChange',
     'pauseSubscription',
     'resumeSubscription',
-    'getOrders',
+    'listOrders',
     'getInvoiceUrl',
-    'getUsageHistory',
+    'listUsageEvents',
     'refundOrder',
   ],
-  email: ['getEmailStatus', 'previewEmails', 'sendEmailPreview', 'getEmailPreferences', 'setEmailTopic', 'unsubscribeAllTopics', 'getEmailLink', 'unsubscribeByLink', 'confirmEmailTopic', 'recordTimeZone', 'syncEmail', 'getAnnouncements', 'dismissAnnouncement', 'getAnnouncementsConsole', 'publishAnnouncement', 'endAnnouncement', 'previewAnnouncement', 'sendAnnouncement', 'cancelAnnouncement', 'getSuppressions', 'liftSuppression'],
-  audit: ['listActivity', 'listWorkspaceActivity', 'listAllActivity', 'getActivation', 'dismissActivation'],
-  notifications: ['listNotifications', 'getUnreadCount', 'markNotificationsRead', 'getNotificationChannels', 'setNotificationChannel', 'getPushConfig', 'subscribePush', 'unsubscribePush', 'deliverNotification'],
-  account: ['exportAccountData', 'getAccountExport', 'eraseAccountData', 'getConsents', 'getConsentTerms', 'grantConsent', 'withdrawConsent', 'chooseStorage', 'getAccountDeletion', 'cancelAccountDeletion', 'getOnboarding', 'completeOnboarding'],
+  email: ['getEmailStatus', 'previewEmails', 'sendEmailPreview', 'getEmailPreferences', 'setEmailTopic', 'unsubscribeAllTopics', 'getEmailLink', 'unsubscribeByLink', 'confirmEmailTopic', 'recordTimeZone', 'syncEmail', 'listAnnouncements', 'dismissAnnouncement', 'getAdminAnnouncements', 'publishAnnouncement', 'endAnnouncement', 'previewAnnouncement', 'sendAnnouncement', 'cancelAnnouncement', 'listAdminSuppressions', 'liftSuppression'],
+  audit: ['listActivity', 'listWorkspaceActivity', 'listAdminActivity', 'getActivation', 'dismissActivation', 'runHooks'],
+  notifications: ['listNotifications', 'getUnreadCount', 'markNotificationsRead', 'getNotificationChannels', 'setNotificationChannel', 'getPushConfig', 'subscribePush', 'unsubscribePush', 'runDelivery'],
+  account: ['exportAccountData', 'getAccountExport', 'runErasure', 'getConsents', 'getConsentTerms', 'grantConsent', 'withdrawConsent', 'chooseStorage', 'getAccountDeletion', 'cancelAccountDeletion', 'getOnboarding', 'completeOnboarding'],
 
-  admin: ['listUsers', 'getUser', 'listWorkspaces', 'getWorkspace'],
-  flags: ['getFlags', 'listFlags', 'setFlag', 'exposeExperiment'],
-  webhooks: ['getWebhookDeliveries', 'replayWebhookDelivery'],
+  admin: ['listAdminUsers', 'getAdminUser', 'listAdminWorkspaces', 'getAdminWorkspace'],
+  flags: ['getFlags', 'listAdminFlags', 'setFlag'],
+  webhooks: ['listAdminWebhooks', 'replayWebhook'],
 } as const satisfies Record<string, readonly string[]>
 
 /**
- * The contract names a deployment lacks, given its function identifiers
- * (`module:name`).
+ * The contract paths a deployment lacks, given its function identifiers
+ * (`module:name`): the lock's public functions, as `backend:<name>`.
  *
  * @internal
  */
-export function missingContractFunctions(identifiers: ReadonlySet<string>): string[] {
-  const missing: string[] = []
-  for (const [module, names] of Object.entries(REQUIRED_FUNCTION_EXPORTS)) {
-    for (const name of names) {
-      if (!identifiers.has(`${module}:${name}`)) missing.push(`${module}:${name}`)
-    }
-  }
-  return missing
+export function missingContractFunctions(identifiers: ReadonlySet<string>, contract: readonly string[]): string[] {
+  return contract.filter(path => !identifiers.has(path))
 }

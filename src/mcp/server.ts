@@ -1,27 +1,25 @@
 /**
  * The developer MCP server (`npx nuxt-backend mcp`): one stdio server for
- * the coding agent that builds the app. It answers what state the project
- * is in, what the docs say, and what a provider holds, on the logins and
- * keys the project already has. It runs on the developer's machine, acts on
- * the deployment the project points at, and asks before any tool changes
- * something: through the client's elicitation prompt, or not at all.
+ * the coding agent that builds the app. A few tools over the diagnostics
+ * engine, the provider interface and the commands, each answering its
+ * command's `--json` envelope: what state the project is in, what an
+ * upgrade would do, what billing differs, the dev inbox, and the docs. It
+ * runs on the developer's machine and acts on the deployment the project
+ * points at. A tool that writes plans by default, and writes only when its
+ * call says `dry_run: false` and `confirm: true`; `--prod` lists none.
  *
  * The MCP SDK's `McpServer` serves it, with the tool handlers set on its
- * low-level server, since the `data-*` tools keep the JSON Schemas the
- * Convex CLI's own server declares; every other tool declares its input
- * with zod (`./tools.ts`).
+ * low-level server, since each tool declares its input with zod
+ * (`./tools.ts`) and lists that schema as it is.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { packageVersion } from '../dirs'
-import { billingTools } from './billing'
-import { dataTools, type ConvexMcp } from './data'
 import { docsTools, type DocsClient, docsClient } from './docs'
-import { emailTools } from './email'
-import { hostingTools } from './hosting'
 import { projectTools } from './project'
-import { messageOf, PassThrough, ToolRefusal, type DevTool, type ToolContext, type WriteRequest } from './tools'
+import { messageOf, PassThrough, ToolRefusal, type ToolContext } from './tools'
+import { writeTools } from './writes'
 
 /** The server's name, in its `serverInfo` and in the `.mcp.json` entry `init` writes. */
 export const DEVELOPER_MCP_NAME = 'nuxt-backend'
@@ -29,21 +27,18 @@ export const DEVELOPER_MCP_NAME = 'nuxt-backend'
 /** What the server tells an agent at `initialize`. */
 export function developerMcpInstructions(prod: boolean): string {
   return [
-    `The developer MCP server of a nuxt-backend app${prod ? ', reading production: every write is refused' : ', on its dev deployment and the providers\' test modes'}.`,
-    'Project state: `doctor` (findings and fixes), `status` (each capability live, test, missing or failing), `env` (env names, never values), `catalog` (what billing sync would do) and `functions` (the scaffold\'s function contract).',
-    'Docs: `search-docs`, then `get-page` for a whole page.',
-    'Providers: `data-*` (Convex: tables, documents, functions, logs, env names), `billing-*` (Polar), `email-*` (Resend, and `email-inbox` for dev sign-in codes) and `hosting-*` (Vercel). A tool whose provider is not signed in answers with the command that signs in.',
-    'A tool that changes something asks the person first; when it is declined, change nothing and say so.',
+    `The developer MCP server of a nuxt-backend app${prod ? ', reading production: no tool that writes is listed' : ', on its dev deployment and the providers\' test modes'}.`,
+    'Each tool answers its command\'s --json envelope: `{ schema, ok, command, version, dryRun, deployment, data, errors, next }`.',
+    'Read: `doctor` (findings and each capability\'s state), `capabilities` (the states alone), `upgrade_plan` (what `upgrade` would do), `billing_check` (the provider against the catalog), `inbox` (the dev deployment\'s sign-in codes) and `docs` (search with `query`, read with `path`).',
+    ...prod ? [] : ['Write: `fix` (`doctor --fix`), `upgrade` and `env_push`. Each plans by default; call it with dry_run: false and confirm: true only once the person has seen the plan and agreed.'],
   ].join('\n')
 }
 
 export interface DeveloperMcpOptions {
   rootDir: string
   prod: boolean
-  /** Tests pass fakes for the parts that reach out. */
+  /** Tests pass a fake for the docs MCP, the one part that reaches out on its own. */
   docs?: DocsClient
-  startConvex?: () => Promise<ConvexMcp>
-  extraTools?: DevTool[]
 }
 
 /** A tool's answer as an MCP result: data as JSON text, a refusal as an error. */
@@ -55,32 +50,19 @@ function resultOf(value: unknown): CallToolResult {
 const refused = (message: string): CallToolResult => ({ content: [{ type: 'text', text: message }], isError: true })
 
 /** The server, its tools wired, not yet connected to a transport. */
-export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient(), startConvex, extraTools = [] }: DeveloperMcpOptions): { server: McpServer, close: () => Promise<void> } {
+export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient() }: DeveloperMcpOptions): { server: McpServer, close: () => Promise<void> } {
   const mcp = new McpServer(
     { name: DEVELOPER_MCP_NAME, title: 'nuxt-backend', version: packageVersion() },
     { capabilities: { tools: {} }, instructions: developerMcpInstructions(prod) },
   )
   const server = mcp.server
-  const data = dataTools({ rootDir, prod, ...(startConvex ? { start: startConvex } : {}) })
-  const fixed = [...projectTools(), ...docsTools(docs)]
-  const providers = [...billingTools(), ...emailTools(), ...hostingTools(), ...extraTools]
+  const tools = [...projectTools(), ...docsTools(docs), ...writeTools()]
   /** Every tool this mode lists: with `--prod`, the ones that only read. */
-  const listed = async (): Promise<DevTool[]> => [...fixed, ...await data.tools(), ...providers].filter(tool => !prod || tool.readOnly)
-
-  /** Ask the person before a write, through the client's elicitation prompt. */
-  async function confirm({ action, command }: WriteRequest): Promise<void> {
-    if (prod) throw new ToolRefusal(`Refused: \`nuxt-backend mcp --prod\` changes nothing. To ${action}, do it yourself: ${command}.`)
-    const elicitation = server.getClientCapabilities()?.elicitation as { form?: object, url?: object } | undefined
-    if (!elicitation || (elicitation.form === undefined && elicitation.url !== undefined)) {
-      throw new ToolRefusal(`Refused: this client cannot ask you to confirm a change, so nothing changed. To ${action}, do it yourself: ${command}.`)
-    }
-    const answer = await server.elicitInput({ mode: 'form', message: `Allow your coding agent to ${action}?`, requestedSchema: { type: 'object', properties: {} } })
-    if (answer.action !== 'accept') throw new ToolRefusal(`Declined: you did not allow it to ${action}, and nothing changed.`)
-  }
-  const context: ToolContext = { rootDir, prod, confirm }
+  const listed = tools.filter(tool => !prod || tool.readOnly)
+  const context: ToolContext = { rootDir, prod }
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: (await listed()).map(tool => ({
+    tools: listed.map(tool => ({
       name: tool.name,
       title: tool.title,
       description: tool.description,
@@ -90,10 +72,10 @@ export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient(), s
   }))
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const tool = (await listed()).find(candidate => candidate.name === request.params.name)
+    const tool = listed.find(candidate => candidate.name === request.params.name)
     if (!tool) {
-      const writes = prod && [...fixed, ...providers].some(candidate => candidate.name === request.params.name)
-      return refused(writes ? `Refused: ${request.params.name} changes something, and \`nuxt-backend mcp --prod\` changes nothing.` : `No tool named ${request.params.name}.`)
+      const writes = prod && tools.some(candidate => candidate.name === request.params.name)
+      return refused(writes ? `Refused: ${request.params.name} changes something, and \`nuxt-backend mcp --prod\` changes nothing. Run its command at a terminal with --prod --yes.` : `No tool named ${request.params.name}.`)
     }
     try {
       return resultOf(await tool.run(request.params.arguments ?? {}, context))
@@ -103,13 +85,7 @@ export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient(), s
     }
   })
 
-  return {
-    server: mcp,
-    close: async () => {
-      await data.close()
-      await mcp.close()
-    },
-  }
+  return { server: mcp, close: () => mcp.close() }
 }
 
 /**

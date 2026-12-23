@@ -1,7 +1,8 @@
 import { addNitroPlugin, hasNuxtModule, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { defu } from 'defu'
-import { TRUSTED_TYPES_POLICIES } from '../runtime/vue/trusted-types'
+import type { PolicyExceptions } from '../runtime/server/csp'
+import { TRUSTED_TYPES_POLICIES } from '../runtime/core/trusted-types'
 import { appBrandLogoPath } from './brand'
 import { setForDevelopment } from './development'
 
@@ -12,14 +13,15 @@ import { setForDevelopment } from './development'
  * - a nonce on every script and style the server renders (`nonce: true`,
  *   nuxt-security's own default, said here so the policy below never runs
  *   without it), which the default `script-src` trusts with
- *   `'strict-dynamic'`;
+ *   `'strict-dynamic'`. A page rendered at build time has hashes in place of
+ *   a nonce, and no `'strict-dynamic'` (src/runtime/server/security-policy.ts);
  * - `worker-src 'self'` and `manifest-src 'self'`: the web push worker and
  *   the web app manifest the module serves are the app's own, so
  *   registering them never depends on how a browser reads the policy's
  *   fallback;
  * - Trusted Types, in a production build: `require-trusted-types-for
  *   'script'`, with the policies the package creates (`vue`, `nuxt-backend`
- *   and the narrow `default`, src/runtime/vue/trusted-types.ts). Not in
+ *   and the narrow `default`, src/runtime/core/trusted-types.ts). Not in
  *   development, where Vite's error overlay writes markup no policy passes;
  * - in development, no request limiter, no `upgrade-insecure-requests` and
  *   no HSTS. Every reload, DevTools probe and test run counts against the
@@ -127,8 +129,10 @@ export function allowCrossOriginResources(nuxt: Pick<Nuxt, 'options'>, paths: re
  *   (`appConfig.backend.brand.logo`, a path), which emails and link unfurls
  *   load from other sites; nuxt-security's app-wide `same-origin` refuses
  *   them otherwise;
- * - `'wasm-unsafe-eval'` in `script-src` when `@nuxt/content` is installed
- *   (src/runtime/server/content-wasm.ts).
+ * - `'wasm-unsafe-eval'` in `script-src` when `@nuxt/content` is installed,
+ *   through the package's one policy plugin (src/runtime/server/security-policy.ts),
+ *   which also lets in what the bot check, the photo decoder and the error
+ *   reports load ({@link allowPolicyException}).
  *
  * Only while nuxt-security is installed: with `security: false` there is
  * no header to make an exception to. `convex.security: false` turns off
@@ -140,9 +144,16 @@ export function registerSecurityRules(resolver: Resolver, nuxt: Nuxt): void {
   nuxt.hook('modules:done', async () => {
     const logo = await appBrandLogoPath(nuxt)
     if (logo) allowCrossOriginResources(nuxt, [logo])
-    if (hasNuxtModule('@nuxt/content', nuxt)) {
-      const plugin = resolver.resolve('./runtime/server/content-wasm')
-      addNitroPlugin({ nitro2: plugin, nitro3: plugin })
-    }
+    if (hasNuxtModule('@nuxt/content', nuxt)) allowPolicyException(nuxt, 'wasm')
+    // Once every module has set up: Nitro runs the policy hook in plugin
+    // order, and the base module's plugin narrows `connect-src` first.
+    const plugin = resolver.resolve('./runtime/server/security-policy')
+    addNitroPlugin({ nitro2: plugin, nitro3: plugin })
   })
+}
+
+/** Turn on one of the policy plugin's build-time exceptions (`runtimeConfig.backendPolicy`). */
+export function allowPolicyException(nuxt: Pick<Nuxt, 'options'>, name: keyof PolicyExceptions): void {
+  const runtimeConfig = nuxt.options.runtimeConfig as { backendPolicy?: PolicyExceptions }
+  runtimeConfig.backendPolicy = { wasm: false, blobWorkers: false, directReports: false, ...runtimeConfig.backendPolicy, [name]: true }
 }

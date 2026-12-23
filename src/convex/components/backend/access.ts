@@ -1,7 +1,8 @@
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import type { AccessTicket, InviteStatus } from '../../access-tickets.js'
+import type { AccessTicket, InviteStatus } from '../../access/tickets.js'
+import { vAccessConsoleRows, vInviteStatus } from '../../access/validators.js'
 import { accountExists, forgetWaitlist, markJoined } from './waitlist.js'
 
 /**
@@ -14,16 +15,14 @@ import { accountExists, forgetWaitlist, markJoined } from './waitlist.js'
  * takes the ticket in one transaction too, so two sign-ups racing for a
  * code's last use cannot both have it.
  *
- * Reachable only through the app (`setupAccess` and `setupAuth` in
- * `src/convex/integrations/launch.ts` and `src/convex/client/`).
+ * Reachable only through the app (the access domain and the auth domain in
+ * `src/convex/access/index.ts` and `src/convex/auth/`).
  */
 
 /** The most rows a console list returns: the newest first. */
 const CONSOLE_ROWS = 200
 
 const vTicket = v.object({ kind: v.string(), label: v.optional(v.string()) })
-const vInviteStatus = v.union(v.literal('valid'), v.literal('expired'), v.literal('used-up'), v.literal('revoked'), v.literal('unknown'))
-
 /** A code's or link's state now. */
 function statusOf(invite: Doc<'accessInvites'> | null, now: number): InviteStatus {
   if (!invite) return 'unknown'
@@ -71,7 +70,7 @@ async function liveAdmission(ctx: QueryCtx, email: string, now: number): Promise
   return rows.find(row => row.usedAt === undefined && row.expiresAt > now) ?? null
 }
 
-/** How many new addresses one account's workspace invitations admit in a closed phase, unless `setupAccess` says otherwise. */
+/** How many new addresses one account's workspace invitations admit in a closed phase, unless the access domain says otherwise. */
 const WORKSPACE_INVITATIONS_DEFAULT = 10
 
 /**
@@ -403,39 +402,6 @@ export const bookInvitationEmails = mutation({
   },
 })
 
-const vConsoleInvite = v.object({
-  id: v.string(),
-  kind: v.union(v.literal('code'), v.literal('link')),
-  label: v.string(),
-  maxUses: v.number(),
-  uses: v.number(),
-  status: vInviteStatus,
-  expiresAt: v.union(v.null(), v.number()),
-  createdAt: v.number(),
-})
-
-const vConsoleMemberTicket = v.object({
-  id: v.string(),
-  holder: v.string(),
-  /** The member's address, for the administrator to know whose it is; `null` once the account is gone. */
-  email: v.union(v.null(), v.string()),
-  maxUses: v.number(),
-  uses: v.number(),
-  status: vInviteStatus,
-  expiresAt: v.number(),
-  createdAt: v.number(),
-})
-
-const vConsoleAdmission = v.object({
-  id: v.string(),
-  email: v.string(),
-  source: v.union(v.literal('invitation'), v.literal('waitlist')),
-  label: v.union(v.null(), v.string()),
-  expiresAt: v.number(),
-  usedAt: v.union(v.null(), v.number()),
-  createdAt: v.number(),
-})
-
 /**
  * The Access tab's rows: the newest codes and links (never a code), the
  * member tickets that end last (never a token), each with its member's
@@ -443,7 +409,7 @@ const vConsoleAdmission = v.object({
  */
 export const consoleRows = query({
   args: {},
-  returns: v.object({ invites: v.array(vConsoleInvite), memberTickets: v.array(vConsoleMemberTicket), admissions: v.array(vConsoleAdmission) }),
+  returns: vAccessConsoleRows,
   handler: async (ctx) => {
     const now = Date.now()
     // The administrators' codes and links, apart from the members' tickets: those have a list of their own.

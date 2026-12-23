@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTH_SECRET_WINDOW_MS, parseAuthSecret } from '../../src/convex/auth-secrets'
+import { AUTH_SECRET_WINDOW_MS, parseAuthSecret } from '../../src/convex/core/secrets'
 import { runRotate, type RotateDeps } from '../../src/cli/rotate'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
+import { ended } from '../helpers/cli-outcome'
 
 // `nuxt-backend env rotate`, with the deployment's env, its component
 // functions and the providers replaced: the order of the writes, what each
@@ -18,6 +19,7 @@ let rootDir: string
 beforeEach(() => {
   rootDir = mkdtempSync(join(tmpdir(), 'nb-rotate-'))
   vi.stubEnv('CONVEX_DEPLOY_KEY', '')
+  vi.stubEnv('BILLING_PROVIDER', undefined)
 })
 afterEach(() => {
   rmSync(rootDir, { recursive: true, force: true })
@@ -49,10 +51,17 @@ function deployment(env: Record<string, string>) {
   return { env, writes, calls, deps, lines, print: (line: string) => lines.push(line) }
 }
 
+/** A rotation as the command ends it, its failures among the lines a person reads. */
+async function rotate(...args: Parameters<typeof runRotate>) {
+  const { data: output, errors, exitCode } = await ended(runRotate(...args))
+  for (const { message } of errors) args[3](message)
+  return { exitCode, output }
+}
+
 describe('env rotate AUTH_SECRET', () => {
   it('puts the new secret beside the old, then rotates the keys', async () => {
     const d = deployment({ AUTH_SECRET: OLD })
-    const { exitCode, output } = await runRotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)
+    const { exitCode, output } = await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)
     expect(exitCode).toBe(0)
     expect(d.calls).toEqual(['set AUTH_SECRET', 'keys:rotate'])
     expect(parseAuthSecret(d.env.AUTH_SECRET)).toEqual({ current: NEW, previous: [OLD], entries: [{ version: NOW / 1000, value: NEW }, { version: 0, value: OLD }] })
@@ -64,13 +73,13 @@ describe('env rotate AUTH_SECRET', () => {
   it('refuses a second rotation inside the window, and retires the old secret after it', async () => {
     const rotating = `${NOW / 1000}:${NEW},0:${OLD}`
     const early = deployment({ AUTH_SECRET: rotating })
-    expect((await runRotate(rootDir, 'AUTH_SECRET', {}, early.print, early.deps)).exitCode).toBe(1)
+    expect((await rotate(rootDir, 'AUTH_SECRET', {}, early.print, early.deps)).exitCode).toBe(2)
     expect(early.writes).toEqual([])
     expect(early.lines.join('\n')).toContain('--retire')
 
     const later = deployment({ AUTH_SECRET: rotating })
     later.deps.now = () => NOW + AUTH_SECRET_WINDOW_MS
-    const { output } = await runRotate(rootDir, 'AUTH_SECRET', {}, later.print, later.deps)
+    const { output } = await rotate(rootDir, 'AUTH_SECRET', {}, later.print, later.deps)
     expect(later.calls).toEqual([`access:staleInvites ${NOW / 1000}`, 'keys:retire', 'set AUTH_SECRET'])
     expect(later.env.AUTH_SECRET).toBe(`${NOW / 1000}:${NEW}`)
     expect(output?.state).toBe('rotated')
@@ -78,7 +87,7 @@ describe('env rotate AUTH_SECRET', () => {
 
   it('retires the old secret at once with --retire, after a leak', async () => {
     const d = deployment({ AUTH_SECRET: OLD })
-    await runRotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
+    await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
     expect(d.calls).toEqual(['set AUTH_SECRET', 'keys:rotate', `access:staleInvites ${NOW / 1000}`, 'keys:retire', 'set AUTH_SECRET'])
     expect(d.env.AUTH_SECRET).toBe(`${NOW / 1000}:${NEW}`)
   })
@@ -86,7 +95,7 @@ describe('env rotate AUTH_SECRET', () => {
   it('warns, before retiring, of the open invite codes still under the old secret', async () => {
     const d = deployment({ AUTH_SECRET: `${NOW / 1000}:${NEW},0:${OLD}` })
     d.deps.staleInvites = async () => ({ count: 3, more: false })
-    const { output } = await runRotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
+    const { output } = await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
     expect(output?.steps[0]).toMatchObject({ step: expect.stringContaining('access:staleInvites'), outcome: 'done', note: '3 open' })
     expect(d.lines.join('\n')).toMatch(/Warning: open invite codes or links still hashed under the old AUTH_SECRET: 3\./)
 
@@ -94,13 +103,13 @@ describe('env rotate AUTH_SECRET', () => {
     failed.deps.staleInvites = async () => {
       throw new Error('no deployment')
     }
-    expect((await runRotate(rootDir, 'AUTH_SECRET', { retire: true }, failed.print, failed.deps)).exitCode).toBe(0)
+    expect((await rotate(rootDir, 'AUTH_SECRET', { retire: true }, failed.print, failed.deps)).exitCode).toBe(0)
     expect(failed.lines.join('\n')).toContain('could not be counted')
   })
 
   it('changes nothing on a dry run', async () => {
     const d = deployment({ AUTH_SECRET: OLD })
-    const { output } = await runRotate(rootDir, 'AUTH_SECRET', { dryRun: true }, d.print, d.deps)
+    const { output } = await rotate(rootDir, 'AUTH_SECRET', { dryRun: true }, d.print, d.deps)
     expect(d.calls).toEqual([])
     expect(output?.steps.every(step => step.outcome === 'planned')).toBe(true)
   })
@@ -110,7 +119,7 @@ describe('env rotate BILLING_WEBHOOK_SECRET', () => {
   it('resets it at the provider, writes `new,old`, then the new one alone', async () => {
     const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
     d.deps.resetBillingSecret = async () => ({ secret: 'whsec_new' })
-    const { exitCode } = await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)
+    const { exitCode } = await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)
     expect(exitCode).toBe(0)
     expect(d.writes).toEqual([['BILLING_WEBHOOK_SECRET', 'whsec_new,whsec_old'], ['BILLING_WEBHOOK_SECRET', 'whsec_new']])
     expect(d.lines.join('\n')).not.toContain('whsec_')
@@ -119,8 +128,31 @@ describe('env rotate BILLING_WEBHOOK_SECRET', () => {
   it('refuses when the provider cannot be reached with a token here', async () => {
     const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
     d.deps.resetBillingSecret = async () => ({ refusal: 'BILLING_ACCESS_TOKEN is not visible here.' })
-    expect((await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)).exitCode).toBe(1)
+    expect((await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)).exitCode).toBe(2)
     expect(d.writes).toEqual([])
+  })
+
+  it.each(['stripe', 'dodo', 'creem'] as const)('on %s, whose API makes no new secret, says how in its dashboard and exits 3, writing nothing', async (provider) => {
+    const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
+    let resets = 0
+    d.deps.resetBillingSecret = async () => (resets++, { secret: 'whsec_new' })
+    d.deps.billingProvider = async () => provider
+    const { exitCode, output } = await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)
+    expect(exitCode).toBe(3)
+    expect(resets).toBe(0)
+    expect(d.writes).toEqual([])
+    expect(output).toMatchObject({ name: 'BILLING_WEBHOOK_SECRET', state: 'unchanged', steps: [{ outcome: 'manual', step: expect.stringContaining('dashboard') }] })
+    expect(d.lines.at(-1)).toMatch(/ dashboard only/)
+    expect(d.lines.at(-1)).toContain('`npx convex env set BILLING_WEBHOOK_SECRET` asks for it')
+    expect(d.lines.join('\n')).not.toContain('whsec_')
+  })
+
+  it('reads the provider from BILLING_PROVIDER, and a dry run there needs a person too', async () => {
+    writeFileSync(join(rootDir, '.env.local'), 'BILLING_PROVIDER=stripe\n')
+    const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
+    const { exitCode, output } = await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', { dryRun: true }, d.print, d.deps)
+    expect(exitCode).toBe(3)
+    expect(output?.steps).toEqual([expect.objectContaining({ outcome: 'manual', step: 'make a new signing secret for the endpoint in the Stripe dashboard' })])
   })
 })
 
@@ -132,7 +164,7 @@ describe('env rotate EMAIL_WEBHOOK_SECRET', () => {
       asked.push(options)
       return { key: 'full', webhook: { url: 'https://happy-otter-123.convex.site/email/events', action: 'exists', missingEvents: [], changed: 'secret-rotated', secret: 'whsec_resend_new' } } as unknown as EmailSyncReport
     }
-    const { exitCode } = await runRotate(rootDir, 'EMAIL_WEBHOOK_SECRET', {}, d.print, d.deps)
+    const { exitCode } = await rotate(rootDir, 'EMAIL_WEBHOOK_SECRET', {}, d.print, d.deps)
     expect(exitCode).toBe(0)
     expect(asked).toEqual([{ prod: false, dryRun: false, rotateWebhookSecret: true }])
     expect(d.writes).toEqual([['EMAIL_WEBHOOK_SECRET', 'whsec_resend_new']])
@@ -142,8 +174,8 @@ describe('env rotate EMAIL_WEBHOOK_SECRET', () => {
 describe('env rotate refusals', () => {
   it('points a secret with steps of its own at them, and refuses an unknown name', async () => {
     const d = deployment({})
-    expect((await runRotate(rootDir, 'PROTECTION_PROOF_SECRET', {}, d.print, d.deps)).exitCode).toBe(1)
+    expect((await rotate(rootDir, 'PROTECTION_PROOF_SECRET', {}, d.print, d.deps)).exitCode).toBe(2)
     expect(d.lines.at(-1)).toContain('new,old')
-    expect((await runRotate(rootDir, 'SITE_URL', {}, d.print, d.deps)).exitCode).toBe(1)
+    expect((await rotate(rootDir, 'SITE_URL', {}, d.print, d.deps)).exitCode).toBe(2)
   })
 })

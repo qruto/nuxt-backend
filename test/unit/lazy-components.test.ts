@@ -6,7 +6,7 @@ import { createSSRApp, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { lazyComponentModule } from '../../src/nuxt/registry'
 
-// The module a heavy component is registered from (src/nuxt/registry.ts,
+// The module a heavy component is registered from (src/nuxt/registry/ui.ts,
 // `lazily`): an async component over the component's own file. It
 // must fetch that file only when one renders, and render and hydrate exactly
 // like the component itself — Nuxt server-renders it, and the browser

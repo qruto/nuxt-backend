@@ -1,0 +1,450 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, useId } from 'vue'
+import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
+import type { PricingInterval } from '../composables/use-pricing'
+import { usePricingTable, type PricingSuccessUrls } from '../composables/use-pricing-table'
+import { busyAttributes } from '../../core/a11y'
+import { returnFocus } from '../../core/utils/focus-return'
+import { useMeterUnit } from '../utils/meter-unit'
+import type { CreditPack, PricingContact, PricingPlan } from '../../config'
+import { providePricingTableContext, type PlanAction, type PricingSlotContext, type PricingTableSlots, type ResolvedPlan } from './pricing-table'
+import type { BackendError } from '../../core/utils/backend-error'
+
+/**
+ * A complete pricing table, rendered on the server: plan cards from the
+ * live pricing (`usePricing`, which reads `backend:getPricing`), a monthly /
+ * yearly switch with what a year saves, subscribe / switch / cancel
+ * actions, credit packs compared credit for credit, a contact card, and a
+ * customer-portal link. The app's copy — which plans, their blurbs and
+ * features, the highlight — comes from `appConfig.backend.billing` or the
+ * `plans` / `packs` props; names, prices, trials and credits always come
+ * live from billing, so the page cannot drift from what checkout charges.
+ *
+ * Built from parts (`PricingPeriodSwitch`, `PricingCurrencySelect`,
+ * `PricingPlanCard`, `PricingPackCard`, `PricingCancelConfirm`) that a
+ * same-named component of the app's replaces; every element carries a
+ * `data-pricing` attribute, and each region has its slot.
+ *
+ * A subscriber's switch to another plan or billing period asks first, in
+ * one step: the price it moves to, when the switch happens (a yearly price
+ * left for a monthly one waits for the paid year's end) and how the
+ * period's difference is settled (`useBilling().changeOf`), then switches
+ * settling it at once (`proration: 'invoice'`), whatever the provider's
+ * default. The price it states is in the subscription's own currency,
+ * which the provider keeps on a switch, and a plan with no price in it is
+ * offered no switch. A gifted plan's holder is asked too: their switch is
+ * a checkout of the new plan, which ends the gift in its place. The address
+ * picks what shows: `?interval=year` the yearly prices, `?plan=<key>`
+ * the card it marks and scrolls into view. A promotion runs by the
+ * server's clock while the page hydrates, so its window reads the same in
+ * the HTML and the browser, then by the browser's from the moment the page
+ * is on screen or is entered again.
+ *
+ * Signed-out visitors get a sign-in link that returns to this very address
+ * (a campaign link's discount and UTM included) with the plan and interval
+ * they picked, instead of checkout actions, a checkout carries the address's campaign (`useCampaign`), a
+ * promotion says its real terms and end date on each price it applies to,
+ * and a workspace member who manages none of its billing sees the plans and
+ * packs without their buttons, with one note (`data-pricing="managed"`).
+ * The logic is `usePricingTable`, so markup of your own can do the same.
+ */
+defineOptions({ name: 'PricingTable' })
+
+const props = withDefaults(defineProps<{
+  /** The plan cards, in order, with their copy. Default: `appConfig.backend.billing.plans`, else every plan on sale. */
+  plans?: PricingPlan[]
+  /** The credit packs, in order. Default: `appConfig.backend.billing.packs`, else every pack on sale. */
+  packs?: CreditPack[]
+  /** A contact card after the plans; `null` hides the configured one. Default: `appConfig.backend.billing.contact`. */
+  contact?: PricingContact | null
+  /** The interval the plans show (`v-model:interval`). Default: the address's `?interval=` when a plan sells at it, else monthly, when a plan is priced by the month. */
+  interval?: PricingInterval
+  /** A heading above the table; none by default. The shipped page passes the `pricing.title` label. */
+  title?: string
+  /**
+   * The element the title renders as. The shipped `/pricing` page passes
+   * `'h1'` — there the table is the page; embedded in an app page it stays
+   * the `'h2'` default under the page's own heading.
+   */
+  heading?: 'h1' | 'h2'
+  showPacks?: boolean
+  showPortal?: boolean
+  /** Same-tab redirect checkout (billing returns here). Default `true`. */
+  redirect?: boolean
+  /**
+   * A public promotion of the catalog to offer, by its key (`'launch'`):
+   * each price it applies to says its terms ("20% off for 3 months, then
+   * $10/mo") and its real end date, from its start to its end, and its
+   * checkout applies it. Not shown to a paying subscriber, whose plan
+   * change takes no discount. Default: the campaign link's code
+   * (`?discount=`), when it is a promotion's.
+   */
+  discount?: string
+  /**
+   * Where a checkout returns once paid, per kind: `{ plan: '/welcome', pack:
+   * '/credits' }`, or a function of the plan or pack bought. A path is on the site.
+   * Default: back to this page.
+   */
+  successUrl?: PricingSuccessUrls
+  /** Copy for this table, over `appConfig.backend.labels.pricing` and the translations. */
+  labels?: LabelOverrides<BackendLabels['pricing']>
+}>(), {
+  plans: undefined,
+  packs: undefined,
+  contact: undefined,
+  interval: undefined,
+  title: undefined,
+  heading: 'h2',
+  showPacks: true,
+  showPortal: true,
+  redirect: true,
+  discount: undefined,
+  successUrl: undefined,
+  labels: undefined,
+})
+
+const emit = defineEmits({
+  'update:interval': (_interval: PricingInterval) => true,
+  'checkout-opened': (_url: string) => true,
+  'plan-changed': (_plan: string) => true,
+  'canceled': () => true,
+  'uncanceled': () => true,
+  'topped-up': (_key: string) => true,
+  'error': (_error: BackendError) => true,
+})
+const slots = defineSlots<PricingTableSlots>()
+
+const root = ref<HTMLElement | null>(null)
+const uid = useId()
+/** Focus moves to a plan's action once the step it took went with it, else the current plan's. */
+const focusPlanAction = (key?: string) => void nextTick(() => returnFocus(
+  (key ? root.value?.querySelector<HTMLElement>(`[aria-labelledby="${uid}-plan-${key}"] [data-pricing="plan-action"]`) : null)
+  ?? root.value?.querySelector<HTMLElement>('[data-pricing="plan"][data-current] [data-pricing="plan-action"]'),
+))
+
+const table = usePricingTable({
+  plans: () => props.plans,
+  packs: () => props.packs,
+  contact: () => props.contact,
+  interval: () => props.interval,
+  discount: () => props.discount,
+  successUrl: () => props.successUrl,
+  redirect: () => props.redirect,
+  labels: () => props.labels,
+  id: uid,
+  onIntervalChanged: next => emit('update:interval', next),
+  onCheckoutOpened: url => emit('checkout-opened', url),
+  onPlanChanged: (plan) => {
+    emit('plan-changed', plan)
+    // The step went with the switch: focus moves to the card's action, else the current plan's.
+    focusPlanAction(plan)
+  },
+  onCanceled: () => {
+    emit('canceled')
+    // The button pressed went with the step: focus moves to the current plan's button.
+    focusPlanAction()
+  },
+  onUncanceled: () => emit('uncanceled'),
+  onToppedUp: pack => emit('topped-up', pack),
+  onError: error => emit('error', error),
+})
+const { pricing, billing, credits, setInterval, pending, manages, digitalConsent, showsDigitalConsent, emailOptOut, showsEmailOptOut, onSale, switchesInterval, switchesCurrency, statusText } = table
+const { t } = table.labels
+const unit = useMeterUnit()
+const resolvedPlans = table.plans
+const resolvedPacks = table.packs
+const contactCard = table.contact
+const shownError = table.errorText
+
+const context = computed<PricingSlotContext>(() => ({
+  billing,
+  credits,
+  pricing: table,
+  plans: resolvedPlans.value,
+  packs: resolvedPacks.value,
+  currentPlan: table.currentPlan.value,
+  contact: contactCard.value,
+  interval: table.interval.value,
+  intervals: table.intervals.value,
+  setInterval,
+  currency: table.currency.value,
+  currencies: table.currencies.value,
+  promotion: table.promotion.value,
+  setCurrency: table.setCurrency,
+  pending: pending.value,
+  error: shownError.value,
+  isAuthenticated: table.isAuthenticated.value,
+  loginPath: table.loginPath.value,
+  subscribe: table.subscribe,
+  switchTo: table.switchTo,
+  cancelPlan: table.cancelPlan,
+  uncancelPlan: table.uncancelPlan,
+  buyPack: table.buyPack,
+  openPortal: table.openPortal,
+}))
+
+/** What a plan card's action area shows: the app's slot, else the table's. */
+const planAction = (plan: ResolvedPlan): PlanAction => (slots['plan-action'] ? { kind: 'slot' } : table.planAction(plan))
+const openPortal = table.openPortal
+
+providePricingTableContext({
+  labels: table.labels,
+  context,
+  slots,
+  uid,
+  nameId: (kind, key) => `${uid}-${kind}-${key}`,
+  planAction,
+  trialText: table.trialText,
+  planPromotion: table.planPromotion,
+  packPromotion: table.packPromotion,
+  promotionEnds: table.promotionEnds,
+  manages,
+  confirm: table.confirm,
+  change: table.change,
+  offersTrial: table.offersTrial,
+})
+
+// The card a link asked for (`?plan=<key>`) comes into view, gently unless motion is reduced.
+onMounted(() => {
+  if (!resolvedPlans.value.some(plan => plan.isRequested)) return
+  void nextTick(() => {
+    const card = root.value?.querySelector<HTMLElement>('[data-pricing="plan"][data-requested]')
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    card?.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
+  })
+})
+
+const listsPacks = computed(() => onSale.value && props.showPacks && resolvedPacks.value.length > 0)
+const busy = table.isLoading
+</script>
+
+<template>
+  <div
+    ref="root"
+    data-backend
+    data-pricing="table"
+    :aria-busy="busy ? 'true' : undefined"
+    :data-loading="pricing.isLoading.value ? '' : undefined"
+  >
+    <slot
+      name="header"
+      v-bind="context"
+    >
+      <component
+        :is="heading"
+        v-if="title"
+        data-pricing="header"
+      >
+        {{ title }}
+      </component>
+    </slot>
+    <p
+      v-if="billing.isFinishingCheckout.value"
+      data-pricing="finishing"
+    >
+      {{ t('finishingPurchase') }}
+    </p>
+    <p
+      v-if="billing.hasFailedCheckout.value"
+      data-pricing="payment-failed"
+    >
+      {{ t('paymentFailed') }}
+    </p>
+    <template v-if="switchesInterval">
+      <slot
+        name="interval"
+        v-bind="context"
+      >
+        <PricingPeriodSwitch :pricing="table" />
+      </slot>
+    </template>
+    <template v-if="switchesCurrency">
+      <slot
+        name="currency"
+        v-bind="context"
+      >
+        <PricingCurrencySelect :pricing="table" />
+      </slot>
+    </template>
+    <!-- The loading and empty notes are polite statuses; a failed read has no plans to show, and the alert below says why. -->
+    <slot
+      v-if="pricing.isLoading.value"
+      name="loading"
+      v-bind="context"
+    >
+      <p
+        data-pricing="loading"
+        role="status"
+        aria-live="polite"
+      >
+        {{ t('loading') }}
+      </p>
+    </slot>
+    <!-- Billing not launched on this deployment: nothing is on sale yet, and the table says so. -->
+    <slot
+      v-else-if="!onSale"
+      name="soon"
+      v-bind="context"
+    >
+      <p
+        data-pricing="soon"
+        role="status"
+        aria-live="polite"
+      >
+        {{ t('soon') }}
+      </p>
+    </slot>
+    <template v-else-if="pricing.plans.value !== undefined">
+      <slot
+        v-if="resolvedPlans.length === 0 && !contactCard"
+        name="empty"
+        v-bind="context"
+      >
+        <p
+          data-pricing="empty"
+          role="status"
+          aria-live="polite"
+        >
+          {{ t('empty') }}
+        </p>
+      </slot>
+      <div
+        v-else
+        data-pricing="plans"
+      >
+        <template
+          v-for="plan in resolvedPlans"
+          :key="plan.key"
+        >
+          <slot
+            name="plan"
+            v-bind="{ ...context, plan }"
+          >
+            <PricingPlanCard
+              :pricing="table"
+              :plan="plan"
+            />
+          </slot>
+        </template>
+        <template v-if="contactCard">
+          <slot
+            name="contact"
+            v-bind="{ ...context, contact: contactCard }"
+          >
+            <!-- The card for what is sold in person: a link, never a checkout. -->
+            <article
+              data-pricing="contact"
+              :aria-labelledby="`${uid}-contact-card`"
+            >
+              <div
+                :id="`${uid}-contact-card`"
+                data-pricing="plan-name"
+              >
+                {{ contactCard.name }}
+              </div>
+              <p
+                v-if="contactCard.blurb"
+                data-pricing="plan-blurb"
+              >
+                {{ contactCard.blurb }}
+              </p>
+              <ul data-pricing="plan-features">
+                <li
+                  v-for="feature in contactCard.features ?? []"
+                  :key="feature"
+                  data-pricing="plan-feature"
+                >
+                  {{ feature }}
+                </li>
+              </ul>
+              <a
+                data-pricing="contact-action"
+                :href="contactCard.href"
+                :aria-describedby="`${uid}-contact-card`"
+              >{{ contactCard.label ?? t('contact') }}</a>
+            </article>
+          </slot>
+        </template>
+      </div>
+    </template>
+    <p
+      v-if="!manages()"
+      data-pricing="managed"
+      role="note"
+    >
+      {{ t('managed', { unit: unit.word(credits.unit.value ?? resolvedPacks[0]?.offer.credits?.unit) }) }}
+    </p>
+    <template v-if="listsPacks">
+      <PricingDigitalConsent
+        v-if="showsDigitalConsent"
+        v-model="digitalConsent"
+      />
+      <slot
+        name="packs"
+        v-bind="context"
+      >
+        <div data-pricing="packs">
+          <template
+            v-for="pack in resolvedPacks"
+            :key="pack.key"
+          >
+            <slot
+              name="pack"
+              v-bind="{ ...context, pack }"
+            >
+              <PricingPackCard
+                :pricing="table"
+                :pack="pack"
+              />
+            </slot>
+          </template>
+        </div>
+      </slot>
+    </template>
+    <PricingEmailOptOut
+      v-if="showsEmailOptOut"
+      v-model="emailOptOut"
+    />
+    <template v-if="showPortal && billing.isSubscribed.value && manages()">
+      <slot
+        name="portal"
+        v-bind="context"
+      >
+        <button
+          data-pricing="portal"
+          type="button"
+          v-bind="busyAttributes(pending === 'portal')"
+          @click="openPortal"
+        >
+          {{ pending === 'portal' ? t('openingPortal') : t('portal') }}
+        </button>
+      </slot>
+    </template>
+    <slot
+      v-if="shownError"
+      name="error"
+      v-bind="context"
+    >
+      <p
+        data-pricing="error"
+        role="alert"
+      >
+        {{ shownError }}
+      </p>
+    </slot>
+    <slot
+      name="footer"
+      v-bind="context"
+    />
+    <!-- One status, always there, so what an action waits for is announced as it starts (the busy button keeps focus and says it too). -->
+    <p
+      data-pricing="status"
+      role="status"
+      aria-live="polite"
+    >
+      {{ statusText }}
+    </p>
+  </div>
+</template>
+
+<style src="./PricingTable.css"></style>

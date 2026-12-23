@@ -12,9 +12,11 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | Composable | What it does |
 |---|---|
 | `useLabels()` | The labels of one packaged component's group, resolved for the person reading them. |
-| `useBackendPagePath()` | Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy). |
-| `useBackendConfig()` | `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to destructure. |
+| `usePagePath()` | Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy). |
+| `useBackendConfig()` | `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read. |
 | `useAppShell()` | The app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher. |
+| `useGate()` | `<Gate>` without its markup: whether the checks it names admit the person, and while they do not, why. |
+| `useBackendNotices()` | `<BackendNotices>` without its markup: whether this notice region is the one the page shows, and the order its notices come in. |
 
 ## Components
 
@@ -22,18 +24,19 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 |---|---|
 | `<Gate>` | Renders its content only for the people every check it names admits: signed in (`signed-in`), an app-wide role (`role`), the active workspace or a role in it (`workspace`), a feature of the plan (`feature`), or room left on a quota (`quota`, `amount`). |
 | `<BackendNotices>` | One region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements. |
-| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it. |
+| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it, and the "Confirm it's you" dialog of a sensitive action once one needs it. |
 
 ## CLI
 
 ### `npx nuxt-backend eject`
 
-Copy a part's, a page's or an email's packaged source into the app, stamped with its version, so the app owns it.
+Copy a part's, a page's or an email's packaged source into the app, stamped with its version, so the app owns it; api lists the packaged functions backend.ts exports, by name.
 
-- `<target>`: A part or a component (`PricingPlanCard`), `page:<key>` or `email:<name>`
 - `--cwd`: Project directory
+- `<target>`: A part or a component (`PricingPlanCard`), `page:<key>`, `email:<name>`, or `api`: backend.ts's star as the list of the functions it exports
 - `--list`: Print every name it can eject, and change nothing
 - `--force`: Overwrite a file of that name already in the app
-- `--json`: Machine-readable output
+- `--dry-run`: Name the files it would write, and write none
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: each file it wrote, with the version stamped in it: `{ target, version, written, todo? }`; with `--list`, `[{ target, kind, ejected }]`.
+`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`.

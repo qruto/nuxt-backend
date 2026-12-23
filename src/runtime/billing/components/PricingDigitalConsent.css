@@ -1,0 +1,27 @@
+/*
+ * PricingDigitalConsent's default styles, on its data-* hooks. Theme through
+ * the --bk-* tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-pricing='digital-consent'] {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin: 0.5rem 0;
+    color: var(--bk-ink);
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+
+  [data-pricing='digital-consent-box'] {
+    flex: none;
+    margin: 0.2em 0 0;
+    accent-color: var(--bk-accent);
+  }
+
+  [data-pricing='digital-consent-box']:focus-visible {
+    outline: 2px solid var(--bk-accent);
+    outline-offset: 2px;
+  }
+}

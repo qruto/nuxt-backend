@@ -1,7 +1,7 @@
-import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
-import { type AccessAdmitReport, ADMISSION_DAYS, admitCleaned, admitInputRefusal, admitRefused, CLI_ADMISSION_LABEL } from './admin'
-import { finish, progress, withContract } from './contract'
+import { type AccessAdmitReport, ADMISSION_DAYS, admitCleaned, admitInputRefusal, CLI_ADMISSION_LABEL } from './admin'
+import { type Outcome, withContract } from './contract'
+import { refusal } from './failure'
 import { targetKeyRefusal } from './target'
 
 // `nuxt-backend access`: the launch access an app runs in phases (early
@@ -23,45 +23,39 @@ const SKIPPED: Readonly<Record<AccessAdmitReport['skipped'][number]['reason'], s
 }
 
 /** The report as the lines a person reads. */
-function admitLines(report: AccessAdmitReport): string[] {
-  if (report.status !== 'admitted' || report.expiresAt === null) return [`[nuxt-backend] access admit${report.status === 'refused' ? ' refused' : ''}: ${report.note}`]
-  const until = new Date(report.expiresAt).toISOString().slice(0, 10)
+function admitLines({ admitted, skipped, expiresAt }: AccessAdmitReport, { prod, dryRun }: { prod: boolean, dryRun: boolean }): string[] {
+  const until = new Date(expiresAt).toISOString().slice(0, 10)
   return [
-    ...report.admitted.length ? [`[nuxt-backend] access admit: ${report.admitted.join(', ')} may sign up on the ${report.deployment} deployment until ${until}, whatever the phase.`] : [],
-    ...report.skipped.map(({ email, reason }) => `[nuxt-backend] access admit: skipped ${email} (${SKIPPED[reason]}).`),
+    ...admitted.length ? [`[nuxt-backend] access admit: ${admitted.join(', ')} ${dryRun ? 'would be admitted' : 'may sign up'} on the ${prod ? 'production' : 'dev'} deployment until ${until}, whatever the phase.`] : [],
+    ...skipped.map(({ email, reason }) => `[nuxt-backend] access admit: skipped ${email} (${SKIPPED[reason]}).`),
   ]
 }
 
 export const accessAdmit = withContract('access admit', {
   sideEffects: ['writes the dev deployment'],
-  byFlag: { '--prod': ['writes production'] },
-  json: '`{ deployment: "dev" | "production", status: "admitted" | "refused" | "missing" | "failed", admitted, skipped: [{ email, reason: "malformed" | "reserved" | "account" }], expiresAt, note? }`: `expiresAt` is epoch ms, or `null` when refused',
+  byFlag: { '--prod --yes': ['writes production'] },
+  data: '`{ admitted, skipped: [{ email, reason }], expiresAt }`: `reason` is `malformed`, `reserved` or `account`, and `expiresAt` epoch ms',
   exitCodes: {
-    0: 'the admission ran: each address named holds an invitation, or was skipped with its reason',
-    1: 'refused or not admitted: no address or too many, a label or a lifetime out of range, a deploy key for another deployment than the flags name, a deployment without launch access, or one that refused',
+    0: 'each address holds an invitation, or was skipped with its reason',
   },
-}, defineCommand({
+}, {
   meta: { name: 'admit', description: 'Let addresses sign up while the app is closed: an invitation by address each, as the admin console\'s Access tab gives one, with no email sent. An address with an account is skipped' },
   args: {
-    email: { type: 'positional', description: 'The address to admit; name several, or separate them with commas', required: true },
-    cwd: { type: 'string', description: 'Project directory', default: '.' },
-    prod: { type: 'boolean', description: 'Admit on the production deployment', default: false },
-    label: { type: 'string', description: `What the Access tab lists the invitations under (default "${CLI_ADMISSION_LABEL}")`, default: CLI_ADMISSION_LABEL },
-    days: { type: 'string', description: `How many days the invitations admit (default ${ADMISSION_DAYS}, at most 365)`, default: String(ADMISSION_DAYS) },
-    json: { type: 'boolean', description: 'Print the outcome as one JSON document; progress goes to stderr', default: false },
+    'email': { type: 'positional', description: 'The address to admit; name several, or separate them with commas', required: true },
+    'prod': { type: 'boolean', description: 'Admit on the production deployment', default: false },
+    'label': { type: 'string', description: `What the Access tab lists the invitations under (default "${CLI_ADMISSION_LABEL}")`, default: CLI_ADMISSION_LABEL },
+    'days': { type: 'string', description: `How many days the invitations admit (default ${ADMISSION_DAYS}, at most 365)`, default: String(ADMISSION_DAYS) },
+    'dry-run': { type: 'boolean', description: 'Print which addresses it would admit, and admit none; one that has an account is only found, and skipped, by the run itself', default: false },
   },
-  async run({ args }) {
-    const rootDir = resolve(process.cwd(), args.cwd)
+  async run({ args, rootDir, dryRun }): Promise<Outcome<AccessAdmitReport>> {
     const emails = addressesOf(args)
     const days = Number(args.days)
     const refused = admitInputRefusal(emails, args.label, days) ?? targetKeyRefusal(rootDir, args.prod)
-    const report = refused
-      ? admitRefused(args.prod, refused)
-      : await admitCleaned(rootDir, emails, { prod: args.prod, label: args.label.trim(), expiresAt: Date.now() + days * 24 * 60 * 60 * 1000 })
-    for (const line of admitLines(report)) (refused ? console.error : progress(args.json))(line)
-    finish(args.json, { exitCode: report.status === 'admitted' ? 0 : 1, output: report })
+    if (refused) throw refusal(refused)
+    const data = await admitCleaned(rootDir, emails, { prod: args.prod, dryRun, label: args.label.trim(), expiresAt: Date.now() + days * 24 * 60 * 60 * 1000 })
+    return { data, lines: admitLines(data, { prod: args.prod, dryRun }) }
   },
-}))
+})
 
 export const access = defineCommand({
   meta: { name: 'access', description: 'Launch access helpers' },

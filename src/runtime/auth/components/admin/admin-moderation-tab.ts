@@ -1,0 +1,56 @@
+import type { FunctionReference } from 'convex/server'
+import { computed, ref, useId } from 'vue'
+import type { ModerationFlag } from '../../../../convex/ai/moderation'
+import { formatDate } from '../../../core/utils/format'
+import { useLabels } from '../../../core/composables/use-labels'
+import { useCursorPages } from '../../../core/utils/cursor-pages'
+import { useLiveQuery } from '../../../core/utils/live-query'
+import { useBackendNamespace } from '../../../core/utils/namespace'
+
+// The Moderation tab's state, headless: `AdminModeration.vue` renders it.
+// What the safety classifier flagged, newest first or only the escalated
+// flags, a page at a time, through `backend/backend.ts`'s
+// `listAdminModerationFlags`, which answers administrators only.
+
+/** The function the Moderation tab reads. */
+interface ModerationApiRefs {
+  listAdminModerationFlags?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, { page: ModerationFlag[], isDone: boolean, continueCursor: string }>
+}
+
+/** How many flags a page shows. */
+const PAGE_SIZE = 25
+
+/**
+ * The Moderation tab, as state.
+ *
+ * @internal
+ */
+export function useModerationTab() {
+  const api = useBackendNamespace<ModerationApiRefs>('ai', 'AdminModeration')
+  const { t, errorMessage, locale } = useLabels('admin')
+  const id = useId()
+  const escalated = ref(false)
+  // The page is read after `pages` exists: it reads its cursor from it.
+  let list = useLiveQuery<NonNullable<ModerationApiRefs['listAdminModerationFlags']>>(undefined, 'skip')
+  const pages = useCursorPages(() => `${escalated.value}:${PAGE_SIZE}`, () => list.data.value, () => list.isLoading.value)
+  if (api.listAdminModerationFlags) {
+    list = useLiveQuery(api.listAdminModerationFlags, () => ({ paginationOpts: { numItems: PAGE_SIZE, cursor: pages.cursor.value }, ...(escalated.value ? { escalated: true } : {}) }))
+  }
+
+  return {
+    id,
+    t,
+    errorMessage,
+    escalated,
+    pages,
+    flags: computed(() => list.data.value?.page),
+    /** The read answered that this caller is no administrator. */
+    isLoading: list.isLoading,
+    isReady: list.isReady,
+    error: list.error,
+    when: (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value),
+    /** What was checked, in the app's words: its stage and its id. */
+    what: (flag: ModerationFlag) => [flag.stage, flag.subject].filter(Boolean).join(' · '),
+    outcome: (flag: ModerationFlag) => t(flag.blocked ? 'moderation.blocked' : 'moderation.passed'),
+  }
+}

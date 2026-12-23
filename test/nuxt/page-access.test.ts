@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, onScopeDispose, ref } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { getFunctionName, makeFunctionReference } from 'convex/server'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
 
-// The page guard, `definePageMeta({ auth: { role, workspace, feature, hidden } })`:
+// The page guard, `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })`:
 // its rules read off the matched routes, the decision for a signed-in person,
 // the 403 an error page renders, and the global middleware in the browser,
 // on the test's own Nuxt app, with the session and the auth client standing
@@ -42,10 +43,11 @@ vi.mock('nuxt-convex-module/client', async original => ({
 const { navigateTo } = vi.hoisted(() => ({ navigateTo: vi.fn((to: unknown) => to) }))
 mockNuxtImport('navigateTo', () => navigateTo)
 
-const { pageAccessRules } = await import('../../src/runtime/vue/utils/page-rules')
-const { accessDenial, accessDeniedError, accessDeniedData, hiddenPageError, sitePath } = await import('../../src/runtime/vue/utils/page-access')
-const { serverSubject, tokenClaims } = await import('../../src/runtime/vue/utils/page-guard')
-const { default: middleware } = await import('../../src/runtime/vue/middleware/page-access')
+const { pageAccessRules } = await import('../../src/runtime/auth/utils/page-rules')
+const { accessDenial, accessDeniedError, accessDeniedData, hiddenPageError, sitePath } = await import('../../src/runtime/auth/utils/page-access')
+const { featuresQuery, serverSubject, tokenClaims } = await import('../../src/runtime/auth/utils/page-guard')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
+const { default: middleware } = await import('../../src/runtime/middleware/page-access')
 
 /** A route as the router hands it to a middleware: the matched records' meta, a parent's first. */
 function route(fullPath: string, ...metas: Array<Record<string, unknown>>): RouteLocationNormalized {
@@ -69,7 +71,7 @@ beforeEach(() => {
   const nuxtApp = useNuxtApp()
   nuxtApp.isHydrating = false
   const config = useRuntimeConfig().public as Record<string, unknown>
-  config.backend = { ...(config.backend as object), pages: { login: '/signin' }, authRoute: '/api/auth' }
+  config.backend = { ...(config.backend as object), pages: { login: '/signin', auth: '/api/auth' } }
 })
 
 describe('the rules a page declares', () => {
@@ -81,7 +83,7 @@ describe('the rules a page declares', () => {
 
   it('fails closed on rules that are not an object: `true` asks for a sign-in, anything else refuses', async () => {
     expect(pageAccessRules(route('/x', { auth: true }))).toEqual([{}])
-    const admin = { role: 'admin', banned: false, workspaceRole: async () => 'owner', hasFeature: async () => true }
+    const admin = { role: 'admin', administrator: true, banned: false, workspaceRole: async () => 'owner', hasFeature: async () => true }
     for (const auth of ['admin', 1, ['admin']]) {
       const rules = pageAccessRules(route('/x', { auth }))
       expect(rules).toHaveLength(1)
@@ -91,10 +93,10 @@ describe('the rules a page declares', () => {
 })
 
 describe('the decision for a signed-in person', () => {
-  const subject = (role: string, more: { banned?: boolean, workspaceRole?: string | null, features?: string[] } = {}) => {
+  const subject = (role: string, more: { administrator?: boolean, banned?: boolean, workspaceRole?: string | null, features?: string[] } = {}) => {
     const workspaceRole = vi.fn(async () => more.workspaceRole ?? null)
     const hasFeature = vi.fn(async (feature: string) => (more.features ?? []).includes(feature))
-    return { workspaceRole, hasFeature, value: { role, banned: more.banned ?? false, workspaceRole, hasFeature } }
+    return { workspaceRole, hasFeature, value: { role, administrator: more.administrator ?? false, banned: more.banned ?? false, workspaceRole, hasFeature } }
   }
 
   it('lets in anyone signed in when the page names no rule', async () => {
@@ -106,6 +108,14 @@ describe('the decision for a signed-in person', () => {
     expect(await accessDenial([{ role: 'admin' }], subject('admin').value)).toBeNull()
     expect(await accessDenial([{ role: ['editor', 'admin'] }], subject('user, editor').value)).toBeNull()
     expect(await accessDenial([{ role: [] }], subject('admin').value)).toBe('role')
+  })
+
+  it('lets an administrator in by the server\'s word alone, whatever the role is called', async () => {
+    expect(await accessDenial([{ admin: true }], subject('support', { administrator: true }).value)).toBeNull()
+    expect(await accessDenial([{ admin: true }], subject('admin').value)).toBe('role')
+    expect(await accessDenial([{ admin: true, role: 'editor' }], subject('support', { administrator: true }).value)).toBe('role')
+    // What the type refuses closes the page too, a misread `false` included.
+    for (const admin of [false, 'yes', 1]) expect(await accessDenial([{ admin } as never], subject('admin', { administrator: true }).value), String(admin)).toBe('role')
   })
 
   it('reads the plan\'s features only for a page that asks for one, after the workspace', async () => {
@@ -240,6 +250,11 @@ describe('the signed-in person on a server render', () => {
 
     getToken.mockResolvedValueOnce(jwt({ sub: 'u2', role: 'admin', banned: true }))
     expect(await accessDenial([{}], (await serverSubject(context()))!)).toBe('banned')
+    // An administrator by the token's own claim: `adminRoles` and `adminUserIds` are the server's to read.
+    getToken.mockResolvedValueOnce(jwt({ sub: 'u4', role: 'support', administrator: true }))
+    expect(await accessDenial([{ admin: true, hidden: true }], (await serverSubject(context()))!)).toBeNull()
+    getToken.mockResolvedValueOnce(jwt({ sub: 'u5', role: 'admin' }))
+    expect(await accessDenial([{ admin: true, hidden: true }], (await serverSubject(context()))!)).toBe('role')
     // No role claim reads as the default role.
     getToken.mockResolvedValueOnce(jwt({ sub: 'u3' }))
     expect((await serverSubject(context()))!.role).toBe('user')
@@ -344,6 +359,34 @@ describe('the page guard in the browser', () => {
     expect(await guard(route('/moderation', { auth: true }))).toMatchObject({ data: { reason: 'banned' } })
   })
 
+  it('reads the features where the app\'s layout serves them: `backend:getFeatures` on the backend.ts layout', async () => {
+    // A 0.7 deployment: the packaged read is `backend:getFeatures`, and `billing:getFeatures` does not exist.
+    const deployed = async (reference: unknown) => {
+      if (getFunctionName(reference as never) !== 'backend:getFeatures') throw new Error('Could not find public function')
+      return features.value
+    }
+    convexQuery.mockImplementation(deployed as never)
+    fetchAuthQuery.mockImplementation(deployed as never)
+    const provides = useNuxtApp().vueApp._context.provides as Record<symbol, unknown>
+    const before = provides[BackendApiKey as symbol]
+    // The provide-api plugin's `billing` on the backend.ts layout is `api.backend`.
+    provides[BackendApiKey as symbol] = { billing: { getFeatures: makeFunctionReference('backend:getFeatures') } }
+    try {
+      signedIn('user')
+      features.value = { benefits: [{ metadata: { key: 'hd_export' } }] }
+      expect(await guard(route('/export', { auth: { feature: 'hd_export' } }))).toBeUndefined()
+      expect(getFunctionName(featuresQuery(useNuxtApp()))).toBe('backend:getFeatures')
+      getToken.mockResolvedValueOnce(`h.${btoa(JSON.stringify({ sub: 'u1' })).replace(/=+$/, '')}.s`)
+      const person = (await serverSubject({ loginPath: '/signin', authRoute: '/api/auth', event: {} as never, fetch: vi.fn() }, featuresQuery(useNuxtApp())))!
+      expect(await accessDenial([{ feature: 'hd_export' }], person)).toBeNull()
+    }
+    finally {
+      provides[BackendApiKey as symbol] = before
+      convexQuery.mockImplementation(async () => features.value)
+      fetchAuthQuery.mockImplementation(async () => features.value)
+    }
+  })
+
   it('answers a hidden page with the 404 of a page that does not exist: to a refused person, and to a signed-out visitor', async () => {
     signedIn('user')
     expect(await guard(route('/admin/featured', { auth: { role: 'admin', hidden: true } }))).toMatchObject({ statusCode: 404, fatal: true })
@@ -356,14 +399,28 @@ describe('the page guard in the browser', () => {
   })
 
   it('hides the admin console\'s tab from everyone the console refuses, with no rule on the tab itself', async () => {
-    // A tab is a child of the console (`hidden: true`, the role `admin`) and says only `adminTab`.
-    const tab = () => route('/admin/featured', { auth: { role: 'admin', hidden: true } }, { adminTab: { label: 'Featured' } })
+    // A tab is a child of the console (`hidden: true`, administrators alone) and says only `adminTab`.
+    const tab = () => route('/admin/featured', { auth: { admin: true, hidden: true } }, { adminTab: { label: 'Featured' } })
     signedIn('user')
-    expect(await guard(tab())).toMatchObject({ statusCode: 404, fatal: true })
+    const refused = await guard(tab())
+    expect(refused).toMatchObject({ statusCode: 404, fatal: true })
     session.value = { data: null, isPending: false }
     expect(await guard(tab())).toMatchObject({ statusCode: 404 })
-    signedIn('admin')
+    signedIn('admin', { administrator: true })
     expect(await guard(tab())).toBeUndefined()
+  })
+
+  it('opens the console to every administrator the backend names, and not while one visits an account', async () => {
+    const admin = () => route('/admin', { auth: { admin: true, hidden: true } })
+    // By a role of the app's own (`adminRoles`), or by id with no role at all (`adminUserIds`).
+    signedIn('support', { administrator: true })
+    expect(await guard(admin())).toBeUndefined()
+    signedIn(undefined, { administrator: true })
+    expect(await guard(admin())).toBeUndefined()
+    // A visit: the session is the visited account's, and the server never calls it an administrator's.
+    session.value = { data: { session: { id: 's2', impersonatedBy: 'root' }, user: { id: 'u2', role: 'user', administrator: false } }, isPending: false }
+    expect(await guard(admin())).toMatchObject({ statusCode: 404, fatal: true, data: { path: '/admin' } })
+    expect(navigateTo).not.toHaveBeenCalled()
   })
 
   it('leaves the page the server rendered to the server\'s decision while it hydrates', async () => {

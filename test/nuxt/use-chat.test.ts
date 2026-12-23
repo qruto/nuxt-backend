@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 import { makeFunctionReference } from 'convex/server'
 import { ConvexError } from 'convex/values'
 import type { OptimisticLocalStore } from 'convex/browser'
-import { ConvexVueClient } from 'nuxt-convex-module/client'
+import { ConvexAuthStateKey, ConvexVueClient } from 'nuxt-convex-module/client'
 import { mountWithConvex } from '../helpers/vue_test_utils'
 import { silentConnectLogger } from '../helpers/silent-logger'
-import { type ChatApiRefs, useChat } from '../../src/runtime/vue/composables/use-chat'
+import { type ChatApiRefs, useChat } from '../../src/runtime/ai/composables/use-chat'
 
 // useChat against a real client: the threads and the messages are seeded as
 // optimistic results, the send and the remove are spied on.
@@ -22,6 +22,11 @@ const api = refs as unknown as ChatApiRefs
 const seedRef = makeFunctionReference<'mutation'>('seed:default')
 
 let client: ConvexVueClient
+
+/** Mount useChat with a session, or without one: `signedIn: false` provides a signed-out state, `null` none at all. */
+function mount<T>(composable: () => T, signedIn: boolean | null = true) {
+  return mountWithConvex(client, composable, signedIn === null ? {} : { provide: () => provide(ConvexAuthStateKey, { isAuthenticated: computed(() => signedIn), isLoading: computed(() => false) } as never) })
+}
 
 function seed(setup: (store: OptimisticLocalStore) => void) {
   void client.mutation(seedRef, {}, { optimisticUpdate: setup })
@@ -49,7 +54,7 @@ describe('useChat', () => {
         { id: 'm2', role: 'assistant', text: 'Once upon', status: 'streaming' },
       ))
     })
-    const { result } = await mountWithConvex(client, () => useChat(api, { threadId: 't1' }))
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }))
     await flushPromises()
 
     expect(result.threads.value).toEqual([{ id: 't1', title: 'A fox', updatedAt: 1 }])
@@ -58,9 +63,47 @@ describe('useChat', () => {
     expect(result.error.value).toBeNull()
   })
 
+  it('grows the reply being written by what each read gained, past a hundred deltas, until it is saved', async () => {
+    const asked = (cursors: Array<{ streamId: string, cursor: number }>) => ({ threadId: 't1', paginationOpts: { numItems: 0, cursor: null }, streamArgs: { cursors } })
+    const gained = (start: number, end: number, text: string) => ({ page: [], isDone: true, continueCursor: '', streams: [{ streamId: 's1', messageId: 't1-0-1', start, end, text }] })
+    const question = { id: 't1-0-0', role: 'user' as const, text: 'A fox', status: 'done' }
+    seed((store) => {
+      store.setQuery(refs.threads, {}, [])
+      store.setQuery(refs.messages, firstPage('t1'), page(question))
+      store.setQuery(refs.messages, asked([]), gained(0, 100, 'Once '))
+      store.setQuery(refs.messages, asked([{ streamId: 's1', cursor: 100 }]), gained(100, 150, 'upon'))
+      store.setQuery(refs.messages, asked([{ streamId: 's1', cursor: 150 }]), gained(150, 150, ''))
+    })
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }))
+    await flushPromises()
+    expect(result.messages.value.at(-1)).toEqual({ id: 't1-0-1', role: 'assistant', text: 'Once upon', status: 'streaming' })
+    expect(result.status.value).toBe('streaming')
+
+    // More lands under the cursor held, then the reply is saved.
+    seed(store => store.setQuery(refs.messages, asked([{ streamId: 's1', cursor: 150 }]), gained(150, 151, ' a time')))
+    await flushPromises()
+    expect(result.messages.value.at(-1)!.text).toBe('Once upon a time')
+    seed(store => store.setQuery(refs.messages, firstPage('t1'), page(question, { id: 't1-0-1', role: 'assistant', text: 'Once upon a time.', status: 'done' })))
+    await flushPromises()
+    expect(result.messages.value.map(message => message.text)).toEqual(['A fox', 'Once upon a time.'])
+    expect(result.status.value).toBe('idle')
+  })
+
+  it('reads no threads and no messages signed out, or with no auth state at all', async () => {
+    const watched = vi.spyOn(client, 'watchQuery')
+    for (const signedIn of [false, null]) {
+      const { result } = await mount(() => useChat(api, { threadId: 't1' }), signedIn)
+      await flushPromises()
+      expect(result.threads.value).toEqual([])
+      expect(result.messages.value).toEqual([])
+      expect(result.error.value).toBeNull()
+    }
+    expect(watched).not.toHaveBeenCalled()
+  })
+
   it('starts a thread on the first send, and opens it', async () => {
     const mutation = vi.spyOn(client, 'mutation').mockResolvedValue('t9')
-    const { result } = await mountWithConvex(client, () => useChat(api))
+    const { result } = await mount(() => useChat(api))
 
     expect(result.threadId.value).toBeUndefined()
     expect(await result.send('Hello')).toBe('t9')
@@ -77,7 +120,7 @@ describe('useChat', () => {
   it('rejects a refused send with what the server threw, and shows it in error', async () => {
     const refusal = new ConvexError({ code: 'insufficient_credits', meter: 'credits', balance: 5, need: 20 })
     vi.spyOn(client, 'mutation').mockRejectedValue(refusal)
-    const { result } = await mountWithConvex(client, () => useChat(api))
+    const { result } = await mount(() => useChat(api))
 
     await expect(result.send('Too dear')).rejects.toBe(refusal)
     expect(result.status.value).toBe('error')
@@ -89,7 +132,7 @@ describe('useChat', () => {
       { id: 'm1', role: 'user', text: 'Hello?', status: 'done' },
       { id: 'm2', role: 'assistant', text: '', status: 'failed' },
     )))
-    const { result } = await mountWithConvex(client, () => useChat(api, { threadId: 't1' }))
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }))
     await flushPromises()
 
     expect(result.status.value).toBe('error')
@@ -99,21 +142,28 @@ describe('useChat', () => {
   it('follows the thread a getter names, and loads older messages on demand', async () => {
     seed(store => store.setQuery(refs.messages, firstPage('t2'), { page: [{ id: 'm3', role: 'user', text: 'Newest', status: 'done' }], isDone: false, continueCursor: 'c' }))
     const open = ref<string | undefined>('t1')
-    const { result } = await mountWithConvex(client, () => useChat(api, { threadId: () => open.value }))
+    const { result } = await mount(() => useChat(api, { threadId: () => open.value }))
 
     open.value = 't2'
     await flushPromises()
     expect(result.threadId.value).toBe('t2')
-    expect(result.canLoadMore.value).toBe(true)
+    expect(result.hasMore.value).toBe(true)
+    expect(result.isLoadingMore.value).toBe(false)
     const watched = vi.spyOn(client, 'watchQuery')
     result.loadMore()
     await flushPromises()
     expect(watched).toHaveBeenCalledWith(api.messages, firstPage('t2', 40), expect.anything())
+    // The list grows: the page shown stays while the larger one loads.
+    expect([result.isLoadingMore.value, result.hasMore.value, result.messages.value.map(message => message.id)]).toEqual([true, true, ['m3']])
+
+    seed(store => store.setQuery(refs.messages, firstPage('t2', 40), { page: [{ id: 'm3', role: 'user', text: 'Newest', status: 'done' }, { id: 'm2', role: 'assistant', text: 'Older', status: 'done' }], isDone: true, continueCursor: 'd' }))
+    await flushPromises()
+    expect([result.isLoadingMore.value, result.hasMore.value, result.messages.value.map(message => message.id)]).toEqual([false, false, ['m2', 'm3']])
   })
 
   it('removes a thread, closing it when it was open', async () => {
     const mutation = vi.spyOn(client, 'mutation').mockResolvedValue(null)
-    const { result } = await mountWithConvex(client, () => useChat(api, { threadId: 't1' }))
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }))
 
     await result.remove('t1')
     expect(mutation).toHaveBeenCalledWith(api.remove, { threadId: 't1' }, expect.anything())

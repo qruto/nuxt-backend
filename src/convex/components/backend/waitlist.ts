@@ -2,10 +2,10 @@ import { DirectAggregate } from '@convex-dev/aggregate'
 import { vOnCompleteArgs, Workpool } from '@convex-dev/workpool'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
-import { undeliverableReason } from '../../delivery.js'
-import { backendError } from '../../errors.js'
-import { LAUNCH_NEWS_KIND, LAUNCH_NEWS_VERSION } from '../../consent-rules.js'
-import { logBackend } from '../../log.js'
+import { undeliverableReason } from '../../core/delivery.js'
+import { backendError } from '../../core/errors.js'
+import { LAUNCH_NEWS_KIND, LAUNCH_NEWS_VERSION } from '../../auth/account/consent.js'
+import { logBackend } from '../../core/log.js'
 import {
   domainOf,
   friendsShortOf,
@@ -20,7 +20,9 @@ import {
   WAITLIST_WAVE_PLAN_MAX,
   type WaitlistStatus,
   waitlistEmail,
-} from '../../waitlist-rules.js'
+} from '../../access/waitlist/rules.js'
+import type { vWaitlistEntryRow } from '../../access/waitlist/validators.js'
+import { vWaitlistConsoleRows, vWaitlistStatus, vWaveStanding } from '../../access/waitlist/validators.js'
 import { components, internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { recordForAddress } from './consents.js'
@@ -43,8 +45,8 @@ import { type ActionCtx, env, internalAction, internalMutation, internalQuery, m
  * entry whose contact could not be written is flagged `drift` until a
  * later pass writes it.
  *
- * Reachable only through the app (`setupWaitlist`, and the sign-in hooks
- * through `setupAccess`).
+ * Reachable only through the app (the waitlist domain, and the sign-in hooks
+ * through the access domain).
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -65,7 +67,8 @@ const ADMISSION_TTL_MS = 30 * DAY_MS
 const SEGMENT_NAME = 'Waitlist'
 const TOPIC_NAME = 'Launch news'
 
-const rank = new DirectAggregate<{ Key: number, Id: string }>(components.waitlistRank)
+// Unnamed, as it was made: a name given now would start an empty ranking.
+const rank = new DirectAggregate<{ Key: number, Id: string }>(components.waitlistRank, { name: undefined })
 
 const pool = new Workpool(components.waitlistMirror, {
   // The provider allows ten requests a second across the team: two at a time stays far under it.
@@ -74,7 +77,6 @@ const pool = new Workpool(components.waitlistMirror, {
   defaultRetryBehavior: { maxAttempts: 6, initialBackoffMs: 2000, base: 2 },
 })
 
-const vStatus = v.union(v.literal('waiting'), v.literal('admitted'), v.literal('declined'), v.literal('joined'))
 const vAnswers = v.record(v.string(), v.string())
 
 type Entry = Doc<'waitlistEntries'>
@@ -137,8 +139,8 @@ async function removeEntry(ctx: MutationCtx, entry: Entry): Promise<void> {
 
 // ── Joining ─────────────────────────────────────────────────────────────
 
-/** How many staged joins one address keeps at once: the latest few, so a stranger's never pushes out the person's own. */
-const STAGED_PER_ADDRESS = 5
+/** How many staged joins one address keeps at once: more than `waitlistJoin` lets in while one is kept, so a stranger's never pushes out the person's own. */
+const STAGED_PER_ADDRESS = 200
 
 /**
  * Keep what a join carries until its code checks, under the key the
@@ -161,9 +163,9 @@ export const stage = mutation({
   handler: async (ctx, { email, ...join }) => {
     const address = waitlistEmail(email)
     const now = Date.now()
-    const rows = await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).order('desc').take(20)
+    const rows = await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).order('desc').take(STAGED_PER_ADDRESS)
     for (const [index, row] of rows.entries()) {
-      if (index >= STAGED_PER_ADDRESS - 1 || now - row.createdAt >= WAITLIST_JOIN_TTL_MS) await ctx.db.delete('waitlistJoins', row._id)
+      if (index >= STAGED_PER_ADDRESS - 1 || row.key === join.key || now - row.createdAt >= WAITLIST_JOIN_TTL_MS) await ctx.db.delete('waitlistJoins', row._id)
     }
     await ctx.db.insert('waitlistJoins', { email: address, ...join, createdAt: now })
     return null
@@ -199,7 +201,7 @@ async function enqueueMirror(ctx: MutationCtx, entry: Entry): Promise<void> {
 /** The sharer a new entry credited, while they wait: whom to tell, and where they stand now. */
 const vCredited = v.object({ id: v.string(), email: v.string(), locale: v.union(v.null(), v.string()), friends: v.number(), credit: v.number() })
 
-const vEntryRef = v.object({ id: v.string(), created: v.boolean(), status: vStatus, source: v.string(), referred: v.boolean(), news: v.boolean(), sharer: v.optional(vCredited) })
+const vEntryRef = v.object({ id: v.string(), created: v.boolean(), status: vWaitlistStatus, source: v.string(), referred: v.boolean(), news: v.boolean(), sharer: v.optional(vCredited) })
 
 /** The rule as the access layer hands it over. */
 const vBoost = v.object({ perFriend: v.number(), cap: v.union(v.null(), v.number()), welcome: v.number() })
@@ -286,7 +288,7 @@ export const verify = mutation({
     const address = waitlistEmail(email)
     const now = Date.now()
     const staged = join
-      ? (await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).order('desc').take(20))
+      ? (await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).order('desc').take(STAGED_PER_ADDRESS))
           .filter(row => row.key === join && now - row.createdAt < WAITLIST_JOIN_TTL_MS)
       : []
     const existing = await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', address)).first()
@@ -301,15 +303,8 @@ export const verify = mutation({
 // ── Reading ─────────────────────────────────────────────────────────────
 
 /** Where a waiting person stands against the planned wave: in it or not, never its size. */
-const vWaveStanding = v.object({
-  opensAt: v.union(v.null(), v.number()),
-  included: v.boolean(),
-  /** Friends short of it; 0 inside it, `null` when friends cannot move anyone. */
-  friendsShort: v.union(v.null(), v.number()),
-})
-
 const vPlace = v.object({
-  status: vStatus,
+  status: vWaitlistStatus,
   /** 1-based place among the people waiting; `null` once the person is not waiting, or when rank is not read. */
   position: v.union(v.null(), v.number()),
   /** How many wait; 0 when rank is not read. */
@@ -413,7 +408,7 @@ export const planWave = mutation({
 /** The entry of an address, if any: its id and status. */
 export const lookup = query({
   args: { email: v.string() },
-  returns: v.union(v.null(), v.object({ id: v.string(), status: vStatus })),
+  returns: v.union(v.null(), v.object({ id: v.string(), status: vWaitlistStatus })),
   handler: async (ctx, { email }) => {
     const entry = await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', waitlistEmail(email))).first()
     return entry ? { id: entry._id as string, status: entry.status } : null
@@ -438,21 +433,6 @@ export const queue = query({
     const page = await rank.paginate(ctx, { pageSize: Math.max(1, Math.min(limit, 500)), stale: true })
     return page.page.map(item => item.id)
   },
-})
-
-const vConsoleEntry = v.object({
-  id: v.string(),
-  email: v.string(),
-  status: vStatus,
-  source: v.string(),
-  answers: v.record(v.string(), v.string()),
-  locale: v.union(v.null(), v.string()),
-  note: v.union(v.null(), v.string()),
-  verifiedAt: v.number(),
-  boost: v.number(),
-  launchNews: v.boolean(),
-  mirror: v.union(v.null(), v.string()),
-  declinedFor: v.union(v.null(), v.string()),
 })
 
 /** The count per status. */
@@ -490,7 +470,7 @@ async function filteredEntries(ctx: QueryCtx, { status, domain, source, question
 }
 
 /** An entry as the console lists it. */
-const consoleEntry = (entry: Entry): typeof vConsoleEntry.type => ({
+const consoleEntry = (entry: Entry): typeof vWaitlistEntryRow.type => ({
   id: entry._id as string,
   email: entry.email,
   status: entry.status,
@@ -518,13 +498,8 @@ async function mirrorBacklog(ctx: QueryCtx): Promise<{ pending: number, drift: n
  * of the status), a count per status and the planned wave.
  */
 export const consoleRows = query({
-  args: { status: v.optional(vStatus), domain: v.optional(v.string()), source: v.optional(v.string()), question: v.optional(v.string()), answer: v.optional(v.string()) },
-  returns: v.object({
-    counts: v.object({ waiting: v.number(), admitted: v.number(), declined: v.number(), joined: v.number() }),
-    mirror: v.object({ pending: v.number(), drift: v.number() }),
-    entries: v.array(vConsoleEntry),
-    wave: v.union(v.null(), v.object({ size: v.number(), opensAt: v.union(v.null(), v.number()) })),
-  }),
+  args: { status: v.optional(vWaitlistStatus), domain: v.optional(v.string()), source: v.optional(v.string()), question: v.optional(v.string()), answer: v.optional(v.string()) },
+  returns: vWaitlistConsoleRows,
   handler: async (ctx, filter) => {
     const wave = await plannedWave(ctx)
     return {
@@ -551,13 +526,13 @@ async function withdrawTickets(ctx: MutationCtx, email: string): Promise<void> {
   }
 }
 
-/** Take an address off the list: the person left. Their contact is removed from the segment, and what they gave a friend is taken back. */
+/** Take an address off the list: the person left. Their contact is removed from the segment, and what they gave a friend is taken back. Answers whether there was an entry to take. */
 export const leave = mutation({
   args: { id: v.string() },
-  returns: v.null(),
+  returns: v.boolean(),
   handler: async (ctx, { id }) => {
     const entry = await entryById(ctx, id)
-    if (!entry) return null
+    if (!entry) return false
     const { email } = entry
     const news = wantsNews(entry)
     await withdrawTickets(ctx, email)
@@ -566,7 +541,7 @@ export const leave = mutation({
       await pool.enqueueAction(ctx, internal.waitlist.removeContact, { email })
       await recordForAddress(ctx, email, [{ kind: LAUNCH_NEWS_KIND, version: LAUNCH_NEWS_VERSION, granted: false, source: 'waitlist' }])
     }
-    return null
+    return true
   },
 })
 
@@ -676,7 +651,7 @@ export async function markJoined(ctx: MutationCtx, email: string, userId?: strin
  */
 export async function forgetWaitlist(ctx: MutationCtx, email: string): Promise<boolean> {
   const address = waitlistEmail(email)
-  for (const row of await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).take(50)) await ctx.db.delete('waitlistJoins', row._id)
+  for (const row of await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).take(STAGED_PER_ADDRESS)) await ctx.db.delete('waitlistJoins', row._id)
   for (const entry of await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', address)).take(50)) await removeEntry(ctx, entry)
   return false
 }

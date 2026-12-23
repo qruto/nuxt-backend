@@ -3,21 +3,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixProviderSettings } from '../../src/cli/provider-fix'
-import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../src/convex/catalog'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 
 // `doctor --fix` at the billing provider, end to end: the catalog read from
 // the project, the token from .env.local, the deployment's endpoint found by
-// its URL, and each confirmed change made through the provider SDK against
+// its URL, and each confirmed change made through the CLI's fetch client against
 // the fake provider. provider-fix.test.ts holds the planning and the email
 // half; here the email half is only asked whether its webhook is off.
 
 const CLOUD = 'https://happy-otter-123.convex.cloud'
 const ENDPOINT = 'https://happy-otter-123.convex.site/billing/events'
 
-vi.mock('../../src/convex-cli', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/convex-cli')>(),
+vi.mock('#hub/convex-cli', async importOriginal => ({
+  ...await importOriginal<typeof import('#hub/convex-cli')>(),
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'function-spec') return { stdout: JSON.stringify({ url: CLOUD, functions: [] }), stderr: '' }
     if (args[0] === 'env' && args[1] === 'list') return { stdout: 'AUTH_SECRET\nBILLING_ACCESS_TOKEN\nBILLING_WEBHOOK_SECRET\n', stderr: '' }
@@ -39,7 +39,7 @@ beforeEach(() => {
   mkdirSync(join(rootDir, 'backend'))
   writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), TRIAL_CATALOG)
   writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_ACCESS_TOKEN=polar_oat_sandbox\n')
-  for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT', 'BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT', 'NUXT_PUBLIC_CONVEX_SITE_URL']) vi.stubEnv(name, undefined)
+  for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT', 'BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT', 'NUXT_PUBLIC_BACKEND_SITE_URL']) vi.stubEnv(name, undefined)
   fake = createPolarFake({ baseUrl: 'http://127.0.0.1:4747', fetcher: async () => new Response('Accepted', { status: 202 }) })
   // Trial abuse prevention off, every relied-on customer email off: what the fake starts with but the first.
   fake.state.organization.settings = { subscriptionSettings: { preventTrialAbuse: false } }
@@ -55,11 +55,12 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-/** The endpoint the provider holds for the deployment, as a sync left it, then turned off after failed deliveries. */
+/** The endpoint the provider holds for the deployment, subscribed to none of the events the package reads (an older one), then turned off after failed deliveries. */
 function disabledEndpoint() {
   fake.ensureEndpoint(ENDPOINT, 'whsec_kept')
   const endpoint = Object.values(fake.state.endpoints).find(entry => entry.url === ENDPOINT)!
   endpoint.enabled = false
+  endpoint.events = []
   return endpoint
 }
 
@@ -93,7 +94,7 @@ describe('doctor --fix at the billing provider', () => {
     expect(endpoint.events).toEqual(expect.arrayContaining([...BILLING_WEBHOOK_PROVISION_EVENTS]))
     expect(report.applied).toEqual(['webhook-enabled', 'webhook-events'])
     expect(report.reenabled).toEqual(['billing'])
-    expect(lines).toContain('[nuxt-backend] Replay what the provider held back while it was off: the admin console\'s Webhooks tab, https://nuxt-backend.dev/docs/ship/operate/replay.')
+    expect(lines).toContain('[nuxt-backend] Replay what the provider held back while it was off: the admin console\'s Webhooks tab, https://nuxt-backend.dev/docs/operate/replay.')
   })
 
   it('keeps the endpoint off while its route fails the probe, and still offers the events it lacks', async () => {

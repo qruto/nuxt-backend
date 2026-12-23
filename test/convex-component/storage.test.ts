@@ -2,11 +2,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, defineTable, type FunctionReference, httpActionGeneric, httpRouter, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import backendTest, { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { setupStorage } from '../../src/convex/integrations/storage'
+import componentKit, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { setupStorage } from '#hub/storage'
 import { exifJpeg, jpegSegments, orientationOf } from '../helpers/images'
+import { exportedAccount } from '../helpers/account-export'
 
 // setupStorage over the mounted component, the way backend/storage.ts and a
 // strips module use it: a photo stored with its row in one mutation, an
@@ -196,7 +197,7 @@ const http = httpRouter()
 http.route({ pathPrefix: '/storage/', method: 'GET', handler: storage.fileRoute })
 http.route({ path: '/noop', method: 'GET', handler: httpActionGeneric(async () => new Response('')) })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './storage.js': () => Promise.resolve(storage.api),
   './strips.js': () => Promise.resolve({ create, addPhoto, addOwnPhoto, attachFile, remove, shared, downloadUrl, dropUpload, dropUploadLater, expirePhoto, expireFile, shareEvents, checkCover, keepCover, acceptCover }),
@@ -207,7 +208,7 @@ type App = ReturnType<typeof testApp>
 /** The app under test, with the component's test-only module beside its own. */
 function appUnderTest(): App {
   const t = testApp()
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   return t
 }
 
@@ -459,6 +460,27 @@ describe('cleanup', () => {
     expect(await author.query(ref.getFileUrl, { storageId: stored })).toMatch(/^https:/)
   })
 
+  test('an upload whose check never finished goes a day later, and leaves the quota', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const id = await author.mutation(ref.create, { title: 'Monday' })
+    const fileId = await upload(t, exifJpeg())
+    await author.mutation(ref.attachFile, { id, fileId })
+    // The check fails as it runs: a scheduled action is not tried again.
+    const digest = vi.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('storage is down'))
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    digest.mockRestore()
+    expect(await records(t)).toMatchObject([{ status: 'checking' }])
+    // Keeping it (`expire` with `null`) is not what ends its check.
+    await author.mutation(ref.expireFile, { fileId, at: null })
+    vi.advanceTimersByTime(DAY + HOUR)
+    await t.mutation(backend.maintenance!.run as unknown as FunctionReference<'mutation', 'internal'>, {})
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(await records(t)).toEqual([])
+    expect(await exists(t, fileId)).toBe(false)
+    for (let i = 0; i < 3; i++) await author.mutation(ref.addOwnPhoto, { photo: png(i) })
+  })
+
   test('release deletes the file and its URL reads null; twice is safe', async () => {
     const t = appUnderTest()
     const author = await asUser(t)
@@ -684,7 +706,7 @@ describe('acceptUpload', () => {
     expect(safety.read).toEqual([])
 
     const other = await upload(t, png())
-    await expect(author.action(ref.acceptCover, { id, fileId: other, misconfigured: true })).rejects.toThrow(/safety is your ai/)
+    await expect(author.action(ref.acceptCover, { id, fileId: other, misconfigured: true })).rejects.toThrow(/`safety` is `backend\.ai`/)
     expect(await exists(t, other)).toBe(true)
   })
 })
@@ -843,7 +865,7 @@ describe('export and erasure', () => {
     const sharedStrip = await member.mutation(ref.create, { title: 'Ours' })
     const sharedPhoto = await member.mutation(ref.addPhoto, { id: sharedStrip, photo: png() })
 
-    const exported = await t.query(backend.account!.exportData as unknown as FunctionReference<'query', 'internal'>, { userId: author.userId }) as { files: Array<{ storageId: string }> }
+    const exported = await exportedAccount(t, backend, author.userId) as { files: Array<{ storageId: string }> }
     expect(exported.files.map(file => file.storageId)).toEqual([own])
 
     for (const userId of [author.userId, member.userId]) {

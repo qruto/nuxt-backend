@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
-import plugin from '../../src/runtime/vue/plugins/protection.client'
-import { useHumanCheck } from '../../src/runtime/vue/composables/use-human-check'
-import { configureProtection, protectedRequests, protectionClient } from '../../src/runtime/vue/protection/state'
-import { getBackendError } from '../../src/convex/errors'
+import plugin from '../../src/runtime/plugins/protection.client'
+import { useHumanCheck } from '../../src/runtime/protection/composables/use-human-check'
+import { configureProtection, protectedRequests, protectionClient } from '../../src/runtime/protection/state'
+import { getBackendError } from '#hub/errors'
 
 // The browser's half of bot protection, on the test's own Nuxt app: the
 // plugin reads the runtime config, starts BotID's client on a Vercel build,
@@ -15,16 +15,17 @@ import { getBackendError } from '../../src/convex/errors'
 const initBotId = vi.fn()
 vi.mock('botid/client/core', () => ({ initBotId }))
 const challengeAnswer = vi.fn()
-vi.mock('../../src/runtime/vue/protection/challenge', () => ({ challengeAnswer }))
+vi.mock('../../src/runtime/protection/challenge', () => ({ challengeAnswer }))
 
 const SITE_KEY = '1x00000000000000000000AA'
 
 /** Run the plugin as the app would, with this public runtime config. */
 async function start({ authRoute = '/api/auth', botDetection = false, challengeSiteKey = '' }: { authRoute?: string, botDetection?: boolean, challengeSiteKey?: string }) {
   const config = useRuntimeConfig().public as Record<string, unknown>
-  config.backend = { ...(config.backend as object), authRoute, botDetection, challengeSiteKey }
+  config.backend = { ...(config.backend as object), pages: { auth: authRoute }, botDetection, challengeSiteKey }
   const nuxtApp = useNuxtApp()
   await nuxtApp.runWithContext(() => (plugin as unknown as (app: typeof nuxtApp) => unknown)(nuxtApp))
+  await vi.dynamicImportSettled()
 }
 
 /** The auth client plugin's request hook, as Better Auth's fetch runs it. */
@@ -59,6 +60,34 @@ describe('the protection plugin', () => {
     ])
   })
 
+  it('holds no start for BotID: a protected request waits for its client instead, and another request does not', async () => {
+    let loaded!: () => void
+    initBotId.mockImplementation(() => undefined)
+    const config = useRuntimeConfig().public as Record<string, unknown>
+    config.backend = { ...(config.backend as object), pages: { auth: '/api/auth' }, botDetection: true, challengeSiteKey: '' }
+    const nuxtApp = useNuxtApp()
+    const gate = new Promise<void>(resolve => (loaded = resolve))
+    vi.doMock('botid/client/core', async () => {
+      await gate
+      return { initBotId }
+    })
+    try {
+      // The plugin's setup returns at once: nothing to await before the app starts.
+      expect(nuxtApp.runWithContext(() => (plugin as unknown as (app: typeof nuxtApp) => unknown)(nuxtApp))).not.toBeInstanceOf(Promise)
+      let sent = false
+      const protectedRequest = authRequest('/api/auth/email-otp/send-verification-otp').then(() => (sent = true))
+      await authRequest('/api/auth/get-session')
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(sent).toBe(false)
+      loaded()
+      await protectedRequest
+      expect(initBotId).toHaveBeenCalledOnce()
+    }
+    finally {
+      vi.doMock('botid/client/core', () => ({ initBotId }))
+    }
+  })
+
   it('loads nothing of BotID elsewhere, and starts it beside a challenge on Vercel', async () => {
     await start({ challengeSiteKey: SITE_KEY })
     expect(initBotId).not.toHaveBeenCalled()
@@ -75,7 +104,7 @@ describe('the auth client on the app\'s auth route', () => {
     return `${options!.baseURL}${url}`
   }
 
-  it('sends every request to `backend.authRoute`, where the proxy is', async () => {
+  it('sends every request to `backend.pages.auth`, where the proxy is', async () => {
     await start({ authRoute: '/auth/' })
     expect(await sentTo('https://app.test/api/auth')).toBe('https://app.test/auth/get-session')
   })
@@ -192,7 +221,7 @@ describe('the challenge widget', () => {
   }
 
   async function realAnswer() {
-    const { challengeAnswer: answer } = await vi.importActual<typeof import('../../src/runtime/vue/protection/challenge')>('../../src/runtime/vue/protection/challenge')
+    const { challengeAnswer: answer } = await vi.importActual<typeof import('../../src/runtime/protection/challenge')>('../../src/runtime/protection/challenge')
     return answer
   }
 

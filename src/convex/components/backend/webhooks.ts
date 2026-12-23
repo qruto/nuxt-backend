@@ -2,43 +2,77 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { vDeliveryOutcome } from './schema.js'
+import type { WebhookNote } from '../../core/webhook-notes.js'
+import { vDeliveryOutcome, vWebhookDeliveryRow, vWebhookNote } from './schema.js'
 
 /**
  * Webhook delivery log — never a source of truth. Every request on
  * `/billing/events` and `/email/events` is recorded with its outcome, which
- * powers redelivery dedupe (`find`), the DevTools Webhooks page and the
- * playground's webhook feed (`listRecent`). How depends on whether the request
- * proved who sent it:
+ * holds each delivery's claim (S7), the DevTools Webhooks page and the
+ * playground's webhook feed (`listRecent`). How depends on whether the
+ * request proved who sent it:
  *
  * - A delivery whose signature verified (`ok`, `unknown_type`,
- *   `handler_error`) gets a row of its own, in a ring of the newest
- *   {@link RING_CAP}. Recording one inserts the row and reads the one trim
- *   schedule row, never the ring, so concurrent deliveries do not contend.
- *   The ring is trimmed off that path: a delivery that finds no trim pending
- *   schedules one {@link TRIM_INTERVAL_MS} later.
+ *   `handler_error`, `unreadable`, `refused`) gets a row of its own, kept
+ *   past its provider's redelivery horizon ({@link MIN_RETENTION_MS}, S8): an
+ *   `ok` row is the delivery's claim, so a redelivery of its id within that
+ *   time is answered as a duplicate, however many deliveries came between.
+ *   A billing delivery is claimed in the transaction that applies it
+ *   (`pipeline.applyDelivery`); an email delivery by {@link claim}, under a
+ *   lease while its handlers run, settled by {@link settle}. Recording any
+ *   other row is an insert and reads nothing, so concurrent deliveries do
+ *   not contend. A cron (`webhook log prune`) deletes what has expired.
  * - A request answered before any signature verified — refused for a missing
  *   secret, an oversized body or a bad signature, or answered as a
  *   `duplicate` of a processed id — is counted per service and outcome
  *   instead, keeping the latest one's id. Anyone can send one, so a flood of
- *   them neither grows the log nor pushes a verified delivery out of the ring
+ *   them neither grows the log nor holds a row a verified delivery would need
  *   (and with it the dedupe of its redelivery).
+ *
+ * A note is one of the package's codes, never an error's message (S9).
  */
 
-/** Verified deliveries the ring keeps. */
-const RING_CAP = 200
-
-/** How long a trim waits after the delivery that scheduled it: at most one runs per interval. */
-const TRIM_INTERVAL_MS = 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
- * Rows younger than this wait for the next trim. A trim reads only rows older
- * than any delivery still being recorded, so it never conflicts with one.
+ * How many days each sender sends a delivery again, by hand or on its
+ * own, so its claim must outlive that (S8). Read 2026-12-15:
+ *
+ * - Polar redelivers an event for 90 days, with its `webhook-id`, whether
+ *   it was delivered or not (polar.sh/docs/integrate/webhooks/delivery).
+ * - Stripe retries for three days, and its CLI resends an event up to 30
+ *   days after it was created (docs.stripe.com/webhooks).
+ * - Dodo and Resend deliver through Svix, which retries for about 27
+ *   hours; neither says how late a delivery can be replayed by hand,
+ *   which {@link MIN_RETENTION_MS} covers.
+ * - Creem's deliveries are refused 24 hours after their signed time
+ *   (`providers/creem/webhook.ts`), and a resend carries a new id.
  */
-const TRIM_GRACE_MS = 60 * 1000
+export const RETENTION_DAYS = { polar: 90, stripe: 30, dodo: 2, creem: 1, resend: 2 } as const
 
-/** Rows one trim deletes before it hands the rest to a fresh transaction. */
+/** Who sends a service's deliveries: a billing provider, or the email provider. */
+export type DeliverySender = keyof typeof RETENTION_DAYS
+
+/**
+ * The shortest a verified delivery's row, and with it its claim, is kept
+ * after it was received: longer where its provider redelivers for longer
+ * ({@link RETENTION_DAYS}, Polar's 90 days), and pruned by age alone, never
+ * by a row count, so no burst pushes a claim out. Also how long a row
+ * written before 0.7, with no expiry, is kept.
+ */
+const MIN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+
+/**
+ * How long an email delivery's claim holds while its handlers run: longer
+ * than an action may run (10 minutes), so a live run is never taken over.
+ */
+const LEASE_MS = 15 * 60 * 1000
+
+/** Rows one prune deletes before it hands the rest to a fresh transaction. */
 const TRIM_BATCH = 500
+
+/** The most rows `listRecent` serves. */
+const FEED_CAP = 200
 
 /** A tally starts counting afresh after a day without a request of its kind. */
 const TALLY_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -46,7 +80,7 @@ const TALLY_WINDOW_MS = 24 * 60 * 60 * 1000
 /** How much of each caller-supplied string a row keeps. */
 const DELIVERY_ID_LIMIT = 128
 const TYPE_LIMIT = 128
-const NOTE_LIMIT = 500
+const OBJECTS_LIMIT = 500
 
 /** Rows `listRecent` serves when no limit is given. */
 const DEFAULT_FEED_SIZE = 50
@@ -54,7 +88,7 @@ const DEFAULT_FEED_SIZE = 50
 type DeliveryOutcome = Doc<'webhookDeliveries'>['outcome']
 type TalliedOutcome = Doc<'webhookTallies'>['outcome']
 
-const TALLIED_OUTCOMES: ReadonlySet<DeliveryOutcome> = new Set<TalliedOutcome>(['missing_secret', 'oversized', 'invalid_signature', 'duplicate'])
+const TALLIED_OUTCOMES: ReadonlySet<DeliveryOutcome> = new Set<TalliedOutcome>(['missing_secret', 'oversized', 'invalid_signature', 'duplicate', 'stale', 'unverified'])
 
 /** Answered before any signature verified: counted, never logged one by one. */
 function isTallied(outcome: DeliveryOutcome): outcome is TalliedOutcome {
@@ -68,11 +102,21 @@ function clip(value: string, limit: number): string {
   return value.slice(0, last >= 0xD800 && last <= 0xDBFF ? limit - 1 : limit)
 }
 
+/**
+ * When a row that arrives `now` expires: its sender's horizon. A row of a
+ * service whose sender is not named (a billing row recorded outside the
+ * pipeline) gets the longest, so no claim expires early.
+ */
+function expiryOf(service: string, sender: DeliverySender | undefined, now: number): number {
+  const days = sender ? RETENTION_DAYS[sender] : service === 'email' ? RETENTION_DAYS.resend : Math.max(...Object.values(RETENTION_DAYS))
+  return now + Math.max(days * DAY_MS, MIN_RETENTION_MS)
+}
+
 interface Entry {
   service: string
   deliveryId: string
   type?: string
-  note?: string
+  note?: WebhookNote
 }
 
 /**
@@ -94,19 +138,34 @@ async function tally(ctx: MutationCtx, entry: Entry, outcome: TalliedOutcome, no
   await ctx.db.patch('webhookTallies', existing._id, { ...entry, count, receivedAt: now })
 }
 
-/**
- * Schedule the ring's trim unless one is already pending. The schedule row is
- * written once per interval, so it is the only point where deliveries being
- * recorded at the same moment can conflict, and the one that retries then
- * finds the trim scheduled.
- */
-async function scheduleTrim(ctx: MutationCtx, now: number): Promise<void> {
-  const pending = await ctx.db.query('webhookTrims').first()
-  if (pending && pending.dueAt > now) return
-  const dueAt = now + TRIM_INTERVAL_MS
-  await ctx.scheduler.runAt(dueAt, internal.webhooks.trim, {})
-  if (pending) await ctx.db.patch('webhookTrims', pending._id, { dueAt })
-  else await ctx.db.insert('webhookTrims', { dueAt })
+/** An entry clipped to what a row keeps: the id and the type come off a request, so neither is trusted to be short. */
+function clipped({ service, deliveryId, type, note }: Entry): Entry {
+  return {
+    service,
+    deliveryId: clip(deliveryId, DELIVERY_ID_LIMIT),
+    type: type === undefined ? undefined : clip(type, TYPE_LIMIT),
+    note,
+  }
+}
+
+/** Log one verified delivery in the caller's transaction: an `ok` row is its claim (the billing pipeline's `applyDelivery`). */
+export async function logDelivery(ctx: MutationCtx, entry: Entry & { outcome: Exclude<DeliveryOutcome, TalliedOutcome>, sender: DeliverySender, objects?: string }, now: number): Promise<void> {
+  const { outcome, sender, objects, ...rest } = entry
+  await ctx.db.insert('webhookDeliveries', {
+    ...clipped(rest),
+    ...(objects === undefined ? {} : { objects: clip(objects, OBJECTS_LIMIT) }),
+    outcome,
+    receivedAt: now,
+    expiresAt: expiryOf(rest.service, sender, now),
+  })
+}
+
+/** The claim of a delivery: its `ok` row, matched the way `record` stores the id, or `null`. */
+export function claimOf(ctx: { db: QueryCtx['db'] }, service: string, deliveryId: string) {
+  return ctx.db
+    .query('webhookDeliveries')
+    .withIndex('service_deliveryId_outcome', q => q.eq('service', service).eq('deliveryId', clip(deliveryId, DELIVERY_ID_LIMIT)).eq('outcome', 'ok'))
+    .first()
 }
 
 export const record = mutation({
@@ -115,34 +174,102 @@ export const record = mutation({
     deliveryId: v.string(),
     type: v.optional(v.string()),
     outcome: vDeliveryOutcome,
-    note: v.optional(v.string()),
+    note: v.optional(vWebhookNote),
   },
   returns: v.null(),
   handler: async (ctx, { service, deliveryId, type, outcome, note }): Promise<null> => {
     const now = Date.now()
     // The id and type come straight off the request — a header and the body
     // of a delivery not yet verified — so neither is trusted to be short.
-    const entry: Entry = {
-      service,
-      deliveryId: clip(deliveryId, DELIVERY_ID_LIMIT),
-      type: type === undefined ? undefined : clip(type, TYPE_LIMIT),
-      note: note === undefined ? undefined : clip(note, NOTE_LIMIT),
-    }
+    const entry = clipped({ service, deliveryId, type, note })
     if (isTallied(outcome)) {
       await tally(ctx, entry, outcome, now)
       return null
     }
-    await ctx.db.insert('webhookDeliveries', { ...entry, outcome, receivedAt: now })
-    await scheduleTrim(ctx, now)
+    await ctx.db.insert('webhookDeliveries', { ...entry, outcome, receivedAt: now, expiresAt: expiryOf(service, undefined, now) })
+    return null
+  },
+})
+
+/** A delivery's sender, as {@link RETENTION_DAYS} names it. */
+const vSender = v.union(v.literal('polar'), v.literal('stripe'), v.literal('dodo'), v.literal('creem'), v.literal('resend'))
+
+/**
+ * What {@link claim} answers: the delivery is the caller's to run, with the
+ * lease it holds, was run already, or is running now.
+ */
+const vClaim = v.union(
+  v.object({ status: v.literal('claimed'), lease: v.number() }),
+  v.object({ status: v.literal('duplicate') }),
+  v.object({ status: v.literal('in_flight') }),
+)
+
+/**
+ * Claim a verified delivery by its signed id, in one transaction, before
+ * any of it runs (S7): an `ok` row under a lease. A delivery settled `ok`
+ * is a `duplicate`; one whose lease holds is `in_flight`, so a second
+ * delivery of a running id never runs beside it. A lapsed lease (its run
+ * died) is taken over. The email route claims here; a billing delivery is
+ * claimed by the transaction that applies it.
+ */
+export const claim = internalMutation({
+  args: { service: v.string(), deliveryId: v.string(), type: v.optional(v.string()), sender: vSender },
+  returns: vClaim,
+  handler: async (ctx, { service, deliveryId, type, sender }) => {
+    const now = Date.now()
+    const held = await claimOf(ctx, service, deliveryId)
+    const lease = now + LEASE_MS
+    if (held) {
+      if (held.leaseUntil === undefined) return { status: 'duplicate' as const }
+      if (held.leaseUntil > now) return { status: 'in_flight' as const }
+      await ctx.db.patch('webhookDeliveries', held._id, { leaseUntil: lease })
+      return { status: 'claimed' as const, lease }
+    }
+    await ctx.db.insert('webhookDeliveries', {
+      ...clipped({ service, deliveryId, type }),
+      outcome: 'ok',
+      receivedAt: now,
+      expiresAt: expiryOf(service, sender, now),
+      leaseUntil: lease,
+    })
+    return { status: 'claimed' as const, lease }
+  },
+})
+
+/**
+ * Settle a delivery {@link claim} leased, by the lease the claim answered:
+ * `ok` keeps the claim, anything else gives it up, so the provider's retry
+ * runs the delivery again. Its type and note are the run's. Nothing for an
+ * id no lease holds, nor for a lease taken over since: a run that outlived
+ * its lease no longer holds the claim, and only its taker settles it.
+ */
+export const settle = mutation({
+  args: {
+    service: v.string(),
+    deliveryId: v.string(),
+    lease: v.number(),
+    outcome: v.union(v.literal('ok'), v.literal('unknown_type'), v.literal('handler_error')),
+    type: v.optional(v.string()),
+    note: v.optional(vWebhookNote),
+  },
+  returns: v.null(),
+  handler: async (ctx, { service, deliveryId, lease, outcome, type, note }): Promise<null> => {
+    const held = await claimOf(ctx, service, deliveryId)
+    if (!held || held.leaseUntil !== lease) return null
+    const entry = clipped({ service, deliveryId, type, note })
+    await ctx.db.patch('webhookDeliveries', held._id, { outcome, type: entry.type ?? held.type, note: entry.note, leaseUntil: undefined })
     return null
   },
 })
 
 /**
- * Cut the ring back to its newest {@link RING_CAP} rows, counting only rows
- * older than {@link TRIM_GRACE_MS}: younger ones are left for the next trim,
- * so this never reads where deliveries are being inserted. A burst more than
- * a batch over the cap carries on in a fresh transaction.
+ * Delete the rows whose time is up, oldest expiry first, a batch per
+ * transaction: a row expires its provider's horizon after it arrived,
+ * and a row written before 0.7, with no expiry, 30 days after. It reads
+ * only rows far older than any delivery being recorded, so it never
+ * conflicts with one. The cron runs it hourly; a backlog carries on in a
+ * fresh transaction. Also clears the schedule row the 0.6 ring trim left
+ * (`webhookTrims`).
  */
 export const trim = internalMutation({
   args: {},
@@ -150,52 +277,25 @@ export const trim = internalMutation({
   // Annotated: the body schedules this same function, which TypeScript
   // cannot infer through.
   handler: async (ctx): Promise<null> => {
-    const settled = await ctx.db
+    const now = Date.now()
+    const expired = await ctx.db
       .query('webhookDeliveries')
-      .withIndex('receivedAt', q => q.lt('receivedAt', Date.now() - TRIM_GRACE_MS))
-      .order('desc')
-      .take(RING_CAP + 1)
-    // The newest row past the cap: it and everything older goes.
-    const boundary = settled[RING_CAP]
-    if (!boundary) return null
-    const stale = await ctx.db
-      .query('webhookDeliveries')
-      .withIndex('receivedAt', q => q.lte('receivedAt', boundary.receivedAt))
-      .order('asc')
+      .withIndex('expiresAt', q => q.gte('expiresAt', 0).lt('expiresAt', now))
       .take(TRIM_BATCH)
-    let deleted = 0
-    for (const row of stale) {
-      // The index orders equal times by creation: past the boundary, the cap keeps them.
-      if (row.receivedAt === boundary.receivedAt && row._creationTime > boundary._creationTime) break
-      await ctx.db.delete('webhookDeliveries', row._id)
-      deleted += 1
-    }
-    if (deleted === TRIM_BATCH) await ctx.scheduler.runAfter(0, internal.webhooks.trim, {})
+    const legacy = expired.length < TRIM_BATCH
+      ? await ctx.db
+          .query('webhookDeliveries')
+          .withIndex('expiresAt', q => q.eq('expiresAt', undefined).lt('receivedAt', now - MIN_RETENTION_MS))
+          .take(TRIM_BATCH - expired.length)
+      : []
+    for (const row of [...expired, ...legacy]) await ctx.db.delete('webhookDeliveries', row._id)
+    for (const left of await ctx.db.query('webhookTrims').take(10)) await ctx.db.delete('webhookTrims', left._id)
+    if (expired.length + legacy.length === TRIM_BATCH) await ctx.scheduler.runAfter(0, internal.webhooks.trim, {})
     return null
   },
 })
 
-/** Was this delivery id already fully processed? (Dedupe peek — `ok` only.) */
-export const find = query({
-  args: { service: v.string(), deliveryId: v.string() },
-  returns: v.union(v.object({ outcome: vDeliveryOutcome, receivedAt: v.number() }), v.null()),
-  handler: async (ctx, { service, deliveryId }) => {
-    // Matched the way `record` stores it.
-    const id = clip(deliveryId, DELIVERY_ID_LIMIT)
-    const row = await ctx.db
-      .query('webhookDeliveries')
-      .withIndex('service_deliveryId_outcome', q => q.eq('service', service).eq('deliveryId', id).eq('outcome', 'ok'))
-      .first()
-      ?? await ctx.db
-        .query('webhookDeliveries')
-        .withIndex('service_deliveryId', q => q.eq('service', service).eq('deliveryId', id))
-        .order('desc')
-        .first()
-    return row ? { outcome: row.outcome, receivedAt: row.receivedAt } : null
-  },
-})
-
-/** A ring row, or a tally standing for `count` requests. */
+/** A log row, or a tally standing for `count` requests. */
 function feedRow(doc: Doc<'webhookDeliveries'> | Doc<'webhookTallies'>) {
   return {
     service: doc.service,
@@ -204,15 +304,16 @@ function feedRow(doc: Doc<'webhookDeliveries'> | Doc<'webhookTallies'>) {
     receivedAt: doc.receivedAt,
     ...(doc.type === undefined ? {} : { type: doc.type }),
     ...(doc.note === undefined ? {} : { note: doc.note }),
+    ...('objects' in doc && doc.objects !== undefined ? { objects: doc.objects } : {}),
     ...('count' in doc ? { count: doc.count } : {}),
     ...('replayedAt' in doc && doc.replayedAt !== undefined ? { replayedAt: doc.replayedAt } : {}),
   }
 }
 
-/** The feed size asked for, kept to a whole number within the ring. */
+/** The feed size asked for, kept to a whole number within the feed cap. */
 function feedSize(limit: number | undefined): number {
   if (limit === undefined || !Number.isFinite(limit)) return DEFAULT_FEED_SIZE
-  return Math.min(Math.max(Math.trunc(limit), 0), RING_CAP)
+  return Math.min(Math.max(Math.trunc(limit), 0), FEED_CAP)
 }
 
 /**
@@ -221,16 +322,7 @@ function feedSize(limit: number | undefined): number {
  */
 export const listRecent = query({
   args: { limit: v.optional(v.number()) },
-  returns: v.array(v.object({
-    service: v.string(),
-    deliveryId: v.string(),
-    type: v.optional(v.string()),
-    outcome: vDeliveryOutcome,
-    note: v.optional(v.string()),
-    receivedAt: v.number(),
-    count: v.optional(v.number()),
-    replayedAt: v.optional(v.number()),
-  })),
+  returns: v.array(vWebhookDeliveryRow),
   handler: async (ctx, { limit }) => {
     const size = feedSize(limit)
     const rows = await ctx.db.query('webhookDeliveries').withIndex('receivedAt').order('desc').take(size)
@@ -255,7 +347,7 @@ async function newestRow(ctx: { db: QueryCtx['db'] }, service: string, deliveryI
 
 /**
  * One delivery of the log, by its service and provider id: its type and
- * outcome, and when it was last replayed. `null` for an id the ring does
+ * outcome, and when it was last replayed. `null` for an id the log does
  * not hold, a request counted before its signature verified included:
  * only a verified delivery can be replayed.
  */
@@ -271,7 +363,7 @@ export const entry = query({
 
 /**
  * Stamp a delivery the provider was asked to send again: its newest row
- * gets `replayedAt`. Answers the time, or `null` when the ring no longer
+ * gets `replayedAt`. Answers the time, or `null` when the log no longer
  * holds it (trimmed between the ask and the stamp).
  */
 export const markReplayed = mutation({

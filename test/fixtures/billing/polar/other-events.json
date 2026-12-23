@@ -1,0 +1,511 @@
+{
+  "source": "The Polar sandbox, GET /v1/webhooks/deliveries, read on 2026-12-10. Each payload is the body Polar delivered, scrubbed: test identities, no addresses, no secrets; ids and times as recorded.",
+  "events": [
+    {
+      "type": "checkout.expired",
+      "payload": {
+        "type": "checkout.expired",
+        "timestamp": "2026-09-23T11:45:00.582773Z",
+        "api_version": "2026-04",
+        "data": {
+          "id": "a5a71ff9-71e3-4edc-ba2a-cd8fa069ff32",
+          "created_at": "2026-09-22T11:40:20.619747Z",
+          "modified_at": "2026-09-23T11:45:00.104594Z",
+          "custom_field_data": {},
+          "payment_processor": "stripe",
+          "status": "expired",
+          "client_secret": "scrubbed",
+          "url": "https://sandbox.polar.sh/scrubbed",
+          "expires_at": "2026-09-23T11:40:20.619725Z",
+          "success_url": "https://app.example/scrubbed",
+          "return_url": null,
+          "embed_origin": "https://app.example/scrubbed",
+          "amount": 500,
+          "seats": null,
+          "min_seats": null,
+          "max_seats": null,
+          "units": null,
+          "min_units": null,
+          "max_units": null,
+          "discount_amount": 0,
+          "net_amount": 500,
+          "tax_amount": null,
+          "tax_behavior": null,
+          "total_amount": 500,
+          "currency": "eur",
+          "allow_trial": true,
+          "active_trial_interval": null,
+          "active_trial_interval_count": null,
+          "trial_end": null,
+          "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+          "product_id": "0313cfbe-b321-4fde-873a-00e27748682f",
+          "product_price_id": "64dd1c4e-ccef-4be6-b47e-64e4384ee626",
+          "discount_id": null,
+          "allow_discount_codes": true,
+          "require_billing_address": false,
+          "is_discount_applicable": true,
+          "is_free_product_price": false,
+          "is_payment_required": true,
+          "is_payment_setup_required": false,
+          "is_payment_form_required": true,
+          "customer_id": "a9d40344-62bf-466a-90ae-a295e31e9f9c",
+          "is_business_customer": false,
+          "customer_name": null,
+          "customer_email": "delivered+fixture1@resend.dev",
+          "customer_ip_address": null,
+          "customer_billing_name": null,
+          "customer_billing_address": null,
+          "customer_tax_id": null,
+          "locale": "en",
+          "payment_method_type": null,
+          "payment_processor_metadata": {
+            "publishable_key": "scrubbed",
+            "customer_session_client_secret": "scrubbed"
+          },
+          "customer_billing_address_fields": {
+            "country": true,
+            "state": false,
+            "city": false,
+            "postal_code": false,
+            "line1": false,
+            "line2": false
+          },
+          "billing_address_fields": {
+            "country": "required",
+            "state": "disabled",
+            "city": "disabled",
+            "postal_code": "disabled",
+            "line1": "disabled",
+            "line2": "disabled"
+          },
+          "trial_interval": null,
+          "trial_interval_count": null,
+          "metadata": {},
+          "external_customer_id": null,
+          "customer_external_id": null,
+          "products": [
+            {
+              "id": "0313cfbe-b321-4fde-873a-00e27748682f",
+              "created_at": "2026-09-15T14:08:53.414183Z",
+              "modified_at": null,
+              "trial_interval": null,
+              "trial_interval_count": null,
+              "name": "100 credits",
+              "description": "Two more issues, no subscription change.",
+              "visibility": "public",
+              "recurring_interval": null,
+              "recurring_interval_count": null,
+              "meter_interval": null,
+              "meter_interval_count": null,
+              "is_recurring": false,
+              "is_archived": false,
+              "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+              "prices": [
+                {
+                  "created_at": "2026-09-15T14:08:53.430125Z",
+                  "modified_at": null,
+                  "id": "64dd1c4e-ccef-4be6-b47e-64e4384ee626",
+                  "source": "catalog",
+                  "amount_type": "fixed",
+                  "price_currency": "eur",
+                  "tax_behavior": null,
+                  "is_archived": false,
+                  "product_id": "0313cfbe-b321-4fde-873a-00e27748682f",
+                  "type": "one_time",
+                  "recurring_interval": null,
+                  "price_amount": 500
+                }
+              ],
+              "benefits": [
+                {
+                  "id": "0e11c01c-c6bd-44fe-8d31-6fa183a170ae",
+                  "created_at": "2026-09-15T14:08:53.145711Z",
+                  "modified_at": null,
+                  "type": "meter_credit",
+                  "description": "100 credits",
+                  "selectable": true,
+                  "deletable": true,
+                  "is_deleted": false,
+                  "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+                  "properties": {
+                    "units": 100,
+                    "meter_id": "8455082f-da79-4961-b323-bc799ddf7fbc"
+                  }
+                }
+              ],
+              "medias": []
+            }
+          ],
+          "product": {
+            "id": "0313cfbe-b321-4fde-873a-00e27748682f",
+            "created_at": "2026-09-15T14:08:53.414183Z",
+            "modified_at": null,
+            "trial_interval": null,
+            "trial_interval_count": null,
+            "name": "100 credits",
+            "description": "Two more issues, no subscription change.",
+            "visibility": "public",
+            "recurring_interval": null,
+            "recurring_interval_count": null,
+            "meter_interval": null,
+            "meter_interval_count": null,
+            "is_recurring": false,
+            "is_archived": false,
+            "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+            "prices": [
+              {
+                "created_at": "2026-09-15T14:08:53.430125Z",
+                "modified_at": null,
+                "id": "64dd1c4e-ccef-4be6-b47e-64e4384ee626",
+                "source": "catalog",
+                "amount_type": "fixed",
+                "price_currency": "eur",
+                "tax_behavior": null,
+                "is_archived": false,
+                "product_id": "0313cfbe-b321-4fde-873a-00e27748682f",
+                "type": "one_time",
+                "recurring_interval": null,
+                "price_amount": 500
+              }
+            ],
+            "benefits": [
+              {
+                "id": "0e11c01c-c6bd-44fe-8d31-6fa183a170ae",
+                "created_at": "2026-09-15T14:08:53.145711Z",
+                "modified_at": null,
+                "type": "meter_credit",
+                "description": "100 credits",
+                "selectable": true,
+                "deletable": true,
+                "is_deleted": false,
+                "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+                "properties": {
+                  "units": 100,
+                  "meter_id": "8455082f-da79-4961-b323-bc799ddf7fbc"
+                }
+              }
+            ],
+            "medias": []
+          },
+          "product_price": {
+            "created_at": "2026-09-15T14:08:53.430125Z",
+            "modified_at": null,
+            "id": "64dd1c4e-ccef-4be6-b47e-64e4384ee626",
+            "source": "catalog",
+            "amount_type": "fixed",
+            "price_currency": "eur",
+            "tax_behavior": null,
+            "is_archived": false,
+            "product_id": "0313cfbe-b321-4fde-873a-00e27748682f",
+            "type": "one_time",
+            "recurring_interval": null,
+            "price_amount": 500
+          },
+          "prices": {
+            "0313cfbe-b321-4fde-873a-00e27748682f": [
+              {
+                "created_at": "2026-09-15T14:08:53.430125Z",
+                "modified_at": null,
+                "id": "64dd1c4e-ccef-4be6-b47e-64e4384ee626",
+                "source": "catalog",
+                "amount_type": "fixed",
+                "price_currency": "eur",
+                "tax_behavior": null,
+                "is_archived": false,
+                "product_id": "0313cfbe-b321-4fde-873a-00e27748682f",
+                "type": "one_time",
+                "recurring_interval": null,
+                "price_amount": 500
+              }
+            ]
+          },
+          "discount": null,
+          "subscription_id": null,
+          "attached_custom_fields": [],
+          "customer_metadata": {},
+          "subtotal_amount": 500
+        }
+      }
+    },
+    {
+      "type": "customer.created",
+      "payload": {
+        "type": "customer.created",
+        "timestamp": "2026-10-30T13:45:05.863446Z",
+        "api_version": "2026-04",
+        "data": {
+          "id": "fc681d60-ebcf-453a-aced-6436da575060",
+          "created_at": "2026-10-30T13:45:05.659239Z",
+          "modified_at": null,
+          "metadata": {
+            "userId": "s976d5y8kvbb20krnp8vgj4j9s8h9zvz"
+          },
+          "external_id": "s976d5y8kvbb20krnp8vgj4j9s8h9zvz",
+          "email": null,
+          "email_verified": false,
+          "type": "team",
+          "name": "Acme",
+          "billing_name": "Test Buyer",
+          "billing_address": null,
+          "tax_id": null,
+          "locale": null,
+          "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+          "default_payment_method_id": null,
+          "deleted_at": null,
+          "first_user_event_at": null,
+          "avatar_url": null
+        }
+      }
+    },
+    {
+      "type": "customer.updated",
+      "payload": {
+        "type": "customer.updated",
+        "timestamp": "2026-12-05T20:44:11.392970Z",
+        "api_version": "2026-10",
+        "data": {
+          "id": "09f14db3-b816-4a30-88b8-d69531a030ae",
+          "created_at": "2026-12-05T20:43:12.368842Z",
+          "modified_at": "2026-12-05T20:44:10.546973Z",
+          "metadata": {
+            "userId": "kn7bnf8e2g30eegqy40s61vyad8khj2a"
+          },
+          "external_id": "kn7bnf8e2g30eegqy40s61vyad8khj2a",
+          "email": null,
+          "email_verified": false,
+          "type": "team",
+          "name": "Polar 1205",
+          "billing_name": "Test Buyer",
+          "billing_address": {
+            "line1": "1 Test Street",
+            "line2": null,
+            "postal_code": "10115",
+            "city": "Berlin",
+            "state": null,
+            "country": "FR"
+          },
+          "tax_id": null,
+          "locale": "en",
+          "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+          "default_payment_method_id": null,
+          "deleted_at": null,
+          "first_user_event_at": null,
+          "avatar_url": null
+        }
+      }
+    },
+    {
+      "type": "customer.state_changed",
+      "payload": {
+        "type": "customer.state_changed",
+        "timestamp": "2026-10-30T13:45:05.966726Z",
+        "api_version": "2026-04",
+        "data": {
+          "id": "fc681d60-ebcf-453a-aced-6436da575060",
+          "created_at": "2026-10-30T13:45:05.659239Z",
+          "modified_at": null,
+          "metadata": {
+            "userId": "s976d5y8kvbb20krnp8vgj4j9s8h9zvz"
+          },
+          "external_id": "s976d5y8kvbb20krnp8vgj4j9s8h9zvz",
+          "email": null,
+          "email_verified": false,
+          "type": "team",
+          "name": "Acme",
+          "billing_name": "Test Buyer",
+          "billing_address": null,
+          "tax_id": null,
+          "locale": null,
+          "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+          "default_payment_method_id": null,
+          "deleted_at": null,
+          "first_user_event_at": null,
+          "avatar_url": null,
+          "active_subscriptions": [],
+          "granted_benefits": [],
+          "active_meters": []
+        }
+      }
+    },
+    {
+      "type": "benefit_grant.created",
+      "payload": {
+        "type": "benefit_grant.created",
+        "timestamp": "2026-10-30T13:45:07.376877Z",
+        "api_version": "2026-04",
+        "data": {
+          "created_at": "2026-10-30T13:45:07.314355Z",
+          "modified_at": null,
+          "id": "64b72ed0-e305-4727-9517-99f4da58bc41",
+          "granted_at": "2026-10-30T13:45:07.313024Z",
+          "is_granted": true,
+          "revoked_at": null,
+          "is_revoked": false,
+          "subscription_id": "bb6a305e-ef32-4d86-a91b-094ba44c02fb",
+          "order_id": null,
+          "customer_id": "fc681d60-ebcf-453a-aced-6436da575060",
+          "member_id": "5cc2e18b-f23a-4129-96d8-5527d48320b1",
+          "benefit_id": "9e23cd30-cc0b-48b1-9f7f-c76f3c895c6b",
+          "error": null,
+          "customer": {
+            "id": "fc681d60-ebcf-453a-aced-6436da575060",
+            "created_at": "2026-10-30T13:45:05.659239Z",
+            "modified_at": null,
+            "metadata": {
+              "userId": "s976d5y8kvbb20krnp8vgj4j9s8h9zvz"
+            },
+            "external_id": "s976d5y8kvbb20krnp8vgj4j9s8h9zvz",
+            "email": null,
+            "email_verified": false,
+            "type": "team",
+            "name": "Test Buyer",
+            "billing_name": "Test Buyer",
+            "billing_address": null,
+            "tax_id": null,
+            "locale": null,
+            "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+            "default_payment_method_id": null,
+            "deleted_at": null,
+            "first_user_event_at": null,
+            "avatar_url": null
+          },
+          "member": {
+            "id": "5cc2e18b-f23a-4129-96d8-5527d48320b1",
+            "created_at": "2026-10-30T13:45:05.659239Z",
+            "modified_at": null,
+            "customer_id": "fc681d60-ebcf-453a-aced-6436da575060",
+            "email": "delivered+fixture4@resend.dev",
+            "name": "Test Buyer",
+            "external_id": "vh7ehxt4jjp2zhn23d51ys7vxs8h8pjp",
+            "role": "owner"
+          },
+          "benefit": {
+            "id": "9e23cd30-cc0b-48b1-9f7f-c76f3c895c6b",
+            "created_at": "2026-10-27T11:39:44.432676Z",
+            "modified_at": "2026-10-28T11:49:26.605710Z",
+            "type": "feature_flag",
+            "description": "Free limits",
+            "selectable": true,
+            "deletable": true,
+            "is_deleted": false,
+            "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+            "metadata": {
+              "key": "free-quotas",
+              "managedBy": "nuxt-backend"
+            },
+            "visibility": "private",
+            "properties": {},
+            "visibility_configurable": true
+          },
+          "properties": {},
+          "previous_properties": {},
+          "user_id": "fc681d60-ebcf-453a-aced-6436da575060"
+        }
+      }
+    },
+    {
+      "type": "member.created",
+      "payload": {
+        "type": "member.created",
+        "timestamp": "2026-10-30T13:45:10.307167Z",
+        "api_version": "2026-10",
+        "data": {
+          "id": "554f3bb6-2e1a-4ca4-ba70-b136e0fd7f67",
+          "created_at": "2026-10-30T13:45:10.278084Z",
+          "modified_at": null,
+          "customer_id": "8f06a1e0-40da-4a26-9290-accf1973718b",
+          "email": "delivered+fixture5@resend.dev",
+          "name": "Test Buyer",
+          "external_id": "vh7c2pp378mtm006wt5qq1fr6x8h885v",
+          "role": "owner"
+        }
+      }
+    },
+    {
+      "type": "product.updated",
+      "payload": {
+        "type": "product.updated",
+        "timestamp": "2026-10-27T11:39:52.442824Z",
+        "api_version": "2026-04",
+        "data": {
+          "id": "8eb269bd-5f98-4a3f-9850-ff5f44d03da7",
+          "created_at": "2026-09-22T11:00:26.676130Z",
+          "modified_at": null,
+          "trial_interval": null,
+          "trial_interval_count": null,
+          "name": "Credit Pack 500",
+          "description": "One-time top-up of 500 credits.",
+          "visibility": "public",
+          "recurring_interval": null,
+          "recurring_interval_count": null,
+          "meter_interval": null,
+          "meter_interval_count": null,
+          "is_recurring": false,
+          "is_archived": false,
+          "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+          "metadata": {
+            "key": "credits500",
+            "managedBy": "nuxt-backend"
+          },
+          "is_deletable": true,
+          "prices": [
+            {
+              "created_at": "2026-09-22T11:00:26.685329Z",
+              "modified_at": null,
+              "id": "17d6850b-e2ab-428d-92cb-a47a28eab4f6",
+              "source": "catalog",
+              "amount_type": "fixed",
+              "price_currency": "eur",
+              "tax_behavior": null,
+              "is_archived": false,
+              "product_id": "8eb269bd-5f98-4a3f-9850-ff5f44d03da7",
+              "type": "one_time",
+              "recurring_interval": null,
+              "price_amount": 4000
+            },
+            {
+              "created_at": "2026-10-27T11:39:52.406868Z",
+              "modified_at": null,
+              "id": "10fc7186-c239-4e95-b574-0fcecb54becd",
+              "source": "catalog",
+              "amount_type": "fixed",
+              "price_currency": "usd",
+              "tax_behavior": null,
+              "is_archived": false,
+              "product_id": "8eb269bd-5f98-4a3f-9850-ff5f44d03da7",
+              "type": "one_time",
+              "recurring_interval": null,
+              "price_amount": 4400
+            }
+          ],
+          "benefits": [
+            {
+              "id": "657203ae-a6a4-4f9b-bf58-7c7747890420",
+              "created_at": "2026-09-22T11:00:26.391275Z",
+              "modified_at": null,
+              "type": "meter_credit",
+              "description": "500 credits",
+              "selectable": true,
+              "deletable": true,
+              "is_deleted": false,
+              "organization_id": "6a50e481-6720-4019-a550-cf2bf410e4c4",
+              "metadata": {
+                "key": "credits500-credits",
+                "managedBy": "nuxt-backend"
+              },
+              "visibility": "public",
+              "properties": {
+                "units": 500,
+                "rollover": true,
+                "meter_id": "8455082f-da79-4961-b323-bc799ddf7fbc"
+              },
+              "visibility_configurable": true
+            }
+          ],
+          "medias": [],
+          "attached_custom_fields": []
+        }
+      }
+    }
+  ]
+}

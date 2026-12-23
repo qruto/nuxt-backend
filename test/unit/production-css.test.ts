@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
 const version = (major: number, minor = 0) => (major << 16) | (minor << 8)
 const TARGETS = { chrome: version(111), edge: version(111), firefox: version(114), safari: version(16, 4), ios_saf: version(16, 4) }
 
-const tokensCss = fileURLToPath(new URL('../../src/runtime/vue/components/tokens.css', import.meta.url))
+const tokensCss = fileURLToPath(new URL('../../src/runtime/core/components/tokens.css', import.meta.url))
 const tokens = readFileSync(tokensCss, 'utf8')
 
 /** A stylesheet as the build minifies it. */
@@ -127,7 +127,7 @@ describe('the stylesheet in a production build', () => {
 })
 
 describe('the shared rules in a production build', () => {
-  const shared = readFileSync(fileURLToPath(new URL('../../src/runtime/vue/components/shared.css', import.meta.url)), 'utf8')
+  const shared = readFileSync(fileURLToPath(new URL('../../src/runtime/core/components/shared.css', import.meta.url)), 'utf8')
 
   it('keeps a button\'s tracking fallback a keyword the browser reverts the layer with', () => {
     // A minifier that dropped or rewrote it would set a tracking on every button with the token unset.

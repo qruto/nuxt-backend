@@ -94,17 +94,17 @@ async function main() {
   const ports = localPorts(env)
   if (!ports) throw new Error('The starter has no local deployment: run `CONVEX_AGENT_MODE=anonymous npx convex dev --once` in the copy to see why.')
 
-  const urls = { NUXT_PUBLIC_BACKEND_URL: env.CONVEX_URL, NUXT_PUBLIC_CONVEX_SITE_URL: env.CONVEX_SITE_URL }
+  const urls = { NUXT_PUBLIC_BACKEND_URL: env.CONVEX_URL, NUXT_PUBLIC_BACKEND_SITE_URL: env.CONVEX_SITE_URL }
   if (proxied) {
     const proxiedUrls = proxyDeployment(app, NAME, ports, childEnv(), session.cleanup)
     urls.NUXT_PUBLIC_BACKEND_URL = proxiedUrls.api
-    urls.NUXT_PUBLIC_CONVEX_SITE_URL = proxiedUrls.site
+    urls.NUXT_PUBLIC_BACKEND_SITE_URL = proxiedUrls.site
   }
   const dev = join(STARTER_DIR, 'node_modules/.bin/nuxt-backend')
   const command = proxied ? [bin('portless'), NAME, dev, 'dev'] : [dev, 'dev']
   session.start(command[0], command.slice(1), { cwd: STARTER_DIR, env: childEnv(urls) })
-  log(`The starter runs at ${app} on its own local deployment. Sign in with a test address (delivered+you@resend.dev): its code prints in this terminal${keys.EMAIL_API_KEY ? ' and arrives through Resend (read it with `npx nuxt-backend inbox` in the copy)' : ''}.`)
-  log(keys.BILLING_ACCESS_TOKEN ? `Once it is up, create the catalog in Polar's sandbox: cd ${STARTER_DIR} && npx nuxt-backend billing sync` : `Billing reads missing: add a Polar sandbox token (BILLING_ACCESS_TOKEN) to the root .env.local, or to ${join(STARTER_DIR, '.env.local')}.`)
+  log(`The starter runs at ${app} on its own local deployment. Sign in with a test address (delivered+you@resend.dev): its code prints in this terminal${keys.EMAIL_API_KEY ? ' and arrives through Resend (read it with `npx nuxt-backend email inbox` in the copy)' : ''}.`)
+  log(keys.BILLING_ACCESS_TOKEN ? `Billing is off until backend/backend.ts has its key (https://nuxt-backend.dev/docs/build/billing). Then create the catalog in Polar's sandbox: cd ${STARTER_DIR} && npx nuxt-backend billing sync` : `Billing is off. To try it, add a Polar sandbox token (BILLING_ACCESS_TOKEN) to the root .env.local, or to ${join(STARTER_DIR, '.env.local')}, and the \`billing\` key to backend/backend.ts.`)
 }
 
 main().catch((error) => {

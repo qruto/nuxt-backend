@@ -1,0 +1,53 @@
+{
+  "source": "Dodo Payments, test mode (test.dodopayments.com), read on 2026-12-10 and scrubbed: test identities, no card, no address, no bank reference; ids, amounts and times as read. \"read\": GET /refunds/{id}, both. The business holds no dispute.",
+  "read": [
+    {
+      "refund_id": "ref_0NtSQeafPpQriu1bWua6Q",
+      "payment_id": "pay_0NtSQHuitoWzxJfxHKEOX",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "amount": 2216,
+      "currency": "EUR",
+      "status": "succeeded",
+      "reason": "Gift cancelled by its sender",
+      "created_at": "2026-12-05T23:15:22.363627Z",
+      "is_partial": false,
+      "is_refunded_by_ethoca": false,
+      "metadata": {},
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "network_reference": null,
+      "network_reference_type": "acquirer_reference_number",
+      "network_reference_updated_at": "2026-12-06T02:35:31.006489Z"
+    },
+    {
+      "refund_id": "ref_0NtRwXYS8LZbrhJZ0znNn",
+      "payment_id": "pay_0NtRvK2gpfAASNCbCYCuk",
+      "business_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "amount": 1330,
+      "currency": "EUR",
+      "status": "succeeded",
+      "reason": "Sandbox test of plan-change refund",
+      "created_at": "2026-12-05T20:37:02.480074Z",
+      "is_partial": false,
+      "is_refunded_by_ethoca": false,
+      "metadata": {},
+      "customer": {
+        "customer_id": "cus_0Nt8SijNLGFasXfu2HFuT",
+        "name": "Test Buyer",
+        "email": "delivered+fixture2@resend.dev",
+        "phone_number": null,
+        "metadata": {}
+      },
+      "brand_id": "bus_0Nt6dFDDYN2vGQJ0WLLof",
+      "network_reference": null,
+      "network_reference_type": "acquirer_reference_number",
+      "network_reference_updated_at": "2026-12-06T02:35:33.144492Z"
+    }
+  ]
+}

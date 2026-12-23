@@ -3,10 +3,11 @@ import { computed, defineComponent, h, nextTick, reactive, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import { backendError } from '../../src/convex/errors'
-import { useReportForm, type UseReportFormReturn } from '../../src/runtime/vue/composables/use-report-form'
-import { useSignInAlerts, type UseSignInAlertsReturn } from '../../src/runtime/vue/composables/use-sign-in-alerts'
-import type { SignInAlert } from '../../src/runtime/vue/components/account/security-alerts'
+import { backendError } from '#hub/errors'
+import { useReportForm, type UseReportFormReturn } from '../../src/runtime/ai/composables/use-report-form'
+import { useContactForm, type UseContactFormReturn } from '../../src/runtime/email/composables/use-contact-form'
+import { useSignInAlerts, type UseSignInAlertsReturn } from '../../src/runtime/auth/composables/use-sign-in-alerts'
+import type { SignInAlert } from '../../src/runtime/auth/components/account/security-alerts'
 
 // The two headless composables of the UI kit: a signed-in person's report of
 // one thing (`useReportForm`, over `reportContent`) and the account's
@@ -30,9 +31,9 @@ vi.mock('nuxt-convex-module/client', async importOriginal => ({
 // The page the form is on: a strip's own page unless a test moves it.
 mockNuxtImport('useRoute', () => () => route)
 mockNuxtImport('useRequestURL', () => () => new URL(`https://panels.example${route.fullPath}#appeal=secret`))
-vi.mock('../../src/runtime/vue/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => 'human-token' }) }))
-vi.mock('../../src/runtime/vue/composables/use-backend-page-path', () => ({ useBackendPagePath: () => computed(() => '/report') }))
-vi.mock('../../src/runtime/vue/components/account/security-alerts', async importOriginal => ({
+vi.mock('../../src/runtime/protection/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => 'human-token' }) }))
+vi.mock('../../src/runtime/core/composables/use-page-path', () => ({ usePagePath: () => computed(() => '/report') }))
+vi.mock('../../src/runtime/auth/components/account/security-alerts', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useSignInAlertsState: () => ({
     alerts: computed(() => alerts.value as SignInAlert[] | undefined),
@@ -40,7 +41,7 @@ vi.mock('../../src/runtime/vue/components/account/security-alerts', async import
     error: computed(() => null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-sessions', () => ({
+vi.mock('../../src/runtime/auth/composables/use-sessions', () => ({
   useSessions: () => ({ sessions: computed(() => sessions.value), revoke }),
 }))
 
@@ -61,7 +62,7 @@ function withComposable<T>(setup: () => T): T {
 }
 
 const strip = { table: 'strips', id: 'strip_1' }
-const submit = (form: UseReportFormReturn) => (form.bind.root.value.onSubmit as (event: Event) => void)(new Event('submit'))
+const submit = (form: UseReportFormReturn) => (form.bind.root.onSubmit as (event: Event) => void)(new Event('submit'))
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
 beforeEach(() => {
@@ -83,12 +84,12 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     expect(form.mode).toBe('notice')
     // The address of the page the form is on, without the fragment an appeal token travels in.
     expect(form.url.value).toBe('https://panels.example/s/strip_1')
-    expect(form.bind.urlInput.value.value).toBe('https://panels.example/s/strip_1')
+    expect(form.bind.urlInput.value).toBe('https://panels.example/s/strip_1')
     ;(form.bind.reason('illegal').onChange as () => void)()
-    type(form.bind.details.value, 'It copies my published book page for page.')
-    type(form.bind.nameInput.value, 'Ada Lovelace')
-    type(form.bind.emailInput.value, 'ada@example.com')
-    ;(form.bind.goodFaithInput.value.onChange as (event: Event) => void)({ target: { checked: true } } as unknown as Event)
+    type(form.bind.details, 'It copies my published book page for page.')
+    type(form.bind.nameInput, 'Ada Lovelace')
+    type(form.bind.emailInput, 'ada@example.com')
+    ;(form.bind.goodFaithInput.onChange as (event: Event) => void)({ target: { checked: true } } as unknown as Event)
     submit(form)
     expect(form.state.value).toBe('pending')
     await flush()
@@ -113,10 +114,10 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     form.details.value = 'Threats in every panel.'
     form.goodFaith.value = true
     expect(form.contactRequired.value).toBe(true)
-    expect(form.bind.nameInput.value.required).toBe(true)
+    expect(form.bind.nameInput.required).toBe(true)
     await expect(form.send()).resolves.toBe(false)
     expect(form.errorField.value).toBe('name')
-    expect(form.bind.nameInput.value['aria-invalid']).toBe('true')
+    expect(form.bind.nameInput['aria-invalid']).toBe('true')
     form.reason.value = 'child_abuse'
     expect(form.contactRequired.value).toBe(false)
     await expect(form.send()).resolves.toBe(true)
@@ -149,7 +150,7 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     expect(notice).not.toHaveBeenCalled()
     expect(form.state.value).toBe('refused')
     expect(form.errorField.value).toBe('reason')
-    expect(form.bind.reasons.value['aria-invalid']).toBe('true')
+    expect(form.bind.reasons['aria-invalid']).toBe('true')
     expect(form.labels.errorMessage(form.error.value)).toBe('Give a reason.')
   })
 
@@ -167,8 +168,8 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     form.email.value = 'bot@example.com'
     form.goodFaith.value = true
     form.website.value = 'https://spam.example'
-    expect(form.bind.honeypot.value).toMatchObject({ 'hidden': true, 'aria-hidden': 'true' })
-    expect(form.bind.honeypotInput.value).toMatchObject({ 'name': 'nuxt-backend-trap', 'autocomplete': 'off', 'tabindex': -1, 'aria-hidden': 'true' })
+    expect(form.bind.honeypot).toMatchObject({ 'hidden': true, 'aria-hidden': 'true' })
+    expect(form.bind.honeypotInput).toMatchObject({ 'name': 'nuxt-backend-trap', 'autocomplete': 'off', 'tabindex': -1, 'aria-hidden': 'true' })
     await form.send()
     expect(notice).toHaveBeenCalledWith(expect.objectContaining({ website: 'https://spam.example' }))
     expect(form.announcement.value).toBe('Thanks. We received your report.')
@@ -195,15 +196,69 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     expect(feed.url.value).toBe('https://panels.example/s/strip_3')
   })
 
-  it('holds the limit\'s wait in seconds after a rate_limited refusal', async () => {
+  it('holds the limit\'s wait in seconds after a rate_limited failure, which is no refusal of the report', async () => {
     notice.mockRejectedValueOnce(backendError('rate_limited', { limit: 'report', retryAfter: 120_000 }))
     const form = withComposable(() => useReportForm(strip, { api }))
     form.reason.value = 'child_abuse'
     form.details.value = 'It is abuse.'
     form.goodFaith.value = true
     await expect(form.send()).resolves.toBe(false)
-    expect(form.state.value).toBe('refused')
+    expect(form.state.value).toBe('error')
     expect(form.retryAfter.value).toBe(120)
+  })
+
+  it('tells a failure that may pass on its own from the deployment\'s decision about the report', async () => {
+    const outcomes: Array<[unknown, 'error' | 'refused']> = [
+      [backendError('unavailable', { service: 'email', reason: 'provider_refused' }), 'error'],
+      [backendError('not_ready', { reason: 'no_customer' }), 'error'],
+      [new Error('[CONVEX A(moderation:sendNotice)] Server Error'), 'error'],
+      [backendError('forbidden', { reason: 'bot_check' }), 'refused'],
+      [backendError('unauthenticated', {}), 'refused'],
+      [backendError('invalid_input', { field: 'details', reason: 'too_long' }), 'refused'],
+    ]
+    for (const [failure, state] of outcomes) {
+      notice.mockRejectedValueOnce(failure)
+      const form = withComposable(() => useReportForm(strip, { api }))
+      form.reason.value = 'child_abuse'
+      form.details.value = 'It is abuse.'
+      form.goodFaith.value = true
+      await expect(form.send()).resolves.toBe(false)
+      expect(form.state.value, form.error.value?.code).toBe(state)
+    }
+  })
+})
+
+describe('useContactForm', () => {
+  const contactApi = { submitContactMessage: {} as never }
+  const write = (form: UseContactFormReturn) => {
+    form.message.value = 'The export never arrives in my inbox.'
+  }
+
+  it('reads a limit, a service that is down and a crash as a failure on the way, and a decision about the message as a refusal', async () => {
+    const outcomes: Array<[unknown, 'error' | 'refused']> = [
+      [backendError('rate_limited', { limit: 'contact', retryAfter: 60_000 }), 'error'],
+      [backendError('unavailable', { service: 'email', reason: 'provider_refused' }), 'error'],
+      [new Error('[CONVEX A(email:submitContactMessage)] Server Error'), 'error'],
+      [backendError('forbidden', { reason: 'bot_check' }), 'refused'],
+      [backendError('invalid_input', { field: 'message', reason: 'too_long' }), 'refused'],
+      [backendError('unauthenticated', {}), 'refused'],
+    ]
+    for (const [failure, state] of outcomes) {
+      notice.mockRejectedValueOnce(failure)
+      const form = withComposable(() => useContactForm({ api: contactApi }))
+      write(form)
+      await expect(form.send()).resolves.toBe(false)
+      expect(form.state.value, form.error.value?.code).toBe(state)
+    }
+  })
+
+  it('holds a limit\'s wait in seconds', async () => {
+    notice.mockRejectedValueOnce(backendError('rate_limited', { limit: 'contact', retryAfter: 60_000 }))
+    const form = withComposable(() => useContactForm({ api: contactApi }))
+    write(form)
+    await form.send()
+    expect(form.retryAfter.value).toBe(60)
+    expect(form.error.value?.message).toBe('Too many requests. Try again in 60 seconds.')
   })
 })
 
@@ -286,9 +341,9 @@ describe('useSignInAlerts', () => {
     alerts.value = []
     const signIns = withComposable(() => useSignInAlerts())
     expect(signIns.status.value).toBe('No new device has signed in to your account.')
-    expect(signIns.bind.status.value).toMatchObject({ 'role': 'status', 'aria-live': 'polite' })
+    expect(signIns.bind.status).toMatchObject({ 'role': 'status', 'aria-live': 'polite' })
     alerts.value = undefined
     expect(signIns.isLoading.value).toBe(true)
-    expect(signIns.bind.root.value['aria-busy']).toBe('true')
+    expect(signIns.bind.root['aria-busy']).toBe('true')
   })
 })

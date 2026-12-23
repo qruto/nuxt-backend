@@ -35,7 +35,7 @@ const othersExternal = {
 
 /** nuxt-backend/ai bundled as the platform bundles an app's functions, the SDK left unresolvable. */
 const bundleAi = () => build({
-  entryPoints: [join(copy, 'convex/integrations/ai.ts')],
+  entryPoints: [join(copy, 'convex/ai/index.ts')],
   bundle: true,
   write: false,
   format: 'esm',

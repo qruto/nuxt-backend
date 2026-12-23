@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { endWithProcess } from '../../child-processes'
 
 // The app's host, as `nuxt-backend deploy` writes it: on Vercel, the linked
 // project's production env through the Vercel CLI and the developer's own
@@ -17,8 +18,11 @@ export interface DeployHost {
   addEnv: (name: string, value: string) => Promise<void>
 }
 
-/** The build command the host runs: the backend first, then the app against it. */
-export const BUILD_COMMAND = 'npx convex deploy --cmd \'npm run build\' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL'
+/** The build command the host runs: the backend first, then the app against it, then production's data migrations. It needs the host's deploy key. */
+export const BUILD_COMMAND = 'npx nuxt-backend deploy --build'
+
+/** Production's deploy from a person's machine, where there is no deploy key: the backend, its data migrations, and the checks. */
+export const DEPLOY_COMMAND = 'npx nuxt-backend deploy'
 
 /** Whether `vercel link` linked this folder to a Vercel project. */
 export function isVercelLinked(rootDir: string): boolean {
@@ -28,7 +32,7 @@ export function isVercelLinked(rootDir: string): boolean {
 /**
  * Why the host's build would not ship the backend, or null when it does:
  * `vercel.json`'s `buildCommand` runs `convex deploy` (or `nuxt-backend
- * deploy --build`, which runs it). Without a `vercel.json` build command the
+ * deploy --build`, which runs it and production's data migrations after). Without a `vercel.json` build command the
  * project's dashboard setting decides, which only the dashboard shows.
  */
 export function buildCommandAdvice(rootDir: string): string | null {
@@ -65,7 +69,7 @@ function runVercel(rootDir: string, args: string[], input?: string): Promise<str
   const windows = process.platform === 'win32'
   return new Promise((resolve, reject) => {
     // fallow-ignore-next-line security-sink -- the developer's own Vercel CLI, run with fixed subcommands and env names; a value travels on stdin, never as an argument; verified 2026-10-27
-    const child = spawn(windows ? 'vercel.cmd' : 'vercel', args, { cwd: rootDir, stdio: 'pipe', shell: windows, windowsHide: true })
+    const child = endWithProcess(spawn(windows ? 'vercel.cmd' : 'vercel', args, { cwd: rootDir, stdio: 'pipe', shell: windows, windowsHide: true }))
     let output = ''
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       output += chunk

@@ -7,9 +7,9 @@
  * renders, so a tool never says something the page does not. The rename map
  * `get-upgrade-guide` reads is the core skill's own `references/renames.json`.
  */
-import { BACKEND_ENV } from '../../src/env-registry.ts'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { DOCS_MCP_TOOLS } from '../../website/shared/docs-mcp.ts'
-import { FINDINGS } from '../../src/findings/index.ts'
+import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { COMPONENT_AREAS, tagOf } from './areas.mjs'
 import { findingEntry, findingIds } from './cli.mjs'
 import { componentSection, familyPageOf } from './components.mjs'
@@ -19,10 +19,10 @@ import { code, table } from './markdown.mjs'
 import { PAGES } from './paths.mjs'
 import { registeredComponents, registeredComposables, summaryOf, areaTitle, tierOf } from './registry.mjs'
 
-/** The Docs MCP page, whose tools table is generated from DOCS_MCP_TOOLS. */
-export const DOCS_MCP_PAGE_FILE = 'website/content/docs/03.develop/8.agents/4.docs-mcp.md'
+/** The page with the docs MCP's section, whose tools table is generated from DOCS_MCP_TOOLS. */
+export const DOCS_MCP_PAGE_FILE = 'website/content/docs/01.start/07.agents/3.docs-for-agents.md'
 
-/** The Docs MCP page's tools table: every tool, what it takes and what it answers. */
+/** The docs MCP's tools table: every tool, what it takes and what it answers. */
 export function docsMcpToolsTable() {
   return table(['Tool', 'Takes', 'Answers'], DOCS_MCP_TOOLS.map(tool => [code(tool.name), tool.input, tool.description]))
 }

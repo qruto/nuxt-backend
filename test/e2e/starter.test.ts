@@ -1,28 +1,27 @@
-import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
-import { gunzipSync, gzipSync } from 'node:zlib'
 import { join } from 'node:path'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { $fetch, createPage, fetch, setup, url } from '@nuxt/test-utils/e2e'
+import { $fetch, createPage, fetch, setup, url, useTestContext } from '@nuxt/test-utils/e2e'
 import type { NuxtConfig } from '@nuxt/schema'
 import type { Page } from 'playwright-core'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { axeViolations } from './helpers/axe'
 import { startConvexStub } from './helpers/convex-stub'
-import { prepareExampleApp } from './helpers/example-app'
+import { appFiles, prepareStarterVariant } from './helpers/example-app'
+import { leaksIn, leaksUnder, plantSecrets } from '../helpers/public-secrets'
 
 // Full production build + serve of `templates/starter` — the out-of-the-box
-// app (`modules: ['nuxt-backend']`, scaffolded backend, no custom code) —
+// app (`modules: ['nuxt-backend']`, scaffolded backend, no custom code),
+// with `billing` and `referrals` turned on in `backend.ts` as the
+// Quickstart's second checkpoint does (the starter itself sells nothing) —
 // against a stub deployment: the module's ready-made pages over SSR, the
 // auth middleware, the Better Auth proxy, the Convex-aware CSP, and a browser leg that
 // drives the passwordless sign-in form and a live query through the stub's
 // sync WebSocket, then checks each step a signed-out visitor reaches with
 // axe-core, in the light and the dark scheme.
-
-const rootDir = fileURLToPath(new URL('../../templates/starter', import.meta.url))
-const repoDir = fileURLToPath(new URL('../..', import.meta.url))
 
 // Keep Nuxt's telemetry out of the build entirely (it is also disabled via
 // config below) — a build must not touch the example app, and the run
@@ -31,7 +30,7 @@ process.env.NUXT_TELEMETRY_DISABLED ||= '1'
 
 /**
  * The pricing copy (`appConfig.backend.billing`) — names, prices and
- * credits resolve live from `billing:getPricing` (canned below).
+ * credits resolve live from `backend:getPricing` (canned below).
  */
 const CATALOG: BackendAppConfigInput = {
   billing: {
@@ -40,7 +39,7 @@ const CATALOG: BackendAppConfigInput = {
   },
 }
 
-/** Canned `billing:getPricing` result: Pro by the month and the year, and one pack. */
+/** Canned `backend:getPricing` result: Pro by the month and the year, and one pack. */
 const PRICING = {
   plans: [{
     key: 'pro',
@@ -58,30 +57,31 @@ const PRICING = {
 
 const stub = await startConvexStub({
   handlers: {
-    'billing:getPricing': () => PRICING,
-    // `useBilling()` still reads the products by key.
-    'billing:getConfiguredProducts': () => ({ pro: { id: 'prod_pro', name: 'Pro plan' }, credits500: { id: 'prod_credits500', name: '500 credits' } }),
+    'backend:getPricing': () => PRICING,
     // `useCredits()` subscribes unconditionally; signed out there is no balance.
-    'billing:getCredits': () => null,
+    'backend:getCredits': () => null,
     // The page a referral link opens reads this on the server too.
-    'referrals:previewReferral': ({ code }: { code: string }) => (code === 'ADA123' ? { inviter: 'Ada', program: { referred: { kind: 'trial', days: 14 }, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } } } : null),
+    'backend:getReferralPreview': ({ code }: { code: string }) => (code === 'ADA123' ? { inviter: 'Ada', program: { referred: { kind: 'trial', days: 14 }, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } } } : null),
   },
 })
 
 // The page guard: a page the starter does not ship, mounted behind one rule
 // of each kind: /members-only (`role: 'admin'`), /subscribers-only
-// (`feature: 'priority-support'`, which the admin's plan includes) and
-// /owners-only (`workspace: 'owner'`). The starter has no error.vue, so
+// (`feature: 'priority-support'`, which the admin's plan includes),
+// /owners-only (`workspace: 'owner'`) and /console (`admin: true`, hidden),
+// which the support account passes: an administrator by the auth server's
+// word, as with `adminRoles: ['support']`. The starter has no error.vue, so
 // the module's own error page renders the 403 with <AccessDenied>. A session
 // cookie names who is signed in, and the stub answers the token, the
 // session, the active workspace's member and the plan's features for it;
 // every other request stays signed out, as the rest of this file expects.
 const GUARDED_PAGE = fileURLToPath(new URL('../fixtures/access/members-only.vue', import.meta.url))
-const SIGNED_IN = { member: 'user', admin: 'admin' } as const
+const SENSITIVE_PAGE = fileURLToPath(new URL('../fixtures/access/sensitive-page.vue', import.meta.url))
+const SIGNED_IN = { member: 'user', admin: 'admin', support: 'support' } as const
 /** Who a request's session cookie signs in, if anyone. */
 const whoIs = (cookie: string | string[] | undefined): keyof typeof SIGNED_IN | undefined =>
-  String(cookie ?? '').match(/better-auth\.session_token=(member|admin)\b/)?.[1] as keyof typeof SIGNED_IN | undefined
-const accountOf = (who: keyof typeof SIGNED_IN) => ({ id: `user_${who}`, name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: true, image: null, role: SIGNED_IN[who], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' })
+  String(cookie ?? '').match(/better-auth\.session_token=(member|admin|support)\b/)?.[1] as keyof typeof SIGNED_IN | undefined
+const accountOf = (who: keyof typeof SIGNED_IN) => ({ id: `user_${who}`, name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: true, image: null, role: SIGNED_IN[who], administrator: who !== 'member', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' })
 /** An unsigned JWT with the claims the auth server puts on a session's token. */
 function sessionToken(who: keyof typeof SIGNED_IN): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
@@ -110,31 +110,28 @@ stub
     return { body: who ? [{ id: 'org_1', name: 'Acme', slug: 'acme', createdAt: '2026-01-01T00:00:00.000Z' }] : [] }
   })
   // The browser reports its time zone after a sign-in, for the email sending rules.
-  .on('email:recordTimeZone', () => null)
+  .on('backend:recordTimeZone', () => null)
   // The admin's plan includes priority support; the member's includes nothing.
-  .on('billing:getFeatures', (_args, call) => {
+  .on('backend:getFeatures', (_args, call) => {
     const subject = call.token ? JSON.parse(Buffer.from(call.token.split('.')[1] ?? '', 'base64url').toString('utf8')).sub : undefined
     return { benefits: subject === 'user_admin' ? [{ benefitId: 'benefit_priority', metadata: { key: 'priority-support' } }] : [] }
   })
-const app = prepareExampleApp(rootDir)
-// The stub answers `referrals:*` as an app with `backend/referrals.ts`
-// deployed does, so codegen lists the module too: the packaged plugin
-// provides only the namespaces codegen lists. Only codegen this run wrote.
-if (app.generated) {
-  const types = join(app.generatedDir, 'api.d.ts')
-  writeFileSync(types, readFileSync(types, 'utf8')
-    .replace('declare const fullApi: ApiFromModules<{', 'declare const referrals: Record<string, never>;\ndeclare const fullApi: ApiFromModules<{\n  referrals: typeof referrals;'))
-}
+// The keys the stub answers for: the pricing page, the referral link's
+// offer and the plan feature read the namespaces they turn on.
+const app = prepareStarterVariant('starter', 'billing: { catalog: {} }, referrals: {}')
+const rootDir = app.rootDir
 afterAll(async () => {
   await stub.close()
   app.cleanup()
 })
 
-const gitStatus = () => execFileSync('git', ['status', '--porcelain', '--', 'templates/starter'], { cwd: repoDir, encoding: 'utf8' })
-  .split('\n')
-  .filter(Boolean)
 // Snapshot before the build so the run can prove it wrote nothing into the app.
-const statusBeforeBuild = gitStatus()
+const filesBeforeBuild = appFiles(rootDir)
+
+// A made-up value for every secret the deployment reads, in the env the build
+// runs in: the public output is then searched for each (S13).
+const secrets = plantSecrets()
+afterAll(secrets.restore)
 
 await setup({
   rootDir,
@@ -163,6 +160,8 @@ await setup({
           { name: 'members-only', path: '/members-only', file: GUARDED_PAGE, meta: { auth: { role: 'admin' } } },
           { name: 'subscribers-only', path: '/subscribers-only', file: GUARDED_PAGE, meta: { auth: { feature: 'priority-support' } } },
           { name: 'owners-only', path: '/owners-only', file: GUARDED_PAGE, meta: { auth: { workspace: 'owner' } } },
+          { name: 'console', path: '/console', file: GUARDED_PAGE, meta: { auth: { admin: true, hidden: true } } },
+          { name: 'sensitive', path: '/sensitive', file: SENSITIVE_PAGE, meta: { auth: true } },
         )
       },
     },
@@ -239,11 +238,11 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('data-pricing="interval"')
     expect(html).toContain('500 credits / month')
     // The sign-in link returns to this very address, campaign included.
-    expect(html).toContain('href="/login?redirect=%2Fpricing%3Futm_source%3Dnewsletter"')
+    expect(html).toContain('href="/login?redirect=%2Fpricing%3Futm_source%3Dnewsletter%26plan%3Dpro%26interval%3Dmonth"')
     expect(html).toContain('<meta name="description" content="Plans and prices.">')
     // No SEO module in the starter: no Open Graph tags, no structured data.
     expect(html).not.toContain('application/ld+json')
-    expect(stub.calls.some(call => call.path === 'billing:getPricing' && call.transport === 'http')).toBe(true)
+    expect(stub.calls.some(call => call.path === 'backend:getPricing' && call.transport === 'http')).toBe(true)
   })
 
   it('puts a referral link\'s offer in the first paint, and says a code that is none no longer works', async () => {
@@ -251,7 +250,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('data-state="ready"')
     expect(html).toContain('Ada invited you.')
     expect(html).not.toContain('Checking the link')
-    expect(stub.calls.some(call => call.path === 'referrals:previewReferral' && call.transport === 'http')).toBe(true)
+    expect(stub.calls.some(call => call.path === 'backend:getReferralPreview' && call.transport === 'http')).toBe(true)
 
     const unknown = await $fetch<string>('/r/NOPE')
     expect(unknown).toContain('data-state="invalid"')
@@ -306,6 +305,19 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     const opened = await fetch(page, { headers: { cookie: 'better-auth.session_token=admin' } })
     expect(opened.status).toBe(200)
     expect(await opened.text()).toContain('data-members-only')
+  })
+
+  it('opens a hidden page for administrators to each one the server names, and is a missing page to anyone else', async () => {
+    const opened = await fetch('/console', { headers: { cookie: 'better-auth.session_token=support' } })
+    expect(opened.status).toBe(200)
+    expect(await opened.text()).toContain('data-members-only')
+    for (const cookie of ['better-auth.session_token=member', '']) {
+      const refused = await fetch('/console', { headers: { cookie, accept: 'text/html' }, redirect: 'manual' })
+      expect(refused.status, cookie || 'signed out').toBe(404)
+      const html = await refused.text()
+      expect(html).not.toContain('data-members-only')
+      expect(html).not.toContain('data-access=')
+    }
   })
 
   it('sends a signed-out visitor from a page with rules to sign in, with the way back', async () => {
@@ -396,10 +408,21 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
   })
 
   it('writes nothing into the example app (zero scaffold writes)', () => {
-    const status = gitStatus()
-    expect(status).toEqual(statusBeforeBuild)
-    // Only the generated api the test itself provisions may show up.
-    expect(status.filter(line => !line.includes('backend/_generated'))).toEqual([])
+    // The generated api the test itself provisions, and the build's own output, are left out.
+    expect(appFiles(rootDir)).toEqual(filesBeforeBuild)
+  })
+})
+
+// S13: nothing a browser can download names a secret, a key prefix or one of
+// the values planted above: neither the files the build puts in public/ nor
+// the server-rendered pages, which carry the public runtime config.
+describe('templates/starter, its public output', { timeout: 60_000 }, () => {
+  it('names no secret env name, no key prefix and no secret value', async () => {
+    const publicDir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'public')
+    const pages = await Promise.all(['/', '/login', '/pricing'].map(async path => [path, await $fetch<string>(path)] as const))
+    expect(pages.every(([, html]) => html.includes('__NUXT')), 'the pages carry their payload').toBe(true)
+    expect(leaksUnder(publicDir, secrets.values)).toEqual([])
+    expect(pages.flatMap(([path, html]) => leaksIn(html, secrets.values).map(what => `${path}: ${what}`))).toEqual([])
   })
 })
 
@@ -453,12 +476,12 @@ describe('templates/starter in a browser', { timeout: 90_000 }, () => {
     expect(await page.textContent('[data-pricing="plan-name"]')).toContain('Pro plan')
     expect(await page.textContent('[data-pricing="plan-price"]')).toContain('29')
     expect(await page.textContent('[data-pricing="pack-name"]')).toContain('500 credits')
-    // Signed out: the plan action is a sign-in link that returns here.
+    // Signed out: the plan action is a sign-in link that returns here, to the plan and interval picked.
     const signIn = await page.getAttribute('[data-pricing="plan-action"][data-intent="sign-in"]', 'href')
-    expect(signIn).toBe('/login?redirect=%2Fpricing')
+    expect(signIn).toBe('/login?redirect=%2Fpricing%3Fplan%3Dpro%26interval%3Dmonth')
 
     // The server's read rides in the payload; the page then stays live over the socket.
-    const pricingCalls = stub.calls.filter(c => c.path === 'billing:getPricing' && c.transport === 'ws')
+    const pricingCalls = stub.calls.filter(c => c.path === 'backend:getPricing' && c.transport === 'ws')
     expect(pricingCalls.length).toBeGreaterThan(0)
     expect(pricingCalls[0]!.kind).toBe('query')
 
@@ -485,6 +508,28 @@ describe('the page guard in a browser', { timeout: 90_000 }, () => {
     expect(await page.$('[data-members-only]')).toBeNull()
     // A hydration mismatch names its node in a warning (`debug.hydration` above).
     expect(errors, `browser log: ${JSON.stringify(frames.filter(line => !line.startsWith('→') && !line.startsWith('←')), null, 1)}`).toEqual([])
+    await page.close()
+  })
+})
+
+describe('a sensitive action in a browser', { timeout: 90_000 }, () => {
+  it('asks in the dialog <AppShell> brings, loaded when the action needs it', async () => {
+    const page = await createPage()
+    const { errors } = collectBrowserErrors(page)
+    await signInAs(page, 'member')
+    await page.goto(url('/sensitive'), { waitUntil: 'hydration' })
+    await page.waitForLoadState('networkidle')
+    const loaded: string[] = []
+    page.on('request', request => loaded.push(new URL(request.url()).pathname))
+    expect(await page.locator('dialog[data-reauthenticate="dialog"]').count()).toBe(0)
+    await page.click('[data-sensitive]')
+    await page.waitForSelector('dialog[data-reauthenticate="dialog"][open]', { timeout: 15_000 })
+    expect(await page.locator('dialog[data-reauthenticate="dialog"]').count()).toBe(1)
+    expect(loaded.some(path => path.startsWith('/_nuxt/')), 'its code came with the first click').toBe(true)
+    await page.click('[data-reauthenticate="cancel"]')
+    await page.waitForSelector('dialog[data-reauthenticate="dialog"]', { state: 'detached' })
+    expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-sensitive'))).toBe(true)
+    expect(errors).toEqual([])
     await page.close()
   })
 })
@@ -530,6 +575,56 @@ describe('templates/starter, checked by axe-core (WCAG 2.2 A and AA)', { timeout
       await act?.(page)
       await page.waitForSelector(ready, { timeout: 15_000 })
       expect(await axeViolations(page)).toEqual([])
+    }
+    finally {
+      await page.close()
+    }
+  })
+})
+
+/** Every rule a page's HTML brings: its inline styles and the stylesheets it links. */
+async function pageCss(path: string): Promise<string> {
+  const html = await (await fetch(path)).text()
+  const publicDir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'public')
+  const inline = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(match => match[1]!)
+  const linked = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*href="([^"]+)"/g)].map(match => join(publicDir, match[1]!)).filter(existsSync).map(file => readFileSync(file, 'utf8'))
+  return [...inline, ...linked].join('\n')
+}
+
+// Each component loads its own stylesheet (`<style src>`), so its rules
+// travel in its chunk: a page carries the tokens, the shared rules and what
+// it renders, and a client-side navigation brings the next page's rules
+// before its markup shows.
+describe('templates/starter, the package CSS per page', { timeout: 90_000 }, () => {
+  it('sends the sign-in page the tokens and the form\'s rules, and none of the pricing table\'s', async () => {
+    const login = await pageCss('/login')
+    expect(login).toContain('--bk-accent')
+    expect(login).toMatch(/\[data-auth=["']?form["']?\]/)
+    expect(login).not.toMatch(/\[data-pricing=["']?plan["']?\]/)
+    expect(await pageCss('/pricing')).toMatch(/\[data-pricing=["']?plan["']?\]/)
+  })
+
+  it('styles the plan cards the moment a client-side navigation puts them in the page', async () => {
+    const page = await createPage()
+    try {
+      await page.goto(url('/login'), { waitUntil: 'hydration' })
+      expect(await page.evaluate(() => [...document.styleSheets].some(sheet => [...sheet.cssRules].some(rule => rule.cssText.includes('data-pricing="plan"'))))).toBe(false)
+      // Read the card's padding in the same task that inserts it, before any paint.
+      await page.evaluate(() => {
+        const seen = window as unknown as { firstCard?: string }
+        new MutationObserver((_, observer) => {
+          const card = document.querySelector('[data-pricing="plan"]')
+          if (!card) return
+          seen.firstCard = getComputedStyle(card).paddingTop
+          observer.disconnect()
+        }).observe(document.body, { childList: true, subtree: true })
+        const app = (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $router: { push: (to: string) => Promise<unknown> } } } } }).__vue_app__
+        void app.config.globalProperties.$router.push('/pricing')
+      })
+      await page.waitForFunction(() => (window as unknown as { firstCard?: string }).firstCard !== undefined, undefined, { timeout: 15_000 })
+      const settled = await page.$eval('[data-pricing="plan"]', card => getComputedStyle(card).paddingTop)
+      expect(settled).not.toBe('0px')
+      expect(await page.evaluate(() => (window as unknown as { firstCard?: string }).firstCard)).toBe(settled)
     }
     finally {
       await page.close()

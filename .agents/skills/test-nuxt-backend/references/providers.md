@@ -1,0 +1,87 @@
+# The four providers
+
+Ran on 0.7 on 2026-12-16: every flow on Polar, Stripe and Dodo but the dashboard resends (9 on Stripe and Dodo). Creem has not run on 0.7. **proven**: the recipe ran on the sandbox here. **documented**: the provider's docs say so, and nobody has run it here. **unknown**: neither.
+
+On every provider:
+
+- **A card form** is an iframe: click a field by its position on a screenshot, then type with the keyboard. Typing by element reference does not reach it, and select-all does not clear it: reload to enter another card.
+- **A refund** has no button and goes through `backend:refundOrder`, as an administrator who signed in within the last minutes (`reauthentication_required` otherwise). It needs a `reason` from the action's own list, such as `customer_request`.
+- **A dispute**: buy a pack with the provider's dispute card. The order reads `disputed` within seconds and the pack's credits leave.
+
+## The grid
+
+"yes" means that the app offers it on this provider, so the cell can pass.
+
+| Flow | Polar | Stripe | Dodo | Creem |
+|---|---|---|---|---|
+| 1 Subscription checkout | yes | yes | yes | yes, no return to the site |
+| 2 Credit purchase | yes | yes | yes | yes, no return to the site |
+| 3 Portal | yes | yes | yes | yes |
+| 4 Plan change | yes | yes | yes | up only: it schedules no change, so yearly to monthly is **refused** |
+| 5 Cancel and reactivate | yes | yes | yes | yes |
+| 6 Card update in the portal | yes | yes | yes | yes |
+| 7 Failed renewal and recovery | yes | yes | yes | **unknown** how to make it fail |
+| 8 Refund | yes | yes | yes | whole order only: a part is **refused** |
+| 9 Duplicate and replay | yes, from the app | dashboard | dashboard | dashboard of a claimed store, with a new id |
+| 10 Trial, trial to paid | yes | yes | yes | yes |
+| 11 Early end of a trial | API | API | by date | API, if the store allows it |
+
+A thing the capability table lacks is refused as `unavailable`, reason `provider_unsupported`. The table is in `src/convex/billing/providers/capabilities.ts`; where this file and it differ, the code wins and this file gets the fix.
+
+`api` below is `node $P <provider> api`. `<sub>` is `subscriptionId` from `billingSubscriptions`. Times are ISO, UTC, with `Z`.
+
+## Polar
+
+- **Cards:** Stripe's test cards. Good `4242 4242 4242 4242`, second good `5555 5555 5555 4444`, declined `4000 0000 0000 0002`, fails at the next charge `4000 0000 0000 0341`, disputed `4000 0000 0000 0259`. Any future date, any CVC. A dispute is lost with `api POST /v1/disputes/<id>/accept`; only the dashboard can counter one.
+- **Several workspaces of one person** are several customers at Polar, of type `team`, each with the person as its owner.
+- **The checkout** keeps its country in a list of its own: open it and click the entry. Typing the name lands in another field.
+- **Webhook:** `billing sync` makes the endpoint and stores its secret. A secret from before 2026-09-08 does not verify: the endpoint reads `uses_standard_webhook_signature: false`. Then `node $P polar cli env rotate BILLING_WEBHOOK_SECRET`.
+- **Force a renewal** (proven): `api PATCH /v1/subscriptions/<sub> '{"current_billing_period_end":"<two minutes ahead>"}'`. The period moves at once, and the order and its charge come about fifteen minutes later. Refused while `past_due`.
+- **Recover** (proven): **Retry payment** in the portal, with a saved card or another one.
+- **Trial:** shorten with `'{"trial_end":"<five minutes ahead>"}'`, end with `'{"trial_end":"now"}'` (proven: one order at once). If the charge fails, the subscription stays `trialing`.
+- **Replay:** the app's **Replay** button. Same id, so it answers `Already processed` and the counts hold (`api GET "/v1/webhooks/deliveries?endpoint_id=<endpoint>"` shows it).
+- **Overage:** only what a spend takes past the balance reaches Polar's meter, as one event (`api GET "/v1/events/?customer_id=<customer>"`).
+- **Mails:** Polar sends its own, the past-due one with a portal link.
+
+## Stripe (Managed Payments)
+
+- **Cards:** as Polar's, but for the dispute: `4061 2199 4639 3810`. Win it with `api POST /v1/disputes/<id> '{"evidence":{"uncategorized_text":"winning_evidence"},"submit":true}'`. Take the card fields, not Link.
+- **The Pay button** stands lower on the checkout of a pack than on a plan's: take a screenshot of each.
+- **Webhook:** the secret is shown once, when the endpoint is made. With `STRIPE_WEBHOOK_SECRET` in `.env.sandbox` the script sets it. Without it, `billing sync` makes the endpoint and stores the secret, unless an endpoint for this URL exists already: then roll its secret in the dashboard.
+- **The renewal card** is the plan's own: in the portal, **Change payment method** on the plan. The wallet's default does not change it, and the API refuses `default_payment_method` under Managed Payments.
+- **Force a renewal** (the API call is proven, and adds a `subscription_update` order of 0): in the dashboard, the subscription, **Run simulation**, advance past the period's end. Or `api POST /v1/subscriptions/<sub> '{"trial_end":"<unix seconds, five minutes ahead>","proration_behavior":"none"}'`: the row reads `trialing` until then. A renewal invoice waits about an hour as a draft: `api POST /v1/invoices/<in>/finalize`, then `/pay`.
+- **Recover** (proven): the portal shows **Pay now** first. Paying there keeps the old card on the plan.
+- **Trial:** `'{"trial_end":"<unix seconds>"}'`, or `'{"trial_end":"now"}'`.
+- **Resend:** dashboard, the event, **Resend** (15 days). Same event id, so `duplicate`.
+- **Mails:** a sandbox sends no receipt by itself.
+
+## Dodo
+
+- **Cards:** good `4242 4242 4242 4242`, declined `4000 0000 0000 0002`, both `06/32`, CVV `123`. Fails at the next charge: `4000 0000 0000 0341`, `12/34`, `123`.
+- **The checkout** has four layouts (a first plan, a plan after a failed one, a plan for a customer who paid, a pack) and locks the email field: take a screenshot of each. It charges in the buyer's currency (EUR for a catalog in USD).
+- **A declined card** sends the buyer back to the app, with `status=failed` in the address.
+- **Webhook:** `billing sync` makes the endpoint and stores its secret.
+- **Force a renewal** (proven): `api PATCH /subscriptions/<sub> '{"next_billing_date":"<two minutes ahead>"}'`. It charges within seconds. A plan change charges about half a minute after the app's call.
+- **Failing card:** portal, **Add Payment Method**. **Recover** (proven): choose the good card, **Confirm Changes**. Dodo's `on_hold` is our `past_due`.
+- **Trial:** no field for its end. The renewal call above ends it, so flows 10 and 11 are the same call: give `trial-a` its whole day if you can.
+- **Resend:** the webhook's **Logs** tab, **Replay**. Whether the id stays is not documented: write down what you see.
+
+## Creem
+
+- **Cards:** good `4111 1111 1111 1111`, declined `4507 9900 0000 0028`, no funds `4507 9900 0000 0010`. Any future date, any CVV. The page has two steps: name, then **Continue to payment**. A decline keeps the buyer there with a message, and leaves no row.
+- **The store:** `node $P creem store` makes one without an account and keeps its key and claim token in `.env.sandbox`. It lives seven days. Until a person claims it at creem.io/claim, it has no dashboard and its buyers get no mail.
+- **Webhook:** `billing sync` does not make it. Without `CREEM_WEBHOOK_SECRET` in `.env.sandbox`, the script's `switch` does, and keeps the secret there.
+- **No return to the site:** Creem refuses a return address with a port on any host but `localhost`, so the buyer stays on its page. Open `/playground/pricing` by hand. To test the signed return, browse the dev server at `http://localhost:<port>`.
+- **Plan change** (proven): Creem refunds the whole month and charges the whole year. Expect both orders, and 4,800 plan credits. Back to monthly is not offered, and the call is refused (`provider_unsupported`): skip **Cancel the change**.
+- **Refund** (proven): answers `pending`. The rows move when `refund.created` arrives, within seconds. A part is refused (`provider_unsupported`).
+- **A delivery that was refused** comes again after 30 seconds, 5 minutes, 30 minutes and 6 hours: fix the cause, and the purchase arrives by itself (proven).
+- **Trial** (proven, from the app's checkout): it starts with an order of 0 and the plan's credits. End it with `api POST /v1/subscriptions/<sub>/end-trial`. 403 `trial_early_end_disabled` means that Creem's support must turn it on; 409 `trial_ending_soon` means wait.
+- **Force a renewal:** no call for it. End a one-day trial instead. For flow 7, put the declined card in the portal during a trial, then end the trial: a refusal may leave the trial as it was. If so, the cell is `not run`.
+- **Resend:** the dashboard's Developers section. It makes a new id, so the row reads `ok` and the counts must hold. A delivery older than 24 hours is tallied `stale`. On an unclaimed store there is nothing to press: the cell is `not run`.
+
+## Bugs of the last run, to look for again
+
+- Dodo: a card update made an order of 0 and a fresh 400 credits (flow 6).
+- Dodo: one failed renewal, two `past_due` effects (flow 7). A trial that was read from `next_billing_date` (flow 10).
+- Creem: no subscription row right after the checkout (flow 1). "On trial" after an early end (flow 11).
+- All but Polar: a red banner in Settings. Creem: an **Invoice** button, though it has no invoice link.

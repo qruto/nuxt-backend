@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { endWithProcess, stopChild } from './child-processes'
 
 /**
  * The project's `convex` CLI entry, resolved from the project root — then from
@@ -32,7 +33,7 @@ export function resolveConvexCli(rootDir: string): string | undefined {
 }
 
 export interface RunConvexOptions {
-  /** Milliseconds before the child is killed. */
+  /** Milliseconds before the child is stopped. */
   timeout?: number
   /**
    * Written to the child's stdin, which is then closed: how a value reaches
@@ -53,7 +54,7 @@ export interface RunConvexOptions {
 export class ConvexCliError extends Error {
   /** The exit code; null when a signal ended the child, or it never started. */
   readonly code: number | null
-  /** The signal that ended the child — SIGTERM after a timeout. */
+  /** The signal that ended the child: SIGTERM after a timeout, SIGKILL when that did not end it. */
   readonly signal: NodeJS.Signals | null
   /** Whether the timeout ended it. */
   readonly timedOut: boolean
@@ -116,6 +117,9 @@ function commandName(args: readonly string[]): string {
 const STDERR_TAIL_LINES = 3
 const STDERR_TAIL_CHARS = 400
 
+/** A stack frame's line: `at handler (src/convex/files.ts:12:8)`. */
+const STACK_FRAME = /^at .+:\d+:\d+\)?$/
+
 /**
  * Below this length an input is a switch ('1', 'sandbox', 'production'),
  * never one of the secrets the package handles, and scrubbing it would garble
@@ -124,7 +128,8 @@ const STDERR_TAIL_CHARS = 400
 const SCRUB_MIN_LENGTH = 12
 
 /**
- * The last few lines of a failed run's stderr, on one line. The input is
+ * The last few lines of a failed run's stderr, on one line, without the
+ * stack of a function that threw: what it said sits above it. The input is
  * scrubbed out before anything is cut, so no fragment of it survives — the
  * Convex CLI does not echo what it reads, and this keeps it that way should
  * that ever change.
@@ -133,7 +138,7 @@ function stderrTail(stderr: string, input: string | undefined): string {
   // Colour and cursor codes a CLI may write even into a pipe go first.
   let text = stripVTControlCharacters(stderr)
   if (input !== undefined && input.length >= SCRUB_MIN_LENGTH) text = text.split(input).join('[redacted]')
-  const tail = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(-STDERR_TAIL_LINES).join(' ')
+  const tail = text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !STACK_FRAME.test(line)).slice(-STDERR_TAIL_LINES).join(' ')
   return tail.length > STDERR_TAIL_CHARS ? `…${tail.slice(-STDERR_TAIL_CHARS)}` : tail
 }
 
@@ -190,7 +195,8 @@ export function spawnConvex(rootDir: string, args: string[], options: { env?: No
  * arguments reach the CLI verbatim on every platform. `input`, when given, is
  * the child's stdin; otherwise stdin is closed at once. Rejects when the CLI
  * is not installed, and with a {@link ConvexCliError} when it fails, times out
- * or cannot start.
+ * or cannot start. The child never outlives this process, nor its timeout by
+ * more than a few seconds (src/child-processes.ts).
  */
 export function runConvex(rootDir: string, args: string[], options: RunConvexOptions = {}): Promise<{ stdout: string, stderr: string }> {
   const cli = resolveConvexCli(rootDir)
@@ -199,7 +205,7 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
   const timeout = options.timeout ?? 30_000
   return new Promise((resolve, reject) => {
     // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments are fixed subcommands and env names, and values travel on stdin; verified 2026-10-16
-    const child = spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: 'pipe', windowsHide: true })
+    const child = endWithProcess(spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: 'pipe', windowsHide: true }))
     let stdout = ''
     let stderr = ''
     let timedOut = false
@@ -211,7 +217,7 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
     })
     const timer = setTimeout(() => {
       timedOut = true
-      child.kill()
+      stopChild(child)
     }, timeout)
     const fail = (how: string, code: number | null, signal: NodeJS.Signals | null) => {
       const tail = stderrTail(stderr, options.input)

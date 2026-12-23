@@ -9,8 +9,8 @@
     {
       "name": "nuxt-backend",
       "source": "./skills",
-      "description": "Everything a coding agent needs for nuxt-backend apps: the core skill and a task skill per part of the app, the developer MCP server (npx nuxt-backend mcp: the project's state, the docs, and the Convex, Polar, Resend and Vercel consoles on your own logins) and the docs MCP.",
-      "homepage": "https://nuxt-backend.dev/docs/develop/agents/plugin",
+      "description": "Everything a coding agent needs for nuxt-backend apps: the core skill and a task skill per part of the app, the developer MCP server (npx nuxt-backend mcp: the project's state, its fixes and upgrades, the dev inbox and the docs) and the docs MCP.",
+      "homepage": "https://nuxt-backend.dev/docs/start/agents#the-claude-code-plugin",
       "repository": "https://github.com/qruto/nuxt-backend",
       "license": "MIT",
       "keywords": ["nuxt", "convex", "backend", "auth", "billing", "email", "mcp", "skills"],

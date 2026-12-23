@@ -11,16 +11,6 @@
       "unblocks": "lift the @convex-dev/eslint-plugin hold in dependabot.yml (5.0.1 pins @typescript-eslint ~8.58, whose copy crashes no-misused-promises under the hoisted linker)"
     },
     {
-      "id": "polar-sdk-1",
-      "title": "@convex-dev/polar develops against Polar SDK 1",
-      "package": "@convex-dev/polar",
-      "field": "devDependencies",
-      "dependency": "@polar-sh/sdk",
-      "version": "1.0.0",
-      "pr": "get-convex/polar#100",
-      "unblocks": "UP2 — Polar SDK 1.0 (lift the @polar-sh/sdk hold), and with it per-customer discount limits through the SDK (deletes src/cli/billing/discount-limit.ts, the one raw call billing sync makes)"
-    },
-    {
       "id": "typescript-7",
       "title": "TypeDoc accepts TypeScript 7",
       "package": "typedoc",
@@ -46,15 +36,6 @@
       "dependency": "h3",
       "version": "2.0.0",
       "unblocks": "Nuxt 5 and h3 2 for the server handlers (lift the h3 hold in dependabot.yml)"
-    },
-    {
-      "id": "og-image-fonts-1",
-      "title": "Docus moves to nuxt-og-image 7, which reads @nuxt/fonts 1",
-      "package": "docus",
-      "field": "dependencies",
-      "dependency": "nuxt-og-image",
-      "version": "7.0.0",
-      "unblocks": "#94 — the docs site on @nuxt/fonts 1 (lift the @nuxt/fonts hold in dependabot.yml): social cards that read its fonts, and app.css fallback faces reworked for the ones it writes itself"
     }
   ],
   "decisions": [],
@@ -94,30 +75,6 @@
       "owner": "qruto/nuxt-convex-module",
       "blocks": "C9a (i18n)",
       "fallback": "The package's own middleware resolves the localized path"
-    },
-    {
-      "ask": "A webhook handler factory with per-event hooks: an exported (ctx, request) => Response, not only registerRoutes",
-      "owner": "get-convex/polar",
-      "blocks": "C6 (one webhook edge); dropping the _handler capture in src/convex/integrations/billing/webhooks.ts",
-      "fallback": "Capture the registered handlers through a shim router, pinned by test/unit/billing-webhook-edge.test.ts"
-    },
-    {
-      "ask": "Trial and cancellation columns on the subscriptions table",
-      "owner": "get-convex/polar",
-      "blocks": "A12 (subscription panel)",
-      "fallback": "Read them from the provider API on demand"
-    },
-    {
-      "ask": "Customers keyed by external id: team customers, and checkouts and portal sessions by external customer id, with no lookup by email",
-      "owner": "get-convex/polar",
-      "blocks": "A4 (one customer per billing entity)",
-      "fallback": "The package creates, keys and maps each entity's customer itself, outside the component's client"
-    },
-    {
-      "ask": "Polar SDK 1.x support: the 1.0 rewrite breaks the client, validateEvent and syncProducts (get-convex/polar#95)",
-      "owner": "get-convex/polar",
-      "blocks": "UP2",
-      "fallback": "Stay on @polar-sh/sdk ^0.49.0, pinned in the website and the playground; doctor's billing-provider-sdk finding warns an app that resolves 1.x"
     },
     {
       "ask": "Forward the client IP to Better Auth (rate limits, session ipAddress)",
@@ -180,12 +137,6 @@
       "fallback": "The package sends its own reminder"
     },
     {
-      "ask": "Refresh a synced product row when one of its benefits changes (handle benefit.updated in the component's webhook handler, or have the provider send product.updated)",
-      "owner": "get-convex/polar",
-      "blocks": "A7a (pricing reads a pack's or plan's credits off the product row's embedded benefits)",
-      "fallback": "The package re-syncs the products table on every benefit.updated delivery, best-effort, logged as billing.product_resync_failed when it fails"
-    },
-    {
       "ask": "One subscription product with a price per billing interval (monthly and yearly), switchable without a product change",
       "owner": "polarsource/polar",
       "blocks": "A7a",
@@ -213,31 +164,37 @@
       "ask": "/passkey/verify-authentication checks the user id the challenge stored: a challenge asked for by a signed-in session answers only for that session's account",
       "owner": "better-auth/better-auth",
       "blocks": "A3 (re-authentication tied to the session it replaces)",
-      "fallback": "A re-authentication carries the x-backend-reauthenticate header; the request guard records the session it replaces, and the session-create hook refuses another account's sign-in before it is written (reauthenticatedWorkspace in src/convex/client/guards.ts)"
+      "fallback": "A re-authentication carries the x-backend-reauthenticate header; the request guard records the session it replaces, and the session-create hook refuses another account's sign-in before it is written (reauthenticatedWorkspace in src/convex/auth/guards.ts)"
     },
     {
       "ask": "A freshness option (freshSessionMiddleware) for the admin and organization plugins' write routes",
       "owner": "better-auth/better-auth",
       "blocks": "A3 (a recent sign-in for administrator and workspace-role writes)",
-      "fallback": "The request guard enforces the sensitive-action table's recentSignIn on those routes (assertSessionMay in src/convex/client/guards.ts)"
+      "fallback": "The request guard enforces the sensitive-action table's recentSignIn on those routes (assertSessionMay in src/convex/auth/guards.ts)"
     },
     {
       "ask": "Hand the session a route's own middleware read to the request after-hooks (ctx.context.session), as the before-hooks and the database hooks see it",
       "owner": "better-auth/better-auth",
       "blocks": "F4a (who acted on an audit event of a workspace or administrator route)",
-      "fallback": "The request guard's before-hook reads the caller as the route will and keeps it for the after-hook (noteRouteBefore in src/convex/client/audit.ts)"
+      "fallback": "The request guard's before-hook reads the caller as the route will and keeps it for the after-hook (noteRouteBefore in src/convex/auth/audit.ts)"
     },
     {
       "ask": "Run the database after-hooks of a route before its request after-hooks, or document the order they run in",
       "owner": "better-auth/better-auth",
       "blocks": "F4a (a re-authentication's new session recorded as one, not as a sign-in)",
-      "fallback": "revokeSuperseded in src/convex/client/guards.ts marks the replaced session revoked instead of dropping it, so the new session's database hook still reads it as a re-authentication"
+      "fallback": "revokeSuperseded in src/convex/auth/guards.ts marks the replaced session revoked instead of dropping it, so the new session's database hook still reads it as a re-authentication"
     },
     {
       "ask": "A route that revokes a connected agent (its consent and its tokens), in the mcp plugin or the OAuth provider that replaces it",
       "owner": "better-auth/better-auth",
       "blocks": "The connected-agents page of the release after 0.2.0, with the end-user MCP endpoint (DEFER)",
       "fallback": "None needed in 0.2.0: no agent connects"
+    },
+    {
+      "ask": "Build @better-auth/core's ENV so a bundler can drop it from a client bundle (a pure annotation on its Object.freeze)",
+      "owner": "better-auth/better-auth",
+      "blocks": "S13 (the starter's public output names no secret)",
+      "fallback": "The public-output check passes its getters, `get AUTH_SECRET(){…}`: they name the variable and read process.env, which a browser does not have"
     },
     {
       "ask": "Let `discovery.mcpServerCard` describe a server the toolkit does not mount: its `authentication` and its tools from the config, not from the toolkit handler's definitions, and a card per host",
@@ -297,13 +254,7 @@
       "ask": "Support Better Auth's `listUsers` paging on the Convex adapter: `/admin/list-users` passes an `offset`, which the adapter refuses (\"offset not supported\"), so only its first page can be read",
       "owner": "get-convex/better-auth",
       "blocks": "F7 (the admin console's user list through Better Auth's own admin route)",
-      "fallback": "setupAdmin (src/convex/integrations/admin.ts) reads accounts and workspaces through the component adapter's `findMany` by cursor, and the console's writes stay Better Auth's admin routes"
-    },
-    {
-      "ask": "Delete a customer and its subscriptions: a mutation that removes the synced rows of one user id, for an account erasure",
-      "owner": "get-convex/polar",
-      "blocks": "F8 (complete erasure: the synced customers and subscriptions of a deleted account's billing entities)",
-      "fallback": "The erasure deletes and anonymizes the customer at the provider and leaves the synced rows, which name the billing entity's id and never an address or a name; the Privacy and data inventory page lists them as kept"
+      "fallback": "setupAdmin (src/convex/auth/admin/index.ts) reads accounts and workspaces through the component adapter's `findMany` by cursor, and the console's writes stay Better Auth's admin routes"
     }
   ]
 }

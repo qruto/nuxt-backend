@@ -1,19 +1,20 @@
-import { readEnvFiles } from '../env-push'
-import { probeWebhookRoute } from '../doctor'
+import { readEnvFiles } from '../deployment'
+import { probeWebhookRoute } from '../diagnostics/checks/webhooks'
 import { loadCatalog } from './billing/doctor'
+import { polarProvider } from './billing/provider'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
+import { billingProviderTarget, isPolarTarget } from './billing/target'
 import {
   applyProviderChanges,
-  billingProviderTarget,
   planEndpointChanges,
   planSettingChanges,
-  providerClient,
+  readProviderAccount,
   readProviderEndpoint,
-  readProviderOrganization,
   type ProviderChange,
 } from './billing/settings'
-import type { InboundSyncReport } from '../convex/integrations/inbound'
-import { emailSyncLines, emailSyncRefusal, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
+import type { InboundSyncReport } from '../convex/email/inbound/index'
+import { targetKeyRefusal } from './target'
+import { emailSyncLines, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
 
 /**
  * `doctor --fix`'s provider half: the billing settings the warn-only
@@ -35,23 +36,30 @@ export interface ProviderFixReport {
 }
 
 /** Where deliveries held back while an endpoint was off are replayed from. */
-const REPLAY_HINT = 'Replay what the provider held back while it was off: the admin console\'s Webhooks tab, https://nuxt-backend.dev/docs/ship/operate/replay.'
+const REPLAY_HINT = 'Replay what the provider held back while it was off: the admin console\'s Webhooks tab, https://nuxt-backend.dev/docs/operate/replay.'
 
 export interface ProviderFixDeps {
   probe?: typeof probeWebhookRoute
   emailSync?: typeof runEmailSync
 }
 
-/** What the billing provider holds, read with the token visible here: `null` without a catalog or a token. */
-async function readBilling(rootDir: string, prod: boolean) {
+/**
+ * What the billing provider holds, read with the token visible here: `null`
+ * without a catalog or a token, and on Stripe, Dodo and Creem, which have
+ * none of these settings. A key whose provider can't be told is sent to none.
+ */
+async function readBilling(rootDir: string, prod: boolean, print: (line: string) => void) {
   const catalog = (await loadCatalog(rootDir).catch(() => null))?.catalog
   const env = { ...readEnvFiles(rootDir), ...process.env } as Record<string, string | undefined>
-  const target = billingProviderTarget(env, prod)
-  if (!catalog || !target) return null
-  const client = providerClient(target.accessToken, target.environment)
-  const plan = planWebhook(undefined, { prod, deployment: await readSyncDeployment(rootDir, prod), env: prod ? process.env : env })
-  const [organization, endpoint] = await Promise.all([readProviderOrganization(client), 'url' in plan ? readProviderEndpoint(client, plan.url) : null])
-  return { catalog, client, organization, endpoint }
+  if (!catalog || !(prod ? process.env : env).BILLING_ACCESS_TOKEN) return null
+  const deployment = await readSyncDeployment(rootDir, prod)
+  const target = await billingProviderTarget(env, prod, async () => deployment.billingProvider)
+  if (target && 'unsettled' in target) print(`[nuxt-backend] doctor --fix: the billing provider's settings are left alone. ${target.unsettled}`)
+  if (!isPolarTarget(target)) return null
+  const provider = polarProvider(target)
+  const plan = planWebhook(undefined, { prod, deployment, env: prod ? process.env : env })
+  const [account, endpoint] = await Promise.all([readProviderAccount(provider), 'url' in plan ? readProviderEndpoint(provider, plan.url) : null])
+  return { catalog, provider, account, endpoint }
 }
 
 /** The changes a person confirmed; the rest are recorded as skipped. */
@@ -66,21 +74,21 @@ async function confirmed(changes: readonly ProviderChange[], confirm: ConfirmCha
 
 /** The billing half: the organization's settings and the deployment's endpoint, each change confirmed. */
 async function fixBilling(rootDir: string, { prod, confirm, print, report, probe }: { prod: boolean, confirm: ConfirmChange, print: (line: string) => void, report: ProviderFixReport, probe: typeof probeWebhookRoute }): Promise<void> {
-  const read = await readBilling(rootDir, prod)
+  const read = await readBilling(rootDir, prod, print)
   if (!read) return
-  const { catalog, client, organization, endpoint } = read
+  const { catalog, provider, account, endpoint } = read
   const off = endpoint !== null && !endpoint.enabled
   const routeHealthy = !off || (await probe(endpoint.url)).state === 'mounted'
   if (!routeHealthy) {
     print(`[nuxt-backend] doctor --fix: the billing webhook endpoint stays off: its route does not answer the probe yet. Fix the route (doctor's billing-webhook-route), then run doctor --fix again.`)
   }
   const changes: ProviderChange[] = [
-    ...organization ? planSettingChanges(catalog, organization) : [],
+    ...account ? planSettingChanges(catalog, account) : [],
     ...endpoint ? planEndpointChanges(endpoint, { routeHealthy }) : [],
   ]
   const accepted = await confirmed(changes, confirm, report)
   if (accepted.length === 0) return
-  await applyProviderChanges(client, { organization, endpoint }, accepted)
+  await applyProviderChanges(provider, endpoint, accepted)
   for (const change of accepted) {
     report.applied.push(change.key)
     print(`[nuxt-backend] doctor --fix: billing provider: ${change.description}`)
@@ -93,7 +101,7 @@ async function fixBilling(rootDir: string, { prod, confirm, print, report, probe
 
 /**
  * The email half: the webhook back on, once its route answers the probe,
- * and nothing else. Its events and what `backend/email.ts` declares are
+ * and nothing else. Its events and what `backend/backend.ts` declares are
  * `email sync`'s, a step of `doctor --fix` confirmed on its own, so a sync
  * declined there is not made here. A deployment still on a backend from
  * before that runs the whole sync with `enableWebhook`, its read logging
@@ -161,7 +169,7 @@ function emailSyncPlans(report: EmailSyncReport): string[] {
   const ids = (report.ids ?? []).map(id => `store the provider's id for the ${id.kind} ${id.key} on the deployment`)
   const webhook = report.webhook.action === 'would-create' ? [`create the webhook ${report.webhook.url} and store its signing secret on the deployment as EMAIL_WEBHOOK_SECRET`] : report.webhook.action === 'would-update' ? [`give the webhook ${report.webhook.missingEvents.join(', ')}`] : []
   const flows = (report.flows?.unsynced ?? []).map(flow => `configure the flow ${flow}`)
-  const retired = (report.flows?.retired ?? []).map(flow => `stop the flow ${flow}, which backend/email.ts no longer declares`)
+  const retired = (report.flows?.retired ?? []).map(flow => `stop the flow ${flow}, which \`email.lifecycle\` no longer declares`)
   return [...entries, ...ids, ...webhook, ...flows, ...retired]
 }
 
@@ -178,7 +186,7 @@ function inboundSyncPlans(inbound: InboundSyncReport, email: EmailSyncReport): s
 }
 
 /**
- * The support inbox's half of the plan, from `email:syncInbound`'s own dry
+ * The support inbox's half of the plan, from `backend:syncInbound`'s own dry
  * run: nothing when the deployment has no inbound sync. A deployment that
  * cannot plan it (a backend pushed before it had a dry run) has the whole
  * inbound sync to confirm, as `email sync` runs it.
@@ -211,8 +219,8 @@ export interface EmailSyncFixDeps {
  * change, the webhook's secret stored on the deployment and the support
  * inbox's among them, and is not asked when neither dry run finds one. A
  * deployment that cannot sync (no `EMAIL_API_KEY`, a send-only key, no
- * `email:syncEmail`) is skipped, as doctor's findings name it; a refusal,
- * a provider error or a sync that ends with a nonzero exit code fails.
+ * `backend:syncEmail`) is skipped, as doctor's findings name it; a refusal,
+ * a provider error or a sync that leaves something undone fails.
  */
 export async function syncEmailOnFix(rootDir: string, { prod, confirm, print }: { prod: boolean, confirm: ConfirmChange, print: (line: string) => void }, deps: EmailSyncFixDeps = {}): Promise<EmailSyncFixOutcome> {
   const planned = await planEmailSync(rootDir, prod, print, deps.plan ?? runEmailSync)
@@ -220,21 +228,23 @@ export async function syncEmailOnFix(rootDir: string, { prod, confirm, print }: 
   const inbound = await planInboundSync(rootDir, prod, planned.report, deps.planInbound ?? runInboundSync)
   const plans = [...planned.plans, ...inbound.plans]
   if (plans.length === 0) {
-    print('[nuxt-backend] doctor --fix: email sync: the email provider has what backend/email.ts declares.')
+    print('[nuxt-backend] doctor --fix: email sync: the email provider has what the `email` key of defineBackend declares.')
     return 'unchanged'
   }
   for (const line of [...emailSyncLines(planned.report), ...inbound.lines]) print(line)
   const account = prod ? 'production\'s email provider account' : 'the dev email provider account'
   if (!await confirm({ description: `Sync ${account}: ${plans.join(', ')}.` })) return 'declined'
-  const { exitCode } = await (deps.apply ?? runEmailSyncCommand)(rootDir, { prod }, print)
-  if (exitCode === 0) return 'applied'
-  print(`[nuxt-backend] doctor --fix: email sync failed: run \`npx nuxt-backend email sync${prod ? ' --prod' : ''}\` for its full output.`)
+  const synced = await (deps.apply ?? runEmailSyncCommand)(rootDir, { prod }, print).catch((error: unknown) => {
+    print(`[nuxt-backend] ${error instanceof Error ? error.message : String(error)}`)
+  })
+  if (synced?.errors.length === 0) return 'applied'
+  print(`[nuxt-backend] doctor --fix: email sync failed: run \`npx nuxt-backend email sync${prod ? ' --prod --yes' : ''}\` for its full output.`)
   return 'failed'
 }
 
 /** The dry run {@link syncEmailOnFix} asks about: its report and what it would change, or why there is nothing to ask. */
 async function planEmailSync(rootDir: string, prod: boolean, print: (line: string) => void, plan: typeof runEmailSync): Promise<EmailSyncFixOutcome | { report: EmailSyncReport, plans: string[] }> {
-  const refusal = emailSyncRefusal(rootDir, prod)
+  const refusal = targetKeyRefusal(rootDir, prod)
   if (refusal) {
     print(`[nuxt-backend] doctor --fix: email sync refused: ${refusal}`)
     return 'failed'
@@ -248,7 +258,7 @@ async function planEmailSync(rootDir: string, prod: boolean, print: (line: strin
     return 'failed'
   }
   if (!report) {
-    print('[nuxt-backend] doctor --fix: email sync skipped: the deployment has no email:syncEmail.')
+    print(`[nuxt-backend] doctor --fix: email sync skipped: the deployment has no backend:syncEmail.`)
     return 'skipped'
   }
   if (report.key !== 'full') {

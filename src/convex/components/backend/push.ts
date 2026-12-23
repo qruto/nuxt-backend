@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 
 /**
- * Web push devices: the component's half of `setupNotifications`' push
+ * Web push devices: the component's half of the notifications domain's push
  * channel. A row is one device a person allowed notifications on, as its
  * browser subscribed it: the push service's address for it and the keys a
  * message to it is encrypted with. A device belongs to the account that
@@ -86,10 +86,4 @@ export async function erasePushSubscriptions(ctx: MutationCtx, userId: string | 
   const rows = await ctx.db.query('pushSubscriptions').withIndex('userId', q => q.eq('userId', userId)).take(budget)
   for (const row of rows) await ctx.db.delete('pushSubscriptions', row._id)
   return rows.length >= budget
-}
-
-/** A person's devices for their export: the push service each one is reached through, and since when; never the address or the keys. */
-export async function exportPushSubscriptions(ctx: QueryCtx, userId: string) {
-  const rows = await devicesOf(ctx, userId)
-  return { pushDevices: rows.map(row => ({ service: new URL(row.endpoint).host, at: row.at })) }
 }

@@ -12,9 +12,10 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 
 | Composable | What it does |
 |---|---|
-| `useAuth()` | Who is signed in: the session, the app-wide role, whether an administrator is visiting, and signing out. |
+| `useAuth()` | Who is signed in: the session, the app-wide role, whether they are an administrator, whether an administrator is visiting, and signing out. |
 | `useConnectionState()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
 | `useBackendClient()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
+| `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
 | `useLoginFlow()` | The headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it. |
 | `useEmailChange()` | The headless email change behind `<ProfileSettings>`: a code from the current address proves the person asking still holds it, a code from the new address proves they hold that one too. |
 | `useWorkspace()` | Workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these). |
@@ -22,19 +23,24 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useBilling()` | Reactive billing state plus the full subscription lifecycle — checkout, portal, plan change and undoing a scheduled one, cancel (with its save offer) and uncancel, pause/resume — linked to your auth user. |
 | `useFeatures()` | Reactive feature-gating for the current user — the SaaS access primitive. |
 | `useCredits()` | Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout and a `refresh()` re-sync. |
-| `usePricing()` | The app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through the scaffolded `getPricing`, in the visitor's currency where the catalog prices it. |
-| `usePlanChange()` | A subscriber's switch to another plan or billing period, without its markup: the prices it can move to, in the subscription's own currency, and one confirmation that says what the switch does before it does it — the price, when it happens (a yearly price left for a monthly one waits for the paid year's end) and how the period's difference is settled, or, in a trial, what becomes of it — then the switch itself, settling that difference at once (`proration: 'invoice'`), so the words stay true whatever the organization's default. |
-| `useBillingSection()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
+| `usePricing()` | The app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through `backend:getPricing`, in the visitor's currency where the catalog prices it. |
+| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
+| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
 | `useCampaign()` | The campaign a visitor arrived with, read from the address: a campaign link's discount code and its UTM attribution, ready for checkout. |
-| `useOrders()` | The signed-in customer's billing history — past charges straight from the provider's orders API, plus the per-order invoice link. |
-| `useUsage()` | Consumption history for a credit meter, read from the provider's events API — the events your server ingested when it spent credits. |
+| `useOrders()` | The signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link. |
+| `useUsage()` | Consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider. |
 | `useGifts()` | Gifts, from both sides. |
 | `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
 | `useGiftForm()` | The gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send`. |
-| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the 14 days of the Consumer Rights Directive's Art. 9, until when, and the withdrawal itself, the withdrawal function of its Art. 11a — what `<WithdrawalButton>` is built on, for a section of your own around it. |
+| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the withdrawal period of the Consumer Rights Directive's Art. 9 (the 14 days after the purchase day), until when, and the withdrawal itself, the function its Art. 11a asks for: what `<WithdrawalButton>` is built on, for a section of your own around it. |
 | `useReferrals()` | A person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own. |
 | `useReferralInvite()` | The state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim. |
-| `useReferralAdmin()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, through `backend/referrals.ts`, and the decision an administrator makes on a flagged referral. |
+| `useAdminReferrals()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, and the decision an administrator makes on a flagged referral. |
+| `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
+| `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
+| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
+| `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
+| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its withdrawal period, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
 | `usePasskeys()` | Passkey management over the auth client — list, register, rename, remove. |
 | `useTwoFactor()` | The authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
@@ -44,17 +50,17 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useAuditLog()` | The activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators. |
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
-| `useAdmin()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
-| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/flags.ts` declares the flag and the admin console overrides it. |
-| `useFlagAdmin()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/flags.ts`. |
+| `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
+| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it. |
+| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`. |
 | `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public. |
 | `useInvite()` | Redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code. |
 | `useMemberTicket()` | A member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist. |
-| `useAccessAdmin()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`. |
+| `useAdminAccess()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/backend.ts`. |
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
-| `useWaitlistAdmin()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`. |
-| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/storage.ts`. |
-| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, where the deployment checks it. |
+| `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`. |
+| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`. |
+| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
 | `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
@@ -65,23 +71,43 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `usePushSubscription()` | Web push on this device, for the signed-in person: whether the browser can take it, whether this device is subscribed, the permission, and the actions that subscribe and unsubscribe it. |
 | `useInstallPrompt()` | Offer the install of the app from a button of its own: whether the browser handed over its install dialog, whether the app is installed, and the action that opens the dialog. |
 | `useAnnouncements()` | The announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows. |
-| `useAnnouncementsAdmin()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/email.ts`. |
+| `useAdminAnnouncements()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/backend.ts`. |
 | `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
 | `useOnboarding()` | The first run at `/welcome` without its markup: the steps in order, where the person is, moving between them, and the stamp that ends it. |
 | `useActivation()` | The activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it. |
-| `useExperiment()` | The variant of an experiment, a `defineFlags` flag with `variants`, for whoever is looking. |
+| `useHowDidYouHear()` | "How did you hear about us?" without its markup: the answers offered, the one picked, an "Other" answer's own words, and keeping the answer (or the skip) once, with the first-touch campaign the address carries. |
 | `useAppShell()` | The app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher. |
-| `useInboxAdmin()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/email.ts`. |
+| `useGate()` | `<Gate>` without its markup: whether the checks it names admit the person, and while they do not, why. |
+| `useBackendNotices()` | `<BackendNotices>` without its markup: whether this notice region is the one the page shows, and the order its notices come in. |
+| `useAccessDenied()` | `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account). |
+| `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
+| `useLegalStorage()` | `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice. |
+| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site. |
+| `useLegalVersion()` | `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees. |
+| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`. |
+| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14). |
+| `useAdminInbox()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/backend.ts`. |
 | `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
-| `formatBillingAmount()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
-| `useBackendConfig()` | `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to destructure. |
+| `formatMoney()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
+| `useBackendConfig()` | `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read. |
 | `useLabels()` | The labels of one packaged component's group, resolved for the person reading them. |
-| `useBackendPagePath()` | Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy). |
+| `usePagePath()` | Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy). |
 | `useReturnPath()` | Where the person goes once a page that interrupted them is done: the page they were headed for, from the `?redirect=` the sign-in and the first-run redirect carry (kept to a path on this site, so a link can never send them elsewhere, and never to the sign-in page, which would ask them to sign in again), else where sign-in lands (`redirects.afterSignIn`, `/` without it). |
-| `useEmailStatus()` | Reactive delivery status for a sent email. |
-| `useSandboxInbox()` | The mail a test address received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox. |
+| `useAuthForm()` | `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, opening on the way this browser last signed in, with saved passkeys in the email field's autofill, and past the passkey offer in a browser that cannot run one; with the form's heading and words. |
+| `useReauthenticateDialog()` | `<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, open only in the one dialog whose turn it is, with whether this browser can use a passkey and the dialog's words. |
+| `useConsentPrompt()` | `<ConsentPrompt>` without its markup: the consents a person has not given at their current version, the age when it was never answered, and the optional storage question after them, answered one at a time. |
+| `useOnboardingFlow()` | `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan. |
+| `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
+| `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
+| `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
+| `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did. |
+| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
+| `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one. |
+| `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
+| `useEmailStatus()` | Reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank). |
+| `useSandboxInbox()` | The mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox. |
 | `useWorkflowStatus()` | Reactively track a durable Workflow's status. |
 | `useAiStream()` | Drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`). |
 | `useJob()` | One queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed. |
@@ -101,7 +127,7 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<ReauthenticateDialog>` | "Confirm it's you": the dialog a sensitive action opens when the server refuses it as `reauthentication_required`. |
 | `<ProfileSettings>` | Account profile: identity chrome (avatar initials, verification / role / workspace badges), display-name editing, the email change, by a code from each address, and, with `@nuxtjs/i18n` and two locales or more, the person's language, which their emails are written in. |
 | `<SecuritySettings>` | Everything that guards the account: passkey management (add / inline rename / remove), active device sessions (revoke one / revoke others), the latest sign-ins from a new device (each signs its session out while it lasts), and signing this browser out. |
-| `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `setupAccount({ consents })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
+| `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `defineBackend({ account: { consents } })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
 | `<OnboardingFlow>` | The first run a new account sees once, at `/welcome`: a few short steps. |
 | `<ActivationChecklist>` | The first tasks that lead to value, with progress, for a page of your app: the tasks `defineActivation` declares, each ticked off when its event is recorded, "2 of 4 done", a link per open task and a Dismiss button. |
 | `<HowDidYouHear>` | One optional question after sign-up: "How did you hear about us?". |
@@ -109,16 +135,16 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<WorkspaceSettings>` | Workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
 | `<AcceptInvitation>` | Accept/decline UI for a workspace-invitation link (`/accept-invitation?id=<invitationId>` — the URL invitation emails point at). |
 | `<AuditLog>` | The activity trail as a list, a page at a time: the signed-in account's own (`scope="mine"`, the default), the active workspace's for its owners and admins (`scope="workspace"`), or every event for administrators (`scope="all"`). |
-| `<PricingTable>` | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, the scaffolded `getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
+| `<PricingTable>` | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, which reads `backend:getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
 | `<BillingCheckoutLink>` | A link that opens a checkout for the caller's billing entity. |
-| `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `generateCustomerPortalUrl`, on click. |
-| `<BillingHistory>` | The customer's past charges with their invoice links — every row read live from the billing provider (this package stores no order ledger), so what renders is what the provider will show on the invoice. |
-| `<UsageHistory>` | Metered consumption, event by event, straight from the provider's events API — the same records that drew the credit balance down. |
+| `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `createPortal`, on click. |
+| `<BillingHistory>` | The customer's past charges with their invoice links — every row read from the records the backend keeps of every paid order. |
+| `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its 14 days, then a confirm step, "Confirm withdrawal". |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, then a confirm step, "Confirm withdrawal". |
 | `<GiftForm>` | The gift form: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient's email, a note and a delivery day, then the purchaser's own checkout (`useGifts().send`). |
-| `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund behind a recent sign-in. |
+| `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund, asked first and behind a recent sign-in. |
 | `<ReferralCard>` | A person's referral link, with copy and share buttons and the disclosure of the reward: the link is `/r/<code>` on this site, made the first time the card is read. |
 | `<AdminUsers>` | Every account of the app, for its administrators: a search by address, a page at a time (`AdminUsersTable`), and a drawer with one account in full (`AdminUserDrawer`): its role, its ban, its device sessions and workspaces, and "Impersonate". |
 | `<AdminWorkspaces>` | Every workspace of the app, read-only, for its administrators: a search by name, a page at a time (`AdminWorkspacesTable`), and a drawer with one workspace's members and open invitations (`AdminWorkspaceDrawer`). |
@@ -126,15 +152,15 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<BackendNotices>` | One region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements. |
 | `<AccessDenied>` | What a signed-in person sees when a page is not open to them: the page guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`) on the module's error page or your app's `error.vue`, or a refusal of your own. |
 | `<ConnectionStatus>` | The live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile. |
-| `<UploadField>` | A labelled file field that uploads through the upload URL `setupStorage` mints, then calls `claim`, where the deployment checks the file. |
+| `<UploadField>` | A labelled file field that uploads through the upload URL the storage domain mints, then calls `claim`, where the deployment checks the file. |
 | `<NotificationInbox>` | What the app told a person, in the app: a button whose accessible name carries the unread count, and the list it opens on the browser's own popover, newest first. |
 | `<ContactForm>` | A contact form for visitors, and a feedback form for signed-in people: the same component. |
-| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it. |
+| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it, and the "Confirm it's you" dialog of a sensitive action once one needs it. |
 | `<AiLabel>` | The visible "AI-generated" label the EU AI Act (Art. 50) asks for, beside an image or a text a model made. |
 | `<LegalProcessors>` | The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. |
 | `<LegalStorage>` | Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. |
 | `<LegalDetail>` | One of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator. |
-| `<LegalVersion>` | The version of one of your documents, as `setupAccount({ consents })` declares it in `backend/account.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
+| `<LegalVersion>` | The version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
 | `<LegalContactPoints>` | The single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`. |
 | `<LegalModeration>` | How content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person. |
 
@@ -144,7 +170,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 
 - Nitro auto-imports, in server code: `backendAuth`.
 - Route middleware:  sends a signed-out visitor to sign in.
-- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule.
+- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule.
 
 ## Pages
 
@@ -152,7 +178,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 |---|---|---|
 | `acceptInvitation` | `/accept-invitation` | Where an invited person accepts a workspace invitation (private). |
 | `accessibility` | `/legal/accessibility` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". |
-| `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone without the `admin` role). |
+| `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). |
 | `gifts` | `/gifts` | The gifts a person sent and received, with resend, change, cancel and claim (private). |
 | `invite` | `/invite` | Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. |
 | `keepAccount` | `/account/keep` | Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). |
@@ -178,240 +204,298 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 |---|---|
 | `default` | The Nuxt module: list `'nuxt-backend'` in `modules`. |
 
-Types: `BackendAuthOptions`, `BackendAuthService`, `AccessDeniedData`, `AccessDeniedReason`, `PageAccessRules`, `AdminTabMeta`, `InstallableOptions`, `AuthProvider`, `ModuleRedirectsOptions`, `ModuleOptions`.
+Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 
-### `nuxt-backend/auth`
+### `nuxt-backend/server`
 
 | Export | What it is |
 |---|---|
-| `APIError` | Re-exported from `better-auth/api`. |
-| `resolveSignInMethod()` | Names a code sign-in (`/sign-in/email-otp`, which also signs a new account up) `email-otp`, and nothing else. |
-| `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
-| `setupAuth()` | The app's auth, from one call: the auth instance factory, the functions the scaffold re-exports. |
+| `defineBackend()` | The whole backend, from one call in `backend/backend.ts`. |
+| `BACKEND_ERRORS` | Every code the package throws, with the HTTP status an auth route answers it with and the validator its data is checked against where it is thrown. |
+| `backendError()` | Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. |
+| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
+| `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
+| `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
+| `isReportable()` | Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). |
+| `MONITORING_TAGS` | The tags an event about a backend call carries. |
+| `reportError()` | Report an error to the monitoring service, from an action. |
+| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
+| `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
+| `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
+| `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
+| `SECOND` | Re-exported from `@convex-dev/rate-limiter`. |
+| `withCheckIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
+| `withReporting()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
 
-Types: `BackendPaths`, `AuthMutationCtx`, `AuthEmail`, `AuthRateLimitName`, `AuthRateLimiter`, `AuthCreatedUser`, `OnUserCreated`, `AuthDeletedUser`, `OnUserDeleted`, `CanSignInPurpose`, `CanSignInInput`, `CanSignInVerdict`, `CanSignIn`, `AuthAccount`, `AuthAudit`, `AuthIntegrations`, `AdminPluginOptions`, `WorkspaceOptions`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceCreatedEvent`, `WorkspaceMemberEvent`, `WorkspaceInviteInput`, `AuthAccess`, `SetupAuthOptions`, `AuthSetupComponents`, `DeviceSession`, `SignInAlert`.
+Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Policy`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`.
+
+### `nuxt-backend/api`
+
+| Export | What it is |
+|---|---|
+| `acceptSaveOffer` | `backend:acceptSaveOffer`: a public action of billing, with the `billing` key. |
+| `admitEmails` | `backend:admitEmails`: a public mutation of access. |
+| `admitWaitlist` | `backend:admitWaitlist`: a public mutation of waitlist. |
+| `appealDecision` | `backend:appealDecision`: a public mutation of admin, with the `admin.reports` key. |
+| `authConfig` | `backend:authConfig`: a public query of auth. |
+| `cancelAccountDeletion` | `backend:cancelAccountDeletion`: a public mutation of account. |
+| `cancelAnnouncement` | `backend:cancelAnnouncement`: a public action of email. |
+| `cancelGift` | `backend:cancelGift`: a public action of billing, with the `billing` key. |
+| `cancelPlanChange` | `backend:cancelPlanChange`: a public action of billing, with the `billing` key. |
+| `cancelSubscription` | `backend:cancelSubscription`: a public action of billing, with the `billing` key. |
+| `changeGiftRecipient` | `backend:changeGiftRecipient`: a public action of billing, with the `billing` key. |
+| `changePlan` | `backend:changePlan`: a public action of billing, with the `billing` key. |
+| `checkInvite` | `backend:checkInvite`: a public mutation of access. |
+| `chooseStorage` | `backend:chooseStorage`: a public mutation of account. |
+| `claimGift` | `backend:claimGift`: a public action of billing, with the `billing` key. |
+| `claimReferral` | `backend:claimReferral`: a public mutation of referrals, with the `referrals` key. |
+| `completeOnboarding` | `backend:completeOnboarding`: a public mutation of account. |
+| `confirmEmailTopic` | `backend:confirmEmailTopic`: a public mutation of email. |
+| `createCheckout` | `backend:createCheckout`: a public action of billing, with the `billing` key. |
+| `createGiftCheckout` | `backend:createGiftCheckout`: a public action of billing, with the `billing` key. |
+| `createInvite` | `backend:createInvite`: a public mutation of access. |
+| `createPortal` | `backend:createPortal`: a public action of billing, with the `billing` key. |
+| `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
+| `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
+| `declineWaitlist` | `backend:declineWaitlist`: a public mutation of waitlist. |
+| `dismissActivation` | `backend:dismissActivation`: a public mutation of events. |
+| `dismissAnnouncement` | `backend:dismissAnnouncement`: a public mutation of email. |
+| `emailInvitations` | `backend:emailInvitations`: an internal action of access. |
+| `enableShareLink` | `backend:enableShareLink`: a public mutation of storage. |
+| `endAnnouncement` | `backend:endAnnouncement`: a public mutation of email. |
+| `ensureReferralCode` | `backend:ensureReferralCode`: a public mutation of referrals, with the `referrals` key. |
+| `exportAccountData` | `backend:exportAccountData`: a public action of account. |
+| `flagCrime` | `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. |
+| `generateUploadUrl` | `backend:generateUploadUrl`: a public mutation of storage. |
+| `getAccessPhase` | `backend:getAccessPhase`: a public query of access. |
+| `getAccountDeletion` | `backend:getAccountDeletion`: a public query of account. |
+| `getAccountExport` | `backend:getAccountExport`: a public query of account. |
+| `getActivation` | `backend:getActivation`: a public query of events. |
+| `getAdminAccess` | `backend:getAdminAccess`: a public query of access. |
+| `getAdminAnnouncements` | `backend:getAdminAnnouncements`: a public query of email. |
+| `getAdminBilling` | `backend:getAdminBilling`: a public query of billing, with the `billing` key. |
+| `getAdminCosts` | `backend:getAdminCosts`: a public query of ai, with the `ai` key. |
+| `getAdminFunnel` | `backend:getAdminFunnel`: a public query of admin. |
+| `getAdminInbox` | `backend:getAdminInbox`: a public query of email. |
+| `getAdminReferrals` | `backend:getAdminReferrals`: a public query of referrals, with the `referrals` key. |
+| `getAdminReports` | `backend:getAdminReports`: a public query of admin, with the `admin.reports` key. |
+| `getAdminRevenue` | `backend:getAdminRevenue`: a public action of billing, with the `billing` key. |
+| `getAdminUser` | `backend:getAdminUser`: a public query of admin. |
+| `getAdminWaitlist` | `backend:getAdminWaitlist`: a public query of waitlist. |
+| `getAdminWaitlistCaps` | `backend:getAdminWaitlistCaps`: a public action of waitlist. |
+| `getAdminWorkspace` | `backend:getAdminWorkspace`: a public query of admin. |
+| `getAppeal` | `backend:getAppeal`: a public query of admin, with the `admin.reports` key. |
+| `getAuthUser` | `backend:getAuthUser`: a public query of auth. |
+| `getBilling` | `backend:getBilling`: a public query of billing, with the `billing` key. |
+| `getCancelFlow` | `backend:getCancelFlow`: a public query of billing, with the `billing` key. |
+| `getConsentTerms` | `backend:getConsentTerms`: a public query of account. |
+| `getConsents` | `backend:getConsents`: a public query of account. |
+| `getCredits` | `backend:getCredits`: a public query of billing, with the `billing` key. |
+| `getEmailLink` | `backend:getEmailLink`: a public query of email. |
+| `getEmailPreferences` | `backend:getEmailPreferences`: a public query of email. |
+| `getEmailStatus` | `backend:getEmailStatus`: a public query of email. |
+| `getFeatures` | `backend:getFeatures`: a public query of billing, with the `billing` key. |
+| `getFileUrl` | `backend:getFileUrl`: a public query of storage. |
+| `getFlags` | `backend:getFlags`: a public query of flags. |
+| `getInvoiceUrl` | `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. |
+| `getMemberTicket` | `backend:getMemberTicket`: a public query of access, with the `access.memberTickets` key. |
+| `getModerationStatement` | `backend:getModerationStatement`: a public query of ai, with the `ai` key. |
+| `getNotificationChannels` | `backend:getNotificationChannels`: a public query of notifications. |
+| `getOnboarding` | `backend:getOnboarding`: a public query of account. |
+| `getPricing` | `backend:getPricing`: a public query of billing, with the `billing` key. |
+| `getPushConfig` | `backend:getPushConfig`: a public query of notifications. |
+| `getReferralPreview` | `backend:getReferralPreview`: a public query of referrals, with the `referrals` key. |
+| `getReferrals` | `backend:getReferrals`: a public query of referrals, with the `referrals` key. |
+| `getSandboxInbox` | `backend:getSandboxInbox`: a public action of email. |
+| `getShareLink` | `backend:getShareLink`: a public query of storage. |
+| `getSource` | `backend:getSource`: a public query of events. |
+| `getUnreadCount` | `backend:getUnreadCount`: a public query of notifications. |
+| `getWaitlistQuestions` | `backend:getWaitlistQuestions`: a public query of waitlist. |
+| `getWaitlistStatus` | `backend:getWaitlistStatus`: a public query of waitlist. |
+| `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
+| `grantConsent` | `backend:grantConsent`: a public mutation of account. |
+| `issueMemberTicket` | `backend:issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key. |
+| `joinWaitlist` | `backend:joinWaitlist`: a public action of waitlist. |
+| `leaveRoom` | `backend:leaveRoom`: a public mutation of presence, with the `presence` key. |
+| `leaveWaitlist` | `backend:leaveWaitlist`: a public mutation of waitlist. |
+| `liftSuppression` | `backend:liftSuppression`: a public action of email. |
+| `listActivity` | `backend:listActivity`: a public query of events. |
+| `listAdminActivity` | `backend:listAdminActivity`: a public query of events. |
+| `listAdminFlags` | `backend:listAdminFlags`: a public query of flags. |
+| `listAdminModerationFlags` | `backend:listAdminModerationFlags`: a public query of ai, with the `ai` key. |
+| `listAdminSuppressions` | `backend:listAdminSuppressions`: a public query of email. |
+| `listAdminUsers` | `backend:listAdminUsers`: a public query of admin. |
+| `listAdminWebhooks` | `backend:listAdminWebhooks`: a public query of webhooks. |
+| `listAdminWorkspaces` | `backend:listAdminWorkspaces`: a public query of admin. |
+| `listAnnouncements` | `backend:listAnnouncements`: a public query of email. |
+| `listGifts` | `backend:listGifts`: a public query of billing, with the `billing` key. |
+| `listNotifications` | `backend:listNotifications`: a public query of notifications. |
+| `listOrders` | `backend:listOrders`: a public action of billing, with the `billing` key. |
+| `listRoomMembers` | `backend:listRoomMembers`: a public query of presence, with the `presence` key. |
+| `listSessions` | `backend:listSessions`: a public query of auth. |
+| `listSignInAlerts` | `backend:listSignInAlerts`: a public query of auth. |
+| `listUsageEvents` | `backend:listUsageEvents`: a public action of billing, with the `billing` key. |
+| `listWorkspaceActivity` | `backend:listWorkspaceActivity`: a public query of events. |
+| `markNotificationsRead` | `backend:markNotificationsRead`: a public mutation of notifications. |
+| `noteWaitlist` | `backend:noteWaitlist`: a public mutation of waitlist. |
+| `pauseSubscription` | `backend:pauseSubscription`: a public action of billing, with the `billing` key. |
+| `planWaitlistWave` | `backend:planWaitlistWave`: a public mutation of waitlist. |
+| `previewAnnouncement` | `backend:previewAnnouncement`: a public mutation of email. |
+| `previewEmails` | `backend:previewEmails`: an internal query of email. |
+| `publishAnnouncement` | `backend:publishAnnouncement`: a public mutation of email. |
+| `recordSource` | `backend:recordSource`: a public mutation of events. |
+| `recordTimeZone` | `backend:recordTimeZone`: a public mutation of email. |
+| `refundOrder` | `backend:refundOrder`: a public action of billing, with the `billing` key. |
+| `replayWebhook` | `backend:replayWebhook`: a public action of webhooks. |
+| `replyToInbox` | `backend:replyToInbox`: a public action of email. |
+| `reportContent` | `backend:reportContent`: a public mutation of admin, with the `admin.reports` key. |
+| `rescheduleGift` | `backend:rescheduleGift`: a public action of billing, with the `billing` key. |
+| `resendGift` | `backend:resendGift`: a public action of billing, with the `billing` key. |
+| `resolveReferral` | `backend:resolveReferral`: a public mutation of referrals, with the `referrals` key. |
+| `resumeSubscription` | `backend:resumeSubscription`: a public action of billing, with the `billing` key. |
+| `resyncEntitlements` | `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. |
+| `revokeInvite` | `backend:revokeInvite`: a public mutation of access. |
+| `revokeSession` | `backend:revokeSession`: a public mutation of auth. |
+| `revokeShareLink` | `backend:revokeShareLink`: a public mutation of storage. |
+| `runBillingEffects` | `backend:runBillingEffects`: an internal action of billing, with the `billing` key. |
+| `runDelivery` | `backend:runDelivery`: an internal action of notifications. |
+| `runErasure` | `backend:runErasure`: an internal action of account. |
+| `runGiftSweep` | `backend:runGiftSweep`: an internal action of billing, with the `billing` key. |
+| `runHooks` | `backend:runHooks`: an internal action of events. |
+| `runReferralSweep` | `backend:runReferralSweep`: an internal action of referrals, with the `referrals` key. |
+| `sendAnnouncement` | `backend:sendAnnouncement`: a public action of email. |
+| `sendEmailPreview` | `backend:sendEmailPreview`: an internal mutation of email. |
+| `sendHeartbeat` | `backend:sendHeartbeat`: a public mutation of presence, with the `presence` key. |
+| `sendNotice` | `backend:sendNotice`: a public action of admin, with the `admin.reports` key. |
+| `setAccessPhase` | `backend:setAccessPhase`: a public mutation of access. |
+| `setEmailTopic` | `backend:setEmailTopic`: a public mutation of email. |
+| `setFlag` | `backend:setFlag`: a public mutation of flags. |
+| `setNotificationChannel` | `backend:setNotificationChannel`: a public mutation of notifications. |
+| `setReferralSharing` | `backend:setReferralSharing`: a public mutation of referrals, with the `referrals` key. |
+| `setUserRole` | `backend:setUserRole`: an internal mutation of auth. |
+| `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
+| `submitContactMessage` | `backend:submitContactMessage`: a public action of email, with the `email.contact` key. |
+| `subscribePush` | `backend:subscribePush`: a public mutation of notifications. |
+| `syncEmail` | `backend:syncEmail`: an internal action of email. |
+| `syncEntitlements` | `backend:syncEntitlements`: a public action of billing, with the `billing` key. |
+| `syncInbound` | `backend:syncInbound`: an internal action of email. |
+| `uncancelSubscription` | `backend:uncancelSubscription`: a public action of billing, with the `billing` key. |
+| `unsubscribeAllTopics` | `backend:unsubscribeAllTopics`: a public mutation of email. |
+| `unsubscribeByLink` | `backend:unsubscribeByLink`: a public mutation of email. |
+| `unsubscribePush` | `backend:unsubscribePush`: a public mutation of notifications. |
+| `updateProfile` | `backend:updateProfile`: a public mutation of auth. |
+| `withdraw` | `backend:withdraw`: a public action of billing, with the `billing` key. |
+| `withdrawConsent` | `backend:withdrawConsent`: a public mutation of account. |
 
 ### `nuxt-backend/http`
 
 | Export | What it is |
 |---|---|
-| `registerBackendRoutes()` | Mount every route the backend serves on the app's HTTP router: the auth routes, the billing and email webhooks, the metered AI stream, and the health. |
+| `default` | The router of an app `defineBackend` wires: the auth routes, the billing and email webhooks, the AI stream, the file route and the health, mounted from the instance in `backend/backend.ts`. |
 
-Types: `RegisterBackendRoutesOptions`.
-
-### `nuxt-backend/functions`
+### `nuxt-backend/auth`
 
 | Export | What it is |
 |---|---|
-| `BACKEND_ERRORS` | Every code the package throws, with the HTTP status an auth route answers it with and the validator its data is checked against where it is thrown. |
-| `backendError()` | Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. |
-| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
-| `RECENT_SIGN_IN_SECONDS` | How recent a sign-in a sensitive action takes, in seconds: ten minutes. |
-| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by scaffold function (`module:export`, as the client calls it). |
-| `defineRetention()` | Delete a table's rows once they pass an age, a batch per transaction, until none is left. |
-| `scheduleRetention()` | Start every retention rule that has a `schedule` from your `backend/crons.ts`: one cron each, named after the rule's `fn`. |
-| `normalizeEmail()` | The address trimmed and lower-cased: the form to store and compare it in, so `Ana@Example.com ` and `ana@example.com` are one person. |
-| `randomToken()` | A random token from the platform's secure random source: 32 bytes by default, written as 43 URL-safe characters (`A-Z a-z 0-9 - _`), so it goes into a path or a query as it is. |
-| `sha256Hex()` | The text's SHA-256 as 64 lower-case hex characters, from its UTF-8 bytes. |
-| `createFunctions()` | Every access tier of your backend, from one call in `backend/functions.ts`: each a drop-in `{ query, mutation, action }` that checks the caller before the handler runs. |
-| `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
+| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
+| `IMPERSONATION_TTL` | How long a session an administrator opens by impersonating an account lasts, in milliseconds: thirty minutes, the longest the package allows. |
+| `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
+| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `BackendError`, `BackendErrorArgs`, `BackendErrorCode`, `BackendErrorData`, `BackendErrorPayload`, `RetentionArgs`, `RetentionOptions`, `RetentionResult`, `RetentionSchedule`, `SensitiveAction`, `SensitiveLimit`, `AuthorizationComponents`, `AuthorizationCtx`, `FunctionUser`, `AuthorizationWorkspace`, `CallerRule`, `FunctionWorkspace`, `FunctionDeclaration`, `FunctionsRateLimiter`, `FunctionsBilling`, `FunctionsComponents`, `CreateFunctionsOptions`.
-
-### `nuxt-backend/app`
-
-| Export | What it is |
-|---|---|
-| `backendEnv` | Environment variables the backend reads, in two tiers. |
-| `backendEnvironment()` | The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT` says: `development`, `preview`, `sandbox` or `production`. |
-
-Types: `BackendEnv`, `BackendEnvironment`.
+Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/billing`
 
 | Export | What it is |
 |---|---|
-| `defineBillingCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
-| `ALL_BILLING_EVENTS` | The provider's full webhook catalog. |
-| `billingProviderName()` | The provider `BILLING_PROVIDER` names, `polar` when it is unset. |
-| `commerceProviderFromEnv()` | The adapter the deployment's env names: `BILLING_PROVIDER`, the key in `BILLING_ACCESS_TOKEN`, and the provider's sandbox everywhere but production. |
-| `consentFromMetadata()` | The proof an order's metadata carries back in a webhook, or `null` when the checkout had none. |
-| `consentMetadata()` | The proof as checkout metadata. |
-| `createCommerceProvider()` | The adapter for `name`. |
-| `DIGITAL_CONTENT_CONSENT_TEXT` | The checkbox's text, in English. |
-| `DIGITAL_CONTENT_CONSENT_VERSION` | The version of the wording below: bump it whenever the text changes, so a record names what was shown. |
-| `PROVIDER_CAPABILITIES` | What each provider's API offers, checked against its docs on 2026-11-24. |
-| `ProviderHttpError` | A provider's HTTP answer that was not a success. |
-| `ProviderUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
-| `recordDigitalContentConsent()` | The proof for a checkout of digital content, from what the page sent: it refuses unless `accepted` is the literal `true` (a pre-ticked box or a missing field is no consent), and hashes the text the page showed. |
-| `webhookSecretsFromEnv()` | The webhook secrets the env accepts: a rotation list, first entry primary. |
-| `createCommerceWebhookHandler()` | The handler an app passes as `billing.webhookHandler` to `registerBackendRoutes` for an adapter provider. |
-| `setupReferrals()` | Set the referral program up in its own backend file (`backend/referrals.ts`). |
-| `setupBilling()` | Configure billing for subscriptions, discounts, prepaid credits, and gift purchases — linked to your auth users and cached reactively inside the `backend` component (so consumers add nothing to their own schema). |
+| `defineCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
+| `BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
+| `DIGITAL_CONSENT` | The checkbox for digital content delivered at once: `text` is its label in English, for you to translate with your own, and `version` names that wording in the proof a checkout with `digitalConsent: true` keeps. |
+| `BILLING_CAPABILITIES` | What each provider's API can do, as values: the one source the runtime, the doctor and the docs read. |
+| `BillingHttpError` | A provider's HTTP answer that was not a success. |
+| `BillingUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
 
-Types: `BillingRateLimiter`, `DiscountInput`, `ProrationBehavior`, `ClientProrationBehavior`, `CancellationReason`, `RefundReason`, `SubscriptionTarget`, `UpdateSubscriptionOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `CurrentSubscriptions`, `OrdersOptions`, `BillingOrder`, `BillingPage`, `UsageHistoryOptions`, `UsageEvent`, `RefundOrderOptions`, `RefundRecord`, `DiscountListOptions`, `BillingDiscounts`, `ApplyDiscountOptions`, `CheckoutPrefill`, `CampaignAttribution`, `CheckoutTrial`, `CheckoutOptions`, `ServerCheckoutOptions`, `FeatureCheckOptions`, `BenefitKind`, `EntitlementBenefit`, `EntitlementMeter`, `CustomerEntitlements`, `CreditMeterConfig`, `BillingCatalogIds`, `CatalogPassIds`, `BillingCatalogDiscount`, `SpendCreditsEvent`, `SpendReservation`, `RefundCreditsEvent`, `CostReport`, `GiftRecord`, `GiftTask`, `PricedCredits`, `PricedTrial`, `PricedPlanPrice`, `PricedPlan`, `PricedPlanGift`, `PricedGiftLength`, `PricedPack`, `PricedOffer`, `PricedPromotion`, `Pricing`, `QuotaUsage`, `BillingWebhookEventHandlers`, `SaveOfferTerms`, `BillingComponents`, `BillingEmail`, `BillingEntity`, `BillingAccessRule`, `BillingEntityCtx`, `EntityProfile`, `SetupBillingConfig`, `CommerceConfig`, `AccountBillingErasure`, `AccountBillingErasureInput`, `AccountBillingExport`, `AccountBillingRecord`, `Billing`, `BillingAudit`, `BillingLifecycle`, `CancelFlowState`, `CancelOutcome`, `BillingConsole`, `SaveOffer`, `SaveOfferRule`, `WithdrawalPeriod`, `MeterUsage`, `RevenueCancellations`, `RevenueInterval`, `RevenueMetric`, `RevenueOptions`, `RevenuePeriod`, `RevenueReport`, `RevenueValues`, `BillingCatalog`, `CatalogCreditGrant`, `CatalogCurrencyPrices`, `CatalogDiscount`, `CatalogDiscountDuration`, `CatalogDiscountProducts`, `CatalogDiscountTerms`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPackPrices`, `CatalogPlan`, `CatalogPlanCreditGrant`, `CatalogPlanGift`, `CatalogPlanPrices`, `CatalogQuota`, `MeterUnit`, `BillingProviderName`, `ChangePlanRequest`, `CheckoutCustomer`, `CheckoutRequest`, `CheckoutSession`, `CommerceProvider`, `DigitalContentConsent`, `InvoiceAnswer`, `NeutralBillingEvent`, `NeutralOrder`, `NeutralRefund`, `NeutralSubscription`, `NeutralSubscriptionStatus`, `ProviderCapabilities`, `ProviderEnvironment`, `ProviderOptions`, `RefundRequest`, `VerifiedDelivery`, `CommerceEventHandler`, `CommerceWebhookOptions`, `BillingLaunch`, `BillingLaunchReason`, `ClaimRefusal`, `DueReferral`, `ReferralCodeView`, `ReferralComponents`, `ReferralRefs`, `ReferralConsole`, `ReferralConsoleRow`, `ReferralConsoleRows`, `ReferralEntry`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralsApi`, `ReferralsView`, `ReferredOffer`, `ReferrerOffer`, `SetupReferralsOptions`, `StoredTerms`, `ReferralCaps`, `ReferralRewards`, `ReferralState`, `ReferralTerms`, `ReferredReward`, `ReferrerReward`.
+Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `OrdersOptions`, `Order`, `BillingPage`, `UsageOptions`, `UsageEvent`, `RefundOrderOptions`, `DiscountListOptions`, `ApplyDiscountOptions`, `CheckoutOptions`, `FeatureCheckOptions`, `Entitlements`, `CatalogIds`, `Discount`, `SpendCreditsOptions`, `Reservation`, `RefundCreditsOptions`, `Gift`, `Price`, `Plan`, `Pack`, `Pricing`, `Quota`, `Billing`, `Subscription`, `PlanChange`, `PlanPass`, `CreditBalance`, `OpenCheckout`, `BillingEntity`, `BillingEvent`, `CancelFlow`, `AdminBilling`, `SaveOffer`, `Withdrawal`, `RevenueMetric`, `RevenueOptions`, `AdminRevenue`, `Catalog`, `CatalogDiscount`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPlan`, `CatalogQuota`, `BillingCapabilities`, `BillingProvider`, `BillingProviderName`, `Checkout`, `Invoice`, `OrderReason`, `OrderStatus`, `ProviderOrder`, `ProviderSubscription`, `Refund`, `SubscriptionStatus`, `VerifiedDelivery`, `BillingLaunch`, `ReferralCode`, `AdminReferrals`, `Referral`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralOffer`, `BillingOptions`, `ReferralsOptions`.
 
 ### `nuxt-backend/email`
 
 | Export | What it is |
 |---|---|
-| `ALL_EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
-| `setupEmail()` | App-facing email helper over the `backend` component's email module: both **transactional** email (send / status / cancel + webhook) and **marketing** email (segments / contacts / broadcasts via the provider SDK). |
-| `escapeHtml()` | Escape text for HTML: `&`, `<`, `>`, `"` and `'`. |
-| `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
-| `html()` | A tagged template for an email's HTML: every value it interpolates is escaped (`escapeHtml`), so a name or anything else a user typed cannot put markup into an email your domain sends. |
-| `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
+| `EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
 | `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
+| `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
+| `html()` | A tagged template for an email's HTML: every value it interpolates is escaped, so a name or anything else a user typed cannot put markup into an email your domain sends. |
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
-| `plainName()` | A name someone typed as an email shows it: every link and bare domain taken out, whitespace collapsed, at most `max` characters; `undefined` when nothing is left. |
+| `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
 
-Types: `EmailBlock`, `DeletionCanceledEmailData`, `DeletionScheduledEmailData`, `EmailBrand`, `EmailChangedEmailData`, `EmailColors`, `EmailFonts`, `EmailLocalePaths`, `EmailMessage`, `EmailMessages`, `EmailPreview`, `EmailRenderContext`, `EmailScheme`, `EmailTemplateData`, `EmailTemplateName`, `EmailTemplateOverrides`, `EmailTemplates`, `EmailTheme`, `GiftEmailData`, `GiftPassEndingEmailData`, `RenewalReminderEmailData`, `WithdrawalReceiptEmailData`, `InviteEmailData`, `OtpEmailData`, `OtpPurpose`, `ResolvedEmailTheme`, `PasskeyRecoveredEmailData`, `NewDeviceEmailData`, `RequestOrigin`, `TopicConfirmationEmailData`, `TrustedHtml`, `WaitlistAdmittedEmailData`, `WaitlistConfirmationEmailData`, `WaitlistFriendJoinedEmailData`, `WelcomeEmailData`, `NoticeReceivedEmailData`, `NoticeDecidedEmailData`, `ContentRestrictedEmailData`, `AppealDecidedEmailData`, `NotificationEmailData`, `AppLabels`, `AppNotificationLabels`, `LabelParams`, `Translate`, `ClockTime`, `EmailCaps`, `EmailTopic`, `EmailTopics`, `TopicSource`, `TopicState`, `EmailLinkView`, `EmailPreferencesApi`, `EmailTopicPreference`, `EmailContactProperty`, `EmailSyncAction`, `EmailSyncLogEntry`, `EmailSyncReport`, `EmailAutomations`, `EmailLifecycle`, `EmailRunCtx`, `LifecycleFlow`, `LifecycleFlowOptions`, `LifecycleKind`, `Suppression`, `SuppressionOrigin`, `SuppressionsApi`, `SuppressionsPage`, `AnnouncementAudience`, `AnnouncementBroadcastState`, `AnnouncementRow`, `AnnouncementsApi`, `AnnouncementsConsole`, `LiveAnnouncement`, `PublishAnnouncementInput`, `ContactOptions`, `InboundMessage`, `InboundOptions`, `InboundRateLimiter`, `InboundSyncReport`, `InboxConsole`, `InboxRow`, `EmailComponents`, `SandboxMessage`, `EmailStatus`, `EmailRecord`, `SendEmailOptions`, `EmailWebhookEventType`, `EmailEventData`, `InboxEmailEventData`, `ContactEventData`, `ContactTopicsEventData`, `SuppressionEventData`, `TopicEventData`, `DomainEventData`, `EmailWebhookEvent`, `EmailWebhookEventHandlers`, `EmailRetention`, `SetupEmailOptions`, `Email`.
-
-### `nuxt-backend/presence`
-
-| Export | What it is |
-|---|---|
-| `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
-
-Types: `PresenceComponents`, `PresenceRoomCheck`, `SetupPresenceOptions`, `RoomMember`, `PresenceSetup`.
-
-### `nuxt-backend/rate-limit`
-
-| Export | What it is |
-|---|---|
-| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
-| `setupRateLimiter()` | Configure the Rate Limiter component, pre-seeded with `DEFAULT_LIMITS`. |
-| `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
-| `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
-| `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
-| `SECOND` | Re-exported from `@convex-dev/rate-limiter`. |
-
-Types: `RateLimiterComponents`, `RateLimitConfig`.
-
-### `nuxt-backend/search`
-
-| Export | What it is |
-|---|---|
-| `search()` | A fluent, type-safe builder over Convex's native full-text search. |
-| `defineSearch()` | Define a ready-to-call Convex search query from a search-index config. |
-
-Types: `SearchConfig`.
-
-### `nuxt-backend/audit`
-
-| Export | What it is |
-|---|---|
-| `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
-| `BACKEND_EVENTS` | The package's event kinds, by type. |
-| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it was recorded (epoch ms). |
-| `setupAudit()` | The shared event path: record an event of the package's catalog or of your own, read the activity trail back, and hear of every event. |
-
-Types: `CampaignTouch`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `BackendEventData`, `BackendEventDefinition`, `BackendEventType`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `OnBackendEvent`, `BackendEventActor`, `BackendEventInput`, `RecordedEventResult`, `AuditParty`, `AuditEntry`, `AuditPage`, `AuditApi`, `SourceView`, `AuditCtx`, `Audit`, `SetupAuditOptions`, `AuditComponents`.
-
-### `nuxt-backend/access`
-
-| Export | What it is |
-|---|---|
-| `setupAccess()` | Launch your app in phases: early access with a waitlist, then invite only, then public. |
-| `setupWaitlist()` | Run a waitlist for early access: joins proven by the sign-in code (the double opt-in), a place for everyone waiting, a boost for each friend who joins through their link, waves an administrator admits from the console's Waitlist tab, and a mirror of the people who asked for launch news to the email provider. |
-| `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
-
-Types: `AccessCtx`, `AccessWriteCtx`, `AccessPhaseState`, `AccessInvite`, `AccessMemberTicket`, `AccessAdmission`, `AccessConsole`, `AdmitResult`, `AccessApi`, `MemberTicket`, `MemberTicketsOptions`, `MemberTicketsApi`, `MemberTickets`, `Access`, `SetupAccessOptions`, `AccessEmail`, `AccessComponents`, `SetupWaitlistOptions`, `Waitlist`, `WaitlistApi`, `WaitlistCaps`, `WaitlistConsole`, `WaitlistEntryRow`, `WaitlistPlace`, `WaitlistStatusView`, `WaitlistWaveStanding`, `WaitlistBoostOptions`, `WaitlistBoostRule`, `WaitlistOptions`, `WaitlistQuestions`, `WaitlistRule`, `WaitlistStatus`, `AccessPhase`, `AccessTicket`, `InviteKind`, `InviteStatus`.
-
-### `nuxt-backend/account`
-
-| Export | What it is |
-|---|---|
-| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
-| `setupAccount()` | Export and complete erasure of an account. |
-
-Types: `ConsentDeclaration`, `ConsentDeclarations`, `StorageChoice`, `StoragePurpose`, `AccountDataRecord`, `AccountDataSourceKey`, `ErasureAction`, `ErasureKey`, `AccountDataSource`, `SetupAccountOptions`, `OnboardingState`, `AccountConsentCtx`, `AccountGate`, `ConsentView`, `ConsentTerms`, `ConsentsView`, `AccountExportPart`, `AccountExport`, `AccountDeletion`, `AccountExportStatus`, `AccountErasurePlan`, `AccountErasureTarget`, `AccountWriteCtx`, `AccountReadCtx`, `Account`, `AccountComponents`.
-
-### `nuxt-backend/admin`
-
-| Export | What it is |
-|---|---|
-| `setupWebhooks()` | The webhook delivery log and its replay, for administrators: the two functions `backend/webhooks.ts` re-exports, behind the admin console's Webhooks tab and DevTools' webhook feed. |
-| `IMPERSONATION_SESSION_SECONDS` | How long a session an administrator opens by impersonating an account lasts, in seconds: thirty minutes, the longest the package allows. |
-| `setupAdmin()` | The implementation of both. |
-
-Types: `SetupWebhooksOptions`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `Webhooks`, `WebhooksApi`, `WebhooksComponents`, `WebhookService`, `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `AppealView`, `DescribedSubject`, `NoticeInput`, `ReportAppeal`, `ReportedSubject`, `ReportNotice`, `ReportReason`, `ReportsApi`, `ReportsConsole`, `ReportsOptions`, `ReportSubject`, `AdminUser`, `AdminUserPage`, `AdminMembership`, `AdminSession`, `AdminUserDetail`, `AdminWorkspace`, `AdminWorkspacePage`, `AdminWorkspaceMember`, `AdminInvitation`, `AdminWorkspaceDetail`, `AdminApi`, `Admin`, `SetupAdminOptions`, `SetupAdminReportsOptions`, `AdminWithReports`, `AdminComponents`.
-
-### `nuxt-backend/flags`
-
-| Export | What it is |
-|---|---|
-| `setupFlags()` | Feature flags, evaluated inside your own queries and mutations, and the package's kill switches. |
-| `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
-| `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
-| `FLAG_TARGETS_MAX` | The most ids (or plan keys) one target list of an override names. |
-| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1: a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer. |
-| `MAINTENANCE_MESSAGE_MAX` | The longest maintenance message, in characters. |
-| `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
-
-Types: `FlagValues`, `ExperimentVariantResult`, `ExperimentResult`, `AdminFlag`, `FlagsApi`, `FlagCtx`, `FlagWriteCtx`, `Flags`, `SetupFlagsOptions`, `FlagsComponents`, `ExperimentVerdict`, `RateInterval`, `BackendFlag`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `FlagSubject`, `PausableService`.
-
-### `nuxt-backend/workflows`
-
-| Export | What it is |
-|---|---|
-| `setupWorkflows()` | Configure the Workflow component for durable, long-running, multi-step functions. |
-| `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
-
-Types: `WorkflowId`, `WorkflowStatus`, `WorkflowComponents`, `EmailSequenceStep`.
+Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailBroadcast`, `EmailContact`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailSegment`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
 
 ### `nuxt-backend/ai`
 
 | Export | What it is |
 |---|---|
-| `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
-| `setupAi()` | Configure the AI rails over billing + rate limiting + streaming. |
-| `arachnidShield()` | Project Arachnid Shield (the Canadian Centre for Child Protection): a match of an image's hashes against known child sexual abuse material, free once your organization is vetted. |
-| `azureContentSafety()` | Azure AI Content Safety, on your own Azure resource: text and images, in the region you created it in (processing stays there, and inputs are neither stored nor trained on). |
-| `openaiModeration()` | OpenAI's moderation endpoint (`omni-moderation-latest`), free with an OpenAI API key: text and images. |
 | `DEFAULT_THRESHOLDS` | The score at or above which a category flags the content. |
 | `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
-| `defineJobQueue()` | Declare the app's generation queue, once, in `backend/jobs.ts`: kinds of jobs (`jobs.define`) run their steps (`jobs.step`) in a fair line with tiers from plan features, each model under a limit that adapts to `429`s, credits held while a job waits, charged when it starts and refunded when it fails, and each job's cost reported to the billing provider. |
-| `vJobEnd` | How a job ended, as `onJobEnd` receives it: use these as your function's `args` (`internalMutation({ args: vJobEnd, handler })`). |
-| `vOwedCharge` | How an owed charge ended, as `onOwedCharge` receives it: use these as your function's `args` (`internalMutation({ args: vOwedCharge, handler })`). |
+| `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
+| `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
 
-Types: `AiRateLimiter`, `AiComponents`, `AiBudget`, `AiSpendLimit`, `CreditsBalanceEvent`, `AiCreditsConfig`, `AiModel`, `AiGateway`, `ModelRoutes`, `InferenceRegion`, `MeteredModel`, `ModelStatus`, `SetupAiConfig`, `AiGuestConfig`, `GuestClaim`, `MeteredUsage`, `FinalizedCost`, `ReportedCost`, `MeteredCost`, `MeteredContext`, `MeteredActionConfig`, `MeteredStreamConfig`, `PersonCost`, `AiCosts`, `AiApi`, `Ai`, `ModelPrice`, `TokenPriceTable`, `TokenUsage`, `GeneratedImage`, `ImageStoreContext`, `JobProvenance`, `ProvenanceConfig`, `StoreImageOptions`, `Chat`, `ChatConfig`, `ChatMessage`, `ChatReply`, `ChatThread`, `AiEmbeddingModel`, `Knowledge`, `KnowledgeAddCost`, `KnowledgeApi`, `KnowledgeConfig`, `KnowledgeDocument`, `KnowledgePassage`, `ModerationConfig`, `ModerationCtx`, `ModerationFlag`, `ModerationInput`, `ModerationLog`, `ModerationStatement`, `ModerationSubject`, `ModerationVerdict`, `AzureContentSafetyOptions`, `KnownAbuseProvider`, `ModerationImage`, `ModerationProvider`, `ProviderEnv`, `ProviderInput`, `CategoryScore`, `ModerationCategory`, `ProviderReading`, `AdminJobView`, `CancelOptions`, `DefineJobQueueOptions`, `EnqueueOptions`, `GuestJobs`, `JobContext`, `JobDefinition`, `JobChargeOptions`, `JobEnd`, `JobModelLimit`, `JobOwed`, `JobProgress`, `JobRecord`, `JobQueue`, `JobQueueApi`, `JobQueueComponents`, `JobStepContext`, `JobStepDefinition`, `JobTier`, `JobView`, `OnJobEnd`, `OnOwedCharge`, `OwedCharge`, `QueueChange`, `StepJob`, `StepResult`, `AiImageModel`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
-### `nuxt-backend/storage`
+### `nuxt-backend/data`
 
 | Export | What it is |
 |---|---|
-| `setupStorage()` | Checked uploads, expiring private URLs and share links on Convex file storage, kept in the `backend` component's storage beside one owner record per file: the orphan sweep, an account's export and its erasure see every file the app keeps. |
-| `DEFAULT_ACCEPTED_TYPES` | The types `setupStorage` keeps by default: raster images whose metadata it strips. |
-| `DEFAULT_MAX_FILE_SIZE` | The largest file `setupStorage` keeps by default: 10 MB. |
-| `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
-| `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
+| `search()` | A fluent, type-safe builder over Convex's native full-text search. |
+| `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
+| `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
+| `MAX_SIGNED_URL_TTL` | The longest a signed URL works: seven days. |
+| `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
 | `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
 
-Types: `FileOwner`, `StoredFile`, `ResolvedShareLink`, `ShareLinkState`, `MintedShareLink`, `StorageApi`, `StorageReadCtx`, `StorageWriteCtx`, `ShareCtx`, `ShareMutationCtx`, `EnabledShareLink`, `ShareableOptions`, `UploadSafety`, `AcceptUploadOptions`, `StorageQuota`, `SetupStorageOptions`, `Storage`, `StorageComponents`.
+Types: `RoomMember`, `PresenceOptions`, `SearchOptions`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
 
-### `nuxt-backend/notifications`
-
-| Export | What it is |
-|---|---|
-| `setupNotifications()` | The in-app inbox: what the backend recorded about a person, live, with the unread count and marking read, and the `notify` option that turns your own events into notifications. |
-
-Types: `ChannelGate`, `ChannelHandler`, `Delivery`, `NotificationAudience`, `NotificationChannel`, `NotificationEntity`, `NotificationFeature`, `NotificationKind`, `NotificationDestination`, `NotificationPlan`, `NotificationType`, `NotifyEvent`, `NotifyKind`, `NotifyOptions`, `NotificationParty`, `NotificationEntry`, `NotificationsPage`, `UnreadCount`, `MarkedRead`, `NotificationKindChoice`, `PushConfig`, `ScheduledDelivery`, `NotificationsApi`, `Notifications`, `NotificationsWriteCtx`, `ForgottenNotifications`, `NotificationsEmail`, `SetupNotificationsOptions`, `NotificationsComponents`.
-
-### `nuxt-backend/monitoring`
+### `nuxt-backend/access`
 
 | Export | What it is |
 |---|---|
-| `isReportable()` | Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). |
-| `MONITORING_TAGS` | The tags an event about a backend call carries. |
-| `reportError()` | Report an error to the monitoring service, from an action. |
-| `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
-| `reportingErrors()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
-| `checkingIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
+| `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
+| `MAX_MAINTENANCE_MESSAGE` | The longest maintenance message, in characters. |
 
-Types: `BackendCronSchedule`, `CheckInStatus`, `CronInterval`, `ReportErrorOptions`, `CheckInOptions`.
+Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `PausableService`, `AccessOptions`.
+
+### `nuxt-backend/flags`
+
+| Export | What it is |
+|---|---|
+| `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
+| `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
+| `MAX_FLAG_TARGETS` | The most ids (or plan keys) one target list of an override names. |
+| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1: a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer. |
+| `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
+
+Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`.
+
+### `nuxt-backend/events`
+
+| Export | What it is |
+|---|---|
+| `BACKEND_EVENTS` | The package's event kinds, by type. |
+| `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
+| `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
+
+Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `EventsOptions`.
+
+### `nuxt-backend/app`
+
+| Export | What it is |
+|---|---|
+| `env` | Environment variables the backend reads, in two tiers. |
+| `stage()` | The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT` says: `development`, `preview`, `sandbox` or `production`. |
+| `forwardEnv()` | The app's env references the `backend` component reads, for the managed `convex.config.ts`: `app.use(backend, { env: forwardEnv(app.env) })`. |
+
+Types: `Stage`.
 
 ### `nuxt-backend/convex.config`
 
@@ -427,54 +511,47 @@ Types only: the generated API of the `backend` component.
 
 | Export | What it is |
 |---|---|
-| `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.authRoute`). |
+| `defineAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
 | `default` | The default export. |
 
-Types: `BackendPaths`, `DefineBackendAuthConfigOptions`.
+Types: `AuthConfigOptions`.
 
 ### `nuxt-backend/test`
 
 | Export | What it is |
 |---|---|
-| `register()` | Register the nuxt-backend all-in-one `backend` component with a test Convex instance, the way the app mounts it: under its name, with its real schema (indexes and document validation included), and with its children registered beneath it: the email provider at `<name>/resend`, the package's migrations at `<name>/migrations`, the waitlist's queue and mirror at `<name>/waitlistRank` and `<name>/waitlistMirror`, and the growth funnel's counts at `<name>/funnelCounts` — convex-test resolves a component's own child calls to those paths. |
-| `defineBackendTestApp()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, persistent text streaming, the billing provider, the rate limiter, the sharded counter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
-| `TEST_PNG` | A valid 2 × 2 PNG: what the storage check sniffs, strips and serves. |
+| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, persistent text streaming, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
 | `upload()` | Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
-| `TEST_STORAGE_URL` | Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist. |
-| `stubStorageFetch()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
+| `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
 | `drain()` | Run every scheduled function to the end, one at a time: storage checks, the job queue and its steps, workflows, deliveries and retries. |
 | `seedBilling()` | Give a billing entity the plans, features and credits a sync from the provider would leave it: the entitlement cache every gate, `hasFeature`, quota and credit spend reads. |
 | `seedCredits()` | Set one meter's credit balance for a billing entity, as a sync from the provider leaves it, keeping its plans, features and other meters. |
 | `seedWorkspace()` | Create a workspace with no members yet, for several `asUser` callers to join: `asUser(t, { workspace: id, workspaceRole: 'admin' })`. |
 | `asUser()` | Create an account in the `backend` component's auth tables and return the instance signed in as it, the way a real sign-in leaves it: the account with the role `'user'`, a personal workspace it owns and has active, and the claims a real token carries. |
-| `TEST_FAINT()` | The marker that finds a category faintly, just under its threshold. |
-| `TEST_KNOWN_ABUSE` | The marker the known-abuse fake matches. |
-| `TEST_UNSAFE()` | The marker that finds a category at full strength. |
-| `TEST_UNSAFE_CODE()` | The marker that has the mock safety classifier answer chosen Llama Guard codes: `TEST_UNSAFE_CODE('S7')` is `[[unsafe:S7]]`, answered `unsafe\nS7`; several codes join with a comma (`'S1,S10'`). |
-| `stubBillingProvider()` | Answer the billing provider's usage-event ingest in `fetch`, as its API would: every charge, refund and cost report the package's billing sends is taken and kept once by its idempotency key, and reported back in `events`, `charges` and `refunds`. |
+| `fixtures` | The inputs a test hands its functions: markers that the stand-ins for the content checks answer to, in a text or anywhere in an image's bytes, a small image, and the origin of a stored file's URL. |
+| `stubBilling()` | Answer the billing provider's usage-event ingest in `fetch`, as its API would: every spend the ledger's mirror sends is taken and kept once by its idempotency key, and reported back in `events` and `charges`. |
 | `default` | The default export. |
 
-Types: `ComponentTestKit`, `BackendTestAppOptions`, `TestFile`, `TestUploadOptions`, `BackendTestApp`, `StubStorageFetchOptions`, `TestTimers`, `DrainOptions`, `TestBilling`, `TestUserOptions`, `TestUser`, `StubBillingProviderOptions`, `TestBillingProvider`, `TestUsageEvent`.
+Types: `BackendTestOptions`, `TestUploadOptions`, `BackendTest`, `StubStorageOptions`, `DrainOptions`, `TestBilling`, `TestUserOptions`, `TestUser`, `StubBillingOptions`.
 
 ### `nuxt-backend/test-utils`
 
 | Export | What it is |
 |---|---|
-| `backendTestAliases()` | Vite aliases that put `createBackendMock` under the package's composables and components and the base module's own. |
-| `renderEmail()` | Render one of the emails the package sends, as `setupEmail` with the same options would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
-| `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
-| `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendTestAliases` is in the Vitest project. |
-| `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
+| `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `mockBackend`. |
+| `renderEmail()` | Render one of the emails the package sends, as your backend would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
+| `mockBackend()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
+| `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 
-Types: `RenderEmailOptions`, `BackendMock`, `BackendMockCall`, `BackendMockInit`, `BackendMockInvitation`, `BackendMockName`, `BackendMockState`, `BackendMockUser`, `BackendMockWorkspace`.
+Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
 ### `nuxt-backend/eslint`
 
 | Export | What it is |
 |---|---|
 | `BACKEND_ESLINT_RULES` | The rules the preset turns on, at the levels of the plugin's own recommended config. |
-| `backendEslint()` | Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to the functions directory (tests excluded), and `nuxt-backend:generated` ignores every `_generated` folder in it and the files the module generates there (brand, paths, labels and the billing id map). |
+| `backendEslint()` | Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to the functions directory (tests excluded), and `nuxt-backend:generated` ignores every `_generated` folder in it and the files the package writes there (`config.generated.ts`, `billing.generated.ts`, `convex.config.ts`, `auth.config.ts` and `http.ts`). |
 
 Types: `BackendEslintOptions`.
 
@@ -485,12 +562,26 @@ Types: `BackendEslintOptions`.
 Scaffold the backend files, .env.example, and nuxt.config wiring (re-run to restore missing files; --force to reset).
 
 - `--cwd`: Project directory
-- `--force`: Overwrite existing scaffold files and .env.example, replace AGENTS.md's nuxt-backend section, and replace or remove agent skill copies another version wrote
+- `--force`: Overwrite backend.ts, the lock, a managed file edited under its marker (one without the marker is yours and kept) and .env.example, replace AGENTS.md's nuxt-backend section, and replace or remove agent skill copies another version wrote
 - `--agents`: Coding-agent files: --agents rewrites only AGENTS.md's nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all
 - `--no-agents`: Coding-agent files: --agents rewrites only AGENTS.md's nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all
-- `--json`: Machine-readable output
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ created, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency, nuxtConfig, next }`, or `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }` with `--agents`, where `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names, and `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null; progress goes to stderr.
+`--json`: the envelope, whose `data` is `{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency }`, or with `--agents` `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`, where `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names, and `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null.
+
+### `npx nuxt-backend add`
+
+Turn a capability on: write its config, its env names and the files it cannot do without, then run doctor --only for it. Safe to run again. A secret is never a flag: add names the one to put in .env.local.
+
+- `--cwd`: Project directory
+- `<capability>`: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting
+- `--provider`: With billing: polar, stripe, dodo, creem (polar without it), written to .env.local as BILLING_PROVIDER
+- `--from`: With email: the sender, "Acme <hello@example.com>", written to .env.local as EMAIL_FROM
+- `--dry-run`: Name the files it would write, write none, and run the checks
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ capability, state, files, env: [{ name, set }] }`: `state` is `live`, `test`, `missing` or `failing`, `files` those it wrote, and `set` whether a name is set here; values never appear.
 
 ### `npx nuxt-backend dev`
 
@@ -499,30 +590,19 @@ Run Convex and Nuxt together: set up the dev deployment on the first run, provis
 - `--cwd`: Project directory
 - `--anonymous`: Start on an account-free local deployment, with no Convex login and no question, on every OS
 
-`--json`: none: it runs until stopped, with Convex and Nuxt printing to the terminal.
-
 ### `npx nuxt-backend doctor`
 
-Check the project + deployment configuration.
+Show each capability's state — live, test, missing or failing — and the versions, then check the project, the deployment and the providers.
 
 - `--cwd`: Project directory
-- `--json`: Machine-readable output
-- `--fix`: Repair what doctor can: restore missing scaffold files, add missing mounts and routes, push env (`env push`), at a terminal make the first administrator, then, each after you confirm it, run `email sync`, apply the provider settings the billing findings recommend and turn a webhook endpoint back on
-- `--yes`: With --fix: run `email sync` and apply the provider changes without asking (for a script or CI; without it and without a terminal, they are listed and skipped)
+- `--fix`: Repair what the checks can: the scaffold files, mounts and routes, the env (`env push`), at a terminal the first administrator, then `email sync`, the provider settings the billing findings recommend and a webhook endpoint turned back on, each confirmed at a terminal
+- `--yes`: With --fix: make the changes without asking; implied without a terminal, in CI and under a coding agent, except on production, where it is spelled out. --json does not imply it: at a terminal, doctor --fix --json lists the changes and makes none
+- `--dry-run`: With --fix: name the repairs it would make, and make none
 - `--prod`: Check the production deployment: missing email/billing config becomes a failure, its switches and email are read, and its live site is probed
 - `--only`: Check only these capabilities, comma-separated: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ $schema, findings, summary }`, described by https://nuxt-backend.dev/schemas/doctor.json; with `--fix`, the repair's progress goes to stderr.
-
-### `npx nuxt-backend status`
-
-Show each capability's state — live, test, missing or failing — with its providers, unset env and most pressing finding.
-
-- `--cwd`: Project directory
-- `--json`: Machine-readable output
-- `--prod`: The production deployment's capabilities, under doctor's production posture and its live probes
-
-`--json`: `{ deployment, status, capabilities: [{ name, title, state, reason, providers, missingEnv, findings, top, docsUrl, devtools }], summary }`: `state` is `live`, `test`, `missing` or `failing`, `status` is `ok`, `degraded` or `failing`.
+`--json`: the envelope, whose `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made.
 
 ### `npx nuxt-backend env push`
 
@@ -533,119 +613,142 @@ Sync backend env from .env(.local) to the Convex deployment (dev deployments als
 - `--preview`: Act on the preview deployment of this name (empty: the branch the CI build names, as convex deploy does); fills AUTH_SECRET, test-mode email and sandbox billing
 - `--defaults`: Write the project env defaults new deployments of this type start with: preview or dev
 - `--site-url`: The SITE_URL to write, replacing the one already set (a preview's own origin)
-- `--dry-run`: Print the plan without setting anything
 - `--force`: Replace values already on the deployment with the local ones: a comma-separated list of names, or every name but BACKEND_ENVIRONMENT when bare (or "all"), which --prod refuses
-- `--json`: Machine-readable output
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment, dev, results: [{ name, action, detail, outcome, error }], missingRequired }`: `deployment` names what was written (`dev:<slug>`, `production`, `preview:<name>`, `defaults:<type>`); values never appear.
+`--json`: the envelope, whose `data` is `{ results: [{ name, action, detail, outcome, error? }], missingRequired }`; values never appear.
 
 ### `npx nuxt-backend env rotate`
 
 Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downtime: the new value beside the old, then the old retired.
 
-- `<name>`: The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET
 - `--cwd`: Project directory
+- `<name>`: The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET
 - `--prod`: Rotate production's secret
-- `--dry-run`: Print each step it would take, and change nothing
 - `--retire`: AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ name, deployment, dryRun, steps: [{ step, outcome, note? }], state, retiresAt? }`: the steps it took and the secret's new state; values never appear.
+`--json`: the envelope, whose `data` is `{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`: `outcome` is `done`, `planned`, `skipped` or `manual`, and `state` `rotating`, `rotated` or `unchanged`; values never appear.
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts — meters, custom fields, feature/credit benefits, plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs — to the billing provider, store the webhook endpoint's secret on the deployment, write billing.generated.ts (find-or-create, never deletes; drift reported) and load the deployment's products. Sandbox writes the deployment .env.local names; production writes the production deployment.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package's credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
 
 - `--cwd`: Project directory
-- `--env`: Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
-- `--dry-run`: Print the plan without creating anything
+- `--prod`: Sync the live catalog to the provider's production, and write the production deployment
+- `--env`: The billing environment to sync, where it is not the target's own: `--prod --env sandbox` syncs the test catalog for a demo app's production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
 - `--webhook`: Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)
 - `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds
 - `--adopt`: Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: { environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? }, products: { status: "synced" | "failed" | "skipped", note? } }.
+`--json`: the envelope, whose `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value.
+
+### `npx nuxt-backend billing check`
+
+Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.generated.ts: doctor's billing findings, and each product, price and webhook endpoint billing sync would create, change or archive, or reports as drift. Reads only, on every provider.
+
+- `--cwd`: Project directory
+- `--prod`: Check production: its provider environment, deployment and webhook endpoint
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it.
 
 ### `npx nuxt-backend billing reset`
 
-Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the billing provider component's customers and subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only.
+Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the customer links, the subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only.
 
 - `--cwd`: Project directory
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--prod`: Refused: it clears a dev deployment only
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: { sync: <billing sync --json>, cleared: [{ component, table, status: "cleared" | "failed" | "skipped", note? }], freePlan: { status: "queued" | "skipped" | "failed", note? } }.
+`--json`: the envelope, whose `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`.
 
 ### `npx nuxt-backend billing resync`
 
-Read every billing entity's entitlements again from the billing provider into the deployment's cache (billing:resyncEntitlements), in turn on the deployment, paced under the provider's rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity.
+Read every billing entity's entitlements again from the billing provider into the deployment's cache (backend:resyncEntitlements), in turn on the deployment, paced under the provider's rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity.
 
 - `--cwd`: Project directory
 - `--prod`: Resync the production deployment
 - `--entity`: Read only these billing entities again, by id, comma-separated (at most 100), and wait for each: the way for an app whose own resolveEntity bills entities of its own
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment: "dev" | "production", status: "queued" | "synced" | "custom_entities" | "refused" | "missing" | "failed", queued, more, entities: [{ id, outcome: "synced" | "gone" | "failed" }], note? }`: `queued` counts the billing entities of the first page, and `more` says further pages follow; the deployment logs each entity it gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`); `entities` lists each one `--entity` named that was read.
+`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`).
 
 ### `npx nuxt-backend access admit`
 
 Let addresses sign up while the app is closed: an invitation by address each, as the admin console's Access tab gives one, with no email sent. An address with an account is skipped.
 
-- `<email>`: The address to admit; name several, or separate them with commas
 - `--cwd`: Project directory
+- `<email>`: The address to admit; name several, or separate them with commas
 - `--prod`: Admit on the production deployment
 - `--label`: What the Access tab lists the invitations under (default "command line")
 - `--days`: How many days the invitations admit (default 30, at most 365)
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print which addresses it would admit, and admit none; one that has an account is only found, and skipped, by the run itself
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment: "dev" | "production", status: "admitted" | "refused" | "missing" | "failed", admitted, skipped: [{ email, reason: "malformed" | "reserved" | "account" }], expiresAt, note? }`: `expiresAt` is epoch ms, or `null` when refused.
+`--json`: the envelope, whose `data` is `{ admitted, skipped: [{ email, reason }], expiresAt }`: `reason` is `malformed`, `reserved` or `account`, and `expiresAt` epoch ms.
 
 ### `npx nuxt-backend email sync`
 
-Create the email topics, the accounts' segment and the contact properties backend/email.ts declares at the email provider, point the deployment's webhook at every event the package reads (storing a new webhook's secret), read each sender's region and DMARC, and sync the support inbox.
+Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing a new webhook's secret), read each sender's region and DMARC, and sync the support inbox.
 
 - `--cwd`: Project directory
 - `--prod`: Sync production's email account and write the production deployment
-- `--dry-run`: Print each step it would take, and change nothing
 - `--webhook`: Point the webhook at this URL (default: <site>/email/events of the deployment written; "off" to leave it alone)
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment, dryRun, log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret: "stored" | "not-stored" | "none" }, senders, region, inbound: { support, inbox, domain, webhook, todo } | null }`, the secret never in it.
+`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value, and `inbound` the support inbox, or `null`.
 
-### `npx nuxt-backend inbox`
+### `npx nuxt-backend email inbox`
 
 Print the sign-in codes a dev deployment sent to a sandbox address (default delivered@resend.dev).
 
-- `<address>`: The sandbox address to read, such as delivered+agent@resend.dev
 - `--cwd`: Project directory
-- `--json`: Machine-readable output
+- `<address>`: The sandbox address to read, such as delivered+agent@resend.dev
 - `--prod`: Refused: the inbox is read on dev deployments only
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ address, deployment, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed.
+`--json`: the envelope, whose `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed.
 
 ### `npx nuxt-backend upgrade`
 
-Move the app to the installed version: repair the scaffold as doctor --fix does, run the package's data migrations, and start the workpool backfill on every pool. It rewrites none of the app's code.
+Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, reshaping billing.generated.ts, deleting none), rewrite api.lock.json, run the package's data migrations, start the workpool backfill on every pool, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app's code, and names the steps left in order, billing resync among them, without running them.
 
 - `--cwd`: Project directory
 - `--dry-run`: Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing
-- `--diff`: Print the upstream changes to each ejected file, or to the one named, as a unified diff; write nothing
-- `--prod`: Run the data migrations on the production deployment; needs --yes
-- `--yes`: Confirm --prod: the production data is migrated
-- `--json`: Machine-readable output
+- `--diff`: Print the upstream changes to each ejected file, or to the one named after it (`--diff PricingTable`), as a unified diff; write nothing
+- `<name>`: With --diff: the ejected file to diff
+- `--prod`: Run the data migrations on the production deployment
+- `--yes`: Confirm the write to production: the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ to, dryRun, scaffold: { written, changes, diffs }, ejected: [{ target, file, from, to, changes }], data: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, next }`: `data.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `[{ target, file, from, to, changes, diff }]` alone; progress goes to stderr.
+`--json`: the envelope, whose `data` is `{ from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`.
 
 ### `npx nuxt-backend eject`
 
-Copy a part's, a page's or an email's packaged source into the app, stamped with its version, so the app owns it.
+Copy a part's, a page's or an email's packaged source into the app, stamped with its version, so the app owns it; api lists the packaged functions backend.ts exports, by name.
 
-- `<target>`: A part or a component (`PricingPlanCard`), `page:<key>` or `email:<name>`
 - `--cwd`: Project directory
+- `<target>`: A part or a component (`PricingPlanCard`), `page:<key>`, `email:<name>`, or `api`: backend.ts's star as the list of the functions it exports
 - `--list`: Print every name it can eject, and change nothing
 - `--force`: Overwrite a file of that name already in the app
-- `--json`: Machine-readable output
+- `--dry-run`: Name the files it would write, and write none
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: each file it wrote, with the version stamped in it: `{ target, version, written, todo? }`; with `--list`, `[{ target, kind, ejected }]`.
+`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`.
 
 ### `npx nuxt-backend deploy`
 
@@ -654,10 +757,10 @@ Take production from nothing to a passing doctor --prod: link or create the prod
 - `--cwd`: Project directory
 - `--dry-run`: Print every step it would take, and change nothing
 - `--sandbox`: A demo or staging app: set BACKEND_ENVIRONMENT=sandbox instead of production, and sync to the providers' test modes
-- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; a new preview also loads the billing products when the build env holds BILLING_ACCESS_TOKEN, and skips that step, saying so, without it
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on production, then run the package's data migrations, and on a new preview put its env there first
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ dryRun, environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear.
+`--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear.
 
 ### `npx nuxt-backend analyze`
 
@@ -668,18 +771,27 @@ Measure the backend's Convex bundle and the Nuxt app's client and server bundles
 - `--max-convex`: Fail when the Convex bundle's code, without source maps, is larger (8MB, 500kB)
 - `--max-client`: Fail when the Nuxt client bundle is larger
 - `--max-server`: Fail when the Nuxt server bundle is larger
-- `--json`: Print the report as one JSON document; progress goes to stderr
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`: `id` is `convex`, `client` or `server`, and `bytes` is the code without source maps; progress goes to stderr.
+`--json`: the envelope, whose `data` is `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`: `id` is `convex`, `client` or `server`, and `bytes` is the code without source maps.
+
+### `npx nuxt-backend open`
+
+Open a dashboard in the browser: convex (the default), vercel, billing or email. Where nobody is at a terminal it only prints the URL.
+
+- `--cwd`: Project directory
+- `<target>`: convex, vercel, billing or email
+- `--prod`: Open production's side: its deployment, and the billing provider's live mode
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ target, url, opened }`: `opened` is false wherever nobody is at a terminal, and under `--json`, where the URL is only printed.
 
 ### `npx nuxt-backend mcp`
 
-Run the developer MCP server for your coding agent over stdio: the project's state, the docs, and the Convex, billing, email and hosting consoles on your own logins; every tool that writes asks you first.
+Run the developer MCP server for your coding agent over stdio: doctor, the capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each as its command's --json; fix, upgrade and env_push plan by default and write only with dry_run: false and confirm: true.
 
 - `--cwd`: Project directory
-- `--prod`: Read production: the project, billing, email and hosting tools read it, the data tools read only its logs and insights, and every write is refused
-
-`--json`: none: it speaks MCP on stdin and stdout until the client closes it.
+- `--prod`: Read production: the tools that read answer for it, and no tool that writes is listed
 
 ## Error codes
 
@@ -688,7 +800,7 @@ A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` r
 | Code | Status | Meaning |
 |---|---|---|
 | `unauthenticated` | 401 | Nobody is signed in, or the session is gone. |
-| `forbidden` | 403 | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `customer_taken`, `already_subscribed`, `not_billing_manager`, `provider_owner_only`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `flag_off`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
+| `forbidden` | 403 | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `flag_off`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
 | `reauthentication_required` | 403 | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
 | `no_workspace` | 409 | The call needs an active workspace and there is none. |
 | `rate_limited` | 429 | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
@@ -696,31 +808,31 @@ A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` r
 | `feature_required` | 402 | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
 | `quota_exceeded` | 402 | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
 | `invalid_input` | 400 | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; a step's model refusing the content is `content_blocked` on `prompt`. |
-| `not_ready` | 409 | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose `setupAi` sets no `spendLimit`). |
+| `not_ready` | 409 | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). An order's refund that waits for another one is `refund_pending`, the one that does pass: at `until`, in epoch ms, at the latest; without one, once the provider settles a refund it holds as pending. |
 | `unavailable` | 503 | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends, and its `refund_refused` (the provider declined this refund request, which refunded nothing more: a balance short of it, which passes once it is topped up, or a payment refunded already, still being refunded, past its window, disputed, or one whose refund failed before (Stripe takes no other); the server error names which, by the provider's code, and what to settle there: a gift refund that failed at once has no code, and its error points to the refund on the payment in the provider's dashboard). Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
 
 ## Capabilities
 
-The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx nuxt-backend status` shows them, and `doctor --only <capability>` checks one.
+The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx nuxt-backend doctor` opens with them, and `doctor --only <capability>` checks one.
 
 | Capability | Gives the app | Env |
 |---|---|---|
 | `auth` | Sign-in by email code and passkey, sessions, workspaces with roles and invitations, the admin console with impersonation, the activity trail, and each account's data export and complete erasure. | `AUTH_SECRET`, `SITE_URL` |
-| `data` | The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage. | `NUXT_PUBLIC_BACKEND_URL`, `BACKEND_ENVIRONMENT` |
+| `data` | The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage. | `NUXT_PUBLIC_BACKEND_URL`, `NUXT_PUBLIC_BACKEND_SITE_URL`, `BACKEND_ENVIRONMENT` |
 | `jobs` | Scheduled jobs, durable workflows, queued work, cached action results, migrations and the backend's own hourly maintenance. |  |
 | `billing` | Plans with monthly and yearly prices, prepaid credits, a server-rendered pricing page, feature gates, gifts and the customer portal, from a catalog in code. | `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN`, `BILLING_WEBHOOK_SECRET` |
 | `email` | Transactional and marketing mail from one template registry, with delivery tracking and the dev inbox. | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_MARKETING_FROM`, `EMAIL_REGION`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_DEV_INBOX` |
 | `notifications` | An in-app inbox for every event the backend records about a person and for events of your own, live and in each person's language, with the unread count and marking read; the kinds that allow it by email, and as web push to each device a person allowed, under their channel choices. | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` |
 | `ai` | Metered model calls and streams: each call reserves prepaid credits, runs the model by its provider/model id, then settles at the cost it reports. | `AI_GATEWAY_API_KEY`, `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE`, `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY`, `SECOND_OPINION_KEY`, `KNOWN_ABUSE_KEY` |
-| `protection` | Bot checks on the requests that send a sign-in code or create an account, and on the calls of your own that verifyHuman guards. | `PROTECTION_PROOF_SECRET`, `PROTECTION_CHALLENGE_SECRET_KEY`, `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` |
+| `protection` | Bot checks on the requests that send a sign-in code or create an account, and on the calls of your own that verifyHuman guards. | `PROTECTION_PROOF_SECRET`, `PROTECTION_CLIENT_IP_HEADER`, `PROTECTION_CHALLENGE_SECRET_KEY`, `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` |
 | `monitoring` | Error reports from the browser, the Nuxt server and the backend's actions, cron check-ins, and a health endpoint for uptime checks. | `MONITORING_DSN` |
 | `flags` | Feature flags read inside queries and mutations, targeted by account, workspace, plan or a stable percentage, and the kill switches that pause sign-ups, checkout and AI or put up a maintenance banner. |  |
-| `analytics` | Revenue metrics in the admin console: recurring revenue, subscriptions and churn with cancellations per reason, checkouts, usage per meter, and costs and margin, read live from the billing provider. |  |
+| `analytics` | Revenue metrics in the admin console: recurring revenue, subscriptions and churn, checkouts, usage per meter and the cancel flow's save offers, summed from the records billing keeps. |  |
 | `hosting` | The app on its host: one-command production, the app's env written into the host, and the live site's HTTPS, security headers, backend and docs for agents checked. |  |
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|
@@ -733,17 +845,20 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `site-auth-proxy` | auth | Sign-in proxy |
 | `consent-urls` | auth | Consent documents |
 | `admin-bootstrap` | auth | First administrator |
+| `account-deletions` | auth | Account deletions |
 | `page-paths` | auth | Page paths |
-| `auth-provider` | auth | Auth provider |
 | `backend-site-url` | data | Backend site URL |
 | `deployment-env` | data | Deployment env |
 | `deployment-backend-environment` | data | Deployment BACKEND_ENVIRONMENT |
 | `deployment-removed-env` | data | Removed variables |
 | `env-defaults` | data | Preview env defaults |
 | `convex-codegen` | data | Convex codegen |
-| `paths-file` | data | Paths file |
-| `brand-file` | data | Brand file |
-| `labels-file` | data | Labels file |
+| `backend-file` | data | backend.ts |
+| `config-file` | data | Generated config |
+| `managed-files` | data | Managed files |
+| `api-lock` | data | API lock |
+| `api-overrides` | data | Replaced functions |
+| `api-exports` | data | Unchecked exports |
 | `dev-script` | data | Dev script |
 | `convex-config` | data | Mounts and routes |
 | `function-contract` | data | Function contract |
@@ -759,25 +874,27 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing-webhook-enabled` | billing | Billing webhook endpoint |
 | `billing-webhook-events` | billing | Billing webhook events |
 | `billing-meter-usage` | billing | Billing meters |
+| `billing-meter-mirror` | billing | Meter mirror |
+| `billing-effects` | billing | Billing effects |
+| `billing-sweep-handle` | billing | Sweep handles |
 | `billing-organization` | billing | Billing organization |
 | `billing-customer-mapping` | billing | Customer mappings |
 | `billing-multiple-subscriptions` | billing | Multiple subscriptions |
 | `billing-proration` | billing | Plan change proration |
-| `billing-benefit-grace` | billing | Benefit revocation |
+| `billing-feature-grace` | billing | Feature grace period |
 | `billing-trial-abuse` | billing | Trial abuse prevention |
 | `billing-portal` | billing | Customer portal |
 | `billing-customer-emails` | billing | Customer emails |
-| `billing-team-customers` | billing | Team customers |
 | `billing-checkout-links` | billing | Provider checkout links |
 | `billing-currency` | billing | Billing currency |
-| `billing-plan-benefits` | billing | Plan benefits |
+| `billing-plan-features` | billing | Plan features |
 | `billing-catalog-drift` | billing | Catalog drift |
-| `billing-gift-twins` | billing | Gift products |
-| `billing-pass-products` | billing | Plan pass products |
-| `billing-feature-benefits` | billing | Feature benefits |
+| `billing-credit-features` | billing | Credits at the provider |
+| `billing-catalog-missing` | billing | Billing catalog |
+| `billing-gift-products` | billing | Plan gift products |
+| `billing-feature-flags` | billing | Feature flags |
 | `billing-promotion-limits` | billing | Promotion limits |
 | `billing-promotion-portal` | billing | Promotions and plan changes |
-| `billing-provider-sdk` | billing | Billing provider SDK |
 | `billing-adapter-ids` | billing | Provider product ids |
 | `billing-adapter-token` | billing | Provider key |
 | `billing-adapter-promotions` | billing | Promotions on the provider |
@@ -833,7 +950,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `monitoring-health` | monitoring | Health endpoint |
 | `monitoring-uptime` | monitoring | Uptime monitor |
 | `monitoring-usage-alerts` | monitoring | Usage alerts |
-| `analytics-metrics` | analytics | Billing metrics |
 | `analytics-activation` | analytics | Activation event |
 | `site-https` | hosting | HTTPS and HSTS |
 | `site-csp` | hosting | Content security policy |
@@ -853,35 +969,37 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `EMAIL_REGION` | email | deployment | optional | the provider's default region |
 | `EMAIL_WEBHOOK_SECRET` | email | deployment | optional | delivery events are rejected — useEmailStatus stays at "sent" |
 | `EMAIL_DEV_INBOX` | email | deployment | dev-only | the dev inbox's page reader (getSandboxInbox, behind useSandboxInbox) answers nothing; the CLI's inbox still reads |
-| `BILLING_PROVIDER` | billing | deployment | optional | billing sells through Polar, on the Convex component setupBilling is built on |
+| `BILLING_PROVIDER` | billing | deployment | optional | billing sells through Polar, on the Convex component the package builds billing on |
 | `BILLING_ACCESS_TOKEN` | billing | deployment | optional | billing reads answer empty; on production billing is not launched (the pricing reads "Plans open soon" and every sale is refused as not_launched), elsewhere a checkout is refused as not_configured |
 | `BILLING_WEBHOOK_SECRET` | billing | deployment | optional | billing events are rejected — entitlements refresh only on demand (syncEntitlements) |
-| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under setupAi({ gateway: 'vercel' }) it is refused everywhere |
-| `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | azureContentSafety() refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
+| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
+| `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | Azure AI Content Safety refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
-| `SECOND_OPINION_KEY` | ai | deployment | optional | openaiModeration() refuses every check it is asked for, so a score in the gray band is refused as unchecked |
-| `KNOWN_ABUSE_KEY` | ai | deployment | optional | arachnidShield() refuses every check, so every image the app moderates is refused as unchecked |
+| `SECOND_OPINION_KEY` | ai | deployment | optional | the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked |
+| `KNOWN_ABUSE_KEY` | ai | deployment | optional | Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked |
 | `PROVENANCE_PRIVATE_KEY` | ai | deployment | optional | generated images are stored with the IPTC source type and no signed C2PA manifest (`ai.provenance_unsigned`); `doctor --prod` fails once the backend turns provenance on |
 | `PROVENANCE_CERTIFICATE` | ai | deployment | optional | as without PROVENANCE_PRIVATE_KEY: the two sign together |
 | `PUSH_PUBLIC_KEY` | notifications | deployment | optional | the in-app inbox and email notifications work, but web push does not: `getPushConfig` answers no key, so `usePushSubscription` reads unsupported |
 | `PUSH_PRIVATE_KEY` | notifications | deployment | optional | as without PUSH_PUBLIC_KEY: the two sign together |
 | `PROTECTION_PROOF_SECRET` | protection | both | optional | the auth routes that send a code take no proof of a bot check: on Vercel, BotID still refuses the bots that come through the app, but not the ones that call the deployment's own URL |
+| `PROTECTION_CLIENT_IP_HEADER` | protection | app | optional | the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN's address, so visitors share one rate limit per address |
 | `PROTECTION_CHALLENGE_SECRET_KEY` | protection | deployment | optional | the deployment verifies no challenge answer, so off Vercel nothing checks for bots |
 | `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere (the browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in) |
 | `NUXT_PUBLIC_BACKEND_URL` | data | app | optional | derived from the deployment the platform CLI names in .env.local; set it to point at another deployment |
+| `NUXT_PUBLIC_BACKEND_SITE_URL` | data | app | optional | the HTTP routes' origin is the .convex.site twin of the deployment's URL |
 | `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` | protection | app | optional | no challenge widget renders, so the deployment's PROTECTION_CHALLENGE_SECRET_KEY refuses every code request that carries no proof |
 
-## The scaffold's function contract
+## Packaged functions
 
-The composables call these functions by name; keep them exported from the scaffolded files.
-Names agents guess instead: `api.auth.getAuthUser`, not `api.auth.getCurrentUser`; `api.billing.getCurrentSubscription`, not `api.billing.getSubscription`; `api.billing.getCredits`, not `api.billing.getBalance`.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
+Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentUser`; `api.backend.getBilling`, not `api.billing.getSubscription`; `api.backend.getCredits`, not `api.billing.getBalance`.
 
-- `backend/auth.ts`: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
-- `backend/billing.ts`: `generateCheckoutLink`, `generateCustomerPortalUrl`, `getConfiguredProducts`, `getPricing`, `listAllSubscriptions`, `giftCheckout`, `getCurrentSubscription`, `getFeatures`, `getBillingAccess`, `getCredits`, `syncEntitlements`, `syncProducts`, `startFreePlan`, `getReceivedGifts`, `claimGift`, `getSentGifts`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `updateSubscription`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription`, `resumeSubscription`, `getOrders`, `getInvoiceUrl`, `getUsageHistory`, `refundOrder`
-- `backend/email.ts`: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `getAnnouncements`, `dismissAnnouncement`, `getAnnouncementsConsole`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `getSuppressions`, `liftSuppression`
-- `backend/audit.ts`: `listActivity`, `listWorkspaceActivity`, `listAllActivity`, `getActivation`, `dismissActivation`
-- `backend/notifications.ts`: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `deliverNotification`
-- `backend/account.ts`: `exportAccountData`, `getAccountExport`, `eraseAccountData`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
-- `backend/admin.ts`: `listUsers`, `getUser`, `listWorkspaces`, `getWorkspace`
-- `backend/flags.ts`: `getFlags`, `listFlags`, `setFlag`, `exposeExperiment`
-- `backend/webhooks.ts`: `getWebhookDeliveries`, `replayWebhookDelivery`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
+- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
+- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
+- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
+- notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`
+- account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
+- admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`
+- flags: `getFlags`, `listAdminFlags`, `setFlag`
+- webhooks: `listAdminWebhooks`, `replayWebhook`

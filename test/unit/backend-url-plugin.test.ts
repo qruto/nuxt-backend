@@ -6,7 +6,7 @@ import backendUrlPlugin from '../../src/runtime/server/backend-url'
 // starts with only NUXT_PUBLIC_BACKEND_URL gets both of the base module's
 // URLs from it.
 
-const NAMES = ['NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'NUXT_PUBLIC_CONVEX_SITE_URL']
+const NAMES = ['NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_CONVEX_URL', 'NUXT_PUBLIC_CONVEX_SITE_URL']
 
 beforeEach(() => {
   for (const name of NAMES) vi.stubEnv(name, undefined)
@@ -29,6 +29,21 @@ describe('the backend URL plugin', () => {
     backendUrlPlugin()
     expect(process.env.NUXT_PUBLIC_CONVEX_URL).toBe('https://api.example.com')
     expect(process.env.NUXT_PUBLIC_CONVEX_SITE_URL).toBe('https://auth.example.com')
+  })
+
+  it('hands the base module NUXT_PUBLIC_BACKEND_SITE_URL, a custom domain in front of the HTTP routes, over the derived twin', () => {
+    vi.stubEnv('NUXT_PUBLIC_BACKEND_URL', 'https://happy-otter-123.convex.cloud')
+    vi.stubEnv('NUXT_PUBLIC_BACKEND_SITE_URL', 'https://api.example.com/')
+    backendUrlPlugin()
+    expect(process.env.NUXT_PUBLIC_CONVEX_URL).toBe('https://happy-otter-123.convex.cloud')
+    expect(process.env.NUXT_PUBLIC_CONVEX_SITE_URL).toBe('https://api.example.com')
+  })
+
+  it('hands it over for a self-hosted backend whose client URL maps to no twin', () => {
+    vi.stubEnv('NUXT_PUBLIC_BACKEND_URL', 'https://convex.internal.example')
+    vi.stubEnv('NUXT_PUBLIC_BACKEND_SITE_URL', 'https://actions.internal.example')
+    backendUrlPlugin()
+    expect(process.env.NUXT_PUBLIC_CONVEX_SITE_URL).toBe('https://actions.internal.example')
   })
 
   it('derives the site from the base module\'s client URL when only that one is set', () => {

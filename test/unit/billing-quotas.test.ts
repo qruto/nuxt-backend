@@ -1,15 +1,13 @@
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
-import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
 import { syncBillingCatalog } from '../../src/cli/billing'
+import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
-import { type BillingCatalog, grantedQuotas, isSeatLikeQuota, planQuotasKey, SEAT_WORDS } from '../../src/convex/catalog'
+import { type Catalog, grantedQuotas, isSeatLikeQuota, planQuotasKey, SEAT_WORDS } from '#hub/catalog'
 
 // Plan quotas in `billing sync`, on the fake provider through the
-// provider SDK: refused before anything is written when they count people
+// package's fetch client: refused before anything is written when they count people
 // or are malformed, carried by one `<plan>-quotas` feature-flag benefit
 // with `quota_<key>` metadata, pushed when they change, attached to the
 // plan's products that exist already, and granted by the provider to the
@@ -18,7 +16,7 @@ import { type BillingCatalog, grantedQuotas, isSeatLikeQuota, planQuotasKey, SEA
 const BASE = 'http://127.0.0.1:4747'
 const root = join(import.meta.dirname, '../..')
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   plans: {
     pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, quotas: { projects: 10, exports: 'unlimited' } },
     team: { name: 'Team', prices: { month: 9900 }, quotas: { projects: 'unlimited' } },
@@ -51,8 +49,8 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (catalog: BillingCatalog, extra: { dryRun?: boolean, adopt?: Record<string, string> } = {}) =>
-  syncBillingCatalog(catalog, { rootDir: root, environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: extra.dryRun ?? false, adopt: extra.adopt ?? {} })
+const sync = (catalog: Catalog, extra: { dryRun?: boolean, adopt?: Record<string, string> } = {}) =>
+  syncBillingCatalog(catalog, { rootDir: root, provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: extra.dryRun ?? false, adopt: extra.adopt ?? {} })
 
 const benefitOf = (key: string) => Object.values(fake.state.benefits).find(benefit => benefit.metadata.key === key)
 const productOf = (key: string) => fake.state.products[stableId('product', key)]!
@@ -99,8 +97,8 @@ describe('billing sync, with plan quotas', () => {
     expect(fake.state.benefits).toEqual({})
   })
 
-  it('refuses a catalog key that is a plan\'s quotas benefit key, for every plan', async () => {
-    await expect(sync({ ...CATALOG, features: { 'pro-quotas': { description: 'Pro extras' } } })).rejects.toThrow(/pro-quotas is the key of a plan's quotas benefit/)
+  it('refuses a catalog key that is a plan\'s quotas feature key, for every plan', async () => {
+    await expect(sync({ ...CATALOG, features: { 'pro-quotas': { description: 'Pro extras' } } })).rejects.toThrow(/pro-quotas is the key of a plan's quotas feature/)
     // A plan that sets no quota today may set some later.
     await expect(sync({ ...CATALOG, features: { 'starter-quotas': { description: 'Starter extras' } } })).rejects.toThrow(/starter-quotas is the key/)
     expect(fake.state.benefits).toEqual({})
@@ -108,11 +106,11 @@ describe('billing sync, with plan quotas', () => {
 
   it('refuses more quotas on one plan than the provider\'s metadata holds, before writing anything', async () => {
     const keys = Array.from({ length: 49 }, (_, index) => `q${index}`)
-    const catalog: BillingCatalog = {
+    const catalog: Catalog = {
       quotas: Object.fromEntries(keys.map(key => [key, { description: key }])),
       plans: { pro: { name: 'Pro', prices: { month: 2900 }, quotas: Object.fromEntries(keys.map(key => [key, 1])) } },
     }
-    await expect(sync(catalog)).rejects.toThrow(/plans\.pro sets 49 quotas, and its <plan>-quotas benefit holds at most 48/)
+    await expect(sync(catalog)).rejects.toThrow(/plans\.pro sets 49 quotas, and its <plan>-quotas feature holds at most 48/)
     expect(fake.state.meters).toEqual({})
     expect(fake.state.benefits).toEqual({})
   })
@@ -137,39 +135,35 @@ describe('billing sync, with plan quotas', () => {
     expect(productOf('pro').benefitIds).toEqual([pro.id])
     expect(productOf('pro:year').benefitIds).toEqual([pro.id])
     expect(ids.quotas).toEqual({ projects: 'Projects', exports: 'Exports' })
-    expect(log.filter(entry => entry.kind === 'benefit').map(entry => [entry.action, entry.key])).toEqual([['created', 'pro-quotas'], ['created', 'team-quotas']])
+    expect(log.filter(entry => entry.kind === 'feature').map(entry => [entry.action, entry.key])).toEqual([['created', 'pro-quotas'], ['created', 'team-quotas']])
     // A second run finds everything as it is.
     const again = await sync(CATALOG)
     expect(again.log.filter(entry => entry.action !== 'exists')).toEqual([])
   })
 
-  it('pushes a changed quota to the benefit, keeping its other metadata, and says what moved', async () => {
+  it('copies a changed quota to the benefit, keeping its other metadata, and says what changed and when it counts', async () => {
     await sync(CATALOG)
-    const changed: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, quotas: { projects: 20 } } } }
+    const changed: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, quotas: { projects: 20 } } } }
     const preview = await sync(changed, { dryRun: true })
-    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'benefit', key: 'pro-quotas', note: 'exports unlimited → none, projects 10 → 20' }))
+    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'feature', key: 'pro-quotas', note: 'exports unlimited → none, projects 10 → 20' }))
     expect(benefitOf('pro-quotas')!.metadata.quota_projects).toBe(10)
     const { log } = await sync(changed)
-    expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'benefit', key: 'pro-quotas', note: expect.stringContaining('projects 10 → 20') }))
+    expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'feature', key: 'pro-quotas', note: 'exports unlimited → none, projects 10 → 20: counts for every subscriber from your next deploy' }))
     expect(benefitOf('pro-quotas')!.metadata).toEqual({ managedBy: 'nuxt-backend', key: 'pro-quotas', quota_projects: 20 })
-    // The provider tells the deployment, which patches the benefit's snapshot at once.
-    await fake.idle()
-    expect(delivered).toContain('benefit.updated')
   })
 
-  it('attaches quotas a plan gains later to the products that exist, and the provider grants them to the people subscribed then', async () => {
-    const before: BillingCatalog = { plans: { pro: { name: 'Pro', prices: { month: 2900 } } } }
+  it('attaches quotas a plan gains later to the products that exist, and the provider lists them to the people subscribed then', async () => {
+    const before: Catalog = { plans: { pro: { name: 'Pro', prices: { month: 2900 } } } }
     const { ids } = await sync(before)
-    const polar = new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
-    const checkout = await checkoutsCreate(polar, { products: [ids.products.pro!], externalCustomerId: 'org_1' })
+    const checkout = await polarCall<{ url: string }>('POST', 'checkouts/', { products: [ids.products.pro!], externalCustomerId: 'org_1' })
     if (!checkout.ok) throw checkout.error
     await fake.handle(new Request(`${checkout.value.url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': BASE } }))
 
     const preview = await sync(CATALOG, { dryRun: true })
-    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'product', key: 'pro', note: expect.stringContaining('grants its current subscribers too') }))
+    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'product', key: 'pro', note: 'attached its plan\'s quotas, which the provider lists to its current subscribers too: they count from your next deploy' }))
     const { log } = await sync({ ...CATALOG, plans: { pro: { ...CATALOG.plans!.pro!, prices: { month: 2900 } } } })
     expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'product', key: 'pro', id: ids.products.pro }))
-    const state = await customersGetStateExternal(polar, { externalId: 'org_1' })
+    const state = await polarCall<{ grantedBenefits: Array<{ benefitId: string }> }>('GET', 'customers/external/org_1/state')
     if (!state.ok) throw state.error
     expect(state.value.grantedBenefits.map(grant => grant.benefitId)).toEqual([benefitOf('pro-quotas')!.id])
     await fake.idle()
@@ -185,23 +179,23 @@ describe('billing sync, with plan quotas', () => {
   it('leaves an adopted product\'s benefits as they are, and says where to attach the quotas', async () => {
     const { ids } = await sync({ plans: { pro: { name: 'Pro', prices: { month: 2900 } } } })
     const { log } = await sync({ ...CATALOG, plans: { pro: { ...CATALOG.plans!.pro!, prices: { month: 2900 } } } }, { adopt: { pro: ids.products.pro! } })
-    expect(log).toContainEqual(expect.objectContaining({ action: 'warn', kind: 'product', key: 'pro', note: expect.stringContaining('attach pro-quotas in the provider dashboard') }))
+    expect(log).toContainEqual(expect.objectContaining({ action: 'warn', kind: 'product', key: 'pro', note: expect.stringMatching(/attach pro-quotas in the provider dashboard .*: they count without it$/) }))
     expect(productOf('pro').benefitIds).toEqual([])
   })
 
-  it('clears the limits of a plan that dropped its quotas, as it clears a dropped key\'s, and reports the benefit left in place as drift', async () => {
+  it('clears the limits of a plan that dropped its quotas, as it clears a dropped key\'s, and reports the feature left in place as drift', async () => {
     await sync(CATALOG)
-    const dropped: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, team: { name: 'Team', prices: { month: 9900 } } } }
+    const dropped: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, team: { name: 'Team', prices: { month: 9900 } } } }
     const preview = await sync(dropped, { dryRun: true })
-    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'benefit', key: 'team-quotas', note: 'projects unlimited → none' }))
+    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'feature', key: 'team-quotas', note: 'projects unlimited → none' }))
     const { log } = await sync(dropped)
-    expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'benefit', key: 'team-quotas', note: expect.stringContaining('projects unlimited → none') }))
+    expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'feature', key: 'team-quotas', note: expect.stringContaining('projects unlimited → none') }))
     // The drift line says why it is both emptied and left: no contradiction with the update above.
-    expect(log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'benefit', key: 'team-quotas', note: expect.stringContaining('its plan sets no quotas now') }))
+    expect(log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'feature', key: 'team-quotas', note: expect.stringContaining('its plan sets no quotas now') }))
     expect(benefitOf('team-quotas')!.metadata).toEqual({ managedBy: 'nuxt-backend', key: 'team-quotas' })
     expect(productOf('team').benefitIds).toEqual([benefitOf('team-quotas')!.id])
     // Nothing left to clear: the next run writes nothing.
     const again = await sync(dropped)
-    expect(again.log.filter(entry => entry.kind === 'benefit' && entry.key === 'team-quotas').map(entry => entry.action)).toEqual(['drift'])
+    expect(again.log.filter(entry => entry.kind === 'feature' && entry.key === 'team-quotas').map(entry => entry.action)).toEqual(['drift'])
   })
 })

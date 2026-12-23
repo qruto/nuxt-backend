@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
-import { defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { dmarcPolicy, type EmailSyncReport, REQUIRED_EMAIL_WEBHOOK_EVENTS } from '../../src/convex/integrations/email-sync'
+import { backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupEmail } from '#hub/email'
+import { dmarcPolicy, type EmailSyncReport, REQUIRED_EMAIL_WEBHOOK_EVENTS } from '../../src/convex/email/sync'
 
 // `email sync`, `doctor --fix` and `env rotate EMAIL_WEBHOOK_SECRET` at the
 // provider's webhook: the sync points one webhook at the deployment's
@@ -27,7 +27,7 @@ const sync = actionGeneric({
   handler: async (ctx, args): Promise<EmailSyncReport> => ctx.runAction(makeFunctionReference<'action'>('email:syncEmail') as never, args as never),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
   './test.js': () => Promise.resolve({ sync }),

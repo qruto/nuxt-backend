@@ -37,10 +37,10 @@ const strips = (['ok', 'warn', 'err'] as const).map(signal => ({ signal, ...ogSt
             :key="layer.top"
             :style="layer"
           >
-            THE SAAS BACKEND FOR NUXT
+            THE BACKEND FOR CLIENT APPS
           </div>
           <div :style="{ position: 'relative', display: 'flex', color: OG_INK.small }">
-            THE SAAS BACKEND FOR NUXT
+            THE BACKEND FOR CLIENT APPS
           </div>
         </div>
         <div style="display: flex; gap: 14px;">

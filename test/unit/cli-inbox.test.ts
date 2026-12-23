@@ -4,16 +4,17 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
-import { runConvex } from '../../src/convex-cli'
+import { runConvex } from '#hub/convex-cli'
 
-// `nuxt-backend inbox`: a coding agent's way to read a sign-in code on a dev
+// `nuxt-backend email inbox`: a coding agent's way to read a sign-in code on a dev
 // deployment. It reads the dev inbox (the provider's log of sent email, read by
 // the component's action) through the Convex CLI,
 // and refuses every deployment that is not a dev one, and every address that
 // is not a test one, before the CLI is ever started.
 
 const inbox = vi.hoisted(() => ({ messages: [] as unknown[] }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', async importOriginal => ({
+  ...await importOriginal<typeof import('#hub/convex-cli')>(),
   runConvex: vi.fn(async () => ({ stdout: JSON.stringify(inbox.messages), stderr: '' })),
 }))
 
@@ -51,7 +52,7 @@ afterEach(() => {
 })
 
 async function run(args: string[]) {
-  await runCommand(main, { rawArgs: ['inbox', ...args, '--cwd', rootDir] })
+  await runCommand(main, { rawArgs: ['email', 'inbox', ...args, '--cwd', rootDir] })
 }
 
 describe('reading the inbox', () => {
@@ -62,9 +63,9 @@ describe('reading the inbox', () => {
       ['run', '--component', 'backend', 'email:inbox', JSON.stringify({ address: 'delivered+agent@resend.dev' })],
     ])
     const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n'))
-    expect(report).toEqual({
+    expect(report).toMatchObject({ command: 'email inbox', ok: true, deployment: { kind: 'cloud-dev', id: 'dev:happy-otter-123' } })
+    expect(report.data).toEqual({
       address: 'delivered+agent@resend.dev',
-      deployment: 'dev:happy-otter-123',
       messages: [
         { from: 'onboarding@resend.dev', subject: 'Your sign-in code', receivedAt: SIGN_IN.receivedAt, code: '482913' },
         { from: 'onboarding@resend.dev', subject: 'Welcome', receivedAt: NOW - 120_000, code: null },
@@ -93,7 +94,7 @@ describe('reading the inbox', () => {
     inbox.messages = []
     await run(['--json'])
 
-    expect(JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n'))).toMatchObject({ messages: [], code: null })
+    expect(JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n'))).toMatchObject({ data: { messages: [], code: null } })
     expect(process.exitCode).toBeUndefined()
   })
 
@@ -102,7 +103,7 @@ describe('reading the inbox', () => {
     await run(['--json'])
 
     expect(vi.mocked(runConvex)).toHaveBeenCalled()
-    expect(JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')).deployment).toBeNull()
+    expect(JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')).deployment).toMatchObject({ kind: 'cloud-dev' })
   })
 
   it('exits 1 when the read fails', async () => {
@@ -110,7 +111,7 @@ describe('reading the inbox', () => {
     await run([])
 
     expect(process.exitCode).toBe(1)
-    expect(printed.join('\n')).toContain('Could not read the inbox')
+    expect(printed.join('\n')).toContain('could not read the inbox')
   })
 
   it('exits 1 and names what came back when the read is not a list of messages', async () => {
@@ -137,7 +138,7 @@ describe('what it refuses, before the Convex CLI starts', () => {
     setup()
     await run(args)
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
     expect(printed.join('\n')).toContain(message)
   })

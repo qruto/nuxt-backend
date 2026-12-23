@@ -1,12 +1,13 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { setupAi } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import { v } from 'convex/values'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { setupAi } from '#hub/ai'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { setupRateLimiter } from '#hub/rate-limit'
 
 // `setupAi({ budget })` on the real rate limiter and the component's real
 // credit cache: a call counts its estimate, and the window gets back what the
@@ -19,7 +20,7 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const backend = components.backend
 
 const billing = {
-  requireEntity: async () => ({ userId: WORKSPACE, email: 'a@b.co' }),
+  requireEntity: async () => ({ kind: 'workspace', id: WORKSPACE, email: 'a@b.co' }),
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number }) => {
     const externalId = crypto.randomUUID()
     const result = await ctx.runMutation(backend.billing.debit, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId })
@@ -36,18 +37,19 @@ const billing = {
 const ai = setupAi(components as never, { billing, rateLimiter: setupRateLimiter(components as never), budget: { units: 100, period: DAY } })
 
 const estimate = 80
-const under = ai.meteredAction({ meter: 'credits', cost: { estimate, finalize: () => 10 }, args: {}, handler: async () => 'ok' })
-const whole = ai.meteredAction({ meter: 'credits', cost: estimate, args: {}, handler: async () => 'ok' })
+const under = ai.meteredAction({ meter: 'credits', cost: { estimate, finalize: () => 10 }, args: {}, returns: v.string(), handler: async () => 'ok' })
+const whole = ai.meteredAction({ meter: 'credits', cost: estimate, args: {}, returns: v.string(), handler: async () => 'ok' })
 const failing = ai.meteredAction({
   meter: 'credits',
   cost: estimate,
   args: {},
+  returns: v.null(),
   handler: async () => {
     throw new Error('The run failed.')
   },
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './drafts.js': () => Promise.resolve({ under, whole, failing }),
 })

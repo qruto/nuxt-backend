@@ -4,7 +4,7 @@ import { CORE_SKILL_URL, DOCS_FOR_AGENTS, skillsAddCommand, tabOf } from './agen
 import { CONSOLE_DETENTS, consoleCommand, INSTALL_COMMAND } from './console'
 import { DOCS_MCP_PAGE, DOCS_MCP_URL } from './docs-mcp'
 import { DOCS_VERSION } from './docs-version'
-import { HOME_MODULES, HOME_SERVICES, HOME_TRAITS } from './home'
+import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CAPABILITIES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SERVICES, HOME_TALLY, inWordsCapitalized } from './home'
 import { pageKeys, type PageKeyFields } from './page-keys'
 import { PM_NOTE, PM_TAG } from './pm'
 import { SITE } from './site'
@@ -63,12 +63,14 @@ const BLOCK_FILLERS: Fillers = {
  * What each block of the homepage (content/index.md) stands for. The
  * homepage is a console of Vue blocks with no prose of their own, so this
  * is what `/raw/index.md` and the head of `/llms-full.txt` say: what the
- * package is, its layers and services, the doctor, what being one package
- * means, the skills and the docs MCP, the install.
+ * package is, its capabilities and services, the file that wires them, the
+ * billing providers, the doctor, the agent kit and the install. A block that
+ * holds children of its own, as the wiring's code, keeps them after this.
  */
 const HOME_FILLERS: Fillers = {
   'home-hero': () => [
     ['p', {}, SITE.lead],
+    ['p', {}, `${HOME_TALLY}.`],
     ['p', {}, 'Install it with ', code(INSTALL_COMMAND), ', or hand the install to a coding agent with this prompt:'],
     ['pre', { language: 'text', code: AGENT_PROMPT }, code(AGENT_PROMPT)],
     ['ul', {},
@@ -78,29 +80,41 @@ const HOME_FILLERS: Fillers = {
   ],
   'home-console': () => [
     ['h2', {}, 'One command checks it all'],
-    ['p', {}, code('npx nuxt-backend doctor'), ' checks every app layer and prints one finding per check, with a fix under each warning; ', code('--only <layer>'), ' checks one layer and ', code('--json'), ' prints the report for a script or an agent.'],
+    ['p', {}, code('npx nuxt-backend doctor'), ` checks every capability and prints one finding per check, with a fix under each warning. It can report ${HOME_FINDINGS.all} findings; with `, code('--prod'), ` it checks the production deployment, and ${HOME_FINDINGS.failProduction} of them fail the run instead of warning. `, code('--only <capability>'), ' checks one capability and ', code('--json'), ' prints the report for a script or an agent.'],
     ['ul', {}, ...CONSOLE_DETENTS.map(detent => item(code(consoleCommand(detent)), `: ${detent.lines.length} check${detent.lines.length === 1 ? '' : 's'}, `, link(detent.docs, `the ${detent.label} docs`)))],
     ['p', {}, link('/docs/reference/cli#doctor', 'The doctor reference'), ' lists every check and its fix.'],
   ],
-  'home-modules': () => [
+  'home-capabilities': () => [
     ['h2', {}, 'Everything behind a client app'],
-    ['p', {}, 'Twelve app layers, each with its pages, components and checks, on when its key is set:'],
-    ['ul', {}, ...HOME_MODULES.map(module => item(link(module.docs, module.title), `: ${module.gives}${module.status === 'available' ? '' : ` (${module.status})`}.`))],
-    ['p', {}, 'Under the hood, one layer over all of these services; your code calls the package, and the package calls them:'],
+    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/start/concepts/capabilities', 'capabilities'), ', each a part of the backend a product needs before its first user signs in:'],
+    ['ul', {}, ...HOME_CAPABILITIES.map(entry => item(link(entry.docs, entry.title), `: ${entry.gives}${entry.status === 'available' ? '' : ` (${entry.status})`}.`))],
+    ['p', {}, 'Under the hood, one API over all of these services; your code calls the package, and the package calls them:'],
     ['ul', {}, ...HOME_SERVICES.map(service => item(service.name, `: ${service.gives}.`))],
   ],
-  'home-all-in-one': () => [
-    ['h2', {}, 'One package, not twelve integrations'],
-    ['ul', {}, ...HOME_TRAITS.map(trait => item(trait.title, ': ', trait.body, ' ', link(trait.link.to, trait.link.label), '.'))],
-    ['h2', {}, 'Skills for coding agents'],
+  'home-wiring': () => [
+    ['h2', {}, 'One file wires it all'],
+    ['p', {}, 'One line of ', code('backend/backend.ts'), ` deploys the package's ${HOME_FUNCTIONS} public functions, and pages call each as `, code('api.backend.<name>'), '. Billing and AI turn on when their key is added to ', code('defineBackend'), '. The files ', code('npx nuxt-backend init'), ' writes into ', code('backend/'), ', by who writes them after that:'],
+    ['ul', {}, ...HOME_FILES.map(({ owner, files, what }) => item(`${owner}: `, ...files.flatMap((file, i): MinimarkNode[] => [...(i ? [', '] : []), code(file)]), `. ${what}`))],
+    ['p', {}, link('/docs/reference/configuration/project-files', 'Project files'), ' says what each holds. This is ', code('backend.ts'), ' as the starter has it:'],
+  ],
+  'home-providers': () => [
+    ['h2', {}, 'Choose who sells for you'],
+    ['p', {}, `${inWordsCapitalized(HOME_PROVIDERS.length)} billing providers (experimental), each a merchant of record: the seller in its own name, who collects and remits the sales tax. `, code('BILLING_PROVIDER'), ' picks one, and your code stays the same. What each adapter supports in code:'],
+    ['ul', {}, ...HOME_PROVIDERS.map(({ id, name }) => item(`${name}: ${HOME_PROVIDER_ROWS.map(row => `${row.name.toLowerCase()}: ${row.cells.find(cell => cell.provider === id)!.text.toLowerCase().replace('pdf', 'PDF')}`).join('; ')}.`))],
+    ['p', {}, link('/docs/build/billing/providers', 'The full matrix'), ' has every row, and marks each cell that has not run on the provider\'s sandbox yet.'],
+  ],
+  'home-agents': () => [
+    ['h2', {}, 'Your agent knows the way'],
+    ['p', {}, code(AGENT_FILES_COMMAND), ' writes the skills, an ', code('AGENTS.md'), ' section and the MCP server into an app that has the package.'],
+    ['ul', {}, ...HOME_AGENT_TOOLS.map(tool => item(tool.title, ': ', tool.body, ' ', link(tool.link.to, tool.link.label), '.'))],
     ['p', {}, 'A coding agent that builds an app on the package reads its skills: the core, ', code(CORE_SKILL.name), ', with the rules, the CLI and the env, and a task skill for each part of the app:'],
     ['ul', {}, ...TASK_SKILLS.map(({ name, covers }) => item(link(`/.well-known/skills/${name}/SKILL.md`, code(name)), `: ${covers}`))],
-    ['p', {}, 'Install them with ', code(skillsAddCommand(SITE.url)), '. ', link('/docs/develop/agents', 'Skills and agent files'), ' covers what each holds, and ', link(DOCS_FOR_AGENTS, 'Docs for agents'), ' lists everything this site serves to agents.'],
+    ['p', {}, 'Outside an app, install them with ', code(skillsAddCommand(SITE.url)), '. ', link('/docs/start/agents', 'Skills and agent files'), ' covers what each holds, and ', link(DOCS_FOR_AGENTS, 'Docs for agents'), ' lists everything this site serves to agents.'],
     ['p', {}, 'These docs answer as MCP tools too, read-only and with no sign-in: ', code(DOCS_MCP_URL), '. ', link(DOCS_MCP_PAGE, 'Docs MCP'), ' lists the tools and connects a client.'],
   ],
   'home-closing-cta': () => [
     ['h2', {}, SITE.closing.join(' ').replaceAll('\u2060', '')],
-    ['p', {}, 'Add the module with ', code(INSTALL_COMMAND), '. The first ', code('npx nuxt-backend dev'), ' scaffolds the backend files and fills in the environment: nothing to set by hand.'],
+    ['p', {}, 'Add the module with ', code(INSTALL_COMMAND), '. The first ', code('npx nuxt-backend dev'), ' writes the backend\'s files and fills in the environment. Open the app and sign in with the code in the terminal.'],
   ],
 }
 
@@ -110,6 +124,11 @@ function expand(node: MinimarkNode, fillers: Fillers): void {
   const [tag, props, ...children] = node
   if (children.length > 0) return children.forEach(child => expand(child, fillers))
   node.push(...(fillers[tag]?.(props) ?? []))
+}
+
+/** Fill one block of the homepage, its own children kept after the text. */
+function fillHome(node: MinimarkNode): void {
+  if (typeof node !== 'string') node.splice(2, 0, ...(HOME_FILLERS[node[0]]?.(node[1]) ?? []))
 }
 
 /** The nodes of a parsed page body, or nothing when it is not one. */
@@ -186,7 +205,7 @@ function twinHeader(page: TwinPage): MinimarkNode[] {
 export function openTwin(body: unknown, page: TwinPage): void {
   const nodes = minimark(body)
   if (!nodes) return
-  nodes.forEach(node => expand(node, HOME_FILLERS))
+  nodes.forEach(fillHome)
   unwrap(nodes)
   const at = Array.isArray(nodes[0]) && nodes[0][0] === 'h1' ? 1 : 0
   const first = nodes[at]

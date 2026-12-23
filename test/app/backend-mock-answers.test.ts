@@ -3,11 +3,11 @@ import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { makeFunctionReference } from 'convex/server'
 import { useConvex } from 'nuxt-convex-module/client'
-import { createBackendMock, resetBackendMock } from '../../src/runtime/test-utils'
-import { useAuthSession as useAuth } from '../../src/runtime/vue/utils/auth-session'
-import { useWorkspace } from '../../src/runtime/vue/composables/use-workspace'
-import { useSessions } from '../../src/runtime/vue/composables/use-sessions'
-import { useAdmin } from '../../src/runtime/vue/composables/use-admin'
+import { mockBackend } from 'nuxt-backend/test-utils'
+import { useAuthSession as useAuth } from '#hub/auth-session'
+import { useWorkspace } from '../../src/runtime/auth/composables/use-workspace'
+import { useSessions } from '../../src/runtime/auth/composables/use-sessions'
+import { useAdminDirectory } from '../../src/runtime/auth/composables/use-admin-directory'
 
 // The answers the backend mock (nuxt-backend/test-utils) gives an auth
 // client method nobody stubbed, beyond backend-mock.test.ts: the rest of the
@@ -18,7 +18,7 @@ import { useAdmin } from '../../src/runtime/vue/composables/use-admin'
 // in the browser) with no answer yet, which waits as a live read loads.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const DAY = 86_400_000
 
@@ -36,7 +36,7 @@ function inSetup<T>(composable: () => T): T {
 
 describe('the mock\'s workspace answers', () => {
   it('lists everyone in a workspace and its pending invitations, and cancels one it sent', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: { id: 'u1' },
       workspaces: [{
         id: 'ws1',
@@ -56,7 +56,7 @@ describe('the mock\'s workspace answers', () => {
   })
 
   it('lets an owner leave a workspace another owner keeps, but not one it is not in', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: { id: 'u1' },
       workspaces: [
         { id: 'ws1', name: 'Personal' },
@@ -67,13 +67,13 @@ describe('the mock\'s workspace answers', () => {
     const workspace = inSetup(() => useWorkspace())
     await workspace.leave()
     expect(backend.state.workspaces.map(entry => entry.id)).toEqual(['ws1'])
-    expect(backend.state.activeWorkspace).toBeNull()
+    expect(backend.state.activeWorkspace).toBe('ws1')
     await expect(workspace.leave('ws-elsewhere')).rejects.toThrow()
     expect(backend.state.workspaces.map(entry => entry.id)).toEqual(['ws1'])
   })
 
   it('refuses an invitation with no workspace active to send it from', async () => {
-    const backend = createBackendMock({ user: {}, activeWorkspace: null })
+    const backend = mockBackend({ user: {}, activeWorkspace: null })
     const workspace = inSetup(() => useWorkspace())
     await expect(workspace.invite({ email: 'grace@example.com' })).rejects.toThrow()
     expect(backend.state.workspaces[0]!.invitations).toBeUndefined()
@@ -82,7 +82,7 @@ describe('the mock\'s workspace answers', () => {
   })
 
   it('clears the active workspace when told to, and switches to nothing with none active', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     const { client } = inSetup(() => useAuth())
     expect(await client.organization.setActive({ organizationId: null })).toEqual({ data: null, error: null })
     expect(backend.state.activeWorkspace).toBeNull()
@@ -90,7 +90,7 @@ describe('the mock\'s workspace answers', () => {
   })
 
   it('declines an invitation sent to the account, which leaves the list, and refuses to decline it twice', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: {},
       invitations: [{ id: 'inv-1', email: 'ada@example.com', status: 'pending', workspaceId: 'ws9', inviterId: 'u9', expiresAt: Date.now() + DAY }],
     })
@@ -104,7 +104,7 @@ describe('the mock\'s workspace answers', () => {
   })
 
   it('describes an invitation by the workspace the account knows, and the inviter it names', async () => {
-    createBackendMock({
+    mockBackend({
       user: {},
       workspaces: [{ id: 'ws1', name: 'Personal' }, { id: 'ws2', name: 'Acme', slug: 'acme', role: 'member' }],
       invitations: [{ id: 'inv-2', email: 'ada@example.com', role: 'admin', status: 'pending', workspaceId: 'ws2', inviterId: 'u9', inviterEmail: 'grace@example.com', expiresAt: Date.now() + DAY }],
@@ -120,7 +120,7 @@ describe('the mock\'s workspace answers', () => {
 
 describe('the mock\'s account answers', () => {
   it('saves the account\'s own fields, and keeps the account until the email confirms its deletion', async () => {
-    const backend = createBackendMock({ user: { name: 'Ada' } })
+    const backend = mockBackend({ user: { name: 'Ada' } })
     const auth = inSetup(() => useAuth())
     await auth.updateUser({ name: 'Ada L.' })
     expect(backend.state.user).toMatchObject({ name: 'Ada L.' })
@@ -132,7 +132,7 @@ describe('the mock\'s account answers', () => {
   })
 
   it('changes the account\'s address once the code for the new one is given', async () => {
-    const backend = createBackendMock({ user: { email: 'ada@example.com' } })
+    const backend = mockBackend({ user: { email: 'ada@example.com' } })
     const { client } = inSetup(() => useAuth())
     expect((await client.emailOtp.requestEmailChange({ newEmail: 'ada@new.example' })).data).toEqual({ success: true })
     expect(backend.state.user!.email).toBe('ada@example.com')
@@ -141,14 +141,14 @@ describe('the mock\'s account answers', () => {
   })
 
   it('signs every other device out, and records the request', async () => {
-    const backend = createBackendMock({ user: {}, queries: { 'auth:listSessions': [] } })
+    const backend = mockBackend({ user: {}, queries: { 'backend:listSessions': [] } })
     const sessions = inSetup(() => useSessions())
     await sessions.revokeOthers()
     expect(backend.callsTo('revokeOtherSessions')).toHaveLength(1)
   })
 
   it('signs in with the recovery code it handed out, as the address given, and refuses any other', async () => {
-    const backend = createBackendMock({ passkeys: [{ id: 'pk1', name: 'Laptop', createdAt: '2026-01-01' }] })
+    const backend = mockBackend({ passkeys: [{ id: 'pk1', name: 'Laptop', createdAt: '2026-01-01' }] })
     backend.signIn()
     const auth = inSetup(() => useAuth())
     const { recoveryCode } = await auth.setPasskeyOnly(true)
@@ -161,8 +161,8 @@ describe('the mock\'s account answers', () => {
   })
 
   it('lets an administrator turn an account\'s passkey-only off, and answers a route it does not know with nothing', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
-    const admin = inSetup(() => useAdmin())
+    const backend = mockBackend({ user: { role: 'admin' } })
+    const admin = inSetup(() => useAdminDirectory())
     await admin.allowSignInCodes('u2')
     expect(backend.callsTo('$fetch')).toEqual([['/admin/disable-passkey-only', { method: 'POST', body: { userId: 'u2' } }]])
 
@@ -172,7 +172,7 @@ describe('the mock\'s account answers', () => {
 })
 
 describe('the mock\'s one-shot queries', () => {
-  const PHASE = makeFunctionReference<'query'>('access:getAccessPhase')
+  const PHASE = makeFunctionReference<'query'>('backend:getAccessPhase')
 
   /** Ask `PHASE` once, as `useAsyncQuery` does in the browser, and whether the answer came yet. */
   function askOnce() {
@@ -183,18 +183,18 @@ describe('the mock\'s one-shot queries', () => {
   }
 
   it('waits for a query with no answer yet, and settles once the test answers it', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const asked = askOnce()
     await flushPromises()
     expect(asked.settled).toBe(false)
     expect(backend.callsTo(PHASE)).toEqual([{}])
 
-    backend.state.queries['access:getAccessPhase'] = { phase: 'public' }
+    backend.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await expect(asked.answer).resolves.toEqual({ phase: 'public' })
   })
 
   it('waits while a function answers undefined, and rejects once the query fails', async () => {
-    const backend = createBackendMock({ queries: { 'access:getAccessPhase': () => undefined } })
+    const backend = mockBackend({ queries: { 'backend:getAccessPhase': () => undefined } })
     const asked = askOnce()
     await flushPromises()
     expect(asked.settled).toBe(false)
@@ -204,26 +204,42 @@ describe('the mock\'s one-shot queries', () => {
   })
 
   it('answers at once a query that has its answer, or its stub\'s', async () => {
-    const backend = createBackendMock({ queries: { 'access:getAccessPhase': { phase: 'invite-only' } } })
+    const backend = mockBackend({ queries: { 'backend:getAccessPhase': { phase: 'invite-only' } } })
     await expect(askOnce().answer).resolves.toEqual({ phase: 'invite-only' })
     backend.stub(PHASE, async () => ({ phase: 'public' }))
     await expect(askOnce().answer).resolves.toEqual({ phase: 'public' })
   })
 
-  it('leaves nothing waiting on a mock the next one replaced, nor on a reset one', async () => {
-    const first = createBackendMock()
+  it('leaves nothing waiting on a mock the next one replaced, nor on a reset one: what waited fails, and no later answer reaches it', async () => {
+    const first = mockBackend()
     const asked = askOnce()
-    // The next test's mock answers it, and the old one is answered too late: neither reaches it.
-    createBackendMock({ queries: { 'access:getAccessPhase': { phase: 'public' } } })
-    first.state.queries['access:getAccessPhase'] = { phase: 'public' }
+    // The next test's mock replaces it: the question fails at once, and
+    // neither the new mock's answer nor the old one's, too late, reaches it.
+    mockBackend({ queries: { 'backend:getAccessPhase': { phase: 'public' } } })
+    await expect(asked.answer).rejects.toThrow('reset before the query backend:getAccessPhase answered')
+    first.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await flushPromises()
-    expect(asked.settled).toBe(false)
+    await expect(asked.answer).rejects.toThrow('reset before')
 
-    const second = createBackendMock()
+    const second = mockBackend()
     const again = askOnce()
-    resetBackendMock()
-    second.state.queries['access:getAccessPhase'] = { phase: 'public' }
+    second.reset()
+    await expect(again.answer).rejects.toThrow('reset before the query backend:getAccessPhase answered')
+    second.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await flushPromises()
-    expect(again.settled).toBe(false)
+    await expect(again.answer).rejects.toThrow('reset before')
+  })
+
+  it('throws its own copy of a failure on each call, so the error hook hears each one', async () => {
+    const backend = mockBackend()
+    const offline = new Error('offline')
+    backend.fail(PHASE, offline)
+    const one = askOnce().answer.catch((error: unknown) => error)
+    const two = askOnce().answer.catch((error: unknown) => error)
+    const [first, second] = await Promise.all([one, two])
+    expect(first).toBeInstanceOf(Error)
+    expect((first as Error).message).toBe('offline')
+    expect(first).not.toBe(second)
+    expect(first).not.toBe(offline)
   })
 })

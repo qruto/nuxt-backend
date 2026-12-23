@@ -2,13 +2,16 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { defineVitestProject } from '@nuxt/test-utils/config'
 import { scaffoldBackend } from './test/helpers/scaffold-backend.ts'
-import { backendTestAliases } from './src/runtime/test-utils/aliases.ts'
+import { testAliases } from './test/aliases.ts'
+import { backendVitest } from './src/runtime/test-utils/vitest.ts'
 
 const nuxtImportsTestAlias = fileURLToPath(new URL('./test/helpers/nuxt-imports.ts', import.meta.url))
 // `nuxt/server` for the server runtime the unit tests run: the real one needs a built server.
 const nuxtServerTestAlias = fileURLToPath(new URL('./test/helpers/nuxt-server.ts', import.meta.url))
 // The website's `~~/shared`, for the website modules a unit test runs (its offline middleware).
 const websiteSharedAlias = fileURLToPath(new URL('./website/shared', import.meta.url))
+/** The authorization probes: in the `security` project, out of `convex-component`. */
+const SECURITY_PROBES = ['test/convex-component/authorization-probes.test.ts']
 
 export default defineConfig({
   test: {
@@ -61,6 +64,10 @@ export default defineConfig({
     },
     projects: [
       {
+        // In every project: the names a test imports instead of a relative
+        // path into src/ (`nuxt-backend/<subpath>`, `#hub/<name>`; see
+        // test/aliases.ts).
+        plugins: [testAliases()],
         resolve: {
           alias: {
             '#imports': nuxtImportsTestAlias,
@@ -76,6 +83,8 @@ export default defineConfig({
           name: 'unit',
           include: ['test/unit/**/*.{test,spec}.ts'],
           environment: 'node',
+          // The real Convex CLI is out of reach: it acts on a real deployment.
+          setupFiles: ['./test/setup/convex-cli.ts'],
           // nuxt-security's Nitro plugins through Vite, so a test can run one
           // with its `nitropack/runtime` mocked (the real one needs a built server).
           server: { deps: { inline: ['nuxt-security'] } },
@@ -86,11 +95,29 @@ export default defineConfig({
         // website's functions, and website/tsconfig.json extends a .nuxt/ that
         // only exists after `nuxt prepare website`, which this job skips.
         tsconfig: 'tsconfig.convex.json',
-        // The authorization probes run the scaffold's own backend files.
-        plugins: [scaffoldBackend()],
+        // The authorization probes run the scaffold's own backend files, on
+        // the build; the aliases answer the tests' own imports.
+        plugins: [scaffoldBackend(), testAliases()],
         test: {
           name: 'convex-component',
           include: ['test/convex-component/**/*.test.ts'],
+          // The security project's, run there once.
+          exclude: SECURITY_PROBES,
+          environment: 'edge-runtime',
+        },
+      },
+      {
+        // The security guarantees (src/guidance/invariants.ts): the
+        // enumerating invariant tests under test/security/, and the
+        // authorization probes, which call every public function as every
+        // kind of caller. `pnpm test:security` runs it after fallow's
+        // security candidates, in under a minute; `pnpm test` runs it too.
+        // The scaffold's backend runs on the build, as for convex-component.
+        tsconfig: 'tsconfig.convex.json',
+        plugins: [scaffoldBackend(), testAliases()],
+        test: {
+          name: 'security',
+          include: ['test/security/**/*.test.ts', ...SECURITY_PROBES],
           environment: 'edge-runtime',
         },
       },
@@ -99,6 +126,7 @@ export default defineConfig({
         // import read website/shared/, whose tsconfig extends a `.nuxt/`
         // this job never generates.
         tsconfig: 'tsconfig.json',
+        plugins: [testAliases()],
         test: {
           name: 'nuxt',
           include: ['test/nuxt/**/*.{test,spec}.ts'],
@@ -114,14 +142,12 @@ export default defineConfig({
       }),
       await defineVitestProject({
         // Tests written the way an app writes them, against the published
-        // test helpers (nuxt-backend/test-utils): the aliases put the mock in
+        // test helpers (nuxt-backend/test-utils): the preset puts the mock in
         // place of the base module's client and session for every file here,
         // so none of them mocks a module. The real client's tests stay in the
-        // `nuxt` project above, which has no aliases.
+        // `nuxt` project above, which has no preset.
         tsconfig: 'tsconfig.json',
-        resolve: {
-          alias: backendTestAliases(),
-        },
+        plugins: [testAliases(), backendVitest()],
         test: {
           name: 'app',
           include: ['test/app/**/*.{test,spec}.ts'],
@@ -148,6 +174,7 @@ export default defineConfig({
         // tsconfig: the website's extends a `.nuxt/` only its own job
         // generates, and without it nothing under website/ would transform.
         tsconfig: 'tsconfig.json',
+        plugins: [testAliases()],
         test: {
           name: 'docs',
           include: ['test/docs/**/*.{test,spec}.ts'],
@@ -172,11 +199,27 @@ export default defineConfig({
             enabled: true,
             only: true,
             include: ['test/types/**/*.test-d.ts'],
+            exclude: ['test/types/define-backend.test-d.ts'],
             tsconfig: 'test/types/tsconfig.json',
           },
         },
       },
       {
+        // An app's data model on `Register`, in a program of its own: the
+        // `types` program has the website's (test/types/app/tsconfig.json).
+        test: {
+          name: 'types-app',
+          include: [],
+          typecheck: {
+            enabled: true,
+            only: true,
+            include: ['test/types/define-backend.test-d.ts'],
+            tsconfig: 'test/types/app/tsconfig.json',
+          },
+        },
+      },
+      {
+        plugins: [testAliases()],
         test: {
           // Boots real Nuxt instances against test/fixtures/registration
           // (`loadNuxt`, no build) and inspects the registration surface —
@@ -190,6 +233,7 @@ export default defineConfig({
         },
       },
       {
+        plugins: [testAliases()],
         test: {
           // Full builds of the example apps: one at a time, and a build can
           // legitimately take minutes on a cold cache.

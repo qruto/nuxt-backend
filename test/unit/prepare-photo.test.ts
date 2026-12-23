@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import type { Nuxt } from '@nuxt/schema'
 import { ConvexError } from 'convex/values'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getBackendError } from '../../src/convex/errors'
+import { getBackendError } from '#hub/errors'
 import { heicDecoderInstalled, registerPhotoDecoder } from '../../src/nuxt/photos'
 import { exifJpeg, orientationOf } from '../helpers/images'
-import { isPhotoFile, PhotoPrepError, preparePhoto } from '../../src/runtime/vue/composables/prepare-photo'
+import { isPhotoFile, PhotoPrepError, preparePhoto } from '../../src/runtime/data/composables/prepare-photo'
 
 // preparePhoto with the browser's image APIs stood in for: what it asks the
 // decoders for, what it draws and at what size, what it encodes, and how a
@@ -18,9 +18,6 @@ import { isPhotoFile, PhotoPrepError, preparePhoto } from '../../src/runtime/vue
 // these tests on the real decoder, which needs a browser.
 const heicTo = vi.hoisted(() => vi.fn())
 vi.mock('heic-to/csp', () => ({ heicTo }))
-
-const addNitroPlugin = vi.hoisted(() => vi.fn())
-vi.mock('@nuxt/kit', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), addNitroPlugin }))
 
 interface Drawn { width: number, height: number, fill: string | null, drew: unknown, encoded: { type?: string, quality?: number } | null, turned?: string[] }
 
@@ -367,7 +364,7 @@ describe('preparePhoto\'s HEIC decoder, loading', () => {
       return { heicTo }
     })
     try {
-      const fresh = await import('../../src/runtime/vue/composables/prepare-photo')
+      const fresh = await import('../../src/runtime/data/composables/prepare-photo')
       vi.mocked(createImageBitmap).mockRejectedValue(new DOMException('no', 'InvalidStateError'))
       heicTo.mockResolvedValueOnce(bitmap(3024, 4032))
       let settled = false
@@ -483,7 +480,7 @@ describe('the HEIC decoder, an optional peer', () => {
   })
 
   it('is a stand-in that refuses when it is absent, which preparePhoto reads as unreadable', async () => {
-    const absent = await import('../../src/runtime/vue/utils/heic-absent')
+    const absent = await import('../../src/runtime/data/utils/heic-absent')
     await expect(absent.heicTo({})).rejects.toThrow(/npm install heic-to/)
   })
 
@@ -503,26 +500,24 @@ describe('the HEIC decoder, an optional peer', () => {
 
   describe('registered with the app', () => {
     const resolver = { resolve: (path: string) => path.replace(/^\.\//, '/module/') }
-    const app = (rootDir: string, security?: unknown) => ({ options: { rootDir, alias: {}, security } }) as unknown as Nuxt
-    beforeEach(() => addNitroPlugin.mockClear())
+    const app = (rootDir: string, security?: unknown) => ({ options: { rootDir, alias: {}, security, runtimeConfig: {} } }) as unknown as Nuxt
 
     it('points the build at the stand-in where the app has not installed it, and touches no header', () => {
       const nuxt = app(tmpdir())
       registerPhotoDecoder(resolver as never, nuxt)
-      expect(nuxt.options.alias).toEqual({ 'heic-to/csp': '/module/runtime/vue/utils/heic-absent' })
-      expect(addNitroPlugin).not.toHaveBeenCalled()
+      expect(nuxt.options.alias).toEqual({ 'heic-to/csp': '/module/runtime/data/utils/heic-absent' })
+      expect(nuxt.options.runtimeConfig).toEqual({})
     })
 
     it('lets its blob: worker through the security headers where the app installed it, unless the headers are off', () => {
       const nuxt = app(process.cwd())
       registerPhotoDecoder(resolver as never, nuxt)
       expect(nuxt.options.alias).toEqual({})
-      const plugin = '/module/runtime/server/photo-decoder-csp'
-      expect(addNitroPlugin).toHaveBeenCalledExactlyOnceWith({ nitro2: plugin, nitro3: plugin })
+      expect(nuxt.options.runtimeConfig).toEqual({ backendPolicy: { wasm: false, blobWorkers: true, directReports: false } })
 
-      addNitroPlugin.mockClear()
-      registerPhotoDecoder(resolver as never, app(process.cwd(), false))
-      expect(addNitroPlugin).not.toHaveBeenCalled()
+      const off = app(process.cwd(), false)
+      registerPhotoDecoder(resolver as never, off)
+      expect(off.options.runtimeConfig).toEqual({})
     })
   })
 })

@@ -23,10 +23,12 @@
 // Anybody and Martian Mono are variable in width only when Google is asked
 // for the axis (nuxt.config.ts `fonts`); without it every wide heading and
 // narrow code block renders at the normal width, so each family's faces must
-// carry its `font-stretch` range. Their metric-matched fallback faces are
-// written by hand in app.css (@nuxt/fonts writes none for a global family),
-// so every one must reach the output with its metrics, and each stack must
-// name its fallback right after the family. And app.css's element defaults
+// carry its `font-stretch` range: @nuxt/fonts writes a global family's
+// faces into every page's head, so they are read from the home page. Their
+// metric-matched fallback faces are written by hand in app.css (the
+// families' `fallbacks: []` keeps @nuxt/fonts from writing its own), so
+// every one must reach the output with its metrics, and each stack must name
+// its fallback right after the family. And app.css's element defaults
 // sit in `@layer base`: one that lands outside a layer beats every part and
 // utility, whatever its specificity.
 //
@@ -35,6 +37,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const outputDir = 'website/.output/public/_nuxt'
+/** A prerendered page, whose head carries the global families' faces. */
+const HOME_PAGE = 'website/.output/public/index.html'
 const APP_CSS = readFileSync('website/app.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 function expectedShades() {
@@ -80,7 +84,14 @@ if (!css.includes(TOKENS_SENTINEL)) problems.push(`\`${TOKENS_SENTINEL}\` is mis
 
 /** The width range each variable family must be served with (names and values as the whitespace-free output spells them). */
 const WIDTH_AXES = { anybody: '50%150%', martianmono: '75%112.5%' }
-const faces = [...css.matchAll(/@font-face\{([^}]*)\}/g)].map(([, body]) => body)
+let home = ''
+try {
+  home = readFileSync(HOME_PAGE, 'utf8').replace(/\s+/g, '').toLowerCase()
+}
+catch {
+  problems.push(`${HOME_PAGE} not found: did the build stop prerendering the home page?`)
+}
+const faces = [...`${css}\n${home}`.matchAll(/@font-face\{([^}]*)\}/g)].map(([, body]) => body)
 for (const [family, range] of Object.entries(WIDTH_AXES)) {
   const own = faces.filter(body => ['', '"', '\''].some(quote => body.includes(`font-family:${quote}${family}${quote};`) || body.endsWith(`font-family:${quote}${family}${quote}`)))
   if (own.length === 0) problems.push(`no @font-face for ${family}`)

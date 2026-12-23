@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backendError } from '../../src/convex/errors'
-import { createFunctions } from '../../src/convex/integrations/functions'
+import { backendError } from '#hub/errors'
+import { createFunctions } from '#hub/functions'
 import { stringifyQuery } from 'vue-router'
 import { DATA_COLLECTION, SCRUBBING, scrubbingIntegration } from '../../src/runtime/monitoring/sdk/preset'
-import { checkIn, checkingIn, reportError, reportingErrors } from '../../src/convex/integrations/monitoring'
-import { alertEvent, backendCallOf, checkInEnvelope, envelopeUrl, errorEvent, eventEnvelope, isReportable, monitoringTags, monitorSlug, parseMonitoringDsn, postEnvelope, REPORT_TIMEOUT_MS, reportingDeployment, scrubEvent, scrubText, stackFrames } from '../../src/convex/monitoring'
+import { checkIn, withCheckIn, reportError, withReporting } from 'nuxt-backend/server'
+import { alertEvent, backendCallOf, checkInEnvelope, envelopeUrl, errorEvent, eventEnvelope, isReportable, monitoringTags, monitorSlug, parseMonitoringDsn, postEnvelope, REPORT_TIMEOUT_MS, reportingDeployment, scrubEvent, scrubText, stackFrames } from '../../src/convex/core/monitoring/envelope'
 
 // Error reports and cron check-ins as the backend posts them: straight to
 // the DSN's ingest endpoint, one envelope each, with no SDK. A stubbed
@@ -197,7 +197,7 @@ describe('an envelope', () => {
 describe('reportError and checkIn', () => {
   it('post a report and a check-in to the deployment\'s DSN', async () => {
     expect(await reportError(new Error('boom'), { function: 'digest:send', tags: { job: 'digest' } })).toBe(true)
-    expect(await checkIn('send weekly digest', { schedule: { cron: '15 8 * * 1' }, durationMs: 20 })).toBe(true)
+    expect(await checkIn('send weekly digest', { schedule: { cron: '15 8 * * 1' }, duration: 20 })).toBe(true)
     const [report, check] = posted()
     expect(report!.url).toBe(ENDPOINT)
     expect(report!.lines[2]).toMatchObject({
@@ -240,7 +240,7 @@ describe('reportError and checkIn', () => {
   })
 
   it('report what a wrapped handler throws, then rethrow it', async () => {
-    const handler = reportingErrors(async (_ctx: unknown, input: { n: number }) => {
+    const handler = withReporting(async (_ctx: unknown, input: { n: number }) => {
       if (input.n > 1) throw new Error('too many')
       return input.n
     }, { function: 'imports:run' })
@@ -251,9 +251,9 @@ describe('reportError and checkIn', () => {
   })
 })
 
-describe('checkingIn', () => {
+describe('withCheckIn', () => {
   it('checks a job in with how long it ran, or as an error with the error reported, then rethrown', async () => {
-    const handler = checkingIn('send weekly digest', { cron: '15 8 * * 1' }, async (_ctx: unknown, input: { fail: boolean }) => {
+    const handler = withCheckIn('send weekly digest', { cron: '15 8 * * 1' }, async (_ctx: unknown, input: { fail: boolean }) => {
       if (input.fail) throw new Error('digest failed')
       return 'sent'
     })
@@ -386,7 +386,7 @@ describe('an alert', () => {
 
 describe('the tiers of createFunctions', () => {
   const builder = vi.fn((definition: { handler: (ctx: unknown, args: unknown) => unknown }) => definition)
-  const tiers = createFunctions({ query: builder as never, mutation: builder as never, action: builder as never }, { components: { backend: { adapter: { findOne: {} as never, updateOne: {} as never } } } })
+  const tiers = createFunctions({ query: builder as never, mutation: builder as never, action: builder as never }, { components: { backend: { adapter: { findOne: {} as never, updateOne: {} as never }, audit: { record: {} as never } } } })
   const ctx = {
     // A session signed in just now: the admin tier's writes take a recent sign-in.
     auth: { getUserIdentity: async () => ({ subject: 'user-1', role: 'admin', sessionId: 'session-1', authTime: Date.now() }) },

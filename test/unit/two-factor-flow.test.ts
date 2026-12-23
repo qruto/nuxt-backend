@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getBackendError } from '../../src/convex/errors'
+import { getBackendError } from '#hub/errors'
 import { authFlow } from '../helpers/auth-flow'
 import { appCode, secretOf } from '../helpers/totp'
 

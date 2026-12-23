@@ -4,16 +4,16 @@ import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp } from '../../src/convex/test'
-import { api, internal } from '../../src/convex/components/backend/_generated/api'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import schema from '../../src/convex/components/backend/schema'
+import component, { asUser, backendTest } from 'nuxt-backend/test'
+import { api, internal } from '#hub/component-api'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import schema from '#hub/component-schema'
 import { ANNOUNCEMENT_RETENTION_MS, LIVE_ANNOUNCEMENTS_MAX } from '../../src/convex/components/backend/announcements'
 import { MAINTENANCE_BATCH } from '../../src/convex/components/backend/maintenance'
 import { ERASURE_BATCH } from '../../src/convex/components/backend/audit'
-import { getBackendError } from '../../src/convex/errors'
-import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/integrations/announcements'
-import { setupEmail } from '../../src/convex/integrations/email'
+import { getBackendError } from '#hub/errors'
+import type { AdminAnnouncements, Announcement } from '../../src/convex/email/announcements/index'
+import { setupEmail } from '#hub/email'
 
 // What announcements.test.ts leaves out: how many notices show at once,
 // a broadcast's claim while two sends race or one dies holding it, a
@@ -37,14 +37,14 @@ describe('through the app', () => {
     args: { ids: v.any() },
     handler: async (ctx, { ids }) => ctx.runMutation(components.backend.preferences.saveProviderIds, { ids }),
   })
-  const testApp = defineBackendTestApp(defineSchema({}), {
+  const testApp = backendTest(defineSchema({}), {
     './_generated/api.js': () => Promise.resolve({}),
     './email.js': () => Promise.resolve({ ...email.api }),
     './test.js': () => Promise.resolve({ saveIds }),
   })
 
-  const getAnnouncements = makeFunctionReference<'query', Record<string, never>, LiveAnnouncement[]>('email:getAnnouncements')
-  const consoleRef = makeFunctionReference<'query', Record<string, never>, AnnouncementsConsole | null>('email:getAnnouncementsConsole')
+  const listAnnouncements = makeFunctionReference<'query', Record<string, never>, Announcement[]>('email:listAnnouncements')
+  const consoleRef = makeFunctionReference<'query', Record<string, never>, AdminAnnouncements>('email:getAdminAnnouncements')
   const publish = makeFunctionReference<'mutation', Record<string, unknown>, { id: string }>('email:publishAnnouncement')
   const send = makeFunctionReference<'action', { id: string, scheduledAt?: number }, { sendAt: number | null }>('email:sendAnnouncement')
   const cancel = makeFunctionReference<'action', { id: string }, { cancelled: boolean }>('email:cancelAnnouncement')
@@ -86,7 +86,7 @@ describe('through the app', () => {
   const withBroadcast = () => ({ message: 'Boards are here.', expiresAt: Date.now() + 24 * HOUR, broadcast: { audience: 'accounts', topic: 'productNews', subject: 'Boards are here', body: 'Try it today.' } })
   const administrator = () => asUser(t, { role: 'admin', email: 'root@example.com' })
   const refusal = (promise: Promise<unknown>) => promise.then(() => null, error => getBackendError(error))
-  const broadcastOf = async (root: Awaited<ReturnType<typeof administrator>>) => (await root.query(consoleRef, {}))!.announcements[0]!.broadcast
+  const broadcastOf = async (root: Awaited<ReturnType<typeof administrator>>) => (await root.query(consoleRef, {})).announcements[0]!.broadcast
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2026, 9, 27, 12) })
@@ -114,10 +114,10 @@ describe('through the app', () => {
       vi.advanceTimersByTime(1000)
     }
     const ada = await asUser(t)
-    const shown = await ada.query(getAnnouncements, {})
+    const shown = await ada.query(listAnnouncements, {})
     expect(shown.map(item => item.message)).toEqual(['Fourth.', 'Third.', 'Second.'])
     await ada.mutation(makeFunctionReference<'mutation', { id: string }, null>('email:dismissAnnouncement'), { id: shown[0]!.id })
-    expect((await ada.query(getAnnouncements, {})).map(item => item.message)).toEqual(['Third.', 'Second.', 'First.'])
+    expect((await ada.query(listAnnouncements, {})).map(item => item.message)).toEqual(['Third.', 'Second.', 'First.'])
   })
 
   test('a second send while the first holds the claim is told to wait, and the provider makes and sends one broadcast', async () => {

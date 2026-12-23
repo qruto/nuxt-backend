@@ -1,7 +1,7 @@
 # Rulesets
 
-These files are the rules that protect `main` and the release tags, kept in git instead of only in
-a settings page.
+These files are the rules that protect `main`, the release lines and the release tags, kept in git
+instead of only in a settings page.
 
 GitHub does not read this directory — it's a copy. `weekly.yml`'s `rulesets` job is what keeps the
 copy honest: `scripts/check-rulesets.mjs` compares every file here against the live rules and fails
@@ -16,9 +16,10 @@ pnpm run check:rulesets     # needs `gh auth` or GH_TOKEN
 
 | File | State | What it does |
 | --- | --- | --- |
-| `main-guard.json` | active | Blocks deletion and force-pushes on `main`, with no bypass for anyone |
+| `main-guard.json` | active | Blocks deletion and force-pushes on `main`, and any unsigned or merge commit, with no bypass for anyone |
 | `main-pr-gate.json` | active | Makes CI actually gate a merge — see below |
 | `tag-guard.json` | active | Freezes `v*` tags: no update, delete or force-push |
+| `release-line-gate.json` | to apply | `main-pr-gate`'s rules plus no force-push, for the next release's line (`release/0.7`; RELEASE.md, *Release lines*). `release/[0-9]*` leaves out Release Prepare's `release/vX.Y.Z`. Deletion stays allowed, so a merged line can go. Apply it with the `POST` under *Adding a ruleset*; until then the line takes direct pushes |
 
 ## `main-pr-gate`
 
@@ -37,7 +38,9 @@ rewriting are `main-guard`'s, below.
 ## `main-guard`
 
 `deletion` and `non_fast_forward`: `main` can't be deleted or force-pushed, so history can be
-added to, never rewritten. It is its own ruleset with no bypass actor at all, so nothing about the
+added to, never rewritten. `required_signatures` and `required_linear_history`: every commit on
+`main` is signed and none is a merge commit, so the break-glass bypass of the merge gate cannot
+land an unsigned commit or a merge either. It is its own ruleset with no bypass actor at all, so nothing about the
 merge gate (its break-glass bypass, or a week in evaluate mode, which applies to a whole ruleset)
 can ever loosen it.
 

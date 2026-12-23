@@ -1,55 +1,18 @@
-import type { Polar } from '@polar-sh/sdk'
-import { productsUpdate } from '@polar-sh/sdk/funcs/productsUpdate.js'
-import { type BillingCatalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/catalog'
-import { MANAGED_BY, type CatalogIds, type SyncLogEntry } from './provider'
+import { type Catalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { ProductTrial, ProviderProduct } from '../../convex/billing/providers/provider'
+import { type ProviderIds, isManaged, type SyncLogEntry } from './provider'
 
 // A plan's products in `billing sync`: one per priced interval, found by the
 // plan's key and the interval, the trial pushed to the ones that exist, and
 // a retired plan's archived — the sync's remote writes beyond creating.
 
-/** A managed product as the provider lists it, with the fields the plan sync reads. */
-export interface ListedProduct {
-  id: string
-  metadata?: unknown
-  recurringInterval?: string | null
-  trialInterval?: string | null
-  trialIntervalCount?: number | null
-  isArchived?: boolean
-  prices?: unknown[]
-  benefits?: unknown[]
-  name?: string
-}
-
-/** A plan as 0.1 wrote it: one `interval` and one `price`, and no `prices`. */
-interface LegacyPlan { interval?: unknown, price?: unknown, prices?: unknown, credits?: { units?: unknown } }
-
 /**
- * What to write instead of a plan in the 0.1 shape, or `undefined` for a
- * plan in today's. A number of `units` was a cycle's grant and is now a
- * month's: a yearly plan keeps its grant by naming the year's.
+ * Refuse a plan priced at no interval at all, before the provider hears of
+ * anything: the generated map would otherwise lose the plan.
  */
-function legacyPlanLine(plan: LegacyPlan): string | undefined {
-  if (plan.prices !== undefined || (plan.interval === undefined && plan.price === undefined)) return undefined
-  const interval = plan.interval === 'year' ? 'year' : 'month'
-  const price = typeof plan.price === 'number' ? plan.price : 0
-  const units = plan.credits?.units
-  const credits = interval === 'year' && typeof units === 'number'
-    ? `, and \`credits: { …, units: { year: ${units} } }\` (a number of units is a month's allowance now)`
-    : ''
-  return `\`prices: { ${interval}: ${price} }\`${credits}`
-}
-
-/**
- * Refuse a catalog still shaped as 0.1 wrote it — a plan with `interval`
- * and `price` — or a plan priced at no interval at all, before the provider
- * hears of anything: the generated map would otherwise lose the plan.
- */
-export function refuseUnpricedPlans(catalog: BillingCatalog): void {
+export function refuseUnpricedPlans(catalog: Catalog): void {
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) {
-    const line = legacyPlanLine(plan as unknown as LegacyPlan)
-    if (line) {
-      throw new Error(`[nuxt-backend] billing sync: plans.${key} has \`interval\` and \`price\`, which became \`prices: { month, year }\` — write ${line} (https://nuxt-backend.dev/docs/build/billing/catalog#declare has the rest).`)
-    }
     if (pricedIntervals(plan).length === 0) {
       throw new Error(`[nuxt-backend] billing sync: plans.${key} has no price — give it \`prices: { month }\`, \`prices: { year }\` or both.`)
     }
@@ -101,7 +64,7 @@ function planPricesProblem(key: string, plan: CatalogPlan, currency: string | un
  * `usage`. A retired plan is checked like a sold one, but is never the free
  * plan.
  */
-export function refuseInvalidPrices(catalog: BillingCatalog): void {
+export function refuseInvalidPrices(catalog: Catalog): void {
   const currency = catalog.currency?.toLowerCase()
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) {
     const problem = planPricesProblem(key, plan, currency)
@@ -121,7 +84,7 @@ export function refuseInvalidPrices(catalog: BillingCatalog): void {
 }
 
 /** Why a plan's welcome credits (`credits: { once: true }`) can't be granted, if they can't. */
-function onceCreditsProblem(catalog: BillingCatalog, key: string, plan: CatalogPlan): string | undefined {
+function onceCreditsProblem(catalog: Catalog, key: string, plan: CatalogPlan): string | undefined {
   const grant = plan.credits
   if (!grant?.once) return undefined
   if (plan.retired || !isFreePlan(plan)) return `plans.${key} grants its credits \`once\`, which only the free plan does: welcome credits for every new billing entity. Drop \`once\` to grant them every cycle`
@@ -138,7 +101,7 @@ function onceCreditsProblem(catalog: BillingCatalog, key: string, plan: CatalogP
  * that are no whole number above 0 (or one per interval), and a count
  * meter, which takes no refund-shaped event.
  */
-export function refuseOnceCredits(catalog: BillingCatalog): void {
+export function refuseOnceCredits(catalog: Catalog): void {
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) {
     const problem = onceCreditsProblem(catalog, key, plan)
     if (problem) throw new Error(`[nuxt-backend] billing sync: ${problem}.`)
@@ -150,7 +113,7 @@ export function refuseOnceCredits(catalog: BillingCatalog): void {
  * the sync knows it (a catalog without `currency` uses the organization's):
  * the provider rejects a product with no price in it.
  */
-export function refuseMissingDefaultCurrency(catalog: BillingCatalog, currency: string | undefined): void {
+export function refuseMissingDefaultCurrency(catalog: Catalog, currency: string | undefined): void {
   if (!currency || catalog.currency) return
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) refuseCurrencies(`plans.${key}`, planPricesByCurrency(plan, currency).map(([code]) => code), currency)
   for (const [key, pack] of Object.entries(catalog.packs ?? {})) refuseCurrencies(`packs.${key}`, packPricesByCurrency(pack, currency).map(([code]) => code), currency)
@@ -164,7 +127,7 @@ export function refuseMissingDefaultCurrency(catalog: BillingCatalog, currency: 
  * nothing: the sync prices a free product at nothing in that currency
  * itself. Empty when the organization's currency is not known.
  */
-export function missingOrganizationCurrency(catalog: BillingCatalog, currency: string | undefined, organizationCurrency: string | undefined): string[] {
+export function missingOrganizationCurrency(catalog: Catalog, currency: string | undefined, organizationCurrency: string | undefined): string[] {
   if (!organizationCurrency) return []
   const lacks = (codes: Array<string | undefined>) => !codes.includes(organizationCurrency)
   return [
@@ -187,7 +150,7 @@ export function organizationCurrencyProblem(missing: string[], organizationCurre
  * anything is created: one with no price in the organization's default
  * presentment currency (see {@link missingOrganizationCurrency}).
  */
-export function refuseMissingOrganizationCurrency(catalog: BillingCatalog, currency: string | undefined, organizationCurrency: string | undefined): void {
+export function refuseMissingOrganizationCurrency(catalog: Catalog, currency: string | undefined, organizationCurrency: string | undefined): void {
   const missing = missingOrganizationCurrency(catalog, currency, organizationCurrency)
   if (missing.length > 0) throw new Error(`[nuxt-backend] billing sync: ${organizationCurrencyProblem(missing, organizationCurrency!)}.`)
 }
@@ -210,20 +173,15 @@ export function zeroPrices(plan: Pick<CatalogPlan, 'prices'>, currency: string |
  * key and that interval, or — made before plans had intervals — tagged with
  * the key alone and billed at that interval.
  */
-export function findPlanProduct<T extends ListedProduct>(products: T[], key: string, interval: CatalogInterval): T | undefined {
-  const tagged = (product: T) => product.metadata as Record<string, unknown> | undefined
-  return products.find(product => tagged(product)?.managedBy === MANAGED_BY && tagged(product)?.key === key && tagged(product)?.interval === interval)
-    ?? products.find(product => tagged(product)?.managedBy === MANAGED_BY && tagged(product)?.key === key && tagged(product)?.interval === undefined && product.recurringInterval === interval)
-}
-
-/** A plan product made before plans had intervals: tagged with the plan's key alone. */
-export function isUntaggedPlanProduct(product: ListedProduct | undefined): boolean {
-  return product !== undefined && (product.metadata as Record<string, unknown> | undefined)?.interval === undefined
+export function findPlanProduct(products: ProviderProduct[], key: string, interval: CatalogInterval): ProviderProduct | undefined {
+  const held = products.filter(product => isManaged(product, key))
+  return held.find(product => product.metadata?.interval === interval)
+    ?? held.find(product => product.metadata?.interval === undefined && product.interval === interval)
 }
 
 /** A product's live trial as the log shows it. */
-function showTrial(trial: { interval?: string | null, count?: number | null } | undefined): string {
-  return trial?.interval ? `${trial.count ?? 1} ${trial.interval}` : 'none'
+function showTrial(trial: ProductTrial | null): string {
+  return trial ? `${trial.count} ${trial.interval}` : 'none'
 }
 
 /**
@@ -232,25 +190,20 @@ function showTrial(trial: { interval?: string | null, count?: number | null } | 
  * reported. A subscriber already trialing keeps the one they started.
  */
 export async function pushPlanTrial(
-  client: Polar,
-  product: ListedProduct,
+  provider: Pick<PolarProvider, 'catalog'>,
+  product: ProviderProduct,
   productKey: string,
-  trial: { interval: 'day' | 'week' | 'month' | 'year', count?: number } | undefined,
+  wanted: ProductTrial | null,
   { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] },
 ): Promise<void> {
-  const wanted = trial ? { interval: trial.interval, count: trial.count ?? 1 } : undefined
-  const live = product.trialInterval ? { interval: product.trialInterval, count: product.trialIntervalCount ?? 1 } : undefined
-  if (live?.interval === wanted?.interval && (live === undefined || live.count === wanted?.count)) return
+  const live = product.trial ?? null
+  if (live?.interval === wanted?.interval && live?.count === wanted?.count) return
   const note = `trial ${showTrial(live)}, catalog says ${showTrial(wanted)}`
   if (dryRun) {
     log.push({ action: 'would-update', kind: 'product', key: productKey, id: product.id, note })
     return
   }
-  const updated = await productsUpdate(client, {
-    id: product.id,
-    productUpdate: { trialInterval: wanted?.interval ?? null, trialIntervalCount: wanted?.count ?? null },
-  })
-  if (!updated.ok) throw updated.error
+  await provider.catalog.update(product.id, { trial: wanted })
   log.push({ action: 'updated', kind: 'product', key: productKey, id: product.id, note })
 }
 
@@ -263,11 +216,11 @@ export async function pushPlanTrial(
  * retired before its first sync.
  */
 export async function retirePlan(
-  client: Polar,
-  products: ListedProduct[],
+  provider: Pick<PolarProvider, 'catalog'>,
+  products: ProviderProduct[],
   key: string,
   priced: CatalogInterval[],
-  { dryRun, log, ids, adopt }: { dryRun: boolean, log: SyncLogEntry[], ids: CatalogIds, adopt: Record<string, string> },
+  { dryRun, log, ids, adopt }: { dryRun: boolean, log: SyncLogEntry[], ids: ProviderIds, adopt: Record<string, string> },
 ): Promise<void> {
   for (const interval of CATALOG_INTERVALS) {
     const productKey = planProductKey(key, interval)
@@ -280,7 +233,7 @@ export async function retirePlan(
     const product = findPlanProduct(products, key, interval)
     if (product) {
       recordPlanProduct(ids, key, interval, product.id)
-      await archivePlanProduct(client, product, productKey, { dryRun, log })
+      await archivePlanProduct(provider, product, productKey, { dryRun, log })
     }
     else if (priced.includes(interval)) {
       log.push({ action: 'warn', kind: 'product', key: productKey, note: 'retired before it was ever synced — nothing to archive, nothing created' })
@@ -291,12 +244,12 @@ export async function retirePlan(
 
 /** Archive one product of a retired plan, unless it is already. */
 async function archivePlanProduct(
-  client: Polar,
-  product: ListedProduct,
+  provider: Pick<PolarProvider, 'catalog'>,
+  product: ProviderProduct,
   productKey: string,
   { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] },
 ): Promise<void> {
-  if (product.isArchived) {
+  if (product.archived) {
     log.push({ action: 'exists', kind: 'product', key: productKey, id: product.id, note: 'retired (archived)' })
     return
   }
@@ -305,13 +258,12 @@ async function archivePlanProduct(
     log.push({ action: 'would-archive', kind: 'product', key: productKey, id: product.id, note })
     return
   }
-  const updated = await productsUpdate(client, { id: product.id, productUpdate: { isArchived: true } })
-  if (!updated.ok) throw updated.error
+  await provider.catalog.archive(product.id)
   log.push({ action: 'archived', kind: 'product', key: productKey, id: product.id, note })
 }
 
 /** Record a plan's product at one interval, in both the flat map and the plan's own. */
-export function recordPlanProduct(ids: CatalogIds, key: string, interval: CatalogInterval, id: string): void {
+export function recordPlanProduct(ids: ProviderIds, key: string, interval: CatalogInterval, id: string): void {
   ids.products[planProductKey(key, interval)] = id
   ids.plans = { ...ids.plans, [key]: { ...ids.plans?.[key], [interval]: id } }
 }
@@ -322,7 +274,7 @@ export function recordPlanProduct(ids: CatalogIds, key: string, interval: Catalo
  * the whole plan, or the dashboard, does that. A retired plan's are
  * archived with it, so none is reported.
  */
-export function unpricedPlanProducts(catalog: BillingCatalog, products: ListedProduct[]): SyncLogEntry[] {
+export function unpricedPlanProducts(catalog: Catalog, products: ProviderProduct[]): SyncLogEntry[] {
   return Object.entries(catalog.plans ?? {}).flatMap(([key, plan]) => {
     if (plan.retired) return []
     const priced = new Set(pricedIntervals(plan))
@@ -330,7 +282,7 @@ export function unpricedPlanProducts(catalog: BillingCatalog, products: ListedPr
       .filter(interval => !priced.has(interval))
       .flatMap((interval) => {
         const product = findPlanProduct(products, key, interval)
-        return product && !product.isArchived
+        return product && !product.archived
           ? [{ action: 'drift' as const, kind: 'product' as const, key: planProductKey(key, interval), id: product.id, note: `the catalog no longer prices ${key} by the ${interval}, but this product still sells — retire the plan, or archive it in the provider dashboard` }]
           : []
       })

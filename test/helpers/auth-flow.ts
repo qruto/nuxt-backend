@@ -2,11 +2,11 @@ import { vi } from 'vitest'
 import { betterAuth } from 'better-auth'
 import { memoryAdapter } from 'better-auth/adapters/memory'
 import { testUtils, type TestHelpers } from 'better-auth/plugins'
-import type { AuthBuildOptions, AuthRateLimitName } from '../../src/convex/client/auth-types'
-import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
-import type { AuthRuntime } from '../../src/convex/client/runtime'
-import { tables } from '../../src/convex/components/backend/schema'
-import { DEFAULT_LIMITS } from '../../src/convex/integrations/rate-limit'
+import type { AuthBuildOptions, AuthRateLimitName } from '../../src/convex/auth/types'
+import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
+import type { AuthRuntime } from '../../src/convex/auth/runtime'
+import { tables } from '#hub/component-schema'
+import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 
 // Real Better Auth on a memory database, with the package's options and a
 // request runtime: what the route-level tests drive through `auth.handler`.
@@ -81,6 +81,8 @@ export async function authFlow(options: AuthFlowOptions = {}) {
     email,
     rateLimiter: limiter,
     userExists: async (_ctx: unknown, address: string) => db.user!.some(row => row.email === address.trim().toLowerCase()),
+    // setupAuth always has an account instance, the component's own without the app's: this one erases nothing and finds no workspace owned alone.
+    account: { forget: vi.fn(async () => ({ deleted: [], left: [] })), soleOwnerships: vi.fn(async () => []) },
     ...options.runtime,
   } as unknown as AuthRuntime
 

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
-import { createBackendMock, type BackendMock } from '../../src/runtime/test-utils'
-import LoginPage from '../../src/runtime/vue/pages/login.vue'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import LoginPage from '../../src/runtime/pages/login.vue'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('page:login')
@@ -13,7 +13,7 @@ await registerComponents('page:login')
 // is a stand-in. The page must not leave while the form is mid-sign-in, or
 // the passkey offer after a code is never seen.
 
-let backend: BackendMock
+let backend: MockBackend
 
 const { navigateTo, useHead, route } = vi.hoisted(() => ({
   navigateTo: vi.fn(),
@@ -42,7 +42,7 @@ async function signInWithCode(page: VueWrapper): Promise<void> {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  backend = createBackendMock()
+  backend = mockBackend()
   route.query = { redirect: '/app' }
   setAfterSignIn('/')
   vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {})

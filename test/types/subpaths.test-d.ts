@@ -4,42 +4,69 @@ import { customCtx, customMutation } from 'convex-helpers/server/customFunctions
 import { type GenericId, v } from 'convex/values'
 import type { WorkflowManager } from '@convex-dev/workflow'
 import { describe, expectTypeOf, test } from 'vitest'
+import type { Plugin } from 'vitest/config'
 import type pkg from '../../package.json'
 import backendModule, { type ModuleOptions } from 'nuxt-backend'
-import { setupAuth, type SetupAuthOptions } from 'nuxt-backend/auth'
-import { registerBackendRoutes } from 'nuxt-backend/http'
-import { createFunctions, defineRetention, normalizeEmail, randomToken, RECENT_SIGN_IN_SECONDS, type RetentionResult, scheduleRetention, SENSITIVE_ACTIONS, sha256Hex } from 'nuxt-backend/functions'
-import { type BackendEnvironment, backendEnv, backendEnvironment } from 'nuxt-backend/app'
-import { ALL_BILLING_EVENTS, type BillingAccessRule, type BillingEntity, type BillingEntityCtx, defineBillingCatalog, type SetupBillingConfig, setupBilling } from 'nuxt-backend/billing'
-import type { ALL_EMAIL_EVENTS, EmailWebhookEventType } from 'nuxt-backend/email'
-import { setupEmail } from 'nuxt-backend/email'
-import { setupPresence } from 'nuxt-backend/presence'
-import { DEFAULT_LIMITS, MINUTE, setupRateLimiter } from 'nuxt-backend/rate-limit'
-import { defineSearch, search } from 'nuxt-backend/search'
-import { defineEmailSequence, setupWorkflows } from 'nuxt-backend/workflows'
-import { type Audit, type AuditPage, BACKEND_EVENTS, setupAudit, vBackendEvent } from 'nuxt-backend/audit'
-import { type Access, ACCESS_PHASES, type AccessPhase, setupAccess, setupWaitlist, type Waitlist } from 'nuxt-backend/access'
-import { type Account, ACCOUNT_DATA_SOURCES, type AccountDeletion, type AccountErasurePlan, type AccountExport, type AccountExportStatus, setupAccount } from 'nuxt-backend/account'
-import { type Admin, type AdminUserDetail, type AdminUserPage, type AdminWorkspaceDetail, type AdminWorkspacePage, setupAdmin } from 'nuxt-backend/admin'
-import { type AdminFlag, BACKEND_FLAGS, defineFlags, type FlagValues, type Flags, setupFlags } from 'nuxt-backend/flags'
-import { setupStorage, type Storage, type StoredFile } from 'nuxt-backend/storage'
-import { type Notifications, type NotificationsPage, type NotifyOptions, setupNotifications, type UnreadCount } from 'nuxt-backend/notifications'
-import { type AiRateLimiter, type ImageStoreContext, priceTokens, setupAi, type MeteredContext, type ModelStatus, type ReportedCost, type StepResult } from 'nuxt-backend/ai'
-import { checkIn, MONITORING_TAGS, reportError, reportingErrors } from 'nuxt-backend/monitoring'
+import { setupAuth, type SetupAuthOptions } from '#hub/auth'
+import packagedRouter from 'nuxt-backend/http'
+import { registerBackendRoutes } from '#hub/routes'
+import { type Backend, defineBackend } from 'nuxt-backend/server'
+import type { PackagedApi } from '../../src/convex/core/packaged-api'
+import { type Account, type AccountErasurePlan, setupAccount } from '#hub/account'
+import type { Admin } from '#hub/admin'
+import type { Audit } from '#hub/audit'
+import type { Notifications } from '#hub/notifications'
+import type { Storage } from '#hub/storage'
+import type * as packagedApi from 'nuxt-backend/api'
+import { createRetention } from '../../src/convex/core/retention'
+import { createFunctions, normalizeEmail, randomToken, type RetentionResult, sha256Hex } from '#hub/functions'
+import { DEFAULT_LIMITS, MINUTE, checkIn, MONITORING_TAGS, reportError, withReporting } from 'nuxt-backend/server'
+import { RECENT_SIGN_IN_TTL, SENSITIVE_ACTIONS } from 'nuxt-backend/auth'
+import { env, forwardEnv, type Stage, stage } from 'nuxt-backend/app'
+import { BILLING_EVENTS, type BillingEntity, defineCatalog } from 'nuxt-backend/billing'
+import type { BillingAccessRule, BillingEntityCtx, SetupBillingConfig } from '../../src/convex/billing/types/setup'
+import { setupBilling } from '#hub/billing'
+import type { EMAIL_EVENTS, NotificationPage, UnreadCount } from 'nuxt-backend/email'
+import type { EmailWebhookEventType } from '#hub/email'
+import type { NotifyOptions } from '../../src/convex/email/notifications/rules'
+import { setupEmail } from '#hub/email'
+import { setupPresence } from '#hub/presence'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { search } from 'nuxt-backend/data'
+import { defineEmailSequence, setupWorkflows } from '#hub/workflows'
+import { type AuditPage, BACKEND_EVENTS, vBackendEvent } from 'nuxt-backend/events'
+import { setupAudit } from '#hub/audit'
+import { ACCESS_PHASES, type AccessPhase } from 'nuxt-backend/access'
+import type { Access } from '#hub/access'
+import type { Waitlist } from '../../src/convex/access/waitlist'
+import { setupAccess, setupWaitlist } from '#hub/access'
+import { ACCOUNT_DATA_SOURCES, type AdminUserDetail, type AdminUserPage, type AdminWorkspaceDetail, type AdminWorkspacePage, type AccountDeletion, type AccountExport, type AccountExportStatus } from 'nuxt-backend/auth'
+import { setupAdmin } from '#hub/admin'
+import { type AdminFlag, BACKEND_FLAGS, defineFlags, type FlagValues } from 'nuxt-backend/flags'
+import type { Flags } from '#hub/flags'
+import { setupFlags } from '#hub/flags'
+import { setupStorage } from '#hub/storage'
+import type { StoredFile } from 'nuxt-backend/data'
+import { setupNotifications } from '#hub/notifications'
+import { type AiRateLimiter, setupAi } from '#hub/ai'
+import { priceTokens, type MeteredContext, type ModelStatus, type StepResult } from 'nuxt-backend/ai'
+import type { ImageStoreContext } from '../../src/convex/ai/provenance'
+import type { ReportedCost } from '../../src/convex/ai/config'
 import backendComponent from 'nuxt-backend/convex.config'
-import authConfig, { defineBackendAuthConfig } from 'nuxt-backend/auth.config'
-import backendTest, { asUser, type BackendTestApp, defineBackendTestApp, drain, register, seedBilling, seedCredits, seedWorkspace, stubStorageFetch, upload } from 'nuxt-backend/test'
+import authConfig, { defineAuthConfig } from 'nuxt-backend/auth.config'
+import componentKit, { asUser, type BackendTest, backendTest, drain, fixtures, seedBilling, seedCredits, seedWorkspace, stubStorage, upload } from 'nuxt-backend/test'
 import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
-import { backendMockProvides, backendTestAliases, type BackendMock, type BackendMockUser, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { backendVitest, type MockBackend, mockBackend } from 'nuxt-backend/test-utils'
+import type { BackendMockUser } from '../../src/runtime/test-utils/mock'
 import type { Linter } from 'eslint'
-import { useCredits } from '../../src/runtime/vue/composables/use-credits'
-// The ComponentApi has no typed subpath of its own (Convex codegen output, see
-// `Untyped`), so it is read from the committed source.
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import { useCredits } from '../../src/runtime/billing/composables/use-credits'
+// The ComponentApi's subpath is Convex codegen output (see `Untyped`): read
+// here for its type only, from the committed source like every subpath.
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 
-// The typed subpaths are the product. Every runtime test imports a source file
-// by path; nothing else imports `nuxt-backend/<subpath>` the way a consumer
-// does and asserts what comes back. These assertions are the compile: vitest
+// The typed subpaths are the product. The runtime tests import the same
+// sources by the same names (test/aliases.ts) to run them; only this file
+// asserts what a consumer's `nuxt-backend/<subpath>` gives back. These assertions are the compile: vitest
 // hands this file to tsc (the `types` project) and maps each type error to the
 // `test` it sits in, so a failure names the subpath. A few load-bearing shapes
 // per entry, not the whole surface — the export names are frozen in
@@ -56,24 +83,17 @@ type Untyped
 type Tested
   = | '.'
     | './auth'
+    | './server'
+    | './api'
     | './http'
-    | './functions'
     | './app'
     | './billing'
     | './email'
-    | './presence'
-    | './rate-limit'
-    | './search'
-    | './workflows'
-    | './audit'
+    | './data'
+    | './events'
     | './access'
-    | './account'
-    | './admin'
     | './flags'
     | './ai'
-    | './storage'
-    | './notifications'
-    | './monitoring'
     | './convex.config'
     | './auth.config'
     | './test'
@@ -115,7 +135,22 @@ describe('integrations', () => {
     expectTypeOf<SetupAuthOptions>().not.toHaveProperty('integrations')
   })
 
+  test('nuxt-backend/server', () => {
+    // One call, no type argument and no components; every option is optional.
+    expectTypeOf(defineBackend).toBeCallableWith()
+    expectTypeOf(defineBackend).returns.toEqualTypeOf<Backend>()
+    expectTypeOf<Backend['functions']>().toHaveProperty('member')
+  })
+
+  test('nuxt-backend/api', () => {
+    // Every packaged function is an export, and nothing else is.
+    expectTypeOf<keyof typeof packagedApi>().toEqualTypeOf<keyof PackagedApi>()
+    expectTypeOf<typeof packagedApi.getAuthUser>().toEqualTypeOf<PackagedApi['getAuthUser']>()
+  })
+
   test('nuxt-backend/http', () => {
+    // The router of an app defineBackend wires, as the managed http.ts exports it.
+    expectTypeOf(packagedRouter).toEqualTypeOf<HttpRouter>()
     // Mounts onto the app's router and returns nothing.
     expectTypeOf(registerBackendRoutes).parameter(0).toEqualTypeOf<HttpRouter>()
     expectTypeOf(registerBackendRoutes).returns.toBeVoid()
@@ -126,22 +161,24 @@ describe('integrations', () => {
     expectTypeOf<Parameters<typeof registerBackendRoutes>[1]['auth']>().not.toHaveProperty('mcp')
   })
 
-  test('nuxt-backend/functions', () => {
+  test('functions, internal since 0.7', () => {
     // Every tier a scaffolded `functions.ts` exports, from one call, and the
     // internal mutation that makes the first administrator.
-    for (const tier of ['authed', 'workspace', 'admin', 'withRole', 'withFeature', 'setUserRole'] as const) expectTypeOf(createFunctions).returns.toHaveProperty(tier)
+    for (const tier of ['authed', 'workspace', 'admin', 'setUserRole'] as const) expectTypeOf(createFunctions).returns.toHaveProperty(tier)
     expectTypeOf(createFunctions).parameter(1).toHaveProperty('components')
-    expectTypeOf(RECENT_SIGN_IN_SECONDS).toBeNumber()
+    expectTypeOf(RECENT_SIGN_IN_TTL).toBeNumber()
     expectTypeOf(SENSITIVE_ACTIONS).toBeObject()
   })
 
   test('nuxt-backend/app', () => {
     // The env declaration `defineApp` receives — required vs optional is typed.
-    expectTypeOf(backendEnv.AUTH_SECRET.isOptional).toEqualTypeOf<'required'>()
-    expectTypeOf(backendEnv.EMAIL_API_KEY.isOptional).toEqualTypeOf<'optional'>()
+    expectTypeOf(env.AUTH_SECRET.isOptional).toEqualTypeOf<'required'>()
+    expectTypeOf(env.EMAIL_API_KEY.isOptional).toEqualTypeOf<'optional'>()
     // The kind of deployment, for an app's own code.
-    expectTypeOf(backendEnvironment()).toEqualTypeOf<BackendEnvironment | undefined>()
-    expectTypeOf<BackendEnvironment>().toEqualTypeOf<'development' | 'preview' | 'sandbox' | 'production'>()
+    expectTypeOf(stage()).toEqualTypeOf<Stage | undefined>()
+    expectTypeOf<Stage>().toEqualTypeOf<'development' | 'preview' | 'sandbox' | 'production'>()
+    expectTypeOf(forwardEnv(env)).toHaveProperty('MONITORING_DSN')
+    expectTypeOf(forwardEnv({ ...env, MINE: 1 })).not.toHaveProperty('MINE')
   })
 
   test('nuxt-backend/billing', () => {
@@ -154,8 +191,8 @@ describe('integrations', () => {
     // A checking call hands the resolver its rule; resolving alone passes none.
     expectTypeOf<SetupBillingConfig['resolveEntity']>().toEqualTypeOf<((ctx: BillingEntityCtx, rule?: BillingAccessRule) => Promise<BillingEntity | null>) | undefined>()
     expectTypeOf<Extract<keyof SetupBillingConfig, 'getUserInfo' | 'currentUserId' | 'organizationToken' | 'server'>>().toBeNever()
-    expectTypeOf(defineBillingCatalog).toBeFunction()
-    expectTypeOf(ALL_BILLING_EVENTS).toExtend<readonly string[]>()
+    expectTypeOf(defineCatalog).toBeFunction()
+    expectTypeOf(BILLING_EVENTS).toExtend<readonly string[]>()
   })
 
   test('nuxt-backend/email', () => {
@@ -164,18 +201,16 @@ describe('integrations', () => {
     expectTypeOf(setupEmail).returns.toHaveProperty('render')
     expectTypeOf(setupEmail).returns.toHaveProperty('sendTemplate')
     expectTypeOf(setupEmail).returns.toHaveProperty('api')
-    expectTypeOf<EmailWebhookEventType>().toExtend<(typeof ALL_EMAIL_EVENTS)[number]>()
+    expectTypeOf<EmailWebhookEventType>().toExtend<(typeof EMAIL_EVENTS)[number]>()
   })
 
-  test('nuxt-backend/presence', () => {
-    // The three functions backend/presence.ts exports, and the component's own client.
-    expectTypeOf(setupPresence).returns.toHaveProperty('heartbeat')
-    expectTypeOf(setupPresence).returns.toHaveProperty('list')
-    expectTypeOf(setupPresence).returns.toHaveProperty('disconnect')
-    expectTypeOf(setupPresence).returns.toHaveProperty('presence')
+  test('presence, internal since 0.7', () => {
+    // The three functions nuxt-backend/api exports, and the component's own client.
+    expectTypeOf<keyof ReturnType<typeof setupPresence>['api']>().toEqualTypeOf<'listRoomMembers' | 'sendHeartbeat' | 'leaveRoom'>()
+    expectTypeOf(setupPresence).returns.toHaveProperty('removeRoomUser')
   })
 
-  test('nuxt-backend/rate-limit', () => {
+  test('rate-limit, internal since 0.7', () => {
     // The defaults keep their literal kinds, so `limit(ctx, 'emailOtp')` knows
     // it is a bucket; custom limits widen the set, not the defaults.
     expectTypeOf(DEFAULT_LIMITS.emailOtp.kind).toEqualTypeOf<'token bucket'>()
@@ -186,20 +221,20 @@ describe('integrations', () => {
     expectTypeOf(MINUTE).toBeNumber()
   })
 
-  test('nuxt-backend/search', () => {
-    expectTypeOf(defineSearch).toBeFunction()
+  test('nuxt-backend/data', () => {
+    expectTypeOf<Backend['search']['define']>().toBeFunction()
     expectTypeOf(search).toBeFunction()
   })
 
-  test('nuxt-backend/workflows', () => {
+  test('workflows, internal since 0.7', () => {
     expectTypeOf(setupWorkflows).returns.toEqualTypeOf<WorkflowManager>()
     expectTypeOf(defineEmailSequence).toBeFunction()
   })
 
-  test('nuxt-backend/audit', () => {
+  test('nuxt-backend/events', () => {
     const components = null as unknown as Parameters<typeof setupAudit>[0]
     const audit = setupAudit(components)
-    expectTypeOf(audit).toEqualTypeOf<Audit>()
+    expectTypeOf(audit).toExtend<Audit>()
     const ctx = null as unknown as Parameters<Audit['recordBackendEvent']>[0]
     // A package kind takes its own fields, typed.
     void audit.recordBackendEvent(ctx, { type: 'workspace.member_invited', entityId: 'w1', data: { role: 'member' } })
@@ -211,10 +246,10 @@ describe('integrations', () => {
     void audit.recordBackendEvent(ctx, { type: 'app.project_archived', targetId: 'p1', data: { name: 'Apollo', count: 2 } })
     // @ts-expect-error -- not a kind, and not under `app.`
     void audit.recordBackendEvent(ctx, { type: 'project.archived' })
-    // Each read answers a page, or `null` to a caller it is not for.
+    // A person's read answers a page, or `null` to a caller it is not for; the administrator's refuses anyone else.
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
     expectTypeOf<Answers<typeof audit.api.listActivity>>().toEqualTypeOf<AuditPage | null>()
-    expectTypeOf<Answers<typeof audit.api.listAllActivity>>().toEqualTypeOf<AuditPage | null>()
+    expectTypeOf<Answers<typeof audit.api.listAdminActivity>>().toEqualTypeOf<AuditPage>()
     expectTypeOf(BACKEND_EVENTS['auth.signed_in'].scope).toEqualTypeOf<'account'>()
     expectTypeOf(BACKEND_EVENTS['workspace.member_invited'].scope).toEqualTypeOf<'workspace'>()
     expectTypeOf(vBackendEvent.type.id).toEqualTypeOf<string>()
@@ -245,7 +280,7 @@ describe('integrations', () => {
     setupWaitlist(components, { questions: {} })
   })
 
-  test('nuxt-backend/account', () => {
+  test('account, internal since 0.7', () => {
     const components = null as unknown as Parameters<typeof setupAccount>[0]
     const account = setupAccount(components)
     expectTypeOf(account).toEqualTypeOf<Account>()
@@ -267,20 +302,20 @@ describe('integrations', () => {
     type Takes<M> = M extends RegisteredMutation<'public', infer Args, infer _Result> ? Args : never
     expectTypeOf<Takes<typeof account.api.cancelAccountDeletion>>().toEqualTypeOf<{ token?: string }>()
     expectTypeOf(account.scheduleDeletion).returns.resolves.toEqualTypeOf<AccountDeletion>()
-    setupAccount(components, { graceMs: 7 * 24 * 60 * 60 * 1000, paths: { keepAccount: '/keep' } })
+    setupAccount(components, { grace: 7 * 24 * 60 * 60 * 1000, paths: { keepAccount: '/keep' } })
     // @ts-expect-error -- the keep page's path comes from nuxt.config, through the generated paths
     setupAccount(components, { keepPath: '/keep' })
     // @ts-expect-error -- the grace period is a number of milliseconds
-    setupAccount(components, { graceMs: '7 days' })
+    setupAccount(components, { grace: '7 days' })
   })
 
-  test('nuxt-backend/notifications', () => {
+  test('notifications, internal since 0.7', () => {
     const components = null as unknown as Parameters<typeof setupNotifications>[0]
     const notifications = setupNotifications(components, { notify: { 'app.strip_ready': { channels: ['app'], link: event => `/strips/${event.targetId}` } } })
     expectTypeOf(notifications).toEqualTypeOf<Notifications>()
     // The reads answer a page and a count; the write names what it marks.
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
-    expectTypeOf<Answers<typeof notifications.api.listNotifications>>().toEqualTypeOf<NotificationsPage>()
+    expectTypeOf<Answers<typeof notifications.api.listNotifications>>().toEqualTypeOf<NotificationPage>()
     expectTypeOf<Answers<typeof notifications.api.getUnreadCount>>().toEqualTypeOf<UnreadCount>()
     expectTypeOf<NotifyOptions>().toMatchTypeOf<Record<`app.${string}`, unknown>>()
     // @ts-expect-error -- a notify key is one of the app's own, under app.
@@ -289,18 +324,18 @@ describe('integrations', () => {
     setupNotifications(components, { notify: { 'app.strip_ready': { channels: ['sms'] } } })
   })
 
-  test('nuxt-backend/admin', () => {
+  test('admin, internal since 0.7', () => {
     const components = null as unknown as Parameters<typeof setupAdmin>[0]
     const admin = setupAdmin(components, { adminRoles: ['admin', 'support'] })
     expectTypeOf(admin).toEqualTypeOf<Admin>()
     // @ts-expect-error -- the roles are a list
     setupAdmin(components, { adminRoles: 'admin' })
-    // Each read answers its rows, or `null` to anyone who is no administrator.
+    // A list answers its rows, and refuses anyone who is no administrator; one row is `null` when it does not exist.
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
-    expectTypeOf<Answers<typeof admin.api.listUsers>>().toEqualTypeOf<AdminUserPage | null>()
-    expectTypeOf<Answers<typeof admin.api.getUser>>().toEqualTypeOf<AdminUserDetail | null>()
-    expectTypeOf<Answers<typeof admin.api.listWorkspaces>>().toEqualTypeOf<AdminWorkspacePage | null>()
-    expectTypeOf<Answers<typeof admin.api.getWorkspace>>().toEqualTypeOf<AdminWorkspaceDetail | null>()
+    expectTypeOf<Answers<typeof admin.api.listAdminUsers>>().toEqualTypeOf<AdminUserPage>()
+    expectTypeOf<Answers<typeof admin.api.getAdminUser>>().toEqualTypeOf<AdminUserDetail | null>()
+    expectTypeOf<Answers<typeof admin.api.listAdminWorkspaces>>().toEqualTypeOf<AdminWorkspacePage>()
+    expectTypeOf<Answers<typeof admin.api.getAdminWorkspace>>().toEqualTypeOf<AdminWorkspaceDetail | null>()
     expectTypeOf<AdminUserDetail['sessions'][number]>().not.toHaveProperty('token')
     // With the app's DataModel, checking the reported row's table narrows its id to that table's.
     const _schema = defineSchema({ strips: defineTable({ idea: v.string(), authorId: v.string(), hidden: v.optional(v.boolean()) }) })
@@ -320,14 +355,15 @@ describe('integrations', () => {
     })
   })
 
-  test('nuxt-backend/functions retention and token helpers', () => {
+  test('nuxt-backend/server retention, and the token helpers kept internal', () => {
     const _schema = defineSchema({
       strips: defineTable({ status: v.string(), photoId: v.string(), updatedAt: v.number() }).index('by_status_and_updatedAt', ['status', 'updatedAt']),
       todos: defineTable({ done: v.boolean() }),
     })
     type DM = DataModelFromSchemaDefinition<typeof _schema>
     const internalMutation = internalMutationGeneric as MutationBuilder<DM, 'internal'>
-    const rule = defineRetention(internalMutation, {
+    const retention = createRetention(internalMutation)
+    const rule = retention.define({
       fn: 'retention:pruneDrafts',
       table: 'strips',
       index: 'by_status_and_updatedAt',
@@ -343,26 +379,26 @@ describe('integrations', () => {
     expectTypeOf<RetentionResult>().toEqualTypeOf<{ deleted: number, more: boolean }>()
     // A builder wrapped with custom context (the trigger-wrapped one an aggregate needs) is a builder all the same.
     const wrapped = customMutation(internalMutation, customCtx(() => ({})))
-    defineRetention(wrapped, { fn: 'retention:a', table: 'todos', index: 'by_creation_time', ttl: 0 })
+    createRetention<DM>(wrapped).define({ fn: 'retention:a', table: 'todos', index: 'by_creation_time', ttl: 0 })
     // @ts-expect-error -- not a table of this app
-    defineRetention(internalMutation, { fn: 'retention:b', table: 'comments', index: 'by_creation_time', ttl: 0 })
+    retention.define({ fn: 'retention:b', table: 'comments', index: 'by_creation_time', ttl: 0 })
     // @ts-expect-error -- not an index of this table
-    defineRetention(internalMutation, { fn: 'retention:c', table: 'todos', index: 'by_status_and_updatedAt', ttl: 0 })
+    retention.define({ fn: 'retention:c', table: 'todos', index: 'by_status_and_updatedAt', ttl: 0 })
     // @ts-expect-error -- not a field of the index
-    defineRetention(internalMutation, { fn: 'retention:d', table: 'strips', index: 'by_status_and_updatedAt', match: { photoId: 'x' }, ttl: 0 })
+    retention.define({ fn: 'retention:d', table: 'strips', index: 'by_status_and_updatedAt', match: { photoId: 'x' }, ttl: 0 })
     // @ts-expect-error -- the age is required
-    defineRetention(internalMutation, { fn: 'retention:e', table: 'todos', index: 'by_creation_time' })
-    // A rule's schedule is a cron expression or an interval; scheduleRetention starts the scheduled ones from crons.ts.
-    const nightly = defineRetention(internalMutation, { fn: 'retention:f', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '10 3 * * *' } })
+    retention.define({ fn: 'retention:e', table: 'todos', index: 'by_creation_time' })
+    // A rule's schedule is a cron expression or an interval; `schedule` starts the scheduled ones from crons.ts.
+    const nightly = retention.define({ fn: 'retention:f', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '10 3 * * *' } })
     // @ts-expect-error -- a schedule is one of cron or every
-    defineRetention(internalMutation, { fn: 'retention:g', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '0 3 * * *', every: { hours: 1 } } })
-    expectTypeOf(scheduleRetention(cronJobs(), { nightly })).toEqualTypeOf<string[]>()
+    retention.define({ fn: 'retention:g', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '0 3 * * *', every: { hours: 1 } } })
+    expectTypeOf(retention.schedule(cronJobs(), { nightly })).toEqualTypeOf<string[]>()
     expectTypeOf(randomToken()).toBeString()
     expectTypeOf(sha256Hex('x')).toEqualTypeOf<Promise<string>>()
     expectTypeOf(normalizeEmail('A@b.c')).toBeString()
   })
 
-  test('nuxt-backend/storage', () => {
+  test('storage, internal since 0.7', () => {
     const _schema = defineSchema({ strips: defineTable({ authorId: v.string(), coverId: v.optional(v.string()) }) })
     type DM = DataModelFromSchemaDefinition<typeof _schema>
     const components = null as unknown as Parameters<typeof setupStorage>[0]
@@ -399,7 +435,7 @@ describe('integrations', () => {
     expectTypeOf(BACKEND_FLAGS.pause_ai.pauses).toEqualTypeOf<'ai'>()
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
     expectTypeOf<Answers<typeof flags.api.getFlags>>().toEqualTypeOf<FlagValues>()
-    expectTypeOf<Answers<typeof flags.api.listFlags>>().toEqualTypeOf<AdminFlag[] | null>()
+    expectTypeOf<Answers<typeof flags.api.listAdminFlags>>().toEqualTypeOf<AdminFlag[]>()
   })
 
   test('nuxt-backend/ai', () => {
@@ -415,12 +451,12 @@ describe('integrations', () => {
     expectTypeOf<Awaited<ReturnType<ImageStoreContext['storeImage']>>>().toEqualTypeOf<GenericId<'_storage'>>()
   })
 
-  test('nuxt-backend/monitoring', () => {
+  test('monitoring, internal since 0.7', () => {
     // A report never rejects: it resolves whether it was sent.
     expectTypeOf(reportError).returns.resolves.toBeBoolean()
     expectTypeOf(checkIn).parameter(1).toExtend<{ schedule?: { cron: string } | { every: { hours?: number } } } | undefined>()
     // A wrapped handler keeps the handler's own signature.
-    const handler = reportingErrors(async (_ctx: { runQuery: unknown }, args: { url: string }) => args.url.length)
+    const handler = withReporting(async (_ctx: { runQuery: unknown }, args: { url: string }) => args.url.length)
     expectTypeOf(handler).toEqualTypeOf<(ctx: { runQuery: unknown }, args: { url: string }) => Promise<number>>()
     expectTypeOf(MONITORING_TAGS.function).toEqualTypeOf<'backend.function'>()
   })
@@ -428,27 +464,32 @@ describe('integrations', () => {
   // The two files a scaffold re-exports verbatim.
   test('nuxt-backend/auth.config', () => {
     expectTypeOf(authConfig).toEqualTypeOf<AuthConfig>()
-    expectTypeOf(defineBackendAuthConfig).returns.toEqualTypeOf<AuthConfig>()
+    expectTypeOf(defineAuthConfig).returns.toEqualTypeOf<AuthConfig>()
   })
 
   test('nuxt-backend/test', () => {
-    expectTypeOf(register).returns.toBeVoid()
-    expectTypeOf(backendTest).toHaveProperty('register')
-    expectTypeOf(backendTest).toHaveProperty('schema')
-    expectTypeOf(backendTest).toHaveProperty('modules')
+    expectTypeOf(componentKit.register).returns.toBeVoid()
+    expectTypeOf(componentKit).toHaveProperty('schema')
+    expectTypeOf(componentKit).toHaveProperty('modules')
     // A test app per call, and callers that carry a session's claims.
-    expectTypeOf(defineBackendTestApp).returns.toBeFunction()
+    expectTypeOf(backendTest).returns.toBeFunction()
     expectTypeOf(asUser).returns.resolves.toHaveProperty('userId')
     expectTypeOf(asUser).returns.resolves.toHaveProperty('query')
     expectTypeOf(seedWorkspace).returns.resolves.toBeString()
-    // An instance uploads; the helpers seed billing, drain the scheduler and answer storage URLs.
-    expectTypeOf(defineBackendTestApp).returns.returns.toExtend<BackendTestApp>()
-    expectTypeOf<BackendTestApp['upload']>().returns.resolves.toBeString()
-    expectTypeOf(upload).returns.resolves.toBeString()
+    // An instance uploads, and answers with the storage id getFileUrl takes; the helpers seed billing, drain the scheduler and answer storage URLs.
+    expectTypeOf(backendTest).returns.returns.toExtend<BackendTest>()
+    expectTypeOf<BackendTest['upload']>().returns.resolves.toEqualTypeOf<GenericId<'_storage'>>()
+    expectTypeOf(upload).returns.resolves.toEqualTypeOf<GenericId<'_storage'>>()
     expectTypeOf(drain).returns.resolves.toBeVoid()
     expectTypeOf(seedBilling).returns.resolves.toBeVoid()
     expectTypeOf(seedCredits).returns.resolves.toBeVoid()
-    expectTypeOf(stubStorageFetch).returns.toEqualTypeOf<() => void>()
+    expectTypeOf(stubStorage).returns.toEqualTypeOf<() => void>()
+    // One object holds the test inputs: two markers that name what is found, one that does not, an image and a URL.
+    expectTypeOf(fixtures.unsafe).toEqualTypeOf<(found: string) => string>()
+    expectTypeOf(fixtures.borderline).toEqualTypeOf<(category: string) => string>()
+    expectTypeOf(fixtures.knownAbuse).toExtend<string>()
+    expectTypeOf(fixtures.png).toExtend<Parameters<BackendTest['upload']>[0]>()
+    expectTypeOf(fixtures.storageUrl).toExtend<string>()
   })
 })
 
@@ -460,15 +501,15 @@ test('nuxt-backend/eslint', () => {
 })
 
 test('nuxt-backend/test-utils', () => {
-  // What a Vite config's `resolve.alias` takes, and a mock whose state a test changes.
-  expectTypeOf(backendTestAliases).returns.toEqualTypeOf<Record<string, string>>()
-  const backend = createBackendMock({ user: { name: 'Ada' }, queries: { 'billing:getCredits': null } })
+  // What a Vitest project's `plugins` takes, and a mock whose state a test changes.
+  expectTypeOf(backendVitest()).toExtend<Plugin>()
+  const backend = mockBackend({ user: { name: 'Ada' }, queries: { 'billing:getCredits': null } })
   expectTypeOf(backend.state.user).toEqualTypeOf<BackendMockUser | null>()
   expectTypeOf(backend.signIn).returns.toEqualTypeOf<BackendMockUser>()
-  expectTypeOf(backend.stub).returns.toEqualTypeOf<BackendMock>()
-  expectTypeOf(resetBackendMock).returns.toBeVoid()
+  expectTypeOf(backend.stub).returns.toEqualTypeOf<MockBackend>()
+  expectTypeOf(backend.reset).returns.toBeVoid()
   // What `mount(…, { global: { provide } })` takes.
-  expectTypeOf(backendMockProvides).returns.toExtend<Record<symbol, unknown>>()
+  expectTypeOf(backend.provides).returns.toExtend<Record<symbol, unknown>>()
   // A function by its name or its reference.
   expectTypeOf<string | FunctionReference<'action'>>().toExtend<Parameters<typeof backend.callsTo>[0]>()
 })
@@ -489,7 +530,7 @@ describe('component', () => {
     expectTypeOf<FunctionReturnType<Api['email']['status']>>().toEqualTypeOf<NonNullable<FunctionReturnType<Api['email']['status']>> | null>()
     expectTypeOf<NonNullable<FunctionReturnType<Api['email']['get']>>>().toHaveProperty('finalizedAt').toEqualTypeOf<number>()
     expectTypeOf<NonNullable<FunctionReturnType<Api['email']['get']>>>().not.toHaveProperty('resendId')
-    expectTypeOf<FunctionReturnType<Api['webhooks']['listRecent']>[number]['outcome']>().toEqualTypeOf<'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret'>()
+    expectTypeOf<FunctionReturnType<Api['webhooks']['listRecent']>[number]['outcome']>().toEqualTypeOf<'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret' | 'unreadable' | 'refused' | 'stale' | 'unverified'>()
   })
 })
 

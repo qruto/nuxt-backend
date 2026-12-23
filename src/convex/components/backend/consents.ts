@@ -1,8 +1,8 @@
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import type { ConsentDecision } from '../../consent-rules.js'
-import { addressDigest } from '../../waitlist-rules.js'
+import type { ConsentDecision } from '../../auth/account/consent.js'
+import { addressDigest } from '../../access/waitlist/rules.js'
 import { vConsent } from './schema.js'
 
 /**
@@ -13,7 +13,7 @@ import { vConsent } from './schema.js'
  * (the waitlist's launch-news box), to a hash of the address; the rows of an
  * address move to the account when it signs up (`recordSignUp`).
  *
- * `setupAccount` checks every kind against what the app declares and writes
+ * the account domain checks every kind against what the app declares and writes
  * through `record`; the reads (`state`, `latest`) answer the latest decision
  * per kind, which the app compares with the latest version it declares.
  */
@@ -144,7 +144,12 @@ export const history = query({
 
 /** Every row of an account as an export carries it, oldest first. */
 export async function consentRows(ctx: QueryCtx, userId: string): Promise<Array<Omit<Row, '_id' | '_creationTime' | 'userId' | 'emailHash'>>> {
-  return (await rowsOf(ctx, { userId })).reverse().map(({ kind, version, granted, at, source, text, reference }) => ({ kind, version, granted, at, source, ...(text ? { text } : {}), ...(reference ? { reference } : {}) }))
+  return (await rowsOf(ctx, { userId })).reverse().map(exportedConsent)
+}
+
+/** One decision as an export carries it: never the account's id or its address's hash. */
+export function exportedConsent({ kind, version, granted, at, source, text, reference }: Row) {
+  return { kind, version, granted, at, source, ...(text ? { text } : {}), ...(reference ? { reference } : {}) }
 }
 
 /**

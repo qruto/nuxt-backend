@@ -5,16 +5,18 @@ import resendComponent from '@convex-dev/resend/test'
 import { Webhook } from 'standardwebhooks'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { api, internal } from '../../src/convex/components/backend/_generated/api'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { type InboundMessage, setupEmail } from '../../src/convex/integrations/email'
-import type { InboxConsole } from '../../src/convex/integrations/inbound'
-import { contactEmail, INBOUND_RETENTION_MS } from '../../src/convex/inbound-rules'
-import { deploymentAudience, signProof } from '../../src/convex/proof'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import component, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api, internal } from '#hub/component-api'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import type { InboundMessage } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
+import type { AdminInbox } from '../../src/convex/email/inbound/index'
+import { contactEmail, INBOUND_RETENTION_MS } from '../../src/convex/email/inbound/rules'
+import { deploymentAudience, signProof } from '../../src/convex/core/proof'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { exportedAccount } from '../helpers/account-export'
 
 // The contact form and inbound mail over the mounted component: the form's
 // checks and what it stores, reply addresses, the receiving webhook's routing
@@ -72,7 +74,7 @@ const deliver = actionGeneric({
 })
 const syncRef = makeFunctionReference<'action', { dryRun?: boolean }, any>('email:syncInbound')
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api, makeAddress, deliver }),
   './copy.js': () => Promise.resolve({ ...copyOnly.api }),
@@ -89,7 +91,7 @@ const submitTestCopy = makeFunctionReference<'action', { name?: string, email?: 
 const submitSandbox = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('sandbox:submitContactMessage')
 const submitBare = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('bare:submitContactMessage')
 const submitStrict = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('strict:submitContactMessage')
-const inboxOf = makeFunctionReference<'query', Record<string, never>, InboxConsole | null>('email:getInboxConsole')
+const inboxOf = makeFunctionReference<'query', Record<string, never>, AdminInbox>('email:getAdminInbox')
 const replyTo = makeFunctionReference<'action', { kind: 'contact' | 'inbound', id: string, text: string }, null>('email:replyToInbox')
 const addressOf = makeFunctionReference<'mutation', { userId: string, thread: string }, string>('email:makeAddress')
 const webhook = makeFunctionReference<'action', { body: string, headers: Record<string, string> }, { status: number }>('email:deliver')
@@ -261,13 +263,18 @@ describe('the contact form', () => {
     expect(warn.mock.calls.flat().join(' ')).not.toContain('@example.com')
   })
 
-  test('shows administrators the console and nobody else', async () => {
+  test('shows administrators the console and refuses everyone else', async () => {
     await t.action(submit, stranger)
-    expect(await t.query(inboxOf, {})).toBeNull()
+    expect(await refusalOf(t.query(inboxOf, {}))).toMatchObject({ code: 'unauthenticated' })
     const user = await asUser(t, { role: 'user' })
-    expect(await user.query(inboxOf, {})).toBeNull()
+    expect(await refusalOf(user.query(inboxOf, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(inboxOf, {}))!.support).toBe('support@panels.example')
+    const visit = await asUser(t, { role: 'user', impersonatedBy: admin.userId })
+    expect(await refusalOf(visit.query(inboxOf, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
+    const inbox = await admin.query(inboxOf, {})
+    expect(inbox.support).toBe('support@panels.example')
+    // The provider's thread id stays on the server.
+    expect(inbox.rows.every(row => !('threadId' in row) && !('userId' in row))).toBe(true)
   })
 })
 
@@ -329,6 +336,7 @@ describe('receiving', () => {
       html: '<p>I agree with you.</p>',
       attachments: [{ name: 'a.png', size: 10 }],
       receivedAt: Date.parse('2026-10-27T08:59:58.000Z'),
+      authentication: { spf: 'pass', dkim: 'pass', dmarc: 'pass' },
     })
     const admin = await asUser(t, { role: 'admin' })
     expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'reply', thread: 'strip:1', text: 'I agree with you.', account: expect.objectContaining({ id: ana.userId }), canReply: false })])
@@ -411,6 +419,21 @@ describe('receiving', () => {
     expect(event.message).toMatchObject({ from: 'receipts@vendor.example', text: 'Your receipt.' })
     const admin = await asUser(t, { role: 'admin' })
     expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'workspace', workspaceId })])
+  })
+
+  test('tells onWorkspaceMail what the sender\'s checks answered, since mail that merely did not fail DMARC gets through', async () => {
+    const workspaceId = await seedWorkspace(t, { name: 'Studio' })
+    const slug = ((await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] })) as { slug: string }).slug
+    const heard = async (authentication: Record<string, string> | null) => {
+      hooks.onWorkspaceMail.mockClear()
+      readAs(authentication)
+      await post('email.received', mail([`${slug}@in.panels.example`], 'receipts@vendor.example'))
+      expect(hooks.onWorkspaceMail).toHaveBeenCalledTimes(1)
+      return (hooks.onWorkspaceMail.mock.calls[0] as [unknown, { message: InboundMessage }])[1].message.authentication
+    }
+    expect(await heard({ spf: 'pass', dkim: 'gray', dmarc: 'gray' })).toEqual({ spf: 'pass', dkim: 'gray', dmarc: 'gray' })
+    // The provider gave no results: nothing is claimed about the sender.
+    expect(await heard(null)).toBeNull()
   })
 
   test('drops mail past the inbound rate limit', async () => {
@@ -691,9 +714,11 @@ describe('what the component keeps', () => {
         }
       })
     }
-    const exported = await limited.query(api.account.exportData, { userId }) as { inboundMessages: Array<{ receivedAt: number }> }
-    expect(exported.inboundMessages.length).toBeGreaterThan(0)
+    const exported = await exportedAccount(limited, api, userId) as { inboundMessages: Array<{ receivedAt: number }>, cut: unknown[] }
+    // More than the file holds: it carries the newest, and says how many it leaves out.
+    expect(exported.inboundMessages.length).toBeGreaterThan(100)
     expect(exported.inboundMessages[0]!.receivedAt).toBe(NOW + 299)
+    expect(exported.cut).toEqual([{ list: 'inboundMessages', kept: exported.inboundMessages.length, leftOut: 300 - exported.inboundMessages.length }])
     await limited.mutation(api.account.forget, { userId })
     await limited.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await limited.run(ctx => ctx.db.query('inboundMessages').collect())).toEqual([])

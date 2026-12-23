@@ -7,15 +7,13 @@ definePageMeta({ auth: true })
 
 // A signed-in read waits until the backend holds the session's token: on a
 // page load the session is back a moment sooner, and asking then is refused.
-const { isReady } = useAuth()
-const strips = useQuery(api.strips.list, () => (isReady.value ? {} : 'skip'))
+const { isAuthenticated } = useAuth()
+const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))
 // The demo's facts (backend/demo.ts): the canned ideas, and whether an idea
 // of one's own needs a passkey sign-in. On the demo a canned idea is a free
 // copy once drawn, and its button waits until then; elsewhere it is a
 // suggestion, drawn like any other idea.
 const demo = useQuery(api.demo.status, {})
-// An experiment (backend/flags.ts): half of the people see example ideas.
-const { variant } = useExperiment('ideaExamples')
 const EXAMPLES = ['A cat learns to surf', 'The last bus on the moon', 'A robot bakes bread']
 const create = useMutation(api.strips.create)
 // A refusal in the reader's language. `passkey_required` is Panels' own
@@ -91,10 +89,7 @@ async function start(args: { idea: string } | { ideaId: string }) {
         {{ refusal }}
       </p>
     </form>
-    <div
-      v-if="variant === 'examples'"
-      class="row"
-    >
+    <div class="row">
       <span class="muted">Try:</span>
       <button
         v-for="example in EXAMPLES"

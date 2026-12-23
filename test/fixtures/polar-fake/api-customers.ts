@@ -102,9 +102,10 @@ export function customerRoutes(context: ApiContext): Route[] {
     return customer
   }
 
-  const listMembers: Handler = ({ query }) => {
-    const customerId = query.get('customer_id')
-    const items = newestFirst(Object.values(state.members)).filter(member => !customerId || member.customerId === customerId)
+  const listMembers: Handler = ({ params, query }) => {
+    const customerId = params.id ? find(state.customers, params.id, 'Customer').id : query.get('customer_id')
+    const role = query.get('role')
+    const items = newestFirst(Object.values(state.members)).filter(member => (!customerId || member.customerId === customerId) && (!role || member.role === role))
     const page = paginate(items, query)
     return reply(200, 'members', { ...page, items: page.items.map(models.member) })
   }
@@ -113,7 +114,10 @@ export function customerRoutes(context: ApiContext): Route[] {
   const sessionMember = (customer: CustomerRecord, body: Body): string | null => {
     const memberId = text(body, 'member_id')
     const externalMemberId = text(body, 'external_member_id')
-    if (!memberId && !externalMemberId) return null
+    if (!memberId && !externalMemberId) {
+      if (customer.type === 'team') throw invalid('member_id', 'member_id is required for team customers.')
+      return null
+    }
     const member = Object.values(state.members).find(entry => entry.customerId === customer.id && (entry.id === memberId || (externalMemberId !== null && entry.externalId === externalMemberId)))
     if (!member) throw notFound('Member')
     return member.id
@@ -178,6 +182,7 @@ export function customerRoutes(context: ApiContext): Route[] {
     ['PATCH', '/v1/customers/{id}', updateCustomer],
     ['DELETE', '/v1/customers/{id}', deleteCustomerById],
     ['GET', '/v1/members', listMembers],
+    ['GET', '/v1/customers/{id}/members', listMembers],
     ['POST', '/v1/customer-sessions', createSession],
   ]
 }

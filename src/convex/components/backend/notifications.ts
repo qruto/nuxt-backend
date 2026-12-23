@@ -2,11 +2,11 @@ import { type FunctionHandle, paginationOptsValidator, paginationResultValidator
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { normalizeLocale } from '../../locale.js'
-import { administratorActs, nameReader, partyOf, vPartyKind } from './parties.js'
-import { vEventData } from './schema.js'
-import { type EventRow, isBackendEventType } from '../../events.js'
-import { logBackend } from '../../log.js'
+import { normalizeLocale } from '../../core/locale.js'
+import { administratorActs, nameReader, partyOf } from './parties.js'
+import { vMarkedRead, vNotificationChannel as vChannel, vNotificationParty as vParty, vStoredNotification, vUnreadCount } from '../../email/notifications/validators.js'
+import { type EventRow, isBackendEventType } from '../../events/catalog.js'
+import { logBackend } from '../../core/log.js'
 import {
   type ChannelGate,
   type ChannelHandler,
@@ -22,23 +22,23 @@ import {
   notificationChannels,
   UNREAD_COUNT_MAX,
   type vScheduledDelivery,
-} from '../../notifications.js'
+} from '../../email/notifications/rules.js'
 
 /**
- * Notifications: the component's half of `setupNotifications`. Recording an
+ * Notifications: the component's half of the notifications domain. Recording an
  * event on the audit trail (`audit.record`) calls {@link notifyEvent} in the
  * same transaction: it decides who the event is for, which channels its kind
- * may use (the matrix in `notifications.ts` of the package's source), asks
+ * may use (the matrix in `email/notifications/rules.ts` of the package's source), asks
  * the person's choices ({@link CHANNEL_GATES}) and hands the notification to
  * each channel: the inbox writes its row here, and email and push are each
- * a scheduled run of the app's `deliverNotification` action (a function
- * handle the app's `setupAudit` passes), which words, renders and sends it
+ * a scheduled run of the app's `runDelivery` action (a function
+ * handle the app's events domain passes), which words, renders and sends it
  * under the app's own messages, brand and sending rules. A channel only
  * enqueues in this transaction: nothing is sent before the event commits.
  *
  * A row restates an event, never the words: they are labels, read in the
  * reader's language when it is shown. The reads and writes below trust their
- * caller, the app's `setupNotifications`, which decides who may call them.
+ * caller, the app's notifications domain, which decides who may call them.
  */
 
 /** The audit event a notification restates, with the id and time `record` gave it. */
@@ -78,7 +78,7 @@ const inbox: ChannelHandler<MutationCtx> = {
 
 /**
  * A channel the app delivers: the notification is handed to its
- * `deliverNotification` action by a scheduled run, with ids and the kind's
+ * `runDelivery` action by a scheduled run, with ids and the kind's
  * few values only (no address, no words), and marked as gone out on it.
  */
 function scheduled(channel: 'email' | 'push', deliver: string): ChannelHandler<MutationCtx> {
@@ -100,7 +100,7 @@ function scheduled(channel: 'email' | 'push', deliver: string): ChannelHandler<M
 
 /**
  * The channels that deliver, by name: the inbox here, and email and push
- * through the app's `deliverNotification` once `setupAudit` hands its
+ * through the app's `runDelivery` once the events domain hands its
  * handle over (`deliver`). Without one, a notification goes out in the app
  * alone.
  */
@@ -211,7 +211,7 @@ async function allowed(ctx: MutationCtx, gates: ReadonlyArray<ChannelGate<Mutati
  * Returns how many people were notified on any channel. A channel that
  * throws is logged and the others still run; the event stands.
  *
- * `deliver` is the handle of the app's `deliverNotification`, which email
+ * `deliver` is the handle of the app's `runDelivery`, which email
  * and push go through; `options` lets a test stand in for the channels and
  * the gates.
  */
@@ -258,23 +258,6 @@ async function deliverTo(
 
 // ── Reading the inbox ─────────────────────────────────────────────────────
 
-/** Someone a notification names. `you`: the reader. `user`: another account, by its name. `administrator`: an administrator, unnamed. `app`: nobody signed in. `erased`: an account since erased. */
-const vParty = v.object({ kind: vPartyKind, name: v.union(v.string(), v.null()) })
-
-/** One notification as the inbox reads it. */
-export const vNotification = v.object({
-  id: v.string(),
-  type: v.string(),
-  at: v.number(),
-  readAt: v.union(v.number(), v.null()),
-  channels: v.array(v.string()),
-  actor: vParty,
-  workspace: v.union(v.object({ id: v.string(), name: v.union(v.string(), v.null()) }), v.null()),
-  targetId: v.union(v.string(), v.null()),
-  link: v.union(v.string(), v.null()),
-  data: vEventData,
-})
-
 /** One row, its ids put into words its reader may see. */
 async function itemOf(row: Doc<'notifications'>, names: ReturnType<typeof nameReader>) {
   // An administrator who acted on the account, or as any account, is unnamed, and no id of another account leaves.
@@ -302,7 +285,7 @@ async function itemOf(row: Doc<'notifications'>, names: ReturnType<typeof nameRe
  */
 export const list = query({
   args: { userId: v.string(), paginationOpts: paginationOptsValidator },
-  returns: paginationResultValidator(vNotification),
+  returns: paginationResultValidator(vStoredNotification),
   handler: async (ctx, { userId, paginationOpts }) => {
     const result = await ctx.db.query('notifications').withIndex('userId_at', q => q.eq('userId', userId)).order('desc')
       .paginate({ ...paginationOpts, numItems: Math.max(1, Math.min(Math.floor(paginationOpts.numItems), NOTIFICATION_PAGE_MAX)) })
@@ -319,7 +302,7 @@ async function unreadRows(ctx: QueryCtx | MutationCtx, userId: string, limit: nu
 /** How many notifications a person has not read: exact up to {@link UNREAD_COUNT_MAX}, then `more`. */
 export const unread = query({
   args: { userId: v.string() },
-  returns: v.object({ count: v.number(), more: v.boolean() }),
+  returns: vUnreadCount,
   handler: async (ctx, { userId }) => {
     const rows = await unreadRows(ctx, userId, UNREAD_COUNT_MAX + 1)
     return { count: Math.min(rows.length, UNREAD_COUNT_MAX), more: rows.length > UNREAD_COUNT_MAX }
@@ -356,7 +339,7 @@ export const markRead = mutation({
 /** Mark a batch of a person's unread notifications read: how many, and whether none are left. */
 export const markAllRead = mutation({
   args: { userId: v.string() },
-  returns: v.object({ marked: v.number(), done: v.boolean() }),
+  returns: vMarkedRead,
   handler: async (ctx, { userId }) => {
     const rows = await unreadRows(ctx, userId, MARK_BATCH + 1)
     const readAt = Date.now()
@@ -387,8 +370,6 @@ export const forget = mutation({
 })
 
 // ── Channel choices ───────────────────────────────────────────────────────
-
-const vChannel = v.union(v.literal('app'), v.literal('email'), v.literal('push'))
 
 /** The most choices one person keeps: a kind and a channel each. */
 const CHOICES_MAX = 500
@@ -487,13 +468,21 @@ export const recipient = query({
 // ── Erasure and export ─────────────────────────────────────────
 
 /**
- * An account's part of an erasure, one batch: the notifications for it are
- * deleted, and its id becomes the pseudonym in the ones it caused for
- * others. Returns whether rows may be left.
+ * An erasure's part of the inboxes, one batch: the notifications for the
+ * account are deleted, and so are everyone's about a workspace that goes;
+ * the account's id becomes the pseudonym in the ones it caused for others.
+ * Returns whether rows may be left.
  */
-export async function eraseNotifications(ctx: MutationCtx, { userId, alias }: { userId?: string, alias: string }, budget: number): Promise<boolean> {
-  if (!userId) return false
+export async function eraseNotifications(ctx: MutationCtx, { userId, alias, deleted }: { userId?: string, alias: string, deleted: readonly string[] }, budget: number): Promise<boolean> {
   let left = budget
+  for (const entityId of deleted) {
+    for (const row of await ctx.db.query('notifications').withIndex('entityId', q => q.eq('entityId', entityId)).take(left)) {
+      await ctx.db.delete('notifications', row._id)
+      left--
+    }
+    if (left <= 0) return true
+  }
+  if (!userId) return false
   for (const row of await ctx.db.query('notifications').withIndex('userId_at', q => q.eq('userId', userId)).take(left)) {
     await ctx.db.delete('notifications', row._id)
     left--
@@ -512,21 +501,7 @@ export async function eraseNotifications(ctx: MutationCtx, { userId, alias }: { 
   return left <= 0
 }
 
-/** The most notifications an export lists. */
-export const EXPORT_NOTIFICATIONS_MAX = 1000
-
-/** A person's notifications for their export: what happened, when, and whether they read it, and the channels they chose. */
-export async function exportNotifications(ctx: QueryCtx, userId: string) {
-  const rows = await ctx.db.query('notifications').withIndex('userId_at', q => q.eq('userId', userId)).order('desc').take(EXPORT_NOTIFICATIONS_MAX)
-  const chosen = await ctx.db.query('notificationChoices').withIndex('userId_type_channel', q => q.eq('userId', userId)).take(CHOICES_MAX)
-  return {
-    notificationChoices: chosen.map(({ type, channel, enabled, at }) => ({ type, channel, enabled, at })),
-    notifications: rows.map(row => ({
-      type: row.type,
-      at: row.at,
-      readAt: row.readAt ?? null,
-      channels: row.channels,
-      ...(row.data ? { data: row.data } : {}),
-    })),
-  }
+/** A notification as its person's export carries it: what happened, when, and whether they read it. */
+export function exportedNotification(row: Doc<'notifications'>) {
+  return { type: row.type, at: row.at, readAt: row.readAt ?? null, channels: row.channels, ...(row.data ? { data: row.data } : {}) }
 }

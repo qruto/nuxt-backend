@@ -1,7 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEVELOPER_MCP_SERVER, MCP_SERVER_NAME } from '../../src/agents'
-import { DATA_TOOLS } from '../../src/mcp/data'
 import { DOCS_MCP_ENDPOINT } from '../../src/mcp/docs'
 import { createDeveloperMcpServer } from '../../src/mcp/server'
 import { DOCS_MCP_NAME, DOCS_MCP_URL } from '../../website/shared/docs-mcp'
@@ -9,10 +8,10 @@ import { contentFile, read } from './helpers'
 
 // The developer MCP server (src/mcp/) and the agent plugin
 // (.claude-plugin/marketplace.json) against the pages that describe them:
-// Develop › Agents › Developer MCP server, Agent files and Agent plugin.
+// Start › Coding agents: Developer MCP server, Agent files, and the plugin's section of the overview.
 
-const page = read(contentFile('/docs/develop/agents/developer-mcp'))
-const plugin = read(contentFile('/docs/develop/agents/plugin'))
+const page = read(contentFile('/docs/start/agents/developer-mcp'))
+const plugin = read(contentFile('/docs/start/agents'))
 
 /** Every tool name the server lists in a mode, with the providers' parts faked so nothing reaches out. */
 async function toolNames(prod: boolean): Promise<string[]> {
@@ -20,7 +19,6 @@ async function toolNames(prod: boolean): Promise<string[]> {
     rootDir: process.cwd(),
     prod,
     docs: { call: async () => ({ content: [] }), line: async () => null },
-    startConvex: async () => { throw new Error('not here') },
   })
   const handler = (server.server as unknown as { _requestHandlers: Map<string, (request: unknown, extra: unknown) => Promise<{ tools: Array<{ name: string }> }>> })._requestHandlers.get('tools/list')!
   const { tools } = await handler({ method: 'tools/list', params: {} }, {})
@@ -31,24 +29,23 @@ async function toolNames(prod: boolean): Promise<string[]> {
 describe('the developer MCP server page', () => {
   it('names every tool the server lists, and no other', async () => {
     const names = await toolNames(false)
-    const documented = new Set([...page.matchAll(/`([a-z]+(?:-[a-z]+)*)`/g)].map(match => match[1]!).filter(name => names.includes(name) || /^(?:data|billing|email|hosting)-[a-z-]+[a-z]$/.test(name)))
-    for (const name of names) expect(documented, name).toContain(name)
-    for (const name of documented) expect(names, name).toContain(name)
+    // The table's first column, one tool a row.
+    const table = page.slice(page.indexOf('## Tools'), page.indexOf('## What it changes'))
+    const documented = [...table.matchAll(/^\| `([a-z_]+)` \|/gm)].map(match => match[1]!)
+    expect(documented).toEqual(names)
   })
 
-  it('says --prod keeps the data tools to production\'s logs and insights, and lists no write', async () => {
-    const names = await toolNames(true)
-    expect(names.filter(name => name.startsWith('data-'))).toEqual(DATA_TOOLS.filter(tool => tool.prod).map(tool => tool.name))
-    expect(page).toContain('the `data-*` tools read only its logs and insights')
-    for (const write of ['data-run', 'data-env-set', 'data-env-remove', 'email-send-test']) {
-      expect(names).not.toContain(write)
-      expect(page).toContain(`\`${write}\``)
-    }
+  it('says --prod lists the reads alone, and names every write as one that plans first', async () => {
+    const reads = await toolNames(true)
+    const writes = (await toolNames(false)).filter(name => !reads.includes(name))
+    expect(writes).toEqual(['fix', 'upgrade', 'env_push'])
+    expect(page).toContain('`fix`, `upgrade` and `env_push` take `dry_run`, true by default')
+    expect(page).toContain('no tool that writes is listed')
   })
 
   it('shows the .mcp.json entry init writes', () => {
     const entry = { [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER }
-    const block = /```json \[\.mcp\.json\]\n([\s\S]*?)```/.exec(read(contentFile('/docs/develop/agents/agent-files')))![1]!
+    const block = /```json \[\.mcp\.json\]\n([\s\S]*?)```/.exec(read(contentFile('/docs/start/agents/agent-files')))![1]!
     expect(JSON.parse(block)).toEqual({ mcpServers: entry })
     expect(page).toContain(`claude mcp add --scope project ${MCP_SERVER_NAME} -- ${DEVELOPER_MCP_SERVER.command} ${DEVELOPER_MCP_SERVER.args.join(' ')}`)
   })

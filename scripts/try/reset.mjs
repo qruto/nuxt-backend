@@ -2,7 +2,7 @@
 /**
  * `pnpm try:reset` — start the try kit over: every table of the website's
  * local deployment emptied (the scopes `pnpm db:reset` knows: the app's, the
- * backend component's, the email and billing components'), and the personas
+ * backend component's and the email component's), and the personas
  * seeded again. Polar's sandbox keeps its customers and orders: archive them
  * in its dashboard for a clean slate.
  *

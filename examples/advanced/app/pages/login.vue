@@ -10,7 +10,7 @@ const switchLocalePath = useSwitchLocalePath()
          a packaged label, translated in i18n/locales/fr.json. -->
     <AuthForm
       :title="$t('login.title')"
-      @success="navigateTo(localePath('/app'))"
+      @signed-in="navigateTo(localePath('/app'))"
     />
     <NuxtLink :to="switchLocalePath(locale === 'fr' ? 'en' : 'fr')">
       {{ $t('login.language') }}

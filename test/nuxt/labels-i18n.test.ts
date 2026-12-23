@@ -6,7 +6,7 @@ import { ConvexError } from 'convex/values'
 import { createI18n } from 'vue-i18n'
 import { useNuxtApp } from '#imports'
 import english from '../../src/runtime/locales/en.json'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 
 // Labels in an app with @nuxtjs/i18n: a real vue-i18n instance stands where
 // the module puts its global composer (`$i18n`), with `localePath` beside it.
@@ -19,13 +19,13 @@ const config = vi.hoisted(() => ({
   brand: {} as Record<string, string>,
   labels: {} as Record<string, Record<string, string>>,
 }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
 
 vi.mock('nuxt-convex-module/better-auth/client', () => ({ useBetterAuth: () => ({}) }))
 
 const invitation = { id: 'inv1', workspaceName: 'Acme', workspaceSlug: 'acme', inviterEmail: 'ada@example.com', role: 'admin' }
 const getInvitation = vi.fn(async (): Promise<typeof invitation> => invitation)
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({
   useWorkspace: () => ({ getInvitation, acceptInvitation: vi.fn(), declineInvitation: vi.fn() }),
 }))
 
@@ -63,12 +63,12 @@ beforeAll(() => {
   })
 })
 
-const { useLabels } = await import('../../src/runtime/vue/composables/use-labels')
-const { useBackendPagePath } = await import('../../src/runtime/vue/composables/use-backend-page-path')
+const { useLabels } = await import('../../src/runtime/core/composables/use-labels')
+const { usePagePath } = await import('../../src/runtime/core/composables/use-page-path')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AcceptInvitation', 'page:profile')
-const { default: AcceptInvitation } = await import('../../src/runtime/vue/components/workspaces/AcceptInvitation.vue')
-const { default: ProfilePage } = await import('../../src/runtime/vue/pages/profile.vue')
+const { default: AcceptInvitation } = await import('../../src/runtime/auth/components/workspaces/AcceptInvitation.vue')
+const { default: ProfilePage } = await import('../../src/runtime/pages/profile.vue')
 
 beforeEach(() => {
   i18n.global.locale.value = 'fr'
@@ -163,7 +163,7 @@ describe('the override order', () => {
   })
 
   it('names what an override leaves out of its message, for the development warning', async () => {
-    const { overrideWarning } = await import('../../src/runtime/vue/composables/use-labels')
+    const { overrideWarning } = await import('../../src/runtime/core/composables/use-labels')
     // Written for an earlier wording, before the message took {inviter} and {role}.
     expect(overrideWarning('invitation.invitedAs', 'You are invited to {workspace}.')).toContain('`invitation.invitedAs` label leaves out {inviter}, {role}')
     expect(overrideWarning('invitation.invitedAs', '{workspace}: {inviter} invites you as {role}.')).toBeNull()
@@ -171,7 +171,7 @@ describe('the override order', () => {
   })
 
   it('names the words of the reader\'s own account an override does not reach, for the development warning', async () => {
-    const { shadowWarning } = await import('../../src/runtime/vue/composables/use-labels')
+    const { shadowWarning } = await import('../../src/runtime/core/composables/use-labels')
     const warning = shadowWarning('notifications.billing.plan_changed.titleYours', 'New plan')
     expect(warning).toContain('`notifications.billing.plan_changed.title`')
     expect(warning).toContain('`notifications.billing.plan_changed.titleYours`')
@@ -182,7 +182,7 @@ describe('the override order', () => {
   })
 
   it('says a development warning once per key, and nothing where there is none', async () => {
-    const { warnOnce } = await import('../../src/runtime/vue/composables/use-labels')
+    const { warnOnce } = await import('../../src/runtime/core/composables/use-labels')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     warnOnce('test.quiet', () => null)
     warnOnce('test.warned', () => 'Once.')
@@ -299,7 +299,7 @@ describe('localized module pages', () => {
   it('links between them in the active locale', async () => {
     const Link = defineComponent({
       setup() {
-        const pricing = useBackendPagePath('pricing')
+        const pricing = usePagePath('pricing')
         return () => h('a', { href: pricing.value })
       },
     })
@@ -313,14 +313,14 @@ describe('localized module pages', () => {
 
 describe('the backend:error hook', () => {
   it('hears every failed action, with the failure and what the call threw', async () => {
-    const { useActionState } = await import('../../src/runtime/vue/utils/action-state')
+    const { useActions } = await import('../../src/runtime/core/utils/actions')
     const heard = vi.fn()
     const unhook = nuxtApp.hook('backend:error', heard)
     const cause = backendError('rate_limited', { retryAfter: 2000 })
-    let run!: ReturnType<typeof useActionState>['run']
+    let run!: ReturnType<typeof useActions>['run']
     mount(defineComponent({
       setup() {
-        run = useActionState().run
+        run = useActions().run
         return () => null
       },
     }))

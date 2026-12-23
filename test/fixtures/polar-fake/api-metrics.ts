@@ -31,13 +31,18 @@ function step(at: number, interval: Interval): number {
   return at + DAY
 }
 
-/** The first period's start: the start's month or year for those intervals, the start itself otherwise. */
+/** The first period's start: the start's year, month, day or hour for those intervals, the start itself for a week. */
 function align(at: number, interval: Interval): number {
   const date = new Date(at)
   if (interval === 'year') return Date.UTC(date.getUTCFullYear(), 0, 1)
   if (interval === 'month') return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
+  if (interval === 'day') return at - at % DAY
+  if (interval === 'hour') return at - at % (DAY / 24)
   return at
 }
+
+/** The most days of a meter's quantities the sandbox answered per interval, 2026-12-16; it refused 8, 500, 3,600 and 3,600. */
+const MOST_DAYS: Partial<Record<Interval, number>> = { hour: 7, day: 366, month: 1000, year: 1000 }
 
 /** The periods from `start` to the end of `end`'s day: `[from, to)` each. */
 function periodsOf(start: number, end: number, interval: Interval): Array<[number, number]> {
@@ -150,18 +155,22 @@ export function metricsRoutes({ state }: ApiContext): Route[] {
     const end = Date.parse(query.get('end_timestamp') ?? '')
     if (Number.isNaN(start)) throw invalid('start_timestamp', 'Input should be a valid datetime')
     if (Number.isNaN(end)) throw invalid('end_timestamp', 'Input should be a valid datetime')
+    const interval = intervalOf(query)
+    if (end - start > (MOST_DAYS[interval] ?? Number.POSITIVE_INFINITY) * DAY) throw invalid('interval', 'The interval is too small for the given date range')
+    // Whole periods, the total too: the one the window starts in from its start, and the one it ends in to its end.
+    const window: [number, number] = [align(start, interval), step(align(end, interval), interval)]
     const events = state.events.filter(event => event.name === meter.eventName)
     const amount = (window: [number, number]) => events.filter(event => within(event.timestamp, window)).reduce((sum, event) => {
       if (meter.aggregation.func === 'count') return sum + 1
       const value = event.metadata[meter.aggregation.property]
       return sum + (typeof value === 'number' ? value : 0)
     }, 0)
-    const periods = periodsOf(start, end, intervalOf(query))
+    const periods = periodsOf(...window, interval)
     return {
       status: 200,
       body: {
         quantities: periods.map(window => ({ timestamp: new Date(window[0]).toISOString(), quantity: amount(window) })),
-        total: amount([start, end]),
+        total: amount(window),
       },
     }
   }

@@ -1,10 +1,10 @@
 import { createHash, verify, X509Certificate } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS, sniffFormat, type ImageFormat } from '../../src/convex/c2pa/formats'
-import { readCredentials, writeManifest, type SigningCredentials } from '../../src/convex/c2pa/manifest'
+import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS, sniffFormat, type ImageFormat } from '../../src/convex/ai/provenance/formats'
+import { readCredentials, writeManifest, type SigningCredentials } from '../../src/convex/ai/provenance/manifest'
 import { envLine, generateProvenanceCredentials } from '../../src/provenance-keys'
 
-// Content credentials as `ctx.storeImage` writes them (src/convex/c2pa): the
+// Content credentials as `ctx.storeImage` writes them (src/convex/ai/provenance): the
 // IPTC source type in the XMP, and a C2PA 2.x manifest store whose data hash
 // covers every byte but its own and whose COSE signature verifies against
 // the certificate it carries. The structure was checked against the Content

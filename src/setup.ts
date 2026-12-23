@@ -3,10 +3,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { installedVersion, MCP_SDK, writeAgentFiles, type AgentsMdAction, type McpJsonAction, type SkillsReport } from './agents'
-import { renderEnvExample } from './capabilities'
+import { renderEnvExample } from './convex/core/capabilities'
 import { execBinary, packageManagerOf, runScript, type PackageManager } from './cli/deploy/package-manager'
 import { adoptBackendDevScript } from './cli/dev'
 import { packageDir } from './dirs'
+import { backendFileName } from './backend-file'
+import { onLayout06, runsConvexAuth } from './layout'
 import { recordPnpmSkillsDenial, pnpmWorkspaceMessage, type PnpmWorkspaceAction } from './pnpm-workspace'
 import { ensureDefaultLayout, ensureIndexPage, mountPagesInAppComponent, scaffoldBackendFiles } from './scaffold'
 
@@ -16,7 +18,7 @@ import { ensureDefaultLayout, ensureIndexPage, mountPagesInAppComponent, scaffol
 
 /**
  * The `.env.example` that setup writes, grouped by capability
- * (src/capabilities/env-example.ts). The templates and examples are pinned
+ * (src/convex/core/capabilities/env-example.ts). The templates and examples are pinned
  * to it byte for byte (test/unit/scaffold-parity.test.ts): the file an app
  * created from a template ships must be the file `init` would write.
  */
@@ -70,6 +72,25 @@ export function declareMcpSdkDependency(rootDir: string): string | undefined {
 }
 
 /**
+ * The version of `name` the app has installed, from the manifest at the root
+ * of its folder. `resolve('<name>/package.json')` would go through the
+ * package's `exports`, which may answer with another file: the MCP SDK's
+ * gives `dist/esm/package.json`, which has no version.
+ */
+function installedPeer(appManifest: string, name: string): string | undefined {
+  for (const modules of createRequire(appManifest).resolve.paths(name) ?? []) {
+    try {
+      const manifest = JSON.parse(readFileSync(join(modules, name, 'package.json'), 'utf-8')) as { name?: unknown, version?: unknown }
+      if (manifest.name === name && typeof manifest.version === 'string') return manifest.version
+    }
+    catch {
+      // Not in this node_modules: the next one up.
+    }
+  }
+  return undefined
+}
+
+/**
  * Declare one of this package's peers in the app's manifest, under `field`,
  * unless the app lists it already. The range comes from the copy already
  * installed (a caret on its version, so nothing changes on the next
@@ -90,15 +111,9 @@ function declarePeer(rootDir: string, name: string, field: 'dependencies' | 'dev
   }
   if (manifest.dependencies?.[name] || manifest.devDependencies?.[name]) return undefined
 
-  let range: string | undefined
-  try {
-    const installed = JSON.parse(readFileSync(createRequire(manifestPath).resolve(`${name}/package.json`), 'utf-8')) as { version: string }
-    range = `^${installed.version}`
-  }
-  catch {
-    const own = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf-8')) as { peerDependencies?: Record<string, string> }
-    range = own.peerDependencies?.[name]
-  }
+  const installed = installedPeer(manifestPath, name)
+  const own = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf-8')) as { peerDependencies?: Record<string, string> }
+  const range = installed ? `^${installed}` : own.peerDependencies?.[name]
   if (!range) return undefined
 
   // Keys sorted like a package manager would write them, so the diff is
@@ -119,6 +134,8 @@ function declarePeer(rootDir: string, name: string, field: 'dependencies' | 'dev
  * dependency. A file that exists is never touched without `force`.
  */
 export function setUpProject(rootDir: string, { force = false, agents = true, print }: { force?: boolean, agents?: boolean, print: (line: string) => void }): ProjectSetup {
+  if (runsConvexAuth(rootDir)) print('[nuxt-backend] This app runs Convex Auth: init writes none of the package\'s backend files, which are Better Auth\'s.')
+  if (onLayout06(rootDir)) print(`[nuxt-backend] This app has the 0.6 layout, a file per domain: init leaves its functions directory as it is. \`npx nuxt-backend upgrade\` moves it to ${backendFileName(rootDir)}.`)
   const created = scaffoldBackendFiles(rootDir, { force, log: print })
   if (writeEnvExample(rootDir, force, print)) created.push('.env.example')
   const appComponent = mountPagesInAppComponent(rootDir) ?? null

@@ -1,0 +1,289 @@
+import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel, RegisteredMutation, RegisteredQuery } from 'convex/server'
+import { v } from 'convex/values'
+import { vFlagOverride } from '../components/backend/schema.js'
+import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
+import { backendError } from '../core/errors.js'
+import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, type BackendFlag, evaluateFlag, type FlagDefinition, type FlagDefinitions, type FlagOverride, type FlagRolloutSubject, type FlagSubject, isBackendFlag, isOverrideProblem, normalizeOverride } from './rules.js'
+import type { Audit } from '../events/index.js'
+import type { BackendEventData } from '../events/catalog.js'
+import type { BillingDomain } from '../billing/types/surface.js'
+import { type AdapterFindOne, type Administrators, createAccessReads } from '../core/policy.js'
+import { packagedBuilders } from '../core/packaged.js'
+import { vAdminFlag, vFlagValues } from './validators.js'
+
+// Feature flags and kill switches, for the app: read a flag inside a query
+// or a mutation (`isEnabled`, `requireFlag`), every flag's value for the
+// caller (`getFlags`, behind `useFlag` and the maintenance banner), and the
+// admin console's tab (`listAdminFlags`, `setFlag`).
+
+/** Every flag's value for the caller, as `getFlags` answers it. */
+export interface FlagValues {
+  /** Each flag by key, the app's own and the package's: `true` while it is on for the caller. */
+  flags: Record<string, boolean>
+  /** The maintenance banner while it is on, with its message (`''` for the default sentence); `null` while it is off. */
+  maintenance: { message: string } | null
+}
+
+/** One flag as the admin console lists it. */
+export interface AdminFlag {
+  key: string
+  /** What it turns on. */
+  description: string
+  /** One of the package's own: a kill switch, or the maintenance banner. It is on or off for everyone. */
+  builtIn: boolean
+  /** Its value for everyone while no override is stored. */
+  default: boolean
+  /** Who a percentage rollout picks. */
+  by: FlagRolloutSubject
+  /**
+   * Whether the code declares it (or it is one of the package's own).
+   * `false` for an override left behind by a flag the code no longer
+   * declares: it turns nothing on, and `setFlag(key, null)` removes it, so
+   * a flag declared again under the key starts from its default.
+   */
+  declared: boolean
+  /** What an administrator stored, or `null` while it holds its default. */
+  override: FlagOverride | null
+  /** When the override was stored, epoch ms; `null` without one. */
+  updatedAt: number | null
+}
+
+/** The public functions `backend/backend.ts` deploys. */
+export interface FlagsApi {
+  /** Every flag's value for the caller, and the maintenance banner. Anyone may read it, signed in or not. */
+  getFlags: RegisteredQuery<'public', Record<string, never>, Promise<FlagValues>>
+  /** Every flag with its default and its override, the package's own first, then the app's, then overrides of flags the code no longer declares. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
+  listAdminFlags: RegisteredQuery<'public', Record<string, never>, Promise<AdminFlag[]>>
+  /**
+   * Store a flag's override, or remove it with `null` so the flag holds its
+   * default: any stored override, a flag the code no longer declares
+   * included. An administrator's, in person, with a recent sign-in.
+   */
+  setFlag: RegisteredMutation<'public', { key: string, override: FlagOverride | null }, Promise<null>>
+}
+
+/** A context a flag is read in: any query, mutation or action. */
+export interface FlagCtx {
+  runQuery: GenericActionCtx<GenericDataModel>['runQuery']
+  auth: Auth
+}
+
+/** The app's flags: `backend.flags`, from the `flags` key of `defineBackend`. */
+export interface Flags<F extends FlagDefinitions = FlagDefinitions> {
+  /** The flags as declared. */
+  definitions: F
+  /**
+   * Whether a flag is on: for the caller (its account, its active workspace
+   * and the plans its billing entity is on), or for the `subject` you name,
+   * such as in a webhook or a job. One of the package's own flags reads as
+   * on while its switch is.
+   */
+  isEnabled: (ctx: FlagCtx, key: (keyof F & string) | BackendFlag, subject?: FlagSubject) => Promise<boolean>
+  /** Refuse the call unless the flag is on for the caller (or `subject`): `forbidden`, reason `flag_off`. */
+  requireFlag: (ctx: FlagCtx, key: keyof F & string, subject?: FlagSubject) => Promise<void>
+  /** The public functions `backend/backend.ts` deploys. */
+  api: FlagsApi
+}
+
+export interface SetupFlagsOptions<F extends FlagDefinitions> {
+  /** The app's flags, from `defineFlags`. */
+  flags: F
+  /** The app's audit trail: every change is recorded on it as `flag.changed`. */
+  audit: Pick<Audit, 'recordBackendEvent'>
+  /** The app's billing: a flag's plan targets match the plans the caller's billing entity is on. Without it, none do. */
+  billing?: Pick<BillingDomain, 'activePlans'>
+  /** The app-wide roles that read and change flags, read fresh. Default `['admin']`: `defineBackend` passes its `admin` key's `adminRoles`. */
+  adminRoles?: readonly string[]
+  /** Accounts that read and change flags whatever their role, by id: `defineBackend` passes its `admin` key's `adminUserIds`. */
+  adminUserIds?: readonly string[]
+}
+
+/** The `backend` component as flags read it. */
+export interface FlagsComponents {
+  backend: unknown
+}
+
+type FlagRow = { key: string, override: FlagOverride, updatedAt: number }
+
+/** A stored override, with the key of its flag. */
+type StoredOverride = readonly [key: string, override: FlagOverride]
+
+interface FlagRefs {
+  flags: {
+    list: FunctionReference<'query', 'internal', Record<string, never>, FlagRow[]>
+    get: FunctionReference<'query', 'internal', { key: string }, FlagRow | null>
+    set: FunctionReference<'mutation', 'internal', { key: string, override: FlagOverride | null }, null>
+  }
+  adapter: { findOne: AdapterFindOne }
+}
+
+/** A package flag's definition, as an app flag's reads: off by default, on or off for everyone. */
+const BACKEND_DEFINITION: Pick<FlagDefinition, 'default' | 'by'> = { default: false }
+
+/** The fields a change records: the flag, and what it is now; never whom it targets, only how many. */
+function changeData(key: string, override: FlagOverride | null): BackendEventData<'flag.changed'> {
+  if (!override) return { flag: key, reset: true }
+  const targets = (override.users?.length ?? 0) + (override.workspaces?.length ?? 0) + (override.plans?.length ?? 0)
+  return {
+    flag: key,
+    ...(override.enabled === undefined ? {} : { enabled: override.enabled }),
+    ...(override.rollout ? { rollout: override.rollout } : {}),
+    ...(targets ? { targets } : {}),
+  }
+}
+
+/**
+ * Feature flags, evaluated inside your own queries and mutations, and the
+ * package's kill switches. Declare the flags in code with `defineFlags`;
+ * an administrator overrides them from the admin console (`/admin`, the
+ * Flags tab): on or off for everyone, or, while off, on for named accounts,
+ * named workspaces, the plans a billing entity is on, and a percentage of
+ * accounts or workspaces picked by a stable hash. Every change takes a
+ * recent sign-in and is recorded on the audit trail as `flag.changed`.
+ *
+ * The package's own flags are always there: `pause_signups`,
+ * `pause_checkout` and `pause_ai`, which the package honors where those
+ * calls run (refused as `unavailable`, reason `<service>_paused`), and
+ * `maintenance`, a banner with your message on every page.
+ *
+ * @example
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
+ *
+ * export const backend = defineBackend({
+ *   ...config,
+ *   flags: { newEditor: { default: false, description: 'The rewritten editor.' } },
+ * })
+ * ```
+ */
+export function setupFlags<const F extends FlagDefinitions>(components: FlagsComponents, options: SetupFlagsOptions<F>): Flags<F> {
+  const refs = components.backend as FlagRefs
+  const reads = createAccessReads(refs.adapter.findOne)
+  const administrators: Administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
+  const fn = packagedBuilders({ components: components as never, administrators })
+  const definitions = options.flags
+
+  /** A key's definition: the app's, or one of the package's own; `undefined` for a key neither declares. */
+  const definitionOf = (key: string): Pick<FlagDefinition, 'default' | 'by'> | undefined =>
+    isBackendFlag(key) ? BACKEND_DEFINITION : Object.hasOwn(definitions, key) ? definitions[key] : undefined
+
+  /** The caller as a flag sees them: the account and its active workspace, from the token. */
+  async function callerSubject(ctx: FlagCtx): Promise<FlagSubject> {
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity) return {}
+    const workspaceId = (identity as unknown as Record<string, unknown>).activeOrganizationId
+    return { userId: identity.subject, workspaceId: typeof workspaceId === 'string' && workspaceId ? workspaceId : null }
+  }
+
+  /** Whether an override can turn its flag on by the caller's workspace: a workspace target, or a rollout by workspace. */
+  const readsWorkspace = ([key, override]: StoredOverride): boolean =>
+    override.enabled !== true && Boolean(override.workspaces?.length || (override.rollout && definitionOf(key)?.by === 'workspace'))
+
+  /** Whether an override can turn its flag on by the caller's plans. */
+  const readsPlans = ([, override]: StoredOverride): boolean => override.enabled !== true && Boolean(override.plans?.length)
+
+  /**
+   * The caller's workspace as a flag may read it: the token's active one,
+   * while the member table still lists the caller in it, read fresh like
+   * every other workspace check; `null` once they were removed.
+   */
+  async function memberWorkspace(ctx: FlagCtx, userId: string, workspaceId: string | null | undefined): Promise<string | null> {
+    if (!workspaceId) return null
+    return await reads.memberRole(ctx, userId, workspaceId) ? workspaceId : null
+  }
+
+  /**
+   * The subject a set of stored overrides is evaluated for: the one a
+   * function names, else the caller. The caller's workspace membership is
+   * read only when an override reads the workspace, and its plans only when
+   * one targets a plan.
+   */
+  async function subjectFor(ctx: FlagCtx, given: FlagSubject | undefined, stored: readonly StoredOverride[]): Promise<FlagSubject> {
+    if (given) return given
+    const subject = await callerSubject(ctx)
+    if (!subject.userId) return subject
+    const workspaceId = stored.some(readsWorkspace) ? await memberWorkspace(ctx, subject.userId, subject.workspaceId) : subject.workspaceId
+    const plans = stored.some(readsPlans) && options.billing ? await options.billing.activePlans(ctx) : undefined
+    return { ...subject, workspaceId, ...(plans ? { plans } : {}) }
+  }
+
+  const isEnabled: Flags<F>['isEnabled'] = async (ctx, key, subject) => {
+    const definition = definitionOf(key)
+    if (!definition) throw new TypeError(`[nuxt-backend] isEnabled: \`${key}\` is no flag. Declare it under the \`flags\` key of defineBackend, or read one of the package's own: ${BACKEND_FLAG_KEYS.join(', ')}.`)
+    const row = await ctx.runQuery(refs.flags.get, { key })
+    return evaluateFlag(key, definition, row?.override, await subjectFor(ctx, subject, row ? [[key, row.override]] : []))
+  }
+
+  const requireFlag: Flags<F>['requireFlag'] = async (ctx, key, subject) => {
+    if (await isEnabled(ctx, key, subject)) return
+    throw backendError('forbidden', { reason: 'flag_off' }, `[nuxt-backend] The \`${key}\` flag is off for this caller.`)
+  }
+
+  const getFlags = fn.query('getFlags', {
+    policy: { access: 'public' },
+    args: {},
+    returns: vFlagValues,
+    handler: async (ctx): Promise<FlagValues> => {
+      const rows = new Map((await ctx.runQuery(refs.flags.list, {})).map(row => [row.key, row.override]))
+      const subject = await subjectFor(ctx, undefined, [...rows])
+      const flags: Record<string, boolean> = {}
+      for (const key of BACKEND_FLAG_KEYS) flags[key] = evaluateFlag(key, BACKEND_DEFINITION, rows.get(key), subject)
+      for (const [key, definition] of Object.entries(definitions)) flags[key] = evaluateFlag(key, definition, rows.get(key), subject)
+      return { flags, maintenance: flags.maintenance ? { message: rows.get('maintenance')?.message ?? '' } : null }
+    },
+  })
+
+  const listAdminFlags = fn.query('listAdminFlags', {
+    policy: { access: 'admin' },
+    args: {},
+    returns: v.array(vAdminFlag),
+    handler: async (ctx): Promise<AdminFlag[]> => {
+      const rows = new Map((await ctx.runQuery(refs.flags.list, {})).map(row => [row.key, row]))
+      const entry = (key: string, definition: FlagDefinition, kind: { builtIn: boolean, declared: boolean }): AdminFlag => ({
+        key,
+        description: definition.description,
+        ...kind,
+        default: definition.default,
+        by: definition.by ?? 'user',
+        override: rows.get(key)?.override ?? null,
+        updatedAt: rows.get(key)?.updatedAt ?? null,
+      })
+      // An override whose flag the code no longer declares: listed so an administrator can remove it.
+      const leftOver = [...rows.keys()].filter(key => !definitionOf(key))
+      return [
+        ...BACKEND_FLAG_KEYS.map(key => entry(key, { ...BACKEND_DEFINITION, description: BACKEND_FLAGS[key].description }, { builtIn: true, declared: true })),
+        ...Object.entries(definitions).map(([key, definition]) => entry(key, definition, { builtIn: false, declared: true })),
+        ...leftOver.map(key => entry(key, { default: false, description: '' }, { builtIn: false, declared: false })),
+      ]
+    },
+  })
+
+  const setFlag = fn.mutation('setFlag', {
+    policy: { access: 'admin', recentSignIn: true },
+    args: { key: v.string(), override: v.union(v.null(), vFlagOverride) },
+    returns: v.null(),
+    handler: async (ctx, { key, override }) => {
+      // A flag the code no longer declares takes no override, but the one it left can be removed.
+      if (!definitionOf(key) && (override !== null || !await ctx.runQuery(refs.flags.get, { key }))) throw backendError('invalid_input', { field: 'key' }, `[nuxt-backend] setFlag: \`${key}\` is no flag of this app.`)
+      const stored = override === null ? null : normalizeOverride(key, override)
+      if (stored && isOverrideProblem(stored)) {
+        throw backendError('invalid_input', { field: stored.field, reason: stored.reason }, `[nuxt-backend] setFlag: ${stored.field} must be ${stored.reason}.`)
+      }
+      await ctx.runMutation(refs.flags.set, { key, override: stored })
+      await options.audit.recordBackendEvent(ctx, { type: 'flag.changed', data: changeData(key, stored) })
+      return null
+    },
+  })
+
+  return {
+    definitions,
+    isEnabled,
+    requireFlag,
+    api: { getFlags, listAdminFlags, setFlag } as unknown as FlagsApi,
+  }
+}
+
+// After the flags domain, so an export listing names the factory first.
+export { BACKEND_FLAGS, defineFlags, MAX_FLAG_TARGETS, flagBucket, MAX_MAINTENANCE_MESSAGE, ROLLOUT_BUCKETS } from './rules.js'
+export type { BackendFlag, FlagDefinition, FlagDefinitions, FlagOverride, FlagRolloutSubject, FlagSubject, PausableService } from './rules.js'

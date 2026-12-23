@@ -51,9 +51,9 @@ run('Type resolution (arethetypeswrong)', 'pnpm', [
 // What the tarball must and must not carry. `pnpm pack` runs prepack (the full
 // build), and `dev:prepare` before it symlinks dist/runtime at src/runtime — so
 // a build that silently did not happen would ship TypeScript sources instead
-// of declarations. The Convex half is different on purpose: `src/convex` ships
-// (the `./test` export is a Vite-only source file, like every official
-// component's) and `dist/convex` carries sourcemaps that resolve into it.
+// of declarations. The Convex half is built too, `./test` included: of
+// `src/convex` only the function list and the email sources `eject` copies
+// ship. No sourcemap ships anywhere.
 console.log('── Tarball contents ───────────────────────────')
 const files = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
   .split('\n')
@@ -83,13 +83,24 @@ for (const required of [
   'dist/convex/components/backend/convex.config.js',
   'dist/convex/components/backend/convex.config.d.ts',
   'dist/convex/components/backend/_generated/component.d.ts',
-  // The convex-test helper and everything its `import.meta.glob` reaches —
-  // convex-test derives the module root from the `_generated/` entry.
-  'src/convex/test.ts',
-  'src/convex/components/backend/schema.ts',
-  'src/convex/components/backend/_generated/api.ts',
-  'src/convex/components/backend/_generated/component.ts',
-  'src/convex/components/backend/_generated/server.ts',
+  // The convex-test helper (`nuxt-backend/test`), built, and what its
+  // `import.meta.glob` reaches: convex-test derives the module root from
+  // the `_generated/` entry.
+  'dist/convex/test.js',
+  'dist/convex/test.d.ts',
+  'dist/convex/components/backend/schema.js',
+  'dist/convex/components/backend/_generated/api.js',
+  'dist/convex/components/backend/_generated/server.js',
+  // The sources `eject email:<name>` copies into an app.
+  'src/convex/email/emails/welcome.ts',
+  // What `init`, `dev` and `upgrade` write into an app's functions directory:
+  // the starter's own files, read where the package is installed, and the
+  // list of packaged functions `api.lock.json` is rendered from.
+  'templates/starter/backend/backend.ts',
+  'templates/starter/backend/convex.config.ts',
+  'templates/starter/backend/auth.config.ts',
+  'templates/starter/backend/http.ts',
+  'src/convex/api.manifest.json',
   // The agent guidance, read from node_modules so it matches the installed
   // version: the AGENTS.md section `init` writes points at the core skill's
   // SKILL.md, and `init` copies every skill below into an app. Each task
@@ -119,21 +130,22 @@ if (devtools.length === 0) {
   problems.push('dist/devtools-client carries no built assets — the DevTools panel would proxy to localhost:3631 for every consumer')
 }
 
-// Sources: only the Convex half, and never its tests.
+// Sources: only the email templates `eject` copies and the starter's
+// backend files the CLI copies into an app, as they are.
 const sources = files.filter(f => /\.[mc]?ts$/.test(f) && !/\.d\.(?:vue\.)?[mc]?ts$/.test(f))
 for (const file of sources) {
-  if (!file.startsWith('package/src/convex/')) {
-    problems.push(`TypeScript source outside src/convex: ${file} — dist/runtime is probably still the dev:prepare symlink into src/`)
+  if (!file.startsWith('package/src/convex/email/emails/') && !file.startsWith('package/templates/starter/backend/')) {
+    problems.push(`TypeScript source beyond the email templates and the starter's backend: ${file} — dist/runtime is probably still the dev:prepare symlink into src/, or \`files\` ships src/convex again`)
   }
 }
 for (const file of files) {
   if (/\.test(?:-d)?\.[mc]?[jt]sx?$/.test(file)) problems.push(`ships a test: ${file}`)
   // The packaged UI ships as source SFCs and stylesheets (components and pages), so a consumer can eject
   // them; everything else under src/runtime is built into dist/runtime.
-  if (file.startsWith('package/src/runtime/') && !/^package\/src\/runtime\/vue\/(?:components\/.+\.(?:vue|css)|pages\/[^/]+\.vue)$/.test(file)) {
+  if (file.startsWith('package/src/runtime/') && !/^package\/src\/runtime\/(?:[a-z]+\/components\/.+\.(?:vue|css)|pages\/[^/]+\.vue)$/.test(file)) {
     problems.push(`src/runtime must not ship beyond the packaged .vue/.css components and pages (the module runtime is built into dist/runtime): ${file}`)
   }
-  if (file.endsWith('.map') && !file.startsWith('package/dist/convex/')) problems.push(`sourcemap outside dist/convex: ${file}`)
+  if (file.endsWith('.map')) problems.push(`ships a sourcemap: ${file}`)
   if (/\/\.env(?:\.|$)/.test(file) || file.endsWith('.log') || file.endsWith('.tgz')) problems.push(`must never ship: ${file}`)
 }
 
@@ -154,6 +166,12 @@ try {
   const eslintTypes = readFileSync(join(pkgRoot, 'dist/eslint.d.mts'), 'utf8')
   if (!/from ['"]eslint['"]/.test(eslintTypes)) problems.push('dist/eslint.d.mts inlines the ESLint types instead of importing them from `eslint`')
 
+  // An app's test passes `import.meta.glob` to `backendTest`, and
+  // these declarations bring its type. TypeScript drops a reference without
+  // `preserve="true"` from what it emits.
+  const testTypes = readFileSync(join(pkgRoot, 'dist/convex/test.d.ts'), 'utf8')
+  if (!testTypes.includes('types="vite/client"')) problems.push('dist/convex/test.d.ts does not reference vite/client: `import.meta.glob` has no type in an app\'s tests')
+
   // Each skill's links between its own files (SKILL.md to its references,
   // the references to each other) must land inside the tarball: an agent
   // follows them from node_modules, where nothing else is there.
@@ -171,10 +189,8 @@ try {
 
   // Node and Convex's bundler load the Convex half as it ships, with no
   // extension guessing: every relative import names a file that exists, as
-  // written. The backend's health route reaches beyond `dist/convex` into
-  // the layer and env registries the Convex build emits beside it
-  // (scripts/build-convex-component.mjs), so those are held to it too.
-  for (const file of files.filter(f => /^package\/dist\/(?:(?:convex|capabilities|devtools|findings)\/.+|env-registry)\.js$/.test(f))) {
+  // written.
+  for (const file of files.filter(f => /^package\/dist\/convex\/.+\.js$/.test(f))) {
     const code = readFileSync(join(extracted, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     for (const [, specifier] of code.matchAll(/(?:\bfrom|\bimport\s*\(|\bimport)\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
       if (!files.includes(join(dirname(file), specifier).split('\\').join('/'))) problems.push(`${file.slice('package/'.length)} imports ${specifier}, which the tarball does not carry as written (Node loads no other)`)
@@ -182,7 +198,7 @@ try {
   }
 
   // mkdist doubles the extension of a specifier that already ends in `.js`
-  // (a runtime file importing `../../../convex/errors.js` declared
+  // (a runtime file importing `../../../convex/core/errors.js` declared
   // `errors.js.js`), and the types behind it read as `any`. attw only follows
   // the export map, so a runtime declaration reached through an auto-import
   // gets its own check.
@@ -210,7 +226,7 @@ try {
     for (const p of problems) console.error(`  ✗ ${p}`)
     process.exit(1)
   }
-  console.log(`  ✓ ${files.length} entries · sources only under src/convex · maps only under dist/convex · no tests, no lifecycle scripts · devtools-client built (${devtools.length} assets, icons included)\n`)
+  console.log(`  ✓ ${files.length} entries · sources only the email templates and the starter's backend · no sourcemaps · no tests, no lifecycle scripts · devtools-client built (${devtools.length} assets, icons included)\n`)
 
   // ── Size ─────────────────────────────────────────────────────────────────────
   //
@@ -261,8 +277,6 @@ try {
   const optionalPeerHomes = {
     './eslint': ['eslint', '@convex-dev/eslint-plugin'],
     './test': ['convex-test'],
-    // Who is here: setupPresence builds on Convex's presence component, which the app installs and mounts.
-    './presence': ['@convex-dev/presence'],
   }
   // Runtime directories that exist for an optional peer: the module
   // registers the files in them only once the peer resolves (the
@@ -274,7 +288,7 @@ try {
   const homedInDir = (label, name) => Object.entries(optionalPeerDirs).some(([dir, peers]) => label.startsWith(dir) && peers.includes(name))
   // Optional peers the shipped code reaches only through `import()` inside a
   // `try`, from any entry: the AI SDK, loaded on the first model call
-  // (src/convex/integrations/ai/models.ts), whose absence turns
+  // (src/convex/ai/models.ts), whose absence turns
   // into a refusal that says to install it, never ERR_MODULE_NOT_FOUND; and
   // the Convex AI Gateway's provider, whose absence hands a model id to the
   // next route. A static import of one is still a phantom. Each maps to how a
@@ -287,12 +301,16 @@ try {
     // aliases `botid/*` to src/runtime/protection/botid-absent when the app has not installed it, and
     // wires no bot check then, so the absence never reaches a consumer as ERR_MODULE_NOT_FOUND.
     ['botid', /(?:\bfrom|\bimport)\s*['"]botid(?:\/[^'"]*)?['"]/],
+    // Convex's presence component: src/convex/data/presence.ts takes its types only and calls the
+    // mounted component itself, so the package loads without it, and a call in an app that has not
+    // mounted it refuses with the install line.
+    ['@convex-dev/presence', /(?:\bfrom|\bimport)\s*['"]@convex-dev\/presence(?:\/[^'"]*)?['"]/],
     // The HEIC decoder, loaded by preparePhoto the first time a browser can't open a HEIC itself. The
-    // module aliases `heic-to` to src/runtime/vue/utils/heic-absent when the app has not installed it
+    // module aliases `heic-to` to src/runtime/data/utils/heic-absent when the app has not installed it
     // (src/nuxt/photos.ts), so its absence refuses the photo as unreadable, never ERR_MODULE_NOT_FOUND.
     ['heic-to', /(?:\bfrom|\bimport)\s*['"]heic-to(?:\/[^'"]*)?['"]/],
     // Convex's Agent and RAG components, loaded on the first `ai.chat` or `ai.knowledge` call
-    // (src/convex/integrations/ai/chat.ts, knowledge.ts), whose absence turns into a refusal that
+    // (src/convex/ai/chat.ts, knowledge.ts), whose absence turns into a refusal that
     // says to install the component; the test kit loads their helpers the same way.
     ['@convex-dev/agent', /(?:\bfrom|\bimport)\s*['"]@convex-dev\/agent(?:\/[^'"]*)?['"]/],
     ['@convex-dev/rag', /(?:\bfrom|\bimport)\s*['"]@convex-dev\/rag(?:\/[^'"]*)?['"]/],

@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import { componentsGeneric, defineSchema, type FunctionReference } from 'convex/server'
 import resendComponent from '@convex-dev/resend/test'
-import component, { register } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import schema from '../../src/convex/components/backend/schema'
-import { api, components, internal } from '../../src/convex/components/backend/_generated/api'
+import component from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import schema from '#hub/component-schema'
+import { api, components, internal } from '#hub/component-api'
 import { MAINTENANCE_BATCH, MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 import { LIFECYCLE_RUN_RETENTION_MS } from '../../src/convex/components/backend/lifecycle'
-import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../src/convex/notifications'
+import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../src/convex/email/notifications/rules'
 
 // The backend component's own housekeeping, run the way its cron runs it:
 // `maintenance.run` starts a pass, each task deletes a batch and schedules
@@ -76,6 +76,23 @@ describe('maintenance', () => {
     expect((await t.run(ctx => ctx.db.query('suppressions').collect())).map(row => row.email).sort()).toEqual(['lifted-lately@example.com', 'standing@example.com'])
   })
 
+  test('remembers that an account signed in before once its last device is pruned, so its next sign-in is news', async () => {
+    const lastSeenAt = Date.now() - 366 * DAY
+    for (const fingerprint of ['laptop', 'phone']) {
+      await t.run(ctx => ctx.db.insert('knownDevices', { userId: 'u1', fingerprint, device: 'kind', browser: 'Firefox', os: 'Linux', firstSeenAt: lastSeenAt, lastSeenAt, alertedAt: lastSeenAt, sessionId: 's' }))
+    }
+    await runPass()
+    await runPass()
+    // One row, with nothing left of either device.
+    const rows = await t.run(ctx => ctx.db.query('knownDevices').collect())
+    expect(rows).toHaveLength(1)
+    expect(JSON.stringify(rows)).not.toMatch(/laptop|phone|kind|Firefox|Linux/)
+    expect(await t.query(api.devices.alerts, { userId: 'u1' })).toEqual([])
+    expect(await t.mutation(api.devices.see, { userId: 'u1', fingerprint: 'stranger', device: 'other' })).toEqual({ alert: true, email: true })
+    // An account that never signed in still has a first device.
+    expect(await t.mutation(api.devices.see, { userId: 'u2', fingerprint: 'laptop', device: 'kind' })).toEqual({ alert: false, email: false })
+  })
+
   test('deletes sessions a day past their expiry and keeps the rest', async () => {
     const now = Date.now()
     await session(now - DAY - 1, 'long-expired')
@@ -122,16 +139,29 @@ describe('maintenance', () => {
     expect((await rows('aiRequests')).map(row => row.streamId).sort()).toEqual(['reserved-old', 'settled-new'])
   })
 
-  test('keeps an expired invitation for 30 days, so it can still show as expired', async () => {
+  test('keeps an invitation for 30 days past its expiry, answered or not', async () => {
     const now = Date.now()
     const invitation = (email: string, status: string, expiresAt: number) => ({ organizationId: 'o', email, status, expiresAt, createdAt: 0, inviterId: 'u' })
     await t.run(async (ctx) => {
       await ctx.db.insert('invitation', invitation('gone@example.com', 'pending', now - 31 * DAY))
       await ctx.db.insert('invitation', invitation('expired@example.com', 'pending', now - 29 * DAY))
-      await ctx.db.insert('invitation', invitation('accepted@example.com', 'accepted', now - 60 * DAY))
+      for (const status of ['accepted', 'rejected', 'canceled']) {
+        await ctx.db.insert('invitation', invitation(`${status}@example.com`, status, now - 60 * DAY))
+        await ctx.db.insert('invitation', invitation(`${status}-lately@example.com`, status, now - DAY))
+      }
     })
     await runPass()
-    expect((await rows('invitation')).map(row => row.email).sort()).toEqual(['accepted@example.com', 'expired@example.com'])
+    expect((await rows('invitation')).map(row => row.email).sort()).toEqual(['accepted-lately@example.com', 'canceled-lately@example.com', 'expired@example.com', 'rejected-lately@example.com'])
+  })
+
+  test('forgets whose address got welcome credits after a year', async () => {
+    const now = Date.now()
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingWelcomes', { address: 'old', entityId: 'ws_1', at: now - 366 * DAY })
+      await ctx.db.insert('billingWelcomes', { address: 'recent', entityId: 'ws_2', at: now - 364 * DAY })
+    })
+    await runPass()
+    expect((await t.run(ctx => ctx.db.query('billingWelcomes').collect())).map(row => row.address)).toEqual(['recent'])
   })
 
   test('removes a member ticket 30 days after it ended, and never an administrator\'s code or link', async () => {
@@ -304,7 +334,7 @@ describe('maintenance in a mounted component', () => {
   /** An app with nothing but the component, mounted under its name. */
   function app() {
     const t = convexTest(defineSchema({}), { './_generated/api.js': () => Promise.resolve({}) })
-    register(t)
+    component.register(t)
     return t
   }
 

@@ -241,6 +241,22 @@ export function commerceRoutes(context: ApiContext): Route[] {
     return reply(200, 'subscription', models.subscription(subscription))
   }
 
+  /** Subscriptions, newest first: by customer, by product, and only the live ones when `active`. */
+  const listSubscriptions: Handler = ({ query }) => {
+    const customerIds = new Set([
+      ...all(query, 'customer_id'),
+      ...all(query, 'external_customer_id').flatMap(externalId => customerByExternalId(state, externalId)?.id ?? []),
+    ])
+    const filtered = all(query, 'customer_id').length > 0 || all(query, 'external_customer_id').length > 0
+    const productId = query.get('product_id')
+    const active = query.get('active')
+    const items = newestFirst(Object.values(state.subscriptions)).filter(subscription =>
+      (!filtered || customerIds.has(subscription.customerId)) && (!productId || subscription.productId === productId)
+      && (active === null || BILLABLE_STATUSES.has(subscription.status) === (active === 'true')))
+    const page = paginate(items, query)
+    return reply(200, 'subscriptions', { ...page, items: page.items.map(models.subscription) })
+  }
+
   const listOrders: Handler = ({ query }) => {
     const externalIds = all(query, 'external_customer_id')
     const customerIds = new Set([
@@ -286,18 +302,32 @@ export function commerceRoutes(context: ApiContext): Route[] {
     return reply(201, 'refund', models.refund(refund))
   }
 
+  const listRefunds: Handler = ({ query }) => {
+    const ids = all(query, 'id')
+    const orderIds = all(query, 'order_id')
+    const items = newestFirst(Object.values(state.refunds)).filter(refund =>
+      (ids.length === 0 || ids.includes(refund.id)) && (orderIds.length === 0 || orderIds.includes(refund.orderId)))
+    const page = paginate(items, query)
+    return reply(200, 'refunds', { ...page, items: page.items.map(models.refund) })
+  }
+
   return [
     ['POST', '/v1/checkouts', createCheckout],
+    // The server's read of a checkout it opened, as a buyer's return asks how it stands.
+    ['GET', '/v1/checkouts/{id}', ({ params }) => reply(200, 'checkout', models.checkout(find(state.checkouts, params.id, 'Checkout')))],
     ['PATCH', '/v1/checkouts/client/{secret}', updateCheckout],
     ['POST', '/v1/checkouts/client/{secret}/confirm', confirmCheckout],
     ['POST', '/v1/subscriptions', createSubscription],
     ['PATCH', '/v1/subscriptions/{id}', updateSubscription],
+    ['GET', '/v1/subscriptions', listSubscriptions],
     ['GET', '/v1/subscriptions/{id}', ({ params }) => reply(200, 'subscription', models.subscription(find(state.subscriptions, params.id, 'Subscription')))],
     ['GET', '/v1/orders', listOrders],
     ['GET', '/v1/orders/{id}', ({ params }) => reply(200, 'order', models.order(find(state.orders, params.id, 'Order')))],
     ['POST', '/v1/orders/{id}/invoice', generateInvoice],
     ['GET', '/v1/orders/{id}/invoice', getInvoice],
     ['POST', '/v1/refunds', createRefund],
+    ['GET', '/v1/refunds', listRefunds],
+    ['GET', '/v1/disputes/{id}', ({ params }) => reply(200, 'dispute', models.dispute(find(state.disputes ?? {}, params.id, 'Dispute')))],
     ...discountRoutes(context),
     ...eventRoutes(context),
   ]
@@ -466,10 +496,8 @@ function eventRoutes({ state, models, now }: ApiContext): Route[] {
         metadata: metadataOf(entry.metadata),
         timestamp: timeOf(entry, 'timestamp') ?? now(),
       }
-      // With `lagEvents`, the event waits for `applyPendingEvents`, as the provider's worker applies it a moment later.
-      if (state.lagEvents) event.pending = true
       state.events.push(event)
-      if (!event.pending) touchMeters(state, event, now())
+      touchMeters(state, event, now())
       inserted += 1
     }
     return reply(200, 'events-ingested', { inserted, duplicates })

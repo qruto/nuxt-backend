@@ -3,12 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildCommandAdvice, deployHost, VercelCliError } from '../../src/cli/deploy/host'
-import { hostingTools, runVercel } from '../../src/mcp/hosting'
-import type { DevTool, ToolContext } from '../../src/mcp/tools'
 
-// The two places the package runs the developer's own Vercel CLI: `deploy`
-// writing the linked project's production env, and the developer MCP
-// server's `hosting-*` tools reading it through `vercel api`. A fake
+// Where the package runs the developer's own Vercel CLI: `deploy` reading
+// and writing the linked project's production env. A fake
 // `vercel` on PATH is spawned for real; it logs each call (argv, stdin,
 // working directory) and answers from a script the test writes. POSIX
 // only: on Windows the CLI is a `.cmd` shim run through a shell.
@@ -139,80 +136,5 @@ describe.skipIf(!posix)('deploy and the linked Vercel project', () => {
     expect(buildCommandAdvice(projectDir)).toBeNull()
     writeFileSync(join(projectDir, 'vercel.json'), '{ "buildCommand": ')
     expect(buildCommandAdvice(projectDir)).toBe('vercel.json does not parse: fix it, so the build command it holds can be read.')
-  })
-})
-
-describe.skipIf(!posix)('the hosting tools on the Vercel CLI', () => {
-  const context = (overrides: Partial<ToolContext> = {}): ToolContext => ({ rootDir: projectDir, prod: false, confirm: async () => {}, ...overrides })
-  const tool = (name: string, run = runVercel): DevTool => hostingTools(run).find(candidate => candidate.name === name)!
-
-  it('lists the deployments through vercel api, newest first, scoped to the team, production\'s alone with --prod', async () => {
-    replies({ api: { stdout: JSON.stringify({ deployments: [
-      { uid: 'dpl_2', url: 'panels-git-main.vercel.app', target: 'production', state: 'READY', created: 2, meta: { githubCommitRef: 'main', githubCommitSha: 'abc123', githubCommitMessage: 'Ship it' } },
-      { uid: 'dpl_1', url: 'panels-git-x.vercel.app', readyState: 'ERROR', created: 1 },
-    ] }) } })
-    expect(await tool('hosting-deployments').run({ limit: 5 }, context())).toEqual([
-      { id: 'dpl_2', url: 'panels-git-main.vercel.app', target: 'production', state: 'READY', createdAt: 2, branch: 'main', commit: 'abc123', message: 'Ship it' },
-      { id: 'dpl_1', url: 'panels-git-x.vercel.app', target: 'preview', state: 'ERROR', createdAt: 1, branch: null, commit: null, message: null },
-    ])
-    await tool('hosting-deployments').run({}, context({ prod: true }))
-    expect(calls().map(call => call.args)).toEqual([
-      ['api', '/v6/deployments?teamId=team_acme&projectId=prj_panels&limit=5', '--raw', '--non-interactive'],
-      ['api', '/v6/deployments?teamId=team_acme&projectId=prj_panels&limit=20&target=production', '--raw', '--non-interactive'],
-    ])
-  })
-
-  it('reads a personal account\'s project without a team scope', async () => {
-    writeFileSync(join(projectDir, '.vercel/project.json'), JSON.stringify({ projectId: 'prj_panels', orgId: 'user_ada' }))
-    replies({ api: { stdout: JSON.stringify({ envs: [] }) } })
-    await tool('hosting-env').run({}, context())
-    expect(calls()[0]!.args[1]).toBe('/v10/projects/prj_panels/env?')
-  })
-
-  it('answers a build log oldest line first, from the event payloads', async () => {
-    replies({ api: { stdout: JSON.stringify([
-      { type: 'stdout', created: 10, payload: { text: 'Installing dependencies…' } },
-      { type: 'stderr', payload: { date: 11, text: 'Error: Cannot find module' } },
-      { type: 'command', text: 'npm run build' },
-    ]) } })
-    expect(await tool('hosting-logs').run({ deploymentId: 'dpl_2' }, context())).toEqual([
-      { type: 'stdout', at: 10, text: 'Installing dependencies…' },
-      { type: 'stderr', at: 11, text: 'Error: Cannot find module' },
-      { type: 'command', at: null, text: 'npm run build' },
-    ])
-    expect(calls()[0]!.args[1]).toBe('/v3/deployments/dpl_2/events?teamId=team_acme&limit=200')
-  })
-
-  it('answers the active firewall: whether it is on, each rule\'s action and the managed sets', async () => {
-    replies({ api: { stdout: JSON.stringify({ firewallEnabled: true, rules: [{ id: 'rule_1', name: 'Block bots', active: true, action: { mitigate: { action: 'deny' } } }, { id: 'rule_2', name: 'Log', active: false, description: 'Watch /api' }], managedRules: { owasp: { active: true } } }) } })
-    expect(await tool('hosting-firewall').run({}, context())).toEqual({
-      enabled: true,
-      rules: [
-        { id: 'rule_1', name: 'Block bots', active: true, description: null, action: 'deny' },
-        { id: 'rule_2', name: 'Log', active: false, description: 'Watch /api', action: null },
-      ],
-      managedRules: { owasp: { active: true } },
-      ips: [],
-    })
-  })
-
-  it('says how to sign in when the CLI is missing, or not signed in', async () => {
-    replies({ api: { stderr: 'Error: No existing credentials found. Please run `vercel login`.\n', code: 1 } })
-    await expect(tool('hosting-env').run({}, context())).rejects.toThrow('The Vercel CLI is not signed in (Error: No existing credentials found. Please run `vercel login`.). Sign in with `vercel login`')
-    vi.stubEnv('PATH', join(dir, 'empty'))
-    await expect(tool('hosting-env').run({}, context())).rejects.toThrow('The Vercel CLI is not installed: install it (npm i -g vercel).')
-  })
-
-  it('says a CLI too old for vercel api needs an update, and refuses an answer that is not JSON', async () => {
-    replies({ api: { stderr: 'Error: unknown command "api"\n', code: 2 } })
-    await expect(tool('hosting-env').run({}, context())).rejects.toThrow('vercel api failed: Error: unknown command "api". A Vercel CLI without `vercel api` needs an update (npm i -g vercel).')
-    replies({ api: { stdout: '<html>Bad gateway</html>' } })
-    await expect(tool('hosting-env').run({}, context())).rejects.toThrow('vercel api answered something other than JSON for /v10/projects/:project/env.')
-  })
-
-  it('reads a project.json whose ids are not ids as no linked project', async () => {
-    writeFileSync(join(projectDir, '.vercel/project.json'), JSON.stringify({ projectId: 'prj_1?x=1', orgId: 'team_acme' }))
-    await expect(tool('hosting-env').run({}, context())).rejects.toThrow('This project is not linked to a Vercel project (.vercel/project.json).')
-    expect(calls()).toEqual([])
   })
 })
