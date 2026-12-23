@@ -85,6 +85,8 @@ export interface DevtoolsWebhookDeliverySnapshot {
   count?: number
   /** When an administrator last had the provider send it again. */
   replayedAt?: number
+  /** Whether its provider can send it again from the app. */
+  canReplay: boolean
 }
 
 /** The last replay the panel asked for: on its way, sent, or refused with why. */

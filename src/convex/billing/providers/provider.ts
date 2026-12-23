@@ -50,6 +50,8 @@ export interface BillingCapabilities {
   prefillName: boolean
   /** Whether `customers.delete` exists: Polar (with `anonymize`) and Stripe. Dodo and Creem have no delete endpoint; an erasure records why the provider's copy stays. */
   erasure: boolean
+  /** Whether the provider's API sends a webhook delivery again (`redeliver`): Polar's. The others resend from their dashboard only. */
+  replay: boolean
   /** The day the column was last checked against the provider's docs or sandbox, `YYYY-MM-DD`. */
   checkedAt: string
 }
@@ -435,7 +437,7 @@ export interface BillingProvider {
   readonly usage?: {
     ingest: (records: UsageRecord[]) => Promise<void>
   }
-  /** Send one webhook delivery again, by its id (the delivery's `webhook-id`), where the provider's API redelivers: Polar. */
+  /** Send one webhook delivery again, by its id (the delivery's `webhook-id`), where `capabilities.replay`: Polar. */
   redeliver?: (deliveryId: string) => Promise<void>
   /** A new webhook signing secret for an endpoint, where the provider's API makes one. The old one keeps verifying through `BILLING_WEBHOOK_SECRET`'s accept-list until it is removed. */
   rotateSecret?: (endpointId: string) => Promise<{ secret: string }>

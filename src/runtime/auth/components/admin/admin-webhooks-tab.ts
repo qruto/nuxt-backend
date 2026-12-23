@@ -5,9 +5,9 @@ import { useAdminChanges } from '../../utils/admin-changes'
 
 // The Webhooks tab's state and actions, headless: `AdminWebhooks.vue`
 // renders it. The log of both providers, newest first, narrowed by service;
-// each verified delivery has a Replay button, which runs behind a recent
-// sign-in, its outcome in the tab's message. A row counting refused
-// requests has none: nothing verified to send again.
+// each delivery its provider can send again (`canReplay`) has a Replay
+// button, which runs behind a recent sign-in, its outcome in the tab's
+// message.
 
 /** The services the filter lists. */
 export const WEBHOOK_SERVICES = ['billing', 'email'] as const
@@ -45,8 +45,6 @@ export function useWebhooksTab() {
     services: WEBHOOK_SERVICES,
     date,
     key: deliveryKey,
-    /** A tally stands for requests refused before any signature verified: there is nothing to replay. */
-    replayable: (row: WebhookDelivery) => row.count === undefined,
     serviceName: (value: string) => (value === 'billing' || value === 'email' ? t(`webhooks.services.${value}`) : value),
     replay: (row: WebhookDelivery) => change(`replay:${deliveryKey(row)}`, () => log.replay(row), () => t('webhooks.replaySent')),
   }

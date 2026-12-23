@@ -26,6 +26,9 @@ const components = {
 
 const log = [{ service: 'billing', deliveryId: 'wh_1', type: 'order.paid', outcome: 'ok', receivedAt: 1 }]
 
+/** The log as an administrator reads it here, where no BACKEND_ENVIRONMENT is set: nothing replays. */
+const served = log.map(row => ({ ...row, canReplay: false }))
+
 const member = { subject: 'u1', email: 'member@example.com' }
 const admin = { ...member, role: 'admin' }
 /** Signed in a minute ago: recent enough for a write. */
@@ -72,21 +75,51 @@ describe('listAdminWebhooks — admin-only', () => {
   it('serves an admin the log, passing the limit through', async () => {
     const { ctx, result } = read(admin, {}, { limit: 15 })
 
-    await expect(result).resolves.toBe(log)
+    await expect(result).resolves.toEqual(served)
     expect(ctx.runQuery).toHaveBeenCalledWith(listRecent, { limit: 15 })
   })
 
   it('reads a comma-separated role, as the admin plugin stores it', async () => {
-    await expect(read(member, {}, {}, { role: 'user, admin' }).result).resolves.toBe(log)
+    await expect(read(member, {}, {}, { role: 'user, admin' }).result).resolves.toEqual(served)
   })
 
   it('serves an admin promoted since their token was minted, and one named by id', async () => {
-    await expect(read(member, {}, {}, { role: 'admin' }).result).resolves.toBe(log)
-    await expect(read(member, { adminUserIds: ['u1'] }, {}, {}).result).resolves.toBe(log)
+    await expect(read(member, {}, {}, { role: 'admin' }).result).resolves.toEqual(served)
+    await expect(read(member, { adminUserIds: ['u1'] }, {}, {}).result).resolves.toEqual(served)
   })
 
   it('refuses an admin acting as someone else', async () => {
     await expect(read({ ...admin, impersonatedBy: 'admin-2' }).result).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'impersonating' } })
+  })
+})
+
+describe('listAdminWebhooks — which rows can be replayed', () => {
+  const paid = { service: 'billing', deliveryId: 'wh_1', type: 'order.paid', outcome: 'ok', receivedAt: 3 }
+  const sent = { service: 'email', deliveryId: 'msg_1', type: 'email.sent', outcome: 'ok', receivedAt: 2 }
+  const tally = { service: 'email', deliveryId: 'msg_x', outcome: 'invalid_signature', receivedAt: 1, count: 4 }
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it.each([
+    ['development', undefined, [true, true, false]],
+    ['production', ' Polar ', [true, true, false]],
+    ['development', 'stripe', [false, true, false]],
+    ['development', 'dodo', [false, true, false]],
+    ['production', 'creem', [false, true, false]],
+    // A typo sells through no provider, and the log still answers.
+    ['development', 'pollar', [false, true, false]],
+    ['preview', 'polar', [false, false, false]],
+  ])('on %s, selling through %s: %j', async (environment, provider, expected) => {
+    vi.stubEnv('BACKEND_ENVIRONMENT', environment)
+    vi.stubEnv('BILLING_PROVIDER', provider)
+    const webhooks = setupWebhooks(components)
+    const ctx = {
+      auth: { getUserIdentity: vi.fn(async () => admin) },
+      runQuery: vi.fn(async (ref: unknown) => ref === listRecent ? [paid, sent, tally] : ref === findOne ? admin : null),
+    }
+    const rows = await (webhooks.api.listAdminWebhooks as unknown as Handler)._handler(ctx, {}) as Array<{ canReplay: boolean }>
+    expect(rows.map(row => row.canReplay)).toEqual(expected)
   })
 })
 
@@ -145,6 +178,17 @@ describe('replayWebhook', () => {
     expect(String(url)).toMatch(/^https:\/\/sandbox-api\.polar\.sh\//)
     expect(ctx.runMutation).toHaveBeenCalledWith(markReplayed, { service: 'billing', deliveryId: 'wh_1' })
     expect(recordBackendEvent).toHaveBeenCalledWith(ctx, { type: 'webhook.replayed', data: { service: 'billing', delivery: 'wh_1', type: 'order.paid' } })
+  })
+
+  it.each(['stripe', 'dodo', 'creem'])('refuses a billing replay on %s, which has no API for it, and calls nobody', async (provider) => {
+    vi.stubEnv('BILLING_ACCESS_TOKEN', 'token')
+    vi.stubEnv('BILLING_PROVIDER', provider)
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const { ctx, result } = replay(fresh(), { service: 'billing', deliveryId: 'wh_1' })
+    await expect(result).rejects.toMatchObject({ data: { code: 'unavailable', service: 'billing', reason: 'provider_unsupported' } })
+    expect(fetch).not.toHaveBeenCalled()
+    expect(ctx.runMutation).not.toHaveBeenCalled()
   })
 
   it('asks the email provider to replay the event on this deployment\'s webhook', async () => {

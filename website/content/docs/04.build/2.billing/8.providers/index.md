@@ -55,6 +55,7 @@ What each can do here, from the code:
 | Name filled in at checkout (`prefillName`) | Yes | No | Yes | No |
 | Signs the return from checkout (`redirect`) | No | No | No | Yes |
 | Deletes the customer with the account (`erasure`) | Yes | Yes | No | No |
+| Sends a webhook again from your app (`replay`) | Yes | No | No | No |
 
 Last checked on 2026-12-15 against each provider's own docs.
 

@@ -163,7 +163,9 @@ export const backend = defineBackend({
   // names and writes its ids to billing.generated.ts as `products`. Where a
   // product sells one currency (Stripe, Dodo, Creem), only the catalog's own
   // prices are sold, and the pricing page offers no other.
-  billing: { catalog, products },
+  // `lifecycle` turns on what a provider leaves to the app: the EU withdrawal
+  // button in the settings, and an email before a year renews.
+  billing: { catalog, products, lifecycle: { withdrawal: true, renewalReminders: true } },
   // Moderation refuses a flagged photo (strips.ts); each image a job step
   // stores carries a signed C2PA manifest. A strip costs cents, so 5 dollars
   // a UTC day holds a busy demo day; the sandbox refuses AI without a limit.

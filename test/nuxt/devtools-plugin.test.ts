@@ -145,7 +145,7 @@ beforeEach(() => {
     getCredits: { rows: { meters: [{ meterId: 'm1', name: 'credits', balance: 7, creditedUnits: 10, consumedUnits: 3 }] } },
   })
   namespaces.set('webhooks', {
-    listAdminWebhooks: { rows: [{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 5 }] },
+    listAdminWebhooks: { rows: [{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 5, canReplay: true }] },
   })
   appConfig.backend = { brand: { name: 'Acme' }, billing: { plans: [{ key: 'pro' }], packs: [{ key: 'credits500' }] } }
   subscription.value = { status: 'active', plan: 'pro', interval: 'month' }
@@ -179,7 +179,7 @@ describe('the DevTools bridge plugin', () => {
     expect(snapshot.entitlements).toEqual({ isLoading: false, features: ['priority_support'], plans: ['prod_pro'], quotas: [{ key: 'projects', limit: 10, used: 4 }, { key: 'exports', limit: 'unlimited', used: 2 }] })
     expect(snapshot.credits).toEqual([{ meterId: 'm1', name: 'credits', balance: 7, credited: 10, consumed: 3 }])
     expect(snapshot.workspace).toEqual({ available: true, id: 'w1', name: 'Acme', role: 'owner', workspaces: 2, members: 3, pendingInvitations: 1 })
-    expect(snapshot.webhooks).toEqual([{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', note: undefined, receivedAt: 5 }])
+    expect(snapshot.webhooks).toEqual([{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', note: undefined, receivedAt: 5, canReplay: true }])
     // Loading what was already true is not activity.
     expect(snapshot.activity).toEqual([])
     // Without a subscription, the free plan is the plan.

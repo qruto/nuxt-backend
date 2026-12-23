@@ -8,7 +8,7 @@ import { patchWebhookFeed, webhookFeedAnswer } from '../../src/runtime/devtools/
 // else as `forbidden`. The bridge must say so, not show a log with nothing in
 // it, and the log an admin then reads is state, not a burst of new deliveries.
 
-const paid = { service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 1 }
+const paid = { service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 1, canReplay: true }
 
 describe('webhookFeedAnswer', () => {
   it('reads a refusal as null, rows as rows, and anything else as no answer yet', () => {
@@ -30,7 +30,7 @@ describe('patchWebhookFeed', () => {
 
   it('copies an admin\'s rows field by field, a tally\'s count included', () => {
     const bridge = createBackendDevtoolsBridge()
-    const tally = { service: 'email', deliveryId: 'junk', outcome: 'invalid_signature', receivedAt: 2, count: 4 }
+    const tally = { service: 'email', deliveryId: 'junk', outcome: 'invalid_signature', receivedAt: 2, count: 4, canReplay: false }
     patchWebhookFeed(bridge.patch, [{ ...tally, extra: 'not for the panel' } as typeof tally, paid])
 
     expect(bridge.getSnapshot().webhookFeed).toBe('readable')

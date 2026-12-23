@@ -30,6 +30,7 @@ export function patchWebhookFeed(
     note: row.note,
     receivedAt: row.receivedAt,
     count: row.count,
+    canReplay: row.canReplay,
     ...(row.replayedAt === undefined ? {} : { replayedAt: row.replayedAt }),
   })))
 }

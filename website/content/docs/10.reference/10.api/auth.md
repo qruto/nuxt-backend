@@ -179,6 +179,25 @@ interface AdminWorkspacePage {
 
 Uses [`AdminWorkspace`](/docs/reference/api/composables#useadmindirectory).
 
+### WebhookDelivery
+
+One row of the delivery log.
+
+```ts
+interface WebhookDelivery {
+  canReplay: boolean // Whether `replayWebhook` can have it sent again
+  service: string
+  deliveryId: string
+  type?: string
+  outcome: WebhookOutcome
+  note?: string // Why it did not run whole
+  objects?: string // The objects an `unreadable` billing delivery named
+  receivedAt: number
+  count?: number // Set on a tally of requests answered before their signature verified
+  replayedAt?: number // When an administrator last had the provider send it again
+}
+```
+
 ### WebhookReplay
 
 What a replay answered.
@@ -274,24 +293,6 @@ interface SensitiveAction {
   // A session an administrator opened by impersonating the account
   impersonation: 'refused' | 'allowed'
   limit: SensitiveLimit | null // The limits it spends, each keyed as its field says
-}
-```
-
-### WebhookDelivery
-
-A row of the delivery log.
-
-```ts
-interface WebhookDelivery {
-  service: string
-  deliveryId: string
-  type?: string
-  outcome: WebhookOutcome
-  note?: string // Why it did not run whole
-  objects?: string // The objects an `unreadable` billing delivery named
-  receivedAt: number
-  count?: number // Set on a tally of requests answered before their signature verified
-  replayedAt?: number // When an administrator last had the provider send it again
 }
 ```
 

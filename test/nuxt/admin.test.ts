@@ -1413,9 +1413,10 @@ describe('the Costs tab', () => {
 
 describe('the Webhooks tab', () => {
   const log = [
-    { service: 'billing', deliveryId: 'wh_2', type: 'order.paid', outcome: 'handler_error', note: 'boom', receivedAt: AT + 2000 },
-    { service: 'email', deliveryId: 'msg_1', type: 'email.delivered', outcome: 'ok', receivedAt: AT + 1000, replayedAt: AT + 1500 },
-    { service: 'billing', deliveryId: 'wh_x', outcome: 'invalid_signature', receivedAt: AT, count: 12 },
+    { service: 'billing', deliveryId: 'wh_2', type: 'order.paid', outcome: 'handler_error', note: 'boom', receivedAt: AT + 2000, canReplay: true },
+    { service: 'email', deliveryId: 'msg_1', type: 'email.delivered', outcome: 'ok', receivedAt: AT + 1000, replayedAt: AT + 1500, canReplay: true },
+    { service: 'billing', deliveryId: 'evt_1', type: 'order.paid', outcome: 'ok', receivedAt: AT + 500, canReplay: false },
+    { service: 'billing', deliveryId: 'wh_x', outcome: 'invalid_signature', receivedAt: AT, count: 12, canReplay: false },
   ]
 
   function webhooksTab(answer: unknown = log) {
@@ -1433,14 +1434,14 @@ describe('the Webhooks tab', () => {
     wrapper.unmount()
   })
 
-  it('lists both providers\' deliveries, a replay on each verified one and none on a tally', async () => {
+  it('lists both providers\' deliveries, a replay on each one its provider can send again', async () => {
     const wrapper = webhooksTab()
     await flushPromises()
     const rows = wrapper.findAll('[data-admin="webhook"]')
-    expect(rows.map(row => row.attributes('data-outcome'))).toEqual(['handler_error', 'ok', 'invalid_signature'])
-    expect(rows.map(row => row.find('[data-admin="replay"]').exists())).toEqual([true, true, false])
+    expect(rows.map(row => row.attributes('data-outcome'))).toEqual(['handler_error', 'ok', 'ok', 'invalid_signature'])
+    expect(rows.map(row => row.find('[data-admin="replay"]').exists())).toEqual([true, true, false, false])
     expect(rows[1]!.find('[data-admin="webhook-replayed"]').exists()).toBe(true)
-    expect(rows[2]!.find('[data-admin="webhook-count"]').text()).toBe('Counted, not logged: 12')
+    expect(rows[3]!.find('[data-admin="webhook-count"]').text()).toBe('Counted, not logged: 12')
     await wrapper.find('[data-admin="webhooks-filter"] select').setValue('email')
     expect(wrapper.findAll('[data-admin="webhook"]')).toHaveLength(1)
     wrapper.unmount()

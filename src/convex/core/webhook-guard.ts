@@ -63,7 +63,7 @@ export type WebhookOutcome
 export type { WebhookNote } from './webhook-notes.js'
 
 /** A row of the delivery log, as served to feeds. */
-export interface WebhookDelivery {
+export interface LoggedDelivery {
   service: string
   deliveryId: string
   type?: string
@@ -101,7 +101,7 @@ export interface WebhookLogRefs {
     type?: string
     note?: WebhookNote
   }, null>
-  listRecent: FunctionReference<'query', 'internal', { limit?: number }, WebhookDelivery[]>
+  listRecent: FunctionReference<'query', 'internal', { limit?: number }, LoggedDelivery[]>
 }
 
 /** Payloads are KB-scale; bound memory before any verification runs. In bytes, as delivered. */

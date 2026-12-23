@@ -26,6 +26,7 @@ const WORDS = {
   prefillName: { says: 'Name filled in at checkout', values: YES_NO },
   redirect: { says: 'Signs the return from checkout', values: { signed: 'Yes', plain: 'No' } },
   erasure: { says: 'Deletes the customer with the account', values: YES_NO },
+  replay: { says: 'Sends a webhook again from your app', values: YES_NO },
 }
 
 /** The matrix, one row per capability, and the day its values were last read against the providers' own docs. */

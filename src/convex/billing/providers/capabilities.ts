@@ -29,10 +29,10 @@ import type { BillingProviderName } from './types.js'
  * @experimental
  */
 export const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>> = {
-  polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', scheduledChanges: true, trials: true, discounts: 'catalog', meters: true, features: true, catalog: true, currencies: true, prefillName: true, erasure: true, checkedAt: '2026-12-15' },
-  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', scheduledChanges: true, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, prefillName: false, erasure: true, checkedAt: '2026-12-15' },
-  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', scheduledChanges: true, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, prefillName: true, erasure: false, checkedAt: '2026-12-15' },
-  creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', scheduledChanges: false, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, prefillName: false, erasure: false, checkedAt: '2026-12-15' },
+  polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', scheduledChanges: true, trials: true, discounts: 'catalog', meters: true, features: true, catalog: true, currencies: true, prefillName: true, erasure: true, replay: true, checkedAt: '2026-12-15' },
+  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', scheduledChanges: true, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, prefillName: false, erasure: true, replay: false, checkedAt: '2026-12-15' },
+  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', scheduledChanges: true, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, prefillName: true, erasure: false, replay: false, checkedAt: '2026-12-15' },
+  creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', scheduledChanges: false, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, prefillName: false, erasure: false, replay: false, checkedAt: '2026-12-15' },
 }
 
 /** The values of a capability that let a call through: any but `none` (or `false`) when none are named. */

@@ -120,7 +120,7 @@ const { t, errorMessage, log, message, rows } = tab
             </td>
             <td>
               <button
-                v-if="tab.replayable(row)"
+                v-if="row.canReplay"
                 data-admin="replay"
                 type="button"
                 :aria-disabled="tab.busy(`replay:${tab.key(row)}`)"
