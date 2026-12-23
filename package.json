@@ -226,7 +226,7 @@
     "@better-auth/core": ">=1.7.25 <1.8.0",
     "@better-auth/passkey": ">=1.7.25 <1.8.0",
     "@convex-dev/action-cache": "^0.3.1",
-    "@convex-dev/aggregate": "^0.4.1",
+    "@convex-dev/aggregate": "^0.4.2",
     "@convex-dev/batch-worker": "0.3.7",
     "@convex-dev/better-auth": "^0.13.1",
     "@convex-dev/migrations": "^0.3.7",
