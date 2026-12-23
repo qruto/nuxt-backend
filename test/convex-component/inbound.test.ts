@@ -16,6 +16,7 @@ import type { AdminInbox } from '../../src/convex/email/inbound/index'
 import { contactEmail, INBOUND_RETENTION_MS } from '../../src/convex/email/inbound/rules'
 import { deploymentAudience, signProof } from '../../src/convex/core/proof'
 import { setupRateLimiter } from '#hub/rate-limit'
+import { exportedAccount } from '../helpers/account-export'
 
 // The contact form and inbound mail over the mounted component: the form's
 // checks and what it stores, reply addresses, the receiving webhook's routing
@@ -713,9 +714,11 @@ describe('what the component keeps', () => {
         }
       })
     }
-    const exported = await limited.query(api.account.exportData, { userId }) as { inboundMessages: Array<{ receivedAt: number }> }
-    expect(exported.inboundMessages.length).toBeGreaterThan(0)
+    const exported = await exportedAccount(limited, api, userId) as { inboundMessages: Array<{ receivedAt: number }>, cut: unknown[] }
+    // More than the file holds: it carries the newest, and says how many it leaves out.
+    expect(exported.inboundMessages.length).toBeGreaterThan(100)
     expect(exported.inboundMessages[0]!.receivedAt).toBe(NOW + 299)
+    expect(exported.cut).toEqual([{ list: 'inboundMessages', kept: exported.inboundMessages.length, leftOut: 300 - exported.inboundMessages.length }])
     await limited.mutation(api.account.forget, { userId })
     await limited.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await limited.run(ctx => ctx.db.query('inboundMessages').collect())).toEqual([])

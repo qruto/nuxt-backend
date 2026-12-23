@@ -44,6 +44,8 @@ export interface AccountDataRecord {
   retention: string
   /** Whether an export includes them. */
   exported: boolean
+  /** What an export leaves out of them, and why; always there when `exported` is `false`. */
+  leftOut?: string
 }
 
 /**
@@ -59,8 +61,9 @@ export const ACCOUNT_DATA_SOURCES = {
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
     erasureNote: 'Its memberships are removed, and so are its personal workspace and every workspace it was the only member of, with their members, invitations, activity and billing cache. Deleting the only owner of a workspace others belong to is refused until ownership moves.',
-    retention: 'As long as the account; an unanswered invitation 30 days past its expiry.',
+    retention: 'As long as the account; an invitation, answered or not, 30 days past its expiry.',
     exported: true,
+    leftOut: 'Who else belongs to a workspace.',
   },
   auth: {
     capability: 'auth',
@@ -72,6 +75,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The account and everything of its sign-in are removed, codes waiting for its address included.',
     retention: 'As long as the account; a session a day past its expiry, a code an hour past its expiry.',
     exported: true,
+    leftOut: 'Every secret: the session tokens, the passkeys\' keys, the authenticator app\'s secret and backup codes, the recovery code\'s hash, and the codes waiting for its address.',
   },
   knownDevices: {
     capability: 'auth',
@@ -81,8 +85,9 @@ export const ACCOUNT_DATA_SOURCES = {
     keyedBy: ['account'],
     erasure: 'deleted',
     erasureNote: 'Every device of the account is removed.',
-    retention: 'A year after the device was last seen.',
-    exported: false,
+    retention: 'A year after the device was last seen; that the account signed in before, as long as the account.',
+    exported: true,
+    leftOut: 'The hashes, which only tell a device apart.',
   },
   access: {
     capability: 'auth',
@@ -94,6 +99,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The invitations by address waiting for it, the record of the ticket that admitted the account, its member tickets (a link it shared stops working) and its waitlist entry (with a join it began and what it gave a friend) are removed; the friends its member tickets admitted keep their ticket record, which names it no more; a code or link it made as an administrator stays, without its maker. Its launch-news contact goes with the email part of the erasure.',
     retention: 'An invitation by address until it is used or revoked; the ticket record as long as the account; a member ticket until 30 days after it ended; a waitlist entry until the person leaves or is erased, and a join whose code never checked a day.',
     exported: true,
+    leftOut: 'Which member\'s ticket admitted it, who made an invitation, the codes and links it made as an administrator, and an administrator\'s note or reason on its waitlist entry (yours to send when the person asks).',
   },
   consents: {
     capability: 'auth',
@@ -113,9 +119,10 @@ export const ACCOUNT_DATA_SOURCES = {
     holds: 'The account\'s share code, the referral that brought it (when it claimed one), and the referrals it brought, as states and times: claimed, held, rewarded or voided. Never who the other person is, an order or an amount. The counters hold totals per referrer and month, and the program\'s by state; the tallies how many referrals and rewards each referrer has.',
     keyedBy: ['account'],
     erasure: 'deleted',
-    erasureNote: 'The account\'s codes, the referrals it brought, its own counter and its tally are removed, and the program\'s totals lose them. The referral that brought it stays its referrer\'s, without the account, its order or its billing entity: only a digest of its mailbox is left, so the address can\'t be referred again, and it is voided when it was not rewarded yet. A slot under the caps is given back only for a reward not granted. A waitlist entry\'s code goes with the entry. The rewards themselves are catalog products at the billing provider, kept under the billing participant.',
+    erasureNote: 'The account\'s codes, the referrals it brought, its own counter and its tally are removed, and the program\'s totals lose them. Of a referral it brought, only who was referred and a digest of their mailbox is left, so nobody is referred twice. The referral that brought it stays its referrer\'s, without the account, its order or its billing entity: only a digest of its mailbox is left, so the address can\'t be referred again, and it is voided when it was not rewarded yet. A slot under the caps is given back only for a reward not granted. A waitlist entry\'s code goes with the entry. The rewards themselves are catalog products at the billing provider, kept under the billing participant.',
     retention: 'As long as the account.',
     exported: true,
+    leftOut: 'Who the other person is.',
   },
   billing: {
     capability: 'billing',
@@ -127,17 +134,19 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every row and invoice file of each billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again. In a workspace the account leaves, the billing records stay the workspace\'s, with a random id in place of the account\'s where it opened a checkout or asked for a refund; the provider\'s own records keep the id, never with an address or a name.',
     retention: 'As long as the entity; a deletion mark 30 days.',
     exported: true,
+    leftOut: 'The bookkeeping that holds nothing to read: a checkout\'s keys, the attempts at a discount, the queue of effects and the deletion marks.',
   },
   welcomeCredits: {
     capability: 'billing',
     where: 'component',
     tables: ['billingWelcomes'],
-    holds: 'A digest (SHA-256) of the address welcome credits went to, its local part without tags and dots, and the billing entity that got them: never the address.',
+    holds: 'A keyed hash of the address welcome credits went to (without tags and dots), made with the auth secret, and the billing entity that got them: never the address.',
     keyedBy: ['entity'],
     erasure: 'pseudonymized',
-    erasureNote: 'The digest stays, without the entity: it keeps welcome credits to once per person, so signing up again does not get them twice (fraud prevention, the app\'s legitimate interest). It names no address, but anyone who knows an address can compute its digest, so it is still pseudonymous personal data.',
-    retention: 'No expiry: it stays through an erasure, and after the app stops granting welcome credits, so they stay once per person.',
+    erasureNote: 'The hash stays until its year is over, without the entity: it keeps welcome credits to once per person, so signing up again does not get them twice (fraud prevention, the app\'s legitimate interest). Nobody can compute it from an address without the auth secret, but the app can, so it is still pseudonymous personal data.',
+    retention: 'A year after the credits were given.',
     exported: false,
+    leftOut: 'The digest says nothing a person could read. It is there to stop a second grant.',
   },
   billingProofs: {
     capability: 'billing',
@@ -148,7 +157,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasure: 'pseudonymized',
     erasureNote: 'California\'s automatic renewal law asks a seller to keep the consent proof three years, or one year past the end of the subscription where that is later, and a withdrawal is a record of the contract: both stay, the account\'s id and the billing entities deleted with it replaced by the pseudonym.',
     retention: 'Three years, or a year after the subscription ended where that is later; a checkout\'s proof that started no subscription two days.',
-    exported: false,
+    exported: true,
   },
   gifts: {
     capability: 'billing',
@@ -160,6 +169,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'A gift is a record of a payment, so it stays: the purchaser\'s or the recipient\'s id and address become a pseudonym, and the purchaser\'s name and the message go.',
     retention: 'As long as the purchase is on the books.',
     exported: true,
+    leftOut: 'The other person: who bought a gift it received, and the account that claimed one it bought.',
   },
   billingCustomer: {
     capability: 'billing',
@@ -182,6 +192,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Not erased one by one: it names an address on the network, never an account, and a day without requests deletes it.',
     retention: 'A day after its last request.',
     exported: false,
+    leftOut: 'It names no account.',
   },
   aiRequests: {
     capability: 'ai',
@@ -193,6 +204,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every request of the account is removed.',
     retention: 'A day after it settles; a week if it never does.',
     exported: false,
+    leftOut: 'It is gone within days, and what came of the request is where the app keeps it.',
   },
   jobs: {
     capability: 'ai',
@@ -203,7 +215,8 @@ export const ACCOUNT_DATA_SOURCES = {
     erasure: 'deleted',
     erasureNote: 'Every job and budget window of a workspace deleted with the account is removed; a job it started for a workspace that stays keeps its place, its starter the pseudonym. The guest tries of the browser it signed up in are removed.',
     retention: 'Thirty days after a job ends, dead letters included; a budget window until its owner is erased; a browser\'s guest tries a year after its last, as long as the visitor cookie lasts.',
-    exported: false,
+    exported: true,
+    leftOut: 'The budget windows and the guest tries, which are counts.',
   },
   aiCosts: {
     capability: 'ai',
@@ -215,6 +228,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The day\'s costs of the account, and of the workspaces deleted with it, stay in the totals under the pseudonym, and so does the entity that paid when it goes too.',
     retention: '90 days after the day.',
     exported: false,
+    leftOut: 'What the app paid its AI providers. The credits the account spent are in `billing`.',
   },
   aiThreads: {
     capability: 'ai',
@@ -246,8 +260,9 @@ export const ACCOUNT_DATA_SOURCES = {
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
     erasureNote: 'Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire.',
-    retention: 'The days the app keeps flags (`moderation.log.days`, 183 by default), or none with `log: false`.',
+    retention: 'The days the app keeps flags (`moderation.log.ttl`, 183 by default), or none with `log: false`.',
     exported: false,
+    leftOut: 'It would show how to get past the checks. A decision on the account\'s content is in `reports`, with its reasons.',
   },
   aiProvenance: {
     capability: 'ai',
@@ -259,6 +274,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every record of a workspace deleted with the account is removed; the images themselves are the workspace\'s files (`files`), deleted with it.',
     retention: 'Until its workspace goes: the record is what shows an image was generated, for as long as the image is shown.',
     exported: false,
+    leftOut: 'It says how an image was made, not who asked. The images are in `files`.',
   },
   audit: {
     capability: 'auth',
@@ -270,6 +286,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The account\'s own record is removed, its personal workspace\'s with it; in the rows that stay (a workspace\'s trail, what it did to someone else, what an administrator did) its id becomes one random pseudonym.',
     retention: '365 days.',
     exported: true,
+    leftOut: 'What it did to someone else or to a workspace, which is their activity.',
   },
   notifications: {
     capability: 'notifications',
@@ -281,6 +298,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every notification for the account and every channel it chose are removed; in the notifications it caused for others, its id becomes one random pseudonym.',
     retention: 'A read notification 90 days after it was read, an unread one 365 days after it was recorded; a channel choice until the account changes it.',
     exported: true,
+    leftOut: 'Who caused a notification.',
   },
   pushSubscriptions: {
     capability: 'notifications',
@@ -292,6 +310,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every device of the account is removed, so nothing more reaches it.',
     retention: 'Until the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account.',
     exported: true,
+    leftOut: 'The push address and its keys, which would let their holder send to the device.',
   },
   announcements: {
     capability: 'email',
@@ -303,6 +322,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The account\'s dismissals are removed; on an announcement it published or sent, its id becomes one random pseudonym.',
     retention: 'An announcement and its dismissals 90 days after it expired.',
     exported: false,
+    leftOut: 'It names announcements by id, nothing more.',
   },
   lifecycle: {
     capability: 'email',
@@ -313,7 +333,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasure: 'deleted',
     erasureNote: 'Every run is removed, the emails still waiting with them.',
     retention: 'A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased.',
-    exported: false,
+    exported: true,
   },
   inbound: {
     capability: 'email',
@@ -325,6 +345,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every message of the account and every message from its address is removed, and so are its reply addresses. The copy a message left in the team\'s own mailbox or support inbox is the team\'s: delete it there.',
     retention: 'A message 90 days; a reply address a year after the last email it went out in.',
     exported: true,
+    leftOut: 'The reply addresses, each a token that lets its holder write into a thread, and who on the team answered.',
   },
   reports: {
     capability: 'auth',
@@ -336,6 +357,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'A host answers for every notice and decision, so the records stay and lose the person. A notice from the address loses its sender\'s name, address, language and signature; its reason, link and text stay, for the decision that rests on them. A report the account made loses its text, and the account\'s id becomes the pseudonym. A decision on its content keeps its statement of reasons and its appeal\'s outcome; its author becomes the pseudonym, and the appeal loses its text. As an administrator, its id becomes the pseudonym on what it decided, answered and flagged. A removed image\'s hash stays: it names no one, and it keeps the same image from coming back.',
     retention: 'A closed report or notice 548 days (18 months) after it was closed; a decision 548 days after it was made, with its appeal, once no appeal is open; a removed image\'s hash as long as the app keeps it.',
     exported: true,
+    leftOut: 'Who decided, who reported the account\'s content, and the name and signature typed on a notice, because anyone can type an address there.',
   },
   flags: {
     capability: 'flags',
@@ -347,6 +369,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The account leaves every flag\'s targets.',
     retention: 'Until an administrator changes the flag.',
     exported: false,
+    leftOut: 'It is a setting of the app\'s release, not something the person gave.',
   },
   funnel: {
     capability: 'analytics',
@@ -369,6 +392,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every message held for the address is removed.',
     retention: 'A code email until the provider answers, at most ten minutes; a held email until the quiet hours end.',
     exported: false,
+    leftOut: 'A code is a secret, and a held email arrives within hours.',
   },
   emailRecords: {
     capability: 'email',
@@ -380,6 +404,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention.',
     retention: '7 days after a final status, 30 days without one (`defineBackend({ email: { retention } })`).',
     exported: false,
+    leftOut: 'They have no index by recipient, so an export can\'t find them. The person has the emails themselves.',
   },
   emailPreferences: {
     capability: 'email',
@@ -402,6 +427,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The contact is removed at the provider.',
     retention: 'Until it is removed.',
     exported: false,
+    leftOut: 'A copy of the address and the topics the export already carries.',
   },
   suppressions: {
     capability: 'email',
@@ -412,7 +438,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasure: 'deleted',
     erasureNote: 'The address\'s row is removed. The provider keeps its own suppression, which is what keeps mail from going to it.',
     retention: 'While the provider suppresses the address; a week after it lifts the suppression.',
-    exported: false,
+    exported: true,
   },
   files: {
     capability: 'data',
@@ -424,6 +450,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym.',
     retention: 'Until released by the app or erased; an upload nobody claimed a day.',
     exported: true,
+    leftOut: 'The tokens of the share links.',
   },
   exports: {
     capability: 'auth',
@@ -435,6 +462,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every export file, its zip parts and its record are removed.',
     retention: 'The file an hour; its record a day, which the export limit counts.',
     exported: false,
+    leftOut: 'They are exports themselves.',
   },
   deletions: {
     capability: 'auth',
@@ -446,6 +474,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The record goes with the account, whether the grace period ended or an administrator removed it first.',
     retention: 'Until the deletion is cancelled or runs.',
     exported: true,
+    leftOut: 'The hash of the link\'s token.',
   },
   erasures: {
     capability: 'auth',
@@ -457,6 +486,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Removed once every participant finished; one that kept failing stays for an operator to run again, at most 30 days.',
     retention: 'Until the erasure finishes; a failed one 30 days.',
     exported: false,
+    leftOut: 'It exists only while the account is being erased.',
   },
   monitoringUser: {
     capability: 'monitoring',
@@ -468,6 +498,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Errors stop naming the account: nothing the package sends names it once it is deleted. Reports already sent keep their scrubbed contents until the service\'s retention removes them, because the service has no confirmed way to delete one user\'s events.',
     retention: 'The service\'s own retention.',
     exported: false,
+    leftOut: 'The service has no confirmed way to find one account\'s reports.',
   },
 } as const satisfies Record<string, AccountDataRecord>
 
@@ -494,6 +525,7 @@ export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   waitlistStats: 'A count of waitlist entries per status.',
   waitlistSettings: 'The ids of the email provider\'s segment and topic for launch news.',
   jobQueue: 'The job queue\'s settings: paused, the concurrency and the tiers an administrator retuned.',
+  jobStarts: 'The ids of the next jobs to start, and about when: the place in line everyone who waits reads.',
   jobModels: 'Each model\'s learned rate limit, the same for every account.',
   aiCostDays: 'What AI cost the whole app each day, summed over everyone.',
   monitoringAlerts: 'Which alert fired for which day or month.',

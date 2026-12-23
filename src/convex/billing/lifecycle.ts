@@ -28,8 +28,26 @@ import type { CancelSubscriptionOptions, SubscriptionTarget } from './types/opti
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** The EU withdrawal period: 14 days from the purchase (Consumer Rights Directive, Art. 9). */
-export const WITHDRAWAL_PERIOD_MS = 14 * DAY_MS
+const HOUR_MS = 60 * 60 * 1000
+
+/**
+ * When the EU withdrawal period of a purchase ends, epoch ms: with the last
+ * hour of the 14th day after the day of the purchase (Consumer Rights
+ * Directive, Art. 9), moved past a Saturday or Sunday to Monday (Regulation
+ * 1182/71, Art. 3). The buyer's time zone is unknown, so the day of the
+ * purchase is the latest date it had anywhere (UTC+14) and the last day ends
+ * where it ends last (UTC-12): never earlier than the buyer's own. A public
+ * holiday moves the end too, by the buyer's country, which this knows
+ * nothing of: the app's owner honours it by hand.
+ */
+export function withdrawalEnds(purchasedAt: number): number {
+  const lastDay = new Date(purchasedAt + 14 * HOUR_MS)
+  lastDay.setUTCHours(0, 0, 0, 0)
+  lastDay.setUTCDate(lastDay.getUTCDate() + 14)
+  const weekday = lastDay.getUTCDay()
+  if (weekday === 6 || weekday === 0) lastDay.setUTCDate(lastDay.getUTCDate() + (weekday === 6 ? 2 : 1))
+  return lastDay.getTime() + DAY_MS + 12 * HOUR_MS
+}
 
 /** One save offer per billing entity in this window: someone who cancels again within the year cancels in one step. */
 export const SAVE_OFFER_WINDOW_MS = 365 * DAY_MS
@@ -121,7 +139,7 @@ export function createLifecycle(
   /** Whether a subscription is inside its withdrawal period at `now`, while the withdrawal button is on. */
   const inWithdrawalPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number): Promise<boolean> => {
     const purchase = lifecycle.withdrawal ? await purchaseOf(ctx, subscription) : null
-    return purchase !== null && now < purchase + WITHDRAWAL_PERIOD_MS
+    return purchase !== null && now < withdrawalEnds(purchase)
   }
 
   // ── Save offers ────────────────────────────────────────────────────────
@@ -278,9 +296,9 @@ export function createLifecycle(
   const periodOf = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number | undefined): Promise<Withdrawal | null> => {
     if (subscription.endedAt != null || !HELD_STATUSES.has(subscription.status)) return null
     const startedAt = await purchaseOf(ctx, subscription)
-    if (startedAt === null || (now !== undefined && now >= startedAt + WITHDRAWAL_PERIOD_MS)) return null
+    if (startedAt === null || (now !== undefined && now >= withdrawalEnds(startedAt))) return null
     if (await freePlan.isFreeProduct(ctx, subscription.productId) || await ctx.runQuery(records.withdrawalOf, { subscriptionId: subscription.id })) return null
-    return { subscriptionId: subscription.id, plan: planOf(subscription.productId)?.plan ?? null, startedAt, endsAt: startedAt + WITHDRAWAL_PERIOD_MS }
+    return { subscriptionId: subscription.id, plan: planOf(subscription.productId)?.plan ?? null, startedAt, endsAt: withdrawalEnds(startedAt) }
   }
 
   /**
@@ -297,7 +315,7 @@ export function createLifecycle(
   }
 
   /**
-   * Withdraw from a purchase inside its 14 days: the subscription ends at
+   * Withdraw from a purchase inside its withdrawal period: the subscription ends at
    * once at the provider, the withdrawal is recorded with its date and time,
    * and the caller gets a receipt by email. The refund is an
    * administrator's (`billing.refundOrder`), less what was used: the

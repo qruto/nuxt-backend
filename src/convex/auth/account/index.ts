@@ -10,6 +10,7 @@ import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
 import { normalizeEmail, randomToken, sha256Hex } from '../../core/tokens.js'
 import { expandAiExport } from '../../ai/account-export.js'
+import { type AccountExportRefs, exportReader, readAccountData, writeExport } from './export.js'
 import { callerId, packagedBuilders, type PackagedRateLimiter } from '../../core/packaged.js'
 import { ownCaller } from '../../core/policy.js'
 import { type AuditCtx, type EventTrail, setupAudit } from '../../events/index.js'
@@ -44,8 +45,8 @@ const lateRetryMs = (round: number): number => LATE_RETRY_MS * 4 ** (round - 1)
 /** How far apart the erasures that should have run already start, when `upgrade` schedules them again. */
 const LATE_SPACING_MS = 1000
 
-/** How long a deletion waits before it runs, unless `graceMs` says otherwise: 30 days. */
-const DEFAULT_GRACE_MS = 30 * 24 * 60 * 60 * 1000
+/** How long a deletion waits before it runs, unless `grace` says otherwise: 30 days. */
+const DEFAULT_GRACE = 30 * 24 * 60 * 60 * 1000
 
 /** The most batches one run of an app's source erases, before the run goes on to the next. */
 const SOURCE_BATCHES_MAX = 1000
@@ -111,7 +112,7 @@ export interface SetupAccountOptions {
    * milliseconds, during which the person can keep it. Default 30 days. An
    * administrator's removal skips it.
    */
-  graceMs?: number
+  grace?: number
   /**
    * The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes
    * from nuxt.config: `keepAccount` is the page the "keep my account" link
@@ -244,10 +245,11 @@ export interface AccountErasurePlan {
   email?: string
 }
 
-/** Who an erasure is for: an account, by its id, or someone without one, by address. */
+/** What an erasure is for: an account, by its id; someone without one, by address; or a workspace, by its id alone. */
 export interface AccountErasureTarget {
   userId?: string
   email?: string
+  workspaceId?: string
 }
 
 /** The context an erasure starts from: a mutation's or an action's. */
@@ -265,7 +267,8 @@ type ErasureArgs = typeof vErasureArgs.type
 const vErasureArgs = v.object({
   userId: v.optional(v.string()),
   email: v.optional(v.string()),
-  /** The workspaces that go with the account, and the ones it leaves: absent in the call scheduled for the end of a grace period. */
+  workspaceId: v.optional(v.string()),
+  /** The workspaces that go with the account (or the one the erasure is for), and the ones it leaves: absent in the call scheduled for the end of a grace period. */
   deleted: v.optional(v.array(v.string())),
   left: v.optional(v.array(v.string())),
   /** The participants that finished, which a retry skips. */
@@ -389,6 +392,11 @@ export interface Account {
    * too. Refuse it first for an owner whose workspaces would be left
    * without one ({@link Account.soleOwnerships}).
    *
+   * With `{ workspaceId }` it deletes a workspace and everything the
+   * package keeps of it, whoever its members are: a workspace's own
+   * deletion (`/organization/delete`) runs it. It does not check for a plan
+   * that still bills, and your own sources are a person's, so it calls none.
+   *
    * @guarantee
    * - Runs: in the caller's transaction (the component's start), then in transactions and actions of its own
    * - Delivery: every participant until it is done; a failing one is retried five times with a growing wait, then logged as `account.erasure_failed` and recorded for administrators
@@ -406,7 +414,7 @@ export interface Account {
   forgetEmail: (ctx: AccountWriteCtx, email: string) => Promise<void>
   /**
    * Schedule an account's deletion, as `/delete-user` does after the person
-   * confirmed: the account works as before until `graceMs` passed, its
+   * confirmed: the account works as before until `grace` passed, its
    * address gets an email with the "keep my account" link, and the erasure
    * runs at the end unless it is cancelled. Asking again keeps the date and
    * sends a new link. It checks nothing: refuse the only owner of a
@@ -444,26 +452,35 @@ export interface Account {
    * run before the terms are accepted.
    */
   requireConsent: (ctx: AccountReadCtx, input: { userId: string, kinds?: string[] }) => Promise<void>
-  /** What the auth domain reads at sign-up. */
+  /**
+   * What the auth domain reads at sign-up.
+   *
+   * @internal
+   */
   gate: AccountGate
   /**
    * The page the "keep my account" link opens, as resolved from `paths`
    * (`pages.keepAccount`). The auth domain reports it through
    * `backend:authConfig`, so `doctor`'s `page-paths` compares the path the
    * link really uses with nuxt.config.
+   *
+   * @internal
    */
   keepPath: string
 }
 
-/** Whose erasure: the account, or an address without one. */
-type ErasureTarget = { userId?: string, email?: string }
+/** Whose erasure, as a function's arguments: {@link AccountErasureTarget}. */
+type ErasureTarget = { userId?: string, email?: string, workspaceId?: string }
+
+/** What the app hands every erasure it starts (`account.forget` of the component). */
+type AppPart = { forward?: string, appBilling?: boolean }
 
 /** What an erasure's app part was meant to erase, and how far it got: what a retry runs again. */
 type ErasurePlanState = { deleted: string[], left: string[], done: string[], failed: string[], rounds: number }
 
-/** The account or address an erasure names, without the keys it leaves out. */
-function targetOf({ userId, email }: ErasureTarget): ErasureTarget {
-  return { ...(userId ? { userId } : {}), ...(email ? { email } : {}) }
+/** The account, address or workspace an erasure names, without the keys it leaves out. */
+function targetOf({ userId, email, workspaceId }: ErasureTarget): ErasureTarget {
+  return { ...(userId ? { userId } : {}), ...(email ? { email } : {}), ...(workspaceId ? { workspaceId } : {}) }
 }
 
 /** The `backend` component as export and erasure read it. */
@@ -472,17 +489,18 @@ export interface AccountComponents {
 }
 
 interface AccountRefs {
+  exports: AccountExportRefs['exports']
   account: {
-    forget: FunctionReference<'mutation', 'internal', { userId?: string, email?: string, forward?: string }, AccountErasurePlan>
+    forget: FunctionReference<'mutation', 'internal', ErasureTarget & AppPart, AccountErasurePlan>
     reportFailure: FunctionReference<'mutation', 'internal', { source: string, attempts: number, forward?: string }, null>
     soleOwnerships: FunctionReference<'query', 'internal', { userId: string }, string[]>
     requestDeletion: FunctionReference<'mutation', 'internal', { userId: string, graceMs: number, tokenHash: string }, AccountDeletion & { timer: string | null }>
     deletion: FunctionReference<'query', 'internal', { userId: string }, AccountDeletion | null>
     cancelDeletion: FunctionReference<'mutation', 'internal', { userId?: string, tokenHash?: string }, { userId: string } | null>
-    forgetDue: FunctionReference<'mutation', 'internal', { userId: string, forward?: string }, AccountErasurePlan | { postponed: string[], deletesAt: number } | null>
+    forgetDue: FunctionReference<'mutation', 'internal', { userId: string } & AppPart, AccountErasurePlan | { postponed: string[], deletesAt: number } | null>
     bundleFiles: FunctionReference<'action', 'internal', { exportId: string, files: Array<{ storageId: string, name: string, size: number }> }, Array<{ url: string, bytes: number, files: string[] }>>
     startExport: FunctionReference<'mutation', 'internal', { userId: string }, { exportId: string, createdAt: number, expiresAt: number }>
-    exportData: FunctionReference<'query', 'internal', { userId: string }, (Record<string, unknown> & { ownedAlone: string[] }) | null>
+    exportData: AccountExportRefs['account']['exportData']
     storeExport: FunctionReference<'action', 'internal', { exportId: string, data: string }, { url: string } | null>
     exportStatus: FunctionReference<'query', 'internal', { userId: string }, AccountExportStatus>
   }
@@ -540,6 +558,9 @@ function entryName(file: { storageId: string, contentType: string | null }): str
   return `files/${file.storageId}.${EXTENSIONS[file.contentType ?? ''] ?? 'bin'}`
 }
 
+/** The most files one export bundles into zip parts: a call carries a list of 8,192. The others keep their own links. */
+const BUNDLED_FILES_MAX = 8000
+
 /** A file as the component's export lists it. */
 interface ExportedFile {
   storageId: string
@@ -564,7 +585,7 @@ interface ExportedFile {
  *
  * export const backend = defineBackend({
  *   ...config,
- *   account: { graceMs: 30 * DAY, minimumAge: 16 },
+ *   account: { grace: 30 * DAY, minimumAge: 16 },
  * })
  * ```
  */
@@ -580,6 +601,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   const sources = Object.entries(options.sources ?? {})
   const backend = components.backend as { audit?: unknown, adapter?: unknown }
   const trail = options.audit ?? (backend.audit && backend.adapter ? setupAudit(components) : undefined)
+  /** What the component's part is told of the app's: that it forgets the provider customer. */
+  const fromApp = async (): Promise<AppPart> => ({ ...await forwarding(), ...(options.billing ? { appBilling: true } : {}) })
   /** The handle of the app's `'event:recorded'` hook, for the event the component records when an erasure stops. */
   const forwarding = async (): Promise<{ forward?: string }> => {
     const forward = await options.audit?.forward?.()
@@ -596,8 +619,10 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const left = args.left ?? []
     const participants: Participant[] = []
     const { billing, email: mail } = options
-    if (billing && userId) participants.push(['billingCustomer', ctx => billing.forgetAccount(ctx, { userId, deleted, left })])
+    if (billing && (userId || deleted.length > 0)) participants.push(['billingCustomer', ctx => billing.forgetAccount(ctx, { ...(userId ? { userId } : {}), deleted, left })])
     if (mail && email) participants.push(['emailContact', () => mail.forgetContact(email)])
+    // The app's own sources are a person's: its `'workspace:deleted'` hook erases a workspace's.
+    if (args.workspaceId) return participants
     for (const [key, source] of sources) {
       const forgetSource = source.forget
       if (!forgetSource) continue
@@ -648,7 +673,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   /** The end of a grace period: erase the account unless its deletion was cancelled meanwhile. */
   const finishDue = async (ctx: AccountWriteCtx, userId: string): Promise<null> => {
-    const plan = await ctx.runMutation(refs.account.forgetDue, { userId, ...await forwarding() })
+    const plan = await ctx.runMutation(refs.account.forgetDue, { userId, ...await fromApp() })
     if (plan && 'postponed' in plan) {
       // It became the only owner of a workspace others belong to: erasing it now would leave them without one.
       await scheduleDue(ctx, userId, plan.deletesAt)
@@ -704,7 +729,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
    * that finished everything forgets the kept plan.
    */
   const settleRound = async (ctx: GenericActionCtx<GenericDataModel>, args: ErasureArgs, done: string[], failed: string[]): Promise<void> => {
-    const target = { ...(args.userId ? { userId: args.userId } : {}), ...(args.email ? { email: args.email } : {}) }
+    const target = targetOf(args)
     if (failed.length === 0) {
       if (args.round !== undefined) await ctx.runMutation(refs.erasures.clearFailure, target)
       return
@@ -736,15 +761,11 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
 
   const forget: Account['forget'] = async (ctx, target) => {
-    const plan = await ctx.runMutation(refs.account.forget, {
-      ...(target.userId ? { userId: target.userId } : {}),
-      ...(target.email ? { email: target.email } : {}),
-      ...await forwarding(),
-    })
+    const plan = await ctx.runMutation(refs.account.forget, { ...targetOf(target), ...await fromApp() })
     // Run again after its app part gave up: what that part was meant to erase, not what is left to work out.
     const kept = appPart ? await ctx.runQuery(refs.erasures.failure, targetOf(target)) : null
     await startAppPart(ctx, {
-      ...(target.userId ? { userId: target.userId } : {}),
+      ...targetOf(target),
       ...(plan.email ? { email: plan.email } : {}),
       deleted: [...new Set([...plan.deleted, ...kept?.deleted ?? []])],
       left: [...new Set([...plan.left, ...kept?.left ?? []])],
@@ -753,8 +774,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     return plan
   }
 
-  const graceMs = options.graceMs ?? DEFAULT_GRACE_MS
-  if (!Number.isFinite(graceMs) || graceMs < 0) throw new TypeError(`[nuxt-backend] defineBackend({ account }): \`graceMs\` is a number of milliseconds from zero up, not ${String(options.graceMs)}.`)
+  const grace = options.grace ?? DEFAULT_GRACE
+  if (!Number.isFinite(grace) || grace < 0) throw new TypeError(`[nuxt-backend] defineBackend({ account }): \`grace\` is a number of milliseconds from zero up, not ${String(options.grace)}.`)
   const keepPath = resolveBackendPaths(options.paths).keepAccount
 
   /** The account's address and language, for the emails of its deletion. */
@@ -782,7 +803,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const scheduleDeletion: Account['scheduleDeletion'] = async (ctx, userId) => {
     const token = randomToken()
-    const { timer, ...deletion } = await ctx.runMutation(refs.account.requestDeletion, { userId, graceMs, tokenHash: await sha256Hex(token) })
+    const { timer, ...deletion } = await ctx.runMutation(refs.account.requestDeletion, { userId, graceMs: grace, tokenHash: await sha256Hex(token) })
     // One timer per deletion: asking again keeps the date, and the one scheduled still fires, unless it was scheduled under a name that is gone.
     if (timer !== ERASE_ACCOUNT_FUNCTION) await scheduleDue(ctx, userId, deletion.deletesAt)
     await record(ctx, 'account.deletion_scheduled', userId)
@@ -832,20 +853,24 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     handler: async (ctx): Promise<AccountExport> => {
       const userId = await callerId(ctx)
       const { exportId, createdAt, expiresAt } = await ctx.runMutation(refs.account.startExport, { userId })
-      const data = await ctx.runQuery(refs.account.exportData, { userId })
-      if (!data) throw backendError('unauthenticated', {}, '[nuxt-backend] exportAccountData: this account no longer exists.')
-      const billing = options.billing ? await options.billing.exportAccount(ctx, { userId, deleted: data.ownedAlone }) : undefined
+      const reader = exportReader()
+      const read = await readAccountData(ctx, refs, userId, reader)
+      if (!read) throw backendError('unauthenticated', {}, '[nuxt-backend] exportAccountData: this account no longer exists.')
+      const { data } = read
+      const billing = options.billing ? await options.billing.exportAccount(ctx, { userId, deleted: read.ownedAlone }) : undefined
       // The files as zip parts beside the document, each file naming its entry.
       const listed = (Array.isArray(data.files) ? data.files : []) as ExportedFile[]
-      const bundled = listed.filter(file => file.url !== null).map(file => ({ storageId: file.storageId, name: entryName(file), size: file.size }))
+      const bundled = listed.filter(file => file.url !== null).slice(0, BUNDLED_FILES_MAX).map(file => ({ storageId: file.storageId, name: entryName(file), size: file.size }))
       const parts = bundled.length > 0 ? await ctx.runAction(refs.account.bundleFiles, { exportId, files: bundled }) : []
       const inPart = new Map(parts.flatMap((part, index) => part.files.map(name => [name, { part: index + 1, entry: name }] as const)))
       // Chat threads and knowledge documents, read through the handles their rows carry.
-      const ai = await expandAiExport(ctx, data as Record<string, unknown>)
+      const ai = await expandAiExport(ctx, reader, data)
       const app = Object.fromEntries(await Promise.all(sources.filter(([, source]) => source.export).map(async ([key, source]) => [key, await ctx.runQuery(source.export!, { userId })] as const)))
       const document = {
         format: 'nuxt-backend/account-export@1',
         exportedAt: new Date().toISOString(),
+        // The lists too long for one file, with how many entries each leaves out; empty when the export is whole.
+        cut: reader.cut,
         ...data,
         ...ai,
         ...(Array.isArray(data.files) ? { files: listed.map(file => ({ ...file, bundle: inPart.get(entryName(file)) ?? null })) } : {}),
@@ -853,7 +878,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
         ...(billing ? { billingProvider: billing } : {}),
         ...(sources.length > 0 ? { app } : {}),
       }
-      const stored = await ctx.runAction(refs.account.storeExport, { exportId, data: JSON.stringify(document, null, 2) })
+      const stored = await ctx.runAction(refs.account.storeExport, { exportId, data: writeExport(document) })
       if (!stored) throw new Error('[nuxt-backend] exportAccountData: the export was written, but its file has no link.')
       if (trail) {
         try {
@@ -1006,8 +1031,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const chooseStorage = fn.mutation('chooseStorage', {
     policy: { access: 'user', sensitive: true },
-    // The storage choice withdraws purposes as well as granting them: like withdrawConsent, it spends no `write`.
-    limit: false,
+    // Declining everything is a way out, like withdrawConsent: only a choice that allows something spends `write`.
+    limit: ({ purposes }) => purposes.length > 0,
     args: { purposes: v.array(v.string()), source: v.optional(v.union(v.literal('prompt'), v.literal('settings'))) },
     returns: v.null(),
     handler: async (ctx, { purposes, source }): Promise<null> => {

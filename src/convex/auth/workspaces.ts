@@ -2,8 +2,10 @@ import type { organization } from 'better-auth/plugins'
 import type { GenericDataModel } from 'convex/server'
 import type { Workspace } from '../core/authorization.js'
 import type { WorkspaceOptions } from './types.js'
+import { logBackend } from '../core/log.js'
 import { announceEntity, deletionRefusal } from './entities.js'
 import { authRefusal, withRefusals } from './refusals.js'
+import { type AuthHookCtx, requestSession } from './request-session.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 
 /** The organization plugin's options. */
@@ -156,6 +158,42 @@ export async function announceLeaving<DM extends GenericDataModel>(runtime: Auth
   if (workspace) await onMemberRemoved(ctx, { workspace: workspaceOf(workspace), userId: member.userId, role: member.role ?? 'member' })
 }
 
+/** The routes that can take the caller's active workspace away. */
+const LEAVING_ROUTES: ReadonlySet<string> = new Set(['/organization/leave', '/organization/delete', '/organization/remove-member'])
+
+/**
+ * A caller who left or deleted the workspace they were in goes on in
+ * another: the one their next sign-in would open
+ * ({@link ensureActiveWorkspace}). The plugin leaves the session with none,
+ * and every `member` function would refuse it.
+ */
+export async function reopenWorkspace<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, ctx: AuthHookCtx): Promise<void> {
+  if (!LEAVING_ROUTES.has(ctx.path) || (ctx.context as { returned?: unknown }).returned instanceof Error) return
+  const caller = await requestSession(ctx, { lenient: true })
+  if (!caller) return
+  // As the route left it: the request may still hold the session read before.
+  const session = await ctx.context.adapter.findOne<{ token: string, activeOrganizationId?: string | null }>({ model: 'session', where: [{ field: 'id', value: caller.session.id }] })
+  if (!session || session.activeOrganizationId) return
+  const { id, name } = caller.user as { id: string, name?: string }
+  const activeOrganizationId = await ensureActiveWorkspace(id, ctx, name, (workspace, created) => announcePersonalWorkspace(runtime, workspace, created, id))
+  if (activeOrganizationId) await ctx.context.internalAdapter.updateSession(session.token, { activeOrganizationId })
+}
+
+/**
+ * After a workspace is deleted, everything else of it is erased, as a
+ * deleted account's is; then the app's `'workspace:deleted'` hook runs. The
+ * workspace is gone already, so an erasure that cannot start fails nothing.
+ */
+async function eraseWorkspace<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, ctx: NonNullable<ReturnType<typeof asMutationCtx<DM>>>, organization: PluginOrganization, userId: string): Promise<void> {
+  try {
+    await runtime?.account?.forget(ctx as never, { workspaceId: organization.id })
+  }
+  catch (error) {
+    logBackend('error', 'account.erasure_failed', 'A deleted workspace\'s erasure could not start; run backend.account.forget with its `workspaceId`.', error)
+  }
+  await runtime?.onWorkspaceDeleted?.(ctx, { workspace: workspaceOf(organization), userId })
+}
+
 /**
  * The organization plugin's options, from the package's own workspace
  * options: no upstream option passes through. The hooks run with the
@@ -175,7 +213,8 @@ export function organizationOptions<DM extends GenericDataModel>(
     ? async ({ member, organization }: { member: PluginMember, organization: PluginOrganization }) => onMemberAdded(ctx, { workspace: workspaceOf(organization), userId: member.userId, role: member.role })
     : undefined
   return {
-    ...(invitationExpiresIn === undefined ? {} : { invitationExpiresIn }),
+    // The plugin counts in seconds.
+    ...(invitationExpiresIn === undefined ? {} : { invitationExpiresIn: Math.round(invitationExpiresIn / 1000) }),
     ...(sendInvitationEmail ? { sendInvitationEmail } : {}),
     organizationHooks: withRefusals({
       // A workspace the plugin made, through its create route or the
@@ -189,6 +228,9 @@ export function organizationOptions<DM extends GenericDataModel>(
         const reason = await deletionRefusal(runtime, { kind: 'workspace', id: organization.id })
         if (reason) throw authRefusal('forbidden', { reason })
       },
+      ...(ctx
+        ? { afterDeleteOrganization: async ({ organization, user }) => eraseWorkspace(runtime, ctx, organization, user.id) }
+        : {}),
       ...(canInvite && ctx
         ? {
             beforeCreateInvitation: async ({ invitation }) => {

@@ -15,7 +15,7 @@ const HOOK_SOURCES = [
   ['defineBackend', 'src/convex/auth/types.ts', 'WorkspaceOptions', name => `auth: { workspaces: { ${name} } }`],
   ['defineBackend', 'src/convex/billing/types/setup.ts', 'SetupBillingConfig', name => `billing: { ${name} }`],
   ['defineBackend', 'src/convex/email/inbound/index.ts', 'InboundOptions', name => `email: { inbound: { ${name} } }`],
-  ['access.memberTickets', 'src/convex/access/index.ts', 'MemberTicketsOptions', ''],
+  ['defineBackend', 'src/convex/access/index.ts', 'MemberTicketsOptions', name => `access: { memberTickets: { ${name} } }`],
   ['storage.shareable', 'src/convex/data/storage.ts', 'ShareableOptions', ''],
   ['storage.acceptUpload', 'src/convex/data/storage.ts', 'AcceptUploadOptions', ''],
 ]

@@ -4,6 +4,11 @@
  * `@layer nuxt-backend`, so any rule of the app's wins.
  */
 @layer nuxt-backend {
+  /* The passkey button's own box: the button spans the card, as the ones beside it do. */
+  [data-auth='passkey'] {
+    display: grid;
+  }
+
   [data-auth='divider'] {
     display: flex;
     align-items: center;

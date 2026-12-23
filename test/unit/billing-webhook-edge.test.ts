@@ -102,6 +102,36 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('the outbox runner', () => {
+  it('runs the effects and schedules its next run when a sweep throws, a few minutes later', async () => {
+    const called: string[] = []
+    const next: number[] = []
+    const runMutation = vi.fn(async (ref: unknown, args: { at?: number }) => {
+      called.push(String(ref))
+      if (String(ref) === 'pipeline.sweepCheckouts') throw new Error('too many documents read')
+      if (String(ref) === 'pipeline.leaseEffects') return { leaseUntil: 0, effects: [] }
+      if (String(ref) === 'pipeline.scheduleEffectRunner') next.push(args.at!)
+      return null
+    })
+    const runQuery = vi.fn(async (ref: unknown) => {
+      called.push(String(ref))
+      if (['pipeline.dueWakes', 'records.unmirroredUsage'].includes(String(ref))) return []
+      // The checkout it could not sweep is due still.
+      return String(ref) === 'pipeline.nextEffectAt' ? Date.now() - 1000 : null
+    })
+    const { runBillingEffects } = billing({}).api
+    const run = (runBillingEffects as unknown as { _handler: (ctx: unknown, args: object) => Promise<null> })._handler
+
+    await run({ runMutation, runQuery }, {})
+
+    expect(called).toContain('pipeline.dueWakes')
+    expect(called).toContain('pipeline.leaseEffects')
+    expect(next).toHaveLength(1)
+    expect(next[0]! - Date.now()).toBeGreaterThan(4 * 60 * 1000)
+    expect(errors).toHaveBeenCalled()
+  })
+})
+
 describe('signatures', () => {
   it('a Standard-Webhooks-signed delivery verifies, is read by the Polar adapter, and goes to the pipeline once', async () => {
     const secret = signingSecret()

@@ -50,6 +50,21 @@
     color: var(--bk-ok);
   }
 
+  [data-pricing='retired-badge'] {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: var(--bk-tracking-label, 0.06em);
+    text-transform: uppercase;
+    color: var(--bk-muted);
+  }
+
+  [data-pricing='plan-savings'] {
+    margin: 0;
+    color: var(--bk-accent);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
   [data-pricing='plan-price'] {
     font-size: 1.7rem;
     font-weight: 700;

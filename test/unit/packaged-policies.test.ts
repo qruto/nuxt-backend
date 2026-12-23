@@ -144,6 +144,7 @@ const EXPECTED: Record<string, string> = {
   getAdminFunnel: 'admin',
   getAdminInbox: 'admin',
   getInvoiceUrl: 'user+entity=manage',
+  getMemberTicket: 'user+sensitive',
   getModerationStatement: 'user',
   getNotificationChannels: 'user+sensitive',
   getOnboarding: 'user',
@@ -166,6 +167,7 @@ const EXPECTED: Record<string, string> = {
   getWithdrawal: 'user+entity=manage+sensitive',
   getAdminWorkspace: 'admin',
   grantConsent: 'user+sensitive',
+  issueMemberTicket: 'user+sensitive',
   joinWaitlist: 'public',
   leaveRoom: 'public',
   leaveWaitlist: 'public',
@@ -257,7 +259,7 @@ describe('each packaged function\'s policy, read from the source', () => {
   // A stolen session that drains `write` must not keep the person from
   // signing it out, withdrawing a consent or taking their data.
   it('spends no write on the account\'s defence and its ways out', () => {
-    const waysOut = ['revokeSession', 'withdrawConsent', 'chooseStorage', 'exportAccountData', 'unsubscribeAllTopics', 'unsubscribePush', 'revokeShareLink']
+    const waysOut = ['revokeSession', 'withdrawConsent', 'exportAccountData', 'unsubscribeAllTopics', 'unsubscribePush', 'revokeShareLink']
     for (const name of waysOut) expect(spends.get(name), name).toBeNull()
     expect(spends.get('updateProfile')).toBe('write')
   })

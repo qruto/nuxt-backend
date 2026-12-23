@@ -92,6 +92,8 @@
   // change (test/nuxt/public-surface.test.ts freezes that surface). TypeDoc
   // warns when an entry stops being referenced, so the list cannot go stale.
   "intentionallyNotExported": [
+    "src/convex/ai/chat.ts:ChatMessagePage",
+    "src/convex/ai/chat.ts:ChatStreamArgs",
     "src/convex/test.ts:AnySchema",
     "src/runtime/config.ts:PricingPlan",
     "src/runtime/config.ts:CreditPack",
@@ -262,6 +264,7 @@
     "src/convex/email/templates.ts:OtpEmailData",
     "src/convex/email/templates.ts:PasskeyRecoveredEmailData",
     "src/convex/email/templates.ts:NewDeviceEmailData",
+    "src/convex/email/templates.ts:AccountBannedEmailData",
     "src/convex/email/templates.ts:EmailChangedEmailData",
     "src/convex/email/templates.ts:DeletionScheduledEmailData",
     "src/convex/email/templates.ts:DeletionCanceledEmailData",

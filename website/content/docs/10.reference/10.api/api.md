@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 148 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 150 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -77,6 +77,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `getFileUrl`: a public query of storage.
 - `getFlags`: a public query of flags.
 - `getInvoiceUrl`: a public action of billing, with the `billing` key.
+- `getMemberTicket`: a public query of access, with the `access.memberTickets` key.
 - `getModerationStatement`: a public query of ai, with the `ai` key.
 - `getNotificationChannels`: a public query of notifications.
 - `getOnboarding`: a public query of account.
@@ -92,6 +93,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `getWaitlistStatus`: a public query of waitlist.
 - `getWithdrawal`: a public query of billing, with the `billing` key.
 - `grantConsent`: a public mutation of account.
+- `issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key.
 - `joinWaitlist`: a public action of waitlist.
 - `leaveRoom`: a public mutation of presence, with the `presence` key.
 - `leaveWaitlist`: a public mutation of waitlist.

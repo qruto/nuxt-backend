@@ -71,13 +71,15 @@ export const set = mutation({
   },
 })
 
-/** Take an account's id out of every override that targets it: at most {@link FLAG_ROWS_MAX} rows, so one transaction does. */
-export async function forgetFlagTargets(ctx: MutationCtx, userId: string): Promise<void> {
+/** Take accounts and workspaces, by their ids, out of every override that targets them: at most {@link FLAG_ROWS_MAX} rows, so one transaction does. */
+export async function forgetFlagTargets(ctx: MutationCtx, gone: readonly string[]): Promise<void> {
+  if (gone.length === 0) return
   for (const row of await ctx.db.query('flagOverrides').take(FLAG_ROWS_MAX)) {
-    if (!row.override.users?.includes(userId)) continue
-    const users = row.override.users.filter(id => id !== userId)
-    const { users: _users, ...rest } = row.override
-    await ctx.db.patch('flagOverrides', row._id, { override: users.length ? { ...rest, users } : rest })
+    const { users, workspaces, ...rest } = row.override
+    if (![...users ?? [], ...workspaces ?? []].some(id => gone.includes(id))) continue
+    const stay = (ids: string[] | undefined) => ids?.filter(id => !gone.includes(id)) ?? []
+    const [people, teams] = [stay(users), stay(workspaces)]
+    await ctx.db.patch('flagOverrides', row._id, { override: { ...rest, ...(people.length ? { users: people } : {}), ...(teams.length ? { workspaces: teams } : {}) } })
   }
 }
 
@@ -86,7 +88,7 @@ export const forgetUser = mutation({
   args: { userId: v.string() },
   returns: v.null(),
   handler: async (ctx, { userId }) => {
-    await forgetFlagTargets(ctx, userId)
+    await forgetFlagTargets(ctx, [userId])
     return null
   },
 })

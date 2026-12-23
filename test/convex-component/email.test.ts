@@ -760,7 +760,7 @@ describe('email retention', () => {
     const email = setupEmail({ backend: { email: { send: 'send', sendSecret: 'sendSecret' } } } as never)
     await email.send({ runMutation } as never, { to: TEST_RECIPIENT, subject: 'Hi', text: 'x' })
     expect(runMutation).toHaveBeenLastCalledWith('send', expect.objectContaining({ retention: {} }))
-    const custom = setupEmail({ backend: { email: { send: 'send', sendSecret: 'sendSecret' } } } as never, { retention: { finalizedMs: DAYS_90 } })
+    const custom = setupEmail({ backend: { email: { send: 'send', sendSecret: 'sendSecret' } } } as never, { retention: { finalized: DAYS_90 } })
     await custom.sendTemplate({ runMutation } as never, 'otp', { email: TEST_RECIPIENT, otp: '123456', type: 'sign-in' }, { expiresAt: 123 })
     expect(runMutation).toHaveBeenLastCalledWith('sendSecret', expect.objectContaining({ retention: { finalizedMs: DAYS_90 }, expiresAt: 123 }))
   })

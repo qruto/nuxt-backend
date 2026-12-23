@@ -11,6 +11,7 @@ import { formatDate, formatMoney, formatPercent, formatUnitPrice } from '../../c
 import type { PlanAction, PlanTrial, ResolvedPack, ResolvedPlan } from '../components/pricing-table'
 import { type CancelConfirm, createCancelConfirm } from '../utils/cancel-confirm'
 import { createPlanChangeConfirm, type PlanChangeConfirm } from '../utils/plan-change-confirm'
+import { useDigitalConsent } from '../utils/digital-consent'
 import { usePlanSwitch } from '../utils/plan-switch'
 import { onSite, pricingBindings, shownInterval, type PricingBindings } from '../utils/pricing-bindings'
 import { pricingCheckout } from '../utils/pricing-checkout'
@@ -145,7 +146,7 @@ export interface UsePricingTableReturn {
   cancelPlan: (plan: string) => Promise<void>
   /** Undo a pending cancellation and stay on the plan. */
   uncancelPlan: (plan: string) => Promise<void>
-  /** Check a credit pack out. */
+  /** Check a credit pack out, once the digital-content box is ticked where it shows. */
   buyPack: (pack: string) => Promise<void>
   /** Open the billing portal. */
   openPortal: () => Promise<void>
@@ -155,6 +156,10 @@ export interface UsePricingTableReturn {
   confirm: CancelConfirm
   /** A subscriber's one-step switch to another price. */
   change: PlanChangeConfirm
+  /** The digital-content box (`<PricingDigitalConsent>`) above the packs, unticked at first: while it shows, a pack is sold only once it is ticked. */
+  digitalConsent: Ref<boolean>
+  /** Whether that box shows: there is a pack the caller may buy, and `appConfig.backend.billing.digitalConsent` is on. */
+  showsDigitalConsent: ComputedRef<boolean>
   /** The EU soft opt-in's "Don't email me" box, under the checkout buttons while a topic takes it. */
   emailOptOut: Ref<boolean>
   /** Whether that box shows. */
@@ -386,6 +391,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   /** What a checkout says of the box: only where it showed. */
   const optOut = () => (showsEmailOptOut.value ? { emailOptOut: emailOptOut.value } : {})
 
+  const consent = useDigitalConsent(() => packs.value.length > 0 && isAuthenticated.value && billing.canManage.value)
+
   /** Where a checkout of this kind returns, when the `successUrl` option names it. */
   function returnTo(kind: 'plan' | 'pack', key: string): { successUrl?: string } {
     const wanted = toValue(options.successUrl)?.[kind]
@@ -454,7 +461,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   const buyPack = (key: string) => run(key, () => t('checkingOut'), async () => {
     const pack = packs.value.find(item => item.key === key)
     if (!pack) return
-    opened(await withCampaign(Boolean(pack.promotion), campaignOptions => credits.topUp(pack.key, { redirect: redirect(), ...payIn(pack.offer.currency), ...optOut(), ...returnTo('pack', key), ...campaignOptions })))
+    const agreed = consent.option()
+    opened(await withCampaign(Boolean(pack.promotion), campaignOptions => credits.topUp(pack.key, { redirect: redirect(), ...payIn(pack.offer.currency), ...agreed, ...optOut(), ...returnTo('pack', key), ...campaignOptions })))
     options.onToppedUp?.(key)
   })
   const openPortal = () => run('portal', () => t('openingPortal'), async () => {
@@ -569,7 +577,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     pending,
     // Busy while the pricing loads, while an action (checkout, switch, cancel,
     // portal) is in flight, and while a return from checkout reads the new plan.
-    isLoading: computed(() => billing.isLoading.value || pricing.isLoading.value || pending.value !== null || billing.isFinishingCheckout.value),
+    isLoading: computed(() => (isAuthenticated.value && billing.isLoading.value) || pricing.isLoading.value || pending.value !== null || billing.isFinishingCheckout.value),
     isReady: computed(() => pricing.isReady.value && (billing.isReady.value || !isAuthenticated.value)),
     isPending,
     error,
@@ -584,6 +592,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     planAction,
     confirm,
     change,
+    digitalConsent: consent.agreed,
+    showsDigitalConsent: consent.shows,
     emailOptOut,
     showsEmailOptOut,
     offersTrial,

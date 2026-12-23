@@ -43,15 +43,12 @@ export interface EmailCaps {
   perWeek?: number
   /** A window in each person's own time zone; a send that would land inside it waits for its end. No default. */
   quietHours?: { start: ClockTime | string, end: ClockTime | string }
-  /** No non-transactional mail after this many days without a click in your email or activity in your app. Default 180. */
-  sunsetAfterDays?: number
+  /** No non-transactional mail after this long without a click in your email or activity in your app, in milliseconds, a day at least. Default 180 days. */
+  sunsetAfter?: number
 }
 
 /** The most `perWeek` may be: the weekly cap remembers this many sends of each address. */
 export const PER_WEEK_MAX = 50
-
-/** The sunset rule's default: six months. */
-export const SUNSET_AFTER_DAYS_DEFAULT = 180
 
 /** The provider's limits on a topic's words. */
 export const TOPIC_NAME_MAX = 50
@@ -62,6 +59,8 @@ export const CONFIRMATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 export const MINUTE_MS = 60 * 1000
 export const DAY_MS = 24 * 60 * MINUTE_MS
+/** The sunset rule's default: six months. */
+const SUNSET_AFTER_DEFAULT = 180 * DAY_MS
 /** The window the weekly cap counts sends in. */
 export const WEEK_MS = 7 * DAY_MS
 
@@ -122,7 +121,7 @@ export function topicsProblem(topics: EmailTopics): string | null {
 /** What is wrong with the sending rules, or `null`. */
 export function capsProblem(caps: EmailCaps): string | null {
   if (caps.perWeek !== undefined && !(Number.isInteger(caps.perWeek) && caps.perWeek > 0 && caps.perWeek <= PER_WEEK_MAX)) return `perWeek: a whole number of emails from 1 to ${PER_WEEK_MAX}.`
-  if (caps.sunsetAfterDays !== undefined && !(Number.isInteger(caps.sunsetAfterDays) && caps.sunsetAfterDays > 0)) return 'sunsetAfterDays: a whole number of days, at least 1.'
+  if (caps.sunsetAfter !== undefined && !(Number.isFinite(caps.sunsetAfter) && caps.sunsetAfter >= DAY_MS)) return 'sunsetAfter: a number of milliseconds, a day at least (`180 * DAY`).'
   if (caps.quietHours !== undefined) {
     const start = clockMinutes(caps.quietHours.start)
     const end = clockMinutes(caps.quietHours.end)
@@ -153,7 +152,7 @@ export function resolveCaps(caps: EmailCaps = {}): ResolvedCaps {
   return {
     perWeek: caps.perWeek ?? null,
     quietHours: start !== null && end !== null ? { start, end } : null,
-    sunsetAfterMs: (caps.sunsetAfterDays ?? SUNSET_AFTER_DAYS_DEFAULT) * DAY_MS,
+    sunsetAfterMs: caps.sunsetAfter ?? SUNSET_AFTER_DEFAULT,
   }
 }
 
@@ -297,8 +296,8 @@ export function withTopicFooter<M extends { html?: string, text?: string }>(mess
   const block = `<div data-nb-topic-footer style="margin-top:8px">${lines.join('<br>')}</div>`
   let html = message.html
   if (html !== undefined) {
-    if (html.includes(LAYOUT_FOOTER_END)) html = html.replace(LAYOUT_FOOTER_END, `${block}${LAYOUT_FOOTER_END}`)
-    else if (/<\/body>/i.test(html)) html = html.replace(/<\/body>/i, `<div style="padding:16px;font-size:13px">${block}</div></body>`)
+    if (html.includes(LAYOUT_FOOTER_END)) html = html.replace(LAYOUT_FOOTER_END, end => `${block}${end}`)
+    else if (/<\/body>/i.test(html)) html = html.replace(/<\/body>/i, end => `<div style="padding:16px;font-size:13px">${block}</div>${end}`)
     else html = `${html}${block}`
   }
   const textFooter = `\n\n${footer.address ? `${footer.address}\n` : ''}${footer.unsubscribeLabel}: ${footer.unsubscribeUrl}`

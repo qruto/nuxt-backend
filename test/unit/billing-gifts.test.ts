@@ -301,11 +301,11 @@ describe('buying a gift', () => {
     await expect(giftCheckout()(ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'rate_limited', limit: 'gifts', retryAfter: expect.any(Number) } })
     expect(polar).toEqual([])
 
-    const lenient = build({ giftLimit: { max: 20 } })
+    const lenient = build({ giftLimit: { rate: 20 } })
     await expect(giftCheckout(lenient)(world({}, { bought: 10 }).ctx, giftArgs)).resolves.toEqual({ url: 'https://polar.sh/checkout/chk_1' })
 
     // A field left undefined keeps its default.
-    const partial = build({ giftLimit: { max: undefined, days: 7 } })
+    const partial = build({ giftLimit: { rate: undefined, period: 7 * 24 * 60 * 60 * 1000 } })
     await expect(giftCheckout(partial)(world({}, { bought: 10 }).ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'rate_limited', limit: 'gifts' } })
   })
 
@@ -314,6 +314,8 @@ describe('buying a gift', () => {
     await giftCheckout()(ctx, giftArgs)
     const [args] = called('runQuery', 'gifts.countBought') as Array<{ since: number, pendingSince: number }>
     expect(args!.since).toBeLessThan(args!.pendingSince)
+    // Thirty days, in milliseconds.
+    expect(Date.now() - args!.since).toBeCloseTo(30 * 86_400_000, -4)
     expect(Date.now() - args!.pendingSince).toBeGreaterThanOrEqual(60 * 60 * 1000 - 1000)
     expect(Date.now() - args!.pendingSince).toBeLessThanOrEqual(60 * 60 * 1000 + 1000)
   })

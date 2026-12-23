@@ -16,5 +16,8 @@ export const ERASURE_RETIMED_MS = 60 * 60 * 1000
  */
 export const ERASURE_LATE_ROUNDS = 3
 
+/** What the `needs_attention` alert says of an erasure nothing tries any more. */
+export const ERASURE_ABANDONED = 'An erasure ran out of tries, so part of a deleted account or workspace is still stored. The `account.erasure_failed` lines of the log say which part, and what to run again. Fix the cause and run it within 30 days.'
+
 /** How many erasures that lost their call are counted, before the count says "or more". */
 export const ERASURE_LOST_COUNTED = 1000

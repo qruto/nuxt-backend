@@ -22,3 +22,5 @@ const view = injectPricingTableContext('PricingPromotion')
     >{{ view.promotionEnds() }}</span>
   </p>
 </template>
+
+<style src="./PricingPromotion.css"></style>

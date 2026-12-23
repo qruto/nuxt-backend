@@ -1,5 +1,5 @@
 import type { GenericDataModel } from 'convex/server'
-import { type AuthLibrarySecretConfig, contextSecrets } from '../core/secrets.js'
+import { type AuthLibrarySecretConfig, contextSecrets, keyedHash } from '../core/secrets.js'
 import { DEFAULT_SECURITY_PATH } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
 import { requestOrigin } from './request-origin.js'
@@ -25,15 +25,6 @@ import { type AuthRuntime, asMutationCtx, hookAdapter, readEnv, type SeenDevice 
 
 /** The route a recovery code signs in through. */
 const RECOVERY_PATH = '/sign-in/recovery-code'
-
-const encoder = new TextEncoder()
-
-/** HMAC-SHA-256 of `value` under the auth secret, as hex. */
-async function keyedHash(secret: string, value: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const mac = await crypto.subtle.sign('HMAC', key, encoder.encode(value))
-  return Array.from(new Uint8Array(mac), byte => byte.toString(16).padStart(2, '0')).join('')
-}
 
 const IPV6_GROUP = /^[0-9a-f]{1,4}$/i
 

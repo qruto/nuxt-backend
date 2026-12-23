@@ -4,7 +4,7 @@ import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { isIpAddress } from '../../src/convex/billing/checkout'
-import { type BillingLifecycleOps, refuseInvalidLifecycle, remindsItself, WITHDRAWAL_PERIOD_MS } from '../../src/convex/billing/lifecycle'
+import { type BillingLifecycleOps, refuseInvalidLifecycle, remindsItself, withdrawalEnds } from '../../src/convex/billing/lifecycle'
 import { trialAddress } from '../../src/convex/billing/welcome'
 
 // The subscription lifecycle against a mocked component and a fake of
@@ -303,17 +303,45 @@ describe('the cancel flow\'s save offers', () => {
   })
 })
 
+describe('the withdrawal period', () => {
+  // The buyer's own end: midnight after the 14th day that follows the purchase day, moved past a weekend, in their time zone.
+  const endFor = (boughtAt: number, zoneHours: number): number => {
+    const day = new Date(boughtAt + zoneHours * 3_600_000)
+    day.setUTCHours(0, 0, 0, 0)
+    let last = day.getTime() + 14 * DAY
+    while ([0, 6].includes(new Date(last).getUTCDay())) last += DAY
+    return last + DAY - zoneHours * 3_600_000
+  }
+
+  it('does not count the purchase day, and ends with the last day, not at the hour of the purchase', () => {
+    // Monday 2 November 2026, 09:00 UTC: the 14th day is Monday 16, over at UTC-12 at 12:00 UTC on the 17th.
+    expect(new Date(withdrawalEnds(Date.UTC(2026, 10, 2, 9))).toISOString()).toBe('2026-11-17T12:00:00.000Z')
+  })
+
+  it('moves an end on a Saturday or a Sunday to Monday', () => {
+    expect(new Date(withdrawalEnds(Date.UTC(2026, 9, 31, 9))).toISOString()).toBe('2026-11-17T12:00:00.000Z')
+    expect(new Date(withdrawalEnds(Date.UTC(2026, 10, 1, 9))).toISOString()).toBe('2026-11-17T12:00:00.000Z')
+  })
+
+  it('never ends before the buyer\'s own period, in any time zone', () => {
+    for (let hour = 0; hour < 14 * 24; hour++) {
+      const boughtAt = Date.UTC(2026, 10, 2, hour, 30)
+      for (let zone = -12; zone <= 14; zone++) expect(withdrawalEnds(boughtAt), `${hour}h, UTC${zone}`).toBeGreaterThanOrEqual(endFor(boughtAt, zone))
+    }
+  })
+})
+
 describe('the withdrawal button', () => {
-  it('reads the latest purchase with the end of its 14 days, without reading the clock, and nothing with the button off', async () => {
+  it('reads the latest purchase with the end of its period, without reading the clock, and nothing with the button off', async () => {
     const started = Date.now() - 2 * DAY
     withSubscriptions([{ ...pro, createdAt: started }])
     const on = make({ withdrawal: true })
-    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: started, endsAt: started + WITHDRAWAL_PERIOD_MS } })
+    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: started, endsAt: withdrawalEnds(started) } })
     expect(await invoke(make({}).api.getWithdrawal)(makeCtx(), {})).toEqual({ period: null })
     // A period that ended is answered with its end, which the button compares with the clock: the query's answer never goes stale.
     const old = Date.now() - 20 * DAY
     withSubscriptions([{ ...pro, createdAt: old }])
-    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: expect.objectContaining({ startedAt: old, endsAt: old + WITHDRAWAL_PERIOD_MS }) })
+    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: expect.objectContaining({ startedAt: old, endsAt: withdrawalEnds(old) }) })
   })
 
   it('runs the 14 days from the purchase: a plan bought later than its subscription started counts from its checkout', async () => {
@@ -322,7 +350,7 @@ describe('the withdrawal button', () => {
     withSubscriptions([pro])
     const billing = make({ withdrawal: true })
     const answers = { 'lifecycle.purchasedAt': bought, 'lifecycle.recordWithdrawal': true }
-    expect(await invoke(billing.api.getWithdrawal)(makeCtx(answers), {})).toEqual({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: bought, endsAt: bought + WITHDRAWAL_PERIOD_MS } })
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(answers), {})).toEqual({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: bought, endsAt: withdrawalEnds(bought) } })
     await invoke(billing.api.withdraw)(makeCtx(answers), {})
     expect(patched()).toEqual([['sub_1', { revoke: true }]])
   })

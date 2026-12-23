@@ -4,6 +4,7 @@ export default defineNuxtConfig({
   // registers its English ones for `en` itself.
   modules: ['@nuxtjs/i18n', 'nuxt-backend'],
   devtools: { enabled: true },
+  app: { head: { title: 'Advanced example', htmlAttrs: { lang: 'en' } } },
   css: ['~/assets/main.css'],
   compatibilityDate: '2026-10-14',
   telemetry: false,

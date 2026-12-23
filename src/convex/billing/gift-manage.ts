@@ -1,12 +1,13 @@
 import type { Auth, FunctionReference, GenericDataModel, GenericQueryCtx, Scheduler } from 'convex/server'
 import { v } from 'convex/values'
 import { UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
-import { backendError, getBackendError } from '../core/errors.js'
+import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
 import type { BillingContext } from './context.js'
 import { GIFT_ACCESS, giftCaller } from './gift-access.js'
 import { giftDeliverAt } from './gift-rules.js'
+import type { LedgerGifts } from './ledger-gifts.js'
 import type { BillingPasses } from './passes.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { Gift } from './types/records.js'
@@ -24,7 +25,7 @@ const HOUR_MS = 60 * 60 * 1000
 const RESEND_AFTER_MS = HOUR_MS
 /** The most notices a gift ever sends: the first, the reminder and a few resends. */
 const NOTICE_LIMIT = 6
-/** How long a cancellation holds its gift: the refund at the provider, with room to spare. */
+/** How long one cancellation is given before the purchaser may ask again: the refund at the provider, with room to spare. The gift stays held until its outcome is known. */
 const CANCEL_HOLD_MS = 5 * 60 * 1000
 /** How soon the sweep runs again when more was due than it took, and it got something done. */
 const SWEEP_AGAIN_MS = 60 * 1000
@@ -47,8 +48,7 @@ export interface GiftKit {
   registerSweep: (ctx: RunWriteCtx) => Promise<void>
   /** The same, failing when it cannot. */
   keepSweep: (ctx: RunWriteCtx) => Promise<void>
-  /** The refund of a gift's purchase in full (ledger-gifts.ts). */
-  refundLedger: (gift: Gift, orderId: string, reason: 'cancel') => Promise<void>
+  refundCancelled: LedgerGifts['refundCancelled']
 }
 
 /** A gift as the purchaser reads it in their sent list: never a billing id, nor the recipient's account. */
@@ -199,8 +199,10 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * starts meanwhile, and one that started first refuses it. The refund goes
    * next and the gift is ended after it, so a refused refund leaves the gift
    * as it was (one the provider fails later leaves it cancelled, for the
-   * operator to refund outside the provider: ledger-gifts.ts). A claimed
-   * gift can't be taken back.
+   * operator to refund outside the provider: ledger-gifts.ts). A refund
+   * whose outcome nobody knows keeps the gift held, however long: its
+   * webhook ends the gift, or its purchaser cancels again. A claimed gift
+   * can't be taken back.
    */
   const cancelGift = fn.action('cancelGift', { policy: { access: 'user', recentSignIn: true }, returns: v.null(), args: { giftId: v.string() }, handler: async (ctx, { giftId }) => {
     const what = 'cancelGift'
@@ -209,17 +211,17 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
     await requireUnstarted(gift, what)
     requireProviderAccess('gift cancellation')
     await throttle(ctx, caller.userId, 'gift cancellations')
-    if (!await ctx.runMutation(gifts.beginCancel, { giftId: gift.id, until: Date.now() + CANCEL_HOLD_MS })) {
+    const until = Date.now() + CANCEL_HOLD_MS
+    if (!await ctx.runMutation(gifts.beginCancel, { giftId: gift.id, until })) {
       throw backendError('forbidden', { reason: 'gift_claimed' }, `[nuxt-backend] ${what}: this gift is being claimed, so it can't be changed.`)
     }
-    try {
-      if (gift.billingOrderId) await kit.refundLedger(gift, gift.billingOrderId, 'cancel')
-    }
-    catch (error) {
-      // A refund the provider refused, the next cancellation asks anew; after one that may have gone through, under the same key.
-      const refused = (getBackendError(error)?.data as { reason?: string } | undefined)?.reason === 'refund_refused'
-      await ctx.runMutation(refused ? gifts.refuseCancel : gifts.endCancel, { giftId: gift.id })
-      throw error
+    if (gift.billingOrderId) {
+      const refund = await kit.refundCancelled(gift, gift.billingOrderId)
+      if (refund.outcome !== 'made') {
+        // After a refusal the next cancellation asks anew; after one that may have gone through, under the same key.
+        await ctx.runMutation(refund.outcome === 'refused' ? gifts.refuseCancel : gifts.pauseCancel, { giftId: gift.id, until })
+        throw refund.error
+      }
     }
     if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) {
       await kit.recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: { userId: caller.userId }, targetId: gift.id })

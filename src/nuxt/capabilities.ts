@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, watch } from 'node:fs'
 import { join } from 'node:path'
 import type { Nuxt } from '@nuxt/schema'
 import { generatedModules } from '../aliases'
@@ -57,5 +57,30 @@ export function buildCapabilities(nuxt: Nuxt): Promise<BuildCapabilities> {
     return capabilities
   })
   answers.set(nuxt, answer)
+  if (nuxt.options.dev && !nuxt.options.test) void answer.then(first => restartOnChange(nuxt, first))
   return answer
+}
+
+/**
+ * Restart the dev server when `backend.ts` turns a domain on or off: the
+ * pages, plugins and styles of a domain are decided at startup, and Nuxt
+ * watches the app's files only.
+ */
+function restartOnChange(nuxt: Nuxt, first: BuildCapabilities): void {
+  const { rootDir } = nuxt.options
+  const functionsDir = join(rootDir, resolveFunctionsDir(rootDir))
+  if (!existsSync(functionsDir)) return
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const watcher = watch(functionsDir, (_event, name) => {
+    if (name !== BACKEND_FILE) return
+    clearTimeout(timer)
+    // An editor writes a file in more than one step.
+    timer = setTimeout(() => {
+      void detectCapabilities(rootDir).then(now => JSON.stringify(now) === JSON.stringify(first) ? undefined : nuxt.callHook('restart'))
+    }, 200)
+  })
+  nuxt.hook('close', () => {
+    clearTimeout(timer)
+    watcher.close()
+  })
 }

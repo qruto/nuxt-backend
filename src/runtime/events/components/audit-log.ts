@@ -58,9 +58,11 @@ export function describeAuditEvent(labels: UseLabelsReturn<'audit'>, event: Audi
   const subject = event.subject ? word(event.subject, 'subjects') : t('subjects.unknown')
   const workspace = event.workspace?.name ?? t('unnamedWorkspace')
   const flag = typeof event.data.flag === 'string' ? event.data.flag : ''
-  const params = { actor: word(event.actor, 'actors'), subject, workspace, role, flag, type: event.type }
+  // A kind with no sentence, one of the app's own or an older version's, reads as words: `strip.published` is "strip published".
+  const type = event.type.replace(/[._]+/g, ' ')
+  const params = { actor: word(event.actor, 'actors'), subject, workspace, role, flag, type }
   // Which names the sentence holds, in whatever language it is in.
-  const probe = t(key, { actor: `${MARK}a`, subject: `${MARK}s`, workspace: `${MARK}w`, role: `${MARK}r`, flag, type: event.type })
+  const probe = t(key, { actor: `${MARK}a`, subject: `${MARK}s`, workspace: `${MARK}w`, role: `${MARK}r`, flag, type })
   const details: string[] = []
   if (event.subject && !aboutSelf && !probe.includes(`${MARK}s`)) details.push(t('forSubject', { subject }))
   if (event.workspace && !probe.includes(`${MARK}w`)) details.push(t('inWorkspace', { workspace }))

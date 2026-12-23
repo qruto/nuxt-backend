@@ -71,8 +71,8 @@ describe('billing check', () => {
     ])
     const result = await billingCheck('/app', { prod: true })
     expect(result.data.differences.map(entry => entry.key)).toEqual(['studio', 'legacy', 'billing'])
-    expect(result.errors).toEqual([{ code: 'billing-differs', message: 'The provider differs from the catalog: studio (would-create product), legacy (drift product), billing (would-create webhook)', fix: 'npx nuxt-backend billing sync --env production --yes' }])
-    expect(result.next).toEqual(['npx nuxt-backend billing sync --env production --yes'])
+    expect(result.errors).toEqual([{ code: 'billing-differs', message: 'The provider differs from the catalog: studio (would-create product), legacy (drift product), billing (would-create webhook)', fix: 'npx nuxt-backend billing sync --prod --yes' }])
+    expect(result.next).toEqual(['npx nuxt-backend billing sync --prod --yes'])
     expect(sync.options).toEqual([{ dryRun: true, environment: 'production' }])
   })
 

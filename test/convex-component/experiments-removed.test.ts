@@ -13,6 +13,7 @@ import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
 import { forgetFunnel } from '../../src/convex/components/backend/funnel'
 import { defineFlags } from '../../src/convex/flags/rules'
+import { exportedAccount } from '../helpers/account-export'
 
 // 0.7.0 removed 0.6's A/B experiments. What a deployment on 0.6 kept of
 // them stays declared until 0.8: the 0.7.0 package migrations delete it
@@ -95,7 +96,7 @@ describe('0.6\'s experiments', () => {
   test('are in the account\'s export until then, and its erasure deletes its exposure', async () => {
     const ada = await user('Ada')
     await leftovers(ada)
-    expect(await t.query(api.account.exportData, { userId: ada })).toMatchObject({ experiments: [{ experiment: 'pricingHeadline', variant: 'strip', at: 1 }] })
+    expect(await exportedAccount(t, api, ada)).toMatchObject({ experiments: [{ experiment: 'pricingHeadline', variant: 'strip', at: 1 }] })
     await t.run(ctx => forgetFunnel(ctx, ada, 100))
     expect(await t.run(ctx => ctx.db.query('experimentExposures').collect())).toEqual([])
     expect(await sum('experiment:pricingHeadline')).toBe(1)

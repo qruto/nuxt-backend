@@ -128,7 +128,7 @@ export const CAPABILITIES = {
       { name: 'Cloudflare Turnstile', gives: 'a challenge the browser answers wherever the app has a site key, verified through Better Auth\'s captcha plugin' },
     ],
     development: 'test mode: the dev server\'s bot check answers human, and the challenge provider\'s test keys',
-    env: ['PROTECTION_PROOF_SECRET', 'PROTECTION_CHALLENGE_SECRET_KEY', 'NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY'],
+    env: ['PROTECTION_PROOF_SECRET', 'PROTECTION_CLIENT_IP_HEADER', 'PROTECTION_CHALLENGE_SECRET_KEY', 'NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY'],
     findings: ['protection'],
     docs: '/docs/build/auth/sign-in/bots',
     devtools: 'overview',

@@ -59,5 +59,9 @@
     [data-history='order-date'] {
       grid-column: 1 / -1;
     }
+
+    [data-history='order-status'] {
+      justify-self: start;
+    }
   }
 }

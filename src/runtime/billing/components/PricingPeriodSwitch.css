@@ -1,0 +1,51 @@
+/*
+ * PricingPeriodSwitch's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-pricing='interval'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-pricing='interval-legend'] {
+    margin-bottom: 0.4rem;
+    padding: 0;
+    color: var(--bk-muted);
+    font-size: 0.85rem;
+  }
+
+  [data-pricing='interval-option'] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.8rem;
+    border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
+    border-radius: var(--bk-radius-control);
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  [data-pricing='interval-option'][data-checked] {
+    border-color: var(--bk-accent);
+    background: color-mix(in srgb, var(--bk-accent) 10%, transparent);
+  }
+
+  [data-pricing='interval-input'] {
+    margin: 0;
+    accent-color: var(--bk-accent);
+  }
+
+  [data-pricing='interval-savings'] {
+    color: var(--bk-accent);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+}

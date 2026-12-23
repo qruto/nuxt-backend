@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import { detectCapabilities } from '../../src/nuxt/capabilities'
+import type { Nuxt } from '@nuxt/schema'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { buildCapabilities, detectCapabilities } from '../../src/nuxt/capabilities'
 
 // One answer for which domains exist, read from the backend file's options
 // and codegen's module list, never from a file's text.
@@ -49,5 +50,23 @@ describe('the build\'s capabilities', () => {
     expect((await detectCapabilities(root!)).jobs).toBe(false)
     write('backend/jobs.ts', 'export const queue = makeQueue()\n')
     expect((await detectCapabilities(root!)).jobs).toBe(true)
+  })
+})
+
+describe('a dev server', () => {
+  it('restarts when backend.ts turns billing on, and not on any other edit', async () => {
+    app()
+    backend('config')
+    const closers: Array<() => void> = []
+    const callHook = vi.fn(async () => {})
+    const nuxt = { options: { rootDir: root!, dev: true, test: false, runtimeConfig: { public: {} } }, callHook, hook: (_name: string, run: () => void) => closers.push(run) } as unknown as Nuxt
+    expect((await buildCapabilities(nuxt)).billing).toBe(false)
+    await vi.waitFor(() => expect(closers).toHaveLength(1))
+    backend('{ ...config, email: { from: \'a@example.com\' } }')
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(callHook).not.toHaveBeenCalled()
+    backend('{ ...config, billing: { plans } }')
+    await vi.waitFor(() => expect(callHook).toHaveBeenCalledExactlyOnceWith('restart'), { timeout: 5000 })
+    closers[0]!()
   })
 })

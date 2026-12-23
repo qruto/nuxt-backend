@@ -10,6 +10,7 @@ import { useCredits } from '../../billing/composables/use-credits'
 import { useLabels } from '../../core/composables/use-labels'
 import { usePricing } from '../../billing/composables/use-pricing'
 import { holdsFocus, returnFocus } from '../../core/utils/focus-return'
+import { useDigitalConsent } from '../../billing/utils/digital-consent'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { VNodes } from '../../core/utils/vnodes'
 import { type LowCreditsNoticeContext, turnedOff } from './notices'
@@ -108,14 +109,23 @@ const preselected = computed(() => {
   if (props.pack || balance === undefined || !billing.canManage.value) return undefined
   return pricing.packFor(Math.max(1, (props.need ?? threshold.value) - balance), props.meter)
 })
+const consent = useDigitalConsent(() => billing.canManage.value && (props.pack ?? preselected.value) !== undefined)
+// The notice is on every page, so its digital-content box waits for someone to buy: the first press shows it, with the focus on it.
+const asked = ref(false)
 async function topUp(): Promise<void> {
   const pack = props.pack ?? preselected.value?.key
   // A second press of the busy button does nothing; it keeps focus (`aria-disabled`).
   if (!pack || pending.value) return
+  if (consent.shows.value && !asked.value) {
+    asked.value = true
+    await nextTick()
+    region.value?.querySelector<HTMLElement>('[data-pricing="digital-consent-box"]')?.focus()
+    return
+  }
   pending.value = true
   failed.value = null
   try {
-    const url = await credits.topUp(pack, { redirect: props.redirect })
+    const url = await credits.topUp(pack, { redirect: props.redirect, ...consent.option() })
     if (url) emit('topped-up', url)
   }
   catch (failure) {
@@ -150,10 +160,14 @@ const message = computed(() => context.value ? rich('low', { balance: h('span', 
       aria-live="polite"
     >
       <template v-if="context && !turnedOff(props.slotContent, context)">
-        <VNodes
-          v-if="props.slotContent"
-          :nodes="props.slotContent(context) as never"
-        />
+        <template v-if="props.slotContent">
+          <VNodes :nodes="props.slotContent(context) as never" />
+          <!-- A top-up of the app's own markup asks it too. -->
+          <PricingDigitalConsent
+            v-if="asked && consent.shows.value"
+            v-model="consent.agreed.value"
+          />
+        </template>
         <!-- Busy while the top-up checkout is being created, which the button says too. -->
         <div
           v-else
@@ -207,6 +221,10 @@ const message = computed(() => context.value ? rich('low', { balance: h('span', 
               </button>
             </slot>
           </template>
+          <PricingDigitalConsent
+            v-if="asked && consent.shows.value"
+            v-model="consent.agreed.value"
+          />
         </div>
       </template>
     </div>

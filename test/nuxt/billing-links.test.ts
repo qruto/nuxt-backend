@@ -136,7 +136,7 @@ describe('<BillingCheckoutLink>', () => {
 describe('<BillingCheckoutLink> and what it sells', () => {
   it('sends the plan at the interval it names, else the plan alone, or a pack by its key', async () => {
     const action = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/1' })
-    for (const props of [{ plan: 'pro', interval: 'year' }, { plan: 'pro' }, { pack: 'credits500' }]) {
+    for (const props of [{ plan: 'pro', interval: 'year' }, { plan: 'pro' }, { pack: 'credits500', digitalConsent: true }]) {
       await render(BillingCheckoutLink, props).find('a').trigger('click')
       await flushPromises()
     }

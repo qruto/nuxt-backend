@@ -540,7 +540,7 @@ export const FINDING_DOCS = {
     fails: 'an id has another shape than the provider\'s',
     prelaunch: true,
     why: 'A catalog key with no id is not for sale, and a Stripe product id (`prod_…`) where its price id belongs fails every checkout of it.',
-    fix: 'Run `npx nuxt-backend billing sync` against the provider (with `--env production` for production): it creates or updates each product and writes its id to `billing.generated.ts` ([Stripe, Dodo and Creem](/docs/build/billing/providers)).',
+    fix: 'Run `npx nuxt-backend billing sync` against the provider (with `--prod` for production): it creates or updates each product and writes its id to `billing.generated.ts` ([Stripe, Dodo and Creem](/docs/build/billing/providers)).',
   },
   'billing-adapter-token': {
     checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Not under `--prod`: the key that bills there is production\'s own, which doctor does not read.',
@@ -560,17 +560,17 @@ export const FINDING_DOCS = {
     fix: 'Sell more credits as packs, and spend without `allowOverage`, so a spend of your own past the balance is refused (`insufficient_credits`); AI work already done still settles past it, so keep each job\'s and reply\'s price small against what a plan grants. Or bill on Polar, which bills that overage too.',
   },
   'billing-catalog-production': {
-    checks: 'Every price of a plan still sold (`pro`, `pro:year`), every pack and every meter of `billing.catalog.ts` has its production id in `billing.generated.ts`, which `billing sync --env production` writes. A retired plan is not asked for. A gap fails once production bills in the production environment and its billing is launched, and warns while it bills in the sandbox, on purpose or by default, or before billing launches there ([`billing-launch`](#billing-launch)). No finding without a catalog, or when the id map does not load.',
+    checks: 'Every price of a plan still sold (`pro`, `pro:year`), every pack and every meter of `billing.catalog.ts` has its production id in `billing.generated.ts`, which `billing sync --prod` writes. A retired plan is not asked for. A gap fails once production bills in the production environment and its billing is launched, and warns while it bills in the sandbox, on purpose or by default, or before billing launches there ([`billing-launch`](#billing-launch)). No finding without a catalog, or when the id map does not load.',
     prodFails: 'production bills in the production environment, its billing is launched, and an id is missing',
     prodOnly: true,
     why: 'The backend looks a product up by its catalog key in the production ids: one without its id cannot be checked out, and a meter without its id records no spend.',
-    fix: 'Run `npx nuxt-backend billing sync --env production --yes`, and commit the `billing.generated.ts` it writes.',
+    fix: 'Run `npx nuxt-backend billing sync --prod --yes`, and commit the `billing.generated.ts` it writes.',
   },
   'billing-launch': {
     checks: 'Whether billing sells on production yet, by the rule the deployment follows: a production that bills in the provider\'s production environment (`BACKEND_ENVIRONMENT=production`) is launched once it holds `BILLING_ACCESS_TOKEN` and `billing.generated.ts` has production products. Not launched warns, naming which is missing and the steps that launch it; until then [`billing-access`](#billing-access), [`deployment-billing-access-token`](#deployment-billing-access-token), [`billing-webhook-secret`](#billing-webhook-secret), [`deployment-billing-webhook-secret`](#deployment-billing-webhook-secret), a fail-closed [`billing-webhook-route`](#billing-webhook-route) and [`billing-catalog-production`](#billing-catalog-production) warn rather than fail, and `doctor --prod` reads billing as missing, not failing. No finding while production bills in the sandbox, where billing is always launched, or for an app with no billing catalog.',
     prodOnly: true,
     why: 'A production deployment can open before its billing does, while the provider reviews the organization: its pricing reads "Plans open soon" and every sale is refused (`unavailable`, reason `not_launched`), by design rather than by a broken setup ([Before billing launches](/docs/build/billing/setup#before-billing-launches)).',
-    fix: 'Launch it as [Go live](/docs/build/billing/setup#go-live) says: set the live token on production, run `npx nuxt-backend billing sync --env production --yes` with production\'s deploy key, commit and deploy the `billing.generated.ts` it writes, then start everyone who joined meanwhile on the free plan with `npx convex run --prod backend:startFreePlan \'{}\'`.',
+    fix: 'Launch it as [Go live](/docs/build/billing/setup#go-live) says: set the live token on production, run `npx nuxt-backend billing sync --prod --yes` with production\'s deploy key, commit and deploy the `billing.generated.ts` it writes, then start everyone who joined meanwhile on the free plan with `npx convex run --prod backend:startFreePlan \'{}\'`.',
   },
   'site-https': {
     checks: 'An anonymous request to the root of production\'s site, at the `https` origin its `SITE_URL` names, following its redirects: answered at that origin, with `Strict-Transport-Security` for a day or more. A redirect to plain HTTP fails; a redirect to another origin, no HSTS, a shorter one or a `5xx` warns. A site that was not probed at all is one warning, on the first probe the run checks (this one, else `site-gated-page`, `mcp-challenge` or `monitoring-health`), and no other probe runs: a site that does not answer, or, in a run without the auth capability, whose `site-url-origin` would say so, a `SITE_URL` that names no `https` origin of its own.',

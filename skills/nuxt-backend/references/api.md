@@ -32,7 +32,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useGifts()` | Gifts, from both sides. |
 | `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
 | `useGiftForm()` | The gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send`. |
-| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the 14 days of the Consumer Rights Directive's Art. 9, until when, and the withdrawal itself, the withdrawal function of its Art. 11a — what `<WithdrawalButton>` is built on, for a section of your own around it. |
+| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the withdrawal period of the Consumer Rights Directive's Art. 9 (the 14 days after the purchase day), until when, and the withdrawal itself, the function its Art. 11a asks for: what `<WithdrawalButton>` is built on, for a section of your own around it. |
 | `useReferrals()` | A person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own. |
 | `useReferralInvite()` | The state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim. |
 | `useAdminReferrals()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, and the decision an administrator makes on a flagged referral. |
@@ -40,7 +40,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
 | `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
 | `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
-| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its 14 days, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
+| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its withdrawal period, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
 | `usePasskeys()` | Passkey management over the auth client — list, register, rename, remove. |
 | `useTwoFactor()` | The authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
@@ -142,7 +142,7 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its 14 days, then a confirm step, "Confirm withdrawal". |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, then a confirm step, "Confirm withdrawal". |
 | `<GiftForm>` | The gift form: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient's email, a note and a delivery day, then the purchaser's own checkout (`useGifts().send`). |
 | `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund, asked first and behind a recent sign-in. |
 | `<ReferralCard>` | A person's referral link, with copy and share buttons and the disclosure of the reward: the link is `/r/<code>` on this site, made the first time the card is read. |
@@ -298,6 +298,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getFileUrl` | `backend:getFileUrl`: a public query of storage. |
 | `getFlags` | `backend:getFlags`: a public query of flags. |
 | `getInvoiceUrl` | `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. |
+| `getMemberTicket` | `backend:getMemberTicket`: a public query of access, with the `access.memberTickets` key. |
 | `getModerationStatement` | `backend:getModerationStatement`: a public query of ai, with the `ai` key. |
 | `getNotificationChannels` | `backend:getNotificationChannels`: a public query of notifications. |
 | `getOnboarding` | `backend:getOnboarding`: a public query of account. |
@@ -313,6 +314,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getWaitlistStatus` | `backend:getWaitlistStatus`: a public query of waitlist. |
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
+| `issueMemberTicket` | `backend:issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key. |
 | `joinWaitlist` | `backend:joinWaitlist`: a public action of waitlist. |
 | `leaveRoom` | `backend:leaveRoom`: a public mutation of presence, with the `presence` key. |
 | `leaveWaitlist` | `backend:leaveWaitlist`: a public mutation of waitlist. |
@@ -426,7 +428,7 @@ Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
 | `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
 
-Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
+Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailBroadcast`, `EmailContact`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailSegment`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
 
 ### `nuxt-backend/ai`
 
@@ -483,7 +485,7 @@ Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubjec
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
 
-Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `AuditOptions`.
+Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `EventsOptions`.
 
 ### `nuxt-backend/app`
 
@@ -634,10 +636,11 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package's credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package's credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
 
 - `--cwd`: Project directory
-- `--env`: Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
+- `--prod`: Sync the live catalog to the provider's production, and write the production deployment
+- `--env`: The billing environment to sync, where it is not the target's own: `--prod --env sandbox` syncs the test catalog for a demo app's production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
 - `--webhook`: Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)
 - `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds
 - `--adopt`: Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched
@@ -821,7 +824,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `email` | Transactional and marketing mail from one template registry, with delivery tracking and the dev inbox. | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_MARKETING_FROM`, `EMAIL_REGION`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_DEV_INBOX` |
 | `notifications` | An in-app inbox for every event the backend records about a person and for events of your own, live and in each person's language, with the unread count and marking read; the kinds that allow it by email, and as web push to each device a person allowed, under their channel choices. | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` |
 | `ai` | Metered model calls and streams: each call reserves prepaid credits, runs the model by its provider/model id, then settles at the cost it reports. | `AI_GATEWAY_API_KEY`, `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE`, `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY`, `SECOND_OPINION_KEY`, `KNOWN_ABUSE_KEY` |
-| `protection` | Bot checks on the requests that send a sign-in code or create an account, and on the calls of your own that verifyHuman guards. | `PROTECTION_PROOF_SECRET`, `PROTECTION_CHALLENGE_SECRET_KEY`, `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` |
+| `protection` | Bot checks on the requests that send a sign-in code or create an account, and on the calls of your own that verifyHuman guards. | `PROTECTION_PROOF_SECRET`, `PROTECTION_CLIENT_IP_HEADER`, `PROTECTION_CHALLENGE_SECRET_KEY`, `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` |
 | `monitoring` | Error reports from the browser, the Nuxt server and the backend's actions, cron check-ins, and a health endpoint for uptime checks. | `MONITORING_DSN` |
 | `flags` | Feature flags read inside queries and mutations, targeted by account, workspace, plan or a stable percentage, and the kill switches that pause sign-ups, checkout and AI or put up a maintenance banner. |  |
 | `analytics` | Revenue metrics in the admin console: recurring revenue, subscriptions and churn, checkouts, usage per meter and the cancel flow's save offers, summed from the records billing keeps. |  |
@@ -979,6 +982,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `PUSH_PUBLIC_KEY` | notifications | deployment | optional | the in-app inbox and email notifications work, but web push does not: `getPushConfig` answers no key, so `usePushSubscription` reads unsupported |
 | `PUSH_PRIVATE_KEY` | notifications | deployment | optional | as without PUSH_PUBLIC_KEY: the two sign together |
 | `PROTECTION_PROOF_SECRET` | protection | both | optional | the auth routes that send a code take no proof of a bot check: on Vercel, BotID still refuses the bots that come through the app, but not the ones that call the deployment's own URL |
+| `PROTECTION_CLIENT_IP_HEADER` | protection | app | optional | the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN's address, so visitors share one rate limit per address |
 | `PROTECTION_CHALLENGE_SECRET_KEY` | protection | deployment | optional | the deployment verifies no challenge answer, so off Vercel nothing checks for bots |
 | `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere (the browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in) |
 | `NUXT_PUBLIC_BACKEND_URL` | data | app | optional | derived from the deployment the platform CLI names in .env.local; set it to point at another deployment |

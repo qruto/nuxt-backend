@@ -18,7 +18,10 @@ import type { BillingLinkSlots } from './billing-links'
  * While a topic of the app's takes the EU soft opt-in
  * (`useBilling().softOptIn`), the soft opt-in's notice and its "Don't
  * email me" box (`PricingEmailOptOut`) follow the link, and its checkout
- * says whether the box was ticked.
+ * says whether the box was ticked. A link that sells a pack has the
+ * digital-content box before it (`PricingDigitalConsent`), unless
+ * `appConfig.backend.billing.digitalConsent` is `false` or `digital-consent`
+ * carries the answer of a box of your own.
  * The logic is `useBillingCheckoutLink`, so markup of your own can do the same.
  *
  * @example
@@ -76,11 +79,11 @@ const session = useBillingCheckoutLink(() => (props.pack === undefined ? { plan:
   api: props.api,
   onError: error => emit('error', error),
 })
-const { canManage, softOptIn, emailOptOut } = session
+const { canManage, softOptIn, emailOptOut, digitalConsent: agreed, showsDigitalConsent } = session
 // The failure goes out as `error`: the click itself does not reject.
 const onClick = (event: MouseEvent): Promise<void> => session.open(event).catch(() => {})
 const pending = session.isPending
-// With the soft opt-in, the link and its box render in one group (`data-billing="checkout-group"`); the link alone otherwise.
+// With a box beside it, the link and its boxes render in one group (`data-billing="checkout-group"`); the link alone otherwise.
 /** The link's own attributes: its hook, and its state while the session is created. */
 const link = computed(() => ({
   'href': '#',
@@ -94,15 +97,22 @@ const link = computed(() => ({
 
 <template>
   <span
-    v-if="canManage && softOptIn"
+    v-if="canManage && (softOptIn || showsDigitalConsent)"
     data-backend
     data-billing="checkout-group"
   >
+    <PricingDigitalConsent
+      v-if="showsDigitalConsent"
+      v-model="agreed"
+    />
     <a
       v-bind="{ ...$attrs, ...link }"
       @click="onClick"
     ><slot :pending="pending" /></a>
-    <PricingEmailOptOut v-model="emailOptOut" />
+    <PricingEmailOptOut
+      v-if="softOptIn"
+      v-model="emailOptOut"
+    />
   </span>
   <a
     v-else-if="canManage"

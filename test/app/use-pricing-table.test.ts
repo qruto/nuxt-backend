@@ -66,6 +66,8 @@ async function read(options: UsePricingTableOptions = {}, route = '/pricing'): P
     },
   }), { route })
   await flushPromises()
+  // The digital-content box, ticked: digital-consent.test.ts has what it asks.
+  table.digitalConsent.value = true
   return table
 }
 

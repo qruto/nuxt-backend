@@ -47,7 +47,12 @@ export interface WorkspaceSettingsSlotContext {
   switchPlan: (price: { plan: string, interval: 'month' | 'year' }) => Promise<void>
   /** Pause the plan from the period's end for 1 to 3 months, resuming by itself after them. */
   pausePlan: (months: number) => Promise<void>
+  /** Check a credit pack out, once the digital-content box is ticked where it shows. */
   buyPack: (key: string) => Promise<void>
+  /** The digital-content box (`<PricingDigitalConsent>`), unticked at first: while it shows, a pack is sold only once it is ticked. */
+  digitalConsent: Ref<boolean>
+  /** Whether that box shows: there is a pack to buy, and `appConfig.backend.billing.digitalConsent` is on. */
+  showsDigitalConsent: boolean
   refreshCredits: () => Promise<void>
 }
 

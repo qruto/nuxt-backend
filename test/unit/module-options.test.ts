@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Nuxt } from '@nuxt/schema'
 import { assertModuleOptions, readModuleOptions, settleModuleOptions } from '../../src/nuxt/options'
-import { pagesOptionProblems, privatePagePaths, publishedBackendPages, resolveAuthPath, resolvedBackendPages, resolvePagePath } from '../../src/pages'
+import { pagesOf, pagesOptionProblems, privatePagePaths, publishedBackendPages, resolveAuthPath, resolvedBackendPages, resolvePagePath } from '../../src/pages'
 
 // A `pages` value that is neither a path nor `false`: `doctor` and the page
 // helpers read it without crashing, and the module refuses it, naming each
@@ -32,6 +32,18 @@ describe('the page helpers on a value that is no path', () => {
       expect(resolvedBackendPages(pages as never), String(pages)).toEqual(resolvedBackendPages(undefined))
       expect(privatePagePaths(pages as never), String(pages)).toEqual(privatePagePaths(undefined))
     }
+  })
+})
+
+describe('the pages of an app without billing', () => {
+  it('leave out what billing sells, wherever the option moved it, and keep the rest', () => {
+    const published = publishedBackendPages(pagesOf({ pricing: '/plans', settings: '/account' }, { billing: false }))
+    expect(published).toMatchObject({ pricing: false, gifts: false, referral: false, settings: '/account', login: '/login' })
+  })
+
+  it('are all there once the app has billing, but for those it turned off', () => {
+    const published = publishedBackendPages(pagesOf({ pricing: '/plans', gifts: false }, { billing: true }))
+    expect(published).toMatchObject({ pricing: '/plans', gifts: false, referral: '/r/:code' })
   })
 })
 

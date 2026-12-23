@@ -25,11 +25,16 @@ import { vSignInAlert } from '../../auth/validators.js'
  * An alert goes by email at most once a day per browser and system, so a
  * device whose network range keeps changing does not flood the inbox; the
  * event and the in-app notice are recorded each time. The maintenance pass
- * prunes a device a year after it was last seen.
+ * prunes a device a year after it was last seen. An account's last one
+ * leaves a bare row, which says only that the account has signed in before
+ * ({@link keepSignedInBefore}), so its next device is news.
  */
 
 /** A device not seen for this long is pruned. */
 export const KNOWN_DEVICE_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
+
+/** The `lastSeenAt` of the row that says an account signed in before: past any window, so maintenance leaves it. */
+const SIGNED_IN_BEFORE = Number.MAX_SAFE_INTEGER
 
 /** One email per browser and system in this window. */
 export const NEW_DEVICE_EMAIL_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -179,6 +184,18 @@ export const alerts = query({
     }))
   },
 })
+
+/**
+ * Maintenance: a device past its year goes, unless it is the account's last
+ * row. That one stays without anything of the device, so the account's next
+ * sign-in is not taken for its first.
+ */
+export async function keepSignedInBefore(ctx: MutationCtx, row: Doc<'knownDevices'>): Promise<'kept' | undefined> {
+  const rows = await ctx.db.query('knownDevices').withIndex('userId_fingerprint', q => q.eq('userId', row.userId)).take(2)
+  if (rows.length > 1) return undefined
+  await ctx.db.replace('knownDevices', row._id, { userId: row.userId, fingerprint: '', device: '', firstSeenAt: SIGNED_IN_BEFORE, lastSeenAt: SIGNED_IN_BEFORE })
+  return 'kept'
+}
 
 /** Erasure: an account's devices go, a batch at a time. Answers whether the batch was spent (more may remain). */
 export async function forgetDevices(ctx: MutationCtx, userId: string, batch: number): Promise<boolean> {

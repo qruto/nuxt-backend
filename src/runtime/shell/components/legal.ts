@@ -3,7 +3,7 @@ import { computed, type ComputedRef, type Ref } from 'vue'
 import { useFetch } from '#imports'
 import type { AccountDataRecord } from '../../../convex/auth/account/data'
 import { HEALTH_ROUTE } from '../../../convex/core/constants'
-import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
+import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
@@ -23,6 +23,10 @@ interface Health {
   capabilities?: Record<string, string>
   /** The merchant of record billing sells through, while billing is in use. */
   merchant?: string
+  /** The withdrawal button is on. */
+  withdrawal?: boolean
+  /** The services that check content for the app, by processor key. */
+  moderation?: string[]
 }
 
 /** The details a page shows, in the order it shows them. */
@@ -70,9 +74,9 @@ export interface LegalLink {
  * @internal
  */
 export function useLegalHealth() {
-  // Only the capabilities reach the payload: an administrator's render also gets `detail`, and a
+  // Only what the pages print reaches the payload: an administrator's render also gets `detail`, and a
   // cached public page must not carry it.
-  return useFetch<Health | null>(HEALTH_ROUTE, { key: 'backend-legal-health', pick: ['capabilities', 'merchant'], default: () => null })
+  return useFetch<Health | null>(HEALTH_ROUTE, { key: 'backend-legal-health', pick: ['capabilities', 'merchant', 'withdrawal', 'moderation'], default: () => null })
 }
 
 /**
@@ -120,8 +124,10 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     const name = health.value?.merchant
     return isMerchantName(name) ? name : 'polar'
   })
+  // A health that says nothing of AI (the backend could not be reached) names no checker either: all of them count.
+  const checkers = computed(() => (health.value?.capabilities?.ai ? health.value.moderation ?? [] : undefined))
   const processors = computed<LegalProcessor[]>(() => [
-    ...subprocessorsInUse(inUse).map((key): LegalProcessor => {
+    ...subprocessorsInUse(inUse, checkers.value).map((key): LegalProcessor => {
       const processes = labels.t(`processors.${key}.processes`)
       if (key === 'host' && host.value) return { key, ...host.value, processes }
       if (key === 'billing' && seller.value !== 'polar') {
@@ -180,9 +186,13 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     /** Show the development note naming the unset keys. */
     showMissing: computed(() => import.meta.dev && missing.value.length > 0),
     groups,
+    /** What the app uses personal data for, each with its legal basis; reports only while it takes them. */
+    purposes: computed(() => purposesInUse(inUse, config.legal?.bases).filter(({ key }) => key !== 'reports' || Boolean(paths.report.value))),
     processors,
     storage,
     billing,
+    /** The withdrawal button is on: the terms say where it is. */
+    withdrawal: computed(() => health.value?.withdrawal === true),
     ai,
     mediator,
     usersIsContact,

@@ -59,7 +59,7 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
 // The app's referral program, as its backend.ts turns it on: the `referrals` key beside the generated config.
 vi.mock('../fixtures/registration/backend/config.generated', async (original) => {
   const { config } = await original<{ config: object }>()
-  return { config: { ...config, referrals: { rewards: { referred: { trialDays: 14 }, referrer: { months: 1 } }, hold: 14 * 24 * 60 * 60 * 1000 } } }
+  return { config: { ...config, referrals: { rewards: { referred: { trialDays: 14 }, referrer: { months: 1 } }, hold: 19 * 24 * 60 * 60 * 1000 } } }
 })
 
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_fake')
@@ -154,7 +154,7 @@ async function referrerOnFree(friends = ['grace@example.com']) {
   expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId })).toBe('started')
   const code = await codeOf(ada)
   for (const friend of friends) await friendWhoPays(code, friend)
-  vi.setSystemTime(Date.now() + 15 * DAY)
+  vi.setSystemTime(Date.now() + 20 * DAY)
   return ada
 }
 
@@ -218,7 +218,7 @@ describe('free months for the referrer', () => {
     const subscription = Object.values(fake.state.subscriptions).find(entry => entry.productId === ids.products.team)!
     const renewal = subscription.currentPeriodEnd
     await friendWhoPays(await codeOf(ada), 'grace@example.com')
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     await sweep()
     await fake.idle()
     expect(await mine(ada)).toMatchObject({ rewarded: 0, held: 1 })

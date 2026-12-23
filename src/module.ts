@@ -5,7 +5,7 @@ import { dependencyRange, moduleDir, packageVersion, runsFromSource } from './di
 import { backendAppConfigDefaults, type BackendAppConfigInput } from './runtime/config'
 import { deriveDeploymentUrls, resolveSiteUrl } from './deployment'
 import { registerBackendAliases } from './aliases'
-import { resolveAuthPath, resolvePagePath, type PublishedPages } from './pages'
+import { pagesOf, resolveAuthPath, resolvePagePath, type PublishedPages } from './pages'
 import { registerDevtoolsPanel, runPreflight } from './nuxt/dev'
 import { registerI18nMessages } from './nuxt/i18n'
 import { registerLabels } from './nuxt/labels'
@@ -240,7 +240,8 @@ export default defineNuxtModule<ModuleOptions>({
     registerBaseComponentAliases()
     hideBaseBrandNames(nuxt)
 
-    const pagesInfo = registerModulePages(options, resolver, nuxt)
+    // The pages of a domain the app lacks stay out: no billing, no pricing page.
+    const pagesInfo = registerModulePages({ ...options, pages: pagesOf(options.pages, capabilities) }, resolver, nuxt)
     // The paths the backend links to, and the brand and the labels its emails and
     // notifications read, carried from this config and app.config into the functions directory.
     registerConfigFile(options, nuxt)

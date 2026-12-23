@@ -1079,6 +1079,20 @@ describe('useCredits', () => {
     expect(warned.mock.calls.filter(([text]) => String(text).includes('useCredits() takes an options object, such as useCredits({ meter: \'credits\' })'))).toHaveLength(2)
   })
 
+  it('says neither a balance nor a plan while the session is unknown: no credits and the free plan come with a signed-out answer', async () => {
+    const isLoading = ref(true)
+    const session = () => provide(ConvexAuthStateKey, { isLoading: computed(() => isLoading.value), isAuthenticated: computed(() => false), isRefreshing: computed(() => false) } as never)
+    const { result: read } = await mountWithConvex(client, () => useCredits({ api: billingApi }), { provide: session })
+    const { result: plan } = await mountWithConvex(client, () => useBilling({ api: { getBilling: billingRef } as unknown as BillingApi }), { provide: session })
+    expect([read.balance.value, read.isLoading.value, read.isReady.value]).toEqual([undefined, true, false])
+    expect([plan.plan.value, plan.isFree.value, plan.isLoading.value]).toEqual([undefined, false, true])
+    expect(plan.canTrial.value).toBe(true)
+    isLoading.value = false
+    await nextTick()
+    expect([read.balance.value, read.isLoading.value]).toEqual([0, false])
+    expect([plan.plan.value, plan.isFree.value, plan.isLoading.value]).toEqual([null, true, false])
+  })
+
   it('reads a null answer, no billing entity yet, as no credits: zero, not loading', async () => {
     seed(store => store.setQuery(creditsRef, {}, null))
     const { result } = await mountWithConvex(client, () => useCredits({ api: billingApi }))

@@ -198,5 +198,9 @@ describe('an erasure', () => {
     // Ada erases hers: her own counter goes with her.
     await t.run(async ctx => void await forgetReferrals(ctx as never, ada))
     expect(Object.keys(await counters()).filter(key => key.startsWith('referrer:'))).toEqual([])
+    // Nothing of Ada is left, and Grace's mailbox is still referred once.
+    expect(JSON.stringify(await t.run(async ctx => await ctx.db.query('referrals').collect()))).not.toContain(ada)
+    const eve = await codeOf(await account('eve@example.com'))
+    expect(await t.mutation(api.referrals.claim, { code: eve, userId: await account('grace+third@example.com'), terms: TERMS })).toEqual({ claimed: false, reason: 'already_claimed' })
   })
 })

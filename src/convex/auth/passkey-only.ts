@@ -191,6 +191,11 @@ export function passkeyOnlyPlugin<DM extends GenericDataModel>({ administrators,
         if (await passkeyCount(ctx as unknown as EndpointCtx, user.id) === 0) throw authRefusal('invalid_input', { field: 'passkeys' })
         // On again: a new code, and the old one stops working.
         const recoveryCode = await issueRecoveryCode(ctx as unknown as EndpointCtx, user.id)
+        // The last passkey was removed meanwhile: off again (see keepLastPasskey).
+        if (await passkeyCount(ctx as unknown as EndpointCtx, user.id) === 0) {
+          await ctx.context.internalAdapter.updateUser(user.id, { passkeyOnly: false, recoveryCodeHash: null })
+          throw authRefusal('invalid_input', { field: 'passkeys' })
+        }
         // Every other session goes: one a code opened, maybe from a stolen
         // mailbox, must not outlive the switch that stops codes.
         await revokeOtherSessions(ctx as unknown as SessionsCtx, user.id, ctx.context.session.session.token)
@@ -209,14 +214,25 @@ export function passkeyOnlyPlugin<DM extends GenericDataModel>({ administrators,
         if (!user?.passkeyOnly || !user.recoveryCodeHash || !matched) {
           throw authRefusal('invalid_input', { field: 'recoveryCode' })
         }
-        // The code is used up before the session opens: a second use finds a new hash.
-        const recoveryCode = await issueRecoveryCode(ctx as unknown as EndpointCtx, user.id)
         const session = await ctx.context.internalAdapter.createSession(user.id, true, {
           passkeyRecovery: true,
           expiresAt: new Date(Date.now() + RECOVERY_SESSION_SECONDS * 1000),
         }, true)
         // A hook that refuses throws; a session that still did not open is refused all the same.
         if (!session) throw authRefusal('forbidden', { reason: 'sign_in_refused' })
+        // Used up once the session opened, so a refused sign-in keeps the
+        // code, and only while the account still holds the one just matched:
+        // of two uses at once, the second opens nothing.
+        const recoveryCode = newRecoveryCode()
+        const used = await ctx.context.adapter.update({
+          model: 'user',
+          where: [{ field: 'id', value: user.id }, { field: 'recoveryCodeHash', value: user.recoveryCodeHash }],
+          update: { recoveryCodeHash: await recoveryHash(user.id, recoveryCode) },
+        })
+        if (!used) {
+          await ctx.context.internalAdapter.deleteSession(session.token)
+          throw authRefusal('invalid_input', { field: 'recoveryCode' })
+        }
         await setSessionCookie(ctx, { session, user: user as never }, true)
         await notifyRecovery(runtime, user, ctx)
         return ctx.json({ token: session.token, user: { id: user.id, email: user.email, name: user.name }, recoveryCode })
@@ -346,8 +362,36 @@ export async function assertKeepsAPasskey(ctx: AuthHookCtx): Promise<void> {
   if (ctx.path !== '/passkey/delete-passkey') return
   const session = await requestSession(ctx, { lenient: true })
   const user = session?.user as PasskeyOnlyUser | undefined
-  if (!user?.passkeyOnly) return
-  if (await passkeyCount(ctx as unknown as EndpointCtx, user.id) <= 1) throw authRefusal('invalid_input', { field: 'passkeys' })
+  if (!user) return
+  if (user.passkeyOnly && await passkeyCount(ctx as unknown as EndpointCtx, user.id) <= 1) throw authRefusal('invalid_input', { field: 'passkeys' })
+  const id = (ctx.body as { id?: unknown } | undefined)?.id
+  const row = typeof id === 'string' ? await ctx.context.adapter.findOne<PasskeyRow>({ model: 'passkey', where: [{ field: 'id', value: id }, { field: 'userId', value: user.id }] }) : null
+  const key = ctx.request ?? ctx.headers
+  if (row && key) removing.set(key, row)
+}
+
+/** A stored passkey, whole. */
+type PasskeyRow = Record<string, unknown> & { id: string, userId: string }
+
+/** The passkey each request is removing, noted before its route runs. */
+const removing = new WeakMap<object, PasskeyRow>()
+
+/**
+ * After a passkey was removed, look again: two removals at once each saw the
+ * other's passkey, and so may one beside the account turning passkey-only.
+ * A passkey-only account left with none gets this one back, and the removal
+ * is refused as {@link assertKeepsAPasskey} refuses it.
+ */
+export async function keepLastPasskey(ctx: AuthHookCtx): Promise<void> {
+  if (ctx.path !== '/passkey/delete-passkey') return
+  const key = ctx.request ?? ctx.headers
+  const row = key && removing.get(key)
+  if (!row || (ctx.context as { returned?: unknown }).returned instanceof Error) return
+  const user = await ctx.context.internalAdapter.findUserById(row.userId) as PasskeyOnlyUser | null
+  if (!user?.passkeyOnly || await passkeyCount(ctx as unknown as EndpointCtx, row.userId) > 0) return
+  const { id: _id, ...passkey } = row
+  await ctx.context.adapter.create({ model: 'passkey', data: passkey })
+  throw authRefusal('invalid_input', { field: 'passkeys' })
 }
 
 /** What an after-hook reads of the route it ran for. */

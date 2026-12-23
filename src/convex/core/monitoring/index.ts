@@ -118,7 +118,7 @@ export interface CheckInOptions {
    */
   schedule?: CronSchedule
   /** How long the run took, in milliseconds. */
-  durationMs?: number
+  duration?: number
 }
 
 /**
@@ -181,7 +181,7 @@ export async function checkIn(job: string, options: CheckInOptions = {}): Promis
     monitor: job,
     status: options.status ?? 'ok',
     ...options.schedule ? { schedule: options.schedule } : {},
-    ...options.durationMs !== undefined ? { durationMs: options.durationMs } : {},
+    ...options.duration !== undefined ? { durationMs: options.duration } : {},
     ...environment ? { environment } : {},
   }))
   if (!sent) logBackend('warn', 'monitoring.report_failed', `A check-in of "${job}" could not be posted to the monitoring service; the job went on.`)
@@ -245,13 +245,13 @@ export function withCheckIn<Ctx, Args extends unknown[], Result>(
     const started = Date.now()
     try {
       const result = await handler(ctx, ...args)
-      await checkIn(job, { schedule, durationMs: Date.now() - started })
+      await checkIn(job, { schedule, duration: Date.now() - started })
       return result
     }
     catch (error) {
       await Promise.all([
         reportError(error, { tags: { 'backend.job': monitorSlug(job) } }),
-        checkIn(job, { status: 'error', schedule, durationMs: Date.now() - started }),
+        checkIn(job, { status: 'error', schedule, duration: Date.now() - started }),
       ])
       throw error
     }

@@ -63,8 +63,10 @@ export interface UseAdminUsersReturn extends AdminListReturn<AdminUser> {
   roles: ComputedRef<string[]>
   /** The role chosen in the drawer: the open account's until changed. */
   role: Ref<string>
-  /** Why the account is banned, as typed. */
+  /** Why the account is banned, as typed: the person reads it in the email about the ban. */
   banReason: Ref<string>
+  /** Keep the reason from the person. The email then says that it is withheld. */
+  withholdReason: Ref<boolean>
   /** How long the ban lasts. */
   banFor: Ref<BanLength>
   /** The question a ban waits on, for a dialog to answer. */
@@ -156,10 +158,12 @@ export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsers
 
   const role = ref('user')
   const banReason = ref('')
+  const withholdReason = ref(false)
   const banFor = ref<BanLength>('forever')
   /** Open an account, its ban fields fresh. */
   function open(userId: string): void {
     banReason.value = ''
+    withholdReason.value = false
     banFor.value = 'forever'
     view.open(userId)
   }
@@ -183,13 +187,14 @@ export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsers
     roles: computed(() => toValue(options.roles) ?? ['user', 'admin']),
     role,
     banReason,
+    withholdReason,
     banFor,
     confirmation,
     saveRole: user => act('role', () => withReauthentication(() => admin.setRole(user.id, role.value)), () => t('user.roleSaved')),
     ban: async (user) => {
       if (running.value || !(await confirmation.ask(t('user.banConfirm', { name: nameOf(user) })))) return false
       const expiresIn = BAN_DURATIONS[banFor.value]
-      return act('ban', () => withReauthentication(() => admin.ban(user.id, { reason: banReason.value, ...(expiresIn ? { expiresIn } : {}) })), () => t('user.bannedDone'))
+      return act('ban', () => withReauthentication(() => admin.ban(user.id, { reason: banReason.value, withholdReason: withholdReason.value, ...(expiresIn ? { expiresIn } : {}) })), () => t('user.bannedDone'))
     },
     unban: user => act('unban', () => withReauthentication(() => admin.unban(user.id)), () => t('user.unbanned')),
     allowSignInCodes: async (user) => {

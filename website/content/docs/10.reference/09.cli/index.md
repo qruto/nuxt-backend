@@ -331,14 +331,15 @@ Push `billing.catalog.ts` to the provider, archive what the catalog dropped, and
 
 | Flag | Effect |
 |---|---|
-| `--env <environment>` | `sandbox` or `production`: the billing environment to sync. Without it, the one the deployment bills in. `--env production` takes `--yes` |
+| `--prod` | Sync the live catalog, and write the production deployment |
+| `--env <environment>` | `sandbox` or `production`: the billing environment, where it is not the deployment's own. `--prod --env sandbox` syncs the test catalog for the production deployment of a [demo](/docs/ship/deploy/staging) |
 | `--webhook <url>` | Point the webhook endpoint elsewhere than the deployment's `/billing/events`; `off` leaves it alone |
 | `--force` | Store the endpoint's secret over a `BILLING_WEBHOOK_SECRET` the deployment already holds |
 | `--adopt <key>=<id>` | Take over objects the provider already has, each by its catalog key and id, comma-separated |
 
 <!-- generated:cli-billing-sync (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --env production --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, or the webhook's secret could not be stored; `2` on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer, or, on Polar, the deployment whose credit balances are checked first.
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --prod --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, or the webhook's secret could not be stored; `2` on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer, or, on Polar, the deployment whose credit balances are checked first.
 
 <!-- /generated:cli-billing-sync -->
 

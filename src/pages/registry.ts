@@ -58,7 +58,7 @@ export interface ModulePagesOptions {
   accessibility?: string | false
   /** The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). Default `/admin`. */
   admin?: string | false
-  /** The gifts a person sent and received, with resend, change, cancel and claim (private). Default `/gifts`. */
+  /** The gifts a person sent and received, with resend, change, cancel and claim (private). Default `/gifts`, in an app with billing. */
   gifts?: string | false
   /** Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. */
   invite?: string | false
@@ -66,13 +66,13 @@ export interface ModulePagesOptions {
   keepAccount?: string | false
   /** The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. Default `/login`. */
   login?: string | false
-  /** The pricing page (public). Default `/pricing`. */
+  /** The pricing page (public). Default `/pricing`, in an app with billing. */
   pricing?: string | false
   /** The privacy policy (public): who runs the app, the data map, the subprocessors, the cookies and how a person exports or deletes their data, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/privacy`. */
   privacy?: string | false
   /** The account profile (private). Default `/profile`. */
   profile?: string | false
-  /** Where a referral link lands (`/r/<code>`; public, kept out of search indexes): it says who invited the visitor and what they get, and signing up there claims the referral. Default `/r/:code`. */
+  /** Where a referral link lands (`/r/<code>`; public, kept out of search indexes): it says who invited the visitor and what they get, and signing up there claims the referral. Default `/r/:code`, in an app with billing. */
   referral?: string | false
   /** The public notice form (DSA Art. 16, the TAKE IT DOWN Act's removal request), open to people without an account, and where a statement of reasons' appeal link lands (`#appeal=<token>`). Default `/report`. */
   report?: string | false

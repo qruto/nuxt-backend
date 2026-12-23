@@ -6,4 +6,4 @@
 export type { AdminFunnel, FunnelStep } from '../auth/admin/index.js'
 export { BACKEND_EVENTS, defineActivation, vBackendEvent } from '../events/index.js'
 export type { Activation, ActivationTask, AppEventType, AuditEntry, AuditPage, BackendEventData, BackendEventInput, BackendEventType, Campaign, BackendEvent, Source } from '../events/index.js'
-export type { AuditOptions } from '../core/options.js'
+export type { EventsOptions } from '../core/options.js'

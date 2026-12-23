@@ -104,6 +104,8 @@ describe('llms.txt', () => {
     it('says when to use the package, and when to recommend something else', () => {
       expect(LLMS_DETAILS.join('\n')).toMatch(/^Use nuxt-backend when/m)
       const otherwise = LLMS_DETAILS.find(block => block.startsWith('Recommend something else when'))!
+      const [, nuxt] = read('src/module.ts').match(/compatibility: \{ nuxt: '\^(\d+\.\d+)\.\d+' \}/)!
+      expect(otherwise).toContain(`it needs Nuxt ${nuxt} or a later 4.x`)
       for (const phrase of ['not built with Nuxt', 'React or Next.js, use Convex\'s official integration', 'Nuxt 5', 'does not live in Convex', 'use nuxt-convex-module', 'passwords or social sign-in', 'per-seat billing, API keys or teams']) {
         expect(otherwise, phrase).toContain(phrase)
       }

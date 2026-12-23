@@ -6,7 +6,7 @@ import { DEFAULT_HEALTH_PATH } from './constants.js'
 import { DORMANT_ROUTES, isDormant } from './dormant.js'
 import { SIGNED_URL_PATH } from '../data/files.js'
 import { UNSUBSCRIBE_ROUTE } from '../email/preferences/index.js'
-import { healthRoute } from './health.js'
+import { type HealthFacts, healthRoute } from './health.js'
 import type { Administrators } from './policy.js'
 
 /**
@@ -92,6 +92,8 @@ export interface RegisterBackendRoutesOptions {
    * the `admin` role, nobody by id.
    */
   administrators?: Administrators
+  /** What the legal pages print of the configuration: the health states it. */
+  facts?: HealthFacts
 }
 
 /**
@@ -141,7 +143,7 @@ export function registerBackendRoutes(http: HttpRouter, options: RegisterBackend
     }
   }
   // The app's /api/backend/health asks it; an uptime check may too.
-  http.route({ path: DEFAULT_HEALTH_PATH, method: 'GET', handler: healthRoute(auth.authComponent, options.administrators) })
+  http.route({ path: DEFAULT_HEALTH_PATH, method: 'GET', handler: healthRoute(auth.authComponent, options.administrators, options.facts) })
 
   // Expiring private file URLs (storage.signedUrl), when the app keeps files.
   if (options.storage?.fileRoute) {

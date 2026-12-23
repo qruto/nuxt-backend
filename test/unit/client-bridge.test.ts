@@ -87,6 +87,13 @@ describe('Convex component client bridge', () => {
     expect(setup({ canInvite: vi.fn() })).not.toThrow()
   })
 
+  it('takes an invitation\'s length in milliseconds, and refuses one that reads as seconds', () => {
+    const setup = (invitationExpiresIn: unknown) => () => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, workspaces: { invitationExpiresIn } } as never)
+    expect(setup(7 * 86_400_000)).not.toThrow()
+    // 0.6 took seconds: seven days of them is ten minutes here.
+    for (const wrong of [7 * 86_400, 0, Number.NaN, '7 days']) expect(setup(wrong), String(wrong)).toThrow('`workspaces.invitationExpiresIn` is a number of milliseconds, an hour at least')
+  })
+
   it('takes its paths from the generated file, and refuses an authOptions.basePath and a path that is not one', async () => {
     const queryBuilder = vi.fn(definition => definition)
     const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, paths: { auth: '/auth', acceptInvitation: '/join' } })

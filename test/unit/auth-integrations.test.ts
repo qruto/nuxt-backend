@@ -318,7 +318,7 @@ describe('workspace invitation email', () => {
 
   it('maps the package\'s own workspace options onto the plugin, and passes nothing else through', async () => {
     const onWorkspaceCreated = vi.fn(async () => {})
-    const options = buildAuthOptions(fakeDb, { workspaces: { invitationExpiresIn: 3600, sendInvitationEmail: vi.fn() } as never }, { account, ctx: mutationCtx(), email: emailSpy(), onWorkspaceCreated })
+    const options = buildAuthOptions(fakeDb, { workspaces: { invitationExpiresIn: 3_600_000, sendInvitationEmail: vi.fn() } as never }, { account, ctx: mutationCtx(), email: emailSpy(), onWorkspaceCreated })
     const plugin = orgPluginOptions(options) as unknown as { invitationExpiresIn: number, organizationHooks: { afterCreateOrganization: (data: unknown) => Promise<void> } }
     expect(plugin.invitationExpiresIn).toBe(3600)
     expect(Object.keys(plugin).sort()).toEqual(['invitationExpiresIn', 'organizationHooks', 'sendInvitationEmail'])
@@ -522,7 +522,7 @@ describe('OTP rate limits', () => {
   it('the request guard ignores other routes and requests without an address', async () => {
     const limit = vi.fn(async (_ctx: unknown, _name: string, _options?: { key?: string }) => ({ ok: false }))
     const guard = otpGuard({ ctx: mutationCtx(), rateLimiter: { limit } })
-    await guard({ path: '/sign-in/email', body: otp })
+    await guard({ path: '/sign-out', body: otp })
     await guard({ path: '/email-otp/send-verification-otp', body: { type: 'sign-in' } })
     expect(limit).not.toHaveBeenCalled()
   })
@@ -1025,7 +1025,7 @@ describe('privileged route rate limits', () => {
     const limit = vi.fn(async (_ctx: unknown, _name: string, _options?: { key?: string }) => ({ ok: false }))
     const guard = routeGuard({ ctx: mutationCtx(), rateLimiter: { limit } })
 
-    for (const path of ['/sign-in/email', '/organization/list', '/organization/set-active', '/passkey/register']) {
+    for (const path of ['/sign-out', '/organization/list', '/organization/set-active', '/passkey/register']) {
       await guard({ path, context: signedIn('user_1') })
     }
     expect(limit).not.toHaveBeenCalled()

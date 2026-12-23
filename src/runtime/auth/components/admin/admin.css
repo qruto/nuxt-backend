@@ -265,7 +265,7 @@
     [data-admin='table'] :where(tr),
     :where([data-admin]) table :where(tr) {
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       border-bottom: 1px solid var(--bk-edge);
     }
 
@@ -273,6 +273,8 @@
     :where([data-admin]) table :where(th, td) {
       border-bottom: 0;
       padding: 0.3rem 0.4rem;
+      /* A long address breaks instead of pushing the table past the screen. */
+      overflow-wrap: anywhere;
     }
   }
 

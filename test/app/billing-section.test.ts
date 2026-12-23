@@ -124,6 +124,23 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     expect(wrapper.findAll('[data-settings="section-billing"] button')).toHaveLength(0)
   })
 
+  it('shows the withdrawal button while a purchase is in its withdrawal period, and its receipt once the plan is gone', async () => {
+    expect((await mountSection()).find('[data-withdrawal="root"]').exists()).toBe(false)
+    backend.state.queries['backend:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now(), endsAt: Date.now() + 864e5 } }
+    backend.stub('backend:withdraw', () => {
+      backend.state.queries['backend:getBilling'] = billingRead({ subscription: null })
+      backend.state.queries['backend:getWithdrawal'] = { period: null }
+      return { withdrawnAt: Date.now() }
+    })
+    const wrapper = await mountSection()
+    await wrapper.find('[data-withdrawal="button"]').trigger('click')
+    await wrapper.find('[data-withdrawal="confirm-button"]').trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:withdraw')).toEqual([{ subscriptionId: 'sub_1' }])
+    expect(wrapper.find('[data-settings="plan-status"]').exists()).toBe(false)
+    expect(wrapper.find('[data-withdrawal="done"]').exists()).toBe(true)
+  })
+
   it('tells the listener and the reader when the cancel flow, with save offers on, cancels the plan', async () => {
     backend.state.queries['backend:getBilling'] = subscription({}, { saveOffers: true })
     backend.stub('backend:cancelSubscription', () => ({ canceled: true, endsAt: null }))

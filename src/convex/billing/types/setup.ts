@@ -80,7 +80,7 @@ export interface BillingComponents {
       trialLeft: FunctionReference<'query', 'internal', { ownerUserId: string, entityId: string, holdMs: number }, boolean>
       /** Record that a subscription of this entity started its owner's trial. */
       markTrialUsed: FunctionReference<'mutation', 'internal', { ownerUserId: string, entityId: string }, null>
-      claimWelcome: FunctionReference<'mutation', 'internal', { address: string, entityId: string }, boolean>
+      claimWelcome: FunctionReference<'mutation', 'internal', { address: string, previous?: string[], entityId: string }, boolean>
       /**
        * Count one discount-code attempt for an entity before the provider is
        * asked, in a fixed window of at most `max`: the window's start, or the
@@ -144,8 +144,8 @@ export interface BillingComponents {
       reservePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, 'reserved' | 'busy' | 'taken' | 'closed'>
       releasePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, null>
       beginCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, boolean>
-      endCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
-      refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
+      pauseCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, null>
+      refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, null>
       markClaimed: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, claimOrderId?: string }, null>
       markRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, Gift[]>
@@ -455,13 +455,13 @@ export interface SetupBillingConfig {
     input: { recipientEmail: string, purchaserUserId: string, purchaserEntityId: string },
   ) => Promise<true | { allowed: false, message?: string }> | true | { allowed: false, message?: string }
   /**
-   * How many gifts one purchaser may buy in a window: `max` paid gifts in
-   * `days` days (default 10 in 30). A stolen card that can buy gifts for
+   * How many gifts one purchaser may buy: `rate` paid gifts per `period`,
+   * in milliseconds (default 10 in 30 days). A stolen card that can buy gifts for
    * strangers is a way to cash it out, and a claimed gift can't be taken
    * back, so the cap holds whatever rate limiter the app passes. A further
    * purchase is `rate_limited` (`limit: 'gifts'`).
    */
-  giftLimit?: { max?: number, days?: number }
+  giftLimit?: { rate?: number, period?: number }
   /**
    * Pick a server-side discount for a plan's checkout: the key of a
    * catalog discount, or `null` for none. It runs on every checkout of a

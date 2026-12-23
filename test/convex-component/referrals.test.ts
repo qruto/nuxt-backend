@@ -11,6 +11,7 @@ import { getBackendError } from '#hub/errors'
 import type { AdminReferrals, Referrals } from '#hub/referrals'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { exportedAccount } from '../helpers/account-export'
 
 // The referral program end to end on the fake provider: a person's code made on
 // first ask, the claim a new account makes, the discount the checkout carries
@@ -69,7 +70,7 @@ vi.mock('../fixtures/registration/backend/config.generated', async (original) =>
       ...config,
       referrals: {
         rewards: { referred: { discount: 'friend' }, referrer: { pack: 'credits500' } },
-        hold: 14 * 24 * 60 * 60 * 1000,
+        hold: 19 * 24 * 60 * 60 * 1000,
         caps: { perReferrer: 2 },
       },
     },
@@ -185,7 +186,7 @@ describe('a person\'s code', () => {
     const ada = await asUser(t, { email: 'ada@example.com', name: 'Ada Lovelace' })
     const first = await ada.mutation(fn<'mutation'>('backend:ensureReferralCode'), {}) as { code: string, sharePages: boolean, program: { referred: unknown, referrer: unknown, holdDays: number } }
     expect(first.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/)
-    expect(first).toMatchObject({ sharePages: true, program: { holdDays: 14, referred: { kind: 'discount', name: 'A friend\'s welcome', percentOff: 25 }, referrer: { kind: 'pack', name: '500 credits' } } })
+    expect(first).toMatchObject({ sharePages: true, program: { holdDays: 19, referred: { kind: 'discount', name: 'A friend\'s welcome', percentOff: 25 }, referrer: { kind: 'pack', name: '500 credits' } } })
     expect(await codeOf(ada)).toBe(first.code)
     // A visitor with no account reads it, a pasted link and a lower-case code included.
     for (const typed of [first.code, first.code.toLowerCase(), `${SITE}/r/${first.code}`]) {
@@ -297,7 +298,7 @@ describe('the first paid order', () => {
     }))
     await settle()
     expect(await mine(ada)).toMatchObject({ claimed: 0, held: 0, rewarded: 0 })
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     await sweep()
     expect(await rewardsOf(ada)).toEqual([])
     expect(await mine(ada)).toMatchObject({ rewarded: 0 })
@@ -309,7 +310,7 @@ describe('the reward', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const grace = await friendOf(await codeOf(ada), 'grace@example.com')
     await payPro(grace)
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     const before = await creditsOf(ada)
     await sweep()
     await settle()
@@ -325,7 +326,7 @@ describe('the reward', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const grace = await friendOf(await codeOf(ada), 'grace@example.com')
     await payPro(grace)
-    vi.setSystemTime(Date.now() + 13 * DAY)
+    vi.setSystemTime(Date.now() + 18 * DAY)
     await sweep()
     expect(await rewardsOf(ada)).toEqual([])
     expect(await mine(ada)).toMatchObject({ held: 1 })
@@ -338,7 +339,7 @@ describe('the reward', () => {
       const friend = await friendOf(code, `${name}@example.com`)
       await payPro(friend)
     }
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     const before = await creditsOf(ada)
     await sweep()
     await settle()
@@ -355,7 +356,7 @@ describe('abuse checks', () => {
     const friends: Caller[] = []
     for (const name of ['a', 'b', 'c', 'd', 'e']) friends.push(await friendOf(code, `${name}@example.com`))
     await payPro(friends[4]!)
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     await sweep()
     await settle()
     // The fifth claim in the hour was flagged: held, not rewarded.
@@ -382,12 +383,12 @@ describe('the account\'s data', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const code = await codeOf(ada)
     const grace = await friendOf(code, 'grace@example.com')
-    const data = await t.query(components.backend.account.exportData, { userId: ada.userId }) as { referralCode: { code: string }, referrals: Array<Record<string, unknown>>, referredBy: unknown, accessTickets: unknown[] }
+    const data = await exportedAccount(t, components.backend, ada.userId) as { referralCode: { code: string }, referrals: Array<Record<string, unknown>>, referredBy: unknown, accessTickets: unknown[] }
     expect(data.referralCode).toMatchObject({ code })
     expect(data.referrals).toHaveLength(1)
     expect(data.referredBy).toBeNull()
     expect(JSON.stringify(data.referrals)).not.toContain(grace.userId)
-    const graceData = await t.query(components.backend.account.exportData, { userId: grace.userId }) as { referredBy: { code: string, state: string } | null }
+    const graceData = await exportedAccount(t, components.backend, grace.userId) as { referredBy: { code: string, state: string } | null }
     expect(graceData.referredBy).toMatchObject({ code, state: 'claimed' })
   })
 
@@ -395,7 +396,7 @@ describe('the account\'s data', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const code = await codeOf(ada)
     await payPro(await friendOf(code, 'grace@example.com'))
-    vi.setSystemTime(Date.now() + 15 * DAY)
+    vi.setSystemTime(Date.now() + 20 * DAY)
     await sweep()
     await settle()
     expect(await mine(ada)).toMatchObject({ rewarded: 1 })

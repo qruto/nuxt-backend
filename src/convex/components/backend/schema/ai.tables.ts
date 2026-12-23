@@ -89,8 +89,9 @@ export const aiTables = {
     .index('streamId', ['streamId'])
     // Maintenance: finished requests past their window.
     .index('status_createdAt', ['status', 'createdAt'])
-    // An account's erasure.
-    .index('userId', ['userId']),
+    // An account's erasure, and a workspace's.
+    .index('userId', ['userId'])
+    .index('entityId', ['entityId']),
   /**
    * Who owns each chat thread (`ai.chat`): the thread lives in the app's
    * Agent component, this row says which chat, billing entity (or `app`)
@@ -155,7 +156,7 @@ export const aiTables = {
   /**
    * What the safety classifier flagged (`defineBackend({ ai: { moderation } })`):
    * categories only, never the content, until `expiresAt` (the app's
-   * `moderation.log.days`). `userId` is who the content came from, `owner`
+   * `moderation.log.ttl`). `userId` is who the content came from, `owner`
    * the billing entity, `subject` and `stage` the app's id of what was
    * checked and where. The admin console's Moderation tab lists them.
    */
@@ -488,6 +489,11 @@ export const jobTables = {
     wake: v.optional(v.string()),
     /** When the queue's next sweep is due. Past or absent: none is on its way, and the next job arms one. */
     sweepAt: v.optional(v.number()),
+  }),
+  // The next starts of the line, one row a pick writes: everyone who waits
+  // reads their place from it, never the line itself.
+  jobStarts: defineTable({
+    starts: v.array(v.object({ jobId: v.string(), at: v.optional(v.number()), held: v.optional(v.literal(true)) })),
   }),
   jobModels: defineTable({
     model: v.string(),

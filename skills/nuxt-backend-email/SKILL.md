@@ -48,7 +48,7 @@ change follows.
   `brand.address`: the law asks for it.
 - Use `doubleOptIn: true` for newsletters. `softOptIn` adds paying customers, for the app's own similar
   products only; it is not consent.
-- `email: { caps: { perWeek, quietHours, sunsetAfterDays } }` limits emails with a topic, lifecycle emails
+- `email: { caps: { perWeek, quietHours, sunsetAfter } }` limits emails with a topic, lifecycle emails
   and notification emails. Sign-in codes and emails without a topic always go out.
 - The profile page has the choices; `useEmailPreferences()` builds another. `/unsubscribe` is mounted.
 - Rules by country: https://nuxt-backend.dev/docs/ship/compliance/email-law.

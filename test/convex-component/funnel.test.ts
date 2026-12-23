@@ -11,6 +11,7 @@ import { setupAdmin } from '#hub/admin'
 import type { AuditPage, Source } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
 import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
+import { exportedAccount } from '../helpers/account-export'
 
 // The growth funnel over the mounted component: every event the app's
 // audit instance records is counted inside the deployment (sign-up,
@@ -286,12 +287,12 @@ describe('how people heard about the app', () => {
     const ada = await asUser(t)
     await ada.mutation(recordSource, { touch: { campaign: 'Autumn' }, answer: 'other', detail: 'A zine at the library' })
     await recordAs(ada, { type: 'app.strip_published' })
-    const data = await t.query(components.backend.account.exportData, { userId: ada.userId }) as { funnel: Record<string, unknown>, experiments: unknown[] }
+    const data = await exportedAccount(t, components.backend, ada.userId) as { funnel: Record<string, unknown>, experiments: unknown[] }
     expect(data.funnel).toMatchObject({ userId: ada.userId, campaign: 'autumn', answer: 'other', detail: 'A zine at the library', activatedAt: expect.any(Number), week: expect.any(Number) })
     expect(data.funnel).not.toHaveProperty('_id')
     expect(data.experiments).toEqual([])
     const grace = await asUser(t)
-    expect(await t.query(components.backend.account.exportData, { userId: grace.userId })).toMatchObject({ funnel: null, experiments: [] })
+    expect(await exportedAccount(t, components.backend, grace.userId)).toMatchObject({ funnel: null, experiments: [] })
   })
 
   test('is the person\'s own: refused signed out and to a visit', async () => {

@@ -172,6 +172,25 @@ describe('a ban', () => {
     expect(trail.of('admin.user_unbanned')).toEqual([{ type: 'admin.user_unbanned', actor: { userId: root.userId }, subjectId: ada.userId }])
   })
 
+  it('tells the person by email why, until when and how to contest it, and only that the reason is withheld when it must be', async () => {
+    const flow = await authFlow()
+    const ada = await flow.signedIn('ada@example.com')
+    const grace = await flow.signedIn('grace@example.com')
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const banned = () => flow.sent.filter(entry => entry.name === 'accountBanned').map(entry => entry.data)
+    await flow.post('/admin/ban-user', { userId: ada.userId, banReason: 'You posted an address.', banExpiresIn: 3600 }, { cookie: root.cookie })
+    expect(banned()).toEqual([{ email: 'ada@example.com', reason: 'You posted an address.', until: expect.any(Number), contactUrl: expect.stringMatching(/\/legal\/privacy$/) }])
+
+    await flow.post('/admin/ban-user', { userId: grace.userId, banReason: 'Card fraud, case 12', withholdReason: true }, { cookie: root.cookie })
+    expect(banned()[1]).toEqual({ email: 'grace@example.com', contactUrl: expect.any(String) })
+    // The administrators still read it on the account.
+    expect(flow.db.user!.find(user => user.id === grace.userId)?.banReason).toBe('Card fraud, case 12')
+
+    // A refused ban tells nobody anything.
+    await flow.post('/admin/ban-user', { userId: root.userId, banReason: 'No' }, { cookie: root.cookie })
+    expect(banned()).toHaveLength(2)
+  })
+
   it('records a ban until lifted with no end', async () => {
     const trail = recorder()
     const flow = await authFlow({ runtime: { audit: trail.audit as never } })

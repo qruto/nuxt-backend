@@ -110,16 +110,19 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
 
+  // Not while the session is still unknown: someone's gifts may be there.
+  const nothing = computed(() => !billing.listGifts || (signedOut.value && auth?.isLoading.value !== true))
+
   const read = useLiveQuery(billing.listGifts, () => (signedOut.value ? 'skip' : { direction: 'received' as const }))
   const received = computed<ReceivedGift[] | undefined>(() => {
     // Signed out, or without the query deployed, there is nothing to list.
-    if (signedOut.value || !billing.listGifts) return []
+    if (nothing.value) return []
     // Server-side null = claimless caller (auth handshake) — treat as empty.
     return read.data.value === null ? [] : read.data.value as ReceivedGift[] | undefined
   })
   const sentRead = useLiveQuery(billing.listGifts, () => (signedOut.value ? 'skip' : { direction: 'sent' as const }))
   const sent = computed<SentGift[] | undefined>(() => {
-    if (signedOut.value || !billing.listGifts) return []
+    if (nothing.value) return []
     return sentRead.data.value === null ? [] : sentRead.data.value as SentGift[] | undefined
   })
 
@@ -145,7 +148,7 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
     return false
   })
 
-  const combined = combineState({ reads: [read, sentRead], actions: actions })
+  const combined = combineState({ reads: [read, sentRead], actions: actions, ...(auth ? { session: auth } : {}) })
   return {
     received,
     unclaimed,

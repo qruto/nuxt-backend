@@ -97,6 +97,7 @@ provideAdminUsersContext({
   roles: () => users.roles.value,
   role,
   banReason: users.banReason,
+  withholdReason: users.withholdReason,
   banFor: users.banFor,
   saveRole: user => act(() => users.saveRole(user), () => emit('role-changed', user.id, role.value)),
   ban: user => run(() => users.ban(user), () => emit('banned', user.id)),

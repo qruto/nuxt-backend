@@ -33,6 +33,10 @@ interface BackendHealth {
   capabilities: Partial<Record<string, string>>
   /** The merchant of record billing sells through (`BILLING_PROVIDER`), while billing is in use: the legal pages name it. */
   merchant?: MerchantName
+  /** The withdrawal button is on (`billing.lifecycle.withdrawal`): the terms mention it. */
+  withdrawal?: true
+  /** The services that check content (`ai.moderation`), by their key in the processors' registry: the legal pages list them. */
+  moderation?: string[]
   detail?: Partial<Record<string, { reason: string, missingEnv: string[], top: string | null }>>
 }
 
@@ -51,6 +55,16 @@ export interface HealthHints {
   deployment?: string | null
   /** Whether the app reports errors itself: an error-reporting SDK wired with a DSN. */
   monitoring?: boolean
+}
+
+/**
+ * What `defineBackend` was told that the legal pages print, which no env says.
+ *
+ * @internal
+ */
+export interface HealthFacts {
+  withdrawal?: boolean
+  moderation?: string[]
 }
 
 /**
@@ -160,12 +174,18 @@ async function isAdmin(ctx: GenericActionCtx<GenericDataModel>, auth: HealthAuth
  *
  * @internal
  */
-export async function backendHealth(ctx: GenericActionCtx<GenericDataModel>, request: Request, auth?: HealthAuth, administrators: Administrators = DEFAULT_HEALTH_ADMINISTRATORS): Promise<BackendHealth> {
+export async function backendHealth(ctx: GenericActionCtx<GenericDataModel>, request: Request, auth?: HealthAuth, administrators: Administrators = DEFAULT_HEALTH_ADMINISTRATORS, facts: HealthFacts = {}): Promise<BackendHealth> {
   const env = runtimeEnv()
   const statuses = detectCapabilities(deploymentLayerContext(env, readHealthHints(request.url)))
   const detail = parseBackendEnvironment(env.BACKEND_ENVIRONMENT) === 'development' || await isAdmin(ctx, auth, administrators)
   const health: BackendHealth = detail ? capabilityHealth(statuses, { detail: true }) : capabilityHealth(statuses)
-  return health.capabilities.billing && health.capabilities.billing !== 'missing' ? { ...health, merchant: merchantOf(env.BILLING_PROVIDER) } : health
+  const sells = Boolean(health.capabilities.billing) && health.capabilities.billing !== 'missing'
+  return {
+    ...health,
+    ...sells ? { merchant: merchantOf(env.BILLING_PROVIDER) } : {},
+    ...sells && facts.withdrawal ? { withdrawal: true } : {},
+    ...facts.moderation?.length ? { moderation: facts.moderation } : {},
+  }
 }
 
 /** The merchant of record `BILLING_PROVIDER` names, Polar unless it names another. */
@@ -179,9 +199,9 @@ function merchantOf(value: string | undefined): MerchantName {
  *
  * @internal
  */
-export function healthRoute(auth?: HealthAuth, administrators?: Administrators) {
+export function healthRoute(auth?: HealthAuth, administrators?: Administrators, facts?: HealthFacts) {
   return httpActionGeneric(async (ctx, request) => {
-    const health = await backendHealth(ctx, request, auth, administrators)
+    const health = await backendHealth(ctx, request, auth, administrators, facts)
     return Response.json(health, {
       status: health.status === 'failing' ? 503 : 200,
       headers: { 'Cache-Control': 'no-store' },

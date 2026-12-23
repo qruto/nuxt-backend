@@ -87,7 +87,7 @@ In development you call the same models as in production, at their real price. O
 
 ## Before you launch
 
-- Push your catalog to production: `npx nuxt-backend billing sync --env production --yes`.
+- Push your catalog to production: `npx nuxt-backend billing sync --prod --yes`.
 - Set a spending limit [at the gateway](/docs/build/ai/models/gateway#cap-what-the-gateway-spends) and one [for each day](/docs/build/ai/models#cap-the-daily-spend).
 - Decide how you [check content](/docs/build/ai/content-safety) and what you do about [reports](/docs/ship/compliance/moderation).
 - [Label what a model made](/docs/build/ai/provenance). EU law asks for it from 2 August 2026 ([what it says](/docs/ship/compliance/ai-transparency), which is not legal advice).

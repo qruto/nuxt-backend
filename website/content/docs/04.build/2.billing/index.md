@@ -37,9 +37,9 @@ The provider is the merchant of record: it sells to your customer in its own nam
 
 ## Turn it on
 
-1. Put your provider's test token in `.env.local` as `BILLING_ACCESS_TOKEN` ([Polar](/docs/build/billing/providers/polar#link-it)).
-2. Add `billing: { catalog, products }` to `backend/backend.ts` ([Set up billing](/docs/build/billing/setup)).
-3. Run `npx nuxt-backend billing sync`.
+1. Run `npx nuxt-backend add billing`. It writes a first catalog and turns billing on in `backend/backend.ts` ([Set up billing](/docs/build/billing/setup)).
+2. Put your provider's test token in `.env.local` as `BILLING_ACCESS_TOKEN` ([Polar](/docs/build/billing/providers/polar#link-it)).
+3. Run `npx nuxt-backend env push`, then `npx nuxt-backend billing sync`.
 4. Open `/pricing` and pay with the card `4242 4242 4242 4242`.
 
 ## Choose how you charge

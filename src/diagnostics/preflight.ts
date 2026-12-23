@@ -108,8 +108,8 @@ function siteUrlFinding(siteUrl: string | undefined, onDeployment: OnDeployment)
  */
 export function billingWebhookSecretHint(prod?: boolean): string {
   const command = prod === undefined
-    ? '`npx nuxt-backend billing sync` (with `--env production` for production)'
-    : `\`npx nuxt-backend billing sync${prod ? ' --env production --yes' : ''}\``
+    ? '`npx nuxt-backend billing sync` (with `--prod` for production)'
+    : `\`npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}\``
   return `Run ${command}: it creates the provider webhook for /billing/events and stores its secret on the deployment, never printed.`
 }
 

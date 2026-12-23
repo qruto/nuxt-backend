@@ -126,6 +126,20 @@ describe('gift lifecycle (component)', () => {
     expect((await t.query(api.gifts.get, { giftId: claimed }))?.status).toBe('claimed')
   })
 
+  test('a refund never ends a gift its recipient started to claim, and a cancellation is ended only by itself', async () => {
+    const giftId = await createGift()
+    await t.mutation(api.gifts.markPaid, { giftId })
+    const until = now() + 60_000
+    expect(await t.mutation(api.gifts.beginCancel, { giftId, until })).toBe(true)
+    // One cancellation at a time, and only the one that holds the gift lets it go.
+    expect(await t.mutation(api.gifts.beginCancel, { giftId, until: until + 1 })).toBe(false)
+    await t.mutation(api.gifts.refuseCancel, { giftId, until: until + 1 })
+    expect(await t.mutation(api.gifts.startClaim, { giftId, userId: 'u', entityId: 'org-1' })).toBe(false)
+    await t.mutation(api.gifts.refuseCancel, { giftId, until })
+    expect(await t.mutation(api.gifts.startClaim, { giftId, userId: 'u', entityId: 'org-1' })).toBe(true)
+    expect(await t.mutation(api.gifts.markRefunded, { giftId })).toBe(false)
+  })
+
   test('listByEmail matches case-insensitively, and lists only paid and claimed gifts', async () => {
     const paid = await createGift()
     await t.mutation(api.gifts.markPaid, { giftId: paid })

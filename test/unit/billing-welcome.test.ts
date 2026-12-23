@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { backendError } from '#hub/errors'
 import type { BillingContext } from '../../src/convex/billing/context'
 import { createWelcomeCredits, welcomeKey } from '../../src/convex/billing/welcome'
+import { keyedHash } from '../../src/convex/core/secrets'
 import { sha256Hex } from '../../src/convex/core/tokens'
 
 // The welcome grant's every outcome, over stand-ins for the ledger and the
@@ -26,13 +27,17 @@ function welcome(options: { grant?: typeof WELCOME | null, deleting?: boolean, c
   return { ...createWelcomeCredits(context, { refund }, { queueWelcome }), ctx, scheduler, refund, queueWelcome, runMutation }
 }
 
-afterEach(() => vi.restoreAllMocks())
+beforeEach(() => vi.stubEnv('AUTH_SECRET', '200:current-secret,100:older-secret'))
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+})
 
 describe('queueing the welcome grant', () => {
   it('claims the owner\'s one grant by their address\'s hash, tags and dots out, then queues it', async () => {
     const credits = welcome()
     await credits.queue(credits.ctx, 'ws_1', OWNER)
-    expect(credits.runMutation).toHaveBeenCalledWith('ref:claimWelcome', { address: await sha256Hex('adalovelace@example.com'), entityId: 'ws_1' })
+    expect(credits.runMutation).toHaveBeenCalledWith('ref:claimWelcome', { address: await keyedHash('current-secret', 'welcome:adalovelace@example.com'), previous: [await keyedHash('older-secret', 'welcome:adalovelace@example.com'), await sha256Hex('adalovelace@example.com')], entityId: 'ws_1' })
     expect(credits.queueWelcome).toHaveBeenCalledWith(credits.ctx, 'ws_1')
   })
 

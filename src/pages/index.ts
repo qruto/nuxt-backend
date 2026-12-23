@@ -60,6 +60,17 @@ export function isPageOff(pages: ModulePagesOptions | undefined, key: BackendPag
 }
 
 /**
+ * The `pages` option of an app that has these domains: a page of a domain
+ * the app lacks is off, wherever the option moved it.
+ *
+ * @internal
+ */
+export function pagesOf(pages: ModulePagesOptions | undefined, capabilities: { billing: boolean }): ModulePagesOptions {
+  const off = BACKEND_PAGE_DEFS.filter(def => def.capability && !capabilities[def.capability]).map(def => [def.key, false])
+  return { ...pages, ...Object.fromEntries(off) }
+}
+
+/**
  * What is wrong with a `pages` option, one sentence per problem; none when
  * every value is a path or `false`. Every page mounts unless its key is
  * `false`; any other value, `true` included, and the whole option set to

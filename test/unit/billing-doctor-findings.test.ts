@@ -102,7 +102,7 @@ describe('doctor\'s production catalog check', () => {
     const [sandbox] = await productionCatalogFindings(root, 'sandbox')
     expect(sandbox).toMatchObject({ id: 'billing-catalog-production', status: 'warn', message: 'The catalog has no production id for pro:year, meter credits: once production bills in the production environment, their checkout is refused.' })
     const [live] = await productionCatalogFindings(root, 'production')
-    expect(live).toMatchObject({ status: 'fail', message: 'The catalog has no production id for pro:year, meter credits: production refuses their checkout.', fixHint: expect.stringContaining('billing sync --env production') })
+    expect(live).toMatchObject({ status: 'fail', message: 'The catalog has no production id for pro:year, meter credits: production refuses their checkout.', fixHint: expect.stringContaining('billing sync --prod') })
   })
 
   it('passes once every price and meter has its production id', async () => {

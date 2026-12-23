@@ -35,8 +35,7 @@ Everything here is a key of `defineBackend` in `backend/backend.ts`, and the pac
 - Joining the waitlist is not consent to marketing. Only people who ticked launch news may get it.
 - From server code: `backend.access.invites.create(ctx, { label, maxUses, expiresAt })`, and
   `backend.access.admit(ctx, { emails, label })`, which sends no email. Call them from `admin` functions.
-- Links for members: `export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets({ … }).api`
-  in `backend/backend.ts`, then `useMemberTicket()`.
+- Links for members: `access: { memberTickets: { uses, lifetime } }`, then `useMemberTicket()`.
 
 ## Offers
 
@@ -49,7 +48,7 @@ Everything here is a key of `defineBackend` in `backend/backend.ts`, and the pac
   `backend.billing.applyDiscount(ctx, { entityId, discount })`: it checks nobody, so decide and record who gets it first.
 - A campaign link is `/pricing?discount=CODE&utm_source=…`. On your own page, pass `useCampaign().checkoutOptions` on.
 - Gifts: `/gifts`, `<GiftForm>`, or `useGifts().send('credits500', { recipientEmail })`. Limit them with
-  `billing: { canGift, giftLimit }`. A cancel needs `withReauthentication`. Every provider but Creem.
+  `billing: { canGift, giftLimit: { rate, period } }`. A cancel needs `withReauthentication`. Every provider but Creem.
 - A plan for a while: `gift: { months: [1, 3, 12] }` on a plan, or `trial: { interval: 'day', count: 14, pass: true }` for
   every new workspace. Both need a free plan.
 - Referrals: `referrals: { rewards, hold, caps }` in `defineBackend`, then `<ReferralCard />`. There is no

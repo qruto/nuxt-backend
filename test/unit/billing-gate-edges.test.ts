@@ -195,7 +195,7 @@ describe('billing not launched', () => {
 
   it('names a production deployment with a token but no production catalog, and refuses its sales by that reason', async () => {
     vi.stubEnv('BACKEND_ENVIRONMENT', 'production')
-    // The catalog has only its sandbox entry: `billing sync --env production` never ran.
+    // The catalog has only its sandbox entry: `billing sync --prod` never ran.
     const unlaunched = setupBilling(components, config)
     expect(unlaunched.launch).toEqual({ launched: false, reason: 'no_catalog' })
     const getPricing = unlaunched.api.getPricing as unknown as { _handler: (ctx: unknown, args: object) => Promise<{ launched?: boolean }> }

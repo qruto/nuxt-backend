@@ -1,8 +1,8 @@
 import type { LabelTree } from '../format.js'
 
-/** `<UsageHistory>`: metered consumption. `title` is empty, as in `history`. `{unit}` is the meter's unit (see the `credits` group). */
+/** `<UsageHistory>`: metered consumption. An empty `title` renders no heading, as in `history`. `{unit}` is the meter's unit (see the `credits` group). */
 const USAGE_LABELS = {
-  title: '',
+  title: 'Usage',
   units: '{count} {unit}',
   empty: 'No usage recorded yet.',
   loading: 'Loading…',

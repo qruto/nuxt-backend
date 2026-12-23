@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { authFlow, memoryLimiter } from '../helpers/auth-flow'
+import { crossDomain } from '@convex-dev/better-auth/plugins'
+import { authFlow, memoryLimiter, ORIGIN } from '../helpers/auth-flow'
 
 // The request guards against a caller who authenticates with
 // `Authorization: Bearer` and no cookie. The convex plugin's bearer hook turns
@@ -277,6 +278,40 @@ describe('a credential that resolves to no session', () => {
     const flow = await authFlow()
     expect((await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' })).status).toBe(401)
     expect(flow.limiter.limit).not.toHaveBeenCalled()
+  })
+})
+
+describe('the guards read the session the route reads', () => {
+  // The route's cookie reader trims around the name and unquotes the value.
+  it.each([
+    ['a space before the =', (cookie: string) => cookie.replace('=', ' =')],
+    ['a tab before the =', (cookie: string) => cookie.replace('=', '\t=')],
+    ['spaces on both sides', (cookie: string) => `  ${cookie.replace('=', ' = ')} `],
+    ['a quoted value', (cookie: string) => `${cookie.replace('=', '="')}"`],
+    ['a pair without a value ahead of it', (cookie: string) => `junk; ${cookie}`],
+    ['the plain cookie', (cookie: string) => cookie],
+  ])('whatever the spelling of the cookie: %s', async (_, spell) => {
+    const flow = await authFlow()
+    const person = await flow.signedIn()
+    const cookie = spell(person.cookie.split('; ').find(pair => pair.includes('session_token'))!)
+    // The route takes the cookie…
+    expect((await (await flow.get('/get-session', { cookie })).json() as { user: { id: string } }).user.id).toBe(person.userId)
+    // …and so does the guard in front of it.
+    flow.impersonate(person.token)
+    const response = await flow.get('/passkey/generate-register-options', { cookie })
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ code: 'forbidden', reason: 'impersonating' })
+  })
+
+  it('and the header an app\'s cross-domain plugin moves into the cookie', async () => {
+    const flow = await authFlow({ build: { authOptions: { plugins: [crossDomain({ siteUrl: ORIGIN })] } } })
+    const person = await flow.signedIn()
+    const request = () => flow.auth.handler(new Request(`${ORIGIN}/api/auth/passkey/generate-register-options`, {
+      headers: { 'origin': ORIGIN, 'better-auth-cookie': person.cookie },
+    }))
+    expect((await request()).status).toBe(200)
+    flow.impersonate(person.token)
+    expect((await request()).status).toBe(403)
   })
 })
 

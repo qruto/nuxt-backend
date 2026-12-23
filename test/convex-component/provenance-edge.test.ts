@@ -186,6 +186,27 @@ describe('signing that cannot be done', () => {
   })
 })
 
+describe('an image whose metadata takes no source type', () => {
+  const xmpOf = (length: number) => new TextEncoder().encode(`http://ns.adobe.com/xap/1.0/\0<rdf:RDF>${' '.repeat(length)}</rdf:RDF>`)
+  const fullJpeg = () => {
+    const xmp = xmpOf(65_450)
+    const size = xmp.length + 2
+    return Uint8Array.of(0xFF, 0xD8, 0xFF, 0xE1, size >> 8, size & 0xFF, ...xmp, 0xFF, 0xDA, 0, 2, 0xFF, 0xD9)
+  }
+  test.each([
+    ['a JPEG whose XMP packet is full', fullJpeg],
+    ['a PNG cut off after its signature', () => PNG.slice(0, 8)],
+  ])('is stored all the same: %s', async (_, image) => {
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const bytes = image()
+    const storageId = await ada.action(ref.store, { shape: 'bytes', bytes: bytes.buffer as ArrayBuffer })
+    // Its own bytes are all there; what credentials it takes are added around them.
+    expect((await storedBytes(t, storageId)).length).toBeGreaterThanOrEqual(bytes.length)
+    expect(await ada.query(ref.provenanceOf, { storageId })).toMatchObject({ models: ['test/image'] })
+  })
+})
+
 describe('the file ctx.storeImage takes', () => {
   test('may be bytes alone: the type is read from them, never declared', async () => {
     const t = appUnderTest()

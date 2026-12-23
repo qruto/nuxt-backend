@@ -98,9 +98,10 @@ export interface AdminListContext<Context, Slots> {
 export interface AdminUsersContext extends AdminListContext<AdminUsersSlotContext, AdminUsersSlots> {
   /** The roles the drawer offers, an account's own included. */
   roles: () => string[]
-  /** The role chosen in the drawer, the ban's reason and length. */
+  /** The role chosen in the drawer, the ban's reason, whether the person is told it, and its length. */
   role: Ref<string>
   banReason: Ref<string>
+  withholdReason: Ref<boolean>
   banFor: Ref<'day' | 'week' | 'month' | 'forever'>
   saveRole: (user: AdminUser) => Promise<boolean>
   ban: (user: AdminUser) => Promise<void>

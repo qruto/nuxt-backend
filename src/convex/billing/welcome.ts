@@ -1,6 +1,7 @@
 import { backendEnvironment, isSandboxAddress } from '../core/delivery.js'
 import { type Stage, isLive } from '../core/environment.js'
 import { logBackend } from '../core/log.js'
+import { authSecrets, keyedHash, liveSecrets } from '../core/secrets.js'
 import { sha256Hex } from '../core/tokens.js'
 import type { BillingContext } from './context.js'
 import type { BillingCredits } from './credits.js'
@@ -11,8 +12,9 @@ import type { RunWriteCtx } from './types/base.js'
 // plan): granted once per person, as the first workspace of an owner (or an
 // account, with `billTo: 'user'`) first starts on the free plan, as soon as
 // the reverse trial begins, not when it ends. The person is their address,
-// tags and dots taken out, kept as a hash, as the reverse trial keys it: a
-// second workspace of the same owner, or an account made again, gets none.
+// tags and dots taken out, kept for a year as a hash under the auth secret,
+// so nobody can look an address up in it: a second workspace of the same
+// owner, or an account made again, gets none.
 // The grant is the credit ledger's, keyed `welcome:<entityId>`, and the
 // ledger takes a key once: a retried grant, or a second start that raced the
 // first, gives nothing more. No billing provider is asked, so an app with
@@ -60,8 +62,11 @@ export function createWelcomeCredits(
     // An owner with no address is no person to count once, as the reverse trial skips one.
     if (!grant || !owner.email) return
     try {
-      const address = await sha256Hex(trialAddress(owner.email))
-      if (!await ctx.runMutation(cache.claimWelcome, { address, entityId })) return
+      // Under every live secret, so a grant made before a rotation is still found after it, and as 0.6 hashed it, without one.
+      const person = trialAddress(owner.email)
+      const [address, ...previous] = await Promise.all(liveSecrets(authSecrets()).map(secret => keyedHash(secret, `welcome:${person}`)))
+      if (!address) throw new Error('[nuxt-backend] Welcome credits need AUTH_SECRET: the address they went to is kept under it.')
+      if (!await ctx.runMutation(cache.claimWelcome, { address, previous: [...previous, await sha256Hex(person)], entityId })) return
       await freePlan.queueWelcome(ctx as QueueCtx, entityId)
     }
     catch (error) {

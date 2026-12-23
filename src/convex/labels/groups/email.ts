@@ -67,6 +67,18 @@ const EMAIL_LABELS = {
     warning: 'If this wasn\'t you, sign that device out now.',
     action: 'Review your devices',
   },
+  // An administrator banned the account (DSA Art. 17).
+  accountBanned: {
+    subject: 'Your account is banned',
+    intro: 'We banned your account. You can\'t sign in until we lift the ban.',
+    introUntil: 'We banned your account until {date}. You can\'t sign in before then.',
+    reason: 'Why: {reason}',
+    withheld: 'We can\'t tell you the reason.',
+    person: 'A person on our team made this decision; no automated tool decided it.',
+    contest: 'If you think this is wrong, write to us and say why. Our privacy policy says how to reach us.',
+    action: 'How to reach us',
+    redress: 'You can also take the decision to a court. For content on a platform in the EU, a certified out-of-court dispute settlement body can review it too.',
+  },
   // A passkey-only account's recovery code signed in.
   passkeyRecovered: {
     subject: 'Your recovery code was used',

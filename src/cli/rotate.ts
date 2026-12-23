@@ -135,7 +135,7 @@ async function resetBillingSecret(rootDir: string, prod: boolean): Promise<{ sec
   if (!('url' in plan)) return { refusal: 'skip' in plan ? plan.skip : plan.refusal }
   const client: BillingProvider = createBillingProvider(target.provider, { apiKey: target.accessToken, environment: target.environment, fetch: (input, init) => globalThis.fetch(input, init) })
   const endpoint = await client.webhooks?.find(plan.url)
-  if (!endpoint || !client.rotateSecret) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --env production --yes' : ''}\` to create it.` }
+  if (!endpoint || !client.rotateSecret) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}\` to create it.` }
   return client.rotateSecret(endpoint.id)
 }
 

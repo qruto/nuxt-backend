@@ -236,11 +236,12 @@ describe('workspaces', () => {
     const backend = mockBackend({ user: {}, workspaces: [{ id: 'ws1', name: 'Personal' }, { id: 'ws2', name: 'Acme', role: 'member' }], activeWorkspace: 'ws2' })
     const workspace = inSetup(() => useWorkspace())
     await workspace.leave()
-    expect(workspace.current.value).toBeNull()
+    // The session goes on in another of theirs.
+    expect(workspace.current.value?.id).toBe('ws1')
     expect(backend.state.workspaces.map(workspace => workspace.id)).toEqual(['ws1'])
 
     await expect(workspace.leave('ws1')).rejects.toThrow('Something went wrong.')
-    expect(backend.state.activeWorkspace).toBeNull()
+    expect(backend.state.activeWorkspace).toBe('ws1')
   })
 
   it('accepts an invitation sent to the account, makes its workspace active, and reads it as gone after', async () => {

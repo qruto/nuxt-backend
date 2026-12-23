@@ -8,6 +8,7 @@ import { logBackend } from '../../core/log.js'
 import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
+import { needsAttention } from './alerts.js'
 import { grantCreditsIn, lapseSubscriptionIn, reversedOf, takeBack } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { claimOf, logDelivery } from './webhooks.js'
@@ -495,10 +496,26 @@ export const applyDelivery = mutation({
     if (logged.outcome === 'refused') {
       logBackend('warn', 'billing.delivery_refused', `A delivery from ${provider} (${type ?? 'billing'}, ${delivery.deliveryId}) was refused: the app's records do not show which billing entity it is for, so nobody got anything. If it was sold through a payment link or in the dashboard, refund it there, and open the checkout from the app instead. For an account deleted since, nothing is left to do.`)
     }
+    if (!quiet && await paidForNothing(ctx, delivery, result.outcomes)) {
+      await needsAttention(ctx, 'billing_delivery', `Someone paid at ${provider} and got nothing: the app could not tell whose order it is, or could not read it. Find it in the admin console's Webhooks tab, then give them what they bought, or refund it at ${provider}.`)
+    }
     await logDelivery(ctx, { service: 'billing', sender: provider, deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...logged }, now)
     return result
   },
 })
+
+/** Whether a delivery was a paid order that gave nobody anything: refused, though not for an entity deleted since, or unreadable. */
+async function paidForNothing(ctx: MutationCtx, { events, reads = [], unreadable = [] }: Pick<ApplyDeliveryArgs, 'events' | 'reads' | 'unreadable'>, outcomes: string[]): Promise<boolean> {
+  if (unreadable.some(event => event.kind === 'order')) return true
+  const refused = events.some((event, index) => outcomes[index] === 'refused' && (event.type === 'order.paid' || (event.type === 'refetch' && event.kind === 'order')))
+  if (!refused) return false
+  for (const event of [...events, ...reads]) {
+    if (event.type !== 'order.paid' || event.order.amount <= 0) continue
+    const { entityId } = event
+    if (!entityId || !await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entityId)).first()) return true
+  }
+  return false
+}
 
 /**
  * What the delivery log records of a delivery that wrote: `ok`, its claim;
@@ -600,6 +617,7 @@ export const settleEffect = mutation({
       return false
     }
     const failed = attempts >= EFFECT_ATTEMPTS
+    if (failed) await needsAttention(ctx, 'billing_effect', 'Something a payment owed (an email, a grant, your `billing:event` hook) failed five times and waits. The `billing.effect_failed` lines of the log say why: fix it, then run `npx nuxt-backend doctor --fix`.')
     await ctx.db.patch('billingEffects', row._id, failed
       ? { status: 'failed', attempts, leaseUntil: undefined, errorCode }
       : { attempts, leaseUntil: undefined, errorCode, nextAttemptAt: now + BACKOFF_MS[attempts - 1]! })
@@ -659,8 +677,24 @@ export async function scheduleRunner(ctx: MutationCtx, handle: string, at: numbe
     await ctx.scheduler.cancel(marker.scheduledId)
   }
   const scheduledId = await ctx.scheduler.runAt(Math.max(at, Date.now()), handle as FunctionHandle<'action'>, {})
-  if (marker) await ctx.db.patch('billingEffectRunners', marker._id, { scheduledId, at })
-  else await ctx.db.insert('billingEffectRunners', { scheduledId, at })
+  if (marker) await ctx.db.patch('billingEffectRunners', marker._id, { scheduledId, at, handle })
+  else await ctx.db.insert('billingEffectRunners', { scheduledId, at, handle })
+}
+
+/**
+ * Start the outbox runner again when its chain of runs broke: an action runs
+ * at most once, so a run the platform dropped, or one that threw before it
+ * scheduled the next, would leave paid orders' effects waiting for the next
+ * delivery. The hourly maintenance asks. One read where billing never ran;
+ * nothing starts while a run waits or works, nor while no effect is due.
+ */
+export async function reviveRunner(ctx: MutationCtx, now: number): Promise<void> {
+  const marker = await ctx.db.query('billingEffectRunners').first()
+  if (!marker?.handle) return
+  const run = (await ctx.db.system.get('_scheduled_functions', marker.scheduledId))?.state.kind
+  if (run === 'pending' || run === 'inProgress') return
+  const due = () => ctx.db.query('billingEffects').withIndex('status_nextAttemptAt', q => q.eq('status', 'pending').lte('nextAttemptAt', now)).first()
+  if (run === 'failed' || await due()) await scheduleRunner(ctx, marker.handle, now)
 }
 
 /** Schedule the outbox runner (`handle`) at `at`, unless a run already waits for that time or sooner: what a runner asks once it is done. */

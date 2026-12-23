@@ -65,6 +65,8 @@ export const backend = defineBackend({
     // The onboarding sequence below, once an account exists. The packaged
     // welcome email has already gone out.
     'user:created': (ctx, user) => backend.workflows.start(ctx, internal.backend.onSignup, { userId: user.id, email: user.email, name: user.name }),
+    // The strips of a deleted workspace go with it. The package erases what it keeps itself.
+    'workspace:deleted': (ctx, { workspace }) => ctx.scheduler.runAfter(0, internal.strips.eraseFor, { workspaceId: workspace.id }),
     // A member who was removed, or left, stops showing up on the workspace's strips (presence.ts).
     'member:removed': (ctx, { workspace, userId }) => ctx.runMutation(internal.presence.leaveWorkspace, { workspaceId: workspace.id, userId }),
   },

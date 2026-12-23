@@ -10,7 +10,7 @@ import {
 import { logBackend } from '../../core/log.js'
 import { inboxRowFields, vContactDelivery } from '../../email/inbound/validators.js'
 import type { Doc } from './_generated/dataModel.js'
-import { env, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { env, mutation, type MutationCtx, query } from './_generated/server.js'
 import { resendClient } from './email.js'
 
 /**
@@ -37,12 +37,6 @@ const FORGET_BATCH = 200
  * rather than read past the limit.
  */
 const FORGET_BYTES_RESERVE = 4 * 1024 * 1024
-
-/** The most rows one account's export carries of each kind. */
-const EXPORT_ROWS_MAX = 500
-
-/** About the most bytes one account's export reads of each kind of message, beside everything else the export reads. */
-const EXPORT_BYTES_MAX = 2 * 1024 * 1024
 
 /** How old a reply address's clock may get before handing the address out again moves it to now: a day, so the year it is kept counts from about its last email, without a write for every email. */
 const REPLY_ADDRESS_REFRESH_MS = 24 * 60 * 60 * 1000
@@ -301,37 +295,6 @@ export const consoleRows = query({
   },
 })
 
-/** A message as an export carries it: its own fields, without the store's. */
-function exported<T extends { _id: unknown, _creationTime: unknown }>(row: T): Omit<T, '_id' | '_creationTime'> {
-  const { _id, _creationTime, ...fields } = row
-  return fields
-}
-
-/**
- * What the component keeps of an account, for its export: the contact
- * messages it sent and the mail it sent to the app (the reply addresses, which
- * hold only a token, a thread and a person, are left out).
- *
- * @internal
- */
-export async function inboundRows(ctx: QueryCtx, userId: string): Promise<{ contactMessages: unknown[], inboundMessages: unknown[] }> {
-  return {
-    contactMessages: (await newest(ctx, ctx.db.query('contactMessages').withIndex('userId_sentAt', q => q.eq('userId', userId)).order('desc'))).map(({ ref: _ref, ...row }) => exported(row)),
-    inboundMessages: (await newest(ctx, ctx.db.query('inboundMessages').withIndex('userId_receivedAt', q => q.eq('userId', userId)).order('desc'))).map(row => exported(row)),
-  }
-}
-
-/** The newest rows a read yields for an export: up to {@link EXPORT_ROWS_MAX}, and about {@link EXPORT_BYTES_MAX} read. */
-async function newest<Row>(ctx: QueryCtx, rows: AsyncIterable<Row>): Promise<Row[]> {
-  const from = (await ctx.meta.getTransactionMetrics()).bytesRead.used
-  const kept: Row[] = []
-  for await (const row of rows) {
-    kept.push(row)
-    if (kept.length >= EXPORT_ROWS_MAX || (await ctx.meta.getTransactionMetrics()).bytesRead.used - from >= EXPORT_BYTES_MAX) break
-  }
-  return kept
-}
-
 /**
  * The inbound part of an erasure: the messages the account sent and those
  * sent from its address, and the reply addresses made for it, in batches.
@@ -341,7 +304,7 @@ async function newest<Row>(ctx: QueryCtx, rows: AsyncIterable<Row>): Promise<Row
  *
  * @internal
  */
-export async function forgetInbound(ctx: MutationCtx, { userId, email }: { userId?: string, email?: string }): Promise<boolean> {
+export async function forgetInbound(ctx: MutationCtx, { userId, email, workspaces = [] }: { userId?: string, email?: string, workspaces?: readonly string[] }): Promise<boolean> {
   let left = FORGET_BATCH
   /** Delete what a read yields while the batch lasts; `false` once it ran out. */
   async function drain<Table extends 'contactMessages' | 'inboundMessages' | 'replyAddresses'>(table: Table, rows: AsyncIterable<Doc<Table>>): Promise<boolean> {
@@ -364,6 +327,7 @@ export async function forgetInbound(ctx: MutationCtx, { userId, email }: { userI
           () => drain('inboundMessages', ctx.db.query('inboundMessages').withIndex('from_receivedAt', q => q.eq('from', email))),
         ]
       : []),
+    ...workspaces.map(workspaceId => () => drain('inboundMessages', ctx.db.query('inboundMessages').withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)))),
     ...(userId ? [() => drain('replyAddresses', ctx.db.query('replyAddresses').withIndex('userId_thread', q => q.eq('userId', userId)))] : []),
   ]
   for (const read of reads) {

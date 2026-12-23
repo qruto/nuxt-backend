@@ -84,6 +84,16 @@ describe('the health route', () => {
     expect((await backendHealth(ctxOf(null), request())).merchant).toBeUndefined()
   })
 
+  it('states what the legal pages print of the configuration: the withdrawal button while the app sells, and the services that check content', async () => {
+    const facts = { withdrawal: true, moderation: ['contentSafety'] }
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, BILLING_ACCESS_TOKEN: 't' })
+    expect(await backendHealth(ctxOf(null), request(), undefined, undefined, facts)).toMatchObject(facts)
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD })
+    const unsold = await backendHealth(ctxOf(null), request(), undefined, undefined, { withdrawal: true, moderation: [] })
+    expect(unsold).not.toHaveProperty('withdrawal')
+    expect(unsold).not.toHaveProperty('moderation')
+  })
+
   it('adds the app\'s own report: a DSN its server sees makes monitoring live', async () => {
     deploymentEnv({ CONVEX_CLOUD_URL: CLOUD })
     expect((await backendHealth(ctxOf(null), request('?monitoring=1'))).capabilities.monitoring).toBe('live')

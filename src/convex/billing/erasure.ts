@@ -1,3 +1,4 @@
+import type { FunctionReturnType } from 'convex/server'
 import { logBackend } from '../core/log.js'
 import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import { namedEntity } from './pipeline/apply.js'
@@ -19,8 +20,8 @@ const iso = (at: number | null): string | null => at === null ? null : new Date(
 // marks each entity as deleting first, so the subscription that ends when
 // its customer goes starts no free plan again.
 
-/** The most orders an export lists per billing entity: the newest ones. */
-const EXPORT_ORDERS_MAX = 100
+/** The orders an export reads at once, per billing entity. */
+const EXPORT_ORDERS_PAGE = 100
 
 /** The most of an entity's newest orders an erasure reads to tell whether a subscription ever charged. */
 const CHARGED_ORDERS_READ = 100
@@ -31,8 +32,10 @@ export function createBillingErasure(
   forgetEntity: (ctx: RunWriteCtx, entityId: string) => Promise<void>,
 ) {
   /** The billing entities that go with an account: the workspaces it was the only member of, or itself when billed on its own. */
-  const entitiesOf = ({ userId, deleted }: { userId: string, deleted: readonly string[] }): string[] =>
-    billTo === 'user' ? [userId] : [...deleted]
+  const entitiesOf = ({ userId, deleted }: { userId?: string, deleted: readonly string[] }): string[] => {
+    if (billTo === 'workspace') return [...deleted]
+    return userId ? [userId] : []
+  }
 
   /**
    * An entity's customer at the provider: deleted where the provider can
@@ -112,21 +115,31 @@ export function createBillingErasure(
   /**
    * The provider customer of every entity that goes with the account,
    * deleted or its subscriptions cancelled at the provider
-   * ({@link deleteCustomer}), then its quota counts and cache. A customer
+   * ({@link deleteCustomer}), then its records and cache, and those kept
+   * under an id that goes though the app bills by the other kind. A customer
    * already gone is fine, so it is safe to run again.
    */
   const forgetAccount: AccountBillingErasure = async (ctx, erasure) => {
-    for (const entityId of entitiesOf(erasure)) {
+    const billed = entitiesOf(erasure)
+    for (const entityId of new Set([...billed, ...erasure.deleted, ...(erasure.userId ? [erasure.userId] : [])])) {
       // Read before the records that hold its customer id go.
-      await deleteCustomer(ctx, adapter, entityId)
+      if (billed.includes(entityId)) await deleteCustomer(ctx, adapter, entityId)
       await forgetEntity(ctx, entityId)
     }
   }
 
-  /** The newest orders of one entity, as an export lists them. */
+  /** Every order of one entity, newest first, as an export lists them. */
   const ordersOf = async (ctx: RunQueryCtx, entityId: string) => {
-    const read = await ctx.runQuery(components.backend.records.ordersOf, { entityId, paginationOpts: { cursor: null, numItems: EXPORT_ORDERS_MAX } })
-    return read.page.map(order => ({ id: order.orderId, createdAt: new Date(order.paidAt).toISOString(), status: order.status, productId: order.productId, amount: order.amount, currency: order.currency, billingReason: order.reason }))
+    type OrderPage = FunctionReturnType<typeof components.backend.records.ordersOf>
+    const orders: OrderPage['page'] = []
+    let cursor: string | null = null
+    for (let isDone = false; !isDone;) {
+      const read: OrderPage = await ctx.runQuery(components.backend.records.ordersOf, { entityId, paginationOpts: { cursor, numItems: EXPORT_ORDERS_PAGE } })
+      orders.push(...read.page)
+      cursor = read.continueCursor
+      isDone = read.isDone
+    }
+    return orders.map(order => ({ id: order.orderId, createdAt: new Date(order.paidAt).toISOString(), status: order.status, productId: order.productId, amount: order.amount, currency: order.currency, billingReason: order.reason }))
   }
 
   /** A subscription as the export writes it: what the records keep, its times as ISO dates like its orders'. */

@@ -1,6 +1,6 @@
 ---
 title: Deploy to production
-description: "Take your app live with `npx nuxt-backend deploy`: what the command does, what stays yours, the build command for your host, the same deploy by hand, and which values live where."
+description: "Take your app live with npx nuxt-backend deploy: what the command does, what stays yours, the build command for your host, the same deploy by hand, and which values live where."
 kind: how-to
 capability: hosting
 source: src/cli/deploy.ts
@@ -119,7 +119,7 @@ Set the [build command](#the-build-command) on your host, and deploy.
 
 ### Switch the providers over
 
-- **Billing:** `npx nuxt-backend billing sync --env production --yes` creates the live products and the webhook. Commit `backend/billing.generated.ts` and deploy again ([Go live](/docs/build/billing/setup#go-live)).
+- **Billing:** `npx nuxt-backend billing sync --prod --yes` creates the live products and the webhook. Commit `backend/billing.generated.ts` and deploy again ([Go live](/docs/build/billing/setup#go-live)).
 - **Email:** verify your domain at Resend, set `EMAIL_FROM`, and run `npx nuxt-backend email sync --prod --yes` ([Go to production](/docs/build/email/resend#go-to-production)).
 - **The rest, if you use it:** [bot protection](/docs/build/auth/sign-in/bots), the [AI gateway](/docs/build/ai/models/gateway#go-to-production) and [error reports](/docs/operate/sentry).
 
@@ -189,11 +189,11 @@ The app deploys like any Nuxt 4 app. These are the hosts we check:
 | Host | Checked | What to know |
 |---|---|---|
 | [Vercel](/docs/ship/deploy/vercel) | nuxt-backend.dev runs there | The bot check is invisible |
-| A Node server | CI builds the starter and serves it on every pull request | Your proxy must set `x-forwarded-for`, and pass on the `Host` the browser asked for |
+| A Node server | CI builds the starter and serves it on every pull request | Your proxy must add the visitor to `x-forwarded-for`, and pass on the `Host` the browser asked for |
 | Netlify, Cloudflare and other hosts Nitro supports | Not by us | The build command and the values above are all it needs |
 
 ::warning
-Behind a proxy of your own, set `x-forwarded-for` to the visitor's address, and put `PROTECTION_PROOF_SECRET` on both sides. Without them, all your visitors share one [rate limit per address](/docs/ship/security/rate-limits#what-is-limited-already). Links are built on the `Host` header, never on `x-forwarded-host`, because anyone can send that one.
+Put `PROTECTION_PROOF_SECRET` on both sides, and check that your host passes on [the visitor's address](/docs/ship/security/rate-limits#the-visitors-address). Without them, all your visitors share one rate limit per address. Links are built on the `Host` header, never on `x-forwarded-host`, because anyone can send that one.
 ::
 
 ## Related

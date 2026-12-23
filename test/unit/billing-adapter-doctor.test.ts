@@ -119,7 +119,18 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
 
   it('leaves the local ids and key alone under --prod, whose production checks read production\'s', async () => {
     const misshapen = app({ sandbox: { studio: 'prod_s' } })
-    expect(ids(await adapterBillingFindings(misshapen, CATALOG, { BILLING_ACCESS_TOKEN: 'sk_test_1' }, 'stripe', 'sandbox', { prod: true }))).toEqual(['billing-meter-usage:pass'])
+    expect(ids(await adapterBillingFindings(misshapen, CATALOG, { BILLING_ACCESS_TOKEN: 'sk_test_1' }, 'stripe', 'sandbox', { prod: true }))).toEqual(['billing-meter-usage:pass', 'billing-customer-emails:warn'])
+  })
+
+  it('reminds of the provider\'s failed-payment emails for production, where a plan is sold', async () => {
+    const reminder = async (name: 'stripe' | 'dodo' | 'creem', catalog = CATALOG, prod = true) =>
+      (await adapterBillingFindings(root, catalog, {}, name, 'sandbox', { prod })).find(entry => entry.id === 'billing-customer-emails')
+    expect((await reminder('stripe'))?.fixHint).toContain('Revenue recovery')
+    expect((await reminder('dodo'))?.fixHint).toContain('Subscription Dunning')
+    expect((await reminder('creem'))?.fixHint).toContain('billing:event')
+    expect(await reminder('dodo', CATALOG, false)).toBeUndefined()
+    // Packs alone never renew.
+    expect(await reminder('dodo', { ...CATALOG, plans: { free: CATALOG.plans!.free! } })).toBeUndefined()
   })
 
   it('warns at a meter nothing funds, as on Polar', async () => {

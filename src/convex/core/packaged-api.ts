@@ -1,5 +1,5 @@
 import type { GenericDataModel } from 'convex/server'
-import type { Access } from '../access/index.js'
+import type { AccessApi, MemberTicketsApi } from '../access/index.js'
 import type { Waitlist } from '../access/waitlist/index.js'
 import type { Ai } from '../ai/config.js'
 import type { Account } from '../auth/account/index.js'
@@ -25,5 +25,5 @@ export type PackagedApi
   = & Omit<ReturnType<typeof setupAuth<GenericDataModel>>, 'authComponent' | 'createAuth'>
     & Pick<ReturnType<typeof createFunctions<GenericDataModel>>, 'setUserRole'>
     & Account['api'] & Admin['api'] & ReportsApi & Webhooks['api'] & Email['api'] & Notifications['api'] & Audit['api']
-    & Access['api'] & Waitlist['api'] & Flags<FlagDefinitions>['api'] & Storage<GenericDataModel>['api']
+    & AccessApi & MemberTicketsApi & Waitlist['api'] & Flags<FlagDefinitions>['api'] & Storage<GenericDataModel>['api']
     & BillingDomain['api'] & Ai['api'] & ReferralsDomain['api'] & BackendPresence['api']

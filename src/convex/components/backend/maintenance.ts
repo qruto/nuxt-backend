@@ -4,7 +4,7 @@ import type { Doc, TableNames } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, query } from './_generated/server.js'
 import { logBackend } from '../../core/log.js'
 import { vBillingProvider } from './schema.js'
-import { lapseHolds } from './billing.js'
+import { lapseHolds, WELCOME_RETENTION_MS } from './billing.js'
 import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { checksIn, scheduleHeartbeat } from './monitoring.js'
 import { pruneJoins, retryMirrors, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
@@ -14,13 +14,14 @@ import { INBOUND_RETENTION_MS, REPLY_ADDRESS_RETENTION_MS } from '../../email/in
 import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from './jobs.js'
 import { ALERT_RETENTION_MS } from './alerts.js'
 import { AI_COST_RETENTION_MS } from './costs.js'
-import { KNOWN_DEVICE_RETENTION_MS } from './devices.js'
+import { keepSignedInBefore, KNOWN_DEVICE_RETENTION_MS } from './devices.js'
 import { LIFTED_SUPPRESSION_RETENTION_MS } from './suppressions.js'
 import { pruneExpired, sweepUnclaimed } from './storage.js'
 import { ANNOUNCEMENT_RETENTION_MS, pruneAnnouncements } from './announcements.js'
 import { LIFECYCLE_RUN_RETENTION_MS, pruneLifecycleRuns } from './lifecycle.js'
 import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../email/notifications/rules.js'
 import { pruneDecisions } from './reports.js'
+import { reviveRunner } from './pipeline.js'
 
 /**
  * The component's own housekeeping. Its cron (`crons.ts`) starts a pass every
@@ -106,8 +107,11 @@ export const ABANDONED_EMAIL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
  */
 export const AUDIT_EVENT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 
-/** An invitation nobody answered is kept this long after it expired, so it can still show as expired. */
+/** An invitation is kept this long after it expired, so an unanswered one can still show as expired and a settled one (accepted, rejected or canceled) in the list of whoever sent it. */
 const EXPIRED_INVITATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+
+/** Every status an invitation has. */
+const INVITATION_STATUSES = ['pending', 'accepted', 'rejected', 'canceled'] as const
 
 /** An export's record is deleted a day after it was made, its file with it if its expiry never ran; the export limit counts it until then. */
 export const ACCOUNT_EXPORT_RETENTION_MS = 24 * 60 * 60 * 1000
@@ -252,8 +256,12 @@ export const MAINTENANCE_TASKS = {
       .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - window))))
   },
 
-  invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', [ctx.db.query('invitation')
-    .withIndex('status_expiresAt', q => q.eq('status', 'pending').lt('expiresAt', startedAt - EXPIRED_INVITATION_RETENTION_MS))]),
+  invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', INVITATION_STATUSES.map(status => ctx.db.query('invitation')
+    .withIndex('status_expiresAt', q => q.eq('status', status).lt('expiresAt', startedAt - EXPIRED_INVITATION_RETENTION_MS)))),
+
+  // A welcome grant's digest, a year on.
+  welcomes: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingWelcomes', [ctx.db.query('billingWelcomes')
+    .withIndex('at', q => q.lt('at', startedAt - WELCOME_RETENTION_MS))]),
 
   // The audit trail, a year back.
   auditEvents: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'auditEvents', [ctx.db.query('auditEvents')
@@ -341,16 +349,16 @@ export const MAINTENANCE_TASKS = {
   aiCosts: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'aiCosts', [ctx.db.query('aiCosts')
     .withIndex('by_day_and_who', q => q.lt('day', startedAt - AI_COST_RETENTION_MS))]),
 
-  // What the safety classifier flagged, once the days the app keeps them (`moderation.log.days`) are over.
+  // What the safety classifier flagged, once the days the app keeps them (`moderation.log.ttl`) are over.
   aiFlags: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'aiFlags', [ctx.db.query('aiFlags')
     .withIndex('by_expiresAt', q => q.lt('expiresAt', startedAt))]),
 
   aiCostDays: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'aiCostDays', [ctx.db.query('aiCostDays')
     .withIndex('by_day_and_shard', q => q.lt('day', startedAt - AI_COST_RETENTION_MS))]),
 
-  // The devices an account signed in from, a year after each was last seen.
+  // The devices an account signed in from, a year after each was last seen; the last leaves a bare row.
   knownDevices: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'knownDevices', [ctx.db.query('knownDevices')
-    .withIndex('lastSeenAt', q => q.lt('lastSeenAt', startedAt - KNOWN_DEVICE_RETENTION_MS))]),
+    .withIndex('lastSeenAt', q => q.lt('lastSeenAt', startedAt - KNOWN_DEVICE_RETENTION_MS))], async row => keepSignedInBefore(ctx, row)),
 
   // A suppression the provider lifted, a week on: a late event from before the lift no longer comes.
   suppressions: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'suppressions', [ctx.db.query('suppressions')
@@ -468,6 +476,8 @@ export const run = internalMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const now = Date.now()
+    // Its own error: an app that dropped billing has no runner to start, and the housekeeping goes on.
+    await reviveRunner(ctx, now).catch(error => logBackend('error', 'billing.effect_failed', 'The billing effects runner stopped, and could not be started again.', error))
     const tasks: TaskName[] = []
     for (const task of Object.keys(MAINTENANCE_TASKS) as TaskName[]) {
       if (await startTask(ctx, task, now)) tasks.push(task)

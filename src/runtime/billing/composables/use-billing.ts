@@ -794,8 +794,11 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const billingRead = useLiveQuery(billing.getBilling, () => (signedOut.value ? 'skip' as const : {}))
 
+  // The server's render, and the browser until its first answer: a session may be there, so nobody is on the free plan yet.
+  const settling = () => auth?.isLoading.value === true
+
   // `undefined` while loading (or after a failed read), `null` for none.
-  const read = computed<Billing | null | undefined>(() => (signedOut.value ? null : billingRead.data.value))
+  const read = computed<Billing | null | undefined>(() => (signedOut.value ? (settling() ? undefined : null) : billingRead.data.value))
   const held = computed<Subscription | null | undefined>(() => (read.value === undefined ? undefined : read.value?.subscription ?? null))
   const subscriptions = computed<Subscription[] | undefined>(() => {
     const value = read.value
@@ -861,12 +864,13 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       const pass = held.value?.pass
       return pass ? { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: new Date(pass.startedAt), endsAt: new Date(pass.endsAt), ...(pass.trial ? { trial: true as const } : {}) } : null
     }),
-    isLoading: computed(() => !signedOut.value && billingRead.isLoading.value),
+    isLoading: computed(() => (signedOut.value ? settling() : billingRead.isLoading.value)),
     isReady: billingRead.isReady,
     isPending,
     capabilities,
     canManage,
-    canTrial: computed(() => read.value === null || read.value?.canTrial === true),
+    // A visitor is offered the trial from the first render on.
+    canTrial: computed(() => signedOut.value || read.value === null || read.value?.canTrial === true),
     saveOffers,
     softOptIn,
     canPause,

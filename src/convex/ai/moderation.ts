@@ -8,6 +8,7 @@ import { upstreamErrorOf } from './job-errors.js'
 import { DEFAULT_MODERATION_MODEL } from './model-id.js'
 import { convexGatewayModel, FALLBACK_NAME, loadSdk, meteredModel, modelIdOf, type ModelCall, modelRefusal, type ModelRoute, type ModelRouting, noticeConvexGateway, requireModelId, routeModel } from './models.js'
 import { type ContentSafety, type KnownAbuse, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
+import { quoted } from './quoting.js'
 import { type CategoryScore, classifierReading, combineReadings, flaggedCategories, inGrayBand, llamaGuardCategory, llamaGuardCode, MODERATION_CATEGORIES, type ModerationCategory, type ProviderReading, requireThresholds, thresholdsFor } from './moderation-taxonomy.js'
 
 // Content safety's check (`ai.moderate`, `ai.requireSafe`, `moderate` on a
@@ -131,8 +132,8 @@ export interface ModerationStatement {
 
 /** How long flags are kept, and whether at all (`moderation.log`). */
 export interface ModerationLog {
-  /** Days a flag is kept before the maintenance pass prunes it. Default `183`, the six months a person has to complain about a decision. */
-  days: number
+  /** How long a flag is kept before the maintenance pass prunes it, in milliseconds. Default 183 days, the six months a person has to complain about a decision. */
+  ttl: number
 }
 
 /** `defineBackend({ ai: { moderation } })`: the classifier content is checked with, and the policy over its verdicts. */
@@ -209,7 +210,7 @@ export interface ModerationOptions {
   /**
    * Keep a record of every flagged check, categories only, never the
    * content: who, what, where, under which policy, and whether it was
-   * refused. Default `{ days: 183 }`; `false` keeps none, and takes no
+   * refused. Default `{ ttl: 183 * DAY }`; `false` keeps none, and takes no
    * `escalate`. An account's erasure deletes the records about it, but for
    * those on legal hold (`legalHold`), kept under a pseudonym until they
    * expire.
@@ -217,10 +218,12 @@ export interface ModerationOptions {
   log?: ModerationLog | false
 }
 
-/** How long flags are kept unless `moderation.log` says otherwise, in days: the six months the DSA gives a person to complain about a decision (Art. 20). */
-export const DEFAULT_FLAG_DAYS = 183
+const DAY_MS = 24 * 60 * 60 * 1000
 
-/** The longest `moderation.log.days` takes: ten years. */
+/** How long flags are kept unless `moderation.log` says otherwise: the six months the DSA gives a person to complain about a decision (Art. 20). */
+const DEFAULT_FLAG_TTL = 183 * DAY_MS
+
+/** The longest `moderation.log.ttl` takes, in days: ten years. */
 const MAX_FLAG_DAYS = 3650
 
 /** Llama Guard's hazard codes, `S1` to `S14`: a policy names these or the shared categories, and a verdict naming another code is refused. */
@@ -292,21 +295,21 @@ function requireModerationConfig(config: ModerationOptions | undefined): void {
   if (config?.policy !== undefined && (typeof config.policy?.version !== 'string' || !config.policy.version.trim())) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `policy.version` names your moderation policy\'s version, such as \'2026-11-08\'.')
 }
 
-/** How many days flags are kept: `moderation.log`'s, the default, or `false` for none, which takes no escalation. */
-function flagDays(log: ModerationOptions['log'], escalating: boolean): number | false {
-  const days = log === false ? false : (log?.days ?? DEFAULT_FLAG_DAYS)
-  if (days !== false && !(Number.isInteger(days) && days >= 1 && days <= MAX_FLAG_DAYS)) throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation } }): \`log.days\` is a whole number of days from 1 to ${MAX_FLAG_DAYS}, or \`log: false\` to keep no flags.`)
-  if (days === false && escalating) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `escalate` needs the flags `log` keeps, so an escalation leaves a record: drop `log: false`, or `escalate`.')
-  return days
+/** How long flags are kept: `moderation.log`'s, the default, or `false` for none, which takes no escalation. */
+function flagTtl(log: ModerationOptions['log'], escalating: boolean): number | false {
+  const ttl = log === false ? false : (log?.ttl ?? DEFAULT_FLAG_TTL)
+  if (ttl !== false && !(Number.isFinite(ttl) && ttl >= DAY_MS && ttl <= MAX_FLAG_DAYS * DAY_MS)) throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation } }): \`log.ttl\` is a number of milliseconds from a day to ${MAX_FLAG_DAYS} days (\`183 * DAY\`), or \`log: false\` to keep no flags.`)
+  if (ttl === false && escalating) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `escalate` needs the flags `log` keeps, so an escalation leaves a record: drop `log: false`, or `escalate`.')
+  return ttl
 }
 
 /** The policy `defineBackend({ ai: { moderation } })` sets, checked where it is set. */
-export function moderationPolicy(config: ModerationOptions | undefined): { judge: (verdict: { flagged: boolean, categories: readonly string[], codes?: readonly string[] }) => { blocked: boolean, escalate: boolean, legalHold: boolean }, days: number | false, snapshot: string } {
+export function moderationPolicy(config: ModerationOptions | undefined): { judge: (verdict: { flagged: boolean, categories: readonly string[], codes?: readonly string[] }) => { blocked: boolean, escalate: boolean, legalHold: boolean }, ttl: number | false, snapshot: string } {
   requireModerationConfig(config)
   const { blockEntries, escalate } = policyLists(config)
-  const days = flagDays(config?.log, escalate.length > 0)
+  const ttl = flagTtl(config?.log, escalate.length > 0)
   requireMinorsCovered(moderationProvidersOf(config).contentSafety, blockEntries)
-  if (days === false && config?.knownAbuse) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `knownAbuse` needs the flags `log` keeps, so a match leaves its hash on record: drop `log: false`, or `knownAbuse`.')
+  if (ttl === false && config?.knownAbuse) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `knownAbuse` needs the flags `log` keeps, so a match leaves its hash on record: drop `log: false`, or `knownAbuse`.')
   const blocking = blockEntries ? new Set(blockEntries) : null
   const escalating = new Set(escalate)
   // A Llama Guard code beyond S14 is refused, whatever the policy names: it was never weighed.
@@ -320,7 +323,7 @@ export function moderationPolicy(config: ModerationOptions | undefined): { judge
       const blocked = escalated || found.length === 0 || found.some(refuses)
       return { blocked, escalate: escalated, legalHold: escalated || (blocked && found.some(entry => CHILD_EXPLOITATION.has(entry))) }
     },
-    days,
+    ttl,
     snapshot: `block ${blockEntries ? blockEntries.join(',') : 'all'}; escalate ${escalate.length > 0 ? escalate.join(',') : 'none'}`,
   }
 }
@@ -552,12 +555,12 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
 
   /** Record a flagged check: its id, or `undefined` when none is kept or the record failed, which is logged. */
   async function storeFlag(ctx: ModerationCtx, verdict: Moderation, legalHold: boolean, about: ModerationSubject, decision: Decision): Promise<string | undefined> {
-    if (policy.days === false || !flags) return undefined
+    if (policy.ttl === false || !flags) return undefined
     try {
       // In a job's step, nobody is signed in: the job's starter and owner, unless the check names its own.
       const userId = about.userId ?? ctx.job?.userId ?? (await ctx.auth?.getUserIdentity())?.subject
       const owner = about.owner ?? ctx.job?.owner
-      return await ctx.runMutation(flags.record, { ...flagRecord(verdict, { ...about, userId, owner }, decision, policyVersion), policy: policy.snapshot, ...(legalHold ? { legalHold } : {}), days: policy.days })
+      return await ctx.runMutation(flags.record, { ...flagRecord(verdict, { ...about, userId, owner }, decision, policyVersion), policy: policy.snapshot, ...(legalHold ? { legalHold } : {}), days: policy.ttl / DAY_MS })
     }
     catch (error) {
       if (verdict.escalate) logBackend('error', 'ai.flag_unrecorded', 'An escalated check could not be recorded for the Moderation tab; its content stays blocked.', error)
@@ -706,7 +709,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
     const llamaGuard = isLlamaGuard(id)
     const words = text || IMAGES_ALONE
     const content = [
-      { type: 'text' as const, text: llamaGuard ? words : `<content>\n${words}\n</content>` },
+      { type: 'text' as const, text: llamaGuard ? words : quoted('content', words) },
       ...parts,
     ]
     const sdk = await loadSdk()

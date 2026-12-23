@@ -48,7 +48,7 @@ export async function billingCheck(rootDir: string, { prod }: { prod: boolean })
   const failing = findings.filter(finding => finding.status === 'fail')
   const plan = 'code' in sync ? null : sync
   const differences = differencesOf(plan)
-  const syncCommand = `npx nuxt-backend billing sync${prod ? ' --env production --yes' : ''}`
+  const syncCommand = `npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}`
   const errors: Failure[] = failing.map(finding => ({ code: finding.id, message: finding.message, fix: finding.fix, docs: finding.docs }))
   if ('code' in sync && !failing.length) errors.push({ code: 'billing-unplanned', message: sync.message, fix: sync.fix ?? null, ...(sync.kind === 'unanswered' ? { kind: sync.kind } : {}) })
   if (differences.length) errors.push({ code: 'billing-differs', message: `The provider differs from the catalog: ${described(differences)}`, fix: syncCommand })

@@ -104,7 +104,12 @@ export interface Withdrawal {
   plan: string | null
   /** When the plan was bought, epoch ms: its checkout's confirmed renewal consent, else the subscription's start. */
   startedAt: number
-  /** When the withdrawal period ends, epoch ms: 14 days after the purchase. The period is open until then. */
+  /**
+   * When the withdrawal period ends, epoch ms: the period is open until then.
+   * The end of its last day (the 14th after the purchase, Monday where that
+   * is a weekend) in the time zone where it ends last, UTC-12, so format it
+   * there: `{ timeZone: 'Etc/GMT+12' }`, with `endsAt - 1`.
+   */
   endsAt: number
 }
 

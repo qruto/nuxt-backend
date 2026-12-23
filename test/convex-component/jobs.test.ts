@@ -380,6 +380,10 @@ describe('the line', () => {
     const c = await other.mutation(ref.create, { idea: 'c', panels: 1 })
     const d = await pro.mutation(ref.create, { idea: 'd', panels: 1 })
 
+    // Joining runs a pick: paused, it starts nothing and keeps the line's order.
+    vi.advanceTimersByTime(1)
+    await t.finishInProgressScheduledFunctions()
+
     // Paused: every job waits on the queue.
     expect(await free.query(ref.getJob, { jobId: a.jobId })).toMatchObject({ status: 'queued', waitingOn: 'paused', position: null })
 

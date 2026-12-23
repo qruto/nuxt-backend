@@ -20,12 +20,13 @@ import { defineJobQueue, type JobEnd, type JobQueue, type JobQueueOptions } from
 import type { QueueOptions } from './ai/jobs/queue.js'
 import { setupAi } from './ai/setup.js'
 import { type Account, type AccountComponents, setupAccount } from './auth/account/index.js'
+import { moderationProcessorsOf } from './auth/account/legal.js'
 import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index.js'
 import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
 import { setupAuth } from './auth/index.js'
 import type { AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
-import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuditOptions, AuthOptions, BillingOptions, EmailOptions, NotificationsOptions, ReferralsOptions, StorageOptions } from './core/options.js'
+import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuthOptions, BillingOptions, EmailOptions, EventsOptions, NotificationsOptions, ReferralsOptions, StorageOptions } from './core/options.js'
 import { setupBilling } from './billing/index.js'
 import { type ReferralComponents, type ReferralsDomain, setupReferrals } from './billing/referrals/index.js'
 import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
@@ -35,6 +36,7 @@ import { DEFAULT_ADMIN_ROLES } from './core/constants.js'
 import { dormant, DORMANT_ROUTES } from './core/dormant.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
 import { createFunctions, type FunctionsComponents } from './core/functions.js'
+import { logBackend } from './core/log.js'
 import type { BackendPaths } from './core/paths.js'
 import type { RegisteredDataModel } from './core/register.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
@@ -129,6 +131,21 @@ export interface BackendHooks {
    */
   'workspace:created'?: (ctx: BackendHookCtx, event: { workspace: Omit<Workspace, 'role'>, userId: string }) => unknown
   /**
+   * After a workspace is deleted, its members and invitations with it: erase
+   * your own rows of it here. The package erases its own, and cancels or
+   * deletes the provider's customer, in the background. It does not run for
+   * the workspaces that go with a deleted account: `'user:deleted'` tells
+   * you of that one.
+   *
+   * @guarantee
+   * - Runs: in the auth request that deleted the workspace (a mutation or action ctx)
+   * - Delivery: once per deletion; nothing runs it again when it throws
+   * - Order: after the workspace is gone and its erasure has started
+   * - When it throws: the request fails; the workspace stays deleted, and its erasure goes on
+   * - Idempotency: make the erasure safe to run again, by `workspace.id`; schedule a function that erases in batches for more rows than one transaction holds
+   */
+  'workspace:deleted'?: (ctx: BackendHookCtx, event: { workspace: Omit<Workspace, 'role'>, userId: string }) => unknown
+  /**
    * After an account joins a workspace: as its creator, through an accepted
    * invitation, or added by an owner or an administrator.
    *
@@ -143,7 +160,7 @@ export interface BackendHooks {
   /**
    * After a member is removed from a workspace, or leaves it. It does not
    * run for the members of a deleted workspace, nor for a deleted account:
-   * `'user:deleted'` tells you of that one.
+   * `'workspace:deleted'` and `'user:deleted'` tell you of those.
    *
    * @guarantee
    * - Runs: in the auth request that removed the member (a mutation or action ctx)
@@ -270,7 +287,7 @@ export interface BackendOptions extends BackendConfig {
   /** Notifications: which events notify, and on which channels. */
   notifications?: NotificationsOptions
   /** The event trail. */
-  events?: AuditOptions
+  events?: EventsOptions
   /** Launch phases, invites, the waitlist. Without it the app is open: the one phase `public`. */
   access?: AccessOptions
   /** The app's flags, by key. Checked when `backend.ts` is evaluated: a key or a definition that cannot work fails the push, naming the flag. */
@@ -452,14 +469,39 @@ function heard<Ctx, Event>(hook: ((ctx: Ctx, event: Event) => unknown) | undefin
   return hook && (async (ctx, event) => void await hook(ctx, event))
 }
 
+/** The most rooms of a person read to tell whether they are in their workspace's. */
+const MEMBER_ROOMS_MAX = 1000
+
+/**
+ * A workspace hook that first takes who lost access out of the workspace's
+ * own presence room, `workspace:<id>`, where the app turned presence on.
+ * Presence is a courtesy: its failure is logged, never the request's.
+ */
+function inWorkspaceRoom<Event extends { workspace: { id: string } }>(
+  presence: BackendPresence | undefined,
+  hook: ((ctx: BackendHookCtx, event: Event) => unknown) | undefined,
+  leave: (ctx: BackendHookCtx, room: string, event: Event) => Promise<unknown>,
+): ((ctx: BackendHookCtx, event: Event) => Promise<void>) | undefined {
+  if (!presence) return heard(hook)
+  return async (ctx, event) => {
+    await leave(ctx, `workspace:${event.workspace.id}`, event).catch(error => logBackend('warn', 'presence.leave_failed', 'Someone who lost access to a workspace may still be listed in its presence room.', error))
+    await hook?.(ctx, event)
+  }
+}
+
 /** The hooks auth calls in its own requests; one left out leaves auth its default. */
-function authHooks(hooks: BackendHooks): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onUserDeleted' | 'onWorkspaceCreated' | 'onMemberAdded' | 'onMemberRemoved'> {
+function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onUserDeleted' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
   const named: Record<string, unknown> = {
     onUserCreated: heard(hooks['user:created']),
     onUserDeleted: heard(hooks['user:deleted']),
     onWorkspaceCreated: heard(hooks['workspace:created']),
     onMemberAdded: heard(hooks['member:added']),
-    onMemberRemoved: heard(hooks['member:removed']),
+    onWorkspaceDeleted: inWorkspaceRoom(presence, hooks['workspace:deleted'], (ctx, room) => presence!.removeRoom(ctx, room)),
+    onMemberRemoved: inWorkspaceRoom(presence, hooks['member:removed'], async (ctx, room, { userId }) => {
+      // Asked first, as the component warns with both ids when the person is not in the room.
+      const rooms = await presence!.listUser(ctx, userId, false, MEMBER_ROOMS_MAX)
+      if (rooms.some(({ roomId }) => roomId === room)) await presence!.removeRoomUser(ctx, room, userId)
+    }),
   }
   return Object.fromEntries(Object.entries(named).filter(([, hook]) => hook))
 }
@@ -581,6 +623,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
   const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
+  const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
     // Ban, impersonation and the session hook know the same administrators.
@@ -591,7 +634,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     audit: events,
     account,
     access,
-    ...authHooks(hooks),
+    ...authHooks(hooks, presence),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
   const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }), forward: events.forward })
@@ -604,7 +647,6 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const authorization = createAuthorization(components)
   const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, ...administrators, billing, audit: events, rateLimiter: limits, hooks: { 'credits:low': heard(hooks['credits:low']), 'credits:exhausted': heard(hooks['credits:exhausted']) } } as SetupAiConfig) : undefined
   const referrals = billing && configured.has('referrals') ? setupReferrals(components, { ...options.referrals, billing }) : undefined
-  const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
   // With no billing nothing starts a free plan: an entity made outside the auth routes queues no function by name.
   if (!billing) onEntityCreated(createAuth, async () => {})
 
@@ -624,6 +666,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
         ai: ai ?? DORMANT_ROUTES.ai,
         storage,
         administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds },
+        facts: { withdrawal: Boolean(billing && options.billing?.lifecycle?.withdrawal), moderation: ai ? moderationProcessorsOf(options.ai?.moderation) : [] },
         ...routePaths(options.routes),
       })
     },

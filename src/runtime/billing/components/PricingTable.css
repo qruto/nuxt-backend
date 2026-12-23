@@ -46,9 +46,9 @@
   }
 
   [data-pricing='packs'] {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.7rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.9rem;
   }
 
   [data-pricing='portal'] {

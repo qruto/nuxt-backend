@@ -54,6 +54,8 @@ Your copy is used right away in place of the packaged one. An email is also list
 
 A parameter in an address is written the way Nuxt names files: `page:referral`, at `/r/:code`, becomes `app/pages/r/[code].vue`. If no file name can give the address, such as `/r/:code(\d+)`, the command says so and writes nothing.
 
+Some pages are only a frame around a component that you can't eject: `admin`, `accessibility`, `invite`, `keepAccount`, `privacy`, `referral`, `report`, `subprocessors`, `terms`, `unsubscribe` and `waitlist`. Their copy lets you change what is around it. To change what is inside, use labels, or build the page with [the composables](/docs/build/ui/customize/headless). For the admin console, `AdminUsers` and `AdminWorkspaces` are [components of their own](/docs/build/auth/admin#build-your-own-admin-page).
+
 An existing file is never overwritten, unless you add `--force`. To go back, delete your copy.
 
 ### Keep it up to date
@@ -66,7 +68,7 @@ Ejected files
                        npx nuxt-backend upgrade --diff PricingPlanCard
 ```
 
-The second command shows the changes. Copy over the ones you want, then write the new version in the first line of your file. Nothing edits your copy for you, so fixes, also for security and accessibility, reach it only this way. The old version is downloaded from jsDelivr, so this needs the network.
+The second command shows the changes. Copy over the ones you want, then write the new version in the first line of your file. Your copy imports what it needs from `#backend/runtime`, which [may change in any release](/docs/reference/nuxt/import-aliases#files-of-the-package). Nothing edits your copy for you, so fixes, also for security and accessibility, reach it only this way. The old version is downloaded from jsDelivr, so this needs the network.
 
 ## Why it works this way
 

@@ -693,18 +693,9 @@ export const sweep = internalMutation({
 /** The most rows an erasure batch touches. */
 const FORGET_BATCH = 200
 
-/**
- * The referral program's part of an account's data: its code, the referral
- * that brought it, and the referrals it brought, as states and times (never
- * who the other person is, nor the order).
- *
- * @internal
- */
-export async function referralRows(ctx: QueryCtx, userId: string) {
-  const code = await rowOfOwner(ctx, 'user', userId)
-  const brought = await ctx.db.query('referrals').withIndex('referrerId_claimedAt', q => q.eq('referrerId', userId)).take(READ_MAX)
-  const came = await ctx.db.query('referrals').withIndex('referredId', q => q.eq('referredId', userId)).first()
-  const own = (row: Referral) => ({
+/** A referral as an export carries it: its states and times, never who the other person is, nor the order. */
+export function exportedReferral(row: Referral) {
+  return {
     code: row.code,
     state: row.state,
     claimedAt: row.claimedAt,
@@ -714,22 +705,28 @@ export async function referralRows(ctx: QueryCtx, userId: string) {
     voidedAt: row.voidedAt ?? null,
     voidedFor: row.voidedFor ?? null,
     capped: row.capped === true,
-  })
+  }
+}
+
+/** An account's share code and the referral that brought it, for its export; the referrals it brought are a list of their own (exports.ts). */
+export async function exportReferral(ctx: QueryCtx, userId: string) {
+  const code = await rowOfOwner(ctx, 'user', userId)
+  const came = await ctx.db.query('referrals').withIndex('referredId', q => q.eq('referredId', userId)).first()
   return {
     referralCode: code ? { code: code.code, sharePages: code.sharePages !== false, createdAt: code.createdAt } : null,
-    referredBy: came ? own(came) : null,
-    referrals: brought.map(own),
+    referredBy: came ? exportedReferral(came) : null,
   }
 }
 
 /**
  * The referral program's part of an erasure: the account's codes and the
- * referrals it brought are deleted, with its own counter. The referral that
- * brought it stays its referrer's, without the account (voided when it was
- * not rewarded yet): only the digest of its mailbox is left, so the address
- * can't be referred again. A slot under the caps is given back only for a
- * reward not granted: one paid out stays counted. `true` while rows are
- * left.
+ * referrals it brought are deleted, with its own counter: of each, only
+ * who was referred and the digest of their mailbox stays, so neither can be
+ * referred again. The referral that brought it stays its referrer's,
+ * without the account (voided when it was not rewarded yet): only the
+ * digest of its mailbox is left, so the address can't be referred again. A
+ * slot under the caps is given back only for a reward not granted: one paid
+ * out stays counted. `true` while rows are left.
  *
  * @internal
  */
@@ -748,7 +745,9 @@ export async function forgetReferrals(ctx: MutationCtx, userId: string): Promise
   for (const row of await ctx.db.query('referrals').withIndex('referrerId_claimedAt', q => q.eq('referrerId', userId)).take(Math.max(left, 1))) {
     if (left <= 0) break
     if (row.state !== 'rewarded') await releaseSlot(ctx, row)
-    await ctx.db.delete('referrals', row._id)
+    // Out of the totals like a deleted row: nothing counts a voided one again.
+    const now = Date.now()
+    await ctx.db.replace('referrals', row._id, { code: '', referrerId: '', referredId: row.referredId, ...(row.mailbox ? { mailbox: row.mailbox } : {}), state: 'voided', terms: row.terms, claimedAt: now, voidedAt: now, voidedFor: 'account_erased' })
     await count(ctx, row, null)
     left--
   }

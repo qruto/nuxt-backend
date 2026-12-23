@@ -1113,11 +1113,13 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
   it('compares the packs credit for credit, and marks the best value', () => {
     pricingPacks.value = [
       { key: 'credits100', productId: 'prod_100', name: '100 credits', description: null, amount: 1000, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, perCredit: 10, isBestValue: false },
-      { key: 'credits500', productId: 'prod_500', name: '500 credits', description: null, amount: 4000, currency: 'eur', credits: { meter: 'credits', units: 500, rollover: true }, perCredit: 8, lessPerCredit: 20, isBestValue: true },
+      { key: 'credits500', productId: 'prod_500', name: 'Studio pack', description: null, amount: 4000, currency: 'eur', credits: { meter: 'credits', units: 500, rollover: true }, perCredit: 8, lessPerCredit: 20, isBestValue: true },
     ]
     backendConfig.billing.packs = []
     const [small, big] = mount(PricingTable).findAll('[data-pricing="pack"]')
-    expect(small!.find('[data-pricing="pack-credits"]').text()).toBe('100 credits')
+    // The name says how many already: the card says it once.
+    expect(small!.find('[data-pricing="pack-credits"]').exists()).toBe(false)
+    expect(big!.find('[data-pricing="pack-credits"]').text()).toBe('500 credits')
     expect(small!.find('[data-pricing="pack-per-credit"]').text()).toBe('€0.10 per credit')
     expect(small!.attributes('data-best-value')).toBeUndefined()
     expect(big!.attributes('data-best-value')).toBeDefined()
@@ -1129,7 +1131,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
   it('names a pack\'s units and a plan\'s by the unit the catalog gives their meter', () => {
     const pages = { one: 'page', other: 'pages' }
     pricingPacks.value = [
-      { key: 'credits100', productId: 'prod_100', name: '100 pages', description: null, amount: 1000, currency: 'eur', credits: { meter: 'pages', unit: pages, units: 100, rollover: true }, perCredit: 10, isBestValue: false },
+      { key: 'credits100', productId: 'prod_100', name: 'A hundred', description: null, amount: 1000, currency: 'eur', credits: { meter: 'pages', unit: pages, units: 100, rollover: true }, perCredit: 10, isBestValue: false },
       { key: 'credits1', productId: 'prod_1', name: 'One page', description: null, amount: 100, currency: 'eur', credits: { meter: 'pages', unit: pages, units: 1, rollover: true }, perCredit: 100, lessPerCredit: 20, isBestValue: false },
     ]
     backendConfig.billing.packs = []

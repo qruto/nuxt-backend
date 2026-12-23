@@ -63,6 +63,32 @@ describe('useChat', () => {
     expect(result.error.value).toBeNull()
   })
 
+  it('grows the reply being written by what each read gained, past a hundred deltas, until it is saved', async () => {
+    const asked = (cursors: Array<{ streamId: string, cursor: number }>) => ({ threadId: 't1', paginationOpts: { numItems: 0, cursor: null }, streamArgs: { cursors } })
+    const gained = (start: number, end: number, text: string) => ({ page: [], isDone: true, continueCursor: '', streams: [{ streamId: 's1', messageId: 't1-0-1', start, end, text }] })
+    const question = { id: 't1-0-0', role: 'user' as const, text: 'A fox', status: 'done' }
+    seed((store) => {
+      store.setQuery(refs.threads, {}, [])
+      store.setQuery(refs.messages, firstPage('t1'), page(question))
+      store.setQuery(refs.messages, asked([]), gained(0, 100, 'Once '))
+      store.setQuery(refs.messages, asked([{ streamId: 's1', cursor: 100 }]), gained(100, 150, 'upon'))
+      store.setQuery(refs.messages, asked([{ streamId: 's1', cursor: 150 }]), gained(150, 150, ''))
+    })
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }))
+    await flushPromises()
+    expect(result.messages.value.at(-1)).toEqual({ id: 't1-0-1', role: 'assistant', text: 'Once upon', status: 'streaming' })
+    expect(result.status.value).toBe('streaming')
+
+    // More lands under the cursor held, then the reply is saved.
+    seed(store => store.setQuery(refs.messages, asked([{ streamId: 's1', cursor: 150 }]), gained(150, 151, ' a time')))
+    await flushPromises()
+    expect(result.messages.value.at(-1)!.text).toBe('Once upon a time')
+    seed(store => store.setQuery(refs.messages, firstPage('t1'), page(question, { id: 't1-0-1', role: 'assistant', text: 'Once upon a time.', status: 'done' })))
+    await flushPromises()
+    expect(result.messages.value.map(message => message.text)).toEqual(['A fox', 'Once upon a time.'])
+    expect(result.status.value).toBe('idle')
+  })
+
   it('reads no threads and no messages signed out, or with no auth state at all', async () => {
     const watched = vi.spyOn(client, 'watchQuery')
     for (const signedIn of [false, null]) {

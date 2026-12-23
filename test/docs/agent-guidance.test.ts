@@ -133,7 +133,10 @@ describe('the rename map', () => {
   const whole = read(contentFile('/docs/operate/releases/upgrade'))
   const archives = whole.search(/^## Before \d/m)
   const page = archives === -1 ? whole : whole.slice(0, archives)
-  const sections = new Map(page.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))
+  const chunks = (text: string) => new Map(text.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))
+  // A section's names are in its prose, or in its table on the page of renamed names.
+  const tables = chunks(read(contentFile('/docs/operate/releases/renames')))
+  const sections = new Map([...chunks(page)].map(([heading, chunk]) => [heading, chunk + (tables.get(heading) ?? '')]))
 
   it('has an entry for every section of the Upgrade page, as every breaking change adds one', () => {
     const covered = new Set(RENAMES.map(entry => entry.section))

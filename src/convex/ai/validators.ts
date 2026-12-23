@@ -66,8 +66,14 @@ export const vChatMessage = v.object({
   status: v.union(v.literal('streaming'), v.literal('done'), v.literal('failed')),
 })
 
-/** A page of a thread's messages, newest first. */
-export const vChatMessagePage = page(vChatMessage)
+/** What a page already holds of the replies being written (`ChatStreamArgs`). */
+export const vChatStreamArgs = v.object({ cursors: v.array(v.object({ streamId: v.string(), cursor: v.number() })) })
+
+/** A page of a thread's messages, newest first, or what the replies being written gained. */
+export const vChatMessagePage = v.object({
+  ...page(vChatMessage).fields,
+  streams: v.optional(v.array(v.object({ streamId: v.string(), messageId: v.string(), start: v.number(), end: v.number(), text: v.string() }))),
+})
 
 /** A document of a knowledge store, as its page lists it (`KnowledgeDocument`). */
 export const vKnowledgeDocument = v.object({

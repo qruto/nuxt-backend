@@ -320,6 +320,13 @@ describe('welcome grants (component)', () => {
     expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-grace', entityId: 'ws_2' })).toBe(true)
   })
 
+  test('a grant hashed under an older auth secret is still the person\'s, and moves to the current one', async () => {
+    await t.mutation(api.billing.claimWelcome, { address: 'hash-under-old', entityId: 'ws_1' })
+    expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-under-new', previous: ['hash-under-old'], entityId: 'ws_2' })).toBe(false)
+    // The rotation ended: only the current secret's hash is asked.
+    expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-under-new', entityId: 'ws_2' })).toBe(false)
+  })
+
   test('a welcome grant is never claimed for an entity an erasure is deleting, so nothing names it after the erasure', async () => {
     await t.run(ctx => ctx.db.insert('billingDeletions', { entityId: 'ws_gone', at: Date.now() }))
     expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-ada', entityId: 'ws_gone' })).toBe(false)

@@ -27,10 +27,10 @@ import type { BillingAccessRule, BillingEntity, BillingEntityCtx } from './setup
 
 // What billing builds, as `backend.billing`.
 
-/** What an account's erasure hands billing: the account, the workspaces that go with it, and the ones it leaves. */
+/** What an erasure hands billing: the account, the workspaces that go with it, and the ones it leaves. A deleted workspace's own erasure names no account. */
 export interface AccountBillingErasureInput {
-  userId: string
-  /** The workspaces deleted with the account. */
+  userId?: string
+  /** The workspaces deleted with the account, or the deleted workspace. */
   deleted: readonly string[]
   /** The workspaces the account leaves, others staying. */
   left: readonly string[]
@@ -44,12 +44,12 @@ export interface AccountBillingRecord {
   entityId: string
   /** Its subscriptions, as the app synced them from the provider. */
   subscriptions: unknown[]
-  /** Its newest orders at the provider; `null` when the provider could not be read. */
-  orders: Array<{ id: string, createdAt: string, status: string, productId: string | null, amount: number, currency: string, billingReason: string }> | null
+  /** Every order of it, the newest first. */
+  orders: Array<{ id: string, createdAt: string, status: string, productId: string | null, amount: number, currency: string, billingReason: string }>
 }
 
 /** See `billing.exportAccount`. */
-export type AccountBillingExport = (ctx: RunQueryCtx, account: Pick<AccountBillingErasureInput, 'userId' | 'deleted'>) => Promise<AccountBillingRecord[]>
+export type AccountBillingExport = (ctx: RunQueryCtx, account: { userId: string } & Pick<AccountBillingErasureInput, 'deleted'>) => Promise<AccountBillingRecord[]>
 
 export interface BillingDomain {
   /**
@@ -159,7 +159,7 @@ export interface BillingDomain {
     acceptSaveOffer: RegisteredAction<'public', { offerId: string }, Promise<null>>
     /** The caller's purchase inside its EU withdrawal period, for the withdrawal button (`period`, `null` without one); `null` for anyone who may not manage the billing. */
     getWithdrawal: RegisteredQuery<'public', Record<string, never>, Promise<{ period: Withdrawal | null } | null>>
-    /** Withdraw from a purchase inside its 14 days: it ends at once, and a receipt goes out. */
+    /** Withdraw from a purchase inside its withdrawal period: it ends at once, and a receipt goes out. */
     withdraw: RegisteredAction<'public', { subscriptionId?: string }, Promise<{ withdrawnAt: number }>>
     /** Undo a scheduled cancellation. */
     uncancelSubscription: ReturnType<typeof actionGeneric>
@@ -535,9 +535,8 @@ export interface BillingDomain {
   forgetAccount: AccountBillingErasure
   /**
    * Billing's part of an account's export, which `backend.account` runs: the
-   * subscriptions and the newest orders of every billing entity the
-   * account owns alone. `orders` is `null` when the provider could not
-   * be read.
+   * subscriptions and the orders of every billing entity the account
+   * owns alone.
    */
   exportAccount: AccountBillingExport
   /**

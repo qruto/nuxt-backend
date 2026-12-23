@@ -193,6 +193,16 @@ export const getDocument = query({
   },
 })
 
+/** Who added the documents a key holds, each once: whose a new one under it replaces. */
+export const keyAuthors = query({
+  args: { store: v.string(), owner: v.string(), key: v.string() },
+  returns: v.array(v.string()),
+  handler: async (ctx, { store, owner, key }) => {
+    const rows = await ctx.db.query('aiDocuments').withIndex('store_owner_key', q => q.eq('store', store).eq('owner', owner).eq('key', key)).take(100)
+    return [...new Set(rows.map(row => row.addedBy))]
+  },
+})
+
 /**
  * The store's older documents under a ready document's key go, and their
  * passages with them, deleted in the background: the RAG component only

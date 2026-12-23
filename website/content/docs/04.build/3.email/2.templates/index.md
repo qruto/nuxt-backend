@@ -88,6 +88,7 @@ Return `blocks` to keep the layout, or `html` and `text` to write the whole emai
 | `invite` | An invitation to a workspace. |
 | `notification` | A [notification](/docs/build/email/notifications) by email, whatever its kind. |
 | `newDevice`, `passkeyRecovered`, `emailChanged` | Something about the account's security changed. |
+| `accountBanned` | An administrator banned the account: until when, why, and [how to contest it](/docs/build/auth/admin#what-an-administrator-may-do). |
 | `deletionScheduled`, `deletionCanceled` | An account is about to be deleted, or is kept after all. |
 | `topicConfirmation` | Someone must confirm that they want a [newsletter](/docs/build/email/preferences#double-opt-in). |
 | `gift`, `giftPassEnding`, `renewalReminder`, `withdrawalReceipt` | Gifts and subscriptions. |

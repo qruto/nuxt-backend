@@ -228,7 +228,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { userId: string },
-        any,
+        null | {
+          data: any;
+          email: string;
+          lists: Array<string>;
+          ownedAlone: Array<string>;
+        },
         Name
       >;
       exportStatus: FunctionReference<
@@ -262,14 +267,20 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       forget: FunctionReference<
         "mutation",
         "internal",
-        { email?: string; forward?: string; userId?: string },
+        {
+          appBilling?: boolean;
+          email?: string;
+          forward?: string;
+          userId?: string;
+          workspaceId?: string;
+        },
         { deleted: Array<string>; email?: string; left: Array<string> },
         Name
       >;
       forgetDue: FunctionReference<
         "mutation",
         "internal",
-        { forward?: string; userId: string },
+        { appBilling?: boolean; forward?: string; userId: string },
         | { deleted: Array<string>; email?: string; left: Array<string> }
         | null
         | { deletesAt: number; postponed: Array<string> },
@@ -3409,6 +3420,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Array<string>,
         Name
       >;
+      keyAuthors: FunctionReference<
+        "query",
+        "internal",
+        { key: string; owner: string; store: string },
+        Array<string>,
+        Name
+      >;
       listDocuments: FunctionReference<
         "query",
         "internal",
@@ -3748,7 +3766,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       claimWelcome: FunctionReference<
         "mutation",
         "internal",
-        { address: string; entityId: string },
+        { address: string; entityId: string; previous?: Array<string> },
         boolean,
         Name
       >;
@@ -4287,14 +4305,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       clearFailure: FunctionReference<
         "mutation",
         "internal",
-        { email?: string; userId?: string },
+        { email?: string; userId?: string; workspaceId?: string },
         null,
         Name
       >;
       failure: FunctionReference<
         "query",
         "internal",
-        { email?: string; userId?: string },
+        { email?: string; userId?: string; workspaceId?: string },
         {
           deleted: Array<string>;
           done: Array<string>;
@@ -4304,6 +4322,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           left: Array<string>;
           rounds: number;
           userId?: string;
+          workspaceId?: string;
         } | null,
         Name
       >;
@@ -4320,6 +4339,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           left: Array<string>;
           rounds: number;
           userId?: string;
+          workspaceId?: string;
         }>,
         Name
       >;
@@ -4334,6 +4354,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           left: Array<string>;
           rounds: number;
           userId?: string;
+          workspaceId?: string;
         },
         null,
         Name
@@ -4365,6 +4386,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           left: Array<string>;
           rounds: number;
           userId?: string;
+          workspaceId?: string;
         }>,
         Name
       >;
@@ -4378,8 +4400,27 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       timePlan: FunctionReference<
         "mutation",
         "internal",
-        { email?: string; timer: string; userId?: string },
+        {
+          email?: string;
+          timer: string;
+          userId?: string;
+          workspaceId?: string;
+        },
         null,
+        Name
+      >;
+    };
+    exports: {
+      exportPage: FunctionReference<
+        "query",
+        "internal",
+        {
+          cursor: string | null;
+          list: string;
+          numItems: number;
+          person: { email: string; ownedAlone: Array<string>; userId: string };
+        },
+        { continueCursor: string; isDone: boolean; page: Array<any> },
         Name
       >;
     };
@@ -4628,13 +4669,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             kind: "deliver" | "remind" | "end_pass" | "pass_notice";
           }>;
         },
-        Name
-      >;
-      endCancel: FunctionReference<
-        "mutation",
-        "internal",
-        { giftId: string },
-        null,
         Name
       >;
       get: FunctionReference<
@@ -4906,6 +4940,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
+      pauseCancel: FunctionReference<
+        "mutation",
+        "internal",
+        { giftId: string; until: number },
+        null,
+        Name
+      >;
       personalEntity: FunctionReference<
         "query",
         "internal",
@@ -4916,7 +4957,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       refuseCancel: FunctionReference<
         "mutation",
         "internal",
-        { giftId: string },
+        { giftId: string; until: number },
         null,
         Name
       >;
@@ -5498,11 +5539,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             }>;
           };
         },
-        null | {
-          estimatedWait?: number;
-          position: number | null;
-          waitingOn: string;
-        },
+        { estimatedWait?: number; position: number | null; waitingOn: string },
         Name
       >;
       touch: FunctionReference<

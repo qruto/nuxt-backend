@@ -12,6 +12,7 @@ import { invite } from './emails/invite.js'
 import { otp } from './emails/otp.js'
 import { passkeyRecovered } from './emails/passkey-recovered.js'
 import { newDevice } from './emails/new-device.js'
+import { accountBanned } from './emails/account-banned.js'
 import { notification } from './emails/notification.js'
 import { topicConfirmation } from './emails/topic-confirmation.js'
 import { renewalReminder } from './emails/renewal-reminder.js'
@@ -181,6 +182,17 @@ export interface NewDeviceEmailData {
   requestedFrom?: RequestOrigin
   /** The app's security page, where the person signs that device out. */
   url: string
+}
+
+/** Data for the `accountBanned` template: a statement of reasons. */
+export interface AccountBannedEmailData {
+  email: string
+  /** Why, as the administrator wrote it; absent when they withheld it or gave none. */
+  reason?: string
+  /** When the ban ends by itself, epoch ms; absent for one that lasts until lifted. */
+  until?: number
+  /** The app's privacy policy, which names how to reach the app. */
+  contactUrl: string
 }
 
 /** Data for the `deletionScheduled` template. */
@@ -471,6 +483,8 @@ export interface EmailTemplates {
    * is signed out.
    */
   newDevice: (data: NewDeviceEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  /** Tells a person that an administrator banned their account: until when, why, and how to contest it (DSA Art. 17). */
+  accountBanned: (data: AccountBannedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Tells the old address that an email change went through. */
   emailChanged: (data: EmailChangedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Tells the account that its deletion is scheduled, when it happens and the link that keeps it. */
@@ -658,7 +672,7 @@ function isDocument(markup: string): boolean {
 function withNode(t: Translate, key: string, param: string, node: string, text: string): { html: string, text: string } {
   const marker = '\u0000node\u0000'
   return {
-    html: escapeHtml(t(key, { [param]: marker })).replace(marker, node),
+    html: escapeHtml(t(key, { [param]: marker })).replace(marker, () => node),
     text: t(key, { [param]: text }),
   }
 }
@@ -753,6 +767,7 @@ export const PACKAGED_EMAIL_TEMPLATES: { [Name in EmailTemplateName]: (data: Ema
   otp: inLayout(otp),
   passkeyRecovered: inLayout(passkeyRecovered),
   newDevice: inLayout(newDevice),
+  accountBanned: inLayout(accountBanned),
   emailChanged: inLayout(emailChanged),
   deletionScheduled: inLayout(deletionScheduled),
   deletionCanceled: inLayout(deletionCanceled),
@@ -1033,6 +1048,7 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   { key: 'otp-passkey-only', template: 'otp', variant: 'passkey-only', note: 'A sign-in code asked for a passkey-only account: no code, and the way back in.', data: () => ({ email: SAMPLE_EMAIL, otp: '', type: 'sign-in', reason: 'passkey-only', requestedFrom: SAMPLE_ORIGIN }) } satisfies PreviewSample<'otp'>,
   { key: 'passkeyRecovered', template: 'passkeyRecovered', note: 'To a passkey-only account, once its recovery code signed in.', data: site => ({ email: SAMPLE_EMAIL, requestedFrom: SAMPLE_ORIGIN, url: `${site}/security` }) } satisfies PreviewSample<'passkeyRecovered'>,
   { key: 'newDevice', template: 'newDevice', note: 'To an account, once a device it had not used before signed in.', data: site => ({ email: SAMPLE_EMAIL, requestedFrom: SAMPLE_ORIGIN, url: `${site}/security` }) } satisfies PreviewSample<'newDevice'>,
+  { key: 'accountBanned', template: 'accountBanned', note: 'The statement of reasons, to a person an administrator banned.', data: site => ({ email: SAMPLE_EMAIL, reason: 'You posted other people\'s addresses, which section 4 of our terms forbids.', until: Date.UTC(2027, 0, 15), contactUrl: `${site}/legal/privacy` }) } satisfies PreviewSample<'accountBanned'>,
   { key: 'emailChanged', template: 'emailChanged', note: 'To the old address, once an email change went through.', data: () => ({ email: SAMPLE_EMAIL, newEmail: 'ada.lovelace@example.com' }) } satisfies PreviewSample<'emailChanged'>,
   { key: 'deletionScheduled', template: 'deletionScheduled', note: 'To an account that asked to be deleted, with the date and the link that keeps it.', data: site => ({ email: SAMPLE_EMAIL, deletesAt: Date.UTC(2027, 0, 15), keepUrl: `${site}/account/keep?token=sample` }) } satisfies PreviewSample<'deletionScheduled'>,
   { key: 'deletionCanceled', template: 'deletionCanceled', note: 'To an account that kept itself, once a scheduled deletion is cancelled.', data: () => ({ email: SAMPLE_EMAIL }) } satisfies PreviewSample<'deletionCanceled'>,

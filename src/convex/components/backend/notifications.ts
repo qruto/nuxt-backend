@@ -468,13 +468,21 @@ export const recipient = query({
 // ── Erasure and export ─────────────────────────────────────────
 
 /**
- * An account's part of an erasure, one batch: the notifications for it are
- * deleted, and its id becomes the pseudonym in the ones it caused for
- * others. Returns whether rows may be left.
+ * An erasure's part of the inboxes, one batch: the notifications for the
+ * account are deleted, and so are everyone's about a workspace that goes;
+ * the account's id becomes the pseudonym in the ones it caused for others.
+ * Returns whether rows may be left.
  */
-export async function eraseNotifications(ctx: MutationCtx, { userId, alias }: { userId?: string, alias: string }, budget: number): Promise<boolean> {
-  if (!userId) return false
+export async function eraseNotifications(ctx: MutationCtx, { userId, alias, deleted }: { userId?: string, alias: string, deleted: readonly string[] }, budget: number): Promise<boolean> {
   let left = budget
+  for (const entityId of deleted) {
+    for (const row of await ctx.db.query('notifications').withIndex('entityId', q => q.eq('entityId', entityId)).take(left)) {
+      await ctx.db.delete('notifications', row._id)
+      left--
+    }
+    if (left <= 0) return true
+  }
+  if (!userId) return false
   for (const row of await ctx.db.query('notifications').withIndex('userId_at', q => q.eq('userId', userId)).take(left)) {
     await ctx.db.delete('notifications', row._id)
     left--
@@ -493,21 +501,7 @@ export async function eraseNotifications(ctx: MutationCtx, { userId, alias }: { 
   return left <= 0
 }
 
-/** The most notifications an export lists. */
-export const EXPORT_NOTIFICATIONS_MAX = 1000
-
-/** A person's notifications for their export: what happened, when, and whether they read it, and the channels they chose. */
-export async function exportNotifications(ctx: QueryCtx, userId: string) {
-  const rows = await ctx.db.query('notifications').withIndex('userId_at', q => q.eq('userId', userId)).order('desc').take(EXPORT_NOTIFICATIONS_MAX)
-  const chosen = await ctx.db.query('notificationChoices').withIndex('userId_type_channel', q => q.eq('userId', userId)).take(CHOICES_MAX)
-  return {
-    notificationChoices: chosen.map(({ type, channel, enabled, at }) => ({ type, channel, enabled, at })),
-    notifications: rows.map(row => ({
-      type: row.type,
-      at: row.at,
-      readAt: row.readAt ?? null,
-      channels: row.channels,
-      ...(row.data ? { data: row.data } : {}),
-    })),
-  }
+/** A notification as its person's export carries it: what happened, when, and whether they read it. */
+export function exportedNotification(row: Doc<'notifications'>) {
+  return { type: row.type, at: row.at, readAt: row.readAt ?? null, channels: row.channels, ...(row.data ? { data: row.data } : {}) }
 }

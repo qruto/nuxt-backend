@@ -1,4 +1,5 @@
-import { defineEventHandler, getRequestIP } from 'nuxt/server'
+import { defineEventHandler } from 'nuxt/server'
+import { clientIp } from './client-ip'
 
 // `/api/backend/visitor-ip`: the visitor's IP address as the app's server
 // sees it, for the billing provider's local pricing. A checkout
@@ -9,6 +10,5 @@ import { defineEventHandler, getRequestIP } from 'nuxt/server'
 
 export default defineEventHandler((event) => {
   event.res.headers.set('Cache-Control', 'no-store')
-  // Behind the host's proxy the client's address is the first of `x-forwarded-for`.
-  return { ip: getRequestIP(event, { xForwardedFor: true }) ?? null }
+  return { ip: clientIp(event) ?? null }
 })

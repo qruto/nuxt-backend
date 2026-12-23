@@ -92,7 +92,7 @@ function sellsThroughPolar(rootDir: string): boolean {
  */
 function billingSteps(rootDir: string, moving: boolean, prod: boolean): { before: string[], after: string[] } {
   if (!existsSync(join(rootDir, resolveFunctionsDir(rootDir), 'billing.catalog.ts'))) return { before: [], after: [] }
-  const sync = `npx nuxt-backend billing sync${prod ? ' --env production --yes' : ''}`
+  const sync = `npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}`
   const resync = `npx nuxt-backend billing resync${prod ? ' --prod --yes' : ''}`
   return sellsThroughPolar(rootDir) ? { before: [], after: [resync, sync] } : { before: moving ? [sync] : [], after: [resync] }
 }

@@ -105,6 +105,8 @@ If a message is refused, for example because the credits ran out, it isn't saved
 | `loadMore()`, `hasMore`, `isLoadingMore` | Load older messages, 20 at a time. |
 | `status`, `error` | `idle`, `sending`, `streaming` or `error`, and what went wrong. |
 
+`useChat` also reads the reply while the model writes it, a piece at a time. If you call `api.chat.messages` yourself, a reply's text stays empty until it is done. Ask again with `streamArgs: { cursors: [] }` for what is written so far, and send back each stream's `streamId` with its `end` as the `cursor` to get only what is new.
+
 To link to a conversation, pass its id: `useChat(api.chat, { threadId: () => route.query.thread as string })`.
 
 ## What a reply costs
@@ -118,7 +120,7 @@ A message can be up to 20,000 characters long.
 
 ## Check what people write
 
-With `moderate: true`, each message is [checked](/docs/build/ai/content-safety) before the model sees it. A message that isn't allowed gets no reply and costs nothing. It stays in the database, marked as failed.
+With `moderate: true`, each message is [checked](/docs/build/ai/content-safety) before the model sees it. A message that isn't allowed gets no reply and costs nothing. It stays in the database, marked as failed. No reply reads a message until its check passes.
 
 ::warning
 The check covers what people write, not what the model answers. A message can also tell the model to ignore your instructions, so don't put secrets in them ([Prompt injection](/docs/build/ai/content-safety#guard-against-prompt-injection)).

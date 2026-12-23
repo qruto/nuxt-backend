@@ -177,7 +177,7 @@ describe('doctor --prod target', () => {
   // from the sandbox to production, and then block production's own sync.
   it.each([
     ['without --prod', [], '`npx nuxt-backend billing sync`:'],
-    ['with --prod', ['--prod'], '`npx nuxt-backend billing sync --env production --yes`:'],
+    ['with --prod', ['--prod'], '`npx nuxt-backend billing sync --prod --yes`:'],
   ])('points the billing webhook secret at billing sync, never at .env.local (%s)', async (_label, args, command) => {
     const report = await doctor(args)
     for (const id of ['billing-webhook-secret', 'deployment-billing-webhook-secret', 'billing-webhook-route']) {

@@ -66,17 +66,29 @@ async function accountAt(ctx: QueryCtx, address: string): Promise<string | undef
  * follows its address: a new address moves the account's row, so its
  * choices stay with the person. A call by address alone (a send under a
  * topic) reaches the account that holds the address, so a send right after
- * an address change reads the account's choices.
+ * an address change reads the account's choices. An address taken over from
+ * an account that has moved on starts a contact of its own: the other
+ * account's follows that account first.
  */
 export async function contactFor(ctx: MutationCtx, email: string, userId?: string): Promise<Contact> {
   const address = normalizeEmail(email)
   const account = userId ?? await accountAt(ctx, address)
   const owned = account ? await contactByUser(ctx, account) : null
   if (owned) return await followAddress(ctx, owned, address)
-  const existing = await contactByEmail(ctx, address)
+  const found = await contactByEmail(ctx, address)
+  const existing = found && account && found.userId !== account && await leftBehind(ctx, found) ? null : found
   if (!existing) return (await ctx.db.get('emailContacts', await ctx.db.insert('emailContacts', { email: address, ...(account ? { userId: account } : {}) })))!
   if (account && existing.userId !== account) await ctx.db.patch('emailContacts', existing._id, { userId: account })
   return (await ctx.db.get('emailContacts', existing._id))!
+}
+
+/** Move a contact whose account has another address now onto that address. Whether it moved. */
+async function leftBehind(ctx: MutationCtx, contact: Contact): Promise<boolean> {
+  const id = contact.userId ? ctx.db.normalizeId('user', contact.userId) : null
+  const owner = id ? await ctx.db.get('user', id) : null
+  if (!owner || normalizeEmail(owner.email) === contact.email) return false
+  await followAddress(ctx, contact, normalizeEmail(owner.email))
+  return true
 }
 
 /**
@@ -725,5 +737,5 @@ export async function exportEmailPreferences(ctx: QueryCtx, userId: string) {
   const contact = await contactByUser(ctx, userId)
   if (!contact) return { emailTopics: [] }
   const choices = await ctx.db.query('emailTopicChoices').withIndex('contactId_topic', q => q.eq('contactId', contact._id)).take(200)
-  return { emailTopics: choices.map(({ topic, state, source, at }) => ({ topic, state, source, at })), ...(contact.timeZone ? { timeZone: contact.timeZone } : {}) }
+  return { emailTopics: choices.map(({ topic, state, source, at }) => ({ topic, state, source, at })), ...(contact.timeZone ? { timeZone: contact.timeZone } : {}), emailActivity: { engagedAt: contact.engagedAt ?? null, marketingSentAt: contact.recentSends ?? [] } }
 }

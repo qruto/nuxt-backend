@@ -87,9 +87,3 @@ export async function erasePushSubscriptions(ctx: MutationCtx, userId: string | 
   for (const row of rows) await ctx.db.delete('pushSubscriptions', row._id)
   return rows.length >= budget
 }
-
-/** A person's devices for their export: the push service each one is reached through, and since when; never the address or the keys. */
-export async function exportPushSubscriptions(ctx: QueryCtx, userId: string) {
-  const rows = await devicesOf(ctx, userId)
-  return { pushDevices: rows.map(row => ({ service: new URL(row.endpoint).host, at: row.at })) }
-}

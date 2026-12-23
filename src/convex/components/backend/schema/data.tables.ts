@@ -36,7 +36,7 @@ export const storageTables = {
     /** Set when an intimate-image removal named it while it was checked: the check blocks its stripped bytes and removes it with their copies. */
     removal: v.optional(v.object({ decision: v.optional(v.id('reportDecisions')) })),
     createdAt: v.number(),
-    /** When the app said it goes (`storage.expire`), epoch ms: the component's maintenance deletes it within the hour after. */
+    /** When it goes, epoch ms: the component's maintenance deletes it within the hour after. The app's word (`storage.expire`), or a day after its claim while it waits for its check. */
     expiresAt: v.optional(v.number()),
   })
     .index('storageId', ['storageId'])

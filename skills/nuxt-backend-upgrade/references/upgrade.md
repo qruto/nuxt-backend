@@ -35,7 +35,7 @@ agent files and skills.
 | `SetupBillingConfig` | `BillingOptions` |
 | `SetupReferralsOptions` | `ReferralsOptions` |
 | `SetupAuthOptions` | `AuthOptions` |
-| `SetupAuditOptions` | `AuditOptions` |
+| `SetupAuditOptions` | `EventsOptions` |
 | `SetupAccountOptions` | `AccountOptions` |
 | `SetupAdminOptions` | `AdminOptions` |
 | `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` |
@@ -227,6 +227,19 @@ agent files and skills.
 | `setupAi` | `defineBackend({ ai })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupStorage` | `defineBackend({ storage })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupNotifications` | `defineBackend({ notifications })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `access.memberTickets({ … }).api` | `access: { memberTickets: { … } }` | reshaped | an option of `defineBackend`: `getMemberTicket` and `issueMemberTicket` arrive through `export * from 'nuxt-backend/api'` and refuse as `unavailable` until it is set |
+| `graceMs` | `account: { grace }` | renamed | still in milliseconds |
+| `workspaces.invitationExpiresIn` | `workspaces.invitationExpiresIn` | reshaped | in milliseconds, where it was seconds: `7 * DAY`; under an hour is refused when you push |
+| `retention: { finalizedMs, abandonedMs }` | `email: { retention: { finalized, abandoned } }` | reshaped | still in milliseconds |
+| `email.cleanup(ctx, { olderThanMs })` | `email.cleanup(ctx, { olderThan })` | reshaped | and `cleanupAbandoned`; still in milliseconds |
+| `caps.sunsetAfterDays` | `email: { caps: { sunsetAfter } }` | reshaped | in milliseconds, where it was days: `180 * DAY` |
+| `winBack: { days }` | `email: { lifecycle: { winBack: { after } } }` | reshaped | in milliseconds, where it was days: `[7 * DAY, 30 * DAY]` |
+| `giftLimit: { max, days }` | `billing: { giftLimit: { rate, period } }` | reshaped | the words of every other limit: `{ rate: 10, period: 30 * DAY }` |
+| `moderation: { log: { days } }` | `ai: { moderation: { log: { ttl } } }` | reshaped | in milliseconds, where it was days: `365 * DAY` |
+| `checkIn({ durationMs })` | `checkIn({ duration })` | reshaped | still in milliseconds |
+| `useAdminDirectory().ban(id, { expiresIn })` | `useAdminDirectory().ban(id, { expiresIn })` | reshaped | in milliseconds, where it was seconds |
+| `email.contacts.add(payload)` | `email.contacts.create({ email, segmentIds })` | reshaped | answers `{ id }`; `segmentIds` names the segments to put the person in |
+| `email.segments, email.contacts, email.broadcasts` | `email.segments, email.contacts, email.broadcasts` | reshaped | take and answer the package's own types, where they passed Resend's through: `list` of segments and broadcasts answers an array, `contacts.list({ segmentId, paginationOpts })` a page, `contacts.get(email)` a contact or `null`, and times are in epoch milliseconds; `broadcasts.create` takes `html`, no `react` |
 | `memberTickets({ referrals })` | — | removed | with the `referrals` key set, each friend a member's ticket admits counts as the member's referral by itself |
 | `EmailComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
 | `InboundRateLimiter` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
@@ -281,7 +294,7 @@ agent files and skills.
 | `AuthSetupComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
 | `SetupAuthOptions` | `AuthOptions` | renamed |  |
 | `AuditComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
-| `SetupAuditOptions` | `AuditOptions` | renamed |  |
+| `SetupAuditOptions` | `EventsOptions` | renamed |  |
 | `AccountComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
 | `AccountGate` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
 | `SetupAccountOptions` | `AccountOptions` | renamed |  |
@@ -476,7 +489,7 @@ agent files and skills.
 | `AccessWriteCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
 | `AdmitResult` | — | removed | what `admitEmails` returns: read it from the function's return type |
 | `InviteKind` | `AdminAccess` | removed | a part of `AdminAccess`: read it by indexed access |
-| `MemberTickets` | `Backend['access']` | removed | a part of `Backend['access']`: read it by indexed access |
+| `MemberTickets` | — | removed | member tickets are the `memberTickets` option of `access`, and their functions arrive through `export * from 'nuxt-backend/api'` |
 | `MemberTicketsApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
 | `Waitlist` | `Backend['access']['waitlist']` | removed | the domain object is `backend.access.waitlist` |
 | `WaitlistApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
@@ -791,7 +804,7 @@ agent files and skills.
 | `<CheckoutLink>` | `<BillingCheckoutLink>` | renamed | the base module's Polar components are off: the package's own work on every provider |
 | `<CustomerPortalLink>` | `<BillingPortalLink>` | renamed | the base module's Polar components are off: the package's own work on every provider |
 | `billing: { catalog }` | `billing: { catalog, products }` | reshaped | `catalog` is the catalog itself, `billing.catalog.ts`'s default export, and `products` the provider ids `billing sync` wrote, `billing.generated.ts`'s `products` (it was `catalog`): `import catalog from './billing.catalog'` and `import { products } from './billing.generated'` |
-| `commerce: { definition, products }` | `billing: { catalog, products }` | reshaped | one input on every provider: the catalog, and the ids `billing sync` writes for the provider `BILLING_PROVIDER` names; `products` is `{ sandbox: { polar: { products, meters }, stripe: … }, production: … }`, by billing environment and then provider, as `billing.generated.ts` exports it; on Polar, run `npx nuxt-backend billing sync` (and `--env production`) before the app imports `products`: the CLI reads a 0.6 file, one map per environment, as Polar's and writes the new shape, which is all the app reads |
+| `commerce: { definition, products }` | `billing: { catalog, products }` | reshaped | one input on every provider: the catalog, and the ids `billing sync` writes for the provider `BILLING_PROVIDER` names; `products` is `{ sandbox: { polar: { products, meters }, stripe: … }, production: … }`, by billing environment and then provider, as `billing.generated.ts` exports it; on Polar, run `npx nuxt-backend billing sync` (and `--prod`) before the app imports `products`: the CLI reads a 0.6 file, one map per environment, as Polar's and writes the new shape, which is all the app reads |
 | `backend/billing.products.ts` | `backend/billing.generated.ts` | removed | on Stripe, Dodo and Creem, where 0.6.0 had the ids inline as `commerce.products` in `setupBilling`, write them to this file first (`export const products = { sandbox: { … }, production: { … } }`), then run `npx nuxt-backend billing sync` for each environment the file holds ids for: it adopts the products the file names (the same products, so every subscriber on them carries over), gives each the catalog key (Stripe's lookup key, Dodo's metadata, Creem's `external_id`), writes their ids to `billing.generated.ts`, and deletes the file once it has an id for each key the file names (a key the catalog no longer sells keeps it, said by name: remove that key, or the file); then import `products` from `./billing.generated` |
 | `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | it pushes the catalog to the provider `BILLING_PROVIDER` names: on Stripe, Dodo and Creem a product per paid plan price and pack, in the catalog's currency, with no trial of its own (the checkout carries it), and a retired plan's archived; on Stripe and Dodo it also sets the webhook endpoint |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` | renamed | a capability says how, not only whether: `pause: 'none' | 'until-resumed' | 'until-date'`, `refunds: 'none' | 'full' | 'partial'`, `invoices: 'none' | 'link' | 'pdf'`, `redirect: 'plain' | 'signed'`, a boolean `trials`, a boolean `scheduledChanges` (`false` on Creem, which refuses a plan change at the period's end), `discounts: 'none' | 'codes' | 'catalog'`, plus `meters`, `catalog`, `currencies`, `erasure` and `checkedAt` |
@@ -1098,7 +1111,8 @@ agent files and skills.
 | `lock` | `data.api` | reshaped | in `upgrade --json`: the functions `backend/api.lock.json` gained, lost and saw change, `{ added: [{ name, kind, domain }], removed, changed }`, are `data.api` |
 | `npx nuxt-backend <command> --json` | `npx nuxt-backend <command> --json` | reshaped | every command prints one envelope, `{ schema, ok, command, version, dryRun, deployment, data, errors, next }`, when it fails too: the document 0.6 printed is its `data`, and that document's `deployment` and `next` move up into the envelope |
 | `exit code 1` | `exit codes 1, 2, 3 and 4` | reshaped | `1` stays a check or a run that failed; a usage error or a refusal is `2`, a step that needs a person `3` (with `errors[].fix`), and a provider or a deployment that did not answer `4` |
-| `npx nuxt-backend env push --prod` | `npx nuxt-backend env push --prod --yes` | reshaped | every command that writes production needs `--yes`, or exits `2` (only a person at a terminal is asked instead): `env push`, `env rotate`, `email sync`, `billing resync`, `access admit` and `doctor --fix` with `--prod`, and `billing sync --env production`; reading production (`doctor --prod`, `billing check --prod`, any `--dry-run`) needs none |
+| `npx nuxt-backend env push --prod` | `npx nuxt-backend env push --prod --yes` | reshaped | every command that writes production needs `--yes`, or exits `2` (only a person at a terminal is asked instead): `env push`, `env rotate`, `email sync`, `billing resync`, `access admit` and `doctor --fix` with `--prod`; reading production (`doctor --prod`, `billing check --prod`, any `--dry-run`) needs none |
+| `npx nuxt-backend billing sync --env production` | `npx nuxt-backend billing sync --prod --yes` | reshaped | `--prod` syncs the live catalog and writes the production deployment, as on every other command; `--env` stays for a demo app: `--prod --env sandbox` syncs the test catalog for its production deployment |
 | `renames[].url` | `sections[entry.section].url` | reshaped | in the skills' `references/renames.json`: an entry's `section` is a key of the file's `sections`, which has the title and the link; an item of `scope` is a key of its `scopes` or a glob |
 | `status` | `capabilities` | reshaped | answers `{ deployment, project, status, capabilities }`, as `doctor --json` reports them |
 | `search-docs` | `docs` | reshaped | one tool for the docs: `query` searches them |

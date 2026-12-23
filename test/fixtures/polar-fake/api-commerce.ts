@@ -302,6 +302,15 @@ export function commerceRoutes(context: ApiContext): Route[] {
     return reply(201, 'refund', models.refund(refund))
   }
 
+  const listRefunds: Handler = ({ query }) => {
+    const ids = all(query, 'id')
+    const orderIds = all(query, 'order_id')
+    const items = newestFirst(Object.values(state.refunds)).filter(refund =>
+      (ids.length === 0 || ids.includes(refund.id)) && (orderIds.length === 0 || orderIds.includes(refund.orderId)))
+    const page = paginate(items, query)
+    return reply(200, 'refunds', { ...page, items: page.items.map(models.refund) })
+  }
+
   return [
     ['POST', '/v1/checkouts', createCheckout],
     // The server's read of a checkout it opened, as a buyer's return asks how it stands.
@@ -317,6 +326,7 @@ export function commerceRoutes(context: ApiContext): Route[] {
     ['POST', '/v1/orders/{id}/invoice', generateInvoice],
     ['GET', '/v1/orders/{id}/invoice', getInvoice],
     ['POST', '/v1/refunds', createRefund],
+    ['GET', '/v1/refunds', listRefunds],
     ['GET', '/v1/disputes/{id}', ({ params }) => reply(200, 'dispute', models.dispute(find(state.disputes ?? {}, params.id, 'Dispute')))],
     ...discountRoutes(context),
     ...eventRoutes(context),

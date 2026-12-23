@@ -656,7 +656,7 @@ describe('the data migrations', () => {
     const report = await upgradeJson('--prod', '--yes')
     expect(report.migrations.state).toBe('needs-push')
     // Production's deploy first: the same command again would meet the same backend.
-    expect(report.next.slice(-5)).toEqual([DEPLOY_COMMAND, 'npx nuxt-backend upgrade --prod --yes', 'npx nuxt-backend billing resync --prod --yes', 'npx nuxt-backend billing sync --env production --yes', 'npx nuxt-backend doctor --prod'])
+    expect(report.next.slice(-5)).toEqual([DEPLOY_COMMAND, 'npx nuxt-backend upgrade --prod --yes', 'npx nuxt-backend billing resync --prod --yes', 'npx nuxt-backend billing sync --prod --yes', 'npx nuxt-backend doctor --prod'])
     expect(process.exitCode).toBe(1)
   })
 

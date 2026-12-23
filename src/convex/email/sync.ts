@@ -192,7 +192,7 @@ type ListedPage<Item> = { data: { data: Item[], has_more?: boolean } | null, err
  * more): a sync that read only the first page would miss what it made
  * before, and make it again. `null` items with the first refusal.
  */
-async function listAll<Item extends { id: string }>(page: (options: { limit: number, after?: string }) => Promise<ListedPage<Item>>): Promise<{ data: Item[] | null, error: ProviderError }> {
+export async function listAll<Item extends { id: string }>(page: (options: { limit: number, after?: string }) => Promise<ListedPage<Item>>): Promise<{ data: Item[] | null, error: ProviderError }> {
   const items: Item[] = []
   let after: string | undefined
   for (let read = 0; read < PAGES_MAX; read++) {

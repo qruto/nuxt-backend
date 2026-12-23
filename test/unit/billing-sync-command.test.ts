@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { billingSync, runBillingSync, type BillingSyncDeps } from '../../src/cli/billing'
 import { balancesLeft, type SyncDeployment } from '../../src/cli/billing/deployment'
@@ -11,6 +12,7 @@ import { syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
 import { polarProvider } from '../../src/cli/billing/provider'
 import type { BillingProvider, ProviderProduct } from '../../src/convex/billing/providers/provider'
 import { COMMAND_CONTRACTS } from '../../src/cli/contract'
+import { refusal } from '../../src/cli/failure'
 import { ended } from '../helpers/cli-outcome'
 import { signingSecret } from '../helpers/secrets'
 
@@ -320,7 +322,7 @@ describe('billing sync — the webhook URL', () => {
   })
 })
 
-describe('billing sync --env production', () => {
+describe('billing sync --prod', () => {
   beforeEach(() => {
     // .env.local names the dev deployment, and its site URL is dev's.
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nNUXT_PUBLIC_BACKEND_SITE_URL=https://happy-otter-123.convex.site\n')
@@ -365,6 +367,45 @@ describe('billing sync --env production', () => {
       expect(steps.sync).not.toHaveBeenCalled()
     }
     expect(output()).toContain('CONVEX_DEPLOY_KEY is a dev deployment key')
+  })
+})
+
+describe('billing sync — the deployment written', () => {
+  it('syncs the test catalog for a demo\'s production deployment, as `--prod --env sandbox` asks', async () => {
+    const steps = deps({ confirm: vi.fn(async () => {}) })
+    expect((await sync(rootDir, { environment: 'sandbox', production: true }, steps)).exitCode).toBe(0)
+    expect(steps.readDeployment).toHaveBeenCalledWith(rootDir, true)
+    expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ environment: 'sandbox' }))
+    expect(steps.confirm).toHaveBeenCalledOnce()
+  })
+
+  it('asks before any write of production, `--env production` among them, and before no dry run', async () => {
+    const confirm = vi.fn(async () => {
+      throw refusal('not confirmed')
+    })
+    const steps = deps({ confirm })
+    expect((await sync(rootDir, { environment: 'production' }, steps)).exitCode).toBe(2)
+    expect(steps.sync).not.toHaveBeenCalled()
+    expect((await sync(rootDir, { environment: 'production', dryRun: true }, deps({ confirm }))).exitCode).toBe(0)
+    expect(confirm).toHaveBeenCalledOnce()
+  })
+
+  it('takes --prod for production\'s catalog and deployment, confirmed with --yes', async () => {
+    const print = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const run = async (...flags: string[]) => {
+      print.mockClear()
+      await runCommand(billingSync, { rawArgs: ['--cwd', rootDir, '--json', ...flags] })
+      process.exitCode = undefined
+      return JSON.parse(String(print.mock.calls[0]![0])) as { deployment: unknown, errors: Array<{ code: string, message: string }> }
+    }
+    expect((await run('--prod')).errors).toEqual([expect.objectContaining({ code: 'unconfirmed' })])
+    // A dev key cannot write production: refused before anything is read, so the flags' meaning shows without a deployment.
+    vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:brave-fox-123|secret')
+    for (const flags of [['--prod', '--yes'], ['--prod', '--env', 'sandbox', '--yes']]) {
+      const { deployment, errors } = await run(...flags)
+      expect(deployment, flags.join(' ')).toEqual({ kind: 'production' })
+      expect(errors[0]!.message, flags.join(' ')).toContain('instead of production')
+    }
   })
 })
 
@@ -529,7 +570,7 @@ describe('its contract', () => {
   it('declares what it may change, what --json prints and its exit codes', () => {
     const contract = COMMAND_CONTRACTS.get('billing sync')!
     expect(contract.sideEffects).toEqual(['writes provider accounts', 'writes project files', 'writes the dev deployment'])
-    expect(contract.byFlag).toEqual({ '--env production --yes': ['writes provider accounts', 'writes project files', 'writes production'] })
+    expect(contract.byFlag).toEqual({ '--prod --yes': ['writes provider accounts', 'writes project files', 'writes production'] })
     expect(Object.keys(contract.exitCodes!)).toEqual(['0', '1', '2', '3', '4'])
     expect(billingSync.args).toHaveProperty('json')
     expect(billingSync.args).toHaveProperty('force')
@@ -616,7 +657,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     const { client } = dashboard('dodo')
     await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
     expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
-    expect(output()).toContain('no dodo ids for production yet. Run `npx nuxt-backend billing sync --env production --yes`')
+    expect(output()).toContain('no dodo ids for production yet. Run `npx nuxt-backend billing sync --prod --yes`')
   })
 
   it('on Stripe, adopts a repriced 0.6 price once: the next run, the file still there for production, finds the new price by its key and writes nothing (re-review of A3b1)', async () => {

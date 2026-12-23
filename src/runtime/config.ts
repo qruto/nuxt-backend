@@ -1,5 +1,5 @@
 import type { StoragePurpose } from '../convex/auth/account/consent.js'
-import type { SubprocessorKey } from '../convex/auth/account/legal.js'
+import type { LegalBasis, LegalPurposeKey, SubprocessorKey } from '../convex/auth/account/legal.js'
 import type { AppLabels } from '../convex/labels/index.js'
 
 /**
@@ -135,6 +135,14 @@ export interface BackendAppConfig {
      * component's `threshold` prop overrides it per placement.
      */
     lowCreditsThreshold: number
+    /**
+     * Ask a credit pack's buyer to tick the EU digital-content box first
+     * ([Digital content bought once](/docs/ship/compliance/subscriptions#digital-content-bought-once)):
+     * they want the credits at once, and lose the right to withdraw. The
+     * order keeps the proof. Default `true`. With `false`, a buyer in the
+     * EU may withdraw from a pack for 14 days, and you handle it.
+     */
+    digitalConsent: boolean
   }
   /** The consent manager for optional storage ([Record consents](/docs/build/auth/accounts/consents#ask-before-optional-storage)). */
   consent: {
@@ -201,6 +209,12 @@ export interface BackendAppConfig {
      * place of the processor's general sentence.
      */
     locations?: Partial<Record<SubprocessorKey, string>>
+    /**
+     * The legal basis of what the package uses personal data for (GDPR
+     * Art. 6), where yours differs from the one the privacy page names, by
+     * its key: `{ growth: 'consent' }`. `false` leaves a purpose out.
+     */
+    bases?: Partial<Record<LegalPurposeKey, LegalBasis | false>>
     /** Processors of your own, after the package's: a model provider, an analytics tool. */
     processors?: LegalProcessorRow[]
     /** Cookies and storage keys of your own, after the package's. */
@@ -244,7 +258,7 @@ export interface BackendAppConfig {
  * partial.
  */
 export const backendAppConfigDefaults: BackendAppConfig = {
-  billing: { plans: [], packs: [], lowCreditsThreshold: 10 },
+  billing: { plans: [], packs: [], lowCreditsThreshold: 10, digitalConsent: true },
   consent: { purposes: [] },
   monitoring: { feedback: false },
   legal: {},
@@ -277,6 +291,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'billing.packs',
   'billing.contact',
   'billing.lowCreditsThreshold',
+  'billing.digitalConsent',
   'consent.purposes',
   'monitoring.feedback',
   'legal.company',
@@ -291,6 +306,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'legal.capital',
   'legal.mediator',
   'legal.locations',
+  'legal.bases',
   'legal.processors',
   'legal.storage',
   'legal.contactPoints',

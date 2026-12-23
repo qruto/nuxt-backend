@@ -83,6 +83,7 @@ export const GATES = [
   { needs: 'referrals', options: { billing: {}, referrals: {} } },
   { needs: 'presence', options: { presence: {} } },
   { needs: 'admin.reports', options: { admin: { reports: { describe: async () => null, hide: async () => {} } } } },
+  { needs: 'access.memberTickets', options: { access: { memberTickets: {} } } },
   { needs: 'email.contact', options: { email: { contact: {} } } },
 ]
 

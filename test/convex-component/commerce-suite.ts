@@ -1709,7 +1709,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
         const sentGifts = (caller: Caller) => caller.query(fn<'query'>('backend:listGifts'), { direction: 'sent' }) as Promise<Array<{ id: string, status: string }>>
         const logged = (code: string) => vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes(code)).length
-        const giftRefunds = () => api.calls.filter(call => call.path === 'refunds')
+        const giftRefunds = () => api.calls.filter(call => call.path === 'refunds' && call.method === 'POST')
 
         test('refunds the gift when its sender cancels, refuses a cancellation the provider declines under a new key each time, and keeps it cancelled when its refund fails later', async () => {
           const { ada, giftId } = await bought()

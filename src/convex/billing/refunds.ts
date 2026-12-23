@@ -19,7 +19,7 @@ import type { BillingDomain } from './types/surface.js'
  * answer, a 5xx, an answer that cannot be read, or an error of no known
  * kind. Any other answer, and what the adapter itself refuses, refunded nothing.
  */
-function outcomeUnknown(error: unknown): boolean {
+export function outcomeUnknown(error: unknown): boolean {
   if (error instanceof BillingUnsupportedError) return false
   if (!(error instanceof BillingHttpError) || error instanceof ProviderAnswerError) return true
   return error.statusCode === 0 || error.statusCode === 408 || error.statusCode >= 500

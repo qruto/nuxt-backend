@@ -45,7 +45,7 @@ const { hook, busy, keydown } = confirmGroup(() => options.value, () => props.co
       type="button"
       @click="busy() ? undefined : options.confirm(confirm.target.value)"
     >
-      {{ busy() ? options.t('switchingPlan') : options.t('confirmChange') }}
+      {{ busy() ? options.t('switchingPlan') : confirm.action.value }}
     </button>
     <button
       v-bind="hook('change-back')"

@@ -16,6 +16,12 @@ const busy = computed(() => props.pricing.pending.value === props.pack.key)
 const promotion = computed(() => view.packPromotion(props.pack))
 const unit = useMeterUnit()
 const meterUnit = computed(() => props.pack.offer.credits?.unit)
+/** What it adds, unless the pack's name already says so. */
+const credits = computed(() => {
+  const count = props.pack.credits
+  const text = count === undefined ? undefined : t('packCredits', { count, unit: unit.word(meterUnit.value, count) })
+  return text === props.pack.name ? undefined : text
+})
 </script>
 
 <template>
@@ -42,10 +48,10 @@ const meterUnit = computed(() => props.pack.offer.credits?.unit)
       :text="promotion"
     />
     <p
-      v-if="pack.credits !== undefined"
+      v-if="credits"
       data-pricing="pack-credits"
     >
-      {{ t('packCredits', { count: pack.credits, unit: unit.word(meterUnit, pack.credits) }) }}
+      {{ credits }}
     </p>
     <p
       v-if="pack.perCredit !== undefined"

@@ -139,6 +139,18 @@ describe('joining', () => {
     expect((await admin.query(getAdminWaitlist, {}))!.entries.find(row => row.email === 'victim@panels.example')!.answers).toEqual({ role: 'Writer' })
   })
 
+  test('strangers who keep typing an address never push out the owner\'s own join', async () => {
+    const { join: own } = await t.action(joinWaitlist, { email: 'victim@panels.example', answers: { role: 'Writer' } })
+    for (let hour = 0; hour < 8; hour++) {
+      vi.advanceTimersByTime(60 * 60 * 1000)
+      await t.action(joinWaitlist, { email: 'victim@panels.example', answers: { role: 'Reader' } })
+    }
+    await t.mutation(checkCodeRef, { email: 'victim@panels.example', join: own })
+    await settle()
+    const admin = await asUser(t, { role: 'admin' })
+    expect((await admin.query(getAdminWaitlist, {}))!.entries[0]!.answers).toEqual({ role: 'Writer' })
+  })
+
   test('the code\'s check makes the entry, with its answers, and shows the place', async () => {
     const entry = await join('mo@panels.example', { answers: { role: 'Illustrator' }, source: 'launch-week' })
     expect(entry).toMatchObject({ created: true, position: 1, total: 1, source: 'launch-week', referred: false, news: false })

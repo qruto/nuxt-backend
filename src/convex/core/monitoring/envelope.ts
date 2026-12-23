@@ -355,12 +355,13 @@ export function errorEvent(input: ErrorEventInput): Record<string, unknown> {
 
 /**
  * The alerts the backend raises, by kind: the email plan's quota running
- * out, and the day's AI spend jumping past the days before. Each is one
- * issue in the monitoring service (its fingerprint is the kind), so an alert
- * rule on new issues, or on the `backend.alert` tag, notifies once per
+ * out, the day's AI spend jumping past the days before or reaching its limit,
+ * and something a person must look at. Each is one issue in the monitoring
+ * service (its fingerprint is the kind, and the `cause` of the last one), so an
+ * alert rule on new issues, or on the `backend.alert` tag, notifies once per
  * kind; Convex's own usage warnings email the team directly.
  */
-export type BackendAlertKind = 'email_quota' | 'ai_spend' | 'ai_spend_limit'
+export type BackendAlertKind = 'email_quota' | 'ai_spend' | 'ai_spend_limit' | 'needs_attention'
 
 /** What an alert says. */
 export interface AlertEventInput {
@@ -369,7 +370,7 @@ export interface AlertEventInput {
   message: string
   /** `warning` while there is room left, `error` once it ran out. */
   level: 'warning' | 'error'
-  /** The figures behind it: `used`, `limit`, `usd`. */
+  /** The figures behind it: `used`, `limit`, `usd`; for `needs_attention`, its `cause`. */
   data?: Record<string, string | number>
   environment?: string
   serverName?: string
@@ -378,7 +379,7 @@ export interface AlertEventInput {
 /** The tag an alert carries, beside `backend.source`. */
 export const ALERT_TAG = 'backend.alert'
 
-/** An alert as a message event, grouped by its kind. */
+/** An alert as a message event, grouped by its kind and its cause. */
 export function alertEvent(input: AlertEventInput): Record<string, unknown> {
   return {
     event_id: randomId(),
@@ -389,7 +390,7 @@ export function alertEvent(input: AlertEventInput): Record<string, unknown> {
     ...(input.environment ? { environment: input.environment } : {}),
     ...(input.serverName ? { server_name: input.serverName } : {}),
     message: { formatted: input.message },
-    fingerprint: ['nuxt-backend-alert', input.alert],
+    fingerprint: ['nuxt-backend-alert', input.alert, ...(input.data?.cause === undefined ? [] : [String(input.data.cause)])],
     tags: { [ALERT_TAG]: input.alert, [MONITORING_TAGS.source]: 'backend' },
     ...(input.data ? { extra: input.data } : {}),
   }

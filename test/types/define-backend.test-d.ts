@@ -67,6 +67,7 @@ describe('nuxt-backend/server', () => {
     // Each hook's event is typed by its name, and an email's data by its type.
     void ({
       'member:removed': (_ctx, { workspace, userId, role }) => expectTypeOf([workspace.id, userId, role]).toEqualTypeOf<string[]>(),
+      'workspace:deleted': (_ctx, { workspace, userId }) => expectTypeOf([workspace.id, userId]).toEqualTypeOf<string[]>(),
       'event:recorded': (ctx, event) => ctx.runMutation(internal.backend.forgetNotes, { userId: event.id }),
       'job:ended': async (ctx, job) => {
         expectTypeOf(job.status).toEqualTypeOf<'done' | 'failed' | 'canceled'>()
@@ -110,6 +111,13 @@ describe('nuxt-backend/server', () => {
 
   test('takes no option a domain is handed by the package', () => {
     expectTypeOf<BackendOptions>().not.toHaveProperty('components')
+    // What one domain hands another, under no key: an option `defineBackend` overwrites would do nothing.
+    type Handed = 'components' | 'audit' | 'email' | 'paths' | 'rateLimiter' | 'hooks' | 'onEvent' | 'access' | 'account'
+    // `labels` holds the copy by group and `routes` the webhook paths: a key of theirs bears a domain's name.
+    type Domain = Exclude<keyof BackendOptions, 'labels' | 'routes'>
+    expectTypeOf<{ [Key in Domain]-?: Extract<keyof NonNullable<BackendOptions[Key]>, Handed> }[Domain]>().toBeNever()
+    // The administrators are named once, under `admin`.
+    expectTypeOf<{ [Key in Exclude<keyof BackendOptions, 'admin'>]-?: Extract<keyof NonNullable<BackendOptions[Key]>, 'adminRoles' | 'adminUserIds'> }[Exclude<keyof BackendOptions, 'admin'>]>().toBeNever()
     expectTypeOf<NonNullable<BackendOptions['billing']>>().not.toHaveProperty('email')
     // Content duties take the app's own code and nothing the call already holds.
     expectTypeOf<NonNullable<BackendOptions['admin']>>().toHaveProperty('reports')

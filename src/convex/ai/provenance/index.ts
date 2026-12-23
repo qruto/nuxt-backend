@@ -140,6 +140,18 @@ export interface ImageStoreScope {
   model?: string
 }
 
+/** The image with the source type in its XMP, or as it is when its metadata takes no more: the model was paid for, so its store never fails here. */
+function markSource(writer: (typeof FORMAT_WRITERS)[keyof typeof FORMAT_WRITERS], bytes: Uint8Array, sourceType: string): Uint8Array {
+  try {
+    return writer.addSourceType(bytes, sourceType)
+  }
+  catch (error) {
+    const message = 'A generated image was stored without the IPTC source type: its metadata could not take it. Its provenance record was written.'
+    if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message, error)
+    return bytes
+  }
+}
+
 /**
  * The image with its credentials: the source type in its XMP, and a signed
  * manifest when the deployment has a key. A format C2PA writing here does
@@ -159,7 +171,7 @@ async function withCredentials(bytes: Uint8Array, facts: { generator: string, mo
     return { bytes, type: format }
   }
   const sourceType = DIGITAL_SOURCE_TYPES[facts.sourceType]
-  const marked = writer.addSourceType(bytes, sourceType)
+  const marked = markSource(writer, bytes, sourceType)
   // Credentials that cannot be read store the image unsigned, never fail its store: the model was paid for.
   const credentials = await signingCredentials().catch((): CredentialsProblem => 'unreadable')
   if (typeof credentials === 'string') {

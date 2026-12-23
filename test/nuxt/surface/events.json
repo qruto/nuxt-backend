@@ -13,13 +13,13 @@
     "AdminFunnel",
     "AppEventType",
     "AuditEntry",
-    "AuditOptions",
     "AuditPage",
     "BackendEvent",
     "BackendEventData",
     "BackendEventInput",
     "BackendEventType",
     "Campaign",
+    "EventsOptions",
     "FunnelStep",
     "Source"
   ]

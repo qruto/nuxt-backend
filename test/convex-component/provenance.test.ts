@@ -13,6 +13,7 @@ import { setupStorage } from '#hub/storage'
 import { generateProvenanceCredentials } from '../../src/provenance-keys'
 import { recordImage, storeGeneratedImage } from '../../src/convex/components/backend/ai'
 import { withoutJobSweep } from '../helpers/job-sweep'
+import { exportedAccount } from '../helpers/account-export'
 
 // setupAi({ provenance }) the way a strips module uses it: a job step stores
 // the panel a model drew through ctx.storeImage, which writes the IPTC
@@ -348,7 +349,7 @@ describe('a generated image is its owner\'s file', () => {
     await drain(t)
     const [panelId] = (await ada.query(ref.get, { id: stripId }))!.panels
 
-    const exported = await t.query(backend.account!.exportData as unknown as FunctionReference<'query', 'internal'>, { userId: ada.userId }) as { files: Array<{ storageId: string, contentType: string | null, url: string | null }> }
+    const exported = await exportedAccount(t, backend, ada.userId) as { files: Array<{ storageId: string, contentType: string | null, url: string | null }> }
     expect(exported.files.map(file => file.storageId).sort()).toEqual([storageId, panelId].sort())
     expect(exported.files.every(file => file.contentType === 'image/png' && file.url?.startsWith('https:'))).toBe(true)
 
@@ -373,7 +374,7 @@ describe('an image a job the app runs for itself stores', () => {
     expect(await ada.query(ref.fileUrl, { storageId: storageId! })).toMatch(/^https:/)
     expect(await ada.query(ref.getFileUrl, { storageId: storageId! })).toBeNull()
     // No account's export lists it, and no erasure deletes it.
-    const exported = await t.query(backend.account!.exportData as unknown as FunctionReference<'query', 'internal'>, { userId: ada.userId }) as { files: Array<{ storageId: string }> }
+    const exported = await exportedAccount(t, backend, ada.userId) as { files: Array<{ storageId: string }> }
     expect(exported.files).toEqual([])
     await t.mutation(backend.account!.forget as unknown as FunctionReference<'mutation', 'internal'>, { userId: ada.userId })
     await withoutJobSweep(() => t.finishAllScheduledFunctions(() => vi.runAllTimers()))

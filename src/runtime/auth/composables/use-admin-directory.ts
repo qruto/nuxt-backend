@@ -29,9 +29,11 @@ export interface AdminApiRefs {
 
 /** How long a ban lasts, and why. */
 export interface AdminBanOptions {
-  /** Why, as the administrator words it. Kept on the account, never on the activity trail. */
+  /** Why, in words for the person: the `accountBanned` email quotes it. Kept on the account, never on the activity trail. */
   reason?: string
-  /** Seconds until the ban lifts by itself. Left out, it lasts until lifted. */
+  /** Keep the reason from the person, only when they must not learn it, as in a fraud investigation. The email then says that it is withheld. */
+  withholdReason?: boolean
+  /** How long until the ban lifts by itself, in milliseconds. Left out, it lasts until lifted. */
   expiresIn?: number
 }
 
@@ -252,7 +254,8 @@ export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAd
       unwrapAuth(await client.admin.banUser({
         userId: id,
         ...(ban.reason?.trim() ? { banReason: ban.reason.trim() } : {}),
-        ...(ban.expiresIn && ban.expiresIn > 0 ? { banExpiresIn: ban.expiresIn } : {}),
+        ...(ban.withholdReason ? { withholdReason: true } : {}),
+        ...(ban.expiresIn && ban.expiresIn > 0 ? { banExpiresIn: Math.ceil(ban.expiresIn / 1000) } : {}),
       }))
     }),
     unban: id => onAccount(async () => {

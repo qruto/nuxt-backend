@@ -303,6 +303,18 @@ describe('an address change', () => {
     expect((await ada.query(getPrefs, {}))!.find(topic => topic.key === 'updates')).toMatchObject({ subscribed: false })
   })
 
+  test('an address someone else signs up with next leaves the first account its choices', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await ada.mutation(setTopic, { topic: 'updates', subscribed: false })
+    await t.mutation(changeAddressRef, { userId: ada.userId, email: 'ada@new.example.com' })
+    // Before anything went to Ada's new address, Bo signs up with the old one.
+    const bo = await asUser(t, { email: 'ada@example.com' })
+    await bo.mutation(setTopic, { topic: 'updates', subscribed: true })
+    expect((await ada.query(getPrefs, {}))!.find(topic => topic.key === 'updates')).toMatchObject({ subscribed: false })
+    expect((await bo.query(getPrefs, {}))!.find(topic => topic.key === 'updates')).toMatchObject({ subscribed: true })
+    expect(await states('ada@new.example.com')).toMatchObject({ updates: 'unsubscribed' })
+  })
+
   test('an unsubscribe link sent before the move still works once the account\'s row merged away', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await t.mutation(sendRef, { to: 'ada@example.com', topic: 'updates' })

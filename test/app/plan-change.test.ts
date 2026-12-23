@@ -174,7 +174,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
   }
   const card = (wrapper: VueWrapper, name: string) => wrapper.findAll('[data-pricing="plan"]').find(entry => entry.find('[data-pricing="plan-name"]').text().startsWith(name))!
 
-  it('asks first: the price, that the switch happens now and settles the period, then switches on "Confirm switch", settling it at once', async () => {
+  it('asks first: the price, that the switch happens now and settles the period, then switches on "Switch and pay now", settling it at once', async () => {
     const backend = subscribedTo('prod_pro')
     const wrapper = await table()
     const button = card(wrapper, 'Team').find('[data-pricing="plan-action"]')
@@ -188,8 +188,9 @@ describe('<PricingTable>\'s switch confirmation', () => {
     expect(button.attributes('aria-controls')).toBe(group.attributes('id'))
     expect(part(wrapper, 'pricing', 'change-title').text()).toBe('Switch to Team?')
     expect(part(wrapper, 'pricing', 'change-when').text()).toBe('$29/mo from now on. The switch happens at once, and the difference for this period is settled now.')
-    // Nothing changed before the confirmation.
+    // Nothing changed before the confirmation, and its button names the payment.
     expect(backend.callsTo('backend:changePlan')).toEqual([])
+    expect(part(wrapper, 'pricing', 'confirm-change').text()).toBe('Switch and pay now')
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
     // The difference is charged now, as the confirmation says, whatever the organization's default.
@@ -207,6 +208,20 @@ describe('<PricingTable>\'s switch confirmation', () => {
     expect(part(wrapper, 'pricing', 'change-when').text()).toBe(`$29/mo from ${date}. The year you paid for runs out first: the switch happens when it ends.`)
   })
 
+  it('names no payment on the button of a switch that charges nothing now: a cheaper plan, a paid year, a trial that carries over', async () => {
+    for (const [backend, target] of [
+      [() => subscribedTo('prod_team', { amount: 2900 }), 'Pro'],
+      [() => subscribedTo('prod_pro_year'), 'Team'],
+      [() => subscribedTo('prod_pro', trialing(3), withTrial('team', 14)), 'Team'],
+    ] as const) {
+      backend()
+      const wrapper = await table()
+      await card(wrapper, target).find('[data-pricing="plan-action"]').trigger('click')
+      expect(part(wrapper, 'pricing', 'confirm-change').text()).toBe('Confirm switch')
+      wrapper.unmount()
+    }
+  })
+
   it('says a switch during a trial carries the trial over, or ends it with a first payment', async () => {
     const backend = subscribedTo('prod_pro', trialing(3), withTrial('team', 14))
     const wrapper = await table()
@@ -220,6 +235,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     const ends = await table()
     await card(ends, 'Team').find('[data-pricing="plan-action"]').trigger('click')
     expect(part(ends, 'pricing', 'change-when').text()).toBe('$29/mo from now on. The switch happens at once and ends your trial, so the first payment is charged now.')
+    expect(part(ends, 'pricing', 'confirm-change').text()).toBe('Switch and pay now')
   })
 
   it('states the price in the subscription\'s currency, which the provider keeps, on a page in another', async () => {
@@ -462,6 +478,7 @@ describe('<PricingTable> and its address', () => {
     await flushPromises()
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
+    await wrapper.find('[data-pricing="digital-consent-box"]').setValue(true)
     await wrapper.find('[data-pricing="pack-action"]').trigger('click')
     await flushPromises()
     expect(backend.callsTo('backend:createCheckout').map(call => [(call as { plan?: string, pack?: string }).plan ?? (call as { pack?: string }).pack, (call as { successUrl: string }).successUrl])).toEqual([

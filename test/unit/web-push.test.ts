@@ -51,6 +51,25 @@ describe('the VAPID keys and token (RFC 8292)', () => {
     expect(isPushTarget({ endpoint: 'http://web.push.apple.com/abc', p256dh: RFC_8291.uaPublic, auth: RFC_8291.auth })).toBe(false)
     expect(isPushTarget({ endpoint: 'https://web.push.apple.com/abc', p256dh: RFC_8291.uaPublic, auth: 'short' })).toBe(false)
   })
+
+  it.each([
+    'https://fcm.googleapis.com/fcm/send/abc', 'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://wns2-by3p.notify.windows.com/w/?token=abc', 'https://push.a-new-browser.dev/x',
+  ])('takes a push service at any public name: %s', (endpoint) => {
+    expect(isPushTarget({ endpoint, p256dh: RFC_8291.uaPublic, auth: RFC_8291.auth })).toBe(true)
+  })
+
+  it.each([
+    'https://127.0.0.1/', 'https://2130706433/', 'https://0x7f.1/', 'https://10.0.0.8/admin', 'https://169.254.169.254/latest', 'https://[::1]/', 'https://[fd00::1]/',
+    'https://localhost/', 'https://app.localhost/', 'https://backend/', 'https://localhost./', 'https://metadata.google.internal/', 'https://api.default.svc.cluster.local/',
+    'https://web.push.apple.com:8443/', 'https://user:secret@web.push.apple.com/', 'https:///', 'not a url',
+  ])('refuses, and never posts to, what no push service has: %s', async (endpoint) => {
+    const target = { endpoint, p256dh: RFC_8291.uaPublic, auth: RFC_8291.auth }
+    expect(isPushTarget(target)).toBe(false)
+    const fetcher = vi.fn()
+    expect(await sendPush(target, { title: 'x', navigate: 'https://app.example.com' }, await generatePushKeys(), 'https://app.example.com', { fetch: fetcher as never })).toEqual({ kind: 'gone' })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
 })
 
 describe('what a push service answers', () => {

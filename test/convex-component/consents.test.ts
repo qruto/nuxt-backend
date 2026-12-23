@@ -8,6 +8,7 @@ import { getBackendError } from '#hub/errors'
 import { setupAccount } from '#hub/account'
 import { setupAudit } from '#hub/audit'
 import { LAUNCH_NEWS_KIND } from '../../src/convex/auth/account/consent'
+import { exportedAccount } from '../helpers/account-export'
 
 // The consent ledger through `setupAccount({ consents, minimumAge })`: what
 // sign-up records, what a person grants and withdraws, what a function reads,
@@ -17,8 +18,17 @@ import { LAUNCH_NEWS_KIND } from '../../src/convex/auth/account/consent'
 
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const audit = setupAudit(components as never)
+/** Every limit a function spent: its name and key. */
+const spent: Array<[string, string | undefined]> = []
+const rateLimiter = {
+  limit: async (_ctx: unknown, name: string, options?: { key?: string }) => {
+    spent.push([name, options?.key])
+    return { ok: true }
+  },
+}
 const account = setupAccount(components as never, {
   audit,
+  rateLimiter: rateLimiter as never,
   minimumAge: 16,
   consents: {
     terms: { version: '2026-10-01', url: '/terms', required: true },
@@ -153,6 +163,15 @@ describe('the consent ledger', () => {
     await expect(t.mutation(mutation('requireConsent'), { userId: ada.userId })).resolves.toBeNull()
   })
 
+  test('spends a write to allow storage, and none to decline it', async () => {
+    const ada = await asUser(t)
+    spent.length = 0
+    await ada.mutation(chooseStorage, { purposes: ['analytics'] })
+    expect(spent).toEqual([['write', ada.userId]])
+    await ada.mutation(chooseStorage, { purposes: [] })
+    expect(spent).toHaveLength(1)
+  })
+
   test('keeps the choice of optional storage as one row each time, and only for purposes that exist', async () => {
     const ada = await asUser(t)
     await ada.mutation(chooseStorage, { purposes: ['replay', 'preferences'] })
@@ -203,9 +222,9 @@ describe('the consent ledger', () => {
     await t.mutation(mutation('signUp'), { userId: ada.userId, email: ada.email })
     vi.advanceTimersByTime(1000)
     await ada.mutation(grantConsent, { kind: 'gallery' })
-    const data = await t.query(components.backend.account.exportData, { userId: ada.userId }) as { consents: Array<{ kind: string }> }
+    const data = await exportedAccount(t, components.backend, ada.userId) as { consents: Array<{ kind: string }> }
     expect(data.consents.map(row => row.kind).sort()).toEqual(['age', 'gallery', 'privacy', 'terms'])
-    expect(data.consents.at(-1)!.kind).toBe('gallery')
+    expect(data.consents[0]!.kind).toBe('gallery')
     expect(data.consents[0]).not.toHaveProperty('userId')
   })
 

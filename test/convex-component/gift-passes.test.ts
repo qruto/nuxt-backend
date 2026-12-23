@@ -268,10 +268,11 @@ describe('a gift dated for later', () => {
     const bought = await send(ada, { pack: 'credits500', recipientEmail: 'delivered+race@resend.dev' })
     const recipient = await asUser(t, { email: 'delivered+race@resend.dev' })
     // The purchaser's cancellation holds the gift: the recipient's claim grants nothing meanwhile.
-    expect(await t.mutation(components.backend.gifts.beginCancel, { giftId: bought.id, until: Date.now() + 60_000 })).toBe(true)
+    const until = Date.now() + 60_000
+    expect(await t.mutation(components.backend.gifts.beginCancel, { giftId: bought.id, until })).toBe(true)
     expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
     expect(await granted(`gift:${bought.id}`)).toBeNull()
-    await t.mutation(components.backend.gifts.endCancel, { giftId: bought.id })
+    await t.mutation(components.backend.gifts.refuseCancel, { giftId: bought.id, until })
     // A claim the recipient started makes the gift theirs: it can be neither cancelled nor re-addressed.
     await t.mutation(components.backend.gifts.startClaim, { giftId: bought.id, userId: recipient.userId, entityId: recipient.workspaceId! })
     expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })

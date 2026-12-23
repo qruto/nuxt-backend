@@ -47,7 +47,6 @@ const POLICY_KEYS = new Set(['access', 'entity', 'feature', 'recentSignIn', 'rol
 const SPENDS_NO_WRITE: Record<string, string> = {
   'backend:revokeSession': 'signs a device out: the account\'s defence',
   'backend:withdrawConsent': 'a way out',
-  'backend:chooseStorage': 'a way out: what is kept of the account',
   'backend:exportAccountData': 'a way out, with its own cap on exports',
   'backend:unsubscribeAllTopics': 'a way out',
   'backend:unsubscribePush': 'a way out',
