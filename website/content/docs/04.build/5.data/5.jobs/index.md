@@ -97,6 +97,8 @@ export const setHour = user.mutation({
 })
 ```
 
+Ask people for an hour or a day, as here, and never for the text of a schedule: a very long one uses up the memory.
+
 Delete a person's schedule when their account is deleted, in the [`user:deleted`](/docs/reference/backend/hooks) hook.
 
 ## Many jobs, a few at a time
