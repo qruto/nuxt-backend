@@ -9,7 +9,7 @@
   "devDependencies": {
     "@iconify-json/carbon": "^1.2.29",
     "@nuxt/devtools-kit": "^3.4.4",
-    "@nuxt/devtools-ui-kit": "3.4.4",
+    "@nuxt/devtools-ui-kit": "3.4.5",
     "nuxt": "catalog:"
   }
 }
