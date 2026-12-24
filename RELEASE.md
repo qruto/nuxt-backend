@@ -14,8 +14,8 @@ publishes only from it. The next release is built on its own line, `release/<lin
 `release/0.7`), cut from `main`:
 
 - Every pull request for the next release targets the line, or a pull request stacked on one. CI
-  and the pkg.pr.new preview run on its pushes as on `main`'s, Vercel builds it as a preview that
-  search engines skip ([website/README.md](./website/README.md#what-deploys)), and the
+  and the pkg.pr.new preview run on its pushes as on `main`'s, Vercel builds nothing for it
+  ([website/README.md](./website/README.md#what-deploys)), and the
   `release-line-gate` ruleset gates its merges as `main-pr-gate` gates `main`'s
   ([.github/rulesets](./.github/rulesets/README.md)).
 - A fix for the released version goes to `main`, ships as a patch if it must, and reaches the line
@@ -410,13 +410,13 @@ the June test publish satisfies that, so nothing has to be published by hand.
 ## After a release
 
 - **The next line.** Cut `release/<next>` from the release commit
-  (`gh api repos/qruto/nuxt-backend/git/refs -f ref=refs/heads/release/0.8 -f sha=<sha>`). Its first
-  pull request adds the line to `git.deploymentEnabled` in `website/vercel.json`. The finished line
-  can go once its pull request into `main` has merged.
-- **The docs site.** nuxt-backend.dev deploys from this repository (Vercel, root `website`), so the
-  release commit is also a site deploy. Check that production redeployed on that commit, that the
-  API reference it serves is the one `pnpm docs:reference` generated for the tag (the `API reference
-  drift` CI step guarantees the tree; this checks the deploy), and that `/playground` is online
+  (`gh api repos/qruto/nuxt-backend/git/refs -f ref=refs/heads/release/0.8 -f sha=<sha>`).
+  The finished line can go once its pull request into `main` has merged.
+- **The docs site.** nuxt-backend.dev deploys from this repository (Vercel, root `website`), but only
+  when someone deploys it: create a production deployment of `main`
+  ([website/README.md](./website/README.md#what-deploys)). Check that it built the release commit,
+  that the API reference it serves is the one `pnpm docs:reference` generated for the tag (the
+  `API reference drift` CI step guarantees the tree; this checks the deploy), and that `/playground` is online
   rather than redirecting to `/playground/offline` (it needs `CONVEX_DEPLOY_KEY` in the Vercel production
   environment; the build injects `NUXT_PUBLIC_BACKEND_URL` — see website/README.md).
 - **The upgrade fixture.** Snapshot the starter this release shipped, so the next release's

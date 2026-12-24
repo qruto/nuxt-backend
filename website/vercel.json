@@ -3,10 +3,6 @@
   "buildCommand": "sh vercel-build.sh",
   "ignoreCommand": "sh vercel-ignore.sh",
   "git": {
-    "deploymentEnabled": {
-      "**": false,
-      "main": true,
-      "release/0.7": true
-    }
+    "deploymentEnabled": false
   }
 }

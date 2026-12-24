@@ -168,14 +168,15 @@ For example, `pnpm db:reset backend email`. There is no demo data to load again:
 with its personas seeded, use the try kit, whose `pnpm try:reset` empties its local deployment
 and seeds them again.
 
-**The playground deploy rule.** Every merge to `main` deploys nuxt-backend.dev, so a pull request
-must leave production working:
+**The playground deploy rule.** nuxt-backend.dev is deployed by hand
+([website/README.md](./website/README.md#what-deploys)), and one deploy ships everything merged to
+`main` since the last, so every pull request must leave production working:
 
 - **Schema changes are additive** (new tables, optional fields), or the pull request names the
-  reset it needs, and the maintainer runs it on production just before merging:
+  reset it needs, and the maintainer runs it on production just before deploying:
   `pnpm db:reset --prod --yes <scopes>`. Without `--yes` it only lists what it would empty.
 - **New environment variables** are optional or derived from `AUTH_SECRET`, and are set on
-  production before merge.
+  production before the deploy.
 
 ### The DevTools panel
 
