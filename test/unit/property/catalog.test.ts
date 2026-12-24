@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { collectBillingFindings, type BillingOrganizationState } from '../../../src/cli/billing/doctor'
 import { type Catalog, type CatalogPack, type CatalogPlan, pricedIntervals } from '#hub/catalog'
@@ -71,14 +71,14 @@ function only(findings: PreflightFinding[], id: string): PreflightFinding {
 }
 
 describe('collectBillingFindings', () => {
-  it('without a catalog, finds nothing at all', () => {
-    fc.assert(fc.property(fc.option(state, { nil: null }), fc.boolean(), (settings, tokenPresent) => {
+  it('without a catalog, finds nothing at all', async () => {
+    await fc.assert(fc.property(fc.option(state, { nil: null }), fc.boolean(), (settings, tokenPresent) => {
       expect(collectBillingFindings(null, settings, { tokenPresent })).toEqual([])
     }))
   })
 
-  it('flags exactly the meters nothing grants credits on and nothing prices usage against', () => {
-    fc.assert(fc.property(catalog, fc.option(state, { nil: null }), (declared, settings) => {
+  it('flags exactly the meters nothing grants credits on and nothing prices usage against', async () => {
+    await fc.assert(fc.property(catalog, fc.option(state, { nil: null }), (declared, settings) => {
       const findings = collectBillingFindings(declared, settings, { tokenPresent: settings !== null })
       const meters = Object.keys(declared.meters ?? {})
       if (meters.length === 0) {
@@ -99,15 +99,15 @@ describe('collectBillingFindings', () => {
     }))
   })
 
-  it('reads the organization only when it could: a refused token is one warning, no token is silence', () => {
-    fc.assert(fc.property(catalog, fc.boolean(), (declared, tokenPresent) => {
+  it('reads the organization only when it could: a refused token is one warning, no token is silence', async () => {
+    await fc.assert(fc.property(catalog, fc.boolean(), (declared, tokenPresent) => {
       const ids = collectBillingFindings(declared, null, { tokenPresent }).map(found => found.id)
       expect(ids.filter(id => id !== 'billing-meter-usage')).toEqual(tokenPresent ? ['billing-organization'] : [])
     }))
   })
 
-  it('warns on each organization setting exactly when the catalog depends on it', () => {
-    fc.assert(fc.property(catalog, state, (declared, settings) => {
+  it('warns on each organization setting exactly when the catalog depends on it', async () => {
+    await fc.assert(fc.property(catalog, state, (declared, settings) => {
       const findings = collectBillingFindings(declared, settings, { tokenPresent: true })
       const plans = entries(declared.plans)
       // Every price a customer can still pick: a retired plan's are gone.
@@ -132,8 +132,8 @@ describe('collectBillingFindings', () => {
     }))
   })
 
-  it('never reports an id twice', () => {
-    fc.assert(fc.property(catalog, fc.option(state, { nil: null }), fc.boolean(), (declared, settings, tokenPresent) => {
+  it('never reports an id twice', async () => {
+    await fc.assert(fc.property(catalog, fc.option(state, { nil: null }), fc.boolean(), (declared, settings, tokenPresent) => {
       const ids = collectBillingFindings(declared, settings, { tokenPresent }).map(found => found.id)
       expect(new Set(ids).size).toBe(ids.length)
     }))

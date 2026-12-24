@@ -56,9 +56,15 @@ updates:
     # `no-misused-promises` (`tsutils.unionConstituents is not a function`).
     # Drop the entry when the plugin takes the @typescript-eslint line the
     # repository runs.
+    #
+    # @convex-dev/rate-limiter 0.5 is outside nuxt-convex-module's peer range
+    # (`<0.5.0`), so an app installing this package would get a peer conflict.
+    # Drop the entry when the base module accepts it.
     ignore:
       - dependency-name: '@convex-dev/eslint-plugin'
         versions: ['>=5.0.1']
+      - dependency-name: '@convex-dev/rate-limiter'
+        update-types: ['version-update:semver-minor']
       - dependency-name: h3
         update-types: ['version-update:semver-major']
       - dependency-name: typescript

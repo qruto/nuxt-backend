@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { keyedCodeHash } from '../../../src/convex/auth/codes'
 
@@ -19,7 +19,7 @@ const nodeHmac = (key: string, otp: string) => createHmac('sha256', key).update(
 
 describe('keyedCodeHash', () => {
   it('is the HMAC-SHA-256 of `email-otp:<code>` under the secret, as 64 lower-case hex digits', async () => {
-    await fc.assert(fc.asyncProperty(secret, code, async (key, otp) => {
+    await fc.assert(fc.property(secret, code, async (key, otp) => {
       const stored = await keyedCodeHash(key).hash(otp)
       expect(stored).toMatch(/^[0-9a-f]{64}$/)
       expect(stored).toBe(nodeHmac(key, otp))
@@ -27,7 +27,7 @@ describe('keyedCodeHash', () => {
   })
 
   it('stores the same code the same way every time, so a check finds it', async () => {
-    await fc.assert(fc.asyncProperty(secret, code, async (key, otp) => {
+    await fc.assert(fc.property(secret, code, async (key, otp) => {
       const hasher = keyedCodeHash(key)
       expect(await hasher.hash(otp)).toBe(await hasher.hash(otp))
       expect(await keyedCodeHash(key).hash(otp)).toBe(await hasher.hash(otp))
@@ -35,7 +35,7 @@ describe('keyedCodeHash', () => {
   })
 
   it('keeps two codes apart, and one code under two secrets apart', async () => {
-    await fc.assert(fc.asyncProperty(secret, secret, code, code, async (key, otherKey, otp, otherOtp) => {
+    await fc.assert(fc.property(secret, secret, code, code, async (key, otherKey, otp, otherOtp) => {
       fc.pre(otp !== otherOtp && key !== otherKey)
       const hasher = keyedCodeHash(key)
       expect(await hasher.hash(otp)).not.toBe(await hasher.hash(otherOtp))
@@ -44,7 +44,7 @@ describe('keyedCodeHash', () => {
   })
 
   it('refuses to store anything without a secret', async () => {
-    await fc.assert(fc.asyncProperty(fc.constantFrom(undefined, ''), code, async (missing, otp) => {
+    await fc.assert(fc.property(fc.constantFrom(undefined, ''), code, async (missing, otp) => {
       await expect(keyedCodeHash(missing).hash(otp)).rejects.toThrow(/AUTH_SECRET is not set/)
     }))
   })

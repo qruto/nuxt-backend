@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { CALL_METHOD, isProofFormat, PROOF_TTL_MS, proofKeys, signProof, verifyProof } from '../../../src/convex/core/proof'
 
@@ -33,7 +33,7 @@ const plain = (method: string, path: string, at?: number) => ({ method, path, au
 
 describe('a proof', () => {
   it('is `v1.<ms>.<HMAC-SHA-256, base64url>` of the method, path, audience, subject and time it was signed', async () => {
-    await fc.assert(fc.asyncProperty(secret, method, path, audience, subject, now, async (key, m, p, a, s, at) => {
+    await fc.assert(fc.property(secret, method, path, audience, subject, now, async (key, m, p, a, s, at) => {
       const proof = await signProof(key, { method: m, path: p, audience: a, subject: s, now: at })
       expect(isProofFormat(proof)).toBe(true)
       expect(proof).toBe(`v1.${at}.${nodeSignature(key, { method: m, path: p, audience: a, subject: s }, at)}`)
@@ -41,7 +41,7 @@ describe('a proof', () => {
   })
 
   it('never passes for another deployment or another subject, whatever their text', async () => {
-    await fc.assert(fc.asyncProperty(secret, method, path, audience, audience, subject, subject, now, async (key, m, p, a, otherAudience, s, otherSubject, at) => {
+    await fc.assert(fc.property(secret, method, path, audience, audience, subject, subject, now, async (key, m, p, a, otherAudience, s, otherSubject, at) => {
       const proof = await signProof(key, { method: m, path: p, audience: a, subject: s, now: at })
       expect(await verifyProof(key, proof, { method: m, path: p, audience: a, subject: s, now: at })).toEqual({ ok: true })
       if (otherAudience !== a) expect(await verifyProof(key, proof, { method: m, path: p, audience: otherAudience, subject: s, now: at })).toEqual({ ok: false, reason: 'mismatch' })
@@ -50,14 +50,14 @@ describe('a proof', () => {
   })
 
   it('passes for its own target, under its own secret, for a minute', async () => {
-    await fc.assert(fc.asyncProperty(secret, method, path, now, fc.integer({ min: 0, max: PROOF_TTL_MS }), async (key, m, p, at, age) => {
+    await fc.assert(fc.property(secret, method, path, now, fc.integer({ min: 0, max: PROOF_TTL_MS }), async (key, m, p, at, age) => {
       const proof = await signProof(key, plain(m, p, at))
       expect(await verifyProof(key, proof, plain(m, p, at + age))).toEqual({ ok: true })
     }))
   })
 
   it('reads the method in any letter case, the path exactly', async () => {
-    await fc.assert(fc.asyncProperty(secret, path, now, async (key, p, at) => {
+    await fc.assert(fc.property(secret, path, now, async (key, p, at) => {
       const proof = await signProof(key, plain('post', p, at))
       expect(await verifyProof(key, proof, plain('POST', p, at))).toEqual({ ok: true })
       expect(await verifyProof(key, proof, plain('POST', `${p}/`, at))).toEqual({ ok: false, reason: 'mismatch' })
@@ -65,7 +65,7 @@ describe('a proof', () => {
   })
 
   it('never passes under another secret, for another method or for another path', async () => {
-    await fc.assert(fc.asyncProperty(secret, secret, method, method, path, path, now, async (key, otherKey, m, otherMethod, p, otherPath, at) => {
+    await fc.assert(fc.property(secret, secret, method, method, path, path, now, async (key, otherKey, m, otherMethod, p, otherPath, at) => {
       const proof = await signProof(key, plain(m, p, at))
       if (otherKey !== key) expect(await verifyProof(otherKey, proof, plain(m, p, at))).toEqual({ ok: false, reason: 'mismatch' })
       if (otherMethod.toUpperCase() !== m.toUpperCase()) expect(await verifyProof(key, proof, plain(otherMethod, p, at))).toEqual({ ok: false, reason: 'mismatch' })
@@ -74,7 +74,7 @@ describe('a proof', () => {
   })
 
   it('expires a minute after it was signed, and is refused from more than a few seconds ahead', async () => {
-    await fc.assert(fc.asyncProperty(secret, method, path, now, fc.integer({ min: 1, max: 10 * PROOF_TTL_MS }), async (key, m, p, at, past) => {
+    await fc.assert(fc.property(secret, method, path, now, fc.integer({ min: 1, max: 10 * PROOF_TTL_MS }), async (key, m, p, at, past) => {
       const proof = await signProof(key, plain(m, p, at))
       expect(await verifyProof(key, proof, plain(m, p, at + PROOF_TTL_MS + past))).toEqual({ ok: false, reason: 'expired' })
       expect(await verifyProof(key, proof, plain(m, p, at - 5_000 - past))).toEqual({ ok: false, reason: 'early' })
@@ -84,7 +84,7 @@ describe('a proof', () => {
   })
 
   it('refuses one whose time or signature was changed', async () => {
-    await fc.assert(fc.asyncProperty(secret, method, path, now, fc.integer({ min: 1, max: PROOF_TTL_MS }), fc.integer({ min: 0, max: 42 }), async (key, m, p, at, shift, position) => {
+    await fc.assert(fc.property(secret, method, path, now, fc.integer({ min: 1, max: PROOF_TTL_MS }), fc.integer({ min: 0, max: 42 }), async (key, m, p, at, shift, position) => {
       const proof = await signProof(key, plain(m, p, at))
       const [, stamp, signature] = proof.split('.') as [string, string, string]
       // A later stamp would buy another minute: the signature covers it.
@@ -97,7 +97,7 @@ describe('a proof', () => {
   })
 
   it('refuses anything that is not shaped like one, and says it is missing when there is none', async () => {
-    await fc.assert(fc.asyncProperty(secret, fc.string({ maxLength: 80 }), now, async (key, junk, at) => {
+    await fc.assert(fc.property(secret, fc.string({ maxLength: 80 }), now, async (key, junk, at) => {
       fc.pre(!isProofFormat(junk))
       const check = await verifyProof(key, junk, plain('POST', '/x', at))
       expect(check).toEqual({ ok: false, reason: junk ? 'malformed' : 'missing' })
@@ -107,7 +107,7 @@ describe('a proof', () => {
   })
 
   it('passes under either key while the secret rotates, and is signed with the first', async () => {
-    await fc.assert(fc.asyncProperty(secret, secret, method, path, now, async (next, previous, m, p, at) => {
+    await fc.assert(fc.property(secret, secret, method, path, now, async (next, previous, m, p, at) => {
       fc.pre(next !== previous)
       const target = plain(m, p, at)
       const old = await signProof(previous, target)
