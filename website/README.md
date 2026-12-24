@@ -48,31 +48,30 @@ including `$comment`. That's what this file and the script's comments are for.
 
 ## What deploys
 
-`main` holds the released version, so it is the production branch: every merge to it deploys
-nuxt-backend.dev. The next release is built on its own line, `release/<line>` (RELEASE.md), and
-that branch deploys as a preview, so its docs can be read before they ship:
+Nothing deploys by itself. `git.deploymentEnabled` is `false` in `vercel.json`, so neither a merge to
+`main` nor a push to any other branch builds on Vercel: build minutes go to deploys someone asked
+for. Keeping the rule in `vercel.json` rather than in the dashboard's Ignored Build Step keeps it
+reviewed with the code; leave that dashboard setting on Automatic.
 
-- Its `vercel.json` adds the line (`"release/0.7": true`), so the entry arrives on `main` with the
-  release and the next line adds its own.
-- Its pages tell search engines to skip them (`site.indexable` in `nuxt.config.ts`), its build
-  pushes nothing to Convex (the `VERCEL_ENV` check above), and the playground shows its offline
-  state unless the Preview environment names a deployment of its own.
+To deploy nuxt-backend.dev, open the project in Vercel, choose **Create Deployment** and pick
+`main`, the production branch, which holds the released version. That one build ships the site and
+pushes `website/backend/` to the production Convex deployment, with everything merged since the
+last deploy. Deploy from Git, not with `vercel deploy` from a checkout: that uploads the local
+folder, uncommitted changes included, without the Git history the docs' page dates come from.
 
-Every other branch is off (`git.deploymentEnabled`), as in `nuxt-convex-module`. CI's `website`
-job already type-checks and builds the site on every pull request that changes it, and a preview
-could only show the playground offline, so a preview deployment repeated that work on every push
-to a pull request. Keeping the rule in `vercel.json` rather than in the dashboard's Ignored Build
-Step keeps it reviewed with the code; leave that dashboard setting on Automatic.
+The next release is built on its own line, `release/<line>` (RELEASE.md), and has no preview
+deployment. CI's `website` job type-checks and builds the site on every pull request that changes
+it; to read a line's docs before they ship, run the site locally.
 
-A push to `main` that changes nothing the site is built from doesn't deploy either.
-`vercel.json`'s `ignoreCommand` runs `vercel-ignore.sh`, which compares the push with the last
-commit that deployed (`VERCEL_GIT_PREVIOUS_SHA`) and skips the build when every change is in CI
-(`.github/`), the tests, `templates/` or `examples/` (the site's copy of Panels lives under
-`website/`), the DevTools panel, `budgets.json` or the repository notes the site never renders
-(`CONTRIBUTING.md`, `SECURITY.md`, `AGENTS.md`, …). Everything else builds: `website/`, `src/`,
-`skills/`, `scripts/`, the lockfile and any path the script doesn't name. So does a push it can't
-decide, such as the first deployment of a branch or a previous commit it can't fetch. A
-Dependabot bump of a workflow no longer rebuilds the site.
+A Git deployment also runs `vercel.json`'s `ignoreCommand`, `vercel-ignore.sh`. It compares the
+commit with the last one that deployed (`VERCEL_GIT_PREVIOUS_SHA`) and skips the build when every
+change is in CI (`.github/`), the tests, `templates/` or `examples/` (the site's copy of Panels
+lives under `website/`), the DevTools panel, `budgets.json` or the repository notes the site never
+renders (`CONTRIBUTING.md`, `SECURITY.md`, `AGENTS.md`, …). Everything else builds: `website/`,
+`src/`, `skills/`, `scripts/`, the lockfile and any path the script doesn't name. So does a commit
+it can't decide, such as the first deployment of a branch or a previous commit it can't fetch. To
+rebuild the same commit, after an environment variable change for example, use **Redeploy** and
+uncheck *Use project's Ignore Build Step*.
 
 ## Settings that live in Vercel, not here
 
@@ -83,7 +82,7 @@ Dependabot bump of a workflow no longer rebuilds the site.
 | Node.js version | 24.x | `engines.node` |
 | Build machine | **Standard**, fixed (Settings → Build and Deployment → Build Machine), not Elastic | Build minutes are billed per vCPU. Elastic moved the project to the 8-vCPU Enhanced machine for its long builds, doubling the price of every minute, while the build averages about one busy core (prerendering, the Nitro bundle and `tsc` are mostly single-threaded) and peaks near 5 GB, within Standard's 8 GB |
 | Production Branch | `main` | `main` holds the released version (*What deploys* above) |
-| Preview deployments | **on** (Settings → Git) | The release line builds as a preview. Which branches build is `git.deploymentEnabled`'s call alone, so a change to that list in `vercel.json` is a change to what builds |
+| Preview deployments | **off** (Settings → Git) | No branch gets a preview (*What deploys* above) |
 | `ENABLE_EXPERIMENTAL_COREPACK` | `1` | Uses the `packageManager` pin instead of Vercel's own pnpm |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` | No restored `node_modules`: with the hoisted linker, a cached tree plus a changed lockfile fails `pnpm install` with `ERR_PNPM_EEXIST` on the nested `node_modules` it tries to rename. The install costs a minute more and is deterministic. Vercel still packs a cache after each build, so `vercel-build.sh` deletes `node_modules` first (above) |
 | Production env | `CONVEX_DEPLOY_KEY` (the playground's production deployment — the Convex integration sets it), `NUXT_SITE_URL=https://nuxt-backend.dev` | The live playground's Convex project and the canonical origin. `NUXT_PUBLIC_BACKEND_URL` is not set here: the build injects the deployment's URL (the `.convex.site` twin is derived from it — `NUXT_PUBLIC_CONVEX_SITE_URL` only for a custom domain) |
@@ -210,7 +209,7 @@ sends every other path to the site with a 308, so sign-in, cookies and the playg
 origin. Prerendered files are the exception: Vercel serves them before the function on any host,
 each with its canonical link to the site.
 
-The host has to exist before this merges: main deploys straight to production, and every surface
+The host has to exist before `main` is next deployed to production, as every surface
 that names the URL (the docs host's server card, llms.txt, the page header, the docs) goes live
 with it. The host only needs to reach the project:
 
