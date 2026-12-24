@@ -31,13 +31,6 @@ id = "GHSA-mrhx-c7xc-m3w5"
 effectiveUntil = 2027-01-31T00:00:00Z
 reason = "zod 3.25.76: fixed only in 4.6.6. Website build only: @nuxt/content (and zod-to-json-schema under it) validates this repository's committed docs content at build time, never request input. The package's runtime resolves zod 4.6.7."
 
-# ws: fixed in 8.23.0, which the repository's own ws (tests) already resolves.
-# The one copy left is pinned by its parent.
-[[IgnoredVulns]]
-id = "GHSA-37g9-w4hg-h9qr"
-effectiveUntil = 2027-01-31T00:00:00Z
-reason = "ws 8.21.3. engine.io-client (socket.io-client under @nuxt/content) allows ~8.21.0, but runs only in Nuxt Content's preview mode in the browser, where its `browser` map swaps in the native WebSocket and ws is never loaded."
-
 # css-what 7.0.0 and domutils 3.2.2, through css-select 6 under svgo 4.1.0, the
 # newest svgo: fixed only in css-what 8 and domutils 4, majors svgo and
 # css-select do not allow. svgo runs in cssnano's postcss-svgo and in webpack's
@@ -88,12 +81,6 @@ reason = "domutils 3.2.2, fixed only in domutils 4. See the comment above the sv
 id = "GHSA-qx47-vpjg-465w"
 effectiveUntil = 2027-01-31T00:00:00Z
 reason = "domutils 3.2.2, fixed only in domutils 4. See the comment above the svgo entries."
-
-# parse5: hast-util-raw 9.1.0, the newest, asks for ^7.
-[[IgnoredVulns]]
-id = "GHSA-wp8c-jm64-5g84"
-effectiveUntil = 2027-01-31T00:00:00Z
-reason = "parse5 7.3.0: fixed only in 8.1.1. Website build only: @nuxtjs/mdc (Nuxt Content) reads the raw HTML in this repository's committed docs through it, never request input."
 
 # cron-parser: @convex-dev/crons 0.2.4, the newest, asks for ^4.9.0.
 [[IgnoredVulns]]
