@@ -90,14 +90,14 @@ importers:
         specifier: ^1.5.5
         version: 1.5.5
       nuxt-convex-module:
-        specifier: ^0.16.1
-        version: 0.16.1(a4480b7f9e050958f77460219d5cd513)
+        specifier: ^0.17.0
+        version: 0.17.0(d9f8ba2af4e5e65f1aca2d7f9d98eea4)
       nuxt-security:
         specifier: ^2.7.0
         version: 2.7.0(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.164.0)(rolldown@1.5.1)(rollup@4.68.8)(supports-color@10.2.2)(unplugin@3.8.0(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.68.8)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.111.0(cssnano@9.9.0(postcss@8.5.35))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(sharp@0.35.6(@types/node@26.6.12))(svgo@4.1.0)))
       resend:
         specifier: ^6.35.0
-        version: 6.50.1
+        version: 6.51.0
       standardwebhooks:
         specifier: ^1.1.1
         version: 1.4.2
@@ -367,8 +367,8 @@ importers:
         specifier: workspace:*
         version: link:..
       nuxt-convex-module:
-        specifier: ^0.16.1
-        version: 0.16.1(54552c6e3b5de52150b5c050365f90af)
+        specifier: ^0.17.0
+        version: 0.17.0(0c2247baeeaac24696a58ade777f9acb)
       vue:
         specifier: ^3.5.46
         version: 3.5.48(typescript@6.0.3)
@@ -979,15 +979,6 @@ packages:
         optional: true
       svelte:
         optional: true
-
-  '@convex-dev/polar@0.9.3':
-    resolution: {integrity: sha512-jLHZgBIBLAVf6o2yZOwiWUsg7s7tw5DsmUAjAMaLFK9YaVMKUAyAvt3p4JBDp8DOQyr0i2uWzVwQ193LWLfTlA==}
-    peerDependencies:
-      '@polar-sh/checkout': '>=0.1.10'
-      '@polar-sh/sdk': '>=0.45.0'
-      convex: ^1.29.0
-      react: ^18 || ^19
-      react-dom: ^18 || ^19
 
   '@convex-dev/presence@0.4.1':
     resolution: {integrity: sha512-BXcDnMMFM0+8AZ0H8Tkdvu1/oOOaPcmE3HCgd2naPpTgPllqZRZA6fUdYjHII4/z1rzxtCsq4XN78eyPJyTxoQ==}
@@ -3658,9 +3649,6 @@ packages:
       '@stripe/react-stripe-js': ^3.6.0 || ^4.0.2 || ^5.6.1
       '@stripe/stripe-js': ^7.1.0 || ^8.11.0
       react: ^18 || ^19
-
-  '@polar-sh/sdk@0.49.0':
-    resolution: {integrity: sha512-9UYb70iKjJCtWYlu0OF5HLYBLmkxHwqr2RlXwuxXQgRGqq56IQWlVG+NO7e1YJ7I5GW0CBHhGIjRbQ9hYM6ycQ==}
 
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
@@ -8450,8 +8438,8 @@ packages:
     resolution: {integrity: sha512-tPfLqJVSOsGu5Tj0NB5f1DFVa4GYEbwfWqrsiO0niS+LyCTof2FoC5iIYAzA4u2+EeYx6UIpxPnoJhIK7p1raw==}
     hasBin: true
 
-  nuxt-convex-module@0.16.1:
-    resolution: {integrity: sha512-iJFvLrMTEcm4KiN1QloOQqeMpYyoPzJx4/+MTTG1Ubm9UptrxDjTqKPm1U4RgC/R578oK1eFO3fN9ejwJg5Y2w==}
+  nuxt-convex-module@0.17.0:
+    resolution: {integrity: sha512-K9W6Y19VcgyRNVCHuZezq7ybRMWOzCrKJ5HFMkG7YJzO/Aevg0z5pSfveb9RLU47ZRiBqSWpKA0jR0RCaPZDOQ==}
     engines: {node: '>=24.11.0'}
     peerDependencies:
       '@auth0/auth0-vue': ^2.0.0
@@ -8459,10 +8447,10 @@ packages:
       '@convex-dev/auth': ^2.0.0
       '@convex-dev/better-auth': '>=0.13.0 <0.14.0'
       '@convex-dev/persistent-text-streaming': '>=0.3.0 <0.4.0'
-      '@convex-dev/polar': '>=0.9.0 <0.10.0'
+      '@convex-dev/polar': '>=0.10.0 <0.11.0'
       '@convex-dev/presence': '>=0.4.0 <0.5.0'
       '@convex-dev/r2': '>=0.11.0 <0.12.0'
-      '@convex-dev/rate-limiter': '>=0.4.0 <0.5.0'
+      '@convex-dev/rate-limiter': '>=0.5.0 <0.6.0'
       '@polar-sh/checkout': ^0.6.0
       '@simplewebauthn/browser': ^14.0.0
       better-auth: ~1.7.25
@@ -9419,8 +9407,8 @@ packages:
   require-main-filename@2.0.0:
     resolution: {integrity: sha512-NKN5kMDylKuldxYLSUfrbo5Tuzh4hd+2E8NPPX02mZtn1VuREQToYe/ZdlJy+J3uCpfaiGF05e7B8W0iXbQHmg==}
 
-  resend@6.50.1:
-    resolution: {integrity: sha512-y5wL+8GbC6cMWps9UmUCDunYOW9RP2WD3Zefz/s4aH4CcN4HdybhbF1+QvKOcI0VlIg/edBZpV0/ey5r8XC1XQ==}
+  resend@6.51.0:
+    resolution: {integrity: sha512-ImQWhf6WUEDeegxLZfJX0whgJWA2E9H27rXpb9OFXqMi6hjXec4YD84/qDsgmCk98deEvNKFT3xH91w2LmbRnw==}
     engines: {node: '>=20'}
     peerDependencies:
       '@react-email/render': '*'
@@ -11667,25 +11655,6 @@ snapshots:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
-  '@convex-dev/polar@0.9.3(@polar-sh/checkout@0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0))(@polar-sh/sdk@0.49.0)(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)':
-    dependencies:
-      '@polar-sh/checkout': 0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0)
-      '@polar-sh/sdk': 0.49.0
-      buffer: 6.0.3
-      convex: 1.52.0(react@19.3.0)
-      convex-helpers: 0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
-      react: 19.3.0
-      react-dom: 19.3.0(react@19.3.0)
-      remeda: 2.50.0
-      standardwebhooks: 1.4.2
-    transitivePeerDependencies:
-      - '@standard-schema/spec'
-      - hono
-      - prettier
-      - typescript
-      - zod
-    optional: true
-
   '@convex-dev/presence@0.4.1(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@convex-dev/batch-worker': 0.2.2(convex@1.52.0(react@19.3.0))(react@19.3.0)
@@ -11733,7 +11702,7 @@ snapshots:
       convex: 1.52.0(react@19.3.0)
       convex-helpers: 0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       remeda: 2.50.0
-      resend: 6.50.1
+      resend: 6.51.0
       svix: 1.99.1
     transitivePeerDependencies:
       - '@react-email/render'
@@ -15634,12 +15603,6 @@ snapshots:
       '@stripe/stripe-js': 8.11.0
       date-fns: 4.4.0
       react: 19.3.0
-    optional: true
-
-  '@polar-sh/sdk@0.49.0':
-    dependencies:
-      standardwebhooks: 1.4.2
-      zod: 4.6.7
     optional: true
 
   '@polka/url@1.0.0-next.29': {}
@@ -21481,7 +21444,7 @@ snapshots:
       - vite
       - webpack
 
-  nuxt-convex-module@0.16.1(54552c6e3b5de52150b5c050365f90af):
+  nuxt-convex-module@0.17.0(0c2247baeeaac24696a58ade777f9acb):
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.5.1)(unplugin@3.8.0(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.68.8)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.111.0(cssnano@9.9.0(postcss@8.5.35))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(sharp@0.35.6(@types/node@26.6.12))(svgo@4.1.0)))
       convex: 1.52.0(react@19.3.0)
@@ -21491,7 +21454,6 @@ snapshots:
       '@convex-dev/auth': 2.1.0(@convex-dev/resend@0.2.10(@standard-schema/spec@1.1.0)(convex-helpers@0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/better-auth': 0.13.1(@standard-schema/spec@1.1.0)(better-auth@1.7.31(@opentelemetry/api@1.9.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2)(vue@3.5.48(typescript@6.0.3)))(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)
       '@convex-dev/persistent-text-streaming': 0.3.5(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@convex-dev/polar': 0.9.3(@polar-sh/checkout@0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0))(@polar-sh/sdk@0.49.0)(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/presence': 0.4.1(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/rate-limiter': 0.4.3(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@polar-sh/checkout': 0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0)
@@ -21511,7 +21473,7 @@ snapshots:
       - rolldown
       - unplugin
 
-  nuxt-convex-module@0.16.1(a4480b7f9e050958f77460219d5cd513):
+  nuxt-convex-module@0.17.0(d9f8ba2af4e5e65f1aca2d7f9d98eea4):
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.164.0)(rolldown@1.5.1)(unplugin@3.8.0(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.68.8)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.111.0(cssnano@9.9.0(postcss@8.5.35))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35)(sharp@0.35.6(@types/node@26.6.12))(svgo@4.1.0)))
       convex: 1.52.0(react@19.3.0)
@@ -21521,7 +21483,6 @@ snapshots:
       '@convex-dev/auth': 2.1.0(@convex-dev/resend@0.2.10(@standard-schema/spec@1.1.0)(convex-helpers@0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/better-auth': 0.13.1(@standard-schema/spec@1.1.0)(better-auth@1.7.31(@opentelemetry/api@1.9.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2)(vue@3.5.48(typescript@6.0.3)))(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)
       '@convex-dev/persistent-text-streaming': 0.3.5(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@convex-dev/polar': 0.9.3(@polar-sh/checkout@0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0))(@polar-sh/sdk@0.49.0)(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/presence': 0.4.1(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/rate-limiter': 0.4.3(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@polar-sh/checkout': 0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0)
@@ -23414,7 +23375,7 @@ snapshots:
 
   require-main-filename@2.0.0: {}
 
-  resend@6.50.1:
+  resend@6.51.0:
     dependencies:
       postal-mime: 2.7.6
       standardwebhooks: 1.1.1
