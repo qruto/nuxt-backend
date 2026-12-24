@@ -4,6 +4,13 @@
 
 [compare changes](https://github.com/qruto/nuxt-backend/compare/v0.7.0...v0.7.1)
 
+This release moves to `nuxt-convex-module` 0.17 and version 0.5 of the rate limiter. No name changes and no data migration. Install it with `npm install nuxt-backend@0.7`, then push your backend as usual.
+
+Check two things in your own code:
+
+- **Versions you list yourself.** If your `package.json` names `nuxt-convex-module` or `@convex-dev/rate-limiter`, raise them to `^0.17.0` and `^0.5.0`. The module's 0.17 also removes the auth names it deprecated in 0.15: [its release notes](https://github.com/qruto/nuxt-convex-module/releases/tag/v0.17.0) list the new ones.
+- **Your own rate limits.** `backend.limits.limit` now throws when `count` is negative or not a finite number. To give capacity back, call `backend.limits.credit`.
+
 ### 🩹 Fixes
 
 #### Deps
