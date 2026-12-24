@@ -209,7 +209,7 @@ sends every other path to the site with a 308, so sign-in, cookies and the playg
 origin. Prerendered files are the exception: Vercel serves them before the function on any host,
 each with its canonical link to the site.
 
-The host has to exist before this merges: main deploys straight to production, and every surface
+The host has to exist before `main` is next deployed to production, as every surface
 that names the URL (the docs host's server card, llms.txt, the page header, the docs) goes live
 with it. The host only needs to reach the project:
 

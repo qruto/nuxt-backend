@@ -31,8 +31,9 @@ publishes only from it. The next release is built on its own line, `release/<lin
 **Before you start.**
 
 - **The line is in `main`.** Merge the release line into `main` first (*Release lines* above).
-- **Production is what you release.** `main` deploys nuxt-backend.dev on every merge: check the
-  playground there before cutting the release.
+- **Production is what you release.** Deploy `main` to nuxt-backend.dev by hand
+  ([website/README.md](./website/README.md#what-deploys)), confirm it built the latest commit, and
+  check the playground there before cutting the release.
 - **Run CI on `main` if nothing merged for a while** — Actions → CI → Run workflow. Its `pack`
   job installs the packed module into the starter and both examples with the newest Nuxt and
   Convex, builds each and requests a page from the built server, so a breaking upstream release
