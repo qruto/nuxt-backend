@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { parseSecretList, parseWebhookJson } from '../../../src/convex/core/webhook-guard'
@@ -74,37 +74,37 @@ const signedWithKey = (key: Uint8Array, id: string, at: Date, payload: string) =
 const signedLegacy = (secret: string, id: string, at: Date, payload: string) => new Webhook(new TextEncoder().encode(secret), { format: 'raw' }).sign(id, at, payload)
 
 describe('the one webhook verifier', () => {
-  it('a delivery signed with any accepted secret verifies, wherever that secret sits in the list, under either header family', () => {
-    fc.assert(fc.property(signingSecret.chain(secret => fc.tuple(fc.constant(secret), acceptList(secret))), body, messageId, freshTime, family, ([secret, accepted], payload, id, at, prefix) => {
+  it('a delivery signed with any accepted secret verifies, wherever that secret sits in the list, under either header family', async () => {
+    await fc.assert(fc.property(signingSecret.chain(secret => fc.tuple(fc.constant(secret), acceptList(secret))), body, messageId, freshTime, family, ([secret, accepted], payload, id, at, prefix) => {
       expect(verifyWebhookSignature(accepted, payload, headersOf(prefix, id, at, signed(secret, id, at, payload)))).toBe(true)
       expect(verifyWebhookSignature(accepted, payload, new Headers(headersOf(prefix, id, at, signed(secret, id, at, payload))))).toBe(true)
     }))
   })
 
-  it('a body changed after signing never verifies', () => {
-    fc.assert(fc.property(signingSecret, body.chain(original => fc.tuple(fc.constant(original), otherBody(original))), messageId, freshTime, family, (secret, [original, changed], id, at, prefix) => {
+  it('a body changed after signing never verifies', async () => {
+    await fc.assert(fc.property(signingSecret, body.chain(original => fc.tuple(fc.constant(original), otherBody(original))), messageId, freshTime, family, (secret, [original, changed], id, at, prefix) => {
       expect(verifyWebhookSignature([secret], changed, headersOf(prefix, id, at, signed(secret, id, at, original)))).toBe(false)
     }))
   })
 
-  it('a delivery signed with a secret off the list never verifies', () => {
-    fc.assert(fc.property(signingSecret, fc.array(signingSecret, { maxLength: 3 }), body, messageId, freshTime, family, (secret, accepted, payload, id, at, prefix) => {
+  it('a delivery signed with a secret off the list never verifies', async () => {
+    await fc.assert(fc.property(signingSecret, fc.array(signingSecret, { maxLength: 3 }), body, messageId, freshTime, family, (secret, accepted, payload, id, at, prefix) => {
       fc.pre(!accepted.includes(secret))
       expect(verifyWebhookSignature(accepted, payload, headersOf(prefix, id, at, signed(secret, id, at, payload)))).toBe(false)
     }))
   })
 
-  it('a delivery sent more than five minutes from now never verifies, even with the right secret', () => {
-    fc.assert(fc.property(signingSecret, body, messageId, staleTime, family, (secret, payload, id, at, prefix) => {
+  it('a delivery sent more than five minutes from now never verifies, even with the right secret', async () => {
+    await fc.assert(fc.property(signingSecret, body, messageId, staleTime, family, (secret, payload, id, at, prefix) => {
       expect(verifyWebhookSignature([secret], payload, headersOf(prefix, id, at, signed(secret, id, at, payload)))).toBe(false)
     }))
   })
 
-  it('a timestamp header that is not plain digits never verifies, though the library would read a number from it and its signature matches', () => {
+  it('a timestamp header that is not plain digits never verifies, though the library would read a number from it and its signature matches', async () => {
     // standardwebhooks parses the header with parseInt and signs the number
     // it read, so each of these forms carries a valid signature for it.
     const decorate = fc.constantFrom((seconds: string) => `${seconds}abc`, (seconds: string) => `+${seconds}`, (seconds: string) => ` ${seconds}`, (seconds: string) => `${seconds}.0`, (seconds: string) => `${seconds}e0`)
-    fc.assert(fc.property(signingSecret, body, messageId, freshTime, family, decorate, (secret, payload, id, at, prefix, form) => {
+    await fc.assert(fc.property(signingSecret, body, messageId, freshTime, family, decorate, (secret, payload, id, at, prefix, form) => {
       const headers = headersOf(prefix, id, at, signed(secret, id, at, payload))
       const forged = { ...headers, [`${prefix}-timestamp`]: form(headers[`${prefix}-timestamp`]!) }
       expect(verifyWebhookSignature([secret], payload, forged)).toBe(false)
@@ -122,16 +122,16 @@ describe('the one webhook verifier', () => {
     for (const header of ['', '-1', `${seconds}abc`, `0x${seconds.toString(16)}`, `${seconds}.5`, '1'.repeat(13)]) expect(timestampFresh(header, now)).toBe(false)
   })
 
-  it('a signature moved to another message id never verifies', () => {
-    fc.assert(fc.property(signingSecret, body, messageId, messageId, freshTime, (secret, payload, signedId, sentId, at) => {
+  it('a signature moved to another message id never verifies', async () => {
+    await fc.assert(fc.property(signingSecret, body, messageId, messageId, freshTime, (secret, payload, signedId, sentId, at) => {
       fc.pre(signedId !== sentId)
       expect(verifyWebhookSignature([secret], payload, headersOf('webhook', sentId, at, signed(secret, signedId, at, payload)))).toBe(false)
     }))
   })
 
-  it('a delivery missing any signature header, or mixing the two families, never verifies', () => {
+  it('a delivery missing any signature header, or mixing the two families, never verifies', async () => {
     const header = fc.constantFrom('id', 'timestamp', 'signature')
-    fc.assert(fc.property(signingSecret, body, messageId, freshTime, header, (secret, payload, id, at, part) => {
+    await fc.assert(fc.property(signingSecret, body, messageId, freshTime, header, (secret, payload, id, at, part) => {
       const headers: Record<string, string> = headersOf('webhook', id, at, signed(secret, id, at, payload))
       const dropped = Object.fromEntries(Object.entries(headers).filter(([name]) => name !== `webhook-${part}`))
       expect(verifyWebhookSignature([secret], payload, dropped)).toBe(false)
@@ -141,52 +141,52 @@ describe('the one webhook verifier', () => {
     }))
   })
 
-  it('a delivery signed under Polar\'s earlier key reading, the whole secret\'s bytes, never verifies', () => {
-    fc.assert(fc.property(legacySecret, body, messageId, freshTime, (secret, payload, id, at) => {
+  it('a delivery signed under Polar\'s earlier key reading, the whole secret\'s bytes, never verifies', async () => {
+    await fc.assert(fc.property(legacySecret, body, messageId, freshTime, (secret, payload, id, at) => {
       expect(verifyWebhookSignature([secret], payload, headersOf('webhook', id, at, signedLegacy(secret, id, at, payload)))).toBe(false)
     }))
   })
 
-  it('a bare `whsec_` is no key: a delivery signed with the empty key, or with the prefix as its key, never verifies', () => {
-    fc.assert(fc.property(body, messageId, freshTime, family, (payload, id, at, prefix) => {
+  it('a bare `whsec_` is no key: a delivery signed with the empty key, or with the prefix as its key, never verifies', async () => {
+    await fc.assert(fc.property(body, messageId, freshTime, family, (payload, id, at, prefix) => {
       const forged = [signedWithKey(new Uint8Array(0), id, at, payload), signedWithKey(new TextEncoder().encode('whsec_'), id, at, payload)].join(' ')
       expect(verifyWebhookSignature(['whsec_'], payload, headersOf(prefix, id, at, forged))).toBe(false)
     }))
   })
 
-  it('a secret with under 16 bytes of key verifies nothing, even a delivery signed with it', () => {
-    fc.assert(fc.property(shortSecret, body, messageId, freshTime, family, (secret, payload, id, at, prefix) => {
+  it('a secret with under 16 bytes of key verifies nothing, even a delivery signed with it', async () => {
+    await fc.assert(fc.property(shortSecret, body, messageId, freshTime, family, (secret, payload, id, at, prefix) => {
       const key = Uint8Array.from(atob(secret.slice('whsec_'.length)), char => char.charCodeAt(0))
       expect(verifyWebhookSignature([secret], payload, headersOf(prefix, id, at, signedWithKey(key, id, at, payload)))).toBe(false)
     }))
   })
 
-  it('no secret verifies nothing', () => {
-    fc.assert(fc.property(signingSecret, body, messageId, freshTime, (secret, payload, id, at) => {
+  it('no secret verifies nothing', async () => {
+    await fc.assert(fc.property(signingSecret, body, messageId, freshTime, (secret, payload, id, at) => {
       expect(verifyWebhookSignature([], payload, headersOf('webhook', id, at, signed(secret, id, at, payload)))).toBe(false)
     }))
   })
 
-  it('arbitrary headers, bodies and secrets never make it throw, and never verify', () => {
+  it('arbitrary headers, bodies and secrets never make it throw, and never verify', async () => {
     const anyHeaders = fc.dictionary(fc.oneof(fc.constantFrom('webhook-id', 'webhook-timestamp', 'webhook-signature', 'svix-id', 'svix-timestamp', 'svix-signature'), fc.string({ maxLength: 20 })), fc.string({ maxLength: 80 }))
-    fc.assert(fc.property(anyHeaders, fc.string(), fc.array(fc.string(), { maxLength: 4 }), (headers, payload, secrets) => {
+    await fc.assert(fc.property(anyHeaders, fc.string(), fc.array(fc.string(), { maxLength: 4 }), (headers, payload, secrets) => {
       expect(verifyWebhookSignature(secrets, payload, headers)).toBe(false)
     }))
   })
 })
 
 describe('the edge\'s parsing of what it has not verified yet', () => {
-  it('the secret list keeps every non-blank entry, trimmed, in order', () => {
+  it('the secret list keeps every non-blank entry, trimmed, in order', async () => {
     const entry = fc.string({ minLength: 1, maxLength: 40 }).map(value => value.replace(/,/g, '')).filter(value => value.trim() !== '')
     const padding = fc.constantFrom('', ' ', '  ', '\t')
-    fc.assert(fc.property(fc.array(fc.tuple(padding, entry, padding), { maxLength: 6 }), fc.array(padding, { maxLength: 3 }), (entries, blanks) => {
+    await fc.assert(fc.property(fc.array(fc.tuple(padding, entry, padding), { maxLength: 6 }), fc.array(padding, { maxLength: 3 }), (entries, blanks) => {
       const raw = [...entries.map(([before, value, after]) => `${before}${value}${after}`), ...blanks].join(',')
       expect(parseSecretList(raw)).toEqual(entries.map(([, value]) => value.trim()))
     }))
   })
 
-  it('a body is read without ever throwing: JSON with its string `type`, anything else as the raw text', () => {
-    fc.assert(fc.property(fc.oneof(fc.json(), fc.string()), (raw) => {
+  it('a body is read without ever throwing: JSON with its string `type`, anything else as the raw text', async () => {
+    await fc.assert(fc.property(fc.oneof(fc.json(), fc.string()), (raw) => {
       const parsed = parseWebhookJson(raw)
       let json: unknown
       try {
@@ -330,21 +330,21 @@ const tampered = (body: string, index: number) => {
 
 describe.each(SCHEMES)('the $name verifier, over a delivery recorded on its sandbox', (scheme) => {
   it('a delivery signed with any accepted secret verifies, wherever the secret sits, and answers the signed id and time', async () => {
-    await fc.assert(fc.asyncProperty(listAround(scheme.secret, scheme.secret), eventId, inWindow, async ({ secret, list }, id, at) => {
+    await fc.assert(fc.property(listAround(scheme.secret, scheme.secret), eventId, inWindow, async ({ secret, list }, id, at) => {
       const { body, headers } = scheme.signed(secret, id, at)
       expect(await scheme.verify(body, headers, list)).toEqual({ deliveryId: id, sentAt: scheme.sentAt(at) })
     }), { numRuns: 60 })
   })
 
   it('a body changed by one character after signing never verifies', async () => {
-    await fc.assert(fc.asyncProperty(scheme.secret, eventId, inWindow, fc.nat(), async (secret, id, at, index) => {
+    await fc.assert(fc.property(scheme.secret, eventId, inWindow, fc.nat(), async (secret, id, at, index) => {
       const { body, headers } = scheme.signed(secret, id, at)
       expect(await scheme.verify(tampered(body, index), headers, [secret])).toBeNull()
     }), { numRuns: 60 })
   })
 
   it('a delivery signed with a secret off the list never verifies', async () => {
-    await fc.assert(fc.asyncProperty(scheme.secret, fc.array(scheme.secret, { minLength: 1, maxLength: 3 }), eventId, inWindow, async (secret, others, id, at) => {
+    await fc.assert(fc.property(scheme.secret, fc.array(scheme.secret, { minLength: 1, maxLength: 3 }), eventId, inWindow, async (secret, others, id, at) => {
       fc.pre(!others.includes(secret))
       const { body, headers } = scheme.signed(secret, id, at)
       expect(await scheme.verify(body, headers, others)).toBeNull()
@@ -352,7 +352,7 @@ describe.each(SCHEMES)('the $name verifier, over a delivery recorded on its sand
   })
 
   it('a secret too short to be a key verifies nothing, even a delivery signed with it', async () => {
-    await fc.assert(fc.asyncProperty(scheme.shortSecret, eventId, inWindow, async (secret, id, at) => {
+    await fc.assert(fc.property(scheme.shortSecret, eventId, inWindow, async (secret, id, at) => {
       const key = secret.slice('whsec_'.length)
       const { body, headers } = scheme.name === 'Dodo'
         ? (() => {
@@ -366,7 +366,7 @@ describe.each(SCHEMES)('the $name verifier, over a delivery recorded on its sand
   })
 
   it('a delivery signed outside the window never verifies: refused, or stale under its signed id (Creem)', async () => {
-    await fc.assert(fc.asyncProperty(scheme.secret, eventId, pastWindow, async (secret, id, at) => {
+    await fc.assert(fc.property(scheme.secret, eventId, pastWindow, async (secret, id, at) => {
       const { body, headers } = scheme.signed(secret, id, at)
       const answer = scheme.verify(body, headers, [secret])
       if (scheme.name === 'Creem') await expect(answer).rejects.toEqual(expect.objectContaining({ name: 'StaleDelivery', deliveryId: id }))
@@ -376,7 +376,7 @@ describe.each(SCHEMES)('the $name verifier, over a delivery recorded on its sand
 
   // S7: the id a delivery is claimed by is one its signature covers.
   it('the delivery id is the signed one: an id header beside it changes nothing, and an id moved off its signature breaks it', async () => {
-    await fc.assert(fc.asyncProperty(scheme.secret, eventId, eventId, inWindow, async (secret, id, forged, at) => {
+    await fc.assert(fc.property(scheme.secret, eventId, eventId, inWindow, async (secret, id, forged, at) => {
       fc.pre(forged !== id)
       const { body, headers } = scheme.signed(secret, id, at)
       if (scheme.idInBody) {
@@ -391,7 +391,7 @@ describe.each(SCHEMES)('the $name verifier, over a delivery recorded on its sand
 
   it('arbitrary headers, bodies and secrets never make it throw, and never verify', async () => {
     const anyHeaders = fc.dictionary(fc.constantFrom('stripe-signature', 'creem-signature', 'webhook-id', 'webhook-timestamp', 'webhook-signature'), fc.string({ maxLength: 80 }))
-    await fc.assert(fc.asyncProperty(anyHeaders, fc.string({ maxLength: 200 }), fc.array(fc.string({ maxLength: 40 }), { maxLength: 3 }), async (headers, payload, secrets) => {
+    await fc.assert(fc.property(anyHeaders, fc.string({ maxLength: 200 }), fc.array(fc.string({ maxLength: 40 }), { maxLength: 3 }), async (headers, payload, secrets) => {
       expect(await scheme.verify(payload, headers, secrets)).toBeNull()
     }), { numRuns: 60 })
   })

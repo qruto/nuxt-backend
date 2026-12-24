@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { formatLabel, type LabelParams } from '#hub/labels'
 
@@ -31,11 +31,11 @@ const params = fc.array(fc.tuple(name, value), { maxLength: 5 }).map((pairs) => 
 })
 
 describe('formatLabel', () => {
-  it('fills each placeholder that has a parameter with its value, verbatim, and leaves the rest as written', () => {
+  it('fills each placeholder that has a parameter with its value, verbatim, and leaves the rest as written', async () => {
     // The formatter trims the message before it fills it in, so a value with
     // spaces at an edge keeps them. Fenced in `<…>`, the message has no edge
     // to trim, and the filled-in text is compared as it is.
-    fc.assert(fc.property(segments, params, (parts, given) => {
+    await fc.assert(fc.property(segments, params, (parts, given) => {
       const filled = parts.map(part => ('text' in part ? part.text : Object.hasOwn(given, part.name) ? String(given[part.name]) : `{${part.name}}`)).join('')
       expect(formatLabel(`<${message(parts)}>`, given)).toBe(`<${filled}>`)
     }), {
@@ -52,31 +52,31 @@ describe('formatLabel', () => {
     expect(formatLabel(' a {email} ', { email: '' })).toBe('a ')
   })
 
-  it('returns a message with no placeholders and one form unchanged, but trimmed', () => {
-    fc.assert(fc.property(text, params, (plain, given) => {
+  it('returns a message with no placeholders and one form unchanged, but trimmed', async () => {
+    await fc.assert(fc.property(text, params, (plain, given) => {
       expect(formatLabel(plain, given)).toBe(plain.trim())
     }))
   })
 
-  it('picks the plural form by count: one of two for exactly one, and none, one, many of three', () => {
+  it('picks the plural form by count: one of two for exactly one, and none, one, many of three', async () => {
     const form = text.filter(value => value.trim() !== '')
-    fc.assert(fc.property(form, form, form, fc.integer({ min: -1000, max: 1000 }), (none, single, many, count) => {
+    await fc.assert(fc.property(form, form, form, fc.integer({ min: -1000, max: 1000 }), (none, single, many, count) => {
       const amount = Math.abs(count)
       expect(formatLabel(`${single} | ${many}`, { count })).toBe(amount === 1 ? single.trim() : many.trim())
       expect(formatLabel(`${none} | ${single} | ${many}`, { count })).toBe([none, single, many][Math.min(amount, 2)]!.trim())
     }))
   })
 
-  it('takes the last form for a count that is not a whole number, and the first without one', () => {
+  it('takes the last form for a count that is not a whole number, and the first without one', async () => {
     const form = text.filter(value => value.trim() !== '')
-    fc.assert(fc.property(form, form, fc.double({ noNaN: true, noDefaultInfinity: true }).filter(count => !Number.isInteger(count)), (single, many, count) => {
+    await fc.assert(fc.property(form, form, fc.double({ noNaN: true, noDefaultInfinity: true }).filter(count => !Number.isInteger(count)), (single, many, count) => {
       expect(formatLabel(`${single} | ${many}`, { count })).toBe(many.trim())
       expect(formatLabel(`${single} | ${many}`, {})).toBe(single.trim())
     }))
   })
 
-  it('never throws, whatever the message and parameters', () => {
-    fc.assert(fc.property(fc.string(), fc.dictionary(fc.string(), value), (raw, given) => {
+  it('never throws, whatever the message and parameters', async () => {
+    await fc.assert(fc.property(fc.string(), fc.dictionary(fc.string(), value), (raw, given) => {
       expect(() => formatLabel(raw, given)).not.toThrow()
     }))
   })
