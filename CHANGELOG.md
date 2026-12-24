@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.7.1
+
+[compare changes](https://github.com/qruto/nuxt-backend/compare/v0.7.0...v0.7.1)
+
+### 🩹 Fixes
+
+#### Deps
+
+- Move to nuxt-convex-module 0.17 and the rate limiter 0.5 ([#407](https://github.com/qruto/nuxt-backend/pull/407))
+
+### 🏡 Chore
+
+#### Website
+
+- Deploy only on purpose ([#406](https://github.com/qruto/nuxt-backend/pull/406))
+
+### ❤️ Contributors
+
+- Slava Razum ([@slavarazum](https://github.com/slavarazum))
+
 ## v0.7.0
 
 [compare changes](https://github.com/qruto/nuxt-backend/compare/v0.6.0...v0.7.0)
