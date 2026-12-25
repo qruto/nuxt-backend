@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 150 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 151 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -83,6 +83,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `getOnboarding`: a public query of account.
 - `getPricing`: a public query of billing, with the `billing` key.
 - `getPushConfig`: a public query of notifications.
+- `getRateLimit`: a public query of limits.
 - `getReferralPreview`: a public query of referrals, with the `referrals` key.
 - `getReferrals`: a public query of referrals, with the `referrals` key.
 - `getSandboxInbox`: a public action of email.

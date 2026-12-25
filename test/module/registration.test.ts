@@ -72,16 +72,12 @@ const COMPOSABLE_NAMES = [
   'useFeatures',
   'useCredits',
   'usePricing',
-  'usePricingTable',
-  'useWorkspaceBilling',
   'usePushSubscription',
   'useInstallPrompt',
   'useCampaign',
   'useOrders',
   'useUsage',
   'useGifts',
-  'useGiftList',
-  'useGiftForm',
   'useWithdrawal',
   'useReferrals',
   'useReferralInvite',
@@ -116,53 +112,22 @@ const COMPOSABLE_NAMES = [
   'useAiStream',
   'useJob',
   'useChat',
-  'useAiLabel',
   'useHumanCheck',
+  'useRateLimit',
   'useShareLink',
-  'useUploadField',
   'preparePhoto',
   'isPhotoFile',
   'PhotoPrepError',
   'useNotifications',
-  'useNotificationInbox',
   'useEmailPreferences',
   'useEmailLink',
   'useAnnouncements',
   'useAdminAnnouncements',
-  'useContactForm',
   'useReportForm',
   'useReportAppeal',
   'useAdminInbox',
   'useOnboarding',
   'useActivation',
-  'useAppShell',
-  'useLegalProcessors',
-  'useLegalStorage',
-  'useLegalDetail',
-  'useLegalVersion',
-  'useLegalContactPoints',
-  'useLegalModeration',
-  'useGate',
-  'useBackendNotices',
-  'useAccessDenied',
-  'useConnectionStatus',
-  'useBillingCheckoutLink',
-  'useBillingPortalLink',
-  'useUpgradePrompt',
-  'useCancelFlow',
-  'useWithdrawalButton',
-  'useHowDidYouHear',
-  'useProfileSettings',
-  'useSecuritySettings',
-  'useWorkspaceSettings',
-  'useAdminUsers',
-  'useAdminWorkspaces',
-  'useAuthForm',
-  'useReauthenticateDialog',
-  'useConsentPrompt',
-  'useOnboardingFlow',
-  'useAccountData',
-  'useAcceptInvitation',
 ]
 
 /** In the registry's order: its page files sorted by name. */
@@ -388,6 +353,7 @@ describe('module registration (defaults)', () => {
       '#backend/_generated': join(backendDir, '_generated'),
       // The packaged UI's helpers and part types, and the runtime an ejected file imports.
       '#backend/a11y': join(runtimeDir, 'core/a11y'),
+      '#backend/headless': join(runtimeDir, 'headless'),
       '#backend/parts': join(runtimeDir, 'parts'),
       '#backend/runtime': runtimeDir,
       '#backend': backendDir,
@@ -556,7 +522,8 @@ describe('module registration (defaults)', () => {
       rowWithoutComponent: Object.keys(COMPONENT_CONTRACT).filter(name => !registered.includes(name)),
     }).toEqual({ withoutRow: [], rowWithoutComponent: [] })
     for (const component of components) {
-      expect(component.export).toBe(HEAVY_COMPONENTS.has(component.pascalName) ? component.pascalName : 'default')
+      // Its own file's export: Nuxt types a component as `typeof import(file)[export]`.
+      expect(component.export).toBe('default')
       expect(existsWithExtension(sourceOf(component)), sourceOf(component)).toBe(true)
       if (parts.has(component.pascalName)) continue
       // The contract row names the file the component lives in.
@@ -574,14 +541,14 @@ describe('module registration (defaults)', () => {
     const options = await runWithNuxtContext(nuxt, () => lazily({ name: 'AuthForm', export: 'default', filePath }))
     expect({ ...options, filePath: posixPath(options.filePath) }).toEqual({
       name: 'AuthForm',
-      export: 'AuthForm',
+      export: 'default',
       filePath: join(posixPath(nuxt.options.buildDir), 'nuxt-backend/lazy/AuthForm.mjs'),
       declarationPath: filePath,
     })
     const { templates } = nuxt.options.build
     const template = templates.find(entry => entry.filename === 'nuxt-backend/lazy/AuthForm.mjs')!
     templates.splice(templates.indexOf(template), 1)
-    expect(await template.getContents?.({ nuxt, app: nuxt.apps.default!, options: {} })).toBe(lazyComponentModule('AuthForm', 'default', filePath))
+    expect(await template.getContents?.({ nuxt, app: nuxt.apps.default!, options: {} })).toBe(lazyComponentModule(filePath))
   })
 
   it('hands an app no component the contract misses, but the ones exempt by name', async () => {
@@ -647,7 +614,7 @@ describe('module registration (defaults)', () => {
     const template = nuxt.options.build.templates.find(entry => entry.filename === 'types/nuxt-backend-page-access.d.ts')
     expect(template).toBeDefined()
     const contents = await template!.getContents?.({ nuxt, app: nuxt.apps.default!, options: {} })
-    expect(contents).toBe(`export type { PageAccessRules } from ${JSON.stringify(join(runtimeDir, 'auth/utils/page-access'))}\n`)
+    expect(contents).toBe(`import ${JSON.stringify(join(runtimeDir, 'auth/utils/page-access'))}\n`)
     expect(existsWithExtension(join(runtimeDir, 'auth/utils/page-access'))).toBe(true)
   })
 

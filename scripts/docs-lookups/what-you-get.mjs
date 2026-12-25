@@ -23,7 +23,7 @@ import { scaffoldedFiles } from './configuration.mjs'
 import { familyPageOf } from './components.mjs'
 import { PAGES } from './paths.mjs'
 import { readText } from './source.mjs'
-import { apiPageOf, AREAS, composableApi, pathSlug, registered } from './registry.mjs'
+import { allComposables, apiPageOf, AREAS, composableApi, pathSlug, registered } from './registry.mjs'
 
 /** Each kind as a landing lists it, and the page that lists all of them. */
 const KINDS = {
@@ -45,7 +45,8 @@ function assertLive(map, names, what) {
 
 /** Every item the package ships, with its kind, its tags and its own reference entry. */
 function items() {
-  const { composables, components, server } = registered()
+  const { components, server } = registered()
+  const composables = allComposables()
   const helpers = setupHelpers()
   assertLive(COMPOSABLE_AREAS, composables.map(item => item.name), 'composables')
   assertLive(COMPONENT_AREAS, components.map(item => item.name), 'components')

@@ -14,6 +14,13 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useAiStream()` | Drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`). |
 | `useJob()` | One queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed. |
 | `useChat()` | A chat with a model, live: the person's threads, the open thread's messages with the reply streaming into them, and sending. |
+
+## Headless composables
+
+A component without its markup, for one you draw yourself. Not auto-imported: import it, and its types, from `#backend/headless`.
+
+| Composable | What it does |
+|---|---|
 | `useAiLabel()` | The AI-generated label without its markup: its words, and with a provenance record the details it opens — the models, the date and a link to check the content credentials — as state and bindings. |
 
 ## Components

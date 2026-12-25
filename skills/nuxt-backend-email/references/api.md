@@ -14,15 +14,22 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useEmailStatus()` | Reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank). |
 | `useSandboxInbox()` | The mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox. |
 | `useNotifications()` | The signed-in account's in-app notifications, live: newest first, paged with `loadMore`, with the unread count and the actions that mark them read. |
-| `useNotificationInbox()` | `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover. |
 | `useEmailPreferences()` | The email topics the signed-in person receives and their notification channels, kind by kind, live, and the actions that change them: the same choices as the profile's Email section, the unsubscribe page and the provider's own page, which all stay in step. |
 | `useEmailLink()` | The unsubscribe page without its markup: what the link names, and one press that leaves the topic (or every topic), or confirms a double opt-in. |
 | `usePushSubscription()` | Web push on this device, for the signed-in person: whether the browser can take it, whether this device is subscribed, the permission, and the actions that subscribe and unsubscribe it. |
 | `useInstallPrompt()` | Offer the install of the app from a button of its own: whether the browser handed over its install dialog, whether the app is installed, and the action that opens the dialog. |
 | `useAnnouncements()` | The announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows. |
 | `useAdminAnnouncements()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/backend.ts`. |
-| `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
 | `useAdminInbox()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/backend.ts`. |
+
+## Headless composables
+
+A component without its markup, for one you draw yourself. Not auto-imported: import it, and its types, from `#backend/headless`.
+
+| Composable | What it does |
+|---|---|
+| `useNotificationInbox()` | `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover. |
+| `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
 
 ## Components
 

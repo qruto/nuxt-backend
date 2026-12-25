@@ -41,6 +41,7 @@ import { notificationsPolicies } from './notifications'
 import { accountPolicies } from './account'
 import { adminPolicies, adminOptInPolicies } from './admin'
 import { flagsPolicies } from './flags'
+import { limitsPolicies } from './limits'
 import { authPolicies } from './auth'
 import { billingPolicies } from './billing'
 import { emailPolicies, emailOptInPolicies } from './email'
@@ -62,6 +63,7 @@ export const POLICIES: Record<string, Policy> = {
   ...accountPolicies,
   ...adminPolicies,
   ...flagsPolicies,
+  ...limitsPolicies,
   ...authPolicies,
   ...billingPolicies,
   ...emailPolicies,

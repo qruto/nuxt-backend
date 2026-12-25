@@ -199,7 +199,7 @@ interface MeteredActionOptions<Args extends PropertyValidators, Result = unknown
   cost?: MeteredCost<Args, Result> // Credits per call. Default `1`
   limit?: string | false // Named rate limit. Default `'ai'`
   allowOverage?: boolean // Let this spend take the balance negative instead of refusing it
-  charge?: 'success' | 'start' // When to charge
+  charge?: 'start' | 'success' // When to charge
   model?: LanguageModel // The model `ctx.model()` calls, over the AI domain's
   // What to check with the safety classifier before the reservation
   moderate?: (args: ObjectType<Args>) => ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'>
@@ -335,7 +335,7 @@ interface JobDefinition<Args extends PropertyValidators, Result> {
   // The credit meter its price is held from and charged to, or `false` for a free job
   meter: string | false
   cost?: number | ((args: ObjectType<Args>) => number) // Its price in credits. Default `1`
-  charge?: 'output' | 'start' // When its credits are charged
+  charge?: 'start' | 'output' // When its credits are charged
   guest?: boolean // A signed-out visitor may start it too
   // What to check with the safety classifier
   moderate?: (args: ObjectType<Args>) => ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'>

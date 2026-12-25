@@ -181,7 +181,7 @@ export function collect() {
   const pageDocs = Object.fromEntries(readPages().map(page => [page.key, page.doc]))
   return {
     entries,
-    composables: registry.composables.map(item => ({ ...item, doc: docOf(item.file, item.name) })),
+    composables: [...registry.composables, ...registry.headless.map(item => ({ ...item, headless: true }))].map(item => ({ ...item, doc: docOf(item.file, item.name) })),
     components: registry.components.map(item => ({ ...item, doc: docOf(item.file, item.exported) })),
     aliases: registry.aliases.map(alias => alias.name),
     parts: registry.parts,
@@ -206,6 +206,12 @@ export function collect() {
 /** The tier an env name sits in. */
 const envTier = entry => entry.required ? 'required' : entry.devOnly ? 'dev-only' : entry.tooling ? 'tooling' : 'optional'
 
+/** The composables of a list the module auto-imports. */
+const autoImported = composables => composables.filter(item => !item.headless)
+
+/** The composables of a list an app imports from `#backend/headless`. */
+const headless = composables => composables.filter(item => item.headless)
+
 /** The public-surface manifest, as surface.json holds it. */
 export function surfaceManifest(data) {
   const names = list => [...new Set(list)].sort()
@@ -216,13 +222,14 @@ export function surfaceManifest(data) {
       types: names(entry.exports.filter(item => item.type).map(item => item.name)),
     }])),
     autoImports: {
-      composables: names(data.composables.map(item => item.name)),
+      composables: names(autoImported(data.composables).map(item => item.name)),
       components: names([...data.components.map(item => item.name), ...data.aliases]),
       parts: names(data.parts.map(item => item.name)),
       server: names(data.server),
       middleware: names(data.middleware),
       baseModule: Object.fromEntries(Object.entries(data.base).map(([kind, list]) => [kind, names(list)])),
     },
+    headless: names(headless(data.composables).map(item => item.name)),
     aliases: data.appAliases,
     pages: Object.fromEntries(data.pages.map(page => [page.key, page.path])),
     cli: Object.fromEntries(data.cli.map(command => [command.path, command.flags.map(item => item.flag)])),
@@ -478,6 +485,7 @@ function commandSection(item) {
   return [`### ${code(`npx nuxt-backend ${item.path}`)}`, `${item.description}.`, flags, item.contract?.data ? `\`--json\`: the envelope, whose \`data\` is ${item.contract.data}.` : ''].filter(Boolean).join('\n\n')
 }
 
+const headlessIntro = 'A component without its markup, for one you draw yourself. Not auto-imported: import it, and its types, from `#backend/headless`.'
 const composablesTable = list => table(['Composable', 'What it does'], list.map(item => [code(`${item.name}()`), summary(item.doc)]))
 const componentsTable = list => table(['Component', 'What it renders'], list.map(item => [code(`<${item.name}>`), summary(item.doc)]))
 const findingsTable = list => table(['Id', 'Capability', 'Checks'], list.map(item => [code(item.id), item.capability, item.title]))
@@ -513,10 +521,16 @@ skill's own \`references/api.md\` has the part it covers. The docs: ${SITE}/docs
 
 ## Auto-imported composables
 
-${composablesTable(data.composables)}
+${composablesTable(autoImported(data.composables))}
 
 The base module's, auto-imported under neutral names: ${data.base.composables.map(code).join(', ')}. Its
 types, auto-imported too: ${data.base.types.map(code).join(', ')}.
+
+## Headless composables
+
+${headlessIntro}
+
+${composablesTable(headless(data.composables))}
 
 ## Components
 
@@ -612,7 +626,8 @@ const ownsNames = skill => [skill.entrypoints, skill.composables, skill.componen
 function skillApiReference(skill, data) {
   const owned = ownedBy(skill, data)
   const sections = [
-    owned.composables.length > 0 && `## Auto-imported composables\n\n${composablesTable(owned.composables)}`,
+    autoImported(owned.composables).length > 0 && `## Auto-imported composables\n\n${composablesTable(autoImported(owned.composables))}`,
+    headless(owned.composables).length > 0 && `## Headless composables\n\n${headlessIntro}\n\n${composablesTable(headless(owned.composables))}`,
     owned.components.length > 0 && `## Components\n\n${componentsTable(owned.components)}`,
     owned.server.length > 0 && `## Server\n\nNitro auto-imports, in server code: ${owned.server.map(code).join(', ')}.`,
     owned.entries.length > 0 && `## Import paths\n\n${owned.entries.map(entrySection).join('\n\n')}`,

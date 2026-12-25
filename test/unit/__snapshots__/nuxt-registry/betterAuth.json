@@ -559,7 +559,7 @@
   {
     "addComponent": {
       "name": "AdminUsers",
-      "export": "AdminUsers",
+      "export": "default",
       "filePath": "<buildDir>/nuxt-backend/lazy/AdminUsers.mjs",
       "declarationPath": "<src>/runtime/auth/components/admin/AdminUsers.vue"
     }
@@ -586,7 +586,7 @@
   {
     "addComponent": {
       "name": "AdminWorkspaces",
-      "export": "AdminWorkspaces",
+      "export": "default",
       "filePath": "<buildDir>/nuxt-backend/lazy/AdminWorkspaces.mjs",
       "declarationPath": "<src>/runtime/auth/components/admin/AdminWorkspaces.vue"
     }
@@ -758,12 +758,6 @@
   },
   {
     "addImports": {
-      "name": "useConnectionStatus",
-      "from": "<src>/runtime/data/composables/use-connection-status"
-    }
-  },
-  {
-    "addImports": {
       "name": "useLoginFlow",
       "from": "<src>/runtime/auth/composables/use-login-flow"
     }
@@ -812,18 +806,6 @@
   },
   {
     "addImports": {
-      "name": "usePricingTable",
-      "from": "<src>/runtime/billing/composables/use-pricing-table"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useWorkspaceBilling",
-      "from": "<src>/runtime/billing/components/workspace-billing"
-    }
-  },
-  {
-    "addImports": {
       "name": "useCampaign",
       "from": "<src>/runtime/billing/composables/use-campaign"
     }
@@ -848,18 +830,6 @@
   },
   {
     "addImports": {
-      "name": "useGiftList",
-      "from": "<src>/runtime/billing/composables/use-gift-list"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useGiftForm",
-      "from": "<src>/runtime/billing/composables/use-gift-form"
-    }
-  },
-  {
-    "addImports": {
       "name": "useWithdrawal",
       "from": "<src>/runtime/billing/composables/use-withdrawal"
     }
@@ -880,36 +850,6 @@
     "addImports": {
       "name": "useAdminReferrals",
       "from": "<src>/runtime/billing/composables/use-admin-referrals"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useBillingCheckoutLink",
-      "from": "<src>/runtime/billing/composables/use-billing-links"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useBillingPortalLink",
-      "from": "<src>/runtime/billing/composables/use-billing-links"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useUpgradePrompt",
-      "from": "<src>/runtime/billing/composables/use-upgrade-prompt"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useCancelFlow",
-      "from": "<src>/runtime/billing/components/cancel-flow"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useWithdrawalButton",
-      "from": "<src>/runtime/billing/components/withdrawal-button"
     }
   },
   {
@@ -1028,12 +968,6 @@
   },
   {
     "addImports": {
-      "name": "useUploadField",
-      "from": "<src>/runtime/data/composables/use-upload-field"
-    }
-  },
-  {
-    "addImports": {
       "name": "preparePhoto",
       "from": "<src>/runtime/data/composables/prepare-photo"
     }
@@ -1054,12 +988,6 @@
     "addImports": {
       "name": "useNotifications",
       "from": "<src>/runtime/email/composables/use-notifications"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useNotificationInbox",
-      "from": "<src>/runtime/email/composables/use-notification-inbox"
     }
   },
   {
@@ -1100,12 +1028,6 @@
   },
   {
     "addImports": {
-      "name": "useContactForm",
-      "from": "<src>/runtime/email/composables/use-contact-form"
-    }
-  },
-  {
-    "addImports": {
       "name": "useReportForm",
       "from": "<src>/runtime/ai/composables/use-report-form"
     }
@@ -1126,72 +1048,6 @@
     "addImports": {
       "name": "useActivation",
       "from": "<src>/runtime/events/composables/use-activation"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useHowDidYouHear",
-      "from": "<src>/runtime/events/composables/use-how-did-you-hear"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useAppShell",
-      "from": "<src>/runtime/shell/composables/use-app-shell"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useGate",
-      "from": "<src>/runtime/shell/composables/use-gate"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useBackendNotices",
-      "from": "<src>/runtime/shell/composables/use-backend-notices"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useAccessDenied",
-      "from": "<src>/runtime/shell/composables/use-access-denied"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useLegalProcessors",
-      "from": "<src>/runtime/shell/composables/use-legal"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useLegalStorage",
-      "from": "<src>/runtime/shell/composables/use-legal"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useLegalDetail",
-      "from": "<src>/runtime/shell/composables/use-legal"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useLegalVersion",
-      "from": "<src>/runtime/shell/composables/use-legal"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useLegalContactPoints",
-      "from": "<src>/runtime/shell/composables/use-legal"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useLegalModeration",
-      "from": "<src>/runtime/shell/composables/use-legal"
     }
   },
   {
@@ -1238,72 +1094,6 @@
   },
   {
     "addImports": {
-      "name": "useAuthForm",
-      "from": "<src>/runtime/auth/composables/use-auth-form"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useReauthenticateDialog",
-      "from": "<src>/runtime/auth/composables/use-reauthenticate-dialog"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useConsentPrompt",
-      "from": "<src>/runtime/auth/composables/use-consent-prompt"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useOnboardingFlow",
-      "from": "<src>/runtime/auth/composables/use-onboarding-flow"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useAccountData",
-      "from": "<src>/runtime/auth/composables/use-account-data"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useAcceptInvitation",
-      "from": "<src>/runtime/auth/composables/use-accept-invitation"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useProfileSettings",
-      "from": "<src>/runtime/auth/composables/use-profile-settings"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useSecuritySettings",
-      "from": "<src>/runtime/auth/composables/use-security-settings"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useWorkspaceSettings",
-      "from": "<src>/runtime/auth/composables/use-workspace-settings"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useAdminUsers",
-      "from": "<src>/runtime/auth/composables/use-admin-lists"
-    }
-  },
-  {
-    "addImports": {
-      "name": "useAdminWorkspaces",
-      "from": "<src>/runtime/auth/composables/use-admin-lists"
-    }
-  },
-  {
-    "addImports": {
       "name": "useEmailStatus",
       "from": "<src>/runtime/email/composables/use-email-status"
     }
@@ -1334,12 +1124,6 @@
   },
   {
     "addImports": {
-      "name": "useAiLabel",
-      "from": "<src>/runtime/ai/composables/use-ai-label"
-    }
-  },
-  {
-    "addImports": {
       "name": "useChat",
       "from": "<src>/runtime/ai/composables/use-chat"
     }
@@ -1348,6 +1132,12 @@
     "addImports": {
       "name": "useHumanCheck",
       "from": "<src>/runtime/protection/composables/use-human-check"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useRateLimit",
+      "from": "<src>/runtime/protection/composables/use-rate-limit"
     }
   },
   {

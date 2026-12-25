@@ -13,7 +13,8 @@ export interface ExportedName {
 /** What the generator reads from the code, once. */
 export interface GuidanceData {
   entries: Array<{ path: string, source: string, typesOnly: boolean, exports: ExportedName[] }>
-  composables: Array<{ name: string, file: string, doc: string }>
+  /** Every composable; `headless` marks one an app imports from `#backend/headless`. */
+  composables: Array<{ name: string, file: string, doc: string, headless?: true }>
   components: Array<{ name: string, exported: string, file: string, doc: string }>
   aliases: string[]
   appAliases: string[]
@@ -40,6 +41,8 @@ export interface SurfaceManifest {
     middleware: string[]
     baseModule: { composables: string[], components: string[], types: string[] }
   }
+  /** What `#backend/headless` exports: each component's own composable. */
+  headless: string[]
   aliases: string[]
   pages: Record<string, string>
   cli: Record<string, string[]>

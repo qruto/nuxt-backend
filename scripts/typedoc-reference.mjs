@@ -20,7 +20,7 @@ import './lib/ts-resolve.mjs'
 
 // Loaded once the TypeScript sources behind it resolve.
 const { USE_FOR } = await import('./docs-lookups/nuxt.mjs')
-const { experimentalNames, registeredComposables } = await import('./docs-lookups/registry.mjs')
+const { experimentalNames, headlessComposables, registeredComposables } = await import('./docs-lookups/registry.mjs')
 
 /** @typedef {import('typedoc').DeclarationReflection} Declaration */
 /** @typedef {import('typedoc').SignatureReflection} Signature */
@@ -339,8 +339,11 @@ function uses(item) {
 }
 
 const autoImported = new Set(registeredComposables().map((/** @type {{ name: string }} */ { name }) => name))
+const headless = new Set(headlessComposables().map((/** @type {{ name: string }} */ { name }) => name))
 /** @param {Declaration} item */
 const isAutoImported = item => autoImported.has(item.name)
+/** @param {Declaration} item */
+const isHeadless = item => headless.has(item.name)
 
 /**
  * One file's composables, each with the types it brings in: its options, its
@@ -390,11 +393,12 @@ function* pagesOf(project) {
     slug: COMPOSABLES_REFERENCE.slice(REFERENCE_ROUTE.length + 1),
     title: COMPOSABLES,
     icon: 'i-lucide-function-square',
-    description: 'Every composable the module auto-imports, as TypeScript: what it takes, what it returns, and the types around it.',
-    intro: `Every composable is auto-imported. To see what a member of a return does, hover it in your editor, or open [Composables](/docs/reference/nuxt/composables). Most composables share these:\n\n${Object.entries(SHARED).map(([name, text]) => `- \`${name}\`: ${text}.`).join('\n')}`,
+    description: 'The composables an app calls, as TypeScript: what each takes, what it returns, and the types around it.',
+    intro: `These are auto-imported, but for the ones under [Headless](#headless). To see what a member of a return does, hover it in your editor, or open [Composables](/docs/reference/nuxt/composables). Most composables share these:\n\n${Object.entries(SHARED).map(([name, text]) => `- \`${name}\`: ${text}.`).join('\n')}`,
     sections: [
       ...[...composables].map(([title, entries]) => ({ title, entries: entries.filter(({ item }) => isAutoImported(item)) })),
-      { title: 'Behind the composables', intro: 'These are not auto-imported. The composables above are built on them.', entries: [...composables.values()].flat().filter(({ item }) => !isAutoImported(item)) },
+      { title: 'Headless', intro: 'A component without its markup. Import these from `#backend/headless`.', entries: [...composables.values()].flat().filter(({ item }) => isHeadless(item)) },
+      { title: 'Behind the composables', intro: 'These are not auto-imported. The composables above are built on them.', entries: [...composables.values()].flat().filter(({ item }) => !isAutoImported(item) && !isHeadless(item)) },
     ].filter(section => section.entries.length),
   }
 }

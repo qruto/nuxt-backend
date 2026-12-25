@@ -27,7 +27,7 @@ export interface AgentSkill {
   docs: readonly string[]
   /** The import paths it lists. */
   entrypoints?: readonly string[]
-  /** The auto-imported composables and utilities it lists. */
+  /** The composables and utilities it lists, auto-imported or from `#backend/headless`. */
   composables?: readonly string[]
   /** The components it lists. */
   components?: readonly string[]
@@ -132,11 +132,11 @@ export const TASK_SKILLS = [
     covers: 'provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits',
     docs: ['/docs/test', '/docs/ship', '/docs/operate'],
     entrypoints: ['nuxt-backend/http', 'nuxt-backend/flags', 'nuxt-backend/test', 'nuxt-backend/test-utils', 'nuxt-backend/eslint'],
-    composables: ['useFlag', 'useAdminFlags', 'useReportForm', 'useReportAppeal', 'useLegalProcessors', 'useLegalStorage', 'useLegalDetail', 'useLegalVersion', 'useLegalContactPoints', 'useLegalModeration'],
+    composables: ['useFlag', 'useAdminFlags', 'useRateLimit', 'useReportForm', 'useReportAppeal', 'useLegalProcessors', 'useLegalStorage', 'useLegalDetail', 'useLegalVersion', 'useLegalContactPoints', 'useLegalModeration'],
     components: ['LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration'],
     commands: ['doctor', 'env push', 'env rotate', 'deploy', 'analyze', 'mcp'],
     findings: ['monitoring', 'site'],
-    functions: ['flags', 'webhooks'],
+    functions: ['flags', 'limits', 'webhooks'],
   },
   {
     name: 'nuxt-backend-upgrade',

@@ -17,7 +17,7 @@ import { envFacts } from './configuration.mjs'
 import { composableFacts } from './nuxt.mjs'
 import { code, table } from './markdown.mjs'
 import { PAGES } from './paths.mjs'
-import { registeredComponents, registeredComposables, summaryOf, areaTitle, tierOf } from './registry.mjs'
+import { allComposables, areaTitle, registeredComponents, summaryOf, tierOf } from './registry.mjs'
 
 /** The page with the docs MCP's section, whose tools table is generated from DOCS_MCP_TOOLS. */
 export const DOCS_MCP_PAGE_FILE = 'website/content/docs/01.start/07.agents/3.docs-for-agents.md'
@@ -42,7 +42,7 @@ export function docsMcpLookups() {
     ...envFacts(name),
     url: `${PAGES.envVars}#every-variable`,
   }]))
-  const composables = Object.fromEntries(registeredComposables().map(composable => [composable.name, {
+  const composables = Object.fromEntries(allComposables().map(composable => [composable.name, {
     ...composableFacts(composable),
     url: PAGES.composables,
   }]))

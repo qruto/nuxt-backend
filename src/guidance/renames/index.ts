@@ -9,7 +9,7 @@
  * new one in the installed package.
  *
  * The entries live in fragments, a folder per release and a file per domain
- * (`0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`, `0.7/mcp.ts`,
+ * (`0.8/headless.ts`; `0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`, `0.7/mcp.ts`,
  * `0.7/config.ts`, `0.7/env.ts`, `0.7/data.ts`, `0.7/labels.ts`), each a `readonly Rename[]`,
  * with the release's section headings in its `sections.ts`. This file
  * composes them into {@link RENAMES}, and `map.ts` has the shape
@@ -40,6 +40,7 @@ import { LABEL_RENAMES } from './0.7/labels'
 import { MCP_RENAMES } from './0.7/mcp'
 import * as SECTIONS from './0.7/sections'
 import { SAFETY_RENAMES } from './0.7/safety'
+import { HEADLESS_RENAMES } from './0.8/headless'
 
 /**
  * What happened to a name: `renamed`, the same thing under a new name;
@@ -147,7 +148,7 @@ function inPageOrder(order: readonly string[], entries: readonly Rename[]): Rena
 }
 
 /** Every rename, newest release first, and a release's sections in the order of the Upgrade page. */
-export const RENAMES: readonly Rename[] = inPageOrder(ORDER_0_7, [
+export const RENAMES: readonly Rename[] = [...HEADLESS_RENAMES, ...inPageOrder(ORDER_0_7, [
   ...CONFIG_RENAMES,
   ...DATA_RENAMES,
   ...BILLING_RENAMES,
@@ -160,4 +161,4 @@ export const RENAMES: readonly Rename[] = inPageOrder(ORDER_0_7, [
   ...ENV_RENAMES,
   ...LABEL_RENAMES,
   ...TEST_RENAMES,
-])
+])]

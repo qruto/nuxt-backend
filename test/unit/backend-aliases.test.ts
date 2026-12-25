@@ -124,6 +124,7 @@ describe('registerBackendAliases', () => {
     registerBackendAliases(nuxt, runtimeDir)
     expect(nuxt.options.alias).toMatchObject({
       '#backend/runtime': runtimeDir,
+      '#backend/headless': join(runtimeDir, 'headless'),
       '#backend/parts': join(runtimeDir, 'parts'),
       '#backend/a11y': join(runtimeDir, 'core/a11y'),
     })

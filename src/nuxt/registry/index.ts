@@ -25,7 +25,9 @@ export { registerBackendApi, registerBaseComponentAliases } from './data'
 export { lazily, lazyComponentModule } from './ui'
 
 /**
- * Every composable the module auto-imports but `useAuth`, in the order it
+ * Every composable the module auto-imports but `useAuth`: what an app calls
+ * whatever it renders. A component's own composable is no auto-import: it is
+ * exported from `#backend/headless` (src/runtime/headless.ts). In the order it
  * has always registered them, which the generated reference and the agent
  * skills list them in (test/unit/nuxt-registry.test.ts holds it): a
  * capability's composables where the order runs them together, its later
@@ -46,20 +48,18 @@ const COMPOSABLES: readonly Composable[] = [
   ...notifications.inbox,
   ...email.preferences,
   ...notifications.devices,
-  ...email.contact,
   ...protection.reports,
   ...analytics.activation,
-  ...ui.shell,
   ...email.support,
   ...ui.errors,
   ...billing.format,
   ...ui.config,
   ...auth.returnPath,
-  ...auth.views,
   ...email.delivery,
   ...jobs.workflows,
   ...ai.generation,
   ...protection.humanCheck,
+  ...protection.limits,
 ]
 
 /**

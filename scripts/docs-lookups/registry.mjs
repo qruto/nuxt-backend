@@ -18,6 +18,12 @@ export const registered = () => (registry ??= moduleRegistry())
 /** Every auto-imported composable and helper the module registers, in registration order, with its file. */
 export const registeredComposables = () => registered().composables
 
+/** Every component's own composable, which an app imports from `#backend/headless`, with its file. */
+export const headlessComposables = () => registered().headless
+
+/** Both: every composable an app can call. */
+export const allComposables = () => [...registeredComposables(), ...headlessComposables()]
+
 /** Every component the module registers from its own runtime, in registration order, with its file. */
 export const registeredComponents = () => registered().components
 

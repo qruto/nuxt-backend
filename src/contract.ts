@@ -57,6 +57,7 @@ export const REQUIRED_FUNCTION_EXPORTS = {
 
   admin: ['listAdminUsers', 'getAdminUser', 'listAdminWorkspaces', 'getAdminWorkspace'],
   flags: ['getFlags', 'listAdminFlags', 'setFlag'],
+  limits: ['getRateLimit'],
   webhooks: ['listAdminWebhooks', 'replayWebhook'],
 } as const satisfies Record<string, readonly string[]>
 

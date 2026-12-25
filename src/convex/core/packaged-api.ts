@@ -5,7 +5,7 @@ import type { Ai } from '../ai/config.js'
 import type { Account } from '../auth/account/index.js'
 import type { Admin, ReportsApi } from '../auth/admin/index.js'
 import type { Webhooks } from '../auth/admin/webhooks.js'
-import type { setupAuth } from '../auth/index.js'
+import type { AuthInstance, setupAuth } from '../auth/index.js'
 import type { ReferralsDomain } from '../billing/referrals/index.js'
 import type { BillingDomain } from '../billing/types/surface.js'
 import type { BackendPresence } from '../data/presence.js'
@@ -16,14 +16,15 @@ import type { Audit } from '../events/index.js'
 import type { Flags } from '../flags/index.js'
 import type { FlagDefinitions } from '../flags/rules.js'
 import type { createFunctions } from './functions.js'
+import type { LimitsApi } from './limits.js'
 
 /**
  * The packaged functions by name: what `nuxt-backend/api` exports, and what
  * types `api.backend.*` and `internal.backend.*` in an app.
  */
 export type PackagedApi
-  = & Omit<ReturnType<typeof setupAuth<GenericDataModel>>, 'authComponent' | 'createAuth'>
+  = & Omit<ReturnType<typeof setupAuth<GenericDataModel>>, keyof AuthInstance<GenericDataModel>>
     & Pick<ReturnType<typeof createFunctions<GenericDataModel>>, 'setUserRole'>
     & Account['api'] & Admin['api'] & ReportsApi & Webhooks['api'] & Email['api'] & Notifications['api'] & Audit['api']
-    & AccessApi & MemberTicketsApi & Waitlist['api'] & Flags<FlagDefinitions>['api'] & Storage<GenericDataModel>['api']
+    & AccessApi & MemberTicketsApi & Waitlist['api'] & Flags<FlagDefinitions>['api'] & LimitsApi & Storage<GenericDataModel>['api']
     & BillingDomain['api'] & Ai['api'] & ReferralsDomain['api'] & BackendPresence['api']
