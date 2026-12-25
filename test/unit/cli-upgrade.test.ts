@@ -537,7 +537,7 @@ describe('the data migrations', () => {
     deployment(absent())
     vi.stubEnv('BILLING_PROVIDER', 'stripe')
     const { next } = await upgradeJson()
-    expect(next.filter(command => /billing|dev$/.test(command))).toEqual(['npx nuxt-backend billing sync', 'npx nuxt-backend dev', 'npx nuxt-backend billing resync'])
+    expect(next.filter(command => command.includes('billing') || command.endsWith('dev'))).toEqual(['npx nuxt-backend billing sync', 'npx nuxt-backend dev', 'npx nuxt-backend billing resync'])
   })
 
   it('name no billing resync for an app that does not bill', async () => {
