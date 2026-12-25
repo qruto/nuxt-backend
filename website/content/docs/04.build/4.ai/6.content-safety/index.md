@@ -56,7 +56,7 @@ You pay for each check, not the person. It shows up in your [costs](/docs/build/
 | Convex | Llama Guard 4 | Text and images |
 | Vercel | `openai/gpt-oss-safeguard-20b` | Text only |
 
-With the second one, a check with images is refused as `unavailable`. It never counts as safe. To check images there, name an [image provider](/docs/build/ai/content-safety/providers). To use another classifier, set `moderation: { model }`.
+With the second one, a check with images is refused as `unavailable`. It never counts as safe. To check images there, name Llama Guard 4 yourself, `moderation: { model: 'meta-llama/llama-guard-4-12b' }`, or an [image provider](/docs/build/ai/content-safety/providers).
 
 ## Check uploads
 

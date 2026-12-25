@@ -10,7 +10,7 @@ import type { BillingDomain as Billing } from '../../src/convex/billing/types/su
 import { BILLING_SETTLE } from '../../src/convex/billing/context'
 import type { SettleOutcome } from '#hub/billing-records'
 import type { Reservation } from 'nuxt-backend/billing'
-import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, type ModelCall } from '../../src/convex/ai/models'
+import { convexGatewayModel, convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, type ModelCall } from '../../src/convex/ai/models'
 import { embeddingReachable } from '../../src/convex/ai/embeddings'
 import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/ai/moderation'
 import { meteredImageModel, routeImage } from '../../src/convex/ai/images'
@@ -581,6 +581,17 @@ describe('a metered call through the Convex AI Gateway', () => {
     expect(convexGateway.models).toEqual([])
   })
 
+  // The platform's own sentences: its runtime rethrows an error's message alone, without the code its docs name.
+  it.each([
+    ['a free plan', 'The Convex AI gateway is not enabled for your team. Upgrade to a paid plan to enable it, or contact support@convex.dev if you believe this is an error.'],
+    ['an anonymous local deployment', '`getServiceToken("ai-gateway")` requires an authenticated local deployment. Run `npx convex login`, then restart `npx convex dev`.'],
+    ['a deployment outside Convex Cloud', '`getServiceToken("ai-gateway")` isn\'t available on this deployment because the AI gateway is a Convex Cloud service. Deploy to Convex Cloud, or call your model provider directly with your own API key.'],
+  ])('knows the refusal of %s by the sentence the platform throws, and goes to the next gateway', async (_kind, sentence) => {
+    convexGateway.token.mockRejectedValue(new Error(sentence))
+    expect(await convexGatewayModel('openai/gpt-5-mini')).toEqual({ unavailable: sentence })
+    expect(convexGateway.models).toEqual([])
+  })
+
   it('refuses as not configured, naming why, when neither gateway answers, and releases', async () => {
     vi.stubEnv('CONVEX_CLOUD_URL', CLOUD)
     vi.stubEnv('AI_GATEWAY_API_KEY', '')
@@ -752,6 +763,36 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
     expect(convexGateway.token).not.toHaveBeenCalled()
     expect(convexGateway.models).toEqual([])
     expect(settledAt(billing)).toBe(1)
+  })
+
+  it('sends the Vercel AI Gateway a file as base64 text on a runtime with no Buffer, as Convex\'s is', async () => {
+    vi.stubEnv('CONVEX_CLOUD_URL', CLOUD)
+    vi.stubEnv('AI_GATEWAY_API_KEY', 'gateway-key-for-tests')
+    const fetch = vercelAnswers()
+    const picture = { type: 'file' as const, mediaType: 'image/png', data: TEST_IMAGE_PNG }
+    const ai = setupAi(components, { billing: makeBilling(50), model: ID, gateway: 'vercel' })
+    const action = ai.meteredAction({
+      meter: 'credits',
+      cost: { estimate: 50, creditsPerUsd: 10_000 },
+      args: {},
+      returns: v.string(),
+      handler: async ctx => (await generateText({
+        model: ctx.model(),
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'What is this?' }, picture] },
+          { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 'look', toolName: 'look', input: {} }] },
+          { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'look', toolName: 'look', output: { type: 'content', value: [{ type: 'file', mediaType: 'image/png', data: { type: 'data', data: TEST_IMAGE_PNG } }] } }] },
+        ],
+      })).text,
+    })
+    const encoded = Buffer.from(TEST_IMAGE_PNG).toString('base64')
+    vi.stubGlobal('Buffer', undefined)
+
+    expect(await invoke(action, signedIn(), {})).toBe('From the Vercel AI Gateway.')
+
+    const { prompt } = JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string) as { prompt: Array<{ content: Array<Record<string, unknown>> }> }
+    expect(prompt[0]!.content[1]).toMatchObject({ type: 'file', data: { type: 'data', data: encoded } })
+    expect(prompt[2]!.content[0]).toMatchObject({ output: { value: [{ type: 'file', data: { type: 'data', data: encoded } }] } })
   })
 
   it('calls the Convex AI Gateway when the Vercel one before it has no key', async () => {
@@ -1163,7 +1204,7 @@ describe('the default safety classifier, by the gateway that answers', () => {
     convexGateway.models.length = 0
   })
 
-  it('checks with gpt-oss-safeguard through the Vercel AI Gateway, which serves no Llama Guard', async () => {
+  it('checks with gpt-oss-safeguard through the Vercel AI Gateway', async () => {
     vi.stubEnv('CONVEX_CLOUD_URL', CLOUD)
     vi.stubEnv('AI_GATEWAY_API_KEY', 'k')
     vercelSays('safe')
@@ -1194,7 +1235,7 @@ describe('the default safety classifier, by the gateway that answers', () => {
   it('refuses an image check as unchecked where the Vercel AI Gateway answers, and says how to check images', async () => {
     vi.stubEnv('AI_GATEWAY_API_KEY', 'k')
     const { moderation } = check('vercel')
-    await expect(moderation.moderate(ctx as never, { images: ['kg2abc'] })).rejects.toThrow(/serves no classifier that reads images/)
+    await expect(moderation.moderate(ctx as never, { images: ['kg2abc'] })).rejects.toThrow(/its default classifier reads no images: name one that does.*meta-llama\/llama-guard-4-12b/)
   })
 
   it('always calls the classifier the app names', async () => {
@@ -1203,6 +1244,8 @@ describe('the default safety classifier, by the gateway that answers', () => {
     const { moderation, called } = check('vercel', DEFAULT_MODERATION_MODEL)
     expect(await moderation.moderate(ctx as never, { text: 'A fox' })).toMatchObject({ flagged: false, categories: [], blocked: false, escalate: false })
     expect(called()).toEqual([DEFAULT_MODERATION_MODEL])
+    // The Vercel AI Gateway knows Llama Guard 4 by another name; the record keeps the app's.
+    expect(new Headers((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string, RequestInit])[1].headers).get('ai-language-model-id')).toBe('meta/llama-guard-4-12b')
   })
 })
 

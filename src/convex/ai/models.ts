@@ -1,11 +1,12 @@
 import type { LanguageModelMiddleware } from 'ai'
 import { getServiceToken } from 'convex/server'
+import { base64 } from '../core/base64.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { testDoubles } from './doubles.js'
 import type { AiGateway, AiModel, InferenceRegion, MeteredModel, ModelStatus, SetupAiConfig } from './config.js'
 import { upstreamErrorOf } from './job-errors.js'
-import { MODEL_ID, routeKeyFor } from './model-id.js'
+import { MODEL_ID, routeKeyFor, vercelId } from './model-id.js'
 import type { TokenUsage } from './pricing.js'
 
 // Where a model id goes, and what each call through it cost. A `provider/model`
@@ -350,8 +351,15 @@ export function modelRefusal(route: RefusedRoute, convexReason?: string): Error 
   return backendError('unavailable', { service: 'ai', reason: 'not_configured' }, `[nuxt-backend] ${refusalReason(route, convexReason)}`)
 }
 
-/** Why the Convex AI Gateway cannot be used here, as the token request says: the deployment's plan or kind, never a passing failure. */
-const GATEWAY_OFF = /AiGatewayDisabled|AiGatewayUnavailable|outside of a Convex backend/
+/**
+ * Why the Convex AI Gateway cannot be used here, as the token request says:
+ * the deployment's plan or kind, never a passing failure. The platform's docs
+ * name the errors by code, but the runtime rethrows an error's message alone,
+ * so each refusal is known by its sentence too: `AiGatewayDisabled` says the
+ * gateway is not enabled for the team, `AiGatewayUnavailable` that the token
+ * isn't available on this deployment or needs an authenticated local one.
+ */
+const GATEWAY_OFF = /AiGatewayDisabled|AiGatewayUnavailable|AI gateway is not enabled for your team|isn't available on this deployment|requires an authenticated local deployment|outside of a Convex backend/i
 
 export type ConvexProvider = typeof import('@convex-dev/ai-sdk-provider')
 
@@ -466,13 +474,42 @@ async function convexOrFallback(sdk: Sdk, route: ModelRoute & { route: 'convex' 
   return baseModel(sdk, route.fallback)
 }
 
+/** A file as the Vercel AI Gateway's provider can send it: its bytes as base64 text. */
+function asText<T extends { data: { type: string } }>(file: T): T {
+  const { data } = file.data as { data?: unknown }
+  return data instanceof Uint8Array ? { ...file, data: { ...file.data, data: base64(data) } } : file
+}
+
+/**
+ * The AI SDK middleware that hands the Vercel AI Gateway's provider every
+ * file as text. It encodes bytes with `Buffer`, which Convex's default
+ * runtime does not have, so a call with an image's bytes (a safety check of
+ * an upload) would throw before it was sent.
+ */
+const filesAsText: LanguageModelMiddleware = {
+  specificationVersion: 'v4',
+  transformParams: async ({ params }) => ({
+    ...params,
+    prompt: params.prompt.map(message => typeof message.content === 'string'
+      ? message
+      : {
+          ...message,
+          content: message.content.map((part) => {
+            if (part.type === 'file' || part.type === 'reasoning-file') return asText(part)
+            if (part.type !== 'tool-result' || part.output.type !== 'content') return part
+            return { ...part, output: { ...part.output, value: part.output.value.map(value => value.type === 'file' ? asText(value) : value) } }
+          }),
+        }) as typeof params.prompt,
+  }),
+}
+
 /** The model a route loads, before metering wraps it. */
 async function baseModel(sdk: Sdk, route: Exclude<ModelRoute, { route: 'missing' }>): Promise<Exclude<AiModel, string>> {
   switch (route.route) {
     case 'convex':
       return convexOrFallback(sdk, route)
     case 'gateway':
-      return gatewayFor(sdk, route.apiKey)(route.id)
+      return sdk.wrapLanguageModel({ model: gatewayFor(sdk, route.apiKey)(vercelId(route.id)), middleware: filesAsText })
     case 'own':
       return route.model
   }
