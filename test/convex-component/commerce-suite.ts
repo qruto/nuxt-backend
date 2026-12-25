@@ -1136,6 +1136,32 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(await credits(ada)).toBe(30)
         })
 
+        test('keep what 0.6 credited back without a benefit, as its welcome credits and refunds: Polar counts those as units not consumed', async () => {
+          const ada = await legacyAda({ balance: 8, consumedUnits: -8, creditedUnits: 0 }, { activeProductIds: [] })
+          await resync(ada)
+          expect(await meters(ada)).toEqual([['credits', 8]])
+          await resync(ada)
+          expect(await meters(ada)).toEqual([['credits', 8]])
+          await spendOf(ada, 3)
+          expect(await credits(ada)).toBe(5)
+          // They are nobody's month: the free plan's is still to grant, and they stay beside it.
+          await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+          expect(await credits(ada)).toBe(35)
+        })
+
+        test('keep what 0.6 credited back beside a plan and a pack, past the plan\'s next renewal', async () => {
+          const ada = await legacyAda({ balance: 508, consumedUnits: -8, creditedUnits: 500 })
+          const subscription = bought(ada)
+          await resync(ada)
+          expect(await meters(ada)).toEqual([['credits', 508]])
+          vi.setSystemTime(START + 31 * 24 * 3600_000)
+          const renewed = events.renewed(subscription, START + 61 * 24 * 3600_000)
+          await deliver(events.updated(renewed))
+          await deliver(events.charge(renewed, 'order_07'))
+          // The plan's 400 lapsed for the new 400; the pack's 100 and the 8 carry.
+          expect(await credits(ada)).toBe(508)
+        })
+
         test('are the open month of a yearly plan, the next one granted as it starts', async () => {
           const ada = await legacyAda({ balance: 250, consumedUnits: 150, creditedUnits: 400 })
           const subscription = events.yearly(ada.workspaceId!)
