@@ -4,7 +4,7 @@ description: "What the package guards by default, where each guard runs and what
 kind: concept
 capability: hosting
 related:
-  - /docs/ship/checklist
+  - /docs/ship
   - /docs/ship/security/access
   - /docs/ship/security/guarantees
 navigation:
@@ -27,7 +27,7 @@ Every part of your app that an outsider can reach is guarded where it runs, with
 | A leaked secret | A rotation that signs nobody out | [Rotate secrets](/docs/ship/security/secrets) |
 | A poisoned dependency | An install cooldown, scripts allowed by name, reviewed agent files | [Supply chain](/docs/ship/security/supply-chain) |
 
-[Guarantees](/docs/ship/security/guarantees) lists the promises that tests hold before every release, and [Surface](/docs/ship/security/surface) lists everything an outsider can reach.
+[Guarantees](/docs/ship/security/guarantees) lists the promises that tests hold before every release, and [Surface](/docs/ship/security/access#what-an-outsider-can-reach) lists everything an outsider can reach.
 
 ## Where the checks run
 
@@ -137,8 +137,8 @@ A deployment with `BACKEND_ENVIRONMENT=development` also trusts this machine: `l
 
 ## What this means for you
 
-- **Give production its own secrets.** It needs its own `AUTH_SECRET`, `SITE_URL` on your HTTPS domain, `BACKEND_ENVIRONMENT=production`, the webhook secrets and a bot check. `npx nuxt-backend doctor --prod` checks each one ([Prepare for launch](/docs/ship/checklist)).
-- **Build your functions with `user`, `member` and `admin`.** They follow the rules on this page. A plain Convex `query` or `mutation` checks nothing ([Protect backend functions](/docs/build/auth/access/functions)).
+- **Give production its own secrets.** It needs its own `AUTH_SECRET`, `SITE_URL` on your HTTPS domain, `BACKEND_ENVIRONMENT=production`, the webhook secrets and a bot check. `npx nuxt-backend doctor --prod` checks each one ([Prepare for launch](/docs/ship#prepare-for-launch)).
+- **Build your functions with `user`, `member` and `admin`.** They follow the rules on this page. A plain Convex `query` or `mutation` checks nothing ([Protect backend functions](/docs/build/auth/access#protect-backend-functions)).
 - **Filter what you return.** A builder checks who is calling, not which rows you send back.
 - **Guard the dashboards.** Whoever can read the deployment's data can use every session in it. Keep the Convex dashboard, the deploy keys and the providers' dashboards to the people who run production.
 - **Guard what you install.** The package can't vet your other dependencies ([Secure your supply chain](/docs/ship/security/supply-chain)).
