@@ -6,4 +6,6 @@
 
 export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'
 
+export const DEVTOOLS_4 = 'The backend tab needs Nuxt DevTools 4'
+
 export const HEADLESS_IMPORTS = 'A component\'s own composable is imported from `#backend/headless`'

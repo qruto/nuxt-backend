@@ -107,12 +107,10 @@ describe('the DevTools bridge plugin, before the app is all there', () => {
     const { app, mount } = fakeNuxtApp()
     plugin.setup(app)
     expect(published()).toBeUndefined()
-    expect(app.provide).not.toHaveBeenCalled()
 
     ready.auth = true
     mount()
     expect(published()?.version).toBe(3)
-    expect(app.provide).toHaveBeenCalledWith('backendDevtools', published())
   })
 
   it('keeps waiting when the app mounts still without a client', () => {

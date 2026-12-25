@@ -20,15 +20,6 @@
       "unblocks": "TypeScript 7 for the repository (lift the typescript hold)"
     },
     {
-      "id": "nuxt-devtools-4",
-      "title": "Nuxt ships Nuxt DevTools 4",
-      "package": "nuxt",
-      "field": "dependencies",
-      "dependency": "@nuxt/devtools",
-      "version": "4.0.0",
-      "unblocks": "The DevTools kit and UI kit majors (lift the @nuxt/devtools hold, and the @nuxt/devtools-kit and @nuxt/devtools-ui-kit holds in dependabot.yml)"
-    },
-    {
       "id": "nuxt-h3-2",
       "title": "Nuxt's server runs on h3 2",
       "package": "@nuxt/nitro-server",

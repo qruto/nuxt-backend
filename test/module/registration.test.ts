@@ -1231,21 +1231,23 @@ describe('dev boot under nuxi prepare (_prepare: true, test: false)', () => {
   // rebuilds the payload from this boot on every call.
   it('answers the panel\'s getInfo with this app\'s functions dir and pages', async () => {
     const nuxt = getNuxt()
-    let functions: { getInfo?: () => { functionsDir: string, pages: Array<{ path: string }>, doctorRanAt: number | null } } = {}
-    // The base module serves an RPC of its own: only this package's namespace counts.
+    let getInfo: (() => { functionsDir: string, pages: Array<{ path: string }>, doctorRanAt: number | null }) | undefined
+    // What DevTools itself hands the hook, as far as this package reads it.
     const devtools = {
-      extendServerRpc: (namespace: string, served: typeof functions) => {
-        if (namespace === 'nuxt-backend') functions = served
-        return null
-      },
+      docks: { register: () => {} },
+      // The base module serves an RPC of its own: only this package's namespace counts.
+      scope: (namespace: string) => ({
+        rpc: {
+          register: ({ name, handler }: { name: string, handler: typeof getInfo }) => {
+            if (namespace === 'nuxt-backend' && name === 'getInfo') getInfo = handler
+          },
+        },
+      }),
     }
-    Object.assign(nuxt, { devtools })
-    // The payload DevTools itself calls the hook with, at `modules:done`.
-    const initialized = { version: '0.0.0', packagePath: '', isGlobalInstall: false }
     // A DevTools hook, which Nuxt's own hook types do not list.
     const callHook = nuxt.callHook.bind(nuxt) as unknown as (name: string, ...args: unknown[]) => Promise<void>
-    await callHook('devtools:initialized', initialized)
-    const info = functions.getInfo?.()
+    await callHook('devtools:ready', devtools)
+    const info = getInfo?.()
     expect(info?.functionsDir).toBe('backend')
     expect(info?.pages.map(page => page.path)).toContain('/login')
     expect(info?.doctorRanAt).toBeNull()

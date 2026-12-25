@@ -217,6 +217,12 @@ agent files and skills.
 | `useLegalContactPoints()` | `import { useLegalContactPoints } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
 | `useLegalModeration()` | `import { useLegalModeration } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
 
+## [The backend tab needs Nuxt DevTools 4](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-backend-tab-needs-nuxt-devtools-4)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `@nuxt/devtools@3` | `@nuxt/devtools@4` | reshaped | DevTools 3 doesn't show the Backend tab: update the package in an app that lists it, or let Nuxt install version 4 |
+
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
 | Was | Now | Change | Note |
