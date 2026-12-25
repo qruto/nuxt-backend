@@ -278,7 +278,7 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
       deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
       installProvider()
       app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`), ...uploads } })
-      expect(await imagesFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('openai/gpt-oss-safeguard-20b reads text only') })
+      expect(await imagesFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('openai/gpt-oss-safeguard-20b, which reads text only'), fixHint: expect.stringContaining('meta-llama/llama-guard-4-12b') })
       app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`, `, moderation: { model: 'acme/vision-guard' }`), ...uploads } })
       expect((await imagesFinding()).status).toBe('pass')
       app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, ...uploads } })

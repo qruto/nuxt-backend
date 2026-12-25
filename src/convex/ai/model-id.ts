@@ -30,6 +30,12 @@ export function routeKeyFor(id: string, routes: Readonly<Record<string, unknown>
  */
 export const DEFAULT_MODERATION_MODEL = 'meta-llama/llama-guard-4-12b'
 
+/** What the Vercel AI Gateway calls a model that the Convex one names differently: Llama Guard 4, which is `meta/` there. */
+const VERCEL_IDS: Readonly<Record<string, string>> = { [DEFAULT_MODERATION_MODEL]: 'meta/llama-guard-4-12b' }
+
+/** The id the Vercel AI Gateway knows a model by, so one name works through either gateway. */
+export const vercelId = (id: string): string => VERCEL_IDS[id] ?? id
+
 /**
  * An id named as a string in a `model:` or `image:` option or a
  * `model(…)` or `image(…)` call (`ctx.model('…')`, `ctx.image('…')`),
