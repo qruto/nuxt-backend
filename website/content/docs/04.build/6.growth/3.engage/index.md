@@ -3,6 +3,7 @@ title: Keep people engaged
 description: "Lead new people to their first result with a welcome and a checklist, write to them at the right moment, tell them what's new, and let them go cleanly when they want to."
 kind: how-to
 capability: auth
+playground: /playground/strips
 navigation:
   title: Overview
   icon: i-lucide-megaphone

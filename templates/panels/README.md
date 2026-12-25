@@ -26,13 +26,20 @@ Yarn and Bun ignore it.
 |---|---|---|
 | `backend/schema.ts` | The `strips` table, one row per strip, per workspace | 1 |
 | `backend/strips.ts` | The strip functions: list, create, the photo, the drawing job, the share page | 1, 3, 4, 5 |
-| `backend/billing.catalog.ts` | The credit meter, the Free and Studio plans, two packs | 2 |
+| `backend/billing.catalog.ts` | The credit meter, the Free and Studio plans, two packs, the trial and the discounts | 2 |
 | `backend/billing.generated.ts` | Each product's id at the provider, as `billing sync` writes it | 2 |
 | `backend/backend.ts` | The one `defineBackend` call: billing (part 2), checked photo uploads and share links (3, 5), moderation, content credentials and the Reports tab (3, 4), the brand of every email and the "strip ready" notification (5), and the public demo's accounts, generated sandbox addresses only | 2, 3, 4, 5 |
 | `backend/jobs.ts` | The generation queue, with a head start for Studio | 4 |
 | `presence` in `backend/backend.ts`, `backend/presence.ts`, `app/components/StripViewers.vue` | Who else in the workspace has a strip open | 5 |
 | `app/pages/strips/` | The list of strips, and one strip as it draws | 1, 3, 4, 5 |
 | `app/pages/s/[token].vue` | A shared strip, for anyone with the link | 5 |
+| `strips.find` in `backend/strips.ts` | Finding a strip by the words of its idea | |
+| `backend/activation.ts` | The first steps of a new account, above the list of strips | |
+| `flags` in `backend/backend.ts` | Example ideas under the field, behind a flag the admin console turns on | |
+| `app/pages/contact.vue` | The contact form; its messages are in the admin console's Inbox tab | |
+| `app/pages/index.vue` | The landing page, with the launch offer as a campaign link to the pricing page | |
+| `saveOffers` in `backend/backend.ts` | What someone who cancels Studio is offered, by the reason they give | |
+| `referrals` in `backend/backend.ts`, `app/pages/invite-friends.vue` | A link that brings friends, and what each side gets | |
 | `backend/routes.ts` | Panels' own paths, for the links the backend writes and for sign-in | |
 | `backend/demo.ts`, `backend/crons.ts`, `app/pages/admin/demo.vue` | The public demo: canned ideas, the nightly reset, the admin tab that draws them | |
 | `backend/strips.test.ts`, `test/app/`, `e2e/` | The backend, page and browser tests | 6 |
@@ -60,7 +67,7 @@ Panels sells through Polar until `BILLING_PROVIDER` names another merchant of re
 2. Run `npx nuxt-backend billing sync`: it creates Studio (a monthly and a yearly price) and the two packs in the provider's test mode, and writes their ids to `backend/billing.generated.ts`.
 3. Point the provider's webhook at `https://<your deployment>.convex.site/billing/events`, with the events [the merchants page](https://nuxt-backend.dev/docs/build/billing/providers#the-webhook) lists.
 
-Plans, packs, credits, the plan's head start, checkout and the portal then run on that provider. Gifts, discounts and the admin console's Revenue view are Polar's alone: on another provider they refuse as `unavailable`.
+Plans, packs, credits, the plan's head start, checkout and the portal then run on that provider. Gifts, discounts and the admin console's Revenue view are Polar's alone: on another provider they refuse as `unavailable`. So the launch offer and the offers to someone who cancels don't show there, and an invited friend gets no discount; the one who invited them still gets their credits.
 
 ## Test
 

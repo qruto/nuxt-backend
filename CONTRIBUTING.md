@@ -835,7 +835,7 @@ Polar's sandbox takes a payment at its checkout only, so the seeding pays for no
 
 | As | Buy | Gives |
 |---|---|---|
-| Owner on Studio | Subscribe Acme to Studio on `/playground/pricing` | The paid plan with its monthly credits and the `priority_queue` feature, for the owner and the member |
+| Owner on Studio | Subscribe Acme to Studio on `/playground/pricing`: **14-day free trial**, with nothing to pay today | The plan with its monthly credits and the `priority_queue` feature, for the owner and the member |
 | Gift purchaser | Buy 100 credits on `/playground/pricing`, then give a pack to `delivered+trygiftrecipient@resend.dev` on `/playground/gifts` | The orders, their invoices and the gift the recipient finds waiting |
 
 A local deployment gets no webhooks from Polar, so each return from checkout refreshes the state once. `pnpm try:reset` empties the deployment but not Polar's sandbox, so a second run finds the customers it keeps.
@@ -865,8 +865,10 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Landing | `/playground` | Anyone | Panels' landing: **Open your strips** once signed in, and a link to the tutorial that builds it. |
+| Landing | `/playground` | Anyone | Panels' landing: **Open your strips** once signed in, the launch offer (see Billing), and a link to the tutorial that builds it. |
 | Live strips | `/playground/strips` | Owner on Studio and Member | Start a strip in one browser as the owner: the member's list, open in another, shows it at once, and its status changes live as it draws. |
+| First steps | `/playground/strips` | Owner on Studio | **Get started** reads "1 of 3 done": the seed drew a strip, so "Have a strip drawn" is ticked. Starting a strip ticks the first task, and adding a passkey on the security page the second. **Dismiss** hides the list for good. |
+| Find a strip | `/playground/strips` | Owner on Studio, then Free user | Type "pigeons" under **Find a strip**: Acme's "Two pigeons open a café" is left. The same word as the free user says "No strip has these words." |
 | Who else is looking | `/playground/strips` | Owner on Studio and Member | Open "Two pigeons open a café" as the owner in one browser and as the member in another: under the drawing, each page reads "Also looking:" with the other's name, and the line goes away a moment after one of them closes the tab. |
 
 #### Jobs
@@ -883,8 +885,11 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Feature | Try it | As | Expected |
 |---|---|---|---|
 | Pricing | `/playground/pricing` | Free user | Free and Studio, with a **Monthly** / **Yearly** switch, and the two packs, 100 and 500 credits, with their price per credit. Free is marked current, with its 30 credits. |
-| Studio | `/playground/pricing` | Owner on Studio, then Member | Subscribe Acme to Studio with the test card: back on the strips, the header reads 400 credits more, and a draft's page says "Studio: your strip starts first." The member reads the same plan and credits, and the same head start. |
+| Studio | `/playground/pricing` | Owner on Studio, then Member | Tick the consent and press **14-day free trial**: Polar's checkout says "14 days free" and "Due today $0". Paid with the test card, the settings read "On trial" with its last day, the header 400 credits, and a draft's page says "Studio: your strip starts first." The member reads the same plan and credits, and the same head start. |
+| Launch offer | `/playground` | Anyone, then Owner on Studio | **Studio is 20% off for the first 3 months** opens the pricing page with the code `PANELS20`: Studio's card reads "Launch offer 20% off for 3 months, then $12/mo", and the checkout starts with the code in its field. |
 | Plan and credits | `/playground/settings` | Owner on Studio, then Member | Acme's plan and balance; the owner can change or cancel the plan, the member reads them and manages nothing. |
+| An offer to stay | `/playground/settings` | Owner on Studio | **Cancel plan** asks for the reason. On a trial, and in the 14 days a purchase can be withdrawn, it then cancels with no offer. To see one, end the trial in Polar's sandbox dashboard, turn `withdrawal` off in the local `backend.ts`, and run `backend:resyncEntitlements` for the workspace: "Too expensive" offers 30% off for 3 months, "Not using it enough" a pause of 2 months, one offer a year. |
+| Invite friends | `/playground/invite-friends` | Owner on Studio, then Anyone | Olive's link and what each side gets: 100 credits for her, 20% off the first payment for the friend. Opened signed out, the link says "Olive invited you." with **Sign up to claim**. The admin console's **Referrals** tab counts each one, and holds the reward for 30 days after the payment. |
 | Out of credits | `/playground/strips` | Free user | With the month's 30 credits spent, **Draw** sends you to pricing, where a pack tops the balance up. |
 | Gifts | `/playground/gifts` | Gift purchaser, then Gift recipient | The purchaser's **Sent** list holds the pack with its state, with resend, change and cancel until it is claimed; the recipient's **Received** list offers to receive it, and claiming adds its 100 credits. |
 
@@ -897,6 +902,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Email language | `/playground/gifts` | Gift purchaser, then Gift recipient | The gift email the purchase sends her is in German: her account reads German (`user.locale`). |
 | Email topics | `/playground/settings` | Anyone | The email topics a person can leave; leaving one stops its mail. |
 | Unsubscribe | `/playground/unsubscribe` | Anyone | Where a topic email's unsubscribe link lands: one press leaves the topic. Opened bare, it says the link is not valid. |
+| Contact form | `/playground/contact` | Owner on Studio, then Admin | A message of 10 characters or more is thanked, and is in the admin console's **Inbox** tab with who wrote it. The tab also says there is no support inbox to answer from: Panels has no receiving domain. |
 | Announcements and suppressions | `/playground/admin` › **Announcements** | Admin | Publish a notice: it shows at once on every page, Panels' included. The Suppressions tab lists the addresses Resend stopped delivering to, each with **Lift**. |
 
 #### Notifications
@@ -933,6 +939,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Feature | Try it | As | Expected |
 |---|---|---|---|
 | Flags and kill switches | `/playground/admin` › **Flags** | Admin, then Free user | **Pause AI** asks first, then the free user's **Draw** is refused while every page still reads; turn it back off. |
+| A flag of the app's own | `/playground/admin` › **Flags** | Admin, then Free user | **Edit** `ideaExamples` and set it to **On**: the free user's strips page gains a "Try:" line of three ideas at once, with no reload, and one press fills the field. |
 
 #### Analytics
 

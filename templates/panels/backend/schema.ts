@@ -27,6 +27,8 @@ export default defineSchema({
     hidden: v.optional(v.boolean()),
   })
     .index('by_workspace', ['workspaceId'])
+    // The words of an idea, within one workspace (strips.find).
+    .searchIndex('search_idea', { searchField: 'idea', filterFields: ['workspaceId'] })
     // An account's strips, for its export and its erasure (the `account` key of backend.ts).
     .index('by_author', ['authorId']),
 
