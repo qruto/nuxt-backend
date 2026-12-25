@@ -37,10 +37,10 @@ import { backend } from './backend'
 
 export const { threads, messages, send, remove, reply } = backend.ai.chat({
   name: 'helper',
-  model: 'anthropic/claude-sonnet-4.5',
+  model: 'anthropic/claude-sonnet-5.6',
   instructions: 'You help people plan comic strips: a premise, the characters and a punchline. Answer in two paragraphs at most.',
   meter: 'credits',
-  cost: { estimate: 20, creditsPerUsd: 1000, round: 'up', minimum: 1 },
+  cost: { estimate: 50, creditsPerUsd: 1000, round: 'up', minimum: 1 },
 })
 ```
 
@@ -52,7 +52,7 @@ Export all five under these names. `reply` runs in the background, and no browse
 | `model` | The model that replies. Left out, it is the one in `ai: { model }`. |
 | `instructions` | What the model is told before every reply. |
 | `meter`, `cost`, `limit`, `allowOverage` | What a reply costs, as for a [metered action](/docs/build/ai/metered-actions#define-a-metered-action). |
-| `maxOutputTokens` | The longest reply, in tokens. `1000` if you leave it out. |
+| `maxOutputTokens` | The longest reply, in tokens, with the model's thinking counted in. `4000` if you leave it out. |
 | `knowledge` | Documents to [answer from](/docs/build/ai/chat/knowledge-search). |
 | `moderate` | `true` [checks each message](#check-what-people-write) first. |
 | `billTo` | `'app'` when [you pay](#chat-the-app-pays-for). |
@@ -152,7 +152,7 @@ export const { threads, messages, send, remove, reply } = backend.ai.chat({
 Anyone who is signed in can use it. Two [limits](/docs/ship/security/rate-limits) protect you: `ai` for each person, and `aiGlobal` for the whole app, 300 replies an hour unless you change it. Before you open it to everyone:
 
 - Give each person a smaller share, with a limit of your own in `limit`.
-- Keep replies short with `maxOutputTokens`.
+- Ask for short replies in `instructions`, and limit their length with `maxOutputTokens`. Leave room for thinking: a reply that reaches the cap is cut off.
 - Set a [spending limit at the gateway](/docs/build/ai/models/gateway#cap-what-the-gateway-spends).
 
 ## Test it

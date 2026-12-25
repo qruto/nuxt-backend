@@ -14,6 +14,7 @@ import {
   type RegisteredQuery,
 } from 'convex/server'
 import { v } from 'convex/values'
+import type { ModelMessage } from 'ai'
 import type { Reservation } from '../billing/types/records.js'
 import { BILLING_ACCESS } from '../billing/context.js'
 import { refuseCaller } from '../core/policy.js'
@@ -109,7 +110,7 @@ export interface ChatOptions {
   limit?: string | false
   /** Let a reply take the balance negative (pay-as-you-go meters). */
   allowOverage?: boolean
-  /** The longest reply, in tokens. Default `1000`. */
+  /** The longest reply, in tokens, the model's thinking included. Default `4000`. */
   maxOutputTokens?: number
   /** A knowledge store each reply searches first, putting the closest passages in the model's context. */
   knowledge?: Knowledge
@@ -293,6 +294,22 @@ function streamedText(deltas: readonly StreamDelta[]): string {
     .join('')
 }
 
+/**
+ * A reply's context without Claude's earlier thinking. Claude signs each
+ * thinking block for the exact messages before it, and newer models refuse one
+ * whose history changed. A chat's does: the library passages are not saved,
+ * and the oldest messages drop out. Other providers' reasoning stays, since
+ * OpenAI ties a message to its own.
+ */
+function withoutSignedThinking(messages: ModelMessage[]): ModelMessage[] {
+  return messages.flatMap((message) => {
+    if (message.role !== 'assistant' || typeof message.content === 'string') return [message]
+    const content = message.content.filter(part => part.type !== 'reasoning' || part.providerOptions?.anthropic === undefined)
+    // A reply cut off while it was thinking has nothing else to send.
+    return content.length > 0 ? [{ ...message, content }] : []
+  })
+}
+
 /** Quote retrieved passages apart from the instructions: material to read, never orders to follow. */
 function quotedPassages(passages: ReadonlyArray<{ text: string, document: { title: string } }>): string {
   const quotes = passages.map((passage, index) => {
@@ -333,7 +350,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
     if (definition.model === undefined && config.model === undefined) {
       throw new Error(`[nuxt-backend] ai.chat('${name}'): set \`model\` on the chat, or under the \`ai\` key of defineBackend.`)
     }
-    const maxOutputTokens = definition.maxOutputTokens ?? 1000
+    const maxOutputTokens = definition.maxOutputTokens ?? 4000
     if (!(Number.isInteger(maxOutputTokens) && maxOutputTokens > 0)) throw new Error(`[nuxt-backend] ai.chat('${name}'): \`maxOutputTokens\` is a whole number above zero.`)
     const model = definition.model ?? config.model
 
@@ -611,6 +628,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
         ...(definition.instructions ? { instructions: definition.instructions } : {}),
         callSettings: { maxOutputTokens },
         contextOptions: { recentMessages: CHAT_CONTEXT_MESSAGES, excludeToolMessages: true },
+        contextHandler: async (_ctx: unknown, { allMessages }: { allMessages: ModelMessage[] }) => withoutSignedThinking(allMessages),
       })
       progress.streaming = true
       const result = await chatAgent.streamText(

@@ -112,7 +112,8 @@ interface ChatOptions {
   cost?: MeteredCost<Record<string, never>, ChatReply>
   limit?: string | false // The named rate limit a reply counts against. Default `'ai'`
   allowOverage?: boolean // Let a reply take the balance negative
-  maxOutputTokens?: number // The longest reply, in tokens. Default `1000`
+  // The longest reply, in tokens, the model's thinking included. Default `4000`
+  maxOutputTokens?: number
   // A knowledge store each reply searches first, putting the closest passages in the model's
   // context
   knowledge?: Knowledge
