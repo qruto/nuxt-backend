@@ -116,6 +116,8 @@ To link to a conversation, pass its id: `useChat(api.chat, { threadId: () => rou
 3. The model replies, with the last 20 messages to go on.
 4. The person pays what the reply really cost, and the rest of the estimate goes back. A failed reply costs nothing.
 
+Set the estimate for a long reply in a long conversation, because you pay whatever goes over it. In the example above, a full reply of 4,000 tokens from Claude Sonnet 5.6 costs 40 credits. The `50` leaves 10 for what the model reads, about 5,000 tokens. Raise it if people send long messages, or if the chat has a knowledge store.
+
 A message can be up to 20,000 characters long.
 
 ## Check what people write
