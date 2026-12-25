@@ -504,7 +504,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
     email: {
       layout: {
         sentBy: 'Gesendet von {brand}',
-        unsubscribe: 'Abmelden',
+        unsubscribe: 'Abbestellen',
       },
       link: {
         fallback: 'Oder fügen Sie diesen Link in Ihren Browser ein:',
@@ -542,8 +542,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         },
         checkoutAbandoned: {
           subject: 'Noch am Überlegen?',
-          heading: 'Ihr Checkout wartet',
-          body: 'Sie haben gestern einen Checkout begonnen, aber nicht abgeschlossen. Machen Sie weiter, wann immer Sie bereit sind.',
+          heading: 'Ihr Kauf wartet noch',
+          body: 'Sie haben gestern einen Kauf begonnen, aber nicht abgeschlossen. Machen Sie weiter, wann immer Sie bereit sind.',
           action: 'Tarife ansehen',
         },
         winBack: {
@@ -597,7 +597,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         summary: 'Angefordert von {details}.',
         device: '{browser} unter {os}',
         place: 'in der Nähe von {place}',
-        time: 'um {time}',
+        time: 'am {time}',
       },
       newDevice: {
         subject: 'Neue Anmeldung bei Ihrem Konto',
@@ -664,7 +664,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         intro: 'Der Tarif {plan}, den {workspace} geschenkt bekommen hat, endet am {date}. Behalten Sie ihn, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde.',
         action: '{plan} behalten',
         workspace: 'Ihr Workspace',
-        trialIntro: 'Die Testphase von {plan} für {workspace} endet am {date}. Behalten Sie {plan}, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde.',
+        trialIntro: 'Die Testphase von {plan}, die {workspace} nutzt, endet am {date}. Behalten Sie {plan}, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde.',
       },
       renewalReminder: {
         subject: 'Ihr Tarif {plan} verlängert sich automatisch',
@@ -692,7 +692,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         subject: 'Sie stehen auf der Warteliste',
         intro: 'Sie sind Nr. {position} von {total} auf der Warteliste.',
         introUnplaced: 'Sie stehen auf der Warteliste.',
-        note: 'Wir lassen in Wellen zu und können auch nach anderen Kriterien zulassen. Ihr Platz kann sich ändern. Über diesen Link können Sie ihn jederzeit prüfen. Er braucht keinen Anmeldecode, also geben Sie diese E-Mail nicht weiter.',
+        note: 'Wir vergeben den Zugang in Wellen und können dabei auch andere Kriterien berücksichtigen. Ihr Platz kann sich ändern. Über diesen Link können Sie ihn jederzeit prüfen. Er braucht keinen Anmeldecode, also geben Sie diese E-Mail nicht weiter.',
         action: 'Ihren Platz ansehen',
       },
       waitlistFriendJoined: {
@@ -871,9 +871,9 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           titleYours: 'Ihr Tarif bleibt bestehen',
         },
         contract_withdrawn: {
-          title: 'Von einem Kauf wurde zurückgetreten',
-          body: '{actor} ist vom Tarif von {workspace} zurückgetreten.',
-          bodyYours: '{actor} ist von Ihrem Tarif zurückgetreten.',
+          title: 'Ein Kauf wurde widerrufen',
+          body: '{actor} hat den Tarif von {workspace} widerrufen.',
+          bodyYours: '{actor} hat Ihren Tarif widerrufen.',
         },
         trial_pass_started: {
           title: 'Ihre Testphase hat begonnen',
@@ -898,7 +898,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         },
         pass_ending: {
           title: 'Ein Tarifpass endet in einer Woche',
-          body: 'Wählen Sie den Tarif für {workspace}, um ihn zu behalten.',
+          body: 'Wählen Sie in {workspace} den Tarif, um ihn zu behalten.',
           bodyYours: 'Wählen Sie den Tarif, um ihn zu behalten.',
         },
         pass_ended: {
@@ -947,7 +947,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       profile: {
         heading: 'Über Sie',
-        intro: 'So sehen Sie Ihre Teammitglieder.',
+        intro: 'So werden Sie Ihren Teammitgliedern angezeigt.',
         name: 'Ihr Name',
         image: 'Bildadresse (optional)',
         imageHint: 'Ein Link zu einem Bild, beginnend mit https://',
@@ -959,7 +959,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         name: 'Name des Workspaces',
         invitedTo: 'Sie wurden zu {workspace} eingeladen.',
         accept: '{workspace} beitreten',
-        accepting: 'Wird beigetreten…',
+        accepting: 'Beitritt läuft…',
         joined: 'Sie sind {workspace} beigetreten.',
         declined: 'Einladung abgelehnt.',
         decline: 'Nicht jetzt',
