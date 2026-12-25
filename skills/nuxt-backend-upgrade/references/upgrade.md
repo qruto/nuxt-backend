@@ -170,6 +170,12 @@ agent files and skills.
 | `LegalDetailView` | `UseLegalDetailReturn` |
 | `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
+## [A chat's reply can take 4,000 tokens, and Vercel's gateway checks images](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-chats-reply-can-take-4000-tokens-and-vercels-gateway-checks-images)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `maxOutputTokens` | `maxOutputTokens: 1000` | reshaped | the default of a chat that leaves it out is 4000, up from 1000: raise the chat's `cost.estimate`, or set 1000 to keep the old cap |
+
 ## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
 
 | Was | Now | Change | Note |

@@ -46,7 +46,7 @@ function resolveDeclaration(root, from, specifier) {
  * The declarations an app reaches, and the imports among them that lead to no
  * file.
  * @param {string} root The package's root: a checkout after a build, or an unpacked tarball.
- * @returns {{ reached: Set<string>, broken: string[] }}
+ * @returns {{ reached: Set<string>, broken: string[] }} The files reached, and each broken import with the file that names it.
  */
 export function reachDeclarations(root) {
   const { exports } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))

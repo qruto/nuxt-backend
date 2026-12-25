@@ -51,12 +51,15 @@ You pay for each check, not the person. It shows up in your [costs](/docs/build/
 
 ### Which classifier reads images
 
-| Your gateway | Classifier | Reads |
+| Your gateway | Text alone | Images, with or without text |
 |---|---|---|
-| Convex | Llama Guard 4 | Text and images |
-| Vercel | `openai/gpt-oss-safeguard-20b` | Text only |
+| Convex | Llama Guard 4 | Llama Guard 4 |
+| Vercel | `openai/gpt-oss-safeguard-20b` | Llama Guard 4 |
+| Vercel, [pinned to the EU](/docs/build/ai/models#pin-inference-to-the-eu) | `openai/gpt-oss-safeguard-20b` | None |
 
-With the second one, a check with images is refused as `unavailable`. It never counts as safe. To check images there, name Llama Guard 4 yourself, `moderation: { model: 'meta-llama/llama-guard-4-12b' }`, or an [image provider](/docs/build/ai/content-safety/providers).
+Nobody serves Llama Guard 4 in the EU. So with `inferenceRegion: 'eu'`, a check with images is refused as `unavailable`. It never counts as safe. Name an [image provider](/docs/build/ai/content-safety/providers) to check images there.
+
+To use another classifier, set `moderation: { model }`.
 
 ## Check uploads
 

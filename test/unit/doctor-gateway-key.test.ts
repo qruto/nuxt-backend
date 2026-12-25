@@ -272,15 +272,20 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
       }
     })
 
-    it('warns when the backend checks images and the Vercel AI Gateway answers its default classifier', async () => {
+    it('warns when the backend checks images in a pinned region, where its default classifier reads text only', async () => {
       const imagesFinding = async () => (await runDoctorChecks(rootDir, { prod: false, only: ['ai'] })).find(found => found.id === 'ai-moderation-images')!
       const uploads = { 'uploads.ts': `export const check = action({ handler: async (ctx, { id }) => ai.requireSafe(ctx, { images: [id] }) })\n` }
       deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
       installProvider()
+      const pinned = `, inferenceRegion: 'eu'`
+      app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`, pinned), ...uploads } })
+      expect(await imagesFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('openai/gpt-oss-safeguard-20b, which reads text only'), fixHint: expect.stringContaining('contentSafety') })
+      for (const moderation of [`model: 'acme/vision-guard'`, `contentSafety: { provider: 'azure', region: 'francecentral' }`]) {
+        app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`, `${pinned}, moderation: { ${moderation} }`), ...uploads } })
+        expect((await imagesFinding()).status).toBe('pass')
+      }
       app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`), ...uploads } })
-      expect(await imagesFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('openai/gpt-oss-safeguard-20b, which reads text only'), fixHint: expect.stringContaining('meta-llama/llama-guard-4-12b') })
-      app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`, `, moderation: { model: 'acme/vision-guard' }`), ...uploads } })
-      expect((await imagesFinding()).status).toBe('pass')
+      expect(await imagesFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('Llama Guard 4') })
       app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, ...uploads } })
       expect(await imagesFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('Llama Guard 4') })
       rmSync(join(rootDir, 'backend/uploads.ts'))

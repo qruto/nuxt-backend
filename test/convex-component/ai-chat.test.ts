@@ -324,7 +324,7 @@ describe('a chat the workspace pays for', () => {
     await fund(t, ada.workspaceId!, 100)
     const calls: Array<{ prompt: string, maxOutputTokens?: number }> = []
     // The first reply only thinks, the second thinks and answers.
-    const thinkers = ['anthropic', 'anthropic', 'openai']
+    const thinkers: Array<Record<string, Record<string, string>>> = [{ anthropic: { signature: 'signed-1' } }, { bedrock: { signature: 'signed-2' } }, { openai: { itemId: 'signed-3' } }]
     installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
       provider: 'test',
       modelId: id,
@@ -335,7 +335,7 @@ describe('a chat the workspace pays for', () => {
             start(controller) {
               controller.enqueue({ type: 'stream-start', warnings: [] })
               controller.enqueue({ type: 'reasoning-start', id: 'thinking' })
-              controller.enqueue({ type: 'reasoning-delta', id: 'thinking', delta: '', providerMetadata: { [thinkers[turn - 1] ?? 'anthropic']: { signature: `signed-${turn}` } } })
+              controller.enqueue({ type: 'reasoning-delta', id: 'thinking', delta: '', providerMetadata: thinkers[turn - 1] })
               controller.enqueue({ type: 'reasoning-end', id: 'thinking' })
               if (turn > 1) {
                 controller.enqueue({ type: 'text-start', id: 'text' })

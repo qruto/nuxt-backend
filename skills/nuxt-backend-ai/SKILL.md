@@ -64,8 +64,8 @@ Install `ai` (the AI SDK) and the gateway's provider first.
 - `moderate` checks what people write, before the model runs. **Nothing checks what a model answers or
   draws.** Call `backend.ai.requireSafe(ctx, { images: [id] }, { stage: 'output' })` in the step that made it.
 - A check that can't be made refuses the content. Never catch that and go on.
-- On Vercel's gateway the default classifier reads text only: image checks are refused until you name
-  `moderation: { model: 'meta-llama/llama-guard-4-12b' }` or an image provider.
+- With `inferenceRegion: 'eu'` the default classifier reads text only: image checks are refused until you
+  name an image provider.
 - Never call a check proof that content is legal or safe. It misses some. Keep the report button, and follow
   https://nuxt-backend.dev/docs/ship/compliance/moderation. For suspected child abuse material, follow
   https://nuxt-backend.dev/docs/ship/compliance/moderation#known-abuse-material and don't write to the uploader.

@@ -786,6 +786,13 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
       })).text,
     })
     const encoded = Buffer.from(TEST_IMAGE_PNG).toString('base64')
+    // Node's own fetch needs the Buffer this takes away: it loads first, and answers with it back.
+    const { Buffer: nodeBuffer } = globalThis
+    void new Response()
+    vi.stubGlobal('fetch', vi.fn((...request: Parameters<typeof globalThis.fetch>) => {
+      vi.stubGlobal('Buffer', nodeBuffer)
+      return (fetch as unknown as typeof globalThis.fetch)(...request)
+    }))
     vi.stubGlobal('Buffer', undefined)
 
     expect(await invoke(action, signedIn(), {})).toBe('From the Vercel AI Gateway.')
@@ -1204,7 +1211,7 @@ describe('the default safety classifier, by the gateway that answers', () => {
     convexGateway.models.length = 0
   })
 
-  it('checks with gpt-oss-safeguard through the Vercel AI Gateway', async () => {
+  it('checks text alone with gpt-oss-safeguard through the Vercel AI Gateway', async () => {
     vi.stubEnv('CONVEX_CLOUD_URL', CLOUD)
     vi.stubEnv('AI_GATEWAY_API_KEY', 'k')
     vercelSays('safe')
@@ -1232,10 +1239,21 @@ describe('the default safety classifier, by the gateway that answers', () => {
     expect(fallback.called()).toEqual([VERCEL_MODERATION_MODEL])
   })
 
-  it('refuses an image check as unchecked where the Vercel AI Gateway answers, and says how to check images', async () => {
+  it('checks images with Llama Guard through the Vercel AI Gateway, text beside them included', async () => {
     vi.stubEnv('AI_GATEWAY_API_KEY', 'k')
-    const { moderation } = check('vercel')
-    await expect(moderation.moderate(ctx as never, { images: ['kg2abc'] })).rejects.toThrow(/its default classifier reads no images: name one that does.*meta-llama\/llama-guard-4-12b/)
+    vercelSays('safe')
+    const storage = { get: async () => new Blob([TEST_IMAGE_PNG]) }
+    for (const input of [{ images: ['kg2abc'] }, { images: ['kg2abc'], text: 'A fox' }]) {
+      const { moderation, called } = check('vercel')
+      expect(await moderation.moderate({ ...ctx, storage } as never, input)).toMatchObject({ flagged: false, blocked: false })
+      expect(called()).toEqual([DEFAULT_MODERATION_MODEL])
+    }
+  })
+
+  it('refuses an image check as unchecked in a pinned region, and says how to check images', async () => {
+    vi.stubEnv('AI_GATEWAY_API_KEY', 'k')
+    const { moderation } = check(undefined, undefined, 'eu')
+    await expect(moderation.moderate(ctx as never, { images: ['kg2abc'] })).rejects.toThrow(/pinned to a region.*name an image provider/)
   })
 
   it('always calls the classifier the app names', async () => {

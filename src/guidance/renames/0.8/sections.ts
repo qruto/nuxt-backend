@@ -4,4 +4,6 @@
  * entries' `section`.
  */
 
+export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'
+
 export const HEADLESS_IMPORTS = 'A component\'s own composable is imported from `#backend/headless`'

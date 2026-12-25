@@ -294,17 +294,24 @@ function streamedText(deltas: readonly StreamDelta[]): string {
     .join('')
 }
 
+/** Whether a reasoning part is Claude's: signed, or redacted, under whichever host answered. */
+function signedThinking(options: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined): boolean {
+  return Object.entries(options ?? {}).some(([host, data]) => host === 'anthropic' || 'signature' in data || 'redactedData' in data)
+}
+
 /**
  * A reply's context without Claude's earlier thinking. Claude signs each
  * thinking block for the exact messages before it, and newer models refuse one
  * whose history changed. A chat's does: the library passages are not saved,
- * and the oldest messages drop out. Other providers' reasoning stays, since
- * OpenAI ties a message to its own.
+ * and the oldest messages drop out. The block is known by its signature, since
+ * the name it is under is the host's: `anthropic`, or `bedrock` when the
+ * gateway went there. Other providers' reasoning stays, since OpenAI ties a
+ * message to its own.
  */
 function withoutSignedThinking(messages: ModelMessage[]): ModelMessage[] {
   return messages.flatMap((message) => {
     if (message.role !== 'assistant' || typeof message.content === 'string') return [message]
-    const content = message.content.filter(part => part.type !== 'reasoning' || part.providerOptions?.anthropic === undefined)
+    const content = message.content.filter(part => part.type !== 'reasoning' || !signedThinking(part.providerOptions))
     // A reply cut off while it was thinking has nothing else to send.
     return content.length > 0 ? [{ ...message, content }] : []
   })

@@ -660,7 +660,8 @@ interface ModerationStatement {
 
 ```ts
 interface ModerationOptions {
-  // The classifier, a `provider/model` id or a model object, always used when named
+  // The classifier, a `provider/model` id or a model object, always used when named. Default
+  // `meta-llama/llama-guard-4-12b`
   model?: LanguageModel
   text?: LanguageModel // The text classifier
   // What checks images in place of the text classifier

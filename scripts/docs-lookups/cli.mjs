@@ -343,9 +343,9 @@ export const FINDING_DOCS = {
     fix: 'Set `defineBackend({ ai: { spendLimit: { usdPerDay } } })` in `backend/backend.ts`, which pauses AI alone ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)), and cap each gateway: the Convex team\'s spending limit on its billing page, a Vercel AI Gateway budget with `vercel ai-gateway budgets set` ([Cap what the gateway spends](/docs/build/ai/models/gateway#cap-what-the-gateway-spends)).',
   },
   'ai-moderation-images': {
-    checks: 'Whether the image checks a backend file asks for (`images` in an `ai.moderate` or `ai.requireSafe` call, or in a `moderate` option) can run. The default safety classifier follows the gateway that answers: Llama Guard 4 through the Convex AI Gateway, which reads images, and `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway, which reads text only. A classifier named in `defineBackend({ ai: { moderation: { model } } })` passes as the app\'s own choice.',
+    checks: 'Whether the image checks a backend file asks for (`images` in an `ai.moderate` or `ai.requireSafe` call, or in a `moderate` option) can run. The default classifier for images, Llama Guard 4, answers through either gateway, but has no host in a pinned region (`defineBackend({ ai: { inferenceRegion } })`): there the default is `openai/gpt-oss-safeguard-20b`, which reads text only. A classifier named in `moderation.model`, or an image provider in `moderation.contentSafety`, passes as the app\'s own choice.',
     why: 'A check with images that its classifier cannot read is refused as unchecked (`unavailable`, reason `not_configured`) rather than passed: every upload checked that way is refused.',
-    fix: 'Route moderation through the Convex AI Gateway: a paid Convex plan, `@convex-dev/ai-sdk-provider` installed, and `\'convex\'` first in `defineBackend({ ai: { gateway } })`. Or name a classifier that reads images in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
+    fix: 'Name an [image provider](/docs/build/ai/content-safety/providers) in `defineBackend({ ai: { moderation: { contentSafety } } })`, or a classifier that reads images and that a host in the region serves, in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
     checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azure`, `openai`, `arachnid-shield`): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
@@ -722,14 +722,14 @@ export const FINDING_DOCS = {
 /** Every finding id, in report order: by capability, then as its group's file lists them. */
 export const findingIds = () => Object.keys(FINDINGS)
 
-/** When a finding fails, in dev and under `--prod`, as its entry's table says it. */
+/** When a finding fails, in dev and under `--prod`, as its entry says it; `prod` is left out where it is what dev says. */
 function severities(entry, docs) {
-  const dev = docs.prodOnly ? 'Not checked' : docs.fails ? `Fails when ${docs.fails}; otherwise ${docs.otherwise ?? 'warns'}` : 'Warns, never fails'
-  if (docs.devOnly) return { dev, prod: 'Not checked' }
-  if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'A warning fails, except before billing launches' : 'A warning fails' }
-  if (docs.prodFails) return { dev, prod: `Fails when ${docs.prodFails}; otherwise warns` }
-  if (docs.notChecked) return { dev, prod: 'Passes, saying it was not checked' }
-  return { dev, prod: docs.fails ? 'As in dev' : docs.prodOnly ? 'Warns, never fails' : 'Still a warning' }
+  const dev = docs.prodOnly ? 'not checked' : docs.fails ? `fails when ${docs.fails}; otherwise ${docs.otherwise ?? 'warns'}` : 'warns'
+  if (docs.devOnly) return { dev, prod: 'not checked' }
+  if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'a warning fails, except before billing launches' : 'a warning fails' }
+  if (docs.prodFails) return { dev, prod: `fails when ${docs.prodFails}; otherwise warns` }
+  if (docs.notChecked) return { dev, prod: 'passes, saying it was not checked' }
+  return docs.prodOnly ? { dev, prod: 'warns' } : { dev }
 }
 
 /**
@@ -745,14 +745,8 @@ export function findingEntry(id) {
   return blocks(
     `### \`${id}\``,
     docs.checks,
-    table(['Capability', 'Title', 'In dev', 'Under `--prod`', '`--fix`'], [[
-      code(entry.capability),
-      entry.title,
-      dev,
-      prod,
-      entry.fixable ? 'Applies the fix' : 'No',
-    ]]),
-    `**Why it matters:** ${docs.why} **Fix:** ${docs.fix} ${docs.verify ?? `Check it again with \`npx nuxt-backend doctor --only ${entry.capability}${docs.prodOnly || docs.prodFails ? ' --prod' : ''}\`.`}`,
+    `**${entry.title}**. In dev: ${dev}.${prod ? ` Under \`--prod\`: ${prod}.` : ''}${entry.fixable ? ' `--fix` applies the fix.' : ''}`,
+    `**Why it matters:** ${docs.why} **Fix:** ${docs.fix}${docs.verify ? ` ${docs.verify}` : ''}`,
   )
 }
 
