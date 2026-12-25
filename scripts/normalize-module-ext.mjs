@@ -75,7 +75,7 @@ const runtimeDir = join(dist, 'runtime')
 if (existsSync(runtimeDir)) {
   const { lstatSync, readdirSync } = await import('node:fs')
   if (!lstatSync(runtimeDir).isSymbolicLink()) {
-    const declarations = readdirSync(runtimeDir, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.d.ts'))
+    const declarations = readdirSync(runtimeDir, { recursive: true, encoding: 'utf8' }).filter(file => /\.d\.(?:vue\.)?ts$/.test(file))
     for (const file of declarations) {
       const path = join(runtimeDir, file)
       const text = readFileSync(path, 'utf8')
