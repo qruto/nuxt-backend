@@ -999,7 +999,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
     email: {
       layout: {
         sentBy: 'Enviado por {brand}',
-        unsubscribe: 'Cancelar suscripción',
+        unsubscribe: 'Darse de baja',
       },
       link: {
         fallback: 'O pega este enlace en tu navegador:',
@@ -1092,11 +1092,11 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         summary: 'Solicitado desde {details}.',
         device: '{browser} en {os}',
         place: 'cerca de {place}',
-        time: 'a las {time}',
+        time: 'el {time}',
       },
       newDevice: {
         subject: 'Nuevo inicio de sesión en tu cuenta',
-        intro: 'Se acaba de iniciar sesión en tu cuenta desde un dispositivo que no había usado antes.',
+        intro: 'Se acaba de iniciar sesión en tu cuenta desde un dispositivo que no se había usado antes.',
         warning: 'Si no fuiste tú, cierra la sesión de ese dispositivo ahora.',
         action: 'Revisar tus dispositivos',
       },
@@ -1239,7 +1239,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         notice: 'Actuamos a raíz de una denuncia enviada mediante nuestro formulario de denuncia.',
         reports: 'Actuamos a raíz de denuncias de personas que usan la app.',
         illegal: 'Determinamos que el contenido es ilegal.',
-        terms: 'Determinamos que el contenido incumple nuestros términos.',
+        terms: 'Determinamos que el contenido incumple nuestras condiciones.',
         person: 'Esta decisión la tomó una persona de nuestro equipo; ninguna herramienta automatizada la tomó.',
         appeal: 'Puedes recurrir esta decisión hasta el {date}.',
         action: 'Recurrir la decisión',
