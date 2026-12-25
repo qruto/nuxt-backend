@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.7.2
+
+[compare changes](https://github.com/qruto/nuxt-backend/compare/v0.7.1...v0.7.2)
+
+### 🩹 Fixes
+
+#### AI
+
+- Make every model call work through the Vercel AI Gateway ([#411](https://github.com/qruto/nuxt-backend/pull/411))
+- Name the right option and classifier in the image check guidance ([#414](https://github.com/qruto/nuxt-backend/pull/414))
+
+#### Auth
+
+- Wait for the page to hydrate before the first-run redirect ([#412](https://github.com/qruto/nuxt-backend/pull/412))
+
+#### Billing
+
+- Keep the credits 0.6 credited back when resync moves balances ([#413](https://github.com/qruto/nuxt-backend/pull/413))
+
+#### Storage
+
+- Refuse a kept file before the content check reads it ([#417](https://github.com/qruto/nuxt-backend/pull/417))
+
+### ❤️ Contributors
+
+- Slava Razum ([@slavarazum](https://github.com/slavarazum))
+
 ## v0.7.1
 
 [compare changes](https://github.com/qruto/nuxt-backend/compare/v0.7.0...v0.7.1)
