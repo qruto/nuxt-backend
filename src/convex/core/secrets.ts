@@ -106,6 +106,24 @@ export function authLibrarySecretOptions(secrets: AuthSecrets | null): { secret?
 export type AuthLibrarySecretConfig = string | { keys: Map<number, string>, currentVersion: number, legacySecret?: string }
 
 /**
+ * The versions of the secrets `AUTH_SECRET` holds, current first, as the
+ * key set's URL carries them (`1798174000.0`); `null` for a plain secret.
+ * They change with every step of a rotation, and say nothing of a value.
+ */
+export function secretVersions(secrets: AuthSecrets | null): string | null {
+  return secrets?.entries?.map(entry => entry.version).join('.') ?? null
+}
+
+/**
+ * The version of the secret a session signing key's private half is
+ * encrypted with, read off the auth library's envelope
+ * (`"$ba$<version>$…"`); `0` for one a plain secret encrypted, which has none.
+ */
+export function keySecretVersion(privateKey: string): number {
+  return Number(/^"?\$ba\$(\d+)\$/.exec(privateKey)?.[1] ?? 0)
+}
+
+/**
  * The live secrets of an auth library context, current first: what a hook
  * or an endpoint checks a keyed value against. Falls back to `secret`.
  */
