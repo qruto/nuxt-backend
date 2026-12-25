@@ -11,6 +11,7 @@
 // so what gets checked is the real published package, not the workspace.
 //
 //   node scripts/check-consumer-types.mjs <app-dir>
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -67,12 +68,55 @@ run('Install checkers', 'npm', ['install', '--no-audit', '--no-fund', '--no-save
 // plus the `#convex/*` aliases the module registers.
 run('Prepare', 'npx', ['--no-install', 'nuxt', 'prepare'])
 
+// A type that leads to a file the package does not ship reads as `any`, and
+// the app compiles all the same. So one more file asks, of everything the
+// module registers and `#backend/headless` exports, that no prop and no
+// returned field is `any`: a name that has one fails with the fields it found.
+const { autoImports, headless } = JSON.parse(readFileSync(join(appDir, 'node_modules/nuxt-backend/skills/nuxt-backend/references/surface.json'), 'utf8'))
+const union = names => names.map(name => `'${name}'`).join(' | ')
+writeFileSync(join(appDir, 'app/nuxt-backend-types.ts'), `import type { AllowedComponentProps, VNodeProps } from 'vue'
+
+type IsAny<T> = 0 extends 1 & T ? true : false
+type AnyFields<T> = IsAny<T> extends true ? 'any' : { [K in keyof T]-?: IsAny<T[K]> extends true ? K : never }[keyof T]
+type Props<C> = IsAny<C> extends true ? C : C extends new (...args: never) => { $props: infer P } ? Omit<P, keyof VNodeProps | keyof AllowedComponentProps> : never
+type Component = ${union([...autoImports.components, ...autoImports.parts])}
+type Composable = ${union(autoImports.composables.filter(name => name.startsWith('use')))}
+type Headless = ${union(headless)}
+
+declare const props: { [K in Component]: AnyFields<Props<(typeof import('#components'))[K]>> }
+declare const returned: { [K in Composable]: AnyFields<ReturnType<(typeof import('#imports'))[K]>> }
+declare const headless: { [K in Headless]: AnyFields<ReturnType<(typeof import('#backend/headless'))[K]>> }
+export const readAsAny: [Record<Component, never>, Record<Composable, never>, Record<Headless, never>] = [props, returned, headless]
+`)
+
 // `--build`, not `--noEmit`. The tsconfig above is solution-style — `files: []`
 // plus four project references — and `vue-tsc --noEmit` on one of those checks
 // nothing at all: it reports success having compiled zero files, so this would
 // pass whatever the declarations do. Checked by planting a real type error in
 // the consumer app: `--noEmit` exits 0, `--build` exits 2.
 run('Type check the consumer', 'npx', ['--no-install', 'vue-tsc', '--build'])
+
+// An app skips the errors inside declarations (`skipLibCheck`, Nuxt's
+// default), where a name that is not there reads as `any` and says nothing. So
+// the package's own are read once with the errors on: a declaration that names
+// what another one no longer exports (`@internal` strips it) fails here. An
+// optional peer the app did not install is the one thing they may miss.
+const { peerDependenciesMeta = {} } = JSON.parse(readFileSync(join(appDir, 'node_modules/nuxt-backend/package.json'), 'utf8'))
+const optional = Object.keys(peerDependenciesMeta).filter(name => peerDependenciesMeta[name].optional)
+console.log('::group::Type check the package\'s declarations')
+const { stdout, error } = spawnSync('npx', ['--no-install', 'vue-tsc', '--project', '.nuxt/tsconfig.app.json', '--noEmit', '--skipLibCheck', 'false', '--pretty', 'false'], { cwd: appDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+if (error) throw error
+const mistakes = stdout.split('\n')
+  .filter(line => /^(?:node_modules\/nuxt-backend\/|\.nuxt\/).*error TS/.test(line) && line.includes('nuxt-backend'))
+  // Nuxt types its plugins this way itself: its own fail the same check.
+  .filter(line => !line.startsWith('.nuxt/types/plugins.d.ts'))
+  .filter(line => !optional.some(name => line.includes(`Cannot find module '${name}`)))
+console.log(mistakes.length ? mistakes.join('\n') : 'no mistakes')
+console.log('::endgroup::')
+if (mistakes.length) {
+  console.error(`check:consumer-types: ${mistakes.length} mistake(s) in the package's declarations, which an app reads as \`any\``)
+  process.exit(1)
+}
 
 // The other half of the package: the app's Convex functions (`backend/` — the
 // scaffold's integrations, the `components.backend.*` references its codegen

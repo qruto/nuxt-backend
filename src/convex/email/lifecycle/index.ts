@@ -221,7 +221,7 @@ export interface EmailAutomations {
   track: (ctx: RunCtx, input: { event: string, userId?: string, email?: string, data?: Record<string, string | number | boolean> }) => Promise<void>
 }
 
-/** The ready-made flows, as the package itself runs them. @internal */
+/** The ready-made flows, as the package itself runs them. */
 export interface EmailLifecycleRunner {
   /** The flows `defineBackend({ email: { lifecycle } })` turns on. */
   flows: readonly LifecycleFlow[]
