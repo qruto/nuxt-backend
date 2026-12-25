@@ -91,7 +91,7 @@ describe('getRateLimit', () => {
 
   test('refuses a name that is no limit, a shared ceiling and a limit counted by address, saying which', async () => {
     const ada = await asUser(t)
-    expect(await refusalOf(ada.query(read, { name: 'sendMesage' }))).toMatchObject({ code: 'invalid_input', data: { field: 'name' } })
+    expect(await refusalOf(ada.query(read, { name: 'sendMessages' }))).toMatchObject({ code: 'invalid_input', data: { field: 'name' } })
     expect(await refusalOf(ada.query(read, { name: 'constructor' }))).toMatchObject({ code: 'invalid_input' })
     expect(await refusalOf(ada.query(read, { name: 'emailOtpGlobal' }))).toMatchObject({ code: 'invalid_input' })
     expect(await refusalOf(ada.query(read, { name: 'emailOtp' }))).toMatchObject({ code: 'invalid_input' })
