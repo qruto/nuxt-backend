@@ -39,14 +39,14 @@ You write one `backend` folder and a few pages. The package brings the rest: the
 
 ## See it finished
 
-The [demo](/docs/start/playground) on this site is the same app, and so is the [Panels template](/docs/start/templates#panels). The tutorial's code is the template's code.
+The [demo](/docs/start/templates#try-the-demo) on this site is the same app, and so is the [Panels template](/docs/start/templates#panels). The tutorial's code is the template's code.
 
 ::card-group
   :::card{icon="i-lucide-log-in" title="Start with part 1" to="/docs/start/tutorial/sign-in"}
   Create the app and sign in. No account needed.
   :::
 
-  :::card{icon="i-lucide-play" title="Try the demo" to="/docs/start/playground"}
+  :::card{icon="i-lucide-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
   Use the finished app in your browser.
   :::
 ::

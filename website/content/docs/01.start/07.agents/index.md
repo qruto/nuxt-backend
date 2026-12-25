@@ -1,7 +1,7 @@
 ---
 title: Build with a coding agent
-description: "Give your coding agent the rules of nuxt-backend and the tools to check its own work. One prompt installs the package, and every app comes with the skills of its version."
-kind: landing
+description: "Give your coding agent the rules of nuxt-backend and the tools to check its own work. One prompt installs the package, and every app comes with the skills of its version, the files agents read, and a developer MCP server."
+kind: how-to
 capability: tools
 navigation:
   title: Overview
@@ -15,8 +15,8 @@ Is the package installed already? Then there is nothing to do: `npx nuxt-backend
 | Your agent gets | What it is for |
 |---|---|
 | [Skills](#skills) | The rules of the package, and how to do each task |
-| [Agent files](/docs/start/agents/agent-files) | `AGENTS.md`, `.mcp.json` and a copy of the skills, in your project |
-| [The developer MCP server](/docs/start/agents/developer-mcp) | Tools that check your app, plan an upgrade, compare your billing and read test mail |
+| [Agent files](#agent-files) | `AGENTS.md`, `.mcp.json` and a copy of the skills, in your project |
+| [The developer MCP server](#the-developer-mcp-server) | Tools that check your app, plan an upgrade, compare your billing and read test mail |
 | [Docs for agents](/docs/start/agents/docs-for-agents) | This site as Markdown, and as an MCP server |
 
 ## Skills
@@ -50,15 +50,125 @@ npx skills add https://nuxt-backend.dev --skill '*'
 
 Name one skill instead of `'*'` to take only that. These copies follow the newest docs, so inside an app prefer the ones `init` wrote.
 
-### Keep them on your version
+After an [upgrade](/docs/operate/releases/upgrade), [refresh them](#refresh-them-or-skip-them).
 
-After an [upgrade](/docs/operate/releases/upgrade), refresh them:
+## Agent files
 
-```bash
-npx nuxt-backend init --agents
+`npx nuxt-backend init` writes three things for coding agents. It adds to the files you have, and leaves your own text alone.
+
+| File | What is in it | If you have one |
+|---|---|---|
+| `AGENTS.md` | A section with the rules, the commands, and where the skills and the docs are | The section goes at the end, between two markers |
+| `.mcp.json` | The [developer MCP server](#the-developer-mcp-server) | The server joins the others |
+| `.agents/skills/` | A copy of each [skill](#skills) | Only missing skills are added |
+
+The server entry:
+
+```json [.mcp.json]
+{
+  "mcpServers": {
+    "nuxt-backend": {
+      "command": "npx",
+      "args": ["nuxt-backend", "mcp"]
+    }
+  }
+}
 ```
 
-`npx nuxt-backend doctor` warns while they describe another version.
+The server needs `@modelcontextprotocol/sdk`, so `init` adds that to your `devDependencies`. Run your package manager's install afterwards.
+
+Commit these files, so everyone's agent reads the same thing.
+
+### With Claude Code
+
+Claude Code reads `CLAUDE.md`. Add this line to it, and it reads `AGENTS.md` too:
+
+```md [CLAUDE.md]
+@AGENTS.md
+```
+
+`init` reminds you, and never edits that file. If your project has a `CLAUDE.md` or a `.claude/` folder, each skill is linked from `.claude/skills/` as well.
+
+### Refresh them, or skip them
+
+| Command | What it does |
+|---|---|
+| `npx nuxt-backend init` | Writes what is missing |
+| `npx nuxt-backend init --agents` | Rewrites the section, the server and the skills for your version, and touches nothing else |
+| `npx nuxt-backend init --no-agents` | Writes no agent files |
+
+`npx nuxt-backend doctor` reports [`agent-files`](/docs/reference/cli/diagnostics#agent-files) when they are missing or describe another version.
+
+## The developer MCP server
+
+`npx nuxt-backend mcp` gives your coding agent tools that know your project. `npx nuxt-backend init` adds it to `.mcp.json`, so Claude Code and most agents start it themselves.
+
+Ask your agent "is my app ready to deploy?", and it calls `doctor` instead of guessing.
+
+### Its tools
+
+| Tool | What the agent gets | The same as |
+|---|---|---|
+| `doctor` | Every problem with its fix, for the whole app or one part | [`doctor --json`](/docs/reference/cli#doctor) |
+| `capabilities` | Which parts are `live`, in `test`, `missing` or `failing`, and which variables they lack | The first part of `doctor --json` |
+| `upgrade_plan` | What an upgrade would change | [`upgrade --dry-run --json`](/docs/reference/cli#upgrade) |
+| `billing_check` | Where your payment provider and your catalog differ | [`billing check --json`](/docs/reference/cli#billing-check) |
+| `inbox` | The sign-in codes sent to a test address | [`email inbox --json`](/docs/reference/cli#email-inbox) |
+| `docs` | A search of these docs, or one page | The [docs MCP server](/docs/start/agents/docs-for-agents#the-docs-mcp-server) |
+| `fix` | Repairs your development setup | [`doctor --fix --json`](/docs/reference/cli#doctor) |
+| `upgrade` | Runs the upgrade on your development deployment | [`upgrade --json`](/docs/reference/cli#upgrade) |
+| `env_push` | Sends `.env.local` to your development deployment | [`env push --json`](/docs/reference/cli#env-push) |
+
+For a provider's own data, such as products at Polar or emails at Resend, use that provider's MCP server. Convex has one too: `npx convex mcp start`.
+
+### What it changes, and where
+
+- **It shows a plan first.** `fix`, `upgrade` and `env_push` take `dry_run`, true by default, and answer what they would do. They write only with `dry_run: false` and `confirm: true`, which the agent sends once you agree.
+- **It writes to development only.** With `npx nuxt-backend mcp --prod` the agent can look at production, and no tool that writes is listed.
+- **It reads codes in development only.** `inbox` is refused on any other deployment.
+- **It never returns a secret.** `env_push` names the variables, not their values.
+- **It runs on your machine.** It opens no port, and only the agent that started it can use it.
+
+### Connect it by hand
+
+If [`init`](#agent-files) didn't, add it yourself. The server needs one package:
+
+```bash
+npm install -D @modelcontextprotocol/sdk
+```
+
+In Claude Code:
+
+```bash
+claude mcp add --scope project nuxt-backend -- npx nuxt-backend mcp
+```
+
+In Cursor:
+
+```json [.cursor/mcp.json]
+{
+  "mcpServers": {
+    "nuxt-backend": {
+      "command": "npx",
+      "args": ["nuxt-backend", "mcp"]
+    }
+  }
+}
+```
+
+In VS Code:
+
+```json [.vscode/mcp.json]
+{
+  "servers": {
+    "nuxt-backend": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["nuxt-backend", "mcp"]
+    }
+  }
+}
+```
 
 ## The Claude Code plugin
 
@@ -76,7 +186,7 @@ The plugin has the newest skills, and your project has those of its own version.
 ## How an agent checks its work
 
 - **Look for problems.** `npx nuxt-backend doctor --json` lists each one with its fix ([Diagnose your setup](/docs/test/doctor)).
-- **Sign in without a mailbox.** On a development deployment, ask for a code as `delivered+agent@resend.dev`, then read it with `npx nuxt-backend email inbox delivered+agent@resend.dev --json` ([Dev inbox](/docs/test/dev-inbox)).
+- **Sign in without a mailbox.** On a development deployment, ask for a code as `delivered+agent@resend.dev`, then read it with `npx nuxt-backend email inbox delivered+agent@resend.dev --json` ([Dev inbox](/docs/test/sandboxes#read-test-mail-in-the-dev-inbox)).
 - **Run the tests.** [Function tests](/docs/test/functions) and [page tests](/docs/test/pages) need no deployment.
 - **Look a name up.** The [docs MCP server](/docs/start/agents/docs-for-agents#the-docs-mcp-server) answers whether a component, a composable or a variable exists, and what replaced an old one.
 
@@ -84,19 +194,13 @@ The plugin has the newest skills, and your project has those of its own version.
 
 - **For AI features your app sells**, see [AI](/docs/build/ai).
 - **Your users' agents** can't sign in to your app yet ([Roadmap](/docs/start/roadmap#service-app-features)).
+- **Write around the markers, not between them.** `<!-- nuxt-backend-start -->` and `<!-- nuxt-backend-end -->` mark the section, and a refresh replaces what is between. If one is missing or doubled, `init` changes nothing and exits with `1`.
+- **Skills you installed with the skills CLI stay with it.** They are in your `skills-lock.json`, and `init` leaves them alone. To match your version: `npx skills add ./node_modules/nuxt-backend/skills --skill '*' -y`.
+- **pnpm 12 offers the same skills.** Say no, or your agent sees each one twice ([Using strict pnpm](/docs/start/installation#using-strict-pnpm)).
+- **For Convex itself**, `npx convex ai-files install` adds Convex's own guidelines to your project.
 
-## In this section
+## Related
 
-::card-group
-  :::card{icon="i-lucide-file-cog" title="Agent files" to="/docs/start/agents/agent-files"}
-  What `init` writes for agents, and how it fits with the files you have.
-  :::
-
-  :::card{icon="i-lucide-terminal" title="Developer MCP server" to="/docs/start/agents/developer-mcp"}
-  Tools that know the state of your project. They change nothing without your yes.
-  :::
-
-  :::card{icon="i-lucide-file-text" title="Docs for agents" to="/docs/start/agents/docs-for-agents"}
-  Every page as Markdown, and the docs as an MCP server.
-  :::
-::
+- [Docs for agents](/docs/start/agents/docs-for-agents): every page as Markdown, and the docs as an MCP server.
+- [`init`](/docs/reference/cli#init): every option.
+- [Project files](/docs/reference/configuration/project-files): the other files `init` writes.
