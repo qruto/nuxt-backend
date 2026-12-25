@@ -110,7 +110,9 @@ pnpm try:starter        # the packed package in a fresh templates/starter, at ht
 - **What it sets.** `env push` on the local deployment, `SITE_URL` at the origin
   it serves, a `development` `BACKEND_ENVIRONMENT` (which trusts any `https://*.localhost`
   origin), the sandbox keys of the root `.env.local` (a Polar sandbox token, a
-  Resend key) and the catalog synced to Polar's sandbox, email in test mode. It proxies the
+  Resend key) and the catalog synced to Polar's sandbox, email in test mode. When that file's
+  `BILLING_PROVIDER` names another provider, its key stays out of Polar: the token is
+  `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`. It proxies the
   deployment's two URLs beside the app (`https://api.nuxt-backend.localhost`,
   `https://site.nuxt-backend.localhost`) and removes the proxies when it stops.
 - **Personas** come from the seed registry, `scripts/try/personas.mjs` and
@@ -161,7 +163,10 @@ schemas themselves and clears each one with an empty `convex import --replace`. 
 narrow it:
 
 - `app`: the website's tables and counters.
-- `backend`: the backend component (accounts, sessions, workspaces, the billing cache, gifts, uploads).
+- `backend`: the backend component (accounts, sessions, workspaces, the billing cache, gifts, uploads), but
+  not the keys that sign sessions: Convex reads them every five minutes or so, and refuses sessions signed with newer ones until then.
+  After you change `AUTH_SECRET` by hand the kept keys can't be read: delete the rows of the `jwks` table in the
+  Convex dashboard.
 - `email`: the email provider's component.
 
 For example, `pnpm db:reset backend email`. There is no demo data to load again: for an app
@@ -765,7 +770,7 @@ pnpm try
 
 1. It reuses the website's local deployment (the one `website/.env.local` names) or provisions one with no account. It never touches a cloud deployment: `pnpm dev` keeps using the one the root `.env.local` names.
 2. It pushes the deployment's env: `SITE_URL` set to the origin the app is served at, a generated `AUTH_SECRET`, and `BACKEND_ENVIRONMENT=development`, so any `https://*.localhost` origin of this machine signs in too and codes print in the terminal.
-3. It forwards the sandbox keys in the root `.env.local`, a Polar sandbox token, a Resend key and an AI gateway key, and syncs the catalog to Polar's sandbox ([Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes)). Without them, billing, email and AI read `missing`, and their rows show empty states: with no gateway key nothing is drawn.
+3. It forwards the sandbox keys in the root `.env.local`, a Polar sandbox token (`BILLING_ACCESS_TOKEN`), a Resend key and an AI gateway key, and syncs the catalog to Polar's sandbox ([Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes)). Without them, billing, email and AI read `missing`, and their rows show empty states: with no gateway key nothing is drawn. When `pnpm dev` sells through another provider (`BILLING_PROVIDER` in that file), the kit takes Polar's token from `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`.
 4. It serves the app at `https://nuxt-backend.localhost` through [portless](https://portless.sh), and the deployment's own URLs beside it (`https://api.nuxt-backend.localhost`, `https://site.nuxt-backend.localhost`), so a phone can reach them and no browser sees mixed content.
 5. It runs `convex dev`, seeds the personas and their strips, queues Panels' canned ideas to be drawn when the root `.env.local` holds an AI gateway key (`AI_GATEWAY_API_KEY`), and starts the docs and the playground.
 
@@ -795,7 +800,7 @@ pnpm try:notes --out notes.md  # written to a file
 pnpm try:reset
 ```
 
-It empties every table of the local deployment and seeds the personas and their strips again, beside a running `pnpm try` or on its own. It queues no canned idea: draw them from the admin console's Demo tab. Polar's sandbox keeps its customers and orders: archive them in its dashboard for a clean slate.
+It empties every table of the local deployment but the session signing keys, and seeds the personas and their strips again, beside a running `pnpm try` or on its own. It queues no canned idea: draw them from the admin console's Demo tab. Polar's sandbox keeps its customers and orders: archive them in its dashboard for a clean slate.
 
 #### The starter, as a new user gets it
 
@@ -803,7 +808,7 @@ It empties every table of the local deployment and seeds the personas and their 
 pnpm try:starter
 ```
 
-It packs the package, installs the tarball into a fresh copy of `templates/starter` in a temporary directory, and runs it at `https://starter.localhost` on a local deployment of its own. The copy's `.env.local` gets the sandbox keys of the root `.env.local`. Sign in with a test address (`delivered+you@resend.dev`) and read the code in the terminal, or with `npx nuxt-backend email inbox` in the copy. Then walk the [Quickstart](https://nuxt-backend.dev/docs/start/quickstart)'s second checkpoint in it: the catalog, the `billing` and `ai` keys, and the page that sells credits. `npx nuxt-backend upgrade --dry-run` in the copy finds nothing to rewrite or repair in a starter of the installed version.
+It packs the package, installs the tarball into a fresh copy of `templates/starter` in `~/.cache/nuxt-backend/try-starter`, and runs it at `https://starter.localhost` on a local deployment of its own. The copy's `.env.local` gets the sandbox keys `pnpm try` uses. Sign in with a test address (`delivered+you@resend.dev`) and read the code in the terminal, or with `npx nuxt-backend email inbox` in the copy. Then walk the [Quickstart](https://nuxt-backend.dev/docs/start/quickstart)'s second checkpoint in it: the catalog, the `billing` and `ai` keys, and the page that sells credits. `npx nuxt-backend upgrade --dry-run` in the copy finds nothing to rewrite or repair in a starter of the installed version.
 
 A local deployment gets no webhooks from Polar or Resend, so the rows that wait on one (a renewal, a delivery status) need a cloud dev deployment or a tunnel.
 
@@ -843,7 +848,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Sign-in by code | `/login` | Any persona | Type the address and send the code: it prints in the `pnpm try` terminal, and entering it signs you in and lands on the strips page. |
+| Sign-in by code | `/login` | Any persona | Type the address and send the code: it prints in the `pnpm try` terminal, and entering it signs you in. The form offers to add a passkey (**Skip for now** goes on), then you land on the playground's first page, or on the page that asked you to sign in. In a persona's first day it opens the first run (`/playground/welcome`) instead, until that is finished or skipped. |
 | Strips by workspace | `/playground/strips` | Owner on Studio, then Member, then Free user | The owner and the member both list Acme's two strips, "Two pigeons open a café · ready" and "The office plant plots a takeover · queued"; the free user lists only "A snail enters a marathon". Opening an Acme strip's address as the free user says "This strip is not in your workspace." |
 | Workspaces | `/playground/settings` | Owner on Studio, then Member | The shell's switcher holds Acme and the owner's other workspaces, and switching changes every page. The owner sees Milo among Acme's members and can invite a sandbox address, which appears as pending; the member sees the members and manages none. |
 | Accept an invitation | `/playground/accept-invitation` | Owner on Studio, then Leaving user | Invite `delivered+tryleavingpersona@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
@@ -955,7 +960,7 @@ The site's `/playground` runs on a `sandbox` deployment, where Panels holds itse
 | Sharing off | `/playground/strips` | Owner on Studio | Here a ready strip's page offers **Turn on a link**, and the link opens the strip for anyone, signed out too, until **Turn the link off**. On the demo the same section reads "Sharing is off on the public demo." with a link to run Panels yourself. |
 | Own ideas | `/playground/strips` | Free user | Here any idea draws. On the demo, an idea of one's own asks for a passkey sign-in, and strips start from the canned ideas, copied for free. |
 | Access links | `/playground/invite` | Anyone | Where an access link lands: it checks the link's token and sends the person on to sign in. Opened bare, it asks for an invite code. |
-| Waitlist | `/playground/waitlist` | Anyone | "Join the waitlist": a code confirms the address, then the page shows the place in line. |
+| Waitlist | `/playground/waitlist` | Anyone | Signed out, "Everyone can sign up now: there's no waitlist." Panels sets no early access, here or on the demo. |
 
 ## Releasing
 
