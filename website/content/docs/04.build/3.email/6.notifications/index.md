@@ -1,6 +1,6 @@
 ---
-title: Show in-app notifications
-description: "An inbox in your header that tells people what happened while they were away: an invitation accepted, a new role, a gift, credits running low."
+title: Notify people
+description: "An inbox in your header that tells people what happened while they were away, and one entry to tell them about events of your own: in the app, by email and on their phone."
 kind: how-to
 capability: notifications
 navigation:
@@ -55,7 +55,7 @@ const { items, unreadCount, markRead, markAllRead, hasMore, loadMore } = useNoti
 | Their plan and credits | A plan started or ended, a failed payment, credits running low. | Yes | No |
 | Gifts and referrals | A gift claimed, a friend who joined. | Yes | No |
 | Their email | An email to them bounced. | Yes | No |
-| [Your own events](/docs/build/email/notifications/custom-events) | What you decide. | Yes | You choose |
+| [Your own events](#notify-people-about-your-own-events) | What you decide. | Yes | You choose |
 
 A workspace's billing news goes to its owners and admins. People don't hear about what they did themselves, except for changes to their account's security, where an unexpected one matters.
 
@@ -66,6 +66,125 @@ A notification can also arrive by email or as a [push notification](/docs/build/
 - **The kind must allow it.** News about plans, payments and gifts stays in the app, because your billing provider already emails people about them. Leave [its emails](/docs/build/billing/events#who-emails-the-customer) on: without them, nobody gets an email about a failed payment.
 - **The person decides.** On their profile they turn each channel on or off, kind by kind.
 - **Email and push can wait.** They follow your [weekly limit and quiet hours](/docs/build/email/preferences#cap-how-often-people-hear-from-you). News about an account's security doesn't wait.
+
+## Notify people about your own events
+
+You record what happened and say who it is about. The package writes the notification, in the app, by email and on the person's phone, as far as they allow it.
+
+### Record the event
+
+```ts [backend/shares.ts]
+import { backendError } from 'nuxt-backend/server'
+import { v } from 'convex/values'
+import { backend, member } from './backend'
+
+export const share = member.mutation({
+  args: { stripId: v.id('strips'), memberId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { stripId, memberId }) => {
+    const strip = await ctx.db.get('strips', stripId)
+    if (strip?.workspaceId !== ctx.workspace.id) throw backendError('forbidden', { reason: 'other_workspace' })
+    await backend.events.recordBackendEvent(ctx, {
+      type: 'app.strip_shared',
+      subjectId: memberId,
+      entityId: ctx.workspace.id,
+      targetId: stripId,
+    })
+    return null
+  },
+})
+```
+
+`subjectId` is the person who hears about it. [Record your own events](/docs/build/auth/admin/audit-log#record-your-own-events) explains the other fields.
+
+::warning
+Don't put names or other personal data in an event's `data`. Events are kept for a year. The notification looks names up when it is shown.
+::
+
+### Turn it into a notification
+
+```ts [backend/backend.ts]
+export const backend = defineBackend({
+  ...config,
+  notifications: {
+    notify: {
+      'app.strip_shared': {
+        channels: ['app', 'email', 'push'],
+        link: event => `/strips/${event.targetId}`,
+      },
+    },
+  },
+})
+```
+
+`link` is a page of your app. An event without an entry here is only recorded, and nobody is told.
+
+### Give it words
+
+The key is the type without `app.`:
+
+```ts [app/app.config.ts]
+export default defineAppConfig({
+  backend: {
+    labels: {
+      notifications: {
+        strip_shared: {
+          title: '{actor} shared a strip with you',
+          body: 'Open it to read and comment.',
+        },
+      },
+    },
+  },
+})
+```
+
+`{actor}` is the person who did it and `{workspace}` where it happened. A value you record in `data` can be used by its name. Without words, the notification says "New activity".
+
+The same words are used in the app, in the email and on the phone. If your app has more than one language, write them in your i18n files instead, under `backend.notifications`, and [pass those files to your backend](/docs/build/email/templates#translate-the-emails). For an email that looks different, [change its template](/docs/build/email/templates#one-email-per-notification-kind).
+
+### Send what people wait for at once
+
+Email and push wait for the end of a person's quiet hours, and count toward your [weekly limit](/docs/build/email/preferences#cap-how-often-people-hear-from-you). That is right for a shared strip. It is wrong for news a person is waiting for, such as an order that is ready. Mark that kind:
+
+```ts
+'app.strip_printed': { channels: ['app', 'email', 'push'], transactional: true },
+```
+
+It goes out at once. The person can still turn it off. Use it only for things that can't wait until the morning.
+
+### Forget them with what they point at
+
+When you delete the thing a notification links to, delete the notifications too:
+
+```ts [backend/strips.ts]
+await ctx.db.delete('strips', id)
+await backend.notifications.forget(ctx, { kind: 'app.strip_shared', target: id })
+```
+
+One call deletes up to 200 and returns `{ deleted, done }`. While `done` is `false`, call it again.
+
+### Test an event
+
+```ts [backend/shares.test.ts]
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import { expect, test } from 'vitest'
+import { api } from './_generated/api'
+import schema from './schema'
+
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
+
+test('a shared strip reaches the inbox', async () => {
+  const t = testApp()
+  const workspace = await seedWorkspace(t)
+  const author = await asUser(t, { workspace })
+  const reader = await asUser(t, { workspace })
+  const stripId = await author.mutation(api.strips.create, { title: 'Monday' })
+  await author.mutation(api.shares.share, { stripId, memberId: reader.userId })
+  expect(await reader.query(api.backend.getUnreadCount, {})).toMatchObject({ count: 1 })
+})
+```
+
+On your dev deployment, the email goes to the [dev inbox](/docs/test/sandboxes#read-test-mail-in-the-dev-inbox) if the person has a test address.
 
 ## Change the words
 
@@ -114,7 +233,7 @@ Open your dev app in two browsers, with two accounts in one workspace. Change th
 
 ## Related
 
-- [Notify people about your own events](/docs/build/email/notifications/custom-events): add to the inbox.
 - [Send web push notifications](/docs/build/email/notifications/web-push): reach people who closed the app.
 - [Record and review activity](/docs/build/auth/admin/audit-log): the events behind the notifications.
 - [`<NotificationInbox>`](/docs/reference/components/shell#notificationinbox): its props and slots.
+- [Send lifecycle emails](/docs/build/growth/engage/lifecycle-emails#automations-of-your-own): start a series of emails from an event.

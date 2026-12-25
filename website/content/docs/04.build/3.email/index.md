@@ -39,7 +39,7 @@ Only production sends to real people. Everywhere else, email goes to Resend's te
 | | `development` | `preview`, `sandbox` | `production` |
 |---|---|---|---|
 | Who gets email | Test addresses | Test addresses | Everyone |
-| Where to read a sign-in code | Your terminal, or the [dev inbox](/docs/test/dev-inbox) | The dev inbox | The person's mailbox |
+| Where to read a sign-in code | Your terminal, or the [dev inbox](/docs/test/sandboxes#read-test-mail-in-the-dev-inbox) | The dev inbox | The person's mailbox |
 
 `BACKEND_ENVIRONMENT` decides which one a deployment is ([Environments](/docs/start/concepts/environments#backend_environment)).
 
@@ -51,19 +51,11 @@ Only production sends to real people. Everywhere else, email goes to Resend's te
   :::
 
   :::card{icon="i-lucide-layout-template" title="Change the emails" to="/docs/build/email/templates"}
-  Your logo and colors, your words, and layouts of your own.
+  Your logo and colors, your words, layouts of your own, and [each reader's language](/docs/build/email/templates#write-in-each-readers-language).
   :::
 
-  :::card{icon="i-lucide-languages" title="Write in each reader's language" to="/docs/build/email/templates/languages"}
-  One set of translations for pages and emails.
-  :::
-
-  :::card{icon="i-lucide-mail-check" title="Track delivery" to="/docs/build/email/delivery"}
-  Show whether an email arrived, and act when one bounces.
-  :::
-
-  :::card{icon="i-lucide-inbox" title="Get email into inboxes" to="/docs/build/email/delivery/deliverability"}
-  Your domain, its DNS records, and the checks before launch.
+  :::card{icon="i-lucide-mail-check" title="Track and improve delivery" to="/docs/build/email/delivery"}
+  Show whether an email arrived, act when one bounces, and [reach the inbox](/docs/build/email/delivery#get-email-into-inboxes) with a domain of your own.
   :::
 
   :::card{icon="i-lucide-sliders-horizontal" title="Let people choose their emails" to="/docs/build/email/preferences"}
@@ -86,21 +78,14 @@ Only production sends to real people. Everywhere else, email goes to Resend's te
 ## Notify
 
 ::card-group
-  :::card{icon="i-lucide-bell" title="Show in-app notifications" to="/docs/build/email/notifications"}
-  An inbox in your header that fills itself.
-  :::
-
-  :::card{icon="i-lucide-bell-plus" title="Notify people about your own events" to="/docs/build/email/notifications/custom-events"}
-  In the app, by email and on the phone, from one line of code.
+  :::card{icon="i-lucide-bell" title="Notify people" to="/docs/build/email/notifications"}
+  An inbox in your header that fills itself, and [events of your own](/docs/build/email/notifications#notify-people-about-your-own-events).
   :::
 
   :::card{icon="i-lucide-bell-ring" title="Send web push notifications" to="/docs/build/email/notifications/web-push"}
-  Reach people while the app is closed.
+  Reach people while the app is closed, and make the app [installable](/docs/build/email/notifications/web-push#make-the-app-installable). On iPhone, push needs it.
   :::
 
-  :::card{icon="i-lucide-smartphone" title="Make the app installable" to="/docs/build/email/notifications/installable"}
-  An icon on the home screen. On iPhone, push needs it.
-  :::
 ::
 
 To decide which message to send when, see [Keep people engaged](/docs/build/growth/engage).

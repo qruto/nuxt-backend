@@ -47,7 +47,7 @@ It counts once per person, as `account.activated`. That also starts the [`review
 You can split each step by:
 
 - the **invite** that let the person in;
-- the **campaign** in their link: its [`utm_` tags](/docs/build/growth/offers/campaign-links);
+- the **campaign** in their link: its [`utm_` tags](/docs/build/growth/offers#share-campaign-links);
 - the **friend** who [referred](/docs/build/growth/offers/referrals) them;
 - the **promotion** they bought with;
 - their **answer** to the question below.
@@ -147,6 +147,6 @@ test('a published strip counts as activation', async () => {
 ## Related
 
 - [Show orders, invoices and usage](/docs/build/billing/subscriptions/orders): the same for one customer.
-- [Guide people to their first result](/docs/build/growth/engage/activation): get more people to activation.
-- [Share campaign links](/docs/build/growth/offers/campaign-links): links whose results you can see here.
+- [Guide people to their first result](/docs/build/growth/engage#guide-people-to-their-first-result): get more people to activation.
+- [Share campaign links](/docs/build/growth/offers#share-campaign-links): links whose results you can see here.
 - [Record and review activity](/docs/build/auth/admin/audit-log): the events behind the counts.

@@ -219,7 +219,7 @@ Everyone who sends the same arguments gets the same answer. If the answer belong
 
 The package cleans up after itself, on every deployment. You schedule nothing. A cleanup starts every hour and deletes, in small batches, what is past its time in the package's own tables: expired sessions and codes, old email and AI records, unanswered invitations, old activity, finished exports, and [uploads nobody kept](/docs/build/data/files#what-is-cleaned-up-for-you). It never touches your tables. [Limits and retention](/docs/reference/backend/limits#windows-and-lifetimes) says how long each kind of record is kept.
 
-To see the last cleanup, open the [Overview tab](/docs/start/devtools#overview) of DevTools, or run:
+To see the last cleanup, open the [Overview tab](/docs/start/dev-loop#the-overview-tab) of DevTools, or run:
 
 ```bash
 npx convex run --component backend maintenance:status

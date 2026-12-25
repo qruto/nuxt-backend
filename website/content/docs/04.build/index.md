@@ -10,7 +10,7 @@ navigation:
 
 This tab is where you build the product people sign in to, pay for and create things in. Each group below is one part of the app, and each page in it does one job: the code, the page that shows it, what refuses, the limits and the test. The examples build Panels, a comic-strip maker, the same app the [tutorial](/docs/start/tutorial) builds end to end.
 
-Every group says what the provider does natively and what the package adds on top. When a group needs a provider account, its pages link to the provider's page under [Services](/docs/start/concepts/capabilities#what-powers-each).
+Every group says what the provider does natively and what the package adds on top. When a group needs a provider account, its pages link to the provider's page under [Services](/docs/reference/capabilities#what-powers-each).
 
 ## The groups and their capabilities
 
@@ -24,7 +24,7 @@ Every group says what the provider does natively and what the package adds on to
 | [Grow your app](/docs/build/growth) | `auth`, `billing`, `email`, `analytics`, `flags` | The providers above |
 | [Pages and components](/docs/build/ui) | spans them all | Nuxt and Vue |
 
-[Capabilities](/docs/start/concepts/capabilities) explains each of the twelve, and the [Feature map](/docs/start/feature-map) lists every page with its status.
+[Capabilities](/docs/reference/capabilities) explains each of the twelve, and the [Feature map](/docs/start/feature-map) lists every page with its status.
 
 ## Where to start
 
