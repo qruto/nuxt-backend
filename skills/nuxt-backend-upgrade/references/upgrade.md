@@ -217,6 +217,12 @@ agent files and skills.
 | `useLegalContactPoints()` | `import { useLegalContactPoints } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
 | `useLegalModeration()` | `import { useLegalModeration } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
 
+## [`useRateLimit` is the package's own](https://nuxt-backend.dev/docs/operate/releases/upgrade#useratelimit-is-the-packages-own)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useRateLimit()` | `useRateLimit('sendMessage')` | reshaped | only in an app that lists @convex-dev/rate-limiter, which had nuxt-convex-module's: take the limit's name, or import that one from nuxt-convex-module/rate-limiter/client |
+
 ## [The backend tab needs Nuxt DevTools 4](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-backend-tab-needs-nuxt-devtools-4)
 
 | Was | Now | Change | Note |

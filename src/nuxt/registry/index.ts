@@ -62,6 +62,9 @@ const COMPOSABLES: readonly Composable[] = [
   ...protection.limits,
 ]
 
+/** The names of {@link COMPOSABLES}: an app gets this package's under each, never the base module's. */
+export const COMPOSABLE_NAMES: readonly string[] = COMPOSABLES.map(({ name }) => name)
+
 /**
  * Expose the SaaS layer as Nuxt auto-imports — one name per concept. The core
  * data composables (`useQuery`, `useMutation`, ...) come from

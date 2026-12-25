@@ -745,6 +745,23 @@ describe('module registration (defaults)', () => {
   })
 })
 
+describe('in an app that lists @convex-dev/rate-limiter', () => {
+  const getNuxt = useBoot({ convex: { rateLimiter: true } })
+
+  it('keeps useRateLimit the package\'s own, beside the rest of the base module\'s integration', async () => {
+    const imports = await extendImports(getNuxt())
+    const from = (name: string) => imports.filter(entry => (entry.as ?? entry.name) === name).map(entry => entry.from)
+    expect(from('useRateLimit')).toEqual([join(runtimeDir, 'protection/composables/use-rate-limit')])
+    // Proof the base module turned its integration on, so there was a second one to hide.
+    expect(from('isRateLimitError')).toHaveLength(1)
+  })
+
+  it('leaves the app one composable for each name the package registers', async () => {
+    const names = (await extendImports(getNuxt())).map(entry => entry.as ?? entry.name).filter(name => COMPOSABLE_NAMES.includes(name))
+    expect(names.sort()).toEqual([...COMPOSABLE_NAMES].sort())
+  })
+})
+
 describe('the admin console and the app\'s own tabs', () => {
   // The module logs through consola, which writes to the process streams.
   const written: string[] = []

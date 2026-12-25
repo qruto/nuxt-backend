@@ -17,11 +17,11 @@ const base = (file: string) => `${baseRoot}/dist/runtime/${file}`
 type Listener = (event: { name: string, args: unknown[] }) => void
 
 /** The `afterEach` listener `hideBaseBrandNames` installs. */
-function installFilter(): Listener {
+function installFilter(own?: readonly string[]): Listener {
   let listener: Listener | undefined
   hideBaseBrandNames({ hooks: { afterEach: (fn: Listener) => {
     listener = fn
-  } } } as unknown as Nuxt)
+  } } } as unknown as Nuxt, own)
   return listener!
 }
 
@@ -59,6 +59,24 @@ describe('hideBaseBrandNames', () => {
     filter({ name: 'imports:extend', args: [imports] })
     expect(components.map(component => component.pascalName)).toStrictEqual(['ConvexWidget', 'ConvexImage'])
     expect(imports.map(entry => entry.name)).toStrictEqual(['useConvexWidget'])
+  })
+
+  it('hides the base module\'s composable under a name the package registers, and no one else\'s', () => {
+    const imports = [
+      { name: 'useRateLimit', from: '/package/dist/runtime/protection/composables/use-rate-limit' },
+      { name: 'useRateLimit', from: base('rate-limiter/vue/index') },
+      { name: 'useLimits', as: 'useRateLimit', from: base('rate-limiter/vue/index') },
+      { name: 'isRateLimitError', from: base('rate-limiter/vue/index') },
+      // An app's own composable of that name is the app's choice.
+      { name: 'useRateLimit', from: '/app/composables/useRateLimit.ts' },
+    ]
+    installFilter(['useRateLimit'])({ name: 'imports:extend', args: [imports] })
+    expect(imports.map(entry => entry.from)).toStrictEqual([
+      '/package/dist/runtime/protection/composables/use-rate-limit',
+      base('rate-limiter/vue/index'),
+      '/app/composables/useRateLimit.ts',
+    ])
+    expect(imports[1]!.name).toBe('isRateLimitError')
   })
 
   it('leaves an argument of an unexpected shape alone instead of rejecting the hook', () => {
