@@ -36,7 +36,7 @@ Yarn and Bun ignore it.
 | `strips.find` in `backend/strips.ts` | Finding a strip by the words of its idea | |
 | `backend/activation.ts` | The first steps of a new account, above the list of strips | |
 | `flags` in `backend/backend.ts` | Example ideas under the field, behind a flag the admin console turns on | |
-| `app/pages/contact.vue` | The contact form; its messages are in the admin console's Inbox tab | |
+| `app/pages/contact.vue` | The contact form; its messages are in the admin console's Inbox tab. In production it needs `PROTECTION_PROOF_SECRET`, and refuses every message without it | |
 | `app/pages/index.vue` | The landing page, with the launch offer as a campaign link to the pricing page | |
 | `saveOffers` in `backend/backend.ts` | What someone who cancels Studio is offered, by the reason they give | |
 | `referrals` in `backend/backend.ts`, `app/pages/invite-friends.vue` | A link that brings friends, and what each side gets | |

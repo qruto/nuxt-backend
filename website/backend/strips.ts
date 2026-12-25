@@ -61,13 +61,11 @@ export const get = member.query({
 export const find = member.query({
   args: { query: v.string() },
   returns: v.array(strip),
-  handler: async (ctx, { query }) => {
-    const strips = await ctx.db
+  handler: (ctx, { query }) =>
+    ctx.db
       .query('strips')
-      .withSearchIndex('search_idea', q => q.search('idea', query).eq('workspaceId', ctx.workspace.id))
-      .take(20)
-    return strips.filter(strip => !strip.hidden)
-  },
+      .withSearchIndex('search_idea', q => q.search('idea', query).eq('workspaceId', ctx.workspace.id).eq('hidden', undefined))
+      .take(50),
 })
 
 /**

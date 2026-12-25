@@ -21,11 +21,11 @@ const REASONS: Record<string, string[]> = {
     'hooks.credits:low', 'hooks.credits:exhausted', 'hooks.email:event', 'hooks.billing:event',
   ],
   'The default is what Panels wants, and another value would only change a number, a role or a rule.': [
-    'limits', 'account.grace', 'admin.adminRoles', 'admin.adminUserIds', 'events.workspaceRoles', 'email.retention', 'email.caps',
+    'limits', 'auth.admin', 'account.grace', 'admin.adminRoles', 'admin.adminUserIds', 'events.workspaceRoles', 'email.retention', 'email.caps',
     'notifications.kinds', 'billing.giftLimit', 'billing.credits', 'ai.credits', 'referrals.hold', 'presence.limit',
   ],
   'It names a key, an address or a wrapper of the app\'s own, where the default reads the env or the package\'s.': [
-    'auth.admin', 'auth.authConfig', 'billing.accessToken', 'billing.webhookSecret', 'billing.trustedOrigins', 'routes.billing', 'routes.email',
+    'auth.authConfig', 'billing.accessToken', 'billing.webhookSecret', 'billing.trustedOrigins', 'routes.billing', 'routes.email',
     'routes.ai', 'builders.query', 'builders.mutation', 'builders.action', 'builders.internalMutation',
   ],
   'The public demo asks for no age and no consent: its accounts are generated addresses.': ['account.consents', 'account.minimumAge'],
@@ -43,9 +43,10 @@ const REASONS: Record<string, string[]> = {
   'Panels draws in a queue that takes credits, signed in: it streams no text, and names its model in the job.': [
     'ai.model', 'ai.cors', 'ai.budget', 'ai.streamTimeout', 'ai.guest', 'ai.gateway', 'ai.inferenceRegion', 'ai.routes',
   ],
-  'A smaller piece for a page of the app\'s own; the packaged settings and legal pages have the same thing.': [
-    'BillingPortalLink', 'LegalDetail', 'LegalVersion',
+  'A smaller piece for a page of the app\'s own; the packaged pricing, settings and legal pages have the same thing.': [
+    'BillingCheckoutLink', 'BillingPortalLink', 'LegalDetail', 'LegalVersion',
   ],
+  'Nothing is closed to the free plan: Studio only draws sooner, and without credits the page goes to pricing.': ['UpgradePrompt'],
 }
 const LEFT_OUT = new Set(Object.values(REASONS).flat())
 
@@ -97,7 +98,9 @@ function componentsShown(): Set<string> {
   ]
   const shown = new Set<string>()
   for (const file of queue) {
-    for (const [, tag] of read(file).matchAll(/(?:<|resolveComponent\(')([A-Z]\w+)/g)) {
+    // A component named in a comment is not shown.
+    const code = read(file).replaceAll(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|^\s*\/\/.*$/gm, '')
+    for (const [, tag] of code.matchAll(/(?:<|resolveComponent\(')([A-Z]\w+)/g)) {
       const next = packaged.get(tag!)
       if (!next || shown.has(tag!)) continue
       shown.add(tag!)
@@ -125,7 +128,7 @@ describe('Panels shows every feature, or says why not', () => {
 
   it('keeps every packaged page', () => {
     // `pages.<key>: false` in nuxt.config.ts turns one off.
-    const off = [...read('templates/panels/nuxt.config.ts').matchAll(/^\s*(\w+): false,?$/gm)].map(([, key]) => key!)
+    const off = [...read('templates/panels/nuxt.config.ts').matchAll(/\b(\w+): false\b/g)].map(([, key]) => key!)
     expect(Object.keys(PAGE_AREAS).filter(key => off.includes(key))).toEqual([])
   })
 })

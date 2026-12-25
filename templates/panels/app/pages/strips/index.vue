@@ -9,10 +9,13 @@ definePageMeta({ auth: true })
 // page load the session is back a moment sooner, and asking then is refused.
 const { isAuthenticated } = useAuth()
 const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))
-// The strips whose idea has the words typed, live, while something is typed.
+// The strips whose idea has the words typed, live. The search runs a moment
+// after the last key: `searched` is the words it has, and until they are the
+// ones typed, the page is still searching.
 const term = ref('')
-const { results, isLoading: isSearching, error: searchError } = useSearch(api.strips.find, term)
-const shown = computed(() => (term.value.trim() ? results.value : strips.value))
+const { results, term: searched, isLoading, error: searchError } = useSearch(api.strips.find, term)
+const isSearching = computed(() => term.value !== searched.value || isLoading.value)
+const shown = computed(() => (searched.value.trim() ? results.value : strips.value))
 // The demo's facts (backend/demo.ts): the canned ideas, and whether an idea
 // of one's own needs a passkey sign-in. On the demo a canned idea is a free
 // copy once drawn, and its button waits until then; elsewhere it is a
@@ -122,7 +125,7 @@ async function start(args: { idea: string } | { ideaId: string }) {
         class="muted"
         role="status"
       >
-        {{ isSearching ? 'Searching…' : term.trim() && !searchError && !results.length ? 'No strip has these words.' : '' }}
+        {{ isSearching ? 'Searching…' : searched.trim() && !searchError && !results.length ? 'No strip has these words.' : '' }}
       </p>
       <p
         v-if="searchError"
