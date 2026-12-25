@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { main } from '../../src/cli/main'
 import { DEPLOY_COMMAND } from '../../src/cli/deploy/host'
 import type { UpgradeEnvelope, UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
+import { moveManagedFiles } from '../../src/cli/upgrade/layout'
 import { repairProjectFiles } from '../../src/cli/repair'
 import { scaffoldFindings } from '../../src/diagnostics/checks/data'
 import { appConfigLoader } from '../../src/diagnostics/context'
@@ -283,6 +284,26 @@ export const catalog: Partial<Record<'sandbox' | 'production', BillingCatalogIds
     const report = await upgradeJson()
     expect(report.layout.replaced).toEqual(['backend/convex.config.ts', 'backend/auth.config.ts'])
     expect(report.layout.kept).toEqual([{ file: 'backend/http.ts', reads: expect.stringContaining('import \'./backend\'') }])
+    expect(readFileSync(join(dir, 'backend/http.ts'), 'utf-8')).toBe(http)
+  })
+
+  it('keeps a config.generated.ts that is already there, and creates only the backend.ts it lacks', () => {
+    const config = '// written by a build a moment ago\n'
+    writeFileSync(join(dir, 'backend/config.generated.ts'), config)
+    expect(moveManagedFiles(dir).created).toEqual(['backend/backend.ts'])
+    expect(readFileSync(join(dir, 'backend/config.generated.ts'), 'utf-8')).toBe(config)
+  })
+
+  // Windows ignores a directory's mode, so nothing there refuses the write.
+  it.skipIf(process.platform === 'win32')('fails, and replaces nothing, when the functions directory refuses a new file', () => {
+    const http = readFileSync(join(dir, 'backend/http.ts'), 'utf-8')
+    chmodSync(join(dir, 'backend'), 0o555)
+    try {
+      expect(() => moveManagedFiles(dir)).toThrow(/EACCES/)
+    }
+    finally {
+      chmodSync(join(dir, 'backend'), 0o755)
+    }
     expect(readFileSync(join(dir, 'backend/http.ts'), 'utf-8')).toBe(http)
   })
 
