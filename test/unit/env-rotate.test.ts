@@ -36,8 +36,8 @@ function deployment(env: Record<string, string>) {
       calls.push(`set ${name}`)
       env[name] = value
     },
-    runKeys: async (_root, fn) => {
-      calls.push(`keys:${fn}`)
+    runKeys: async (_root, fn, keyVersion) => {
+      calls.push(`keys:${fn} ${keyVersion}`)
       return fn === 'rotate' ? { expired: 1 } : { removed: 1 }
     },
     staleInvites: async (_root, keyVersion) => {
@@ -63,11 +63,19 @@ describe('env rotate AUTH_SECRET', () => {
     const d = deployment({ AUTH_SECRET: OLD })
     const { exitCode, output } = await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)
     expect(exitCode).toBe(0)
-    expect(d.calls).toEqual(['set AUTH_SECRET', 'keys:rotate'])
+    expect(d.calls).toEqual(['set AUTH_SECRET', `keys:rotate ${NOW / 1000}`])
     expect(parseAuthSecret(d.env.AUTH_SECRET)).toEqual({ current: NEW, previous: [OLD], entries: [{ version: NOW / 1000, value: NEW }, { version: 0, value: OLD }] })
     expect(output).toMatchObject({ name: 'AUTH_SECRET', state: 'rotating', retiresAt: new Date(NOW + AUTH_SECRET_WINDOW_MS).toISOString() })
     expect(d.lines.join('\n')).not.toContain(OLD)
     expect(d.lines.join('\n')).not.toContain(NEW)
+  })
+
+  it('numbers the new secret above the old one, though a clock ahead of this one wrote that', async () => {
+    const ahead = NOW / 1000 + 600
+    const { env, calls, deps, print } = deployment({ AUTH_SECRET: `${ahead}:${OLD}` })
+    expect((await rotate(rootDir, 'AUTH_SECRET', {}, print, deps)).exitCode).toBe(0)
+    expect(env.AUTH_SECRET).toBe(`${ahead + 1}:${NEW},${ahead}:${OLD}`)
+    expect(calls).toContain(`keys:rotate ${ahead + 1}`)
   })
 
   it('refuses a second rotation inside the window, and retires the old secret after it', async () => {
@@ -80,7 +88,7 @@ describe('env rotate AUTH_SECRET', () => {
     const later = deployment({ AUTH_SECRET: rotating })
     later.deps.now = () => NOW + AUTH_SECRET_WINDOW_MS
     const { output } = await rotate(rootDir, 'AUTH_SECRET', {}, later.print, later.deps)
-    expect(later.calls).toEqual([`access:staleInvites ${NOW / 1000}`, 'keys:retire', 'set AUTH_SECRET'])
+    expect(later.calls).toEqual([`access:staleInvites ${NOW / 1000}`, `keys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
     expect(later.env.AUTH_SECRET).toBe(`${NOW / 1000}:${NEW}`)
     expect(output?.state).toBe('rotated')
   })
@@ -88,7 +96,7 @@ describe('env rotate AUTH_SECRET', () => {
   it('retires the old secret at once with --retire, after a leak', async () => {
     const d = deployment({ AUTH_SECRET: OLD })
     await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
-    expect(d.calls).toEqual(['set AUTH_SECRET', 'keys:rotate', `access:staleInvites ${NOW / 1000}`, 'keys:retire', 'set AUTH_SECRET'])
+    expect(d.calls).toEqual(['set AUTH_SECRET', `keys:rotate ${NOW / 1000}`, `access:staleInvites ${NOW / 1000}`, `keys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
     expect(d.env.AUTH_SECRET).toBe(`${NOW / 1000}:${NEW}`)
   })
 
