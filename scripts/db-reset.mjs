@@ -7,9 +7,11 @@
  * component's, and the one the Resend component ships — so a new
  * table is covered the day it is declared. Each is emptied with an empty
  * `convex import --replace`, Convex's own way to clear a table. Uploads are
- * the backend component's (`defineBackend({ storage })`): the `backend` scope empties their
- * rows. The visitors' counters live in the sharded counter component, whose
- * one table is emptied the same way.
+ * the backend component's (`defineBackend({ storage })`): the `backend` scope
+ * empties their rows. It keeps the keys the sessions are signed with: they are
+ * no one's data, and Convex reads them every five minutes or so, refusing a
+ * session signed with a newer one until then. The visitors' counters live in the sharded counter
+ * component, whose one table is emptied the same way.
  *
  * Usage:
  *   pnpm db:reset                          every scope, on the dev deployment
@@ -37,7 +39,7 @@ export const SCOPES = {
     // The visitors' counters, kept by the sharded counter component.
     also: [{ component: 'shardedCounter', schema: 'node_modules/@convex-dev/sharded-counter/dist/component/schema.js' }],
   },
-  backend: { component: 'backend', schema: 'src/convex/components/backend/schema.ts' },
+  backend: { component: 'backend', schema: 'src/convex/components/backend/schema.ts', keep: ['jwks'] },
   email: { component: 'backend/resend', schema: 'node_modules/@convex-dev/resend/dist/component/schema.js' },
 }
 
@@ -51,8 +53,8 @@ async function tablesOf(path) {
 export async function resetPlan(scopes = Object.keys(SCOPES)) {
   const plan = []
   for (const scope of scopes) {
-    const { component, schema, also = [] } = SCOPES[scope]
-    plan.push({ scope, component, tables: await tablesOf(schema) })
+    const { component, schema, keep = [], also = [] } = SCOPES[scope]
+    plan.push({ scope, component, tables: (await tablesOf(schema)).filter(table => !keep.includes(table)) })
     for (const extra of also) plan.push({ scope, component: extra.component, tables: await tablesOf(extra.schema) })
   }
   return plan

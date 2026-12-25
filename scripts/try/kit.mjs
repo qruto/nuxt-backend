@@ -226,12 +226,29 @@ export function foreignPortsMessage(env) {
   return `Ports ${ports.cloud} and ${ports.site} are held by another local deployment (another checkout's \`convex dev\`?), not the one website/.env.local names. Stop that one first: two local deployments can't share their ports.`
 }
 
+/** `GET` one of Better Auth's routes on a local deployment's site URL. */
+function authRoute(siteUrl, path, timeoutMs) {
+  // fallow-ignore-next-line security-sink -- the local deployment's own loopback site URL, from the ports website/.env.local names; verified 2026-10-19
+  return fetch(new URL(`/api/auth${path}`, siteUrl), { signal: AbortSignal.timeout(timeoutMs) })
+}
+
 /** Whether a deployment's HTTP actions answer Better Auth's `GET /api/auth/ok`: the app's functions are on it. */
 export async function deploymentAnswers(siteUrl) {
-  // fallow-ignore-next-line security-sink -- the local deployment's own loopback site URL, from the ports website/.env.local names; verified 2026-10-19
-  const response = await fetch(new URL('/api/auth/ok', siteUrl), { signal: AbortSignal.timeout(2_000) })
+  const response = await authRoute(siteUrl, '/ok', 2_000)
   if (!response.ok) return false
   return (await response.json())?.ok === true
+}
+
+/**
+ * Make the deployment's session signing key before anyone signs in, by
+ * asking for the public keys, which makes one when there is none. Convex
+ * keeps the keys it has read for about five minutes, so when several first
+ * sign-ins each make a key of their own, it refuses the sessions signed with
+ * the ones it has not read.
+ */
+export async function makeSigningKey(siteUrl) {
+  const response = await authRoute(siteUrl, '/convex/jwks', 30_000)
+  if (!response.ok) throw new Error(`The deployment answered ${response.status} when asked for its session signing keys.`)
 }
 
 /**

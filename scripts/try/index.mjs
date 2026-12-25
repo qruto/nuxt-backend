@@ -10,8 +10,10 @@
  *    echoed) and `SITE_URL` set to the origin the playground is served at;
  * 3. the sandbox keys of the root `.env.local` (a Polar sandbox token, a
  *    Resend key) forwarded to the deployment, and the catalog synced to
- *    Polar's sandbox (scripts/try/sandbox.mjs); email runs in test mode,
- *    to Resend's test addresses, which the dev inbox reads back;
+ *    Polar's sandbox (scripts/try/sandbox.mjs, with Polar's token out of
+ *    `.env.sandbox` when `pnpm dev` sells through another provider); email
+ *    runs in test mode, to Resend's test addresses, which the dev inbox
+ *    reads back;
  * 4. the deployment's two URLs proxied over HTTPS beside the app
  *    (`https://api.<name>.localhost`, `https://site.<name>.localhost`), so a
  *    phone can reach them and no browser sees mixed content;
@@ -36,9 +38,9 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, sandboxCatalog, waitFor, websiteDir, websiteEnv } from './kit.mjs'
+import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, sandboxCatalog, waitFor, websiteDir, websiteEnv } from './kit.mjs'
 import { PERSONAS } from './personas.mjs'
-import { differingKeyLine, forwardSandboxKeys, syncSandboxCatalog } from './sandbox.mjs'
+import { differingKeyLines, forwardSandboxKeys, POLAR_TOKEN_HINT, syncSandboxCatalog } from './sandbox.mjs'
 import { seedPersonas } from './seeds.mjs'
 
 /** The HTTPS ports `tailscale serve` shares the deployment's two URLs on: outside portless's own (443, 8443…). */
@@ -133,7 +135,7 @@ async function provisionEnv(deployment, siteUrl) {
   // The sandbox keys, unless the deployment holds them already; one it holds with another value is named.
   const { forwarded, differing } = await forwardSandboxKeys(run.deployedNames)
   if (forwarded.length > 0) log(`Forwarded to the deployment: ${forwarded.join(', ')}.`)
-  for (const name of differing) log(differingKeyLine(name))
+  for (const line of await differingKeyLines(differing)) log(line)
   // What the dev server's own env check reads: the required names are on the deployment.
   markEnvProvisioned(websiteDir, deployment)
   const held = new Set([...run.deployedNames, ...forwarded])
@@ -146,7 +148,7 @@ function banner(served, { billing, email, ai }) {
   log(`  playground   ${served.app}/playground`)
   log(`  docs         ${served.app}/docs/start`)
   log('  try guide    CONTRIBUTING.md, "Try Everything"')
-  log(`  billing      ${billing ? 'Polar\'s sandbox: pay with the test card 4242 4242 4242 4242' : 'missing: add BILLING_ACCESS_TOKEN (a Polar sandbox token) to the root .env.local'}`)
+  log(`  billing      ${billing ? 'Polar\'s sandbox: pay with the test card 4242 4242 4242 4242' : `missing: ${POLAR_TOKEN_HINT}`}`)
   log(`  email        ${email ? 'Resend test mode: sign-in codes show on the sign-in page, read back from Resend (an admin\'s print here)' : 'missing: add EMAIL_API_KEY (a Resend key) to the root .env.local; codes print in this terminal'}`)
   log(`  ai           ${ai ? 'the AI gateway: real models draw the strips, within Panels\' daily spend limit' : 'missing: add AI_GATEWAY_API_KEY (a gateway key) to the root .env.local; nothing can be drawn'}`)
   log('Sign in as:')
@@ -186,6 +188,7 @@ async function run(options, session) {
 
   session.start(bin('convex'), ['dev', '--typecheck', 'disable'], { cwd: websiteDir, env: childEnv() })
   await waitFor(() => deploymentAnswers(`http://127.0.0.1:${ports.site}`), { timeoutMs: 300_000, what: 'the deployment to take the website\'s functions' })
+  await makeSigningKey(`http://127.0.0.1:${ports.site}`)
   // After its functions are in: billing sync loads the products with one of them.
   if (keyed.billing) await syncSandboxCatalog(log)
 

@@ -24,7 +24,7 @@ import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { bin, childEnv, convex, createSession, deploymentRefusal, localPorts, portless, proxyDeployment, readEnvFile, root, scrubDeploymentEnv } from './kit.mjs'
-import { rootSandboxKeys } from './sandbox.mjs'
+import { POLAR_TOKEN_HINT, rootSandboxKeys } from './sandbox.mjs'
 
 const NAME = 'starter'
 /**
@@ -104,7 +104,7 @@ async function main() {
   const command = proxied ? [bin('portless'), NAME, dev, 'dev'] : [dev, 'dev']
   session.start(command[0], command.slice(1), { cwd: STARTER_DIR, env: childEnv(urls) })
   log(`The starter runs at ${app} on its own local deployment. Sign in with a test address (delivered+you@resend.dev): its code prints in this terminal${keys.EMAIL_API_KEY ? ' and arrives through Resend (read it with `npx nuxt-backend email inbox` in the copy)' : ''}.`)
-  log(keys.BILLING_ACCESS_TOKEN ? `Billing is off until backend/backend.ts has its key (https://nuxt-backend.dev/docs/build/billing). Then create the catalog in Polar's sandbox: cd ${STARTER_DIR} && npx nuxt-backend billing sync` : `Billing is off. To try it, add a Polar sandbox token (BILLING_ACCESS_TOKEN) to the root .env.local, or to ${join(STARTER_DIR, '.env.local')}, and the \`billing\` key to backend/backend.ts.`)
+  log(keys.BILLING_ACCESS_TOKEN ? `Billing is off until backend/backend.ts has its key (https://nuxt-backend.dev/docs/build/billing). Then create the catalog in Polar's sandbox: cd ${STARTER_DIR} && npx nuxt-backend billing sync` : `Billing is off. To try it, ${POLAR_TOKEN_HINT}, or to ${join(STARTER_DIR, '.env.local')}, and the \`billing\` key to backend/backend.ts.`)
 }
 
 main().catch((error) => {
