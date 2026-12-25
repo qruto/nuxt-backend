@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { AGENT_SKILLS } from '../src/guidance/skills.ts'
 import { measure, overBudget, readBudgets } from './budgets.mjs'
+import { declarations, reachDeclarations } from './lib/package-types.mjs'
 import { step } from './lib/step.mjs'
 
 const root = process.cwd()
@@ -197,15 +198,13 @@ try {
     }
   }
 
-  // mkdist doubles the extension of a specifier that already ends in `.js`
-  // (a runtime file importing `../../../convex/core/errors.js` declared
-  // `errors.js.js`), and the types behind it read as `any`. attw only follows
-  // the export map, so a runtime declaration reached through an auto-import
-  // gets its own check.
-  const runtimeDeclarations = files.filter(f => f.startsWith('package/dist/runtime/') && f.endsWith('.d.ts'))
-  for (const file of runtimeDeclarations) {
-    if (/\.js\.js['"]/.test(readFileSync(join(extracted, file), 'utf8'))) problems.push(`${file.slice('package/'.length)} imports a doubled \`.js.js\` path`)
-  }
+  // Every declaration an app reaches, by an export or by a runtime file the
+  // module registers, imports only files that ship: attw follows the export
+  // map alone, and a type behind a missing file reads as `any` with no error.
+  // One nobody reaches is weight (scripts/slim-package.mjs drops them).
+  const { reached, broken } = reachDeclarations(pkgRoot)
+  problems.push(...broken)
+  for (const file of declarations(pkgRoot)) if (!reached.has(file)) problems.push(`${file} is a declaration no app reaches`)
 
   // A consumer's package manager runs these. This package has none to run,
   // and one shipped by mistake (a pnpm-only `preinstall`, once) breaks

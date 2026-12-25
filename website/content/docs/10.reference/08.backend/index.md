@@ -5,7 +5,7 @@ kind: reference
 source: src/convex/core/policy.ts
 api: /docs/reference/api/server
 related:
-  - /docs/build/auth/access/functions
+  - /docs/build/auth/access
   - /docs/ship/security/access
   - /docs/reference/configuration/project-files
 navigation:
@@ -70,7 +70,7 @@ A function may ask for more than its level:
 | `sensitive` | any | The person themselves, never an administrator on a visit |
 | `recentSignIn` | a mutation or an action | A sign-in from the last ten minutes with `true`, or from the last that many milliseconds, else `reauthentication_required` |
 
-In a function of yours these sit beside `args`, with `limit` for the rate limit it counts against ([Protect backend functions](/docs/build/auth/access/functions#ask-more-of-one-function)). A query can't take `recentSignIn`: it doesn't run again as time passes.
+In a function of yours these sit beside `args`, with `limit` for the rate limit it counts against ([Protect backend functions](/docs/build/auth/access#ask-more-of-one-function)). A query can't take `recentSignIn`: it doesn't run again as time passes.
 
 Import a builder from `./backend` as a value. That import loads your options, and a builder called without them throws an error that says so.
 

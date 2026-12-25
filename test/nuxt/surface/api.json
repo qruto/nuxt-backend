@@ -74,6 +74,7 @@
     "getOnboarding",
     "getPricing",
     "getPushConfig",
+    "getRateLimit",
     "getReferralPreview",
     "getReferrals",
     "getSandboxInbox",

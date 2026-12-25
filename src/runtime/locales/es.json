@@ -7,7 +7,7 @@
       "passkeyWaiting": "Esperando tu llave de acceso…",
       "divider": "o",
       "emailCode": "Continuar con un código por correo",
-      "lastUsed": "Último usado",
+      "lastUsed": "Usado la última vez",
       "name": "Nombre",
       "email": "Correo electrónico",
       "sendCode": "Envíame un código",
@@ -123,7 +123,7 @@
       "removing": "Eliminando…",
       "removeConfirm": "¿Eliminar la llave de acceso «{name}»?",
       "twoFactor": "App de autenticación",
-      "twoFactorHint": "Después de un código de inicio de sesión, pedir también un código de una app de autenticación. Iniciar sesión con una passkey no lo necesita.",
+      "twoFactorHint": "Después de un código de inicio de sesión, pedir también un código de una app de autenticación. Iniciar sesión con una llave de acceso no lo necesita.",
       "twoFactorOn": "Activada: tras el código de inicio de sesión se pide un código de tu app de autenticación.",
       "twoFactorStart": "Configurar una app de autenticación",
       "twoFactorStarting": "Preparando…",
@@ -137,7 +137,7 @@
       "twoFactorEnabled": "App de autenticación activada.",
       "twoFactorDisable": "Desactivar",
       "twoFactorDisabling": "Desactivando…",
-      "twoFactorDisableConfirm": "¿Desactivar la app de autenticación? Los códigos de inicio de sesión volverán a bastar solos.",
+      "twoFactorDisableConfirm": "¿Desactivar la app de autenticación? Los códigos de inicio de sesión volverán a bastar por sí solos.",
       "twoFactorDisabled": "App de autenticación desactivada.",
       "backupCodes": "Códigos de respaldo: cada uno sirve una vez en lugar de la app. Guárdalos en un lugar seguro. Solo se muestran una vez.",
       "backupCodesNew": "Crear nuevos códigos de respaldo",
@@ -197,7 +197,7 @@
       "keeping": "Conservando tu cuenta…",
       "kept": "Tu cuenta se conserva.",
       "filesPart": "Tus archivos, parte {part} de {count}",
-      "impersonating": "Un administrador que actúa como esta cuenta no puede exportar sus datos ni eliminarla."
+      "impersonating": "Un administrador que actúa en nombre de esta cuenta no puede exportar sus datos ni eliminarla."
     },
     "reauthenticate": {
       "title": "Confirma que eres tú",
@@ -507,7 +507,7 @@
           "reauthenticated": "{actor} confirmó su identidad",
           "passkey_added": "{actor} añadió una llave de acceso",
           "passkey_removed": "{actor} eliminó una llave de acceso",
-          "passkey_only_changed": "{actor} cambió si funcionan los códigos de inicio de sesión",
+          "passkey_only_changed": "{actor} cambió el acceso con códigos de inicio de sesión",
           "email_changed": "{actor} cambió la dirección de correo",
           "session_revoked": "{actor} cerró una sesión",
           "new_device": "{actor} inició sesión desde un dispositivo nuevo"
@@ -578,7 +578,7 @@
           "order_paid": "{actor} registró un pago",
           "order_refunded": "{actor} registró un reembolso",
           "refund_issued": "{actor} emitió un reembolso",
-          "credits_low": "{actor} dejó los créditos en su nivel bajo",
+          "credits_low": "{actor} dejó los créditos en el umbral de aviso",
           "credits_exhausted": "{actor} agotó los créditos",
           "subscription_past_due": "{actor} registró un pago de renovación fallido",
           "save_offer_made": "{actor} recibió una oferta para quedarse",
@@ -1052,7 +1052,7 @@
       "tickets": {
         "inviteCode": "Un código de invitación",
         "accessLink": "Un enlace de acceso",
-        "memberTicket": "El ticket de un miembro",
+        "memberTicket": "El pase de un miembro",
         "invitation": "Una invitación por dirección",
         "waitlist": "La lista de espera",
         "workspaceInvitation": "Una invitación a un espacio de trabajo",
@@ -1103,8 +1103,8 @@
         "revoking": "Revocando…",
         "revokeConfirm": "¿Revocar {label}? Deja de admitir a nadie de inmediato.",
         "noInvites": "Aún no hay códigos ni enlaces.",
-        "memberTicketsTitle": "Entradas de miembros",
-        "memberTicketsHint": "El enlace propio de cada miembro para sus amigos, nunca se muestra aquí. Revocarlo lo detiene al instante, y el miembro no recibe otro hasta que habría terminado.",
+        "memberTicketsTitle": "Pases de miembros",
+        "memberTicketsHint": "El enlace propio de cada miembro para sus amigos, que nunca se muestra aquí. Revocarlo lo detiene al instante, y el miembro no recibe otro hasta la fecha en que habría caducado.",
         "member": "Miembro",
         "admitTitle": "Invitar por dirección",
         "admitHint": "Una dirección por línea o separadas por comas, hasta 500. No se envía ningún correo salvo que lo pidas: anúncialo con un envío masivo a quienes se suscribieron. Cada invitación dura 30 días.",
@@ -1206,7 +1206,7 @@
           "account": "Cuenta",
           "at": "Cuándo",
           "price": "Precio",
-          "terms": "Versión de los términos",
+          "terms": "Versión de las condiciones",
           "consentedAt": "Aceptado"
         },
         "offers": {
@@ -1252,10 +1252,10 @@
         "signedBy": "Firmada por {name}",
         "link": "Enlace indicado",
         "reason": "Motivo",
-        "reasonHint": "Los hechos y el término o la ley que incumple. Lo leen el autor y las personas que lo denunciaron.",
+        "reasonHint": "Los hechos y la condición o la ley que incumple. Lo leen el autor y las personas que lo denunciaron.",
         "ground": "Fundamento",
         "grounds": {
-          "terms": "Incumple nuestros términos",
+          "terms": "Incumple nuestras condiciones",
           "illegal": "Ilegal"
         },
         "hide": "Ocultar",
@@ -1278,12 +1278,12 @@
       "waitlist": {
         "title": "Lista de espera",
         "refused": "Solo los administradores ven y cambian la lista de espera.",
-        "counts": "En espera, admitidas, rechazadas y unidas",
+        "counts": "En espera, admitidas, rechazadas y registradas",
         "statuses": {
           "waiting": "En espera",
           "admitted": "Admitida",
           "declined": "Rechazada",
-          "joined": "Unida"
+          "joined": "Registrada"
         },
         "count": "{count}",
         "status": "Estado",
@@ -1575,7 +1575,7 @@
         "invitedBy": "{inviter} te invitó.",
         "invited": "Alguien te invitó.",
         "youGet": "Regístrate con este enlace y obtendrás {name} en tu primer pago.",
-        "youGetTrial": "Regístrate con este enlace y obtendrás {days} días gratis en tu primer pago.",
+        "youGetTrial": "Regístrate con este enlace y obtendrás {days} días gratis antes de tu primer pago.",
         "youGetNothing": "Regístrate con este enlace y sabrán que viniste de su parte.",
         "signUp": "Regístrate para aceptarla",
         "claim": "Aceptar la invitación",
@@ -1586,10 +1586,10 @@
         "invalid": "Este enlace ya no funciona.",
         "checking": "Comprobando el enlace…",
         "continue": "Continuar",
-        "closed": "Ahora mismo hace falta una invitación para registrarse. Cuando tengas cuenta, vuelve a este enlace en menos de un día para reclamarla.",
+        "closed": "Ahora mismo hace falta una invitación para registrarse. Cuando tengas cuenta, vuelve a este enlace en menos de un día para aprovechar la oferta.",
         "haveInvite": "Tengo una invitación",
         "joinWaitlist": "Únete a la lista de espera",
-        "signIn": "¿Te registraste hace menos de un día? Inicia sesión para reclamarla"
+        "signIn": "¿Te registraste hace menos de un día? Inicia sesión para aprovechar la oferta"
       }
     },
     "pastDue": {
@@ -1628,7 +1628,7 @@
       "lengthChoice": "Por cuánto tiempo",
       "lengthOption": "{count} mes | {count} meses",
       "passHint": "Un plan regalado no necesita su tarjeta y nunca se renueva. Va a un espacio de trabajo con el plan gratuito.",
-      "recipient": "Su correo",
+      "recipient": "Correo del destinatario",
       "note": "Una nota (opcional)",
       "noteHint": "{count} de {max} caracteres, texto sin formato, sin enlaces",
       "deliverDay": "Entregar el (opcional)",
@@ -1719,7 +1719,7 @@
       "creditHours": "Tus amigos te han hecho subir {count} hora en la fila. | Tus amigos te han hecho subir {count} horas en la fila.",
       "creditMinutes": "Tus amigos te han hecho subir {count} minuto en la fila. | Tus amigos te han hecho subir {count} minutos en la fila.",
       "waveIn": "Estás en la próxima tanda, por ahora.",
-      "waveShort": "{count} amigo más te mete en la próxima tanda. | {count} amigos más te meten en la próxima tanda.",
+      "waveShort": "{count} amigo más y entras en la próxima tanda. | {count} amigos más y entras en la próxima tanda.",
       "waveOpens": "La próxima tanda se abre el {date}.",
       "disclosure": "Damos acceso por tandas y también podemos hacerlo según otros criterios. Tu posición puede cambiar.",
       "admitted": "Ya tienes acceso. Regístrate con la dirección con la que te uniste.",
@@ -2006,7 +2006,7 @@
           "kept": "Mientras exista la cuenta; una invitación, con respuesta o sin ella, 30 días después de su caducidad."
         },
         "auth": {
-          "holds": "La cuenta: nombre, dirección, idioma, rol en la aplicación y bloqueo, y si completó el primer uso y descartó la lista de activación; sus sesiones con su navegador y dirección de red; sus llaves de acceso; los códigos de inicio de sesión y de cambio de correo pendientes para su dirección, almacenados como hashes con clave.",
+          "holds": "La cuenta: nombre, dirección, idioma, rol en la aplicación y bloqueo, y si completó el primer uso y descartó la lista de activación; sus sesiones con su navegador y dirección de red; sus llaves de acceso; la clave de su app de autenticación y sus códigos de respaldo, cifrados con el secreto de autenticación; los códigos de inicio de sesión y de cambio de correo pendientes para su dirección, almacenados como hashes con clave.",
           "kept": "Mientras exista la cuenta; una sesión, un día después de su caducidad; un código, una hora después de su caducidad."
         },
         "knownDevices": {
@@ -2014,8 +2014,8 @@
           "kept": "Un año después de la última vez que se vio el dispositivo; que la cuenta ya inició sesión antes, mientras exista la cuenta."
         },
         "access": {
-          "holds": "Las invitaciones por dirección que un administrador creó para la dirección, qué invitación dio acceso a la cuenta mientras la aplicación estaba cerrada (el registro de canjes, que nombra al miembro cuya entrada dio acceso a un amigo), los códigos y enlaces que creó como administrador, sus entradas de miembro (un hash de cada enlace, sus usos y su fin), y su entrada en la lista de espera: la dirección, sus respuestas, su posición, su procedencia (el formulario, seguido del utm_source y el utm_campaign de la dirección de la página, que eligió quien creó el enlace y pueden llevar un identificador) y el estado de su contacto para noticias del lanzamiento (el consentimiento para esas noticias consta en el registro de consentimientos).",
-          "kept": "Una invitación por dirección, hasta que se use o se revoque; el registro de la invitación, mientras exista la cuenta; una entrada de miembro, hasta 30 días después de terminar; una entrada en la lista de espera, hasta que la persona salga o se suprima, y una inscripción cuyo código nunca se verificó, un día."
+          "holds": "Las invitaciones por dirección que un administrador creó para la dirección, qué pase dio acceso a la cuenta mientras la aplicación estaba cerrada (el registro de canjes, que nombra al miembro cuyo pase dio acceso a un amigo), los códigos y enlaces que creó como administrador, sus pases de miembro (un hash de cada enlace, sus usos y su fin), y su entrada en la lista de espera: la dirección, sus respuestas, su posición, su procedencia (el formulario, seguido del utm_source y el utm_campaign de la dirección de la página, que eligió quien creó el enlace y pueden llevar un identificador) y el estado de su contacto para noticias del lanzamiento (el consentimiento para esas noticias consta en el registro de consentimientos).",
+          "kept": "Una invitación por dirección, hasta que se use o se revoque; el registro del pase, mientras exista la cuenta; un pase de miembro, hasta 30 días después de terminar; una entrada en la lista de espera, hasta que la persona salga o se suprima, y una inscripción cuyo código nunca se verificó, un día."
         },
         "consents": {
           "holds": "El registro de consentimientos: una fila por cada vez que la cuenta (o, antes de registrarse, un hash de su dirección) aceptó un documento o una suscripción voluntaria, la retiró o eligió un almacenamiento opcional, con el tipo, su versión, la hora y su procedencia.",
@@ -2035,7 +2035,7 @@
         },
         "billingProofs": {
           "holds": "Prueba del consentimiento a una suscripción con renovación (el plan, el precio y el intervalo mostrados, la versión de las condiciones, cuándo y quién) y de cada desistimiento en la UE: cuándo y quién.",
-          "kept": "Tres años; la prueba de un pago que no inició ninguna suscripción, dos días."
+          "kept": "Tres años, o un año después de que termine la suscripción si esa fecha es posterior; la prueba de un pago que no inició ninguna suscripción, dos días."
         },
         "gifts": {
           "holds": "Los regalos que compró la cuenta, con la dirección a la que envió cada uno y su mensaje, y los regalos enviados a su dirección.",
@@ -2110,7 +2110,7 @@
           "kept": "Hasta que un administrador cambie el indicador."
         },
         "funnel": {
-          "holds": "Cómo cuenta el embudo de crecimiento a la cuenta: su semana de registro, la invitación, la primera campaña, el código de recomendación y la promoción con los que llegó, su respuesta a «¿Cómo nos conociste?» (con las palabras exactas de una respuesta «Otro»), los pasos que alcanzó y su última semana activa; y, hasta que una migración de datos de 0.7.0 las elimine, las variantes de los experimentos A/B de 0.6 que vio primero.",
+          "holds": "Cómo cuenta el embudo de crecimiento a la cuenta: su semana de registro, la invitación, la primera campaña, el código de recomendación y la promoción con los que llegó, su respuesta a «¿Cómo nos conociste?» (con las palabras exactas de una respuesta «En otro sitio»), los pasos que alcanzó y su última semana activa; y, hasta que una migración de datos de 0.7.0 las elimine, las variantes de los experimentos A/B de 0.6 que vio primero.",
           "kept": "Hasta que se suprima la cuenta."
         },
         "email": {
@@ -2134,7 +2134,7 @@
           "kept": "Mientras el proveedor suprima la dirección; una semana después de que levante la supresión."
         },
         "files": {
-          "holds": "Los archivos que una cuenta subió y las imágenes que generaron sus trabajos, con sus registros de titularidad (cuenta, espacio de trabajo, tamaño, tipo) y recuentos de cuota, y los enlaces para compartir que activó (la fila compartida, nunca el token).",
+          "holds": "Los archivos que una cuenta subió y las imágenes que generaron sus tareas, con sus registros de titularidad (cuenta, espacio de trabajo, tamaño, tipo) y recuentos de cuota, y los enlaces para compartir que activó (la fila compartida, nunca el token).",
           "kept": "Hasta que la aplicación los libere o se supriman; una subida que nadie reclamó, un día."
         },
         "exports": {
@@ -2146,7 +2146,7 @@
           "kept": "Hasta que la eliminación se cancele o se ejecute."
         },
         "erasures": {
-          "holds": "Una supresión en curso: el id y la dirección de la cuenta, y los espacios de trabajo que elimina; y el plan de la parte de la app (el cliente de facturación, el contacto de email) mientras se reintenta uno de sus participantes.",
+          "holds": "Una supresión en curso: el id y la dirección de la cuenta, y los espacios de trabajo que elimina; y el plan de la parte de la app (el cliente de facturación, el contacto de correo) mientras se reintenta uno de sus participantes.",
           "kept": "Hasta que termine la supresión; una fallida, 30 días."
         },
         "monitoringUser": {
@@ -2696,7 +2696,7 @@
       "forbidden_banned_until": "Esta cuenta está bloqueada hasta el {date}.",
       "forbidden_not_member": "No eres miembro de este espacio de trabajo.",
       "forbidden_not_billing_manager": "Solo el propietario y los administradores del espacio de trabajo gestionan su facturación.",
-      "forbidden_impersonating": "Un administrador que actúa como esta cuenta no puede hacer esto.",
+      "forbidden_impersonating": "Un administrador que actúa en nombre de esta cuenta no puede hacer esto.",
       "forbidden_admin_target": "No se puede actuar en nombre de la cuenta de un administrador.",
       "forbidden_passkey_only_admin": "En esta demo, los administradores inician sesión con una llave de acceso, en una cuenta que solo inicia sesión con llaves de acceso. Activa el inicio de sesión solo con llaves de acceso en tu configuración de seguridad y vuelve a iniciar sesión con tu llave de acceso.",
       "forbidden_sign_in_refused": "Por ahora, el inicio de sesión es solo por invitación.",
@@ -2707,7 +2707,7 @@
       "forbidden_passkey_required": "Guarda una llave de acceso nueva para terminar de iniciar sesión.",
       "forbidden_invitation_refused": "Esta invitación no se puede enviar.",
       "forbidden_ticket_required": "Por ahora, para registrarte necesitas una invitación.",
-      "forbidden_consent_required": "Acepta los términos actualizados para continuar.",
+      "forbidden_consent_required": "Acepta las condiciones actualizadas para continuar.",
       "forbidden_two_factor_required": "Introduce el código de tu app de autenticación para terminar de iniciar sesión.",
       "forbidden_age_required": "Indícanos tu edad para continuar.",
       "forbidden_under_age": "No podemos crearte una cuenta.",
@@ -2745,7 +2745,7 @@
       "invalid_input_slug": "Ese nombre ya está en uso. Prueba con otro.",
       "invalid_input_passkey": "Esa llave de acceso no funcionó. Si es una llave de seguridad, ponle un PIN e inténtalo de nuevo, o continúa con un código por correo.",
       "invalid_input_passkey_cancelled": "Se cerró la ventana de la llave de acceso. Inténtalo de nuevo o continúa con un código por correo.",
-      "invalid_input_no_password": "Esta app inicia sesión con códigos y llaves de acceso: no hay contraseña que restablecer.",
+      "invalid_input_no_password": "En esta app se inicia sesión con códigos y llaves de acceso: no hay contraseña que restablecer.",
       "invalid_input_comment": "Ese comentario es demasiado largo. Usa como máximo 500 caracteres.",
       "invalid_input_reason": "Indica un motivo.",
       "invalid_input_digitalConsent": "Marca primero la casilla: tus créditos llegan de inmediato y necesitamos tu acuerdo para ello.",
@@ -2806,7 +2806,7 @@
     "email": {
       "layout": {
         "sentBy": "Enviado por {brand}",
-        "unsubscribe": "Cancelar suscripción"
+        "unsubscribe": "Darse de baja"
       },
       "link": {
         "fallback": "O pega este enlace en tu navegador:"
@@ -2899,11 +2899,11 @@
         "summary": "Solicitado desde {details}.",
         "device": "{browser} en {os}",
         "place": "cerca de {place}",
-        "time": "a las {time}"
+        "time": "el {time}"
       },
       "newDevice": {
         "subject": "Nuevo inicio de sesión en tu cuenta",
-        "intro": "Se acaba de iniciar sesión en tu cuenta desde un dispositivo que no había usado antes.",
+        "intro": "Se acaba de iniciar sesión en tu cuenta desde un dispositivo que no se había usado antes.",
         "warning": "Si no fuiste tú, cierra la sesión de ese dispositivo ahora.",
         "action": "Revisar tus dispositivos"
       },
@@ -3046,7 +3046,7 @@
         "notice": "Actuamos a raíz de una denuncia enviada mediante nuestro formulario de denuncia.",
         "reports": "Actuamos a raíz de denuncias de personas que usan la app.",
         "illegal": "Determinamos que el contenido es ilegal.",
-        "terms": "Determinamos que el contenido incumple nuestros términos.",
+        "terms": "Determinamos que el contenido incumple nuestras condiciones.",
         "person": "Esta decisión la tomó una persona de nuestro equipo; ninguna herramienta automatizada la tomó.",
         "appeal": "Puedes recurrir esta decisión hasta el {date}.",
         "action": "Recurrir la decisión",

@@ -87,7 +87,7 @@ const billing = {
 
 const rateLimiter = setupRateLimiter(components as never)
 // No release timer: draining the scheduler runs every timer at once, the reservation's backstop included.
-const ai = setupAi(components as never, { billing, rateLimiter, model: 'anthropic/claude-sonnet-4.5', streamTimeout: false })
+const ai = setupAi(components as never, { billing, rateLimiter, model: 'anthropic/claude-sonnet-5.6', streamTimeout: false })
 
 const knowledge = ai.knowledge({
   model: 'openai/text-embedding-3-small',
@@ -316,6 +316,55 @@ describe('a chat the workspace pays for', () => {
     expect(prompts[1]).toContain('A fox')
     expect(prompts[1]).toContain('You help people plan comic strips.')
     expect(await ada.query(chat.threads, {})).toHaveLength(1)
+  })
+
+  test('leaves room for thinking, and sends none of Claude\'s signed thinking back', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const calls: Array<{ prompt: string, maxOutputTokens?: number }> = []
+    // The first reply only thinks, the second thinks and answers.
+    const thinkers: Array<Record<string, Record<string, string>>> = [{ anthropic: { signature: 'signed-1' } }, { bedrock: { signature: 'signed-2' } }, { openai: { itemId: 'signed-3' } }]
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
+      provider: 'test',
+      modelId: id,
+      doStream: async ({ prompt, maxOutputTokens }) => {
+        const turn = calls.push({ prompt: JSON.stringify(prompt), maxOutputTokens })
+        return {
+          stream: new ReadableStream({
+            start(controller) {
+              controller.enqueue({ type: 'stream-start', warnings: [] })
+              controller.enqueue({ type: 'reasoning-start', id: 'thinking' })
+              controller.enqueue({ type: 'reasoning-delta', id: 'thinking', delta: '', providerMetadata: thinkers[turn - 1] })
+              controller.enqueue({ type: 'reasoning-end', id: 'thinking' })
+              if (turn > 1) {
+                controller.enqueue({ type: 'text-start', id: 'text' })
+                controller.enqueue({ type: 'text-delta', id: 'text', delta: `Answer ${turn}` })
+                controller.enqueue({ type: 'text-end', id: 'text' })
+              }
+              controller.enqueue({ type: 'finish', finishReason: { unified: turn > 1 ? 'stop' : 'length', raw: undefined }, usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } }, providerMetadata: { gateway: { cost: '0.001' } } })
+              controller.close()
+            },
+          }),
+        }
+      },
+    }) })
+
+    const threadId = await ada.mutation(chat.send, { text: 'A fox' })
+    await drain(t)
+    for (const text of ['Make it rain', 'Add a bear', 'And a punchline']) {
+      await ada.mutation(chat.send, { text, threadId })
+      await drain(t)
+    }
+
+    expect(calls.map(call => call.maxOutputTokens)).toEqual([4000, 4000, 4000, 4000])
+    // The reply that never got past thinking leaves no empty message behind.
+    expect((JSON.parse(calls[1]!.prompt) as Array<{ role: string }>).map(message => message.role)).toEqual(['system', 'user', 'user'])
+    expect(calls[2]!.prompt).toContain('Answer 2')
+    expect(calls[2]!.prompt).not.toContain('signed-')
+    // OpenAI ties a message to its reasoning, so that goes back as it was.
+    expect(calls[3]!.prompt).toContain('signed-3')
+    expect(calls[3]!.prompt).not.toMatch(/signed-[12]/)
   })
 
   test('shows the reply as it is written, from the deltas the Agent component saves', async () => {

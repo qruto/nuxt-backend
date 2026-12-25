@@ -71,11 +71,11 @@ Auth runs inside your own Convex deployment, on [Better Auth](https://www.better
   :::
 
   :::card{icon="i-lucide-lock-keyhole" title="Control access" to="/docs/build/auth/access"}
-  Roles, [page rules](/docs/build/auth/access/pages), [function builders](/docs/build/auth/access/functions) and [a recent sign-in](/docs/build/auth/access/step-up) for sensitive actions.
+  Roles, [page rules](/docs/build/auth/access/pages), [function builders](/docs/build/auth/access#protect-backend-functions) and [a recent sign-in](/docs/build/auth/access/step-up) for sensitive actions.
   :::
 
   :::card{icon="i-lucide-circle-user" title="Accounts" to="/docs/build/auth/accounts"}
-  Profiles, [passkeys and devices](/docs/build/auth/accounts/security), [export and deletion](/docs/build/auth/accounts/data), and [consents](/docs/build/auth/accounts/consents).
+  Profiles, [passkeys and devices](/docs/build/auth/accounts#manage-passkeys-and-sessions), [export and deletion](/docs/build/auth/accounts/data), and [consents](/docs/build/auth/accounts/consents).
   :::
 
   :::card{icon="i-lucide-users" title="Workspaces" to="/docs/build/auth/workspaces"}
@@ -83,7 +83,7 @@ Auth runs inside your own Convex deployment, on [Better Auth](https://www.better
   :::
 
   :::card{icon="i-lucide-user-cog" title="Admin console" to="/docs/build/auth/admin"}
-  Every account and workspace at `/admin`, the [activity trail](/docs/build/auth/admin/audit-log), and [tabs of your own](/docs/build/auth/admin/custom-tabs).
+  Every account and workspace at `/admin`, the [activity trail](/docs/build/auth/admin/audit-log), and [tabs of your own](/docs/build/auth/admin#add-your-own-admin-tabs).
   :::
 
   :::card{icon="i-lucide-settings-2" title="Set up and hooks" to="/docs/build/auth/setup"}

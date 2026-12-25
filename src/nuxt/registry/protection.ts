@@ -1,6 +1,6 @@
 import type { Composable } from './shared'
 
-// Protection: content reports and the bot check. The index (index.ts)
+// Protection: content reports, the bot check and rate limits. The index (index.ts)
 // registers what this file lists, in the order the module has always
 // registered it.
 
@@ -13,4 +13,9 @@ export const reports: readonly Composable[] = [
 /** The bot check. */
 export const humanCheck: readonly Composable[] = [
   { name: 'useHumanCheck', from: './runtime/protection/composables/use-human-check' },
+]
+
+/** Rate limits, read ahead of a call. */
+export const limits: readonly Composable[] = [
+  { name: 'useRateLimit', from: './runtime/protection/composables/use-rate-limit' },
 ]

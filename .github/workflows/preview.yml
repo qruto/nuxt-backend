@@ -60,7 +60,20 @@ jobs:
   preview:
     # Not for bots: a Dependabot pull request has nothing to try in a
     # playground, and each one would add a pkg.pr.new comment and a build.
-    if: ${{ !endsWith(github.actor, '[bot]') }}
+    #
+    # Nor for the pull request that takes a release's line (`release/0.8`) into
+    # main: the push to that line publishes the same commit, and pkg.pr.new
+    # refuses a second build of one commit, so whichever run came last failed.
+    # Release Prepare's `release/vX.Y.Z` has no push run, and keeps this one.
+    if: >-
+      ${{
+        !endsWith(github.actor, '[bot]') && !(
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.head_ref, 'release/') &&
+          !startsWith(github.head_ref, 'release/v')
+        )
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

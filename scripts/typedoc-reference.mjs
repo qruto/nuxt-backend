@@ -1,6 +1,8 @@
 // @ts-check
-// TypeDoc plugin: writes the API reference into the Docus content tree, one
-// page per import path and one for every auto-imported composable.
+// TypeDoc plugin: writes the API reference into the Docus content tree: a page
+// per import path, one for every auto-imported composable, and a first page
+// that lists them and holds the import paths with a few exports each
+// (REFERENCE_SECTIONS in website/shared/docs-routes.ts).
 //
 // TypeDoc reads the code and checks it (typedoc.json); this output decides
 // what a page shows. Each export is its TypeScript declaration with short
@@ -15,12 +17,12 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import { makeRecursiveVisitor, ReflectionKind } from 'typedoc'
 import packageJson from '../package.json' with { type: 'json' }
-import { COMPOSABLES_REFERENCE, REFERENCE_ROUTE } from '../website/shared/docs-routes.ts'
+import { COMPOSABLES_REFERENCE, REFERENCE_ROUTE, REFERENCE_SECTIONS, referencePage } from '../website/shared/docs-routes.ts'
 import './lib/ts-resolve.mjs'
 
 // Loaded once the TypeScript sources behind it resolve.
 const { USE_FOR } = await import('./docs-lookups/nuxt.mjs')
-const { experimentalNames, registeredComposables } = await import('./docs-lookups/registry.mjs')
+const { experimentalNames, headlessComposables, registeredComposables } = await import('./docs-lookups/registry.mjs')
 
 /** @typedef {import('typedoc').DeclarationReflection} Declaration */
 /** @typedef {import('typedoc').SignatureReflection} Signature */
@@ -339,8 +341,11 @@ function uses(item) {
 }
 
 const autoImported = new Set(registeredComposables().map((/** @type {{ name: string }} */ { name }) => name))
+const headless = new Set(headlessComposables().map((/** @type {{ name: string }} */ { name }) => name))
 /** @param {Declaration} item */
 const isAutoImported = item => autoImported.has(item.name)
+/** @param {Declaration} item */
+const isHeadless = item => headless.has(item.name)
 
 /**
  * One file's composables, each with the types it brings in: its options, its
@@ -390,11 +395,12 @@ function* pagesOf(project) {
     slug: COMPOSABLES_REFERENCE.slice(REFERENCE_ROUTE.length + 1),
     title: COMPOSABLES,
     icon: 'i-lucide-function-square',
-    description: 'Every composable the module auto-imports, as TypeScript: what it takes, what it returns, and the types around it.',
-    intro: `Every composable is auto-imported. To see what a member of a return does, hover it in your editor, or open [Composables](/docs/reference/nuxt/composables). Most composables share these:\n\n${Object.entries(SHARED).map(([name, text]) => `- \`${name}\`: ${text}.`).join('\n')}`,
+    description: 'The composables an app calls, as TypeScript: what each takes, what it returns, and the types around it.',
+    intro: `These are auto-imported, but for the ones under [Headless](#headless). To see what a member of a return does, hover it in your editor, or open [Composables](/docs/reference/nuxt/composables). Most composables share these:\n\n${Object.entries(SHARED).map(([name, text]) => `- \`${name}\`: ${text}.`).join('\n')}`,
     sections: [
       ...[...composables].map(([title, entries]) => ({ title, entries: entries.filter(({ item }) => isAutoImported(item)) })),
-      { title: 'Behind the composables', intro: 'These are not auto-imported. The composables above are built on them.', entries: [...composables.values()].flat().filter(({ item }) => !isAutoImported(item)) },
+      { title: 'Headless', intro: 'A component without its markup. Import these from `#backend/headless`.', entries: [...composables.values()].flat().filter(({ item }) => isHeadless(item)) },
+      { title: 'Behind the composables', intro: 'These are not auto-imported. The composables above are built on them.', entries: [...composables.values()].flat().filter(({ item }) => !isAutoImported(item) && !isHeadless(item)) },
     ].filter(section => section.entries.length),
   }
 }
@@ -405,25 +411,45 @@ const listed = names => names.length > 3 ? `${names.slice(0, 3).join(', ')} and 
 /** @param {Declaration} item */
 const headingOf = item => item.kindOf(ReflectionKind.Function) ? `${item.name}()` : item.name
 
-/** Export → its route with its heading's anchor, numbered as the site numbers a heading that repeats. @param {Page[]} pages */
+/** Whether a page is a section of the first one. @param {Page} page */
+const isSection = page => page.slug in REFERENCE_SECTIONS
+
+/** The route a page's exports are on, without an anchor. @param {Page} page */
+const routeOf = page => isSection(page) ? REFERENCE_ROUTE : referencePage(page.slug)
+
+/** Numbers the anchors of one page as the site does a heading that repeats: `name`, then `name-1`. */
+function anchorer() {
+  /** @type {Map<string, number>} */
+  const seen = new Map()
+  return (/** @type {string} */ heading) => {
+    const slug = heading.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s/g, '-')
+    const count = seen.get(slug) ?? 0
+    seen.set(slug, count + 1)
+    return count ? `${slug}-${count}` : slug
+  }
+}
+
+/** A page's headings in order, each with the exports under it. @param {Page} page @returns {Array<[string, Declaration[]]>} */
+function headingsOf(page) {
+  /** @type {Array<[string, Declaration[]]>} */
+  const under = page.sections.flatMap(({ title, entries }) => [
+    [title, []],
+    ...entries.map(({ item, types = [] }) => /** @type {[string, Declaration[]]} */ ([headingOf(item), [item, ...types]])),
+  ])
+  // On the first page the import path is the heading, and its own sections have none.
+  return isSection(page) ? [[page.title, []], ...under.filter(([, exports]) => exports.length)] : under
+}
+
+/** Export → its route with its heading's anchor. @param {Page[]} pages */
 function anchors(pages) {
   /** @type {Map<Declaration, string>} */
   const routes = new Map()
+  const first = anchorer()
   for (const page of pages) {
-    /** @type {Map<string, number>} */
-    const seen = new Map()
-    const anchor = (/** @type {string} */ heading) => {
-      const slug = heading.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s/g, '-')
-      const count = seen.get(slug) ?? 0
-      seen.set(slug, count + 1)
-      return count ? `${slug}-${count}` : slug
-    }
-    for (const section of page.sections) {
-      anchor(section.title)
-      for (const { item, types = [] } of section.entries) {
-        const route = `${REFERENCE_ROUTE}/${page.slug}#${anchor(headingOf(item))}`
-        for (const named of [item, ...types]) routes.set(named, route)
-      }
+    const anchor = isSection(page) ? first : anchorer()
+    for (const [heading, exports] of headingsOf(page)) {
+      const route = `${routeOf(page)}#${anchor(heading)}`
+      for (const item of exports) routes.set(item, route)
     }
   }
   return routes
@@ -431,7 +457,7 @@ function anchors(pages) {
 
 /** @param {Page} page @param {Map<Declaration, string>} routes */
 function write(page, routes) {
-  const here = `${REFERENCE_ROUTE}/${page.slug}`
+  const here = routeOf(page)
   const linked = (/** @type {Declaration} */ item, /** @type {string} */ text = `\`${item.name}\``) => {
     const route = routes.get(originOf(item))
     return route ? `[${text}](${route.startsWith(`${here}#`) ? route.slice(here.length) : route})` : text
@@ -461,26 +487,32 @@ function write(page, routes) {
   // A constant that only takes a member's type from elsewhere (the packaged functions) is a line of a list.
   const isLine = (/** @type {Entry} */ { item }) => item.type?.type === 'indexedAccess'
   const line = (/** @type {Entry} */ { item }) => `- \`${item.name}\`: ${prose(item.comment?.summary).replace(/^`[^`]*`: /, '')}`
+  const intro = page.isExperimental ? `**Experimental.** ${page.intro}` : page.intro
+  const elsewhere = page.elsewhere?.map(item => linked(item)).join(', ')
+  if (isSection(page)) {
+    return [`## ${page.title}`, intro, ...page.sections.flatMap(({ entries }) => entries.map(block)), elsewhere && `**Also exported:** ${elsewhere}.`].filter(Boolean).join('\n\n')
+  }
   return `${[
     frontmatter(page.title, page.description, page.icon),
-    page.isExperimental ? `**Experimental.** ${page.intro}` : page.intro,
+    intro,
     ...page.sections.flatMap(({ title, intro, entries }) => [`## ${title}`, intro, ...(entries.every(isLine) ? [entries.map(line).join('\n')] : entries.map(block))]),
-    ...(page.elsewhere?.length ? ['## Also exported', `${page.elsewhere.map(item => linked(item)).join(', ')}.`] : []),
+    ...(elsewhere ? ['## Also exported', `${elsewhere}.`] : []),
   ].filter(Boolean).join('\n\n')}\n`
 }
 
 /** @param {string} title @param {string} description @param {string} icon */
 const frontmatter = (title, description, icon) => ['---', `title: ${JSON.stringify(title)}`, `description: ${JSON.stringify(description)}`, 'kind: reference', 'navigation:', `  title: ${JSON.stringify(title)}`, `  icon: ${icon}`, '---', BANNER].join('\n')
 
-/** The page that lists the others. @param {Page[]} pages */
-function landing(pages) {
-  const rows = pages.flatMap(page => page.title === COMPOSABLES ? [] : [`| [\`${page.title}\`](${REFERENCE_ROUTE}/${page.slug}) | ${page.intro} |`])
+/** The page that lists the others, and holds the import paths with a few exports. @param {Page[]} pages @param {Map<Declaration, string>} routes */
+function landing(pages, routes) {
+  const rows = pages.flatMap(page => page.title === COMPOSABLES ? [] : [`| [\`${page.title}\`](${isSection(page) ? referencePage(page.slug).slice(REFERENCE_ROUTE.length) : referencePage(page.slug)}) | ${page.intro} |`])
   return `${[
     frontmatter('API reference', 'The exports of every nuxt-backend import path and the auto-imported composables, as TypeScript.', 'i-lucide-boxes'),
-    `One page per import path, and one for the auto-imported [composables](${COMPOSABLES_REFERENCE}). Each export is its TypeScript declaration.`,
-    `| Import path | What it has |\n| --- | --- |\n${rows.sort().join('\n')}`,
+    `Every import path, and a page for the auto-imported [composables](${COMPOSABLES_REFERENCE}). Each export is its TypeScript declaration. A path with a few exports is a section below.`,
+    `| Import path | What it has |\n| --- | --- |\n${rows.join('\n')}`,
     '## Good to know',
     '- **Comments are short here.** Hover a name in your editor for all of its comment.\n- **`…` is something left out:** the inside of a deep object, or the rest of a long list of values. A `FunctionReference` leaves out its arguments and its result.',
+    ...pages.filter(isSection).map(page => write(page, routes)),
   ].join('\n\n')}\n`
 }
 
@@ -489,16 +521,17 @@ function landing(pages) {
 /** @param {import('typedoc').Application} app */
 export function load(app) {
   app.outputs.addOutput('reference', async (out, project) => {
-    const pages = [...pagesOf(project)]
+    const pages = [...pagesOf(project)].sort((a, b) => a.title < b.title ? -1 : 1)
     await mkdir(out, { recursive: true })
     for (const name of await readdir(out)) await rm(join(out, name), { recursive: true })
     const routes = anchors(pages)
     const lost = project.children?.flatMap(module => /** @type {Declaration} */ (module).children ?? []).filter(item => !routes.has(originOf(item))) ?? []
     if (lost.length) throw new Error(`on no page of the API reference: ${lost.map(item => `${item.parent?.name} ${item.name}`).join(', ')}`)
-    for (const page of pages) await writeFile(join(out, `${page.slug}.md`), write(page, routes))
-    await writeFile(join(out, 'index.md'), landing(pages))
+    const own = pages.filter(page => !isSection(page))
+    for (const page of own) await writeFile(join(out, `${page.slug}.md`), write(page, routes))
+    await writeFile(join(out, 'index.md'), landing(pages, routes))
     await writeFile(join(out, '.navigation.yml'), 'title: API reference\nicon: i-lucide-boxes\n')
-    app.logger.info(`API reference: ${pages.length + 1} pages at ${out}`)
+    app.logger.info(`API reference: ${own.length + 1} pages at ${out}`)
   })
   app.outputs.setDefaultOutputName('reference')
 }

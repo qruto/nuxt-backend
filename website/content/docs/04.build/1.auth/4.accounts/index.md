@@ -1,20 +1,20 @@
 ---
 title: Accounts
-description: "What people manage about their own account: the /profile and /security pages, their name, avatar, language and email choices, and moving an account to a new email address with a code from each mailbox."
+description: "What people manage about their own account at /profile and /security: name, language and email choices, a new email address, passkeys, signed-in devices, alerts about new devices and an authenticator app."
 kind: how-to
 capability: auth
 playground: /playground/profile
 api: /docs/reference/api/composables#useemailchange
 source: src/runtime/auth/components/account/ProfileSettings.vue
 navigation:
-  title: Accounts and profile
+  title: Profile and security
   icon: i-lucide-circle-user
 ---
 
 People can look after their own account without writing to you. A new app already has two pages for it:
 
 - **`/profile`**: their name, avatar, language, email address, and which emails they get.
-- **`/security`**: their passkeys and signed-in devices, recent activity, and the export and deletion of their data. [Manage passkeys and sessions](/docs/build/auth/accounts/security) covers it.
+- **`/security`**: their passkeys and signed-in devices, recent activity, and the export and deletion of their data. [Manage passkeys and sessions](#manage-passkeys-and-sessions) covers it.
 
 Each page is one component, so you can put the same thing anywhere else:
 
@@ -54,7 +54,7 @@ It takes `name`, `image` and `locale`. It never changes the email address, which
 
 ### Language
 
-Each account has a language, and the package writes its emails in it. Sign-up takes it from the sign-in page. If your app uses `@nuxtjs/i18n` with two or more languages, `/profile` shows a language picker, and switching language anywhere in the app updates the account. Without it, save one yourself with `updateProfile({ locale: 'de' })` ([Email languages](/docs/build/email/templates/languages#the-recipients-language)).
+Each account has a language, and the package writes its emails in it. Sign-up takes it from the sign-in page. If your app uses `@nuxtjs/i18n` with two or more languages, `/profile` shows a language picker, and switching language anywhere in the app updates the account. Without it, save one yourself with `updateProfile({ locale: 'de' })` ([Email languages](/docs/build/email/templates#the-recipients-language)).
 
 ### Email choices
 
@@ -87,13 +87,170 @@ The actions never throw. A failed step stays where it is, with the reason in `er
 **The billing provider keeps the old address.** Receipts and payment emails still go there. Change it for them in the provider's dashboard, on the customer.
 ::
 
-### Change the page
+### Change the profile page
 
 `<ProfileSettings>` has slots for each section: `identity`, `name`, `email`, `language` and `footer`. `:show-identity="false"` hides who is signed in. It emits `name-saved`, `email-changed` and `error`, and its words are the `profile` [labels](/docs/build/ui/customize/labels). [Account components](/docs/reference/components/account#profilesettings) has the details.
 
+## Manage passkeys and sessions
+
+When someone worries about their account, `/security` is the one place to see what is signed in and stop it. To build a page of your own, use the same component and pick its sections:
+
+```vue [app/pages/devices.vue]
+<script setup lang="ts">
+definePageMeta({ auth: true })
+</script>
+
+<template>
+  <SecuritySettings :sections="['sessions', 'alerts']" />
+</template>
+```
+
+The sections are `passkeys`, `two-factor`, `sessions`, `alerts` and `danger`, which signs this browser out. The full page also shows the account's last year of activity, and lets people [export or delete their account](/docs/build/auth/accounts/data).
+
+Behind each section is a composable:
+
+### Signed-in devices
+
+`useSessions()` is a live list of where the person is signed in:
+
+```vue [app/components/DeviceList.vue]
+<script setup lang="ts">
+const { sessions, current, revoke, revokeOthers } = useSessions()
+</script>
+
+<template>
+  <ul>
+    <li v-for="session in sessions" :key="session.id">
+      {{ session.device ?? 'Unknown device' }}
+      <span v-if="session.id === current?.id">This device</span>
+      <button v-else type="button" @click="revoke(session.id)">Sign out</button>
+    </li>
+  </ul>
+  <button type="button" @click="revokeOthers()">Sign out everywhere else</button>
+</template>
+```
+
+`session.device` is a label such as `Chrome · macOS`. The list holds up to 100 sessions, and `sessions` is `undefined` while it loads. Signing out a device never asks for a recent sign-in, so it works even when the person is in a hurry.
+
+### Sign-in alerts
+
+When an account signs in from a device it hasn't used before, the person gets an email and an [in-app notification](/docs/build/email/notifications), and it shows on `/security` with a button to sign that device out. It is on by default and needs no setup.
+
+- **The first device sends nothing,** and neither does an administrator's visit.
+- **A device counts as known for a year** after it was last used, even if its session expired. Someone who comes back after a longer break gets an alert.
+- **At most one email a day** goes out for the same browser and system.
+- **People can turn the email off** in their [notification preferences](/docs/build/email/preferences#notification-channels). The one exception is a sign-in with a recovery code, which always sends an email.
+
+::note
+The package recognizes a device by its browser, system and network, and stores only a keyed hash of them. A browser update or a new network can make a known device look new, and a careful attacker can imitate one. So an alert is a reason to look, not proof.
+::
+
+`useSignInAlerts()` gives you the alerts for your own markup. `bind` carries the attributes, and `sentence(alert)` the translated text:
+
+```vue [app/components/SignInAlerts.vue]
+<script setup lang="ts">
+const { alerts, bind, sentence, canSignOut, labels } = useSignInAlerts()
+</script>
+
+<template>
+  <ul v-bind="bind.root">
+    <li v-for="alert in alerts" :key="alert.at" v-bind="bind.alert(alert)">
+      {{ sentence(alert) }}
+      <button v-if="canSignOut(alert)" v-bind="bind.signOut(alert)">{{ labels.t('alertSignOut') }}</button>
+    </li>
+  </ul>
+</template>
+```
+
+Your own code can react too. Each alert is the event `auth.new_device` on the activity trail, and the `event:recorded` hook hears of it ([Hear of every event](/docs/build/auth/admin/audit-log#hear-of-every-event)).
+
+### Passkeys
+
+`usePasskeys()` lists the person's passkeys, and adds, renames and removes them. Adding and removing ask for a [recent sign-in](/docs/build/auth/access/step-up), so wrap them in `withReauthentication`:
+
+```vue [app/components/PasskeyList.vue]
+<script setup lang="ts">
+const { passkeys, add, remove, error } = usePasskeys()
+const { withReauthentication } = useReauthentication()
+</script>
+
+<template>
+  <ul>
+    <li v-for="passkey in passkeys" :key="passkey.id">
+      {{ passkey.name }}
+      <button type="button" @click="withReauthentication(() => remove(passkey.id))">Remove</button>
+    </li>
+  </ul>
+  <button type="button" @click="withReauthentication(() => add({ name: 'Laptop' }))">Add a passkey</button>
+  <p v-if="error" role="alert">{{ error.message }}</p>
+</template>
+```
+
+`<AppShell>` brings the dialog that asks. On a page outside it, add `<ReauthenticateDialog />` ([Ask in the UI](/docs/build/auth/access/step-up#ask-in-the-ui)). The actions reject when they fail, and also when the person closes the browser's passkey prompt.
+
+`capabilities` says what this browser can do with passkeys. Use it to hide a button that can't work: `capabilities?.passkeyPlatformAuthenticator !== false`.
+
+#### Passkey-only
+
+A person with at least one passkey can turn email codes off, so access to their mailbox isn't enough to sign in. `<SecuritySettings>` shows the switch. In your own markup, `setPasskeyOnly(true)` turns it on and returns `{ recoveryCode }`.
+
+::warning
+Show the recovery code and tell the person to save it. It appears once, and the package keeps only a hash. Without the code and without a passkey, only an administrator can let them back in.
+::
+
+- Turning it on signs out every other session of the account.
+- Calling `setPasskeyOnly(true)` again makes a new recovery code, and the old one stops working.
+- The last passkey of such an account can't be removed. Allow codes again first, with `setPasskeyOnly(false)`.
+
+[Passkey-only accounts](/docs/build/auth/sign-in#passkey-only-accounts) explains what people see at sign-in and how recovery works.
+
+### An authenticator app
+
+People can add a second step after the email code: a six-digit code from an authenticator app. Signing in with a passkey skips it, because a passkey already checks both the device and the person. `useTwoFactor()` runs the setup:
+
+1. `start()` fills `pendingSetup` with a `totpURI` to show as a QR code, the `secret` to type by hand, and ten `backupCodes`, which are shown once. The link holds the secret, so draw the QR code in the browser, as `<SecuritySettings>` does, and never send the link to a service that draws one.
+2. `confirm(code)` checks the first code from the app and turns the step on. Until then, sign-in doesn't change.
+3. `disable()` turns it off, and `regenerateBackupCodes()` replaces the backup codes.
+
+`enabled` says whether it is on. `start`, `disable` and `regenerateBackupCodes` need a recent sign-in. The secret and the backup codes are stored encrypted.
+
+At sign-in, the person has ten minutes to enter the code, and can skip this step on the same device for 30 days.
+
+### Change the security page
+
+`<SecuritySettings>` has slots for every section (`passkeys`, `two-factor`, `sessions`, `alerts`, `danger`, `footer`) and for one row (`passkey`, `session`). Pass `confirm` to use your own "are you sure" dialog before a passkey is removed. Its words are the `security` [labels](/docs/build/ui/customize/labels), and each section is a [part you can swap](/docs/build/ui/customize/parts). [Account components](/docs/reference/components/account#securitysettings) lists its events.
+
+### What the security page refuses
+
+| Refused with | When |
+|---|---|
+| [`reauthentication_required`](/docs/reference/backend/errors#reauthentication_required) | A passkey or the authenticator app is changed with a sign-in older than ten minutes. |
+| [`forbidden`](/docs/reference/backend/errors#forbidden), reason `impersonating` | An administrator tries to change them during a visit. |
+| [`invalid_input`](/docs/reference/backend/errors#invalid_input) on `passkeys` | Passkey-only is turned on without a passkey, or its last passkey is removed. |
+| `invalid_input` on `twoFactorCode` | A wrong code from the app. |
+
+### Test the list of devices
+
+```ts [backend/security.test.ts]
+import { asUser, backendTest } from 'nuxt-backend/test'
+import { expect, test } from 'vitest'
+import { api } from './_generated/api'
+import schema from './schema'
+
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
+
+test('lists the caller\'s sessions, never their tokens', async () => {
+  const ada = await asUser(testApp(), { email: 'ada@example.com' })
+  const sessions = await ada.query(api.backend.listSessions, {})
+  expect(sessions).toHaveLength(1)
+  expect(sessions?.[0]).not.toHaveProperty('token')
+})
+```
+
 ## Related
 
-- [Manage passkeys and sessions](/docs/build/auth/accounts/security): the `/security` page.
 - [Export and delete an account](/docs/build/auth/accounts/data): what people can take with them, and what a deletion erases.
 - [Record consents](/docs/build/auth/accounts/consents): terms, opt-ins, cookies and a minimum age.
 - [App shell](/docs/build/ui/app-shell): the account menu in your header.
+- [Sign users in](/docs/build/auth/sign-in#passkeys): passkeys at sign-in.
+- [Record and review activity](/docs/build/auth/admin/audit-log): the trail behind the recent activity.

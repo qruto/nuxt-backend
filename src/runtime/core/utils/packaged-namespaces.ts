@@ -15,6 +15,6 @@ export const BACKEND_MODULE = 'backend'
  * module of the app's own (`jobs`, or one it adds).
  */
 export const PACKAGED_NAMESPACES: Readonly<Record<string, true | string>> = {
-  auth: true, account: true, admin: true, email: true, audit: true, notifications: true, flags: true,
+  auth: true, account: true, admin: true, email: true, audit: true, notifications: true, flags: true, limits: true,
   webhooks: true, access: true, waitlist: true, storage: true, billing: 'billing', referrals: 'referrals', ai: 'ai', presence: 'presence',
 }

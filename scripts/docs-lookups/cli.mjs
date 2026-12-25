@@ -182,7 +182,7 @@ export const FINDING_DOCS = {
   'billing-webhook-enabled': {
     checks: 'Whether the billing provider still delivers to the deployment\'s `/billing/events` endpoint, read with the token visible here. Polar turns an endpoint off after 10 failed deliveries in a row. No finding without a token, or before `billing sync` made the endpoint.',
     why: 'An endpoint that is off receives nothing: subscriptions, orders and refunds never reach the deployment, and entitlements go stale.',
-    fix: 'Fix what made the deliveries fail (`billing-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the endpoint back on after you confirm, and you can [replay](/docs/operate/replay) what Polar held back.',
+    fix: 'Fix what made the deliveries fail (`billing-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the endpoint back on after you confirm, and you can [replay](/docs/ship/security/webhooks#replay-a-delivery) what Polar held back.',
   },
   'billing-webhook-events': {
     checks: 'Whether the deployment\'s billing endpoint is subscribed to every event the package handles (checkouts, customers, members, orders, subscriptions, refunds, products and benefits).',
@@ -311,13 +311,14 @@ export const FINDING_DOCS = {
   },
   'name-collisions': {
     checks: 'The app\'s own components (`app/components/`, named as Nuxt names them) and composables (the top level of `app/composables/` and `app/utils/`), against the names the installed package and the Convex module under it register. It always passes: the message names each shared name and the file it is in.',
+    passes: true,
     why: 'A same-named component is how an app swaps a [part](/docs/reference/components/parts), so sharing a name is often meant. One shared by accident hides the package\'s from that app.',
     fix: 'Nothing, when you meant it. Otherwise rename yours.',
   },
   'bundle-duplicates': {
     checks: 'The last `npx nuxt-backend analyze` run, kept in `node_modules/.cache/nuxt-backend/analyze.json`: a package the Convex bundle holds more than once (the analyzer\'s `duplicate-package` insight) warns, and names each package with what removing the extra copies would save. A package that every component bundles again is not one, since Convex bundles each component on its own. `doctor` never runs the analyzer: there is no finding until a run exists, nor once a lockfile is newer than the run, since the install it measured has changed.',
     why: 'Each copy is code the deployment pushes and loads: two versions of one package, installed under different dependencies, are bundled twice.',
-    fix: 'Dedupe the install (`pnpm dedupe`), or align the version your code asks for with the one a dependency uses, then run `npx nuxt-backend analyze --only convex` again: it names each copy and what imports it ([See what is inside your bundles](/docs/test/analyze)).',
+    fix: 'Dedupe the install (`pnpm dedupe`), or align the version your code asks for with the one a dependency uses, then run `npx nuxt-backend analyze --only convex` again: it names each copy and what imports it ([See what is inside your bundles](/docs/test/doctor#see-what-is-inside-your-bundles)).',
   },
   'ai-stream-route': {
     checks: 'An unsigned empty POST to `/ai/stream` on the site URL: `404` is not mounted and fails; any 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns. Checked once `backend/backend.ts` sets `ai`.',
@@ -343,9 +344,9 @@ export const FINDING_DOCS = {
     fix: 'Set `defineBackend({ ai: { spendLimit: { usdPerDay } } })` in `backend/backend.ts`, which pauses AI alone ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)), and cap each gateway: the Convex team\'s spending limit on its billing page, a Vercel AI Gateway budget with `vercel ai-gateway budgets set` ([Cap what the gateway spends](/docs/build/ai/models/gateway#cap-what-the-gateway-spends)).',
   },
   'ai-moderation-images': {
-    checks: 'Whether the image checks a backend file asks for (`images` in an `ai.moderate` or `ai.requireSafe` call, or in a `moderate` option) can run. The default safety classifier follows the gateway that answers: Llama Guard 4 through the Convex AI Gateway, which reads images, and `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway, which reads text only. A classifier named in `defineBackend({ ai: { moderation: { model } } })` passes as the app\'s own choice.',
+    checks: 'Whether the image checks a backend file asks for (`images` in an `ai.moderate` or `ai.requireSafe` call, or in a `moderate` option) can run. The default classifier for images, Llama Guard 4, answers through either gateway, but has no host in a pinned region (`defineBackend({ ai: { inferenceRegion } })`): there the default is `openai/gpt-oss-safeguard-20b`, which reads text only. A classifier named in `moderation.model`, or an image provider in `moderation.contentSafety`, passes as the app\'s own choice.',
     why: 'A check with images that its classifier cannot read is refused as unchecked (`unavailable`, reason `not_configured`) rather than passed: every upload checked that way is refused.',
-    fix: 'Route moderation through the Convex AI Gateway: a paid Convex plan, `@convex-dev/ai-sdk-provider` installed, and `\'convex\'` first in `defineBackend({ ai: { gateway } })`. Or name a classifier that reads images in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
+    fix: 'Name an [image provider](/docs/build/ai/content-safety/providers) in `defineBackend({ ai: { moderation: { contentSafety } } })`, or a classifier that reads images and that a host in the region serves, in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
     checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azure`, `openai`, `arachnid-shield`): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
@@ -400,7 +401,8 @@ export const FINDING_DOCS = {
   },
   'protection-challenge-keys': {
     checks: 'The challenge\'s two keys: the site key the app shows (`NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY`) and the secret key the deployment verifies with (`PROTECTION_CHALLENGE_SECRET_KEY`), both or neither. A site key alone warns; the secret key alone refuses every code request without a proof. Under `--prod` it reads the app\'s keys from the shell\'s env only (`vercel env pull`): the provider\'s test keys found there fail, and a deployment that verifies answers while no site key is visible warns, since doctor cannot check it.',
-    fails: 'the deployment asks for answers the app never gives (and no proof stands in), or production runs on the provider\'s test keys',
+    fails: 'the deployment asks for answers the app never gives (and no proof stands in)',
+    prodFails: 'production runs on the provider\'s test keys',
     why: 'A widget nothing verifies protects nothing; a deployment that wants an answer the app never sends refuses everyone; the test keys answer the same for every caller.',
     fix: 'Create a widget in the provider\'s dashboard, set its site key for the app and its secret key on the deployment (`npx nuxt-backend env push`), or remove both.',
   },
@@ -478,7 +480,7 @@ export const FINDING_DOCS = {
     prodFails: 'the domain is not verified, not in the key\'s account, or not sending; the key is refused; or `EMAIL_FROM` holds no address',
     prodOnly: true,
     why: 'The provider refuses mail from a domain its account has not verified, so every sign-in code would be refused on the day of launch.',
-    fix: 'Add the domain in the email provider\'s dashboard, publish the DNS records it lists and wait for it to verify, or set `EMAIL_FROM` to an address on a verified domain ([Get email into inboxes](/docs/build/email/delivery/deliverability)). For a refused key, create one and set it: `npx convex env set --prod EMAIL_API_KEY`.',
+    fix: 'Add the domain in the email provider\'s dashboard, publish the DNS records it lists and wait for it to verify, or set `EMAIL_FROM` to an address on a verified domain ([Get email into inboxes](/docs/build/email/delivery#get-email-into-inboxes)). For a refused key, create one and set it: `npx convex env set --prod EMAIL_API_KEY`.',
   },
   'email-reputation': {
     checks: 'The last 7 days of production\'s sending, as the email provider counts them (read with a full-access key): the bounce rate (bounced over sent) against the provider\'s limit of 4%, and the complaint rate (marked as spam over delivered) against 0.08%. Under half of each passes, and so does a week with nothing sent; from half the limit it warns; above it, it fails once 100 or more were sent, and warns on fewer, where one bounce moves the rate too far.',
@@ -510,7 +512,7 @@ export const FINDING_DOCS = {
   'email-webhook-enabled': {
     checks: 'Whether the email provider still delivers to the deployment\'s webhook, read by the deployment\'s own email sync as a dry run. Resend turns off a webhook whose deliveries keep failing.',
     why: 'A webhook that is off receives nothing: bounces, complaints and topic changes never reach the deployment, so a send may go to an address that bounced or a person who left the topic.',
-    fix: 'Fix what made the deliveries fail (`email-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the webhook back on after you confirm, and you can [replay](/docs/operate/replay) what was held back.',
+    fix: 'Fix what made the deliveries fail (`email-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the webhook back on after you confirm, and you can [replay](/docs/ship/security/webhooks#replay-a-delivery) what was held back.',
   },
   'email-region': {
     checks: '`EMAIL_REGION` against the region the email provider sends the sending domain\'s mail from (`EMAIL_FROM`\'s domain), read by the deployment\'s own `email sync` dry run. A mismatch warns, naming the region to set; unset with a known region passes and says so. No finding while the domain\'s region is unknown.',
@@ -670,7 +672,7 @@ export const FINDING_DOCS = {
   'installable': {
     checks: 'The app is installable: `public/icon-192.png` and `public/icon-512.png` exist and app.config names the brand (`backend.brand.name`), so the module serves `/manifest.webmanifest`. A missing icon or brand name warns once the app reaches for it, with one icon in place; before that it passes and says what is missing. No finding for an app with a manifest of its own (a PWA module, or a manifest in `public/`).',
     why: 'iPhone and iPad take web push only from an app added to the Home Screen, and a browser offers the install only with a manifest and its icons.',
-    fix: 'Add two square PNG icons with a solid background to `public/`, and set `backend.brand.name` in app.config. See [Make the app installable](/docs/build/email/notifications/installable).',
+    fix: 'Add two square PNG icons with a solid background to `public/`, and set `backend.brand.name` in app.config. See [Make the app installable](/docs/build/email/notifications/web-push#make-the-app-installable).',
   },
   'deployment-monitoring-dsn': {
     checks: '`MONITORING_DSN` is set on the deployment. Unset on a dev deployment passes: the dev server\'s local error log stands in.',
@@ -699,7 +701,7 @@ export const FINDING_DOCS = {
     checks: 'Not checked: whether an uptime monitor asks production\'s health endpoint, as doctor reads no monitoring account. Reported once the endpoint answers its public shape ([`monitoring-health`](#monitoring-health)), as a pass that says so, with where to set one up; nothing before that.',
     prodOnly: true,
     why: 'The health endpoint answers anyone; without a monitor asking it, an outage is heard of when someone reports it.',
-    fix: 'In Sentry: **Monitors**, **Add Monitor**, **Uptime**, at `https://<your site>/api/backend/health`, every minute ([Watch the health endpoint](/docs/operate/sentry#watch-the-health-endpoint)). Any uptime service that GETs the URL works the same way.',
+    fix: 'In Sentry: **Monitors**, **Add Monitor**, **Uptime**, at `https://<your site>/api/backend/health`, every minute ([Watch the health endpoint](/docs/operate/monitoring#watch-the-health-endpoint)). Any uptime service that GETs the URL works the same way.',
   },
   'monitoring-usage-alerts': {
     checks: 'Production\'s usage limits, as `npx convex deployment usage-limits list --prod --json` prints them: an active `warning` limit on some metric, and on `aiGatewayCostDollars` too when models go through the Convex AI Gateway (`@convex-dev/ai-sdk-provider` installed). A limit past its threshold warns. Limits that cannot be read pass, saying so.',
@@ -722,14 +724,15 @@ export const FINDING_DOCS = {
 /** Every finding id, in report order: by capability, then as its group's file lists them. */
 export const findingIds = () => Object.keys(FINDINGS)
 
-/** When a finding fails, in dev and under `--prod`, as its entry's table says it. */
+/** When a finding fails, in dev and under `--prod`, as its entry says it; `prod` is left out where it is what dev says. */
 function severities(entry, docs) {
-  const dev = docs.prodOnly ? 'Not checked' : docs.fails ? `Fails when ${docs.fails}; otherwise ${docs.otherwise ?? 'warns'}` : 'Warns, never fails'
-  if (docs.devOnly) return { dev, prod: 'Not checked' }
-  if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'A warning fails, except before billing launches' : 'A warning fails' }
-  if (docs.prodFails) return { dev, prod: `Fails when ${docs.prodFails}; otherwise warns` }
-  if (docs.notChecked) return { dev, prod: 'Passes, saying it was not checked' }
-  return { dev, prod: docs.fails ? 'As in dev' : docs.prodOnly ? 'Warns, never fails' : 'Still a warning' }
+  const dev = docs.prodOnly ? 'not checked' : docs.fails ? `fails when ${docs.fails}; otherwise ${docs.otherwise ?? 'warns'}` : 'warns'
+  if (docs.passes) return { dev: 'passes' }
+  if (docs.devOnly) return { dev, prod: 'not checked' }
+  if (docs.prodFails) return { dev, prod: docs.fails ? `also fails when ${docs.prodFails}` : `fails when ${docs.prodFails}; otherwise warns` }
+  if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'a warning fails, except before billing launches' : 'a warning fails' }
+  if (docs.notChecked) return { dev, prod: 'passes, saying it was not checked' }
+  return docs.prodOnly ? { dev, prod: 'warns' } : { dev }
 }
 
 /**
@@ -745,14 +748,8 @@ export function findingEntry(id) {
   return blocks(
     `### \`${id}\``,
     docs.checks,
-    table(['Capability', 'Title', 'In dev', 'Under `--prod`', '`--fix`'], [[
-      code(entry.capability),
-      entry.title,
-      dev,
-      prod,
-      entry.fixable ? 'Applies the fix' : 'No',
-    ]]),
-    `**Why it matters:** ${docs.why} **Fix:** ${docs.fix} ${docs.verify ?? `Check it again with \`npx nuxt-backend doctor --only ${entry.capability}${docs.prodOnly || docs.prodFails ? ' --prod' : ''}\`.`}`,
+    `**${entry.title}**. In dev: ${dev}.${prod ? ` Under \`--prod\`: ${prod}.` : ''}${entry.fixable ? ' `--fix` applies the fix.' : ''}`,
+    `**Why it matters:** ${docs.why} **Fix:** ${docs.fix}${docs.verify ? ` ${docs.verify}` : ''}`,
   )
 }
 

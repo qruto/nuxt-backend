@@ -72,16 +72,12 @@ const COMPOSABLE_NAMES = [
   'useFeatures',
   'useCredits',
   'usePricing',
-  'usePricingTable',
-  'useWorkspaceBilling',
   'usePushSubscription',
   'useInstallPrompt',
   'useCampaign',
   'useOrders',
   'useUsage',
   'useGifts',
-  'useGiftList',
-  'useGiftForm',
   'useWithdrawal',
   'useReferrals',
   'useReferralInvite',
@@ -116,53 +112,22 @@ const COMPOSABLE_NAMES = [
   'useAiStream',
   'useJob',
   'useChat',
-  'useAiLabel',
   'useHumanCheck',
+  'useRateLimit',
   'useShareLink',
-  'useUploadField',
   'preparePhoto',
   'isPhotoFile',
   'PhotoPrepError',
   'useNotifications',
-  'useNotificationInbox',
   'useEmailPreferences',
   'useEmailLink',
   'useAnnouncements',
   'useAdminAnnouncements',
-  'useContactForm',
   'useReportForm',
   'useReportAppeal',
   'useAdminInbox',
   'useOnboarding',
   'useActivation',
-  'useAppShell',
-  'useLegalProcessors',
-  'useLegalStorage',
-  'useLegalDetail',
-  'useLegalVersion',
-  'useLegalContactPoints',
-  'useLegalModeration',
-  'useGate',
-  'useBackendNotices',
-  'useAccessDenied',
-  'useConnectionStatus',
-  'useBillingCheckoutLink',
-  'useBillingPortalLink',
-  'useUpgradePrompt',
-  'useCancelFlow',
-  'useWithdrawalButton',
-  'useHowDidYouHear',
-  'useProfileSettings',
-  'useSecuritySettings',
-  'useWorkspaceSettings',
-  'useAdminUsers',
-  'useAdminWorkspaces',
-  'useAuthForm',
-  'useReauthenticateDialog',
-  'useConsentPrompt',
-  'useOnboardingFlow',
-  'useAccountData',
-  'useAcceptInvitation',
 ]
 
 /** In the registry's order: its page files sorted by name. */
@@ -388,6 +353,7 @@ describe('module registration (defaults)', () => {
       '#backend/_generated': join(backendDir, '_generated'),
       // The packaged UI's helpers and part types, and the runtime an ejected file imports.
       '#backend/a11y': join(runtimeDir, 'core/a11y'),
+      '#backend/headless': join(runtimeDir, 'headless'),
       '#backend/parts': join(runtimeDir, 'parts'),
       '#backend/runtime': runtimeDir,
       '#backend': backendDir,
@@ -556,7 +522,8 @@ describe('module registration (defaults)', () => {
       rowWithoutComponent: Object.keys(COMPONENT_CONTRACT).filter(name => !registered.includes(name)),
     }).toEqual({ withoutRow: [], rowWithoutComponent: [] })
     for (const component of components) {
-      expect(component.export).toBe(HEAVY_COMPONENTS.has(component.pascalName) ? component.pascalName : 'default')
+      // Its own file's export: Nuxt types a component as `typeof import(file)[export]`.
+      expect(component.export).toBe('default')
       expect(existsWithExtension(sourceOf(component)), sourceOf(component)).toBe(true)
       if (parts.has(component.pascalName)) continue
       // The contract row names the file the component lives in.
@@ -574,14 +541,14 @@ describe('module registration (defaults)', () => {
     const options = await runWithNuxtContext(nuxt, () => lazily({ name: 'AuthForm', export: 'default', filePath }))
     expect({ ...options, filePath: posixPath(options.filePath) }).toEqual({
       name: 'AuthForm',
-      export: 'AuthForm',
+      export: 'default',
       filePath: join(posixPath(nuxt.options.buildDir), 'nuxt-backend/lazy/AuthForm.mjs'),
       declarationPath: filePath,
     })
     const { templates } = nuxt.options.build
     const template = templates.find(entry => entry.filename === 'nuxt-backend/lazy/AuthForm.mjs')!
     templates.splice(templates.indexOf(template), 1)
-    expect(await template.getContents?.({ nuxt, app: nuxt.apps.default!, options: {} })).toBe(lazyComponentModule('AuthForm', 'default', filePath))
+    expect(await template.getContents?.({ nuxt, app: nuxt.apps.default!, options: {} })).toBe(lazyComponentModule(filePath))
   })
 
   it('hands an app no component the contract misses, but the ones exempt by name', async () => {
@@ -647,7 +614,7 @@ describe('module registration (defaults)', () => {
     const template = nuxt.options.build.templates.find(entry => entry.filename === 'types/nuxt-backend-page-access.d.ts')
     expect(template).toBeDefined()
     const contents = await template!.getContents?.({ nuxt, app: nuxt.apps.default!, options: {} })
-    expect(contents).toBe(`export type { PageAccessRules } from ${JSON.stringify(join(runtimeDir, 'auth/utils/page-access'))}\n`)
+    expect(contents).toBe(`import ${JSON.stringify(join(runtimeDir, 'auth/utils/page-access'))}\n`)
     expect(existsWithExtension(join(runtimeDir, 'auth/utils/page-access'))).toBe(true)
   })
 
@@ -775,6 +742,23 @@ describe('module registration (defaults)', () => {
       expect(plugin.mode).toBe(/noindex/.test(plugin.src) ? 'all' : 'client')
       expect(existsWithExtension(plugin.src), plugin.src).toBe(true)
     }
+  })
+})
+
+describe('in an app that lists @convex-dev/rate-limiter', () => {
+  const getNuxt = useBoot({ convex: { rateLimiter: true } })
+
+  it('keeps useRateLimit the package\'s own, beside the rest of the base module\'s integration', async () => {
+    const imports = await extendImports(getNuxt())
+    const from = (name: string) => imports.filter(entry => (entry.as ?? entry.name) === name).map(entry => entry.from)
+    expect(from('useRateLimit')).toEqual([join(runtimeDir, 'protection/composables/use-rate-limit')])
+    // Proof the base module turned its integration on, so there was a second one to hide.
+    expect(from('isRateLimitError')).toHaveLength(1)
+  })
+
+  it('leaves the app one composable for each name the package registers', async () => {
+    const names = (await extendImports(getNuxt())).map(entry => entry.as ?? entry.name).filter(name => COMPOSABLE_NAMES.includes(name))
+    expect(names.sort()).toEqual([...COMPOSABLE_NAMES].sort())
   })
 })
 
@@ -1264,21 +1248,23 @@ describe('dev boot under nuxi prepare (_prepare: true, test: false)', () => {
   // rebuilds the payload from this boot on every call.
   it('answers the panel\'s getInfo with this app\'s functions dir and pages', async () => {
     const nuxt = getNuxt()
-    let functions: { getInfo?: () => { functionsDir: string, pages: Array<{ path: string }>, doctorRanAt: number | null } } = {}
-    // The base module serves an RPC of its own: only this package's namespace counts.
+    let getInfo: (() => { functionsDir: string, pages: Array<{ path: string }>, doctorRanAt: number | null }) | undefined
+    // What DevTools itself hands the hook, as far as this package reads it.
     const devtools = {
-      extendServerRpc: (namespace: string, served: typeof functions) => {
-        if (namespace === 'nuxt-backend') functions = served
-        return null
-      },
+      docks: { register: () => {} },
+      // The base module serves an RPC of its own: only this package's namespace counts.
+      scope: (namespace: string) => ({
+        rpc: {
+          register: ({ name, handler }: { name: string, handler: typeof getInfo }) => {
+            if (namespace === 'nuxt-backend' && name === 'getInfo') getInfo = handler
+          },
+        },
+      }),
     }
-    Object.assign(nuxt, { devtools })
-    // The payload DevTools itself calls the hook with, at `modules:done`.
-    const initialized = { version: '0.0.0', packagePath: '', isGlobalInstall: false }
     // A DevTools hook, which Nuxt's own hook types do not list.
     const callHook = nuxt.callHook.bind(nuxt) as unknown as (name: string, ...args: unknown[]) => Promise<void>
-    await callHook('devtools:initialized', initialized)
-    const info = functions.getInfo?.()
+    await callHook('devtools:ready', devtools)
+    const info = getInfo?.()
     expect(info?.functionsDir).toBe('backend')
     expect(info?.pages.map(page => page.path)).toContain('/login')
     expect(info?.doctorRanAt).toBeNull()

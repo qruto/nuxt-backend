@@ -252,7 +252,7 @@ export interface DevtoolsBridgeRequests {
   replayWebhook(service: string, deliveryId: string): void
 }
 
-/** The surface the DevTools iframe consumes via `$backendDevtools`. */
+/** The surface the panel's iframe reads off the inspected page's window. */
 export interface BackendDevtoolsBridge extends DevtoolsBridgeRequests {
   version: 3
   getSnapshot(): BackendDevtoolsSnapshot

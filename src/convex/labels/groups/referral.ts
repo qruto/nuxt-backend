@@ -39,7 +39,7 @@ const REFERRAL_LABELS = {
     invitedBy: '{inviter} invited you.',
     invited: 'A friend invited you.',
     youGet: 'Sign up through this link and you get {name} on your first payment.',
-    youGetTrial: 'Sign up through this link and you get {days} days free on your first payment.',
+    youGetTrial: 'Sign up through this link and you get {days} days free before your first payment.',
     youGetNothing: 'Sign up through this link and they will know it came from them.',
     signUp: 'Sign up to claim',
     claim: 'Claim the invitation',

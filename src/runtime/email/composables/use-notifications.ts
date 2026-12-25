@@ -147,8 +147,13 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
 
   /** A label of the group, or `null` when nobody wrote it (an app's kind without words). */
   const words = (key: string, params: Record<string, string | number>): string | null => {
-    const text = labels.t(key as never, params)
-    return text === `notifications.${key}` ? null : text
+    // With nothing to fill in, a placeholder stays as written: the words, as someone wrote them.
+    const written = labels.t(key as never)
+    if (written === `notifications.${key}`) return null
+    // What the credits count, as the `credits.unit` labels name it: in the form the balance takes where the words
+    // show it ("1 credit left"), and in the form for several where they do not ("Out of credits").
+    const count = written.includes('{balance}') && typeof params.balance === 'number' ? params.balance : undefined
+    return labels.t(key as never, { unit: unit.word(null, count), ...params })
   }
 
   function paramsOf(entry: NotificationEntry): Record<string, string | number> {
@@ -159,8 +164,6 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     if (typeof data.amount === 'number' && typeof data.currency === 'string') filled.amount = formatMoney(data.amount, data.currency, labels.locale.value)
     filled.actor = actor.name ?? labels.t(({ you: 'actorSomeone', user: 'actorSomeone', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const)[actor.kind])
     filled.workspace = workspace?.name ?? labels.t('workspaceUnnamed')
-    // What the credits count, in the form the balance takes: the `credits.unit` labels, as app config names them.
-    filled.unit ??= unit.word(null, typeof data.balance === 'number' ? data.balance : undefined)
     return filled
   }
 

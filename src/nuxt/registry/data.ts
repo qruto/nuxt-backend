@@ -18,7 +18,6 @@ export const client: readonly Composable[] = [
   // Backend-neutral names over the base module's brand-named surface.
   { name: 'useConnectionState', from: './runtime/data/composables/base-aliases' },
   { name: 'useBackendClient', from: './runtime/data/composables/base-aliases' },
-  { name: 'useConnectionStatus', from: './runtime/data/composables/use-connection-status' },
 ]
 
 /** Full-text search over the app's own tables. */
@@ -34,7 +33,6 @@ export const presence: readonly Composable[] = [
 /** Files: share links, uploads and photos. */
 export const storage: readonly Composable[] = [
   { name: 'useShareLink', from: './runtime/data/composables/use-share-link' },
-  { name: 'useUploadField', from: './runtime/data/composables/use-upload-field' },
   { name: 'preparePhoto', from: './runtime/data/composables/prepare-photo' },
   { name: 'isPhotoFile', from: './runtime/data/composables/prepare-photo' },
   { name: 'PhotoPrepError', from: './runtime/data/composables/prepare-photo' },

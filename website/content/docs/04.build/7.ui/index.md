@@ -1,30 +1,23 @@
 ---
 title: "Pages and components"
-description: "Your app has its sign-in, pricing, settings, profile and admin pages from the first day. Change their colors, words or whole layout when you want to."
+description: "Every page your app has from the first day, from sign-in to the admin console: its address, who can open it, and how to move it, turn it off or change how it looks."
 kind: landing
+capability: ui
 playground: /playground/pricing
 navigation:
   title: Overview
   icon: i-lucide-compass
 ---
 
-Install the module, and your app already has pages to sign in, buy a plan, manage a workspace and edit a profile. There is nothing to write. See them in the demo: [pricing](/playground/pricing), [settings](/playground/settings), [profile](/playground/profile), [security](/playground/security) and [gifts](/playground/gifts).
+Install the module, and your app already has pages to sign in, buy a plan, manage a workspace and edit a profile. There is nothing to write. [Move one, or turn it off](#the-pages-you-have), with a line of config. See them in the demo: [pricing](/playground/pricing), [settings](/playground/settings), [profile](/playground/profile), [security](/playground/security) and [gifts](/playground/gifts).
 
 Each page is built from components that you can also place in pages of your own. And each component runs on a composable, so you can write all the markup yourself when you need to.
 
 ## In this section
 
 ::card-group
-  :::card{icon="i-lucide-layout-template" title="Packaged pages" to="/docs/build/ui/pages"}
-  Every page you get, and how to move one or turn it off.
-  :::
-
-  :::card{icon="i-lucide-panel-top" title="Build the app shell" to="/docs/build/ui/app-shell"}
-  A header with your brand, the workspace, notifications and the account, and notices below it.
-  :::
-
-  :::card{icon="i-lucide-door-open" title="Show parts of a page to the right people" to="/docs/build/ui/gate"}
-  A button for paying members, an offer for everyone else.
+  :::card{icon="i-lucide-panel-top" title="App shell and gate" to="/docs/build/ui/app-shell"}
+  A header with your brand, the workspace, notifications and the account, notices below it, and [parts only some people see](/docs/build/ui/app-shell#show-parts-of-a-page-to-the-right-people).
   :::
 
   :::card{icon="i-lucide-accessibility" title="Accessibility" to="/docs/build/ui/accessibility"}
@@ -36,11 +29,135 @@ Each page is built from components that you can also place in pages of your own.
   :::
 ::
 
+## The pages you have
+
+Each page has a key, which you use to move it or turn it off. `pricing`, `gifts` and `referral` wait for [billing](/docs/build/billing): an app that sells nothing has no such pages.
+
+| Key | Address | What people do there | Who can open it |
+|---|---|---|---|
+| `login` | `/login` | [Sign in](/docs/build/auth/sign-in) with a passkey or an emailed code. | everyone |
+| `welcome` | `/welcome` | Go through the [first steps](/docs/build/growth/engage#guide-people-to-their-first-result) after signing up. | signed in |
+| `profile` | `/profile` | Change their name, picture, email address and language, and choose their emails. | signed in |
+| `security` | `/security` | Manage passkeys and sessions, and [export or delete the account](/docs/build/auth/accounts/data). | signed in |
+| `keepAccount` | `/account/keep` | Keep an account that is about to be deleted, from the link in the email. | everyone with the link |
+| `settings` | `/settings` | Manage the [workspace](/docs/build/auth/workspaces), its members, plan, credits, invoices and usage. | signed in |
+| `acceptInvitation` | `/accept-invitation` | Accept or decline an invitation to a workspace. | signed in |
+| `pricing` | `/pricing` | Compare [plans and credit packs](/docs/build/billing/pricing-page), and buy. | everyone |
+| `gifts` | `/gifts` | See the [gifts](/docs/build/growth/offers/gifts#manage-gifts) they sent and received. | signed in |
+| `unsubscribe` | `/unsubscribe` | [Leave a newsletter](/docs/build/email/preferences), or confirm that they want it. | everyone with the link |
+| `invite` | `/invite` | Use an [invite link or code](/docs/build/growth/launch/invites). | everyone |
+| `waitlist` | `/waitlist` | Join the [waitlist](/docs/build/growth/launch/waitlist), and see their place. | everyone |
+| `referral` | `/r/:code` | See who [referred them](/docs/build/growth/offers/referrals#claim-a-referral), sign up and claim the reward. | everyone |
+| `admin` | `/admin` | Run the app from the [admin console](/docs/build/auth/admin). | administrators; a 404 for everyone else |
+| `report` | `/report` | [Report illegal content](/docs/ship/compliance/moderation), or ask for an intimate image to be removed. | everyone |
+| `privacy` | `/legal/privacy` | Read your [privacy policy](/docs/ship/compliance/privacy#legal-pages). | everyone |
+| `terms` | `/legal/terms` | Read your terms of service. | everyone |
+| `subprocessors` | `/legal/subprocessors` | See which services process personal data. | everyone |
+| `accessibility` | `/legal/accessibility` | Read your [accessibility statement](/docs/ship/compliance/accessibility). | everyone |
+
+A signed-out visitor to a private page goes to sign in, and comes back to that page afterwards.
+
+::warning
+The legal pages are drafts, not legal advice. Have a lawyer review them before you launch, or turn them off and publish your own.
+::
+
+### Move a page
+
+Give its key another address:
+
+```ts [nuxt.config.ts]
+export default defineNuxtConfig({
+  modules: ['nuxt-backend'],
+  backend: {
+    pages: {
+      pricing: '/plans',
+      settings: '/account',
+    },
+  },
+})
+```
+
+This is the only place to change. Redirects, emails and the links between pages follow.
+
+In your own links, read the address with `usePagePath`. It also follows the visitor's language with `@nuxtjs/i18n`, and is `null` for a page that is off:
+
+```vue [app/components/PlansLink.vue]
+<script setup lang="ts">
+const pricing = usePagePath('pricing')
+</script>
+
+<template>
+  <NuxtLink v-if="pricing" :to="pricing">See the plans</NuxtLink>
+</template>
+```
+
+### Turn a page off
+
+```ts [nuxt.config.ts]
+export default defineNuxtConfig({
+  modules: ['nuxt-backend'],
+  backend: {
+    pages: { pricing: false },
+  },
+})
+```
+
+The packaged components hide their links to it. `login` is different: with `login: false`, signed-out visitors are still sent to `/login`, so put your own sign-in page there.
+
+To change a page instead, [customize it](/docs/build/ui/customize), or [replace it](/docs/build/ui/customize/parts#replace-a-page) with a page of your own at the same address.
+
+### The frame
+
+Every packaged page has the same frame:
+
+- The page's heading, which is also the title of the browser tab. Both come from the page's [labels](/docs/build/ui/customize/labels#the-groups).
+- [Notices](/docs/build/ui/app-shell#notices) above the content.
+- A `<main>` landmark with `data-backend-page`, so that your CSS can find the page.
+- [`<ConnectionStatus>`](/docs/build/data/read-write#when-the-connection-drops) at the end, for when the connection drops.
+
+Inside a layout with [`<AppShell>`](/docs/build/ui/app-shell), the shell already has the notices, the landmark and the connection status, so the page leaves them out.
+
+### Search engines
+
+| Pages | Search engines |
+|---|---|
+| Pages that ask for a sign-in, yours included | Kept out |
+| `/login`, `/invite`, `/waitlist`, `/unsubscribe`, `/account/keep`, `/r/:code` | Kept out, because their links can carry a code or a token |
+| `/pricing`, `/report` and the legal pages | Can list them |
+
+The pages that are kept out carry a `noindex` meta tag. `@nuxtjs/robots` and `@nuxtjs/sitemap` follow the same rules if you use them.
+
+When a page of yours [replaces a private one](/docs/build/ui/customize/parts#replace-a-page):
+
+- **With `definePageMeta({ auth: true })`** it stays private, out of search engines and out of caches.
+- **Without it** anyone can open the page and search engines may list it. `nuxt dev` prints a warning, in case you forgot. It still stays out of caches.
+
+### Caches
+
+A page rendered for a signed-in person contains their session. So the package turns every cache off for private pages, packaged and yours, and sends `cache-control: private, no-store`. Translated copies such as `/fr/settings` are covered too.
+
+Give cache rules only to the public pages they are for, and never to the whole app:
+
+```ts [nuxt.config.ts]
+export default defineNuxtConfig({
+  routeRules: {
+    '/': { swr: 3600 },
+    '/blog/**': { swr: 3600 },
+  },
+})
+```
+
+If a rule with a wildcard covers a private page, the module warns you when the app starts. It also warns about a private page of yours that it can't cover, such as `[...slug].vue`: turn the caches off for that one with a rule of your own.
+
+::warning
+Never cache a page that reads [signed-in data](/docs/build/data/read-write#signed-in-reads), even if anyone can open it. The stored copy would be wrong for everyone.
+::
+
 ## Good to know
 
 - **The pages never offer what your backend would refuse.** A member who can't manage billing sees no checkout button, and a signed-out visitor sees a sign-in link. Your functions still check every call.
 - **Prices come from your billing catalog.** The pricing page shows what checkout charges.
-- **Private pages stay private.** They are kept out of search engines and caches ([Caches](/docs/build/ui/pages#caches)).
+- **Private pages stay private.** They are kept out of search engines and caches ([Caches](#caches)).
 - **No UI library is needed,** and any of them works beside these components.
 - **Only what you use is loaded.** Each component brings its own CSS, and `css: false` removes it.
 

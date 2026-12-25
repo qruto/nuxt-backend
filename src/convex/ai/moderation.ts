@@ -15,23 +15,23 @@ import { type CategoryScore, classifierReading, combineReadings, flaggedCategori
 // metered action, a stream, a chat or a job): a call to a safety classifier
 // through the same gateway as every model call. Neither gateway has a
 // moderation endpoint of its own, so the check is a chat call to a model
-// trained to classify. By default, the one the answering gateway serves:
-// Llama Guard 4 through the Convex AI Gateway, which reads text and images
-// and answers `safe`, or `unsafe` and the hazard codes (`S1` to `S14`) on the
-// next line; gpt-oss-safeguard through the Vercel AI Gateway, which reads text
-// only, and is given the same categories and asked for the same answer. An
-// app that names Llama Guard 4 gets it through either gateway. The call is the app's,
-// on its gateway bill: nothing is reserved from the person's credits for it,
-// and its cost is recorded like any run's, so the Costs tab and the
-// `spendLimit` count it.
+// trained to classify. By default, that is Llama Guard 4, which reads text and
+// images and answers `safe`, or `unsafe` and the hazard codes (`S1` to `S14`)
+// on the next line. A check of text alone through the Vercel AI Gateway goes
+// to gpt-oss-safeguard, which is given the same categories and asked for the
+// same answer: more hosts serve it there, with zero data retention. The call
+// is the app's, on its gateway bill: nothing is reserved from the person's
+// credits for it, and its cost is recorded like any run's, so the Costs tab
+// and the `spendLimit` count it.
 
-/** The classifier the AI domain checks with through the Convex AI Gateway, unless `moderation.model` names another: Llama Guard 4, which reads images too. */
+/** The classifier the AI domain checks with, unless `moderation.model` names another: Llama Guard 4, which reads images too. */
 export { DEFAULT_MODERATION_MODEL }
 
 /**
- * The classifier the AI domain checks with through the Vercel AI Gateway, unless
- * `moderation.model` names another. It reads text only, so a check with
- * images is refused as unchecked until the app names Llama Guard 4.
+ * The classifier of a check of text alone through the Vercel AI Gateway,
+ * unless `moderation.model` names another. It reads no images. It is also the
+ * only one with a host in a pinned region, where a check with images is
+ * refused as unchecked.
  */
 export const VERCEL_MODERATION_MODEL = 'openai/gpt-oss-safeguard-20b'
 
@@ -140,13 +140,11 @@ export interface ModerationLog {
 export interface ModerationOptions {
   /**
    * The classifier, a `provider/model` id or a model object, always used
-   * when named. By default, the one the gateway that answers serves:
-   * `meta-llama/llama-guard-4-12b` through the Convex AI Gateway, which
-   * reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI
-   * Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key,
-   * or the Convex one unable to serve the deployment), which reads text only:
-   * a check with images is then refused as unchecked. Name
-   * `meta-llama/llama-guard-4-12b` to check images through either gateway.
+   * when named. By default, `meta-llama/llama-guard-4-12b`, which reads text
+   * and images, and for text alone through the Vercel AI Gateway
+   * `openai/gpt-oss-safeguard-20b`. With `inferenceRegion`, only the second
+   * has a host in the region: it reads no images, so a check with images is
+   * refused as unchecked until you name an image provider.
    */
   model?: AiModel
   /** The text classifier: `model`'s name beside the providers. Name one or the other. */
@@ -431,9 +429,9 @@ function checkFailure(id: string, error: unknown): Error {
 
 /** Refuse a check with images its classifier cannot read: passing them unread would call them safe. */
 function refuseUnreadImages(id: string, defaulted: boolean): never {
-  // The default reads text only where the Vercel AI Gateway answers.
+  // The default reads text only where a region is pinned.
   const fix = defaulted
-    ? `the Vercel AI Gateway answers here, and its default classifier reads no images: name one that does in defineBackend({ ai: { moderation: { model: '${DEFAULT_MODERATION_MODEL}' } } })`
+    ? 'inference is pinned to a region here, and no default classifier that reads images has a host in it: name an image provider in defineBackend({ ai: { moderation: { contentSafety } } }), or a classifier the region serves in moderation.model'
     : `name a classifier that reads images, such as ${DEFAULT_MODERATION_MODEL}`
   if (!imagesUncheckedNoticed) {
     imagesUncheckedNoticed = true
@@ -445,17 +443,15 @@ function refuseUnreadImages(id: string, defaulted: boolean): never {
 /** A classifier to call: its id, and the route its calls take. */
 interface Classifier { id: string, route: ModelRoute }
 
-/** The Vercel AI Gateway's classifier, under the key a route to it carries. */
-const vercelClassifier = (apiKey: string): Classifier =>
-  ({ id: VERCEL_MODERATION_MODEL, route: { route: 'gateway', id: VERCEL_MODERATION_MODEL, apiKey } })
-
 /**
- * The default classifier, by the gateway that answers: Llama Guard 4
- * through the Convex AI Gateway, gpt-oss-safeguard through the Vercel one.
- * Which answers a `convex` route is known only once its token is asked
+ * The default classifier: Llama Guard 4, and for text alone, or in a pinned
+ * region, gpt-oss-safeguard where the Vercel AI Gateway answers. Which
+ * gateway answers a `convex` route is known only once its token is asked
  * for, so it is asked here, before the prompt is built for either.
  */
-async function defaultClassifier(routing: ModelRouting): Promise<Classifier> {
+async function defaultClassifier(routing: ModelRouting, withImages: boolean): Promise<Classifier> {
+  const id = withImages && routing.region === undefined ? DEFAULT_MODERATION_MODEL : VERCEL_MODERATION_MODEL
+  const vercelClassifier = (apiKey: string): Classifier => ({ id, route: { route: 'gateway', id, apiKey } })
   const route = routeModel(DEFAULT_MODERATION_MODEL, undefined, routing)
   if (route.route === 'gateway') return vercelClassifier(route.apiKey)
   if (route.route !== 'convex') return { id: DEFAULT_MODERATION_MODEL, route }
@@ -548,9 +544,9 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
   const { contentSafety: imageProviders, secondOpinion, knownAbuse } = moderationProvidersOf(config.moderation)
   const policyVersion = config.moderation?.policy?.version
   requireModelId(named, 'defineBackend({ ai: { moderation } })')
-  /** The classifier a check calls: the app's own when it names one, else the answering gateway's. */
-  const classifier = async (): Promise<Classifier> => named === undefined
-    ? defaultClassifier(config.routing)
+  /** The classifier a check calls: the app's own when it names one, else the default for what it reads. */
+  const classifier = async (withImages: boolean): Promise<Classifier> => named === undefined
+    ? defaultClassifier(config.routing, withImages)
     : { id: modelIdOf(named), route: routeModel(named, undefined, config.routing) }
   const policy = moderationPolicy(config.moderation)
 
@@ -687,7 +683,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
    */
   const minorsReading = async (ctx: ModerationCtx, images: readonly ModerationImage[]): Promise<ProviderReading | undefined> => {
     if (imageProviders.some(provider => provider.imageCategories?.includes('minors_sexual'))) return undefined
-    const chosen = await classifier()
+    const chosen = await classifier(true)
     if (!readsImages(named ?? chosen.id)) return undefined
     const read = await askClassifier(ctx, '', images, chosen)
     if (read.flagged && read.codes.length === 0) throw providerRefused(read.model, 'called an image unsafe and named no category')
@@ -697,14 +693,14 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
 
   /** The classifier, once it is known to read images: a text-only one is refused, as passing images unread would call them safe. */
   const imageReader = async (): Promise<Classifier> => {
-    const chosen = await classifier()
+    const chosen = await classifier(true)
     if (!readsImages(named ?? chosen.id)) refuseUnreadImages(chosen.id, named === undefined)
     return chosen
   }
 
   /** The text classifier's verdict on text and images it reads: its codes, and whether it called the content unsafe. */
   const askClassifier = async (ctx: ModerationCtx, text: string, images: readonly ModerationImage[], chosen?: Classifier): Promise<{ flagged: boolean, codes: string[], model: string }> => {
-    const { id, route } = chosen ?? await classifier()
+    const { id, route } = chosen ?? await classifier(images.length > 0)
     // File parts: AI SDK 7 deprecates the image part, and reads an image file the same way.
     const parts = images.map(image => ({ type: 'file' as const, data: image.bytes, mediaType: image.mediaType }))
     const llamaGuard = isLlamaGuard(id)

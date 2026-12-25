@@ -4,8 +4,8 @@
  * until `released` flips. It flips in the release pull request, the one that
  * moves package.json to this line, so the merged docs and the tag agree.
  *
- * An unreleased line lives on its `release/<line>` branch, which deploys as a
- * preview; main holds the released line and serves nuxt-backend.dev
+ * An unreleased line lives on its `release/<line>` branch, which deploys
+ * nowhere; main holds the released line and serves nuxt-backend.dev
  * (website/README.md).
  */
 export const DOCS_VERSION = { line: '0.7.x', released: true } as const

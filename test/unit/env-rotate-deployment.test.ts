@@ -98,7 +98,7 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect(deployment.calls.map(call => call.args)).toEqual([
       ['env', 'get', 'AUTH_SECRET'],
       ['env', 'set', 'AUTH_SECRET'],
-      ['run', '--component', 'backend', 'keys:rotate', '{}'],
+      ['run', '--component', 'backend', 'keys:rotate', JSON.stringify({ keyVersion: VERSION })],
     ])
     const written = deployment.env.get('AUTH_SECRET')!
     expect(written).toMatch(new RegExp(`^${VERSION}:[\\w+/=]{40,},0:${OLD}$`))
@@ -147,7 +147,7 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect(deployment.calls.map(call => call.args)).toEqual([
       ['env', 'get', 'AUTH_SECRET'],
       ['run', '--component', 'backend', 'access:staleInvites', JSON.stringify({ keyVersion: VERSION, now: NOW })],
-      ['run', '--component', 'backend', 'keys:retire', '{}'],
+      ['run', '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: VERSION })],
       ['env', 'set', 'AUTH_SECRET'],
     ])
     expect(output?.steps[0]).toMatchObject({ outcome: 'done', note: '50+ open' })
@@ -163,6 +163,21 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     }
     // Not a refusal: the runner reports the error itself.
     await expect(runRotate(rootDir, 'AUTH_SECRET', {}, print, clock)).rejects.toThrow('the backend component is not mounted')
+  })
+
+  it('still retires a leaked secret on a deployment not pushed since 0.7.1, whose keys take no version', async () => {
+    deployment.env.set('AUTH_SECRET', OLD)
+    const ran: string[] = []
+    for (const fn of ['keys:rotate', 'keys:retire']) {
+      deployment.functions[fn] = (args) => {
+        if ('keyVersion' in args) throw new Error(`convex run exited with code 1: ✖ Failed to run function "${fn}": Error: Server Error ArgumentValidationError: Object contains extra field \`keyVersion\` that is not in the validator. Object: {keyVersion: ${VERSION}.0} Validator: v.object({})`)
+        ran.push(fn)
+        return { expired: 1, kept: 0, removed: 1, signing: 0 }
+      }
+    }
+    expect((await rotate(rootDir, 'AUTH_SECRET', { retire: true }, print, clock)).exitCode).toBe(0)
+    expect(ran).toEqual(['keys:rotate', 'keys:retire'])
+    expect(deployment.env.get('AUTH_SECRET')).toMatch(new RegExp(`^${VERSION}:[\\w+/=]{40,}$`))
   })
 
   it('refuses to rotate the dev deployment with a production deploy key in the shell', async () => {

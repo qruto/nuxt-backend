@@ -90,7 +90,7 @@ It is made for a Nuxt developer or a small team with a product to sell: a tool t
 - **Billing** goes through a merchant of record. It sells in its own name, handles the sales tax and keeps a share of each sale: 5% + 50¢ at Polar. Customers, subscriptions and invoices are records at the provider.
 - **Email, AI, hosting and error reports** each have a service behind them, and most start free.
 
-[What powers each](/docs/start/concepts/capabilities#what-powers-each) has the list, and says what works without an account.
+You need none of these accounts to start. Add each one when you turn on what it powers: [What powers each](/docs/reference/capabilities#what-powers-each) has the list, and says what works without an account.
 
 ### Replacing a provider
 
@@ -114,7 +114,7 @@ Your code never names a provider. It calls `useCredits` or `email.send`, so a ch
   Build Panels, a comic-strip maker, from the starter to production.
   :::
 
-  :::card{icon="i-lucide-play" title="Try the demo" to="/docs/start/playground"}
+  :::card{icon="i-lucide-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
   Panels is live on this site. Sign in with a test address, with nothing to install.
   :::
 

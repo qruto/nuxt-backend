@@ -37,36 +37,28 @@ Run `doctor --prod` after every change to production's variables. It reads the d
 
 ::card-group
   :::card{icon="i-lucide-activity" title="Errors and uptime" to="/docs/operate/monitoring"}
-  Reports from the browser, the server and the backend, alerts, and the health endpoint.
+  Sentry, reports from the browser, the server and the backend, alerts, and the health endpoint.
   :::
 
   :::card{icon="i-lucide-toggle-right" title="Flags and kill switches" to="/docs/operate/flags"}
   Show a feature to some people first, and switch a whole service off.
   :::
 
-  :::card{icon="i-lucide-siren" title="Respond to incidents" to="/docs/operate/runbooks"}
-  Steps for webhooks that fail, a secret that leaked, a provider that is down.
-  :::
-
-  :::card{icon="i-lucide-repeat" title="Replay webhooks" to="/docs/operate/replay"}
-  Get a payment or an email event back after it was missed.
-  :::
-
-  :::card{icon="i-lucide-database-backup" title="Back up and restore" to="/docs/operate/backup"}
-  Keep a copy of your data, and go back to it.
+  :::card{icon="i-lucide-siren" title="Incidents and backups" to="/docs/operate/runbooks"}
+  Steps for webhooks that fail, a secret that leaked, a provider that is down. How to back up, restore and roll back.
   :::
 
   :::card{icon="i-lucide-life-buoy" title="Troubleshooting" to="/docs/operate/troubleshooting"}
   Fixes by what you see, every log code, and where to ask.
   :::
 
-  :::card{icon="i-lucide-package-check" title="Releases" to="/docs/operate/releases"}
-  What changed, what stays stable, and how to upgrade.
+  :::card{icon="i-lucide-package-check" title="Upgrade" to="/docs/operate/releases/upgrade"}
+  How to move to a new release. The [changelog](/docs/operate/releases/changelog) says what changed, and [Stability](/docs/operate/releases/stability) what stays.
   :::
 ::
 
 ## Related
 
-- [Production checklist](/docs/ship/checklist): what to check before the first visitor.
+- [Production checklist](/docs/ship#prepare-for-launch): what to check before the first visitor.
 - [Diagnostics](/docs/reference/cli/diagnostics): every finding of `doctor`.
-- [Capabilities](/docs/start/concepts/capabilities#what-powers-each): the provider behind each capability, with its own page.
+- [Capabilities](/docs/reference/capabilities#what-powers-each): the provider behind each capability, with its own page.

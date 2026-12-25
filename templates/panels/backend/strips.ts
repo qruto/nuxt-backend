@@ -55,6 +55,19 @@ export const get = member.query({
   },
 })
 
+// The strips whose idea has the words typed, best match first, as you type:
+// the page reads it with `useSearch`. The index is searched within the
+// caller's workspace, so no one finds another workspace's strip.
+export const find = member.query({
+  args: { query: v.string() },
+  returns: v.array(strip),
+  handler: (ctx, { query }) =>
+    ctx.db
+      .query('strips')
+      .withSearchIndex('search_idea', q => q.search('idea', query).eq('workspaceId', ctx.workspace.id).eq('hidden', undefined))
+      .take(50),
+})
+
 /**
  * What drawing the strip costs, as its button says: on the demo a canned
  * idea is a free copy once its panels are in the cache, and `null` (no
@@ -102,7 +115,7 @@ export const create = member.mutation({
       text = idea!.trim()
       if (text.length < 3 || text.length > 200) throw backendError('invalid_input', { field: 'idea', reason: 'idea_length' })
     }
-    return ctx.db.insert('strips', {
+    const id = await ctx.db.insert('strips', {
       workspaceId: ctx.workspace.id,
       authorId: ctx.user.id,
       authorEmail: ctx.user.email,
@@ -111,6 +124,9 @@ export const create = member.mutation({
       status: 'draft',
       panels: [],
     })
+    // Ticks the first task of the checklist (activation.ts).
+    await events.recordBackendEvent(ctx, { type: 'app.strip_started', subjectId: ctx.user.id, entityId: ctx.workspace.id, targetId: id })
+    return id
   },
 })
 

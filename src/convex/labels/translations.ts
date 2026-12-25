@@ -102,7 +102,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         summary: 'Запрос: {details}.',
         device: '{browser} на {os}',
         place: 'рядом с {place}',
-        time: 'в {time}',
+        time: '{time}',
       },
       newDevice: {
         subject: 'Новый вход в ваш аккаунт',
@@ -197,7 +197,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         subject: 'Вы в списке ожидания',
         intro: 'Ваше место в списке ожидания: {position} из {total}.',
         introUnplaced: 'Вы в списке ожидания.',
-        note: 'Мы допускаем людей волнами и можем допускать и по другим критериям. Ваше место может меняться. По этой ссылке его можно проверить в любой момент. Код для входа ей не нужен, поэтому никому не пересылайте это письмо.',
+        note: 'Мы открываем доступ волнами и можем учитывать другие критерии. Ваше место может меняться. По этой ссылке его можно проверить в любой момент. Код для входа ей не нужен, поэтому никому не пересылайте это письмо.',
         action: 'Посмотреть своё место',
       },
       waitlistFriendJoined: {
@@ -220,8 +220,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         privacy: 'Как {brand} обращается с вашими данными: {url}',
       },
       waitlistAdmitted: {
-        subject: 'Вы допущены',
-        intro: 'Вы допущены. Зарегистрируйтесь с тем адресом почты, с которым записывались.',
+        subject: 'Доступ открыт',
+        intro: 'Доступ открыт. Зарегистрируйтесь с тем адресом почты, с которым записывались.',
         action: 'Зарегистрироваться',
       },
       noticeReceived: {
@@ -269,7 +269,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       bellNameUnreadMore: 'Уведомления, непрочитанных больше {count}',
       countMore: '{count}+',
       listName: 'Уведомления',
-      markAllRead: 'Прочитать все',
+      markAllRead: 'Отметить все прочитанными',
       markingRead: 'Отмечаем прочитанными…',
       markRead: 'Отметить прочитанным',
       unreadMark: 'Не прочитано',
@@ -357,7 +357,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           body: 'Заказ на {amount} оплачен.',
         },
         order_refunded: {
-          title: 'Заказ возвращён',
+          title: 'Деньги за заказ возвращены',
           body: 'Возвращено: {amount}.',
         },
         credits_low: {
@@ -412,8 +412,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           bodyYours: 'Ваш подаренный тариф больше не действует.',
         },
         refunded: {
-          title: 'Подарок возвращён',
-          body: 'Деньги вернули до того, как подарок кто-то получил.',
+          title: 'Деньги за подарок возвращены',
+          body: 'Возврат сделан до того, как подарок кто-то получил.',
         },
       },
       referral: {
@@ -504,7 +504,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
     email: {
       layout: {
         sentBy: 'Gesendet von {brand}',
-        unsubscribe: 'Abmelden',
+        unsubscribe: 'Abbestellen',
       },
       link: {
         fallback: 'Oder fügen Sie diesen Link in Ihren Browser ein:',
@@ -542,8 +542,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         },
         checkoutAbandoned: {
           subject: 'Noch am Überlegen?',
-          heading: 'Ihr Checkout wartet',
-          body: 'Sie haben gestern einen Checkout begonnen, aber nicht abgeschlossen. Machen Sie weiter, wann immer Sie bereit sind.',
+          heading: 'Ihr Kauf wartet noch',
+          body: 'Sie haben gestern einen Kauf begonnen, aber nicht abgeschlossen. Machen Sie weiter, wann immer Sie bereit sind.',
           action: 'Tarife ansehen',
         },
         winBack: {
@@ -597,7 +597,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         summary: 'Angefordert von {details}.',
         device: '{browser} unter {os}',
         place: 'in der Nähe von {place}',
-        time: 'um {time}',
+        time: 'am {time}',
       },
       newDevice: {
         subject: 'Neue Anmeldung bei Ihrem Konto',
@@ -664,7 +664,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         intro: 'Der Tarif {plan}, den {workspace} geschenkt bekommen hat, endet am {date}. Behalten Sie ihn, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde.',
         action: '{plan} behalten',
         workspace: 'Ihr Workspace',
-        trialIntro: 'Die Testphase von {plan} für {workspace} endet am {date}. Behalten Sie {plan}, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde.',
+        trialIntro: 'Die Testphase von {plan}, die {workspace} nutzt, endet am {date}. Behalten Sie {plan}, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde.',
       },
       renewalReminder: {
         subject: 'Ihr Tarif {plan} verlängert sich automatisch',
@@ -692,7 +692,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         subject: 'Sie stehen auf der Warteliste',
         intro: 'Sie sind Nr. {position} von {total} auf der Warteliste.',
         introUnplaced: 'Sie stehen auf der Warteliste.',
-        note: 'Wir lassen in Wellen zu und können auch nach anderen Kriterien zulassen. Ihr Platz kann sich ändern. Über diesen Link können Sie ihn jederzeit prüfen. Er braucht keinen Anmeldecode, also geben Sie diese E-Mail nicht weiter.',
+        note: 'Wir vergeben den Zugang in Wellen und können dabei auch andere Kriterien berücksichtigen. Ihr Platz kann sich ändern. Über diesen Link können Sie ihn jederzeit prüfen. Er braucht keinen Anmeldecode, also geben Sie diese E-Mail nicht weiter.',
         action: 'Ihren Platz ansehen',
       },
       waitlistFriendJoined: {
@@ -871,9 +871,9 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           titleYours: 'Ihr Tarif bleibt bestehen',
         },
         contract_withdrawn: {
-          title: 'Von einem Kauf wurde zurückgetreten',
-          body: '{actor} ist vom Tarif von {workspace} zurückgetreten.',
-          bodyYours: '{actor} ist von Ihrem Tarif zurückgetreten.',
+          title: 'Ein Kauf wurde widerrufen',
+          body: '{actor} hat den Tarif von {workspace} widerrufen.',
+          bodyYours: '{actor} hat Ihren Tarif widerrufen.',
         },
         trial_pass_started: {
           title: 'Ihre Testphase hat begonnen',
@@ -898,7 +898,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         },
         pass_ending: {
           title: 'Ein Tarifpass endet in einer Woche',
-          body: 'Wählen Sie den Tarif für {workspace}, um ihn zu behalten.',
+          body: 'Wählen Sie in {workspace} den Tarif, um ihn zu behalten.',
           bodyYours: 'Wählen Sie den Tarif, um ihn zu behalten.',
         },
         pass_ended: {
@@ -947,7 +947,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       profile: {
         heading: 'Über Sie',
-        intro: 'So sehen Sie Ihre Teammitglieder.',
+        intro: 'So werden Sie Ihren Teammitgliedern angezeigt.',
         name: 'Ihr Name',
         image: 'Bildadresse (optional)',
         imageHint: 'Ein Link zu einem Bild, beginnend mit https://',
@@ -959,7 +959,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         name: 'Name des Workspaces',
         invitedTo: 'Sie wurden zu {workspace} eingeladen.',
         accept: '{workspace} beitreten',
-        accepting: 'Wird beigetreten…',
+        accepting: 'Beitritt läuft…',
         joined: 'Sie sind {workspace} beigetreten.',
         declined: 'Einladung abgelehnt.',
         decline: 'Nicht jetzt',
@@ -999,7 +999,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
     email: {
       layout: {
         sentBy: 'Enviado por {brand}',
-        unsubscribe: 'Cancelar suscripción',
+        unsubscribe: 'Darse de baja',
       },
       link: {
         fallback: 'O pega este enlace en tu navegador:',
@@ -1092,11 +1092,11 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         summary: 'Solicitado desde {details}.',
         device: '{browser} en {os}',
         place: 'cerca de {place}',
-        time: 'a las {time}',
+        time: 'el {time}',
       },
       newDevice: {
         subject: 'Nuevo inicio de sesión en tu cuenta',
-        intro: 'Se acaba de iniciar sesión en tu cuenta desde un dispositivo que no había usado antes.',
+        intro: 'Se acaba de iniciar sesión en tu cuenta desde un dispositivo que no se había usado antes.',
         warning: 'Si no fuiste tú, cierra la sesión de ese dispositivo ahora.',
         action: 'Revisar tus dispositivos',
       },
@@ -1239,7 +1239,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         notice: 'Actuamos a raíz de una denuncia enviada mediante nuestro formulario de denuncia.',
         reports: 'Actuamos a raíz de denuncias de personas que usan la app.',
         illegal: 'Determinamos que el contenido es ilegal.',
-        terms: 'Determinamos que el contenido incumple nuestros términos.',
+        terms: 'Determinamos que el contenido incumple nuestras condiciones.',
         person: 'Esta decisión la tomó una persona de nuestro equipo; ninguna herramienta automatizada la tomó.',
         appeal: 'Puedes recurrir esta decisión hasta el {date}.',
         action: 'Recurrir la decisión',
@@ -1527,7 +1527,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         trialEnding: {
           subject: 'Votre essai se termine dans 7 jours',
           heading: 'Votre essai se termine dans une semaine',
-          body: 'Votre forfait se poursuit à la fin de l’essai. Vous pouvez le modifier ou l’annuler à tout moment d’ici là.',
+          body: 'Votre forfait se poursuit à la fin de l’essai. Vous pouvez le modifier ou le résilier à tout moment d’ici là.',
           action: 'Consulter votre forfait',
         },
         checkoutAbandoned: {
@@ -1587,21 +1587,21 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         summary: 'Demandé depuis {details}.',
         device: '{browser} sur {os}',
         place: 'près de {place}',
-        time: 'à {time}',
+        time: 'le {time}',
       },
       newDevice: {
         subject: 'Nouvelle connexion à votre compte',
-        intro: 'Votre compte vient d’être connecté depuis un appareil qu’il n’avait jamais utilisé.',
+        intro: 'Quelqu’un vient de se connecter à votre compte depuis un appareil qui n’avait jamais été utilisé.',
         warning: 'Si ce n’était pas vous, déconnectez cet appareil dès maintenant.',
         action: 'Vérifier vos appareils',
       },
       accountBanned: {
         subject: 'Votre compte est banni',
         intro: 'Nous avons banni votre compte. Vous ne pouvez pas vous connecter tant que nous n’avons pas levé cette mesure.',
-        introUntil: 'Nous avons banni votre compte. Cette mesure prend fin le {date} ; d’ici là, vous ne pouvez pas vous connecter.',
-        reason: 'Motif : {reason}',
+        introUntil: 'Nous avons banni votre compte. Cette mesure prend fin le {date} ; d’ici là, vous ne pouvez pas vous connecter.',
+        reason: 'Motif : {reason}',
         withheld: 'Nous ne pouvons pas vous en indiquer le motif.',
-        person: 'Cette décision a été prise par une personne de notre équipe ; aucun outil automatisé ne l’a prise.',
+        person: 'Cette décision a été prise par une personne de notre équipe ; aucun outil automatisé ne l’a prise.',
         contest: 'Si vous pensez que c’est une erreur, écrivez-nous et expliquez pourquoi. Notre politique de confidentialité indique comment nous joindre.',
         action: 'Comment nous joindre',
         redress: 'Vous pouvez également soumettre la décision à un tribunal. Pour un contenu publié sur une plateforme dans l’UE, un organe certifié de règlement extrajudiciaire des litiges peut aussi l’examiner.',
@@ -1673,7 +1673,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         next: 'Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
       },
       purchaseConfirmation: {
-        subject: 'Votre achat : {item}',
+        subject: 'Votre achat : {item}',
         intro: 'Vous avez acheté {item} le {at} (UTC).',
         consent: 'Au moment de payer, vous avez demandé que l’accès commence immédiatement et confirmé que vous perdez alors votre droit de rétractation pour cet achat.',
         receipt: 'Le reçu de votre paiement arrive dans un e-mail séparé.',
@@ -1687,7 +1687,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistFriendJoined: {
         subject: 'Un ami s’est inscrit avec votre lien',
-        intro: 'Un ami s’est inscrit sur la liste d’attente avec votre lien. {count} ami inscrit jusqu’ici. | Un ami s’est inscrit sur la liste d’attente avec votre lien. Amis inscrits jusqu’ici : {count}.',
+        intro: 'Un ami s’est inscrit sur la liste d’attente avec votre lien. {count} ami inscrit jusqu’ici. | Un ami s’est inscrit sur la liste d’attente avec votre lien. Amis inscrits jusqu’ici : {count}.',
         note: 'Chaque ami qui s’inscrit avec votre lien vous fait avancer dans la file.',
         action: 'Voir votre place',
       },
@@ -1759,7 +1759,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       markRead: 'Marquer comme lu',
       unreadMark: 'Non lu',
       emptyInbox: 'Vous êtes à jour.',
-      loadMore: 'Afficher plus ancien',
+      loadMore: 'Afficher les plus anciennes',
       loadingInbox: 'Chargement des notifications…',
       closeInbox: 'Fermer',
       actorSomeone: 'Quelqu’un',
@@ -1824,7 +1824,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           bodyYours: 'Votre forfait est actif.',
         },
         subscription_canceled: {
-          title: 'Un abonnement a été annulé',
+          title: 'Un abonnement a été résilié',
           body: 'Il reste actif jusqu’à la fin de la période.',
         },
         subscription_revoked: {
@@ -1847,7 +1847,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         },
         credits_low: {
           title: 'Vos {unit} s’épuisent',
-          body: 'Solde restant dans {workspace} : {balance} {unit}.',
+          body: 'Solde restant dans {workspace} : {balance} {unit}.',
           bodyYours: 'Il vous reste {balance} {unit}.',
         },
         credits_exhausted: {
@@ -1857,7 +1857,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         },
         save_offer_accepted: {
           title: 'Le forfait de {workspace} est conservé',
-          body: '{actor} a accepté une offre au lieu d’annuler.',
+          body: '{actor} a accepté une offre au lieu de résilier.',
           titleYours: 'Votre forfait est conservé',
         },
         contract_withdrawn: {

@@ -15,7 +15,7 @@ interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'acti
 const rows = manifest.functions as Row[]
 
 /** The domains, every one of whose functions is on the package's builder. */
-const ON_THE_BUILDER = ['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'notifications', 'presence', 'referrals', 'storage', 'waitlist', 'webhooks']
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'presence', 'referrals', 'storage', 'waitlist', 'webhooks']
 
 describe('the package\'s functions on its builder', () => {
   it('lists every domain', () => {
@@ -150,6 +150,7 @@ const EXPECTED: Record<string, string> = {
   getOnboarding: 'user',
   getPricing: 'public',
   getPushConfig: 'public',
+  getRateLimit: 'user',
   ensureReferralCode: 'user+sensitive',
   getReferralPreview: 'public',
   getReferrals: 'user',

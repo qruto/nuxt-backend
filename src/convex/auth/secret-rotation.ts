@@ -1,5 +1,8 @@
-import { type AuthLibrarySecretConfig, contextSecrets } from '../core/secrets.js'
+import { createAuthMiddleware } from 'better-auth/api'
+import { createJwk } from 'better-auth/plugins/jwt'
+import { type AuthLibrarySecretConfig, contextSecrets, keySecretVersion } from '../core/secrets.js'
 import type { DefaultAuthPlugin } from './plugins.js'
+import type { AuthHookCtx } from './request-session.js'
 
 // While `nuxt-backend env rotate AUTH_SECRET` keeps a previous secret, the
 // session cookie a browser holds (and the session token a client sends as a
@@ -8,6 +11,11 @@ import type { DefaultAuthPlugin } from './plugins.js'
 // re-signs such a value with the current secret before the request is
 // handled: nobody is signed out, and the next session refresh writes a
 // cookie signed with the current secret.
+//
+// The keys that sign session tokens rotate with the secret, and Convex keeps
+// a key set it read for up to ten minutes. The plugin makes the current
+// secret's key before the key set is answered, so the first set Convex reads
+// after a rotation (at a URL of its own, auth.config.ts) already holds it.
 
 const encoder = new TextEncoder()
 
@@ -76,13 +84,30 @@ async function resignedCookies(header: string, secrets: readonly string[]): Prom
   return changed ? pairs.join('; ') : null
 }
 
+/** The algorithm of the key Convex tokens are signed with: the one `defineAuthConfig` names. */
+const CONVEX_KEYS = { jwks: { keyPairConfig: { alg: 'RS256' as const } } }
+
+/**
+ * Before the key set is answered: make the current secret's signing key when
+ * there is none. A plain secret's first key is made by the route itself.
+ */
+async function ensureSigningKey(ctx: AuthHookCtx): Promise<void> {
+  const config = (ctx.context as { secretConfig?: AuthLibrarySecretConfig }).secretConfig
+  if (!config || typeof config === 'string') return
+  const keys = await ctx.context.adapter.findMany<{ privateKey: string, alg?: string | null, expiresAt?: Date | number | null }>({ model: 'jwks' })
+  const now = Date.now()
+  const signs = (key: typeof keys[number]) => key.alg === CONVEX_KEYS.jwks.keyPairConfig.alg && (!key.expiresAt || Number(key.expiresAt) > now)
+  if (keys.some(key => signs(key) && keySecretVersion(key.privateKey) === config.currentVersion)) return
+  await createJwk(ctx as unknown as Parameters<typeof createJwk>[0], CONVEX_KEYS)
+}
+
 /** The plugin's id: the component adapter lists it too, so both plugin sets stay one. */
 export const SECRET_ROTATION_PLUGIN_ID = 'nuxt-backend-secret-rotation'
 
 /**
  * The plugin that keeps sessions signed before a rotation working until the
- * previous secret retires. It does nothing while `AUTH_SECRET` holds one
- * secret.
+ * previous secret retires, and publishes the new secret's signing key before
+ * Convex needs it. It does nothing while `AUTH_SECRET` holds a plain secret.
  */
 export function secretRotationPlugin(): DefaultAuthPlugin {
   return {
@@ -108,6 +133,12 @@ export function secretRotationPlugin(): DefaultAuthPlugin {
       }
       if (!changed) return
       return { request: new Request(request, { headers }) }
+    },
+    hooks: {
+      before: [{
+        matcher: (ctx: { path?: string }) => ctx.path === '/convex/jwks',
+        handler: createAuthMiddleware(ensureSigningKey),
+      }],
     },
   } as unknown as DefaultAuthPlugin
 }

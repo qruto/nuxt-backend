@@ -170,6 +170,65 @@ agent files and skills.
 | `LegalDetailView` | `UseLegalDetailReturn` |
 | `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
+## [A chat's reply can take 4,000 tokens, and Vercel's gateway checks images](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-chats-reply-can-take-4000-tokens-and-vercels-gateway-checks-images)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `maxOutputTokens` | `maxOutputTokens: 1000` | reshaped | the default of a chat that leaves it out is 4000, up from 1000: raise the chat's `cost.estimate`, or set 1000 to keep the old cap |
+
+## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useAuthForm()` | `import { useAuthForm } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useReauthenticateDialog()` | `import { useReauthenticateDialog } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useConsentPrompt()` | `import { useConsentPrompt } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useOnboardingFlow()` | `import { useOnboardingFlow } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useHowDidYouHear()` | `import { useHowDidYouHear } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useProfileSettings()` | `import { useProfileSettings } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useSecuritySettings()` | `import { useSecuritySettings } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useAccountData()` | `import { useAccountData } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useWorkspaceSettings()` | `import { useWorkspaceSettings } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useAcceptInvitation()` | `import { useAcceptInvitation } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useAdminUsers()` | `import { useAdminUsers } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useAdminWorkspaces()` | `import { useAdminWorkspaces } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `usePricingTable()` | `import { usePricingTable } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useWorkspaceBilling()` | `import { useWorkspaceBilling } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useBillingCheckoutLink()` | `import { useBillingCheckoutLink } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useBillingPortalLink()` | `import { useBillingPortalLink } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useUpgradePrompt()` | `import { useUpgradePrompt } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useCancelFlow()` | `import { useCancelFlow } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useWithdrawalButton()` | `import { useWithdrawalButton } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useGiftForm()` | `import { useGiftForm } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useGiftList()` | `import { useGiftList } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useNotificationInbox()` | `import { useNotificationInbox } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useContactForm()` | `import { useContactForm } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useUploadField()` | `import { useUploadField } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useAiLabel()` | `import { useAiLabel } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useAppShell()` | `import { useAppShell } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useGate()` | `import { useGate } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useBackendNotices()` | `import { useBackendNotices } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useAccessDenied()` | `import { useAccessDenied } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useConnectionStatus()` | `import { useConnectionStatus } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useLegalProcessors()` | `import { useLegalProcessors } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useLegalStorage()` | `import { useLegalStorage } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useLegalDetail()` | `import { useLegalDetail } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useLegalVersion()` | `import { useLegalVersion } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useLegalContactPoints()` | `import { useLegalContactPoints } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+| `useLegalModeration()` | `import { useLegalModeration } from '#backend/headless'` | reshaped | the same composable, no longer auto-imported: add the import, and its types come from there too |
+
+## [`useRateLimit` is the package's own](https://nuxt-backend.dev/docs/operate/releases/upgrade#useratelimit-is-the-packages-own)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useRateLimit()` | `useRateLimit('sendMessage')` | reshaped | only in an app that lists @convex-dev/rate-limiter, which had nuxt-convex-module's: with a RateLimiter of your own, import that one from nuxt-convex-module/rate-limiter/client; the new one takes the name of a limit in `limits` of defineBackend |
+
+## [The backend tab needs Nuxt DevTools 4](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-backend-tab-needs-nuxt-devtools-4)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `@nuxt/devtools@3` | `@nuxt/devtools@4` | reshaped | DevTools 3 doesn't show the Backend tab: update the package in an app that lists it, or let Nuxt install version 4 |
+
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
 | Was | Now | Change | Note |

@@ -10,11 +10,6 @@ export const preferences: readonly Composable[] = [
   { name: 'useEmailLink', from: './runtime/email/composables/use-email-link' },
 ]
 
-/** The contact form. */
-export const contact: readonly Composable[] = [
-  { name: 'useContactForm', from: './runtime/email/composables/use-contact-form' },
-]
-
 /** The support inbox, for an administrator. */
 export const support: readonly Composable[] = [
   { name: 'useAdminInbox', from: './runtime/email/composables/use-admin-inbox' },

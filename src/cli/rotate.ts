@@ -7,8 +7,11 @@
  *
  * - `AUTH_SECRET` is versioned (src/convex/core/secrets.ts): the new value
  *   signs from now on, the old one verifies for 30 days, and the session
- *   signing keys rotate with it (`keys:rotate`). A later run retires the
- *   old one once the window passed; `--retire` retires it at once.
+ *   signing keys rotate with it (`keys:rotate`). Convex reads the key set
+ *   afresh at each write of the secret, whose versions its URL names
+ *   (src/convex/auth.config.ts), so it knows a new key before it meets it.
+ *   A later run retires the old one once the window passed; `--retire`
+ *   retires it at once.
  * - `EMAIL_WEBHOOK_SECRET` rotates at the email provider, which signs with
  *   the new and the old secret for 24 hours; the deployment takes the new.
  * - `BILLING_WEBHOOK_SECRET` is reset at the billing provider, through the
@@ -69,7 +72,8 @@ export interface RotateReport {
 export interface RotateDeps {
   getEnv?: (rootDir: string, name: string, prod: boolean) => Promise<string | null>
   setEnv?: (rootDir: string, name: string, value: string, prod: boolean) => Promise<void>
-  runKeys?: (rootDir: string, fn: 'rotate' | 'retire', prod: boolean) => Promise<{ expired?: number, removed?: number }>
+  /** Expire or remove the session signing keys of the secrets before `keyVersion`. */
+  runKeys?: (rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean) => Promise<{ expired?: number, removed?: number }>
   /** The open invite codes and links still hashed under an `AUTH_SECRET` older than `keyVersion` (`access:staleInvites`). */
   staleInvites?: (rootDir: string, keyVersion: number, now: number, prod: boolean) => Promise<{ count: number, more: boolean }>
   emailSync?: typeof runEmailSync
@@ -91,9 +95,19 @@ async function deploymentValue(rootDir: string, name: string, prod: boolean): Pr
   return stdout.trim() || null
 }
 
-async function runKeys(rootDir: string, fn: 'rotate' | 'retire', prod: boolean): Promise<{ expired?: number, removed?: number }> {
-  const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, '{}'])
-  return JSON.parse(stdout) as { expired?: number, removed?: number }
+async function runKeys(rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean): Promise<{ expired?: number, removed?: number }> {
+  const run = async (args: Record<string, unknown>) => {
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, JSON.stringify(args)])
+    return JSON.parse(stdout) as { expired?: number, removed?: number }
+  }
+  try {
+    return await run({ keyVersion })
+  }
+  catch (error) {
+    // A deployment not pushed since 0.7.1 takes no version, and rotates every key: a leaked secret must not wait for a deploy.
+    if (error instanceof Error && error.message.includes('extra field `keyVersion`')) return run({})
+    throw error
+  }
 }
 
 async function staleInvites(rootDir: string, keyVersion: number, now: number, prod: boolean): Promise<{ count: number, more: boolean }> {
@@ -150,9 +164,9 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
     output.steps.push(entry)
     print(`  ${entry.outcome.padEnd(8)} ${entry.step}${entry.note ? ` — ${entry.note}` : ''}`)
   }
-  const keys = async (fn: 'rotate' | 'retire', description: string) => {
+  const keys = async (fn: 'rotate' | 'retire', keyVersion: number, description: string) => {
     if (dryRun) return step({ step: description, outcome: 'planned' })
-    const { expired = 0, removed = 0 } = await deps.runKeys(rootDir, fn, prod)
+    const { expired = 0, removed = 0 } = await deps.runKeys(rootDir, fn, keyVersion, prod)
     step({ step: description, outcome: 'done', note: fn === 'rotate' ? `${expired} expired` : `${removed} removed` })
   }
   return {
@@ -179,8 +193,8 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
         print('  Warning: the open invite codes under the old AUTH_SECRET could not be counted. Any not used since the rotation stop working when it retires.')
       }
     },
-    rotateKeys: () => keys('rotate', 'expire the session signing keys (keys:rotate): the next token is signed with a new key, the old keys stay published'),
-    retireKeys: () => keys('retire', 'remove the session signing keys the rotation expired (keys:retire)'),
+    rotateKeys: (keyVersion: number) => keys('rotate', keyVersion, 'expire the session signing keys (keys:rotate): the next token is signed with a new key, the old keys stay published'),
+    retireKeys: (keyVersion: number) => keys('retire', keyVersion, 'remove the session signing keys the rotation expired (keys:retire)'),
   }
 }
 
@@ -191,8 +205,9 @@ async function retirePrevious(current: AuthSecrets, steps: ReturnType<typeof aut
     throw refusal(`A rotation is under way: the previous AUTH_SECRET verifies until ${new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()}. Run \`env rotate AUTH_SECRET\` again then to retire it, or now with --retire.`)
   }
   await steps.countStaleInvites(signing.version)
-  // The keys first: none is left encrypted with the secret about to go.
-  await steps.retireKeys()
+  // The keys first: none is left encrypted with the secret about to go, and
+  // the set Convex reads after the write holds the current one alone.
+  await steps.retireKeys(signing.version)
   await steps.write('retire the previous AUTH_SECRET: the current one alone signs and verifies', formatAuthSecret([signing]))
 }
 
@@ -209,15 +224,16 @@ async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>,
     await retirePrevious(current, steps, { retire, now })
     return { ...output, state: finished }
   }
-  const signing: AuthSecretEntry = { version: versionAt(now), value: deps.newSecret() }
   const kept: AuthSecretEntry = current.entries ? current.entries[0]! : { version: 0, value: current.current }
+  // Always above the one it replaces, whatever clock wrote that: the keys go by the version.
+  const signing: AuthSecretEntry = { version: Math.max(versionAt(now), kept.version + 1), value: deps.newSecret() }
   // The new secret first, so the key made next is encrypted with it; then the keys rotate.
   await steps.write('set a new AUTH_SECRET beside the old one: the new one signs, the old one still verifies', formatAuthSecret([signing, kept]))
-  await steps.rotateKeys()
+  await steps.rotateKeys(signing.version)
   if (retire) {
     // After a leak: the old value stops now. Sessions and links it signed stop with it.
     await steps.countStaleInvites(signing.version)
-    await steps.retireKeys()
+    await steps.retireKeys(signing.version)
     await steps.write('retire the old AUTH_SECRET at once (--retire): sessions and links it signed stop working', formatAuthSecret([signing]))
     return { ...output, state: finished }
   }

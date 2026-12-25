@@ -888,11 +888,11 @@ export function resolveBrand(brand: EmailRenderOptions['brand'], env: EmailEnvir
   return { name, url, ...(logo ? { logo } : {}) }
 }
 
-/** The count a label's `{unit}` agrees with: its `count`, else the `balance` it names, else several. */
-function unitCount(params: LabelParams | undefined): number {
+/** The count the `{unit}` of `label` agrees with: the `{count}`, else the `{balance}`, it shows beside it, else several. */
+function unitCount(label: string, params: LabelParams | undefined): number {
   for (const name of ['count', 'balance']) {
     const value = Number(params?.[name])
-    if (params?.[name] !== undefined && Number.isFinite(value)) return value
+    if (label.includes(`{${name}}`) && params?.[name] !== undefined && Number.isFinite(value)) return value
   }
   return UNIT_SEVERAL
 }
@@ -921,8 +921,9 @@ function pluralCategory(locale: string, count: number): string {
  * words, `backend.notifications.<kind>.title`, at `notifications.<kind>.title`),
  * then the root of the same messages, then `defaultLocale`'s, then `en`'s.
  * A label that says `{unit}` when the caller passes none reads the
- * `credits.unit` word, through the same sources, in the plural form its
- * `count` (else `balance`) takes. An unknown key comes back as itself.
+ * `credits.unit` word, through the same sources, in the plural form of the
+ * `{count}` (else `{balance}`) the label shows, and in the form for several
+ * when it shows neither. An unknown key comes back as itself.
  *
  * @internal
  */
@@ -958,7 +959,7 @@ export function emailTranslate(messages: EmailMessages | undefined, locale: stri
     const found = message(key)
     if (found === undefined) return key
     if (!found.includes('{unit}') || (params !== undefined && Object.hasOwn(params, 'unit'))) return formatLabel(found, params)
-    const unit = message(`credits.unit.${pluralCategory(locale, unitCount(params))}`) ?? message('credits.unit.other') ?? ''
+    const unit = message(`credits.unit.${pluralCategory(locale, unitCount(found, params))}`) ?? message('credits.unit.other') ?? ''
     return formatLabel(found, { ...params, unit })
   }
   return translate

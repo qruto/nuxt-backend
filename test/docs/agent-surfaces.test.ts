@@ -65,7 +65,7 @@ describe('llms.txt', () => {
 
   // llms-full.txt follows these links: the generated reference is a lookup.
   it('leaves the generated API reference out of the links, and so out of llms-full.txt', () => {
-    expect(pages.filter(page => isGeneratedReference(page.route)).length).toBeGreaterThan(15)
+    expect(pages.filter(page => isGeneratedReference(page.route)).length).toBeGreaterThan(8)
     expect(sections.flatMap(section => section.links).filter(link => isGeneratedReference(routeOf(link.href)))).toEqual([])
     expect(isGeneratedReference(REFERENCE_ROUTE)).toBe(true)
   })

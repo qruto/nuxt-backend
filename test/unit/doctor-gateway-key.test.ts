@@ -33,7 +33,7 @@ function app({ deployment, backend }: { deployment: string, backend: Record<stri
 
 const NAMES_A_MODEL = {
   'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { model: 'openai/gpt-5-mini' } })\n`,
-  'chat.ts': `export const chat = ai.stream({ name: 'chat', model: "anthropic/claude-sonnet-4.5", handler: async (ctx) => {} })\n`,
+  'chat.ts': `export const chat = ai.stream({ name: 'chat', model: "anthropic/claude-sonnet-5.6", handler: async (ctx) => {} })\n`,
 }
 
 async function keyFinding(options: { prod?: boolean } = {}) {
@@ -57,7 +57,7 @@ afterEach(() => {
 describe('the models a backend names', () => {
   it('reads provider/model ids from model options and ctx.model() calls, once each', () => {
     app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, 'more.ts': `generateText({ model: ctx.model('openai/gpt-5-mini') })\n` } })
-    expect(namedModels(rootDir)).toEqual(['anthropic/claude-sonnet-4.5', 'openai/gpt-5-mini'])
+    expect(namedModels(rootDir)).toEqual(['anthropic/claude-sonnet-5.6', 'openai/gpt-5-mini'])
   })
 
   it('reads ids with the runtime\'s own pattern', () => {
@@ -93,7 +93,7 @@ describe('doctor\'s gateway key finding', () => {
     app({ deployment: 'dev:happy-otter-123', backend: NAMES_A_MODEL })
     const found = await keyFinding()
     expect(found).toMatchObject({ capability: 'ai', status: 'warn' })
-    expect(found.message).toContain('anthropic/claude-sonnet-4.5 and openai/gpt-5-mini')
+    expect(found.message).toContain('anthropic/claude-sonnet-5.6 and openai/gpt-5-mini')
     expect(found.fixHint).toContain('npx nuxt-backend env push')
   })
 
@@ -272,15 +272,20 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
       }
     })
 
-    it('warns when the backend checks images and the Vercel AI Gateway answers its default classifier', async () => {
+    it('warns when the backend checks images in a pinned region, where its default classifier reads text only', async () => {
       const imagesFinding = async () => (await runDoctorChecks(rootDir, { prod: false, only: ['ai'] })).find(found => found.id === 'ai-moderation-images')!
       const uploads = { 'uploads.ts': `export const check = action({ handler: async (ctx, { id }) => ai.requireSafe(ctx, { images: [id] }) })\n` }
       deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
       installProvider()
+      const pinned = `, inferenceRegion: 'eu'`
+      app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`, pinned), ...uploads } })
+      expect(await imagesFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('openai/gpt-oss-safeguard-20b, which reads text only'), fixHint: expect.stringContaining('contentSafety') })
+      for (const moderation of [`model: 'acme/vision-guard'`, `contentSafety: { provider: 'azure', region: 'francecentral' }`]) {
+        app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`, `${pinned}, moderation: { ${moderation} }`), ...uploads } })
+        expect((await imagesFinding()).status).toBe('pass')
+      }
       app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`), ...uploads } })
-      expect(await imagesFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('openai/gpt-oss-safeguard-20b, which reads text only'), fixHint: expect.stringContaining('meta-llama/llama-guard-4-12b') })
-      app({ deployment: 'dev:happy-otter-123', backend: { ...withGateway(`'vercel'`, `, moderation: { model: 'acme/vision-guard' }`), ...uploads } })
-      expect((await imagesFinding()).status).toBe('pass')
+      expect(await imagesFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('Llama Guard 4') })
       app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, ...uploads } })
       expect(await imagesFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('Llama Guard 4') })
       rmSync(join(rootDir, 'backend/uploads.ts'))
@@ -384,7 +389,7 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
         const unkeyed = await keyFinding()
         expect(unkeyed.status).toBe('warn')
         expect(unkeyed.message).toContain('Under defineBackend({ ai: { gateway } })\'s order: openai/gpt-5-mini go through the Convex AI Gateway')
-        expect(unkeyed.message).toContain('Routed by \'anthropic/*\' (vercel): its route \'anthropic/*\' in defineBackend({ ai: { routes } }) sends anthropic/claude-sonnet-4.5 through the Vercel AI Gateway alone')
+        expect(unkeyed.message).toContain('Routed by \'anthropic/*\' (vercel): its route \'anthropic/*\' in defineBackend({ ai: { routes } }) sends anthropic/claude-sonnet-5.6 through the Vercel AI Gateway alone')
         expect((await keyFinding({ prod: true })).status).toBe('fail')
         deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
         expect((await keyFinding()).status).toBe('pass')
@@ -392,11 +397,11 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
 
       it('says a route to the Convex AI Gateway alone never reads the key for its models', async () => {
         deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
-        app({ deployment: 'dev:happy-otter-123', backend: withRoutes(`{ 'anthropic/claude-sonnet-4.5': 'convex' }`, `, gateway: 'vercel'`) })
+        app({ deployment: 'dev:happy-otter-123', backend: withRoutes(`{ 'anthropic/claude-sonnet-5.6': 'convex' }`, `, gateway: 'vercel'`) })
         installProvider()
         const found = await keyFinding()
         expect(found.status).toBe('pass')
-        expect(found.message).toContain('AI_GATEWAY_API_KEY is never read for anthropic/claude-sonnet-4.5')
+        expect(found.message).toContain('AI_GATEWAY_API_KEY is never read for anthropic/claude-sonnet-5.6')
       })
 
       it('warns when a region pin comes with a route that has no Vercel AI Gateway', async () => {

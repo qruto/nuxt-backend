@@ -53,11 +53,14 @@ Nothing deploys by itself. `git.deploymentEnabled` is `false` in `vercel.json`, 
 for. Keeping the rule in `vercel.json` rather than in the dashboard's Ignored Build Step keeps it
 reviewed with the code; leave that dashboard setting on Automatic.
 
-To deploy nuxt-backend.dev, open the project in Vercel, choose **Create Deployment** and pick
-`main`, the production branch, which holds the released version. That one build ships the site and
-pushes `website/backend/` to the production Convex deployment, with everything merged since the
-last deploy. Deploy from Git, not with `vercel deploy` from a checkout: that uploads the local
-folder, uncommitted changes included, without the Git history the docs' page dates come from.
+To deploy nuxt-backend.dev, check first that `main` is at the commit you mean to ship and that its
+CI is green: `gh run list --branch main --workflow ci.yml --limit 1`. The build takes the head of
+the branch, and pushes the backend before anyone can look at the site. Then open the project in
+Vercel, choose **Create Deployment** and pick `main`, the production branch, which holds the
+released version. That one build ships the site and pushes `website/backend/` to the production
+Convex deployment, with everything merged since the last deploy. Deploy from Git, not with
+`vercel deploy` from a checkout: that uploads the local folder, uncommitted changes included,
+without the Git history the docs' page dates come from.
 
 The next release is built on its own line, `release/<line>` (RELEASE.md), and has no preview
 deployment. CI's `website` job type-checks and builds the site on every pull request that changes

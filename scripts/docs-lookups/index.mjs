@@ -19,7 +19,7 @@ import { FEATURE_MAP_FILE, featureMap } from './feature-map.mjs'
 import { HOME_FACTS_FILE, HOME_PAGE_FILE, homeFacts, homeWiring, WIRING_FILE } from './home.mjs'
 import { hooksSections } from './hooks.mjs'
 import { capabilitiesPage } from './capabilities.mjs'
-import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable } from './nuxt.mjs'
+import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, headlessTable } from './nuxt.mjs'
 import { writeRegion } from './regions.mjs'
 import { RENAME_REGIONS, renamesTable, RENAMES_PAGE_FILE } from './renames.mjs'
 import { sectionsOf } from './sections.mjs'
@@ -63,6 +63,7 @@ const ALL = [
   { file: `${REFERENCE}/02.cheat-sheet.md`, region: 'cheat-sheet', source: 'the registries', render: cheatSheet },
   { file: `${REFERENCE}/04.entrypoints.md`, region: 'entrypoints', source: 'package.json', render: entrypointsTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'composables', source: 'src/nuxt/registry/', render: composablesTable },
+  { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'headless', source: 'src/runtime/headless.ts', render: headlessTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'base-composables', source: 'nuxt-convex-module', render: baseComposablesList },
   { file: `${REFERENCE}/06.nuxt/2.conventions.md`, region: 'conventions', source: 'the composables\' return types', render: conventionsTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'bindings', source: 'the composables\' return types', render: bindingsTable },

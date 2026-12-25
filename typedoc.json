@@ -106,7 +106,7 @@
     "src/convex/billing/types/surface.ts:BillingDomain",
     "src/convex/test.ts:modules",
     "src/convex/test.ts:register",
-    "src/convex/components/backend/schema.ts:default",
+    "src/convex/components/backend/schema.ts:schema",
     "src/convex/access/waitlist/index.ts:SetupWaitlistOptions",
     "src/convex/core/policy.ts:PolicyGuards",
     "src/convex/ai/config.ts:SetupAiConfig",

@@ -30,7 +30,7 @@
       "skip": "Vorerst überspringen",
       "waitlisted": "Sie stehen auf der Warteliste. Wir lassen Sie so bald wie möglich herein.",
       "waitlistedPlace": "Sie sind Nr. {position} von {total} auf der Warteliste. Wir lassen Sie so bald wie möglich herein.",
-      "waitlistedDisclosure": "Wir lassen in Wellen zu und können auch nach anderen Kriterien zulassen. Ihre Position kann sich ändern.",
+      "waitlistedDisclosure": "Wir vergeben den Zugang in Wellen und können dabei auch andere Kriterien berücksichtigen. Ihre Position kann sich ändern.",
       "agreement": "Indem Sie fortfahren, akzeptieren Sie {terms}.",
       "agreementItem": "die {title}",
       "ageQuestion": "Wie alt sind Sie?",
@@ -197,7 +197,7 @@
       "keeping": "Ihr Konto wird behalten…",
       "kept": "Ihr Konto bleibt bestehen.",
       "filesPart": "Ihre Dateien, Teil {part} von {count}",
-      "impersonating": "Ein Administrator, der als dieses Konto handelt, kann dessen Daten weder exportieren noch das Konto löschen."
+      "impersonating": "Ein Administrator, der für dieses Konto handelt, kann dessen Daten weder exportieren noch das Konto löschen."
     },
     "reauthenticate": {
       "title": "Bestätigen Sie, dass Sie es sind",
@@ -227,7 +227,7 @@
         "member": "Mitglied"
       },
       "accept": "Einladung annehmen",
-      "accepting": "Wird beigetreten…",
+      "accepting": "Beitritt läuft…",
       "decline": "Ablehnen",
       "declining": "Wird abgelehnt…",
       "accepted": "Sie sind {workspace} beigetreten.",
@@ -318,7 +318,7 @@
       "changeTrial": "{price} ab sofort. Der Wechsel erfolgt sofort, und Ihre Testphase läuft weiter: Bis zu ihrem Ende wird nichts berechnet.",
       "changeTrialEnds": "{price} ab sofort. Der Wechsel erfolgt sofort und beendet Ihre Testphase, daher wird die erste Zahlung jetzt berechnet.",
       "changeTrialLater": "{price}, sobald Ihre Testphase endet: Der Wechsel erfolgt dann.",
-      "changeGifted": "{price} ab der Kasse. Ihr geschenkter Tarif endet, sobald Sie die Kasse abschließen, und die verbleibende Zeit wird nicht übernommen.",
+      "changeGifted": "{price} ab dem Kauf. Ihr geschenkter Tarif endet, sobald Sie den Kauf abschließen, und die verbleibende Zeit wird nicht übernommen.",
       "confirmChange": "Wechsel bestätigen",
       "payChange": "Jetzt zahlungspflichtig wechseln",
       "switchingPlan": "Tarif wird gewechselt…",
@@ -448,8 +448,8 @@
       },
       "empty": "Noch keine Zahlungen.",
       "loading": "Wird geladen…",
-      "newer": "Neuer",
-      "older": "Älter",
+      "newer": "Neuere",
+      "older": "Ältere",
       "pageLoading": "Seite wird geladen…"
     },
     "usage": {
@@ -457,8 +457,8 @@
       "units": "{count} {unit}",
       "empty": "Noch keine Nutzung erfasst.",
       "loading": "Wird geladen…",
-      "newer": "Neuer",
-      "older": "Älter",
+      "newer": "Neuere",
+      "older": "Ältere",
       "pageLoading": "Seite wird geladen…"
     },
     "audit": {
@@ -467,8 +467,8 @@
       "allTitle": "Alle Aktivitäten",
       "empty": "Noch nichts erfasst.",
       "loading": "Wird geladen…",
-      "newer": "Neuer",
-      "older": "Älter",
+      "newer": "Neuere",
+      "older": "Ältere",
       "pageLoading": "Seite wird geladen…",
       "actors": {
         "you": "Sie",
@@ -499,7 +499,7 @@
       "inWorkspace": "in {workspace}",
       "withMethod": "mit {method}",
       "impersonated": "durch einen Administrator, der für das Konto handelte",
-      "memberLeft": "{actor}: {workspace} verlassen",
+      "memberLeft": "{actor}: aus {workspace} ausgetreten",
       "events": {
         "auth": {
           "signed_in": "{actor}: angemeldet",
@@ -533,7 +533,7 @@
           "published": "{actor}: Ankündigung veröffentlicht",
           "ended": "{actor}: Ankündigung beendet",
           "sent": "{actor}: E-Mail einer Ankündigung gesendet",
-          "cancelled": "{actor}: E-Mail einer Ankündigung abgebrochen"
+          "cancelled": "{actor}: E-Mail-Versand einer Ankündigung abgebrochen"
         },
         "access": {
           "phase_changed": "{actor}: Startphase geändert",
@@ -584,7 +584,7 @@
           "save_offer_made": "{actor}: Angebot zum Bleiben erhalten",
           "save_offer_accepted": "{actor}: Angebot zum Bleiben angenommen",
           "checkout_abandoned": "{actor}: einen Checkout unbezahlt verlassen",
-          "contract_withdrawn": "{actor}: von einem Kauf zurückgetreten",
+          "contract_withdrawn": "{actor}: einen Kauf widerrufen",
           "trial_pass_started": "{actor}: eine Testphase gestartet"
         },
         "gift": {
@@ -664,8 +664,8 @@
         "filter": "Anzeigen",
         "all": "Alle Markierungen",
         "escalated": "Eskaliert",
-        "empty": "Noch nichts wurde markiert.",
-        "emptyEscalated": "Noch nichts wurde eskaliert.",
+        "empty": "Es wurde noch nichts markiert.",
+        "emptyEscalated": "Es wurde noch nichts eskaliert.",
         "caption": "Markierte Inhalte",
         "when": "Wann",
         "who": "Konto",
@@ -747,14 +747,14 @@
           "campaign": "Kampagne",
           "referral": "Empfehlung",
           "promotion": "Aktion",
-          "answer": "Wie davon erfahren"
+          "answer": "Angegebene Quelle"
         },
         "value": "Wert",
         "direct": "Direkt oder unbekannt",
         "other": "Alles andere",
         "noBreakdown": "In diesem Zeitraum hat hier noch niemand einen Wert.",
         "otherAnswers": "Was unter „Anderswo“ geschrieben wurde",
-        "cohorts": "Bindung nach Registrierungswoche",
+        "cohorts": "Nutzerbindung nach Registrierungswoche",
         "cohortWeek": "Woche ab",
         "cohortSize": "Registriert",
         "weekAfter": "Woche {count}",
@@ -867,8 +867,8 @@
           "inEffect": "{configured} ({effect} wirksam)",
           "budget": "Budget",
           "budgetValue": "{units} pro {hours} h",
-          "running": "Laufen",
-          "waiting": "Warten"
+          "running": "Laufend",
+          "waiting": "Wartend"
         },
         "models": {
           "heading": "Modelle",
@@ -906,8 +906,8 @@
         }
       },
       "pageLoading": "Seite wird geladen…",
-      "newer": "Neuer",
-      "older": "Älter",
+      "newer": "Neuere",
+      "older": "Ältere",
       "close": "Schließen",
       "confirmAccept": "Bestätigen",
       "confirmCancel": "Abbrechen",
@@ -1104,10 +1104,10 @@
         "revokeConfirm": "{label} widerrufen? Damit wird sofort niemand mehr zugelassen.",
         "noInvites": "Noch keine Codes oder Links.",
         "memberTicketsTitle": "Mitglieder-Tickets",
-        "memberTicketsHint": "Der eigene Link jedes Mitglieds für Freunde, hier nie gezeigt. Widerrufen stoppt ihn sofort, und das Mitglied erhält keinen neuen, bis er geendet hätte.",
+        "memberTicketsHint": "Der eigene Link jedes Mitglieds für Freunde, hier nie gezeigt. Widerrufen stoppt ihn sofort, und das Mitglied erhält keinen neuen, bis er abgelaufen wäre.",
         "member": "Mitglied",
         "admitTitle": "Per Adresse einladen",
-        "admitHint": "Eine Adresse pro Zeile oder durch Kommas getrennt, bis zu 500. Es wird nur dann eine E-Mail gesendet, wenn Sie es wünschen: Kündigen Sie es per Broadcast an Personen an, die eingewilligt haben. Jede Einladung gilt 30 Tage.",
+        "admitHint": "Eine Adresse pro Zeile oder durch Kommas getrennt, bis zu 500. Es wird nur dann eine E-Mail gesendet, wenn Sie es wünschen: Kündigen Sie es per Broadcast den Personen an, die eingewilligt haben. Jede Einladung gilt 30 Tage.",
         "emailThem": "Per E-Mail benachrichtigen",
         "emailThemHint": "Jede Person erhält eine schlichte E-Mail „Sie sind eingeladen“ mit Abmeldung per Klick, etwa hundert pro Stunde.",
         "emails": "Adressen",
@@ -1176,9 +1176,9 @@
         "sendConfirm": "Diese E-Mail an alle in der Zielgruppe senden, die eingewilligt haben? Sie wird einmal gesendet und kann nicht zurückgerufen werden.",
         "sent": "Die E-Mail ist unterwegs.",
         "scheduled": "Die E-Mail ist geplant.",
-        "cancel": "E-Mail abbrechen",
+        "cancel": "E-Mail-Versand abbrechen",
         "cancelling": "Wird abgebrochen…",
-        "cancelled": "Die E-Mail ist abgebrochen.",
+        "cancelled": "Der Versand der E-Mail wurde abgebrochen.",
         "testMode": "E-Mails werden nur aus der Produktion gesendet. Senden Sie sich hier eine Vorschau.",
         "noAddress": "Fügen Sie vor dem Senden Ihre Postanschrift hinzu (`backend.brand.address` in app.config): Jede Marketing-E-Mail enthält sie.",
         "notSynced": "Führen Sie zuerst npx nuxt-backend email sync aus: Die Zielgruppe ist noch nicht beim E-Mail-Anbieter."
@@ -1186,7 +1186,7 @@
       "billing": {
         "refused": "Nur Administratoren sehen Abrechnungsdaten.",
         "entity": "Abrechnungseinheit",
-        "entityHint": "Die ID eines Workspace oder eines Kontos, wenn jedes Konto selbst zahlt. Leer lassen, um alle Einheiten zu sehen.",
+        "entityHint": "Die ID eines Workspaces oder eines Kontos, wenn jedes Konto selbst zahlt. Leer lassen, um alle Einheiten zu sehen.",
         "offersTitle": "Halteangebote",
         "offersHint": "Die Angebote aus dem Kündigungsablauf, zum angegebenen Grund, und ob sie angenommen wurden.",
         "offersEmpty": "Noch keine Halteangebote.",
@@ -1278,12 +1278,12 @@
       "waitlist": {
         "title": "Warteliste",
         "refused": "Nur Administratoren sehen und ändern die Warteliste.",
-        "counts": "Wartend, zugelassen, abgelehnt und beigetreten",
+        "counts": "Wartend, zugelassen, abgelehnt und registriert",
         "statuses": {
           "waiting": "Wartend",
           "admitted": "Zugelassen",
           "declined": "Abgelehnt",
-          "joined": "Beigetreten"
+          "joined": "Registriert"
         },
         "count": "{count}",
         "status": "Status",
@@ -1549,7 +1549,7 @@
     },
     "referral": {
       "title": "Freunde einladen",
-      "intro": "Teilen Sie Ihren Link. Wenn sich jemand registriert und bezahlt, erhalten Sie beide eine Belohnung.",
+      "intro": "Teilen Sie Ihren Link. Wenn sich jemand registriert und bezahlt, erhalten Sie beide eine Prämie.",
       "shareLead": "Probier diese App über meinen Link aus.",
       "friendDiscount": "Du erhältst {name} auf deine erste Zahlung.",
       "friendTrial": "Du erhältst {days} Tage gratis.",
@@ -1566,7 +1566,7 @@
       "held": "{count} Person wartet auf das Ende der Erstattungsfrist | {count} Personen warten auf das Ende der Erstattungsfrist",
       "rewarded": "{count} Person belohnt | {count} Personen belohnt",
       "sharePages": "Meinen Code auf den Seiten zeigen, die ich teile",
-      "sharePagesNote": "Ein Abzeichen auf einer geteilten Seite verweist auf Ihren Einladungslink und weist darauf hin, dass Sie eine Belohnung erhalten, wenn sich jemand anmeldet.",
+      "sharePagesNote": "Ein Abzeichen auf einer geteilten Seite verweist auf Ihren Einladungslink und weist darauf hin, dass Sie eine Prämie erhalten, wenn sich jemand registriert.",
       "loading": "Ihr Link wird abgerufen…",
       "signedOut": "Melden Sie sich an, um Ihren Link zu erhalten.",
       "failed": "Ihr Link konnte nicht gelesen werden. Versuchen Sie es erneut.",
@@ -1575,7 +1575,7 @@
         "invitedBy": "{inviter} hat Sie eingeladen.",
         "invited": "Ein Freund hat Sie eingeladen.",
         "youGet": "Registrieren Sie sich über diesen Link und erhalten Sie {name} auf Ihre erste Zahlung.",
-        "youGetTrial": "Registrieren Sie sich über diesen Link und erhalten Sie {days} Tage gratis auf Ihre erste Zahlung.",
+        "youGetTrial": "Registrieren Sie sich über diesen Link und erhalten Sie {days} Tage gratis vor Ihrer ersten Zahlung.",
         "youGetNothing": "Registrieren Sie sich über diesen Link, damit die einladende Person weiß, dass Sie über sie gekommen sind.",
         "signUp": "Registrieren und einlösen",
         "claim": "Einladung einlösen",
@@ -1586,10 +1586,10 @@
         "invalid": "Dieser Link funktioniert nicht mehr.",
         "checking": "Link wird geprüft…",
         "continue": "Weiter",
-        "closed": "Für die Registrierung braucht es derzeit eine Einladung. Sobald Sie ein Konto haben, öffnen Sie diesen Link innerhalb eines Tages erneut, um es einzulösen.",
+        "closed": "Für die Registrierung braucht es derzeit eine Einladung. Sobald Sie ein Konto haben, öffnen Sie diesen Link innerhalb eines Tages erneut, um das Angebot einzulösen.",
         "haveInvite": "Ich habe eine Einladung",
         "joinWaitlist": "Auf die Warteliste",
-        "signIn": "Vor weniger als einem Tag registriert? Melden Sie sich an, um es einzulösen"
+        "signIn": "Vor weniger als einem Tag registriert? Melden Sie sich an, um das Angebot einzulösen"
       }
     },
     "pastDue": {
@@ -1620,7 +1620,7 @@
       "formTitle": "Ein Geschenk senden",
       "kind": "Was verschenken",
       "kinds": {
-        "pack": "Guthaben",
+        "pack": "Credits",
         "pass": "Einen Tarif"
       },
       "packChoice": "Welches Paket",
@@ -1628,16 +1628,16 @@
       "lengthChoice": "Für wie lange",
       "lengthOption": "{count} Monat | {count} Monate",
       "passHint": "Ein geschenkter Tarif braucht keine Karte des Empfängers und verlängert sich nie. Er geht an einen Workspace im kostenlosen Tarif.",
-      "recipient": "Ihre E-Mail-Adresse",
+      "recipient": "E-Mail-Adresse der beschenkten Person",
       "note": "Eine Nachricht (optional)",
       "noteHint": "{count} von {max} Zeichen, reiner Text, keine Links",
       "deliverDay": "Zustellen am (optional)",
       "deliverHint": "Leer lassen, um es direkt nach der Zahlung zu senden.",
       "send": "{price} bezahlen und senden",
-      "sending": "Bezahlung wird geöffnet…",
+      "sending": "Kasse wird geöffnet…",
       "signInToSend": "Anmelden, um ein Geschenk zu senden",
-      "payHint": "Sie bezahlen jetzt. Bis es empfangen wird, können Sie Datum oder Adresse ändern oder es gegen volle Erstattung stornieren.",
-      "sentBack": "Bezahlt. Das Geschenk geht am gewählten Tag raus; Sie finden es unter Gesendet.",
+      "payHint": "Sie bezahlen jetzt. Bis das Geschenk empfangen wird, können Sie Datum oder Adresse ändern oder es gegen volle Erstattung stornieren.",
+      "sentBack": "Bezahlt. Das Geschenk wird am gewählten Tag verschickt; Sie finden es unter „Gesendet“.",
       "nothingToGive": "Noch gibt es nichts zu verschenken.",
       "sendFailed": "Das Geschenk konnte nicht gesendet werden",
       "soon": "Die Tarife starten in Kürze, und mit ihnen die Geschenke.",
@@ -1718,10 +1718,10 @@
       "credit": "Ihre Freunde haben Sie {count} Tag nach vorn gebracht. | Ihre Freunde haben Sie {count} Tage nach vorn gebracht.",
       "creditHours": "Ihre Freunde haben Sie {count} Stunde nach vorn gebracht. | Ihre Freunde haben Sie {count} Stunden nach vorn gebracht.",
       "creditMinutes": "Ihre Freunde haben Sie {count} Minute nach vorn gebracht. | Ihre Freunde haben Sie {count} Minuten nach vorn gebracht.",
-      "waveIn": "Sie sind in der nächsten Welle, Stand jetzt.",
+      "waveIn": "Sie sind derzeit in der nächsten Welle.",
       "waveShort": "Noch {count} Person, und Sie sind in der nächsten Welle. | Noch {count} Personen, und Sie sind in der nächsten Welle.",
       "waveOpens": "Die nächste Welle öffnet am {date}.",
-      "disclosure": "Wir lassen in Wellen zu und können auch nach anderen Kriterien zulassen. Ihre Position kann sich ändern.",
+      "disclosure": "Wir vergeben den Zugang in Wellen und können dabei auch andere Kriterien berücksichtigen. Ihre Position kann sich ändern.",
       "admitted": "Sie sind dabei. Registrieren Sie sich mit der Adresse, mit der Sie sich eingetragen haben.",
       "signUp": "Registrieren",
       "declined": "Wir können Ihnen derzeit keinen Platz anbieten.",
@@ -1790,21 +1790,21 @@
         "trap": "Dieses Feld leer lassen"
       },
       "appeal": {
-        "title": "Gegen eine Entscheidung Beschwerde einlegen",
+        "title": "Gegen eine Entscheidung Einspruch einlegen",
         "checking": "Link wird geprüft…",
-        "unknown": "Dieser Beschwerdelink funktioniert nicht. Prüfen Sie, ob Sie ihn vollständig kopiert haben.",
+        "unknown": "Dieser Link zum Einspruch funktioniert nicht. Prüfen Sie, ob Sie ihn vollständig kopiert haben.",
         "hidden": "Am {date} haben wir „{title}“ entfernt.",
         "dismissed": "Am {date} haben wir entschieden, „{title}“ beizubehalten.",
         "untitled": "Ihren Inhalt",
         "reason": "Unsere Begründung: {reason}",
-        "until": "Sie können bis zum {date} Beschwerde einlegen.",
-        "expired": "Gegen diese Entscheidung kann keine Beschwerde mehr eingelegt werden.",
+        "until": "Sie können bis zum {date} Einspruch einlegen.",
+        "expired": "Gegen diese Entscheidung kann kein Einspruch mehr eingelegt werden.",
         "text": "Warum die Entscheidung geändert werden sollte",
-        "send": "Beschwerde senden",
+        "send": "Einspruch senden",
         "sending": "Wird gesendet…",
-        "open": "Danke. Eine Person aus unserem Team prüft Ihre Beschwerde und teilt Ihnen das Ergebnis per E-Mail mit.",
-        "upheld": "Wir haben Ihre Beschwerde geprüft und unsere Entscheidung beibehalten.",
-        "reversed": "Wir haben Ihre Beschwerde geprüft und unsere Entscheidung aufgehoben."
+        "open": "Danke. Eine Person aus unserem Team prüft Ihren Einspruch und teilt Ihnen das Ergebnis per E-Mail mit.",
+        "upheld": "Wir haben Ihren Einspruch geprüft und unsere Entscheidung beibehalten.",
+        "reversed": "Wir haben Ihren Einspruch geprüft und unsere Entscheidung aufgehoben."
       }
     },
     "legal": {
@@ -2006,7 +2006,7 @@
           "kept": "So lange wie das Konto; eine Einladung, beantwortet oder nicht, bis 30 Tage nach ihrem Ablauf."
         },
         "auth": {
-          "holds": "Das Konto: Name, Adresse, Sprache, App-Rolle und Sperre sowie ob es die Ersteinrichtung abgeschlossen und die Aktivierungs-Checkliste ausgeblendet hat; seine Sitzungen mit Browser und Netzwerkadresse; seine Passkeys; die Anmelde- und E-Mail-Änderungscodes, die für seine Adresse ausstehen, gespeichert als schlüsselbasierte Hashes.",
+          "holds": "Das Konto: Name, Adresse, Sprache, App-Rolle und Sperre sowie ob es die Ersteinrichtung abgeschlossen und die Aktivierungs-Checkliste ausgeblendet hat; seine Sitzungen mit Browser und Netzwerkadresse; seine Passkeys; der Schlüssel seiner Authenticator-App und die Backup-Codes, verschlüsselt mit dem Auth-Secret; die Anmelde- und E-Mail-Änderungscodes, die für seine Adresse ausstehen, gespeichert als schlüsselbasierte Hashes.",
           "kept": "So lange wie das Konto; eine Sitzung bis einen Tag nach ihrem Ablauf, ein Code bis eine Stunde nach seinem Ablauf."
         },
         "knownDevices": {
@@ -2022,7 +2022,7 @@
           "kept": "So lange wie das Konto; die Zeilen einer Adresse, die sich nie registriert hat, bis sie gelöscht wird."
         },
         "referrals": {
-          "holds": "Der Teilen-Code des Kontos, die Empfehlung, über die es kam (wenn es eine eingelöst hat), und die Empfehlungen, die es gebracht hat, als Status und Zeitpunkte: eingelöst, zurückgehalten, belohnt oder verfallen. Nie, wer die andere Person ist, eine Bestellung oder ein Betrag. Die Zähler enthalten Summen pro Empfehlendem und Monat sowie die des Programms nach Status; die Strichlisten, wie viele Empfehlungen und Belohnungen jeder Empfehlende hat.",
+          "holds": "Der Teilen-Code des Kontos, die Empfehlung, über die es kam (wenn es eine eingelöst hat), und die Empfehlungen, die es gebracht hat, als Status und Zeitpunkte: eingelöst, zurückgehalten, belohnt oder für ungültig erklärt. Nie, wer die andere Person ist, eine Bestellung oder ein Betrag. Die Zähler enthalten Summen pro Empfehlendem und Monat sowie die des Programms nach Status; die Zählstände, wie viele Empfehlungen und Prämien jeder Empfehlende hat.",
           "kept": "So lange wie das Konto."
         },
         "billing": {
@@ -2035,7 +2035,7 @@
         },
         "billingProofs": {
           "holds": "Nachweis der Zustimmung zu einem sich verlängernden Abonnement (Tarif, angezeigter Preis und Intervall, Version der Bedingungen, wann und durch wen) und jedes EU-Widerrufs: wann und durch wen.",
-          "kept": "Drei Jahre; der Nachweis eines Checkouts, aus dem kein Abonnement hervorging, zwei Tage."
+          "kept": "Drei Jahre oder ein Jahr nach dem Ende des Abonnements, je nachdem, was später eintritt; der Nachweis eines Checkouts, aus dem kein Abonnement hervorging, zwei Tage."
         },
         "gifts": {
           "holds": "Die Geschenke, die das Konto gekauft hat, mit der Adresse, an die es jedes gesendet hat, und seiner Nachricht, sowie die Geschenke, die an seine Adresse gesendet wurden.",
@@ -2055,7 +2055,7 @@
         },
         "jobs": {
           "holds": "Die Generierungsaufträge, die ein Konto oder sein Workspace in die Warteschlange gestellt hat (Argumente des Auftrags, wer ihn gestartet hat, Fortschritt, Ergebnis und Kosten), das Budget, das jeder Inhaber pro Zeitfenster verbraucht hat, und wie viele Gastversuche der Browser, in dem sich das Konto registriert hat, verbraucht hat, anhand der ID seines Besucher-Cookies.",
-          "kept": "Dreißig Tage nach Ende eines Auftrags, unzustellbare Aufträge eingeschlossen; ein Budgetfenster, bis sein Inhaber gelöscht wird; die Gastversuche eines Browsers ein Jahr nach dem letzten, solange das Besucher-Cookie besteht."
+          "kept": "Dreißig Tage nach Ende eines Auftrags, endgültig fehlgeschlagene Aufträge eingeschlossen; ein Budgetfenster, bis sein Inhaber gelöscht wird; die Gastversuche eines Browsers ein Jahr nach dem letzten, solange das Besucher-Cookie besteht."
         },
         "aiCosts": {
           "holds": "Was die KI-Aufrufe jeder Person pro Tag kosten: die der Auftragswarteschlange, abgerechnete Aktionen, Streams, Chat-Antworten und Wissens-Embeddings, in US-Dollar und Tokens, mit der zahlenden Abrechnungseinheit.",
@@ -2134,7 +2134,7 @@
           "kept": "Solange der Anbieter die Adresse sperrt; eine Woche, nachdem er die Sperre aufhebt."
         },
         "files": {
-          "holds": "Die Dateien, die ein Konto hochgeladen hat, und die Bilder, die seine Jobs erzeugt haben, mit ihren Eigentümereinträgen (Konto, Workspace, Größe, Typ) und Kontingentzählern sowie den Freigabelinks, die es aktiviert hat (die freigegebene Zeile, nie das Token).",
+          "holds": "Die Dateien, die ein Konto hochgeladen hat, und die Bilder, die seine Aufträge erzeugt haben, mit ihren Eigentümereinträgen (Konto, Workspace, Größe, Typ) und Kontingentzählern sowie den Freigabelinks, die es aktiviert hat (die freigegebene Zeile, nie das Token).",
           "kept": "Bis die App sie freigibt oder sie gelöscht werden; ein Upload, den niemand übernommen hat, einen Tag."
         },
         "exports": {
@@ -2142,7 +2142,7 @@
           "kept": "Die Datei eine Stunde; ihr Eintrag einen Tag, den das Exportlimit mitzählt."
         },
         "deletions": {
-          "holds": "Eine Löschung, die ihre Karenzzeit abwartet: die ID des Kontos, wann sie beantragt wurde und wann sie ausgeführt wird, sowie ein schlüsselbasierter Hash des Tokens im Link „Mein Konto behalten“.",
+          "holds": "Eine Löschung, die ihre Karenzzeit abwartet: die ID des Kontos, wann sie beantragt wurde und wann sie ausgeführt wird, sowie ein schlüsselbasierter Hash des Tokens im Link „Konto behalten“.",
           "kept": "Bis die Löschung abgebrochen oder ausgeführt wird."
         },
         "erasures": {
@@ -2311,7 +2311,7 @@
     "connection": {
       "reconnecting": "Verbindung wird wiederhergestellt…",
       "offline": "Sie sind offline.",
-      "pending": "{count} Änderung wartet auf das Senden. | {count} Änderungen warten auf das Senden."
+      "pending": "{count} Änderung noch nicht gesendet. | {count} Änderungen noch nicht gesendet."
     },
     "upload": {
       "label": "Datei",
@@ -2439,9 +2439,9 @@
           "titleYours": "Ihr Tarif bleibt bestehen"
         },
         "contract_withdrawn": {
-          "title": "Von einem Kauf wurde zurückgetreten",
-          "body": "{actor} ist vom Tarif von {workspace} zurückgetreten.",
-          "bodyYours": "{actor} ist von Ihrem Tarif zurückgetreten."
+          "title": "Ein Kauf wurde widerrufen",
+          "body": "{actor} hat den Tarif von {workspace} widerrufen.",
+          "bodyYours": "{actor} hat Ihren Tarif widerrufen."
         },
         "trial_pass_started": {
           "title": "Ihre Testphase hat begonnen",
@@ -2466,7 +2466,7 @@
         },
         "pass_ending": {
           "title": "Ein Tarifpass endet in einer Woche",
-          "body": "Wählen Sie den Tarif für {workspace}, um ihn zu behalten.",
+          "body": "Wählen Sie in {workspace} den Tarif, um ihn zu behalten.",
           "bodyYours": "Wählen Sie den Tarif, um ihn zu behalten."
         },
         "pass_ended": {
@@ -2505,7 +2505,7 @@
       "unsubscribedAll": "Sie erhalten keine dieser E-Mails mehr.",
       "saved": "Gespeichert.",
       "channelsTitle": "Benachrichtigungen",
-      "channelsIntro": "Wählen Sie, wo Sie jede Art von Benachrichtigung erreicht.",
+      "channelsIntro": "Wählen Sie, wie Sie jede Art von Benachrichtigung erhalten.",
       "channels": {
         "app": "In der App",
         "email": "Per E-Mail",
@@ -2607,7 +2607,7 @@
       },
       "profile": {
         "heading": "Über Sie",
-        "intro": "So sehen Sie Ihre Teammitglieder.",
+        "intro": "So werden Sie Ihren Teammitgliedern angezeigt.",
         "name": "Ihr Name",
         "image": "Bildadresse (optional)",
         "imageHint": "Ein Link zu einem Bild, beginnend mit https://",
@@ -2619,7 +2619,7 @@
         "name": "Name des Workspaces",
         "invitedTo": "Sie wurden zu {workspace} eingeladen.",
         "accept": "{workspace} beitreten",
-        "accepting": "Wird beigetreten…",
+        "accepting": "Beitritt läuft…",
         "joined": "Sie sind {workspace} beigetreten.",
         "declined": "Einladung abgelehnt.",
         "decline": "Nicht jetzt"
@@ -2694,8 +2694,8 @@
       "forbidden": "Sie haben keinen Zugriff darauf.",
       "forbidden_banned": "Dieses Konto ist gesperrt.",
       "forbidden_banned_until": "Dieses Konto ist bis {date} gesperrt.",
-      "forbidden_not_member": "Sie sind kein Mitglied dieses Workspace.",
-      "forbidden_not_billing_manager": "Nur Inhaber und Admins des Workspace verwalten die Abrechnung.",
+      "forbidden_not_member": "Sie sind kein Mitglied dieses Workspaces.",
+      "forbidden_not_billing_manager": "Nur Inhaber und Admins des Workspaces verwalten die Abrechnung.",
       "forbidden_impersonating": "Ein Administrator, der für dieses Konto handelt, kann das nicht tun.",
       "forbidden_admin_target": "Ein Administratorkonto kann nicht übernommen werden.",
       "forbidden_passkey_only_admin": "In dieser Demo melden sich Administratoren mit einem Passkey an, bei einem Konto, das sich nur mit Passkeys anmeldet. Aktivieren Sie die Anmeldung nur mit Passkeys in Ihren Sicherheitseinstellungen und melden Sie sich dann erneut mit Ihrem Passkey an.",
@@ -2711,8 +2711,8 @@
       "forbidden_two_factor_required": "Geben Sie den Code aus Ihrer Authenticator-App ein, um die Anmeldung abzuschließen.",
       "forbidden_age_required": "Geben Sie Ihr Alter an, um fortzufahren.",
       "forbidden_under_age": "Wir können kein Konto für Sie erstellen.",
-      "forbidden_sole_owner": "Sie sind der einzige Inhaber eines Workspace, dem noch andere angehören. Machen Sie zuerst ein anderes Mitglied zum Inhaber.",
-      "forbidden_paid_subscription": "Dieser Workspace hat einen kostenpflichtigen Plan. Kündigen Sie ihn, bevor Sie den Workspace löschen.",
+      "forbidden_sole_owner": "Sie sind der einzige Inhaber eines Workspaces, dem noch andere angehören. Machen Sie zuerst ein anderes Mitglied zum Inhaber.",
+      "forbidden_paid_subscription": "Dieser Workspace hat einen kostenpflichtigen Tarif. Kündigen Sie ihn, bevor Sie den Workspace löschen.",
       "forbidden_cannot_share": "Sie können das nicht teilen.",
       "reauthentication_required": "Bestätigen Sie Ihre Identität, um fortzufahren: Dafür ist eine aktuelle Anmeldung nötig.",
       "no_workspace": "Erstellen oder wählen Sie zuerst einen Workspace.",
@@ -2745,7 +2745,7 @@
       "invalid_input_slug": "Dieser Name ist vergeben. Versuchen Sie einen anderen.",
       "invalid_input_passkey": "Dieser Passkey hat nicht funktioniert. Wenn es ein Sicherheitsschlüssel ist, legen Sie eine PIN dafür fest und versuchen Sie es erneut, oder fahren Sie mit einem E-Mail-Code fort.",
       "invalid_input_passkey_cancelled": "Die Passkey-Abfrage wurde geschlossen. Versuchen Sie es erneut oder fahren Sie mit einem E-Mail-Code fort.",
-      "invalid_input_no_password": "Diese App meldet Sie mit Codes und Passkeys an: Es gibt kein Passwort zum Zurücksetzen.",
+      "invalid_input_no_password": "In dieser App melden Sie sich mit Codes und Passkeys an: Es gibt kein Passwort zum Zurücksetzen.",
       "invalid_input_comment": "Dieser Kommentar ist zu lang. Er darf höchstens 500 Zeichen haben.",
       "invalid_input_reason": "Geben Sie einen Grund an.",
       "invalid_input_digitalConsent": "Setzen Sie zuerst das Häkchen: Ihre Credits kommen sofort an, dafür brauchen wir Ihre Zustimmung.",
@@ -2789,7 +2789,7 @@
       "unavailable_checkout_paused": "Käufe sind vorerst pausiert. Versuchen Sie es später erneut.",
       "unavailable_not_launched": "Die Tarife starten in Kürze. Noch kann nichts gekauft werden.",
       "unavailable_ai_paused": "KI-Funktionen sind vorerst pausiert. Versuchen Sie es später erneut.",
-      "unavailable_refund_refused": "Der Zahlungsanbieter hat diese Rückerstattung abgelehnt, daher hat diese Anfrage nichts erstattet.",
+      "unavailable_refund_refused": "Der Zahlungsanbieter hat diese Erstattung abgelehnt, daher hat diese Anfrage nichts erstattet.",
       "unavailable_provider_unsupported": "Der Zahlungsanbieter kann das nicht, es hat sich also nichts geändert.",
       "unavailable_stalled": "Dieser Job reagiert nicht mehr. Ihre Credits wurden erstattet.",
       "unavailable_job_failed": "Dieser Job ist fehlgeschlagen. Ihre Credits wurden erstattet.",
@@ -2806,7 +2806,7 @@
     "email": {
       "layout": {
         "sentBy": "Gesendet von {brand}",
-        "unsubscribe": "Abmelden"
+        "unsubscribe": "Abbestellen"
       },
       "link": {
         "fallback": "Oder fügen Sie diesen Link in Ihren Browser ein:"
@@ -2844,8 +2844,8 @@
         },
         "checkoutAbandoned": {
           "subject": "Noch am Überlegen?",
-          "heading": "Ihr Checkout wartet",
-          "body": "Sie haben gestern einen Checkout begonnen, aber nicht abgeschlossen. Machen Sie weiter, wann immer Sie bereit sind.",
+          "heading": "Ihr Kauf wartet noch",
+          "body": "Sie haben gestern einen Kauf begonnen, aber nicht abgeschlossen. Machen Sie weiter, wann immer Sie bereit sind.",
           "action": "Tarife ansehen"
         },
         "winBack": {
@@ -2899,7 +2899,7 @@
         "summary": "Angefordert von {details}.",
         "device": "{browser} unter {os}",
         "place": "in der Nähe von {place}",
-        "time": "um {time}"
+        "time": "am {time}"
       },
       "newDevice": {
         "subject": "Neue Anmeldung bei Ihrem Konto",
@@ -2966,7 +2966,7 @@
         "intro": "Der Tarif {plan}, den {workspace} geschenkt bekommen hat, endet am {date}. Behalten Sie ihn, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde.",
         "action": "{plan} behalten",
         "workspace": "Ihr Workspace",
-        "trialIntro": "Die Testphase von {plan} für {workspace} endet am {date}. Behalten Sie {plan}, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde."
+        "trialIntro": "Die Testphase von {plan}, die {workspace} nutzt, endet am {date}. Behalten Sie {plan}, und nichts ändert sich; andernfalls wechselt der Workspace zurück zum kostenlosen Tarif und behält alles, was darin erstellt wurde."
       },
       "renewalReminder": {
         "subject": "Ihr Tarif {plan} verlängert sich automatisch",
@@ -2994,7 +2994,7 @@
         "subject": "Sie stehen auf der Warteliste",
         "intro": "Sie sind Nr. {position} von {total} auf der Warteliste.",
         "introUnplaced": "Sie stehen auf der Warteliste.",
-        "note": "Wir lassen in Wellen zu und können auch nach anderen Kriterien zulassen. Ihr Platz kann sich ändern. Über diesen Link können Sie ihn jederzeit prüfen. Er braucht keinen Anmeldecode, also geben Sie diese E-Mail nicht weiter.",
+        "note": "Wir vergeben den Zugang in Wellen und können dabei auch andere Kriterien berücksichtigen. Ihr Platz kann sich ändern. Über diesen Link können Sie ihn jederzeit prüfen. Er braucht keinen Anmeldecode, also geben Sie diese E-Mail nicht weiter.",
         "action": "Ihren Platz ansehen"
       },
       "waitlistFriendJoined": {

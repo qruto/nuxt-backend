@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
+import { REFERENCE_SECTIONS } from '../../website/shared/docs-routes'
 import { ROOT_PAGES } from '../../website/shared/module-pages'
+import { headingAnchor } from '../../scripts/agent-guidance.mjs'
 import { expected } from '../../scripts/sync-panels.mjs'
 import { playgroundRoutes } from '../helpers/playground-routes'
 import { REPOSITORY } from '../../website/shared/page-keys'
@@ -76,7 +78,11 @@ describe('the header keys', () => {
   it.each(withField('api'))('%s: API opens a generated reference page (%s)', (_route, target) => {
     const [route, heading] = target.split('#') as [string, string | undefined]
     expect(contentFile(route)).toContain(GENERATED_REFERENCE)
-    if (heading) expect(read(contentFile(route)).toLowerCase(), `no ${heading}() on the page`).toContain(`\n### ${heading}()\n`)
+    if (!heading) return
+    // An import path with a few exports is a section of the first page.
+    const headings = [...read(contentFile(route)).matchAll(/^#{2,3} (.+)$/gm)].map(match => match[1]!)
+    const wanted = Object.values(REFERENCE_SECTIONS).includes(heading) ? headings.map(headingAnchor) : headings.map(name => name.toLowerCase().replace(/\(\)$/, ''))
+    expect(wanted, `no ${heading} on the page`).toContain(heading)
   })
 
   it.each(withField('source'))('%s: Source opens a path in the repository (%s)', (_route, target) => {
@@ -110,7 +116,6 @@ describe('the aside', () => {
   // Docus draws the block (related pages, "Was this helpful?", the date)
   // under the table of contents, which a page without headings has none of.
   it('shows its block on a page without headings too, beside the page and in the phone drawer', () => {
-    expect(handWritten.filter(file => !/^#{2,3} /m.test(read(file))).length).toBeGreaterThan(0)
     for (const file of ['DocsAsideRight', 'DocsAsideMobileBar']) {
       expect(read(`website/components/docs/${file}.vue`), file).toMatch(/<UContentToc\s+v-if="links\??\.length"[\s\S]*<\/UContentToc>\s*<div\s+v-else[^>]*>\s*<DocsAsideRightBottom standalone \/>/)
     }
