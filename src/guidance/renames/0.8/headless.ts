@@ -50,6 +50,6 @@ export const HEADLESS_RENAMES: readonly Rename[] = HEADLESS.map(name => ({
   change: 'reshaped',
   section: HEADLESS_IMPORTS,
   note: 'the same composable, no longer auto-imported: add the import, and its types come from there too',
-  scope: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue', 'server/**/*.ts', 'shared/**/*.ts'],
+  scope: ['app/**/*.{vue,ts}', '{app,error}.vue', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue', 'server/**/*.ts', 'shared/**/*.ts'],
   match: `\\b${name}\\(`,
 }))

@@ -1575,7 +1575,7 @@
         "invitedBy": "{inviter} hat Sie eingeladen.",
         "invited": "Ein Freund hat Sie eingeladen.",
         "youGet": "Registrieren Sie sich über diesen Link und erhalten Sie {name} auf Ihre erste Zahlung.",
-        "youGetTrial": "Registrieren Sie sich über diesen Link und erhalten Sie {days} Tage gratis bei Ihrer ersten Zahlung.",
+        "youGetTrial": "Registrieren Sie sich über diesen Link und erhalten Sie {days} Tage gratis vor Ihrer ersten Zahlung.",
         "youGetNothing": "Registrieren Sie sich über diesen Link, damit die einladende Person weiß, dass Sie über sie gekommen sind.",
         "signUp": "Registrieren und einlösen",
         "claim": "Einladung einlösen",

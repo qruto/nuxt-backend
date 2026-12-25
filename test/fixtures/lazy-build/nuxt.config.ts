@@ -13,7 +13,7 @@ export default defineNuxtConfig({
       setup() {
         addComponent(lazily({
           name: 'HeavyProbe',
-          export: 'HeavyProbe',
+          export: 'default',
           filePath: fileURLToPath(new URL('./probe/heavy-probe.ts', import.meta.url)),
         }))
       },

@@ -104,8 +104,10 @@ run('Type check the consumer', 'npx', ['--no-install', 'vue-tsc', '--build'])
 const { peerDependenciesMeta = {} } = JSON.parse(readFileSync(join(appDir, 'node_modules/nuxt-backend/package.json'), 'utf8'))
 const optional = Object.keys(peerDependenciesMeta).filter(name => peerDependenciesMeta[name].optional)
 console.log('::group::Type check the package\'s declarations')
-const { stdout, error } = spawnSync('npx', ['--no-install', 'vue-tsc', '--project', '.nuxt/tsconfig.app.json', '--noEmit', '--skipLibCheck', 'false', '--pretty', 'false'], { cwd: appDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+const { stdout, stderr, status, error } = spawnSync('npx', ['--no-install', 'vue-tsc', '--project', '.nuxt/tsconfig.app.json', '--noEmit', '--skipLibCheck', 'false', '--pretty', 'false'], { cwd: appDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 if (error) throw error
+// It exits with an error for the checks below to sort. One with none to show never ran.
+if (status !== 0 && !stdout.includes('error TS')) throw new Error(`check:consumer-types: vue-tsc read no declaration (exit ${status}). ${stderr}`)
 const mistakes = stdout.split('\n')
   .filter(line => /^(?:node_modules\/nuxt-backend\/|\.nuxt\/).*error TS/.test(line) && line.includes('nuxt-backend'))
   // Nuxt types its plugins this way itself: its own fail the same check.

@@ -73,10 +73,18 @@ describe('useRateLimit', () => {
 
   it.each([['ahead', 5], ['behind', -5]])('waits the same ten seconds on a page whose clock is five minutes %s', async (_, minutes) => {
     const backendNow = Date.now() - minutes * 60_000
-    const limit = await inPage('sendMessage', bucket(0, { ts: backendNow, now: backendNow }))
+    const limit = await inPage('sendMessage', bucket(1, { ts: backendNow, now: backendNow }))
+    backend.state.queries['backend:getRateLimit'] = bucket(0, { ts: backendNow, now: backendNow })
+    await flushPromises()
     expect(limit.retryAfter.value).toBe(10)
     await pass(10)
     expect(limit.isLimited.value).toBe(false)
+  })
+
+  it('counts no wait from an answer the page read minutes ago', async () => {
+    const then = Date.now() - 10 * 60_000
+    const limit = await inPage('sendMessage', bucket(0, { ts: then, now: then }))
+    expect([limit.isLimited.value, limit.remaining.value, limit.retryAfter.value]).toEqual([false, 3, null])
   })
 
   it('opens a fixed window whole when it starts over', async () => {

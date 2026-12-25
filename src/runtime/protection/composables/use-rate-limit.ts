@@ -22,7 +22,7 @@ export interface UseRateLimitOptions {
 export interface UseRateLimitReturn {
   /** `true` while the next call would be refused. `false` until the limit is read, after a failed read, and for a signed-out visitor. */
   isLimited: ComputedRef<boolean>
-  /** Whole calls left now, growing back as time passes; `undefined` until the limit is read, after a failed read, and for a signed-out visitor. */
+  /** What is left of the limit now, in whole calls (or credits, for a limit that counts credits), growing back as time passes; `undefined` until the limit is read, after a failed read, and for a signed-out visitor. */
   remaining: ComputedRef<number | undefined>
   /** Whole seconds until the next call is let through, counting down; `null` while it would be, and for a `count` the limit never lets through. */
   retryAfter: ComputedRef<number | null>
@@ -54,7 +54,7 @@ export interface UseRateLimitReturn {
  * const { isLimited, retryAfter } = useRateLimit('sendMessage')
  * </script>
  * <template>
- *   <button :disabled="isLimited">
+ *   <button :aria-disabled="isLimited || undefined" @click="isLimited || send()">
  *     {{ isLimited ? `Wait ${retryAfter} s` : 'Send' }}
  *   </button>
  * </template>
@@ -70,13 +70,19 @@ export function useRateLimit(name: MaybeRefOrGetter<string>, options: UseRateLim
   const clock = shallowRef(Date.now())
   // How far the backend's clock is ahead of this one. An answer can only be
   // older than the moment it lands, so the largest gap seen is the closest.
-  const ahead = shallowRef(Number.NEGATIVE_INFINITY)
+  // The first may be minutes old, read for another component of the page, and
+  // would count a wait that is over: it never puts the backend behind. A later
+  // one lands as it is counted, and does.
+  const ahead = shallowRef(0)
+  let widest = Number.NEGATIVE_INFINITY
   const tick = () => {
     clock.value = Date.now()
   }
-  watch(read.data, (state) => {
+  watch(read.data, (state, before) => {
     tick()
-    if (state) ahead.value = Math.max(ahead.value, state.now - clock.value)
+    if (!state) return
+    widest = Math.max(widest, state.now - clock.value)
+    ahead.value = before ? widest : Math.max(ahead.value, widest)
   }, { immediate: true, flush: 'sync' })
 
   /** The limit now, once `count` is spent: below zero when it would be refused. */
