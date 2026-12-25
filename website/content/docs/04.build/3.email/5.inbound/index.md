@@ -3,6 +3,7 @@ title: Receive email
 description: "Let people answer your emails, write to a workspace, reach your team through a contact form, and get replies from one support inbox."
 kind: how-to
 capability: email
+playground: /playground/contact
 navigation:
   title: Receiving
   icon: i-lucide-mail-open

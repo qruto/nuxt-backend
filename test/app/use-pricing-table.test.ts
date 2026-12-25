@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { computed, defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
@@ -57,14 +58,14 @@ function buyer(pricing: Pricing = PRICING, subscription: Subscription | null = n
   return backend
 }
 
-async function read(options: UsePricingTableOptions = {}, route = '/pricing'): Promise<UsePricingTableReturn> {
+async function read(options: UsePricingTableOptions = {}, route = '/pricing', provide: Record<symbol, unknown> = {}): Promise<UsePricingTableReturn> {
   let table!: UsePricingTableReturn
   await mountSuspended(defineComponent({
     setup() {
       table = usePricingTable(options)
       return () => h('div')
     },
-  }), { route })
+  }), { route, global: { provide } })
   await flushPromises()
   // The digital-content box, ticked: digital-consent.test.ts has what it asks.
   table.digitalConsent.value = true
@@ -201,6 +202,19 @@ describe('usePricingTable: what a plan\'s button does', () => {
     expect(await offered()).toEqual([false, ['Subscribe', false], false])
     mockBackend({ user: null, queries: { 'backend:getPricing': trial } })
     expect(await offered()).toEqual([true, 'sign-in', true])
+  })
+
+  it('offers no trial to a session whose billing is not read yet, as on the server, so the page hydrates to the same card', async () => {
+    const trial: Pricing = { ...PRICING, plans: [plan('pro', { month: price('prod_pro', 900, { trial: { interval: 'day', count: 14 } }) })] }
+    const card = (table: UsePricingTableReturn) => [table.offersTrial(table.plans.value[0]!), table.planAction(table.plans.value[0]!)]
+    const backend = buyer(trial)
+    // The server's render: the session came with the cookie, and the client holds no token.
+    const server = await read({}, '/pricing', { [ConvexAuthStateKey as symbol]: { isLoading: computed(() => true), isAuthenticated: computed(() => false), isRefreshing: computed(() => false) } })
+    // The browser's first: a token, and no answer.
+    backend.state.queries['backend:getBilling'] = undefined
+    const browser = await read()
+    expect(card(server)).toMatchObject([false, { idle: 'Subscribe', trial: false }])
+    expect(card(browser)).toMatchObject([false, { idle: 'Subscribe', trial: false }])
   })
 
   it('sends a visitor to sign in, and back to the plan and interval they picked, the campaign kept', async () => {

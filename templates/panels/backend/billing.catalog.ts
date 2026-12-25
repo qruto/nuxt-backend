@@ -3,7 +3,8 @@ import { defineCatalog } from 'nuxt-backend/billing'
 // Panels' pricing as code: a `credits` meter, a free plan with a few credits
 // a month, a Studio plan whose `priority_queue` feature gives its strips a
 // head start in the queue (jobs.ts), and two packs. A strip costs 30
-// credits, so the free plan draws one strip a month. Prices are in cents.
+// credits, so the free plan draws one strip a month. Studio starts with two
+// free weeks, once per person. Prices are in cents.
 // Push it with `npx nuxt-backend billing sync`, which writes the ids to
 // billing.generated.ts.
 export default defineCatalog({
@@ -25,6 +26,7 @@ export default defineCatalog({
       prices: { usd: { month: 1200, year: 12000 }, eur: { month: 1200, year: 12000 } },
       credits: { meter: 'credits', units: 400 },
       features: ['priority_queue'],
+      trial: { interval: 'day', count: 14 },
     },
   },
   packs: {
@@ -33,5 +35,34 @@ export default defineCatalog({
   },
   features: {
     priority_queue: { description: 'Your strips start drawing first' },
+  },
+  // Promotions, which Polar alone takes from a catalog. `launch` has a code,
+  // so anyone may use it: the landing page links to the pricing page with
+  // it. The other two have none, so only the backend gives them: to someone
+  // who cancels, and to a friend someone invited (backend.ts).
+  discounts: {
+    launch: {
+      name: 'Launch offer',
+      percentOff: 20,
+      duration: { months: 3 },
+      code: 'PANELS20',
+      maxRedemptions: 500,
+      perCustomer: 1,
+      products: { plans: ['studio'], interval: 'month' },
+    },
+    stay30: {
+      name: 'Stay with us',
+      percentOff: 30,
+      duration: { months: 3 },
+      perCustomer: 1,
+      products: { plans: ['studio'], interval: 'month' },
+    },
+    friend: {
+      name: '20% off',
+      percentOff: 20,
+      duration: 'once',
+      perCustomer: 1,
+      products: { plans: ['studio'], packs: ['credits100', 'credits500'] },
+    },
   },
 })

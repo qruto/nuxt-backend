@@ -2,6 +2,13 @@
 // The landing page. The strips page asks a signed-out visitor to sign in
 // and brings them back, so both links go there.
 const { isSignedIn } = useAuth()
+// The catalog's public promotion, by its code. The link is a campaign link: the
+// pricing page reads the code from it, shows the terms and applies them at
+// checkout. No promotion, no line: a provider that takes none from the
+// catalog, or one that ended.
+const LAUNCH_CODE = 'PANELS20'
+const pricing = usePagePath('pricing')
+const { promotion } = usePricing({ discount: LAUNCH_CODE })
 </script>
 
 <template>
@@ -14,6 +21,11 @@ const { isSignedIn } = useAuth()
     <p>
       <NuxtLink :to="{ name: 'strips' }">
         {{ isSignedIn ? 'Open your strips' : 'Sign in to start a strip' }}
+      </NuxtLink>
+    </p>
+    <p v-if="pricing && promotion">
+      <NuxtLink :to="{ path: pricing, query: { discount: LAUNCH_CODE, utm_source: 'panels', utm_campaign: 'launch' } }">
+        Studio is {{ promotion.percentOff }}% off for the first {{ promotion.months }} months
       </NuxtLink>
     </p>
     <p>

@@ -30,6 +30,12 @@ const credits = useCredits({ meter: 'credits' })
       <NuxtLink :to="{ name: 'notifications' }">
         Notifications
       </NuxtLink>
+      <NuxtLink :to="{ name: 'invite-friends' }">
+        Invite friends
+      </NuxtLink>
+      <NuxtLink :to="{ name: 'contact' }">
+        Contact
+      </NuxtLink>
     </template>
     <template #actions>
       <NuxtLink

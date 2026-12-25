@@ -258,6 +258,30 @@ describe('templates/panels/backend', () => {
     expect(await refusal(grace.mutation(fn<'mutation'>('strips:generate'), { id }))).toMatchObject({ code: 'forbidden' })
   })
 
+  test('a search finds a strip by the words of its idea, in its own workspace, and never a hidden one', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const surf = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'The last bus on the moon' })
+    await grace.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat bakes bread' })
+    const find = async (as: typeof ada, query: string) => (await as.query(fn<'query'>('strips:find'), { query }) as { idea: string }[]).map(each => each.idea)
+    expect(await find(ada, 'cat')).toEqual(['A cat learns to surf'])
+    expect(await find(grace, 'cat')).toEqual(['A cat bakes bread'])
+    expect(await find(grace, 'moon')).toEqual([])
+    await t.run(async ctx => await ctx.db.patch(surf as never, { hidden: true } as never))
+    expect(await find(ada, 'cat')).toEqual([])
+  })
+
+  test('the first strip ticks the checklist\'s first task, for the one who started it', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const done = async (as: typeof ada) => (await as.query(fn<'query'>('backend:getActivation'), {}) as { tasks: { key: string, done: boolean }[] }).tasks.filter(task => task.done).map(task => task.key)
+    expect(await done(ada)).toEqual([])
+    await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' })
+    expect(await done(ada)).toEqual(['start'])
+    expect(await done(grace)).toEqual([])
+  })
+
   test('an idea of the wrong length is refused on its field', async () => {
     const ada = await asUser(t)
     expect(await refusal(ada.mutation(fn<'mutation'>('strips:create'), { idea: 'no' }))).toMatchObject({ code: 'invalid_input', data: { field: 'idea' } })

@@ -9,12 +9,19 @@ definePageMeta({ auth: true })
 // page load the session is back a moment sooner, and asking then is refused.
 const { isAuthenticated } = useAuth()
 const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))
+// The strips whose idea has the words typed, live, while something is typed.
+const term = ref('')
+const { results, isLoading: isSearching, error: searchError } = useSearch(api.strips.find, term)
+const shown = computed(() => (term.value.trim() ? results.value : strips.value))
 // The demo's facts (backend/demo.ts): the canned ideas, and whether an idea
 // of one's own needs a passkey sign-in. On the demo a canned idea is a free
 // copy once drawn, and its button waits until then; elsewhere it is a
 // suggestion, drawn like any other idea.
 const demo = useQuery(api.demo.status, {})
-const EXAMPLES = ['A cat learns to surf', 'The last bus on the moon', 'A robot bakes bread']
+// Ideas to fill the field with, behind a flag of Panels' own (the `flags`
+// key of backend.ts): the admin console's Flags tab turns it on.
+const ideaExamples = useFlag('ideaExamples')
+const EXAMPLES = ['Two clouds argue about rain', 'A dragon works in a library', 'A snowman books a beach holiday']
 const create = useMutation(api.strips.create)
 // A refusal in the reader's language. `passkey_required` is Panels' own
 // reason, so its sentence is Panels' own label (app.config.ts).
@@ -38,6 +45,7 @@ async function start(args: { idea: string } | { ideaId: string }) {
 <template>
   <div class="page">
     <h1>Strips</h1>
+    <ActivationChecklist />
     <section
       v-if="demo?.ideas.length"
       aria-labelledby="canned-heading"
@@ -89,7 +97,10 @@ async function start(args: { idea: string } | { ideaId: string }) {
         {{ refusal }}
       </p>
     </form>
-    <div class="row">
+    <div
+      v-if="ideaExamples"
+      class="row"
+    >
       <span class="muted">Try:</span>
       <button
         v-for="example in EXAMPLES"
@@ -100,9 +111,29 @@ async function start(args: { idea: string } | { ideaId: string }) {
         {{ example }}
       </button>
     </div>
+    <div class="row">
+      <label for="find">Find a strip</label>
+      <input
+        id="find"
+        v-model="term"
+        type="search"
+      >
+      <p
+        class="muted"
+        role="status"
+      >
+        {{ isSearching ? 'Searching…' : term.trim() && !searchError && !results.length ? 'No strip has these words.' : '' }}
+      </p>
+      <p
+        v-if="searchError"
+        role="alert"
+      >
+        {{ errorMessage(searchError) }}
+      </p>
+    </div>
     <ul>
       <li
-        v-for="strip in strips"
+        v-for="strip in shown"
         :key="strip._id"
       >
         <NuxtLink :to="{ name: 'strips-id', params: { id: strip._id } }">
