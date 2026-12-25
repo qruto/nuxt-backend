@@ -786,13 +786,14 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
       })).text,
     })
     const encoded = Buffer.from(TEST_IMAGE_PNG).toString('base64')
-    // Node's own fetch needs the Buffer this takes away: it loads first, and answers with it back.
+    // Gone until the request is sent. Node's own fetch needs the global: Node 26 to load it, Node 24 to read a `Response`.
     const { Buffer: nodeBuffer } = globalThis
     void new Response()
-    vi.stubGlobal('fetch', vi.fn((...request: Parameters<typeof globalThis.fetch>) => {
+    const answer = fetch.getMockImplementation()!
+    fetch.mockImplementation(() => {
       vi.stubGlobal('Buffer', nodeBuffer)
-      return (fetch as unknown as typeof globalThis.fetch)(...request)
-    }))
+      return answer()
+    })
     vi.stubGlobal('Buffer', undefined)
 
     expect(await invoke(action, signedIn(), {})).toBe('From the Vercel AI Gateway.')
