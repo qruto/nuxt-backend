@@ -24,9 +24,9 @@ Test a change at the lowest level that can catch the bug. Most tests need no dep
 | Sign-in, a purchase, a flow across pages | [Playwright](/docs/test/e2e) on a dev deployment | A Resend key and a billing sandbox token |
 | Code style in `backend/` | [Convex's lint rules](/docs/test/ci#lint) | Nothing |
 | Anything, before you merge it | [All of them in CI](/docs/test/ci) | The same two keys, for the browser tests |
-| The busiest paths, before launch | [k6](/docs/test/load) | A Convex project for the test |
+| The busiest paths, before launch | [k6](/docs/test/e2e#load-test-before-launch) | A Convex project for the test |
 
-Two commands check what is not code: [`doctor`](/docs/test/doctor) finds what is missing or set wrong, and [`analyze`](/docs/test/analyze) shows what is in your bundles.
+Two commands check what is not code: [`doctor`](/docs/test/doctor) finds what is missing or set wrong, and [`analyze`](/docs/test/doctor#see-what-is-inside-your-bundles) shows what is in your bundles.
 
 ## One Vitest config for both
 
