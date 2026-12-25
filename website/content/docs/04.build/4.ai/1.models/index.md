@@ -12,7 +12,7 @@ navigation:
   icon: i-lucide-boxes
 ---
 
-You name a model as `provider/model`, such as `openai/gpt-5-mini` or `anthropic/claude-sonnet-4.5`. The same code works for all of them, so you can switch by changing the name.
+You name a model as `provider/model`, such as `openai/gpt-5-mini` or `anthropic/claude-sonnet-5.6`. The same code works for all of them, so you can switch by changing the name.
 
 ## Name a model
 
@@ -34,7 +34,7 @@ import { backend } from './backend'
 export const summarize = backend.ai.meteredAction({
   meter: 'credits',
   cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 },
-  model: 'anthropic/claude-sonnet-4.5',
+  model: 'anthropic/claude-sonnet-5.6',
   args: { text: v.string() },
   returns: v.string(),
   handler: async (ctx, { text }) => {
@@ -144,7 +144,7 @@ The switch also stops [content checks](/docs/build/ai/content-safety): what need
 If prompts must be processed in the EU, say so:
 
 ```ts [backend/backend.ts]
-ai: { model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' },
+ai: { model: 'anthropic/claude-sonnet-5.6', inferenceRegion: 'eu' },
 ```
 
 All calls then go through the Vercel AI Gateway with a fixed EU region, which needs its key. Convex's gateway offers no region (checked on 2026-11-08). A model that nobody serves in the EU is refused. If a call reports that it ran somewhere else, the log says `ai.region_mismatch`.

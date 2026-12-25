@@ -262,10 +262,10 @@ describe('routing a model', () => {
   it('reads setupAi\'s model in modelStatus, from the deployment\'s env', () => {
     vi.stubEnv('CONVEX_CLOUD_URL', SELF_HOSTED)
     vi.stubEnv('AI_GATEWAY_API_KEY', '')
-    const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-4.5' })
-    expect(ai.modelStatus()).toEqual({ model: 'anthropic/claude-sonnet-4.5', state: 'missing', route: null })
+    const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-5.6' })
+    expect(ai.modelStatus()).toEqual({ model: 'anthropic/claude-sonnet-5.6', state: 'missing', route: null })
     vi.stubEnv('AI_GATEWAY_API_KEY', 'k')
-    expect(ai.modelStatus()).toEqual({ model: 'anthropic/claude-sonnet-4.5', state: 'live', route: 'vercel-gateway' })
+    expect(ai.modelStatus()).toEqual({ model: 'anthropic/claude-sonnet-5.6', state: 'live', route: 'vercel-gateway' })
     vi.stubEnv('CONVEX_CLOUD_URL', CLOUD)
     expect(ai.modelStatus('openai/gpt-5')).toEqual({ model: 'openai/gpt-5', state: 'live', route: 'convex-gateway' })
   })
@@ -442,16 +442,16 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
   it('never tries the Convex AI Gateway, even on Convex Cloud with its provider installed', () => {
     const env = { CONVEX_CLOUD_URL: CLOUD, AI_GATEWAY_API_KEY: 'k' }
     const eu = routingOf({ inferenceRegion: 'eu' })
-    expect(routeModel('anthropic/claude-sonnet-4.5', env, eu)).toEqual({ route: 'gateway', id: 'anthropic/claude-sonnet-4.5', apiKey: 'k' })
-    expect(modelStatusOf('anthropic/claude-sonnet-4.5', env, eu)).toEqual({ model: 'anthropic/claude-sonnet-4.5', state: 'live', route: 'vercel-gateway' })
-    expect(modelStatusOf('anthropic/claude-sonnet-4.5', { CONVEX_CLOUD_URL: CLOUD }, eu)).toEqual({ model: 'anthropic/claude-sonnet-4.5', state: 'missing', route: null })
-    expect(routeModel('anthropic/claude-sonnet-4.5', { CONVEX_CLOUD_URL: CLOUD }, eu)).toEqual({ route: 'missing', id: 'anthropic/claude-sonnet-4.5', region: 'eu' })
+    expect(routeModel('anthropic/claude-sonnet-5.6', env, eu)).toEqual({ route: 'gateway', id: 'anthropic/claude-sonnet-5.6', apiKey: 'k' })
+    expect(modelStatusOf('anthropic/claude-sonnet-5.6', env, eu)).toEqual({ model: 'anthropic/claude-sonnet-5.6', state: 'live', route: 'vercel-gateway' })
+    expect(modelStatusOf('anthropic/claude-sonnet-5.6', { CONVEX_CLOUD_URL: CLOUD }, eu)).toEqual({ model: 'anthropic/claude-sonnet-5.6', state: 'missing', route: null })
+    expect(routeModel('anthropic/claude-sonnet-5.6', { CONVEX_CLOUD_URL: CLOUD }, eu)).toEqual({ route: 'missing', id: 'anthropic/claude-sonnet-5.6', region: 'eu' })
   })
 
   it('refuses every call without the key, saying the pin needs the Vercel route', async () => {
     vi.stubEnv('CONVEX_CLOUD_URL', CLOUD)
     const billing = makeBilling()
-    const ai = setupAi(components, { billing, model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' })
+    const ai = setupAi(components, { billing, model: 'anthropic/claude-sonnet-5.6', inferenceRegion: 'eu' })
     const error = await invoke(translate(ai), signedIn(), {}).catch((caught: unknown) => caught)
     expect(getBackendError(error)).toMatchObject({ code: 'unavailable', data: { service: 'ai', reason: 'not_configured' } })
     expect((error as Error).message).toMatch(/pinned to the 'eu' inference region/)
@@ -466,7 +466,7 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
     vi.stubGlobal('fetch', fetch)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const billing = makeBilling(50)
-    const ai = setupAi(components, { billing, model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' })
+    const ai = setupAi(components, { billing, model: 'anthropic/claude-sonnet-5.6', inferenceRegion: 'eu' })
 
     expect(await invoke(translate(ai), signedIn(), {})).toBe('Bonjour.')
 
@@ -483,7 +483,7 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
     const fetch = vi.fn(async () => new Response(JSON.stringify(answerFrom('eu')), { headers: { 'content-type': 'application/json' } }))
     vi.stubGlobal('fetch', fetch)
     const own = { scope: 'zone', geoRegion: 'eu', providers: { anthropic: null } }
-    const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' })
+    const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-5.6', inferenceRegion: 'eu' })
 
     await invoke(translate(ai, { gateway: { inferenceRegion: own, tags: ['translate'] } }), signedIn(), {})
 
@@ -496,7 +496,7 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
     vi.stubEnv('AI_GATEWAY_API_KEY', 'gateway-key-for-tests')
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(answerFrom('us')), { headers: { 'content-type': 'application/json' } })))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' })
+    const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-5.6', inferenceRegion: 'eu' })
 
     await invoke(translate(ai), signedIn(), {})
 
@@ -515,7 +515,7 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
       },
     }) })
     try {
-      const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' })
+      const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-5.6', inferenceRegion: 'eu' })
       await invoke(translate(ai), signedIn(), {})
     }
     finally {
