@@ -148,6 +148,8 @@ export const getOnboarding: PackagedApi['getOnboarding'] = /* @__PURE__ */ forwa
 export const getPricing: PackagedApi['getPricing'] = /* @__PURE__ */ forward('billing', 'getPricing', 'query', 'public', 'billing')
 /** `backend:getPushConfig`: a public query of notifications. */
 export const getPushConfig: PackagedApi['getPushConfig'] = /* @__PURE__ */ forward('notifications', 'getPushConfig', 'query', 'public')
+/** `backend:getRateLimit`: a public query of limits. */
+export const getRateLimit: PackagedApi['getRateLimit'] = /* @__PURE__ */ forward('limits', 'getRateLimit', 'query', 'public')
 /** `backend:getReferralPreview`: a public query of referrals, with the `referrals` key. */
 export const getReferralPreview: PackagedApi['getReferralPreview'] = /* @__PURE__ */ forward('referrals', 'getReferralPreview', 'query', 'public', 'referrals')
 /** `backend:getReferrals`: a public query of referrals, with the `referrals` key. */

@@ -110,7 +110,7 @@ export const HOME_FEATURES: readonly HomeFeature[] = [
     title: 'Credits that wait for the work',
     body: 'Hold credits before a job starts, charge them when it succeeds, and give them back when it fails. Plans, packs and prices live in one catalog file.',
     code: 'await backend.billing.reserveCredits(ctx, { meter: \'credits\', value: 100 })',
-    docs: '/docs/build/billing/credits/spending',
+    docs: '/docs/build/billing/credits#hold-credits-for-a-queued-job',
   },
   {
     capability: 'data',
@@ -248,7 +248,7 @@ export const HOME_AGENT_TOOLS: readonly HomeAgentTool[] = [
     title: 'An MCP server for your project',
     body: 'It runs on your machine, shows a plan before it writes, and writes only once you agree.',
     parts: [{ label: 'Reads', items: HOME_MCP_TOOLS.reads }, { label: 'Asks first', items: HOME_MCP_TOOLS.writes }],
-    link: { to: '/docs/start/agents/developer-mcp', label: 'Developer MCP server' },
+    link: { to: '/docs/start/agents#the-developer-mcp-server', label: 'Developer MCP server' },
   },
   {
     title: 'Docs an agent can read',

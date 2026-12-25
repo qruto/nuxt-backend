@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { headingAnchor } from '../../scripts/agent-guidance.mjs'
 import { sentenceCase, styled, styledFiles } from '../../scripts/docs-style.mjs'
 import { LABELS } from '#hub/labels'
 import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, withoutOldNames } from './helpers'
@@ -42,12 +43,14 @@ describe('kinds', () => {
 /**
  * The routes that document STABILITY.md's experimental tier, by the tier
  * entry that makes them so. A page under one of them carries
- * `status: experimental` (the docs show a chip); no other page does.
+ * `status: experimental` (the docs show a chip); no other page does. An
+ * entry with an `#anchor` is one section of a stable page: the section says
+ * it is experimental and links the tier, and the page has no chip.
  */
 const EXPERIMENTAL: Record<string, string[]> = {
   '`nuxt-backend/ai`': ['/docs/build/ai'],
-  '`useSandboxInbox`': ['/docs/test/dev-inbox'],
-  '`<Gate quota>`': ['/docs/build/billing/subscriptions/quotas'],
+  '`useSandboxInbox`': ['/docs/test/sandboxes#read-test-mail-in-the-dev-inbox'],
+  '`<Gate quota>`': ['/docs/build/billing/subscriptions/feature-gating#limit-resources-per-plan'],
   '`defineBackend({ presence })`': ['/docs/build/data/read-write/presence'],
   '`BillingUnsupportedError`': ['/docs/build/billing/providers'],
 }
@@ -67,6 +70,13 @@ describe('stability chips', () => {
     const route = contentRoute(file)
     const experimental = !STABLE.includes(route) && Object.values(EXPERIMENTAL).flat().some(prefix => route === prefix || route.startsWith(`${prefix}/`))
     expect(frontmatter(read(file)).status === 'experimental', route).toBe(experimental)
+  })
+
+  it.each(Object.values(EXPERIMENTAL).flat().filter(route => route.includes('#')))('%s says it is experimental, with a link to the tier', (target) => {
+    const [route, anchor] = target.split('#') as [string, string]
+    const text = read(contentFile(route)).split(/^(?=## )/m).find(section => headingAnchor(section.split('\n')[0]!.replace(/^## /, '')) === anchor)
+    expect(text, target).toMatch(/\bexperimental\b/i)
+    expect(text, target).toContain('(/docs/operate/releases/stability#the-experimental-tier)')
   })
 })
 
@@ -140,7 +150,9 @@ describe('API names', () => {
   const base = new Set([...read('node_modules/nuxt-convex-module/dist/module.mjs').matchAll(/"(use[A-Z]\w*|[A-Z][A-Za-z]+)"/g)].map(([, name]) => name!))
   // The accessibility helpers an app imports from `#backend/a11y`, not auto-imported.
   const a11y = new Set([...read('src/runtime/core/a11y.ts').matchAll(/^export function (use[A-Z]\w*)/gm)].map(([, name]) => name!))
-  const known = (name: string) => ours.has(name) || base.has(name) || a11y.has(name) || NUXT_NAMES.has(name) || AUTH_CLIENT_HOOKS.has(name)
+  // The components' own composables, which an app imports from `#backend/headless`.
+  const headless = new Set([...read('src/runtime/headless.ts').matchAll(/^export \{([^}]+)\} from/gm)].flatMap(([, names]) => names!.split(',').map(name => name.trim())))
+  const known = (name: string) => ours.has(name) || headless.has(name) || base.has(name) || a11y.has(name) || NUXT_NAMES.has(name) || AUTH_CLIENT_HOOKS.has(name)
   // With the commands the 0.2.0 units add (`deploy`, `email sync`, `analyze`, `eject`; `dev --anonymous` is `dev`; `mcp` is built).
   const commands = new Set(['init', 'add', 'open', 'dev', 'doctor', 'env', 'billing', 'access', 'upgrade', 'deploy', 'email', 'analyze', 'eject', 'mcp'])
   const checked = built.filter(file => !NAME_EXEMPT.includes(contentRoute(file)))
@@ -148,6 +160,16 @@ describe('API names', () => {
   it('reads both registries', () => {
     expect(ours.has('useBilling') && ours.has('AuthForm')).toBe(true)
     expect(base.has('useQuery') && base.has('Authenticated')).toBe(true)
+    expect(headless.has('usePricingTable')).toBe(true)
+  })
+
+  // Copied as it stands, an example without the import fails in the reader's app.
+  it.each(checked)('%s imports each headless composable its examples call', (file) => {
+    const missing = [...read(file).matchAll(/^```vue[^\n]*\n([\s\S]*?)^```/gm)].flatMap(([, code]) => {
+      const imported = new Set([...code!.matchAll(/import \{([^}]+)\} from '#backend\/headless'/g)].flatMap(([, names]) => names!.split(',').map(name => name.trim())))
+      return [...code!.matchAll(/\b(use[A-Z]\w*)\(/g)].map(([, name]) => name!).filter(name => headless.has(name) && !imported.has(name))
+    })
+    expect(missing).toEqual([])
   })
 
   it.each(checked)('%s names only composables and components that exist', (file) => {

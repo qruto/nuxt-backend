@@ -15,7 +15,6 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useAuth()` | Who is signed in: the session, the app-wide role, whether they are an administrator, whether an administrator is visiting, and signing out. |
 | `useConnectionState()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
 | `useBackendClient()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
-| `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
 | `useLoginFlow()` | The headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it. |
 | `useEmailChange()` | The headless email change behind `<ProfileSettings>`: a code from the current address proves the person asking still holds it, a code from the new address proves they hold that one too. |
 | `useWorkspace()` | Workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these). |
@@ -24,23 +23,14 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useFeatures()` | Reactive feature-gating for the current user — the SaaS access primitive. |
 | `useCredits()` | Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout and a `refresh()` re-sync. |
 | `usePricing()` | The app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through `backend:getPricing`, in the visitor's currency where the catalog prices it. |
-| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
-| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
 | `useCampaign()` | The campaign a visitor arrived with, read from the address: a campaign link's discount code and its UTM attribution, ready for checkout. |
 | `useOrders()` | The signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link. |
 | `useUsage()` | Consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider. |
 | `useGifts()` | Gifts, from both sides. |
-| `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
-| `useGiftForm()` | The gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send`. |
 | `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the withdrawal period of the Consumer Rights Directive's Art. 9 (the 14 days after the purchase day), until when, and the withdrawal itself, the function its Art. 11a asks for: what `<WithdrawalButton>` is built on, for a section of your own around it. |
 | `useReferrals()` | A person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own. |
 | `useReferralInvite()` | The state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim. |
 | `useAdminReferrals()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, and the decision an administrator makes on a flagged referral. |
-| `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
-| `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
-| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
-| `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
-| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its withdrawal period, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
 | `usePasskeys()` | Passkey management over the auth client — list, register, rename, remove. |
 | `useTwoFactor()` | The authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
@@ -60,34 +50,20 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
 | `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`. |
 | `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`. |
-| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
 | `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
 | `useNotifications()` | The signed-in account's in-app notifications, live: newest first, paged with `loadMore`, with the unread count and the actions that mark them read. |
-| `useNotificationInbox()` | `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover. |
 | `useEmailPreferences()` | The email topics the signed-in person receives and their notification channels, kind by kind, live, and the actions that change them: the same choices as the profile's Email section, the unsubscribe page and the provider's own page, which all stay in step. |
 | `useEmailLink()` | The unsubscribe page without its markup: what the link names, and one press that leaves the topic (or every topic), or confirms a double opt-in. |
 | `usePushSubscription()` | Web push on this device, for the signed-in person: whether the browser can take it, whether this device is subscribed, the permission, and the actions that subscribe and unsubscribe it. |
 | `useInstallPrompt()` | Offer the install of the app from a button of its own: whether the browser handed over its install dialog, whether the app is installed, and the action that opens the dialog. |
 | `useAnnouncements()` | The announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows. |
 | `useAdminAnnouncements()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/backend.ts`. |
-| `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
 | `useOnboarding()` | The first run at `/welcome` without its markup: the steps in order, where the person is, moving between them, and the stamp that ends it. |
 | `useActivation()` | The activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it. |
-| `useHowDidYouHear()` | "How did you hear about us?" without its markup: the answers offered, the one picked, an "Other" answer's own words, and keeping the answer (or the skip) once, with the first-touch campaign the address carries. |
-| `useAppShell()` | The app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher. |
-| `useGate()` | `<Gate>` without its markup: whether the checks it names admit the person, and while they do not, why. |
-| `useBackendNotices()` | `<BackendNotices>` without its markup: whether this notice region is the one the page shows, and the order its notices come in. |
-| `useAccessDenied()` | `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account). |
-| `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
-| `useLegalStorage()` | `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice. |
-| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site. |
-| `useLegalVersion()` | `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees. |
-| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`. |
-| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14). |
 | `useAdminInbox()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/backend.ts`. |
 | `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
 | `formatMoney()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
@@ -95,28 +71,60 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useLabels()` | The labels of one packaged component's group, resolved for the person reading them. |
 | `usePagePath()` | Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy). |
 | `useReturnPath()` | Where the person goes once a page that interrupted them is done: the page they were headed for, from the `?redirect=` the sign-in and the first-run redirect carry (kept to a path on this site, so a link can never send them elsewhere, and never to the sign-in page, which would ask them to sign in again), else where sign-in lands (`redirects.afterSignIn`, `/` without it). |
-| `useAuthForm()` | `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, opening on the way this browser last signed in, with saved passkeys in the email field's autofill, and past the passkey offer in a browser that cannot run one; with the form's heading and words. |
-| `useReauthenticateDialog()` | `<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, open only in the one dialog whose turn it is, with whether this browser can use a passkey and the dialog's words. |
-| `useConsentPrompt()` | `<ConsentPrompt>` without its markup: the consents a person has not given at their current version, the age when it was never answered, and the optional storage question after them, answered one at a time. |
-| `useOnboardingFlow()` | `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan. |
-| `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
-| `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
-| `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
-| `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did. |
-| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
-| `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one. |
-| `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
 | `useEmailStatus()` | Reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank). |
 | `useSandboxInbox()` | The mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox. |
 | `useWorkflowStatus()` | Reactively track a durable Workflow's status. |
 | `useAiStream()` | Drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`). |
 | `useJob()` | One queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed. |
-| `useAiLabel()` | The AI-generated label without its markup: its words, and with a provenance record the details it opens — the models, the date and a link to check the content credentials — as state and bindings. |
 | `useChat()` | A chat with a model, live: the person's threads, the open thread's messages with the reply streaming into them, and sending. |
 | `useHumanCheck()` | Proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a referral claim). |
+| `useRateLimit()` | How much of a rate limit the signed-in person has left, live, before they run into it: a button that waits the limit out and counts the seconds, instead of a call that comes back `rate_limited`. |
 
 The base module's, auto-imported under neutral names: `useQuery`, `useQuery_experimental`, `useQueries`, `useMutation`, `useAction`, `useUpload`, `uploadFile`, `useUploadQueue`, `useStorageUrl`, `usePreloadedQuery`, `useAsyncQuery`, `usePaginatedQuery`, `usePaginatedQuery_experimental`, `useAsyncPaginatedQuery`, `loadAuthClient`, `usePreloadedAuthQuery`, `resolveAuthRedirect`. Its
 types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryReturn`, `AsyncQueryStatus`, `AsyncPaginatedQueryData`, `AsyncPaginatedQueryOptions`, `AsyncPaginatedQueryReturn`.
+
+## Headless composables
+
+A component without its markup, for one you draw yourself. Not auto-imported: import it, and its types, from `#backend/headless`.
+
+| Composable | What it does |
+|---|---|
+| `useAuthForm()` | `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, opening on the way this browser last signed in, with saved passkeys in the email field's autofill, and past the passkey offer in a browser that cannot run one; with the form's heading and words. |
+| `useReauthenticateDialog()` | `<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, open only in the one dialog whose turn it is, with whether this browser can use a passkey and the dialog's words. |
+| `useConsentPrompt()` | `<ConsentPrompt>` without its markup: the consents a person has not given at their current version, the age when it was never answered, and the optional storage question after them, answered one at a time. |
+| `useOnboardingFlow()` | `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan. |
+| `useHowDidYouHear()` | "How did you hear about us?" without its markup: the answers offered, the one picked, an "Other" answer's own words, and keeping the answer (or the skip) once, with the first-touch campaign the address carries. |
+| `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
+| `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did. |
+| `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
+| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
+| `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
+| `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one. |
+| `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
+| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
+| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
+| `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
+| `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
+| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
+| `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
+| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its withdrawal period, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
+| `useGiftForm()` | The gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send`. |
+| `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
+| `useNotificationInbox()` | `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover. |
+| `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
+| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
+| `useAiLabel()` | The AI-generated label without its markup: its words, and with a provenance record the details it opens — the models, the date and a link to check the content credentials — as state and bindings. |
+| `useAppShell()` | The app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher. |
+| `useGate()` | `<Gate>` without its markup: whether the checks it names admit the person, and while they do not, why. |
+| `useBackendNotices()` | `<BackendNotices>` without its markup: whether this notice region is the one the page shows, and the order its notices come in. |
+| `useAccessDenied()` | `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account). |
+| `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
+| `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
+| `useLegalStorage()` | `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice. |
+| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site. |
+| `useLegalVersion()` | `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees. |
+| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`. |
+| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14). |
 
 ## Components
 
@@ -304,6 +312,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getOnboarding` | `backend:getOnboarding`: a public query of account. |
 | `getPricing` | `backend:getPricing`: a public query of billing, with the `billing` key. |
 | `getPushConfig` | `backend:getPushConfig`: a public query of notifications. |
+| `getRateLimit` | `backend:getRateLimit`: a public query of limits. |
 | `getReferralPreview` | `backend:getReferralPreview`: a public query of referrals, with the `referrals` key. |
 | `getReferrals` | `backend:getReferrals`: a public query of referrals, with the `referrals` key. |
 | `getSandboxInbox` | `backend:getSandboxInbox`: a public action of email. |
@@ -422,7 +431,7 @@ Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `
 | Export | What it is |
 |---|---|
 | `EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
-| `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
+| `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, on 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
 | `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
 | `html()` | A tagged template for an email's HTML: every value it interpolates is escaped, so a name or anything else a user typed cannot put markup into an email your domain sends. |
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
@@ -1002,4 +1011,5 @@ Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentU
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`
 - flags: `getFlags`, `listAdminFlags`, `setFlag`
+- limits: `getRateLimit`
 - webhooks: `listAdminWebhooks`, `replayWebhook`

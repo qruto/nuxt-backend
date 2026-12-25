@@ -13,24 +13,10 @@ import { type Composable, slashed } from './shared'
  */
 export function registerComponents(resolver: Resolver): void {
   for (const entry of REGISTERED_UI) {
-    const component = { name: entry.name, export: 'default', filePath: resolver.resolve(`./runtime/${uiPath(entry)}.vue`), ...(entry.global ? { global: true } : {}) }
+    const component: PackageComponent = { name: entry.name, export: 'default', filePath: resolver.resolve(`./runtime/${uiPath(entry)}.vue`), ...(entry.global ? { global: true } : {}) }
     addComponent(entry.lazy ? lazily(component) : component)
   }
 }
-
-/** The app shell every page sits in. */
-export const shell: readonly Composable[] = [
-  { name: 'useAppShell', from: './runtime/shell/composables/use-app-shell' },
-  { name: 'useGate', from: './runtime/shell/composables/use-gate' },
-  { name: 'useBackendNotices', from: './runtime/shell/composables/use-backend-notices' },
-  { name: 'useAccessDenied', from: './runtime/shell/composables/use-access-denied' },
-  { name: 'useLegalProcessors', from: './runtime/shell/composables/use-legal' },
-  { name: 'useLegalStorage', from: './runtime/shell/composables/use-legal' },
-  { name: 'useLegalDetail', from: './runtime/shell/composables/use-legal' },
-  { name: 'useLegalVersion', from: './runtime/shell/composables/use-legal' },
-  { name: 'useLegalContactPoints', from: './runtime/shell/composables/use-legal' },
-  { name: 'useLegalModeration', from: './runtime/shell/composables/use-legal' },
-]
 
 /** A backend error in words. */
 export const errors: readonly Composable[] = [
@@ -44,20 +30,21 @@ export const config: readonly Composable[] = [
   { name: 'usePagePath', from: './runtime/core/composables/use-page-path' },
 ]
 
-/** What `addComponent` takes for one of the package's components. */
+/** What `addComponent` takes for one of the package's components, a `.vue` file. */
 interface PackageComponent {
   name: string
-  export: string
+  export: 'default'
   filePath: string
+  global?: boolean
 }
 
 /**
  * Register a heavy component lazily, by passing its options through this:
  * `addComponent(lazily({ name, export, filePath }))`. It is registered from
- * a generated module that exports it, under its name, as an async component
- * over its file (a default export included), so its code is fetched when one
- * first renders: the server awaits it, and the browser's hydration waits for
- * it. Its type is still read from its own file. A component is heavy when it
+ * a generated module whose default export is an async component over its
+ * file, so its code is fetched when one first renders: the server awaits it,
+ * and the browser's hydration waits for it. Its type is still read from its
+ * own file, by the same export. A component is heavy when it
  * brings a library of its own or its own code passes 10 kB gzipped
  * (CONTRIBUTING, "Budgets"); none registered above is, today.
  */
@@ -65,9 +52,9 @@ export function lazily(component: PackageComponent): PackageComponent & { declar
   const filePath = slashed(component.filePath)
   const lazy = addTemplate({
     filename: `nuxt-backend/lazy/${component.name}.mjs`,
-    getContents: () => lazyComponentModule(component.name, component.export, filePath),
+    getContents: () => lazyComponentModule(filePath),
   })
-  return { name: component.name, export: component.name, filePath: lazy.dst, declarationPath: filePath }
+  return { ...component, filePath: lazy.dst, declarationPath: filePath }
 }
 
 /**
@@ -79,16 +66,11 @@ function codeLiteral(value: string): string {
   return JSON.stringify(value).replace(/[<>\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }
 
-/**
- * The module a lazy component is registered from: `name`, an async
- * component over the `exported` export (`default` included) of the file at
- * `filePath`.
- */
-export function lazyComponentModule(name: string, exported: string, filePath: string): string {
-  if (!/^[A-Z][\w$]*$/.test(name)) throw new Error(`lazily: "${name}" is not a component name a module can export`)
+/** The module a lazy component is registered from: an async component over the `.vue` file at `filePath`. */
+export function lazyComponentModule(filePath: string): string {
   return [
     `import { defineAsyncComponent } from 'vue'`,
-    `export const ${name} = defineAsyncComponent(() => import(${codeLiteral(filePath)}).then(module => module[${codeLiteral(exported)}]))`,
+    `export default defineAsyncComponent(() => import(${codeLiteral(filePath)}))`,
     '',
   ].join('\n')
 }

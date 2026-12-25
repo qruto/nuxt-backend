@@ -46,9 +46,9 @@ export interface UiEntry {
   /** Registered globally, so Markdown in a Content page renders it by name (`::legal-processors`). */
   global?: true
   /**
-   * A component's headless composable, when it is not `use<ComponentName>`:
-   * the public domain composable its logic already is (`<WaitlistForm>`
-   * runs `useWaitlist`).
+   * The auto-imported composable a component's logic already is
+   * (`<WaitlistForm>` runs `useWaitlist`). Every other component's own is
+   * `use<ComponentName>`, from `#backend/headless`.
    */
   headless?: string
 }
@@ -114,7 +114,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'WorkspaceCredits', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'AcceptInvitationActions', parent: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),
-  component({ name: 'AuditLog', folder: 'events/components', capability: 'auth' }),
+  component({ name: 'AuditLog', folder: 'events/components', capability: 'auth', headless: 'useAuditLog' }),
   part({ name: 'AuditLogEvent', parent: 'AuditLog', folder: 'events/components', capability: 'auth' }),
 
   component({ name: 'PricingTable', folder: 'billing/components', capability: 'billing' }),

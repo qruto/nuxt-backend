@@ -533,7 +533,7 @@
           "published": "{actor} published an announcement",
           "ended": "{actor} ended an announcement",
           "sent": "{actor} sent an announcement's email",
-          "cancelled": "{actor} cancelled an announcement's email"
+          "cancelled": "{actor} canceled an announcement's email"
         },
         "access": {
           "phase_changed": "{actor} changed the launch phase",
@@ -543,7 +543,7 @@
           "admitted": "{actor} invited people by address"
         },
         "consent": {
-          "granted": "{actor} agreed to a consent",
+          "granted": "{actor} gave consent",
           "withdrawn": "{actor} withdrew a consent"
         },
         "waitlist": {
@@ -1164,7 +1164,7 @@
           "created": "Not sent",
           "sent": "Sent {date}",
           "scheduled": "Scheduled for {date}",
-          "cancelled": "Cancelled"
+          "cancelled": "Canceled"
         },
         "preview": "Send me a preview",
         "previewing": "Sending…",
@@ -1178,7 +1178,7 @@
         "scheduled": "The email is scheduled.",
         "cancel": "Cancel email",
         "cancelling": "Cancelling…",
-        "cancelled": "The email is cancelled.",
+        "cancelled": "The email is canceled.",
         "testMode": "Emails go out only from production. Here, send yourself a preview.",
         "noAddress": "Add your postal address (`backend.brand.address` in app.config) before sending: every marketing email carries it.",
         "notSynced": "Run npx nuxt-backend email sync first: the audience is not at the email provider yet."
@@ -1469,9 +1469,9 @@
       "keeping": "Keeping your account…",
       "kept": "Your account is kept.",
       "title": "Keep your account",
-      "intro": "Your account is scheduled for deletion. Keep it, and the deletion is cancelled.",
-      "done": "Your account is kept, and the deletion is cancelled. We sent you a confirmation.",
-      "nothing": "There is nothing to cancel: the deletion was cancelled already, it already ran, or the link is not the latest one we sent.",
+      "intro": "Your account is scheduled for deletion. Keep it, and the deletion is canceled.",
+      "done": "Your account is kept, and the deletion is canceled. We sent you a confirmation.",
+      "nothing": "There is nothing to cancel: the deletion was canceled already, it already ran, or the link is not the latest one we sent.",
       "noToken": "This link has no code. Open the link in the email again."
     },
     "credits": {
@@ -1575,7 +1575,7 @@
         "invitedBy": "{inviter} invited you.",
         "invited": "A friend invited you.",
         "youGet": "Sign up through this link and you get {name} on your first payment.",
-        "youGetTrial": "Sign up through this link and you get {days} days free on your first payment.",
+        "youGetTrial": "Sign up through this link and you get {days} days free before your first payment.",
         "youGetNothing": "Sign up through this link and they will know it came from them.",
         "signUp": "Sign up to claim",
         "claim": "Claim the invitation",
@@ -2110,7 +2110,7 @@
           "kept": "Until an administrator changes the flag."
         },
         "funnel": {
-          "holds": "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \"How did you hear about us?\" (with an \"Other\" answer's own words), the steps it reached and its last active week; and, until a 0.7.0 data migration deletes them, the variants of 0.6's A/B experiments it saw first.",
+          "holds": "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \"How did you hear about us?\" (with what it wrote under \"Somewhere else\"), the steps it reached and its last active week; and, until a 0.7.0 data migration deletes them, the variants of 0.6's A/B experiments it saw first.",
           "kept": "Until the account is erased."
         },
         "email": {
@@ -2143,7 +2143,7 @@
         },
         "deletions": {
           "holds": "A deletion waiting out its grace period: the account's id, when it was asked for and when it runs, and a keyed hash of the token in the \"keep my account\" link.",
-          "kept": "Until the deletion is cancelled or runs."
+          "kept": "Until the deletion is canceled or runs."
         },
         "erasures": {
           "holds": "An erasure in progress: the account's id and address, and the workspaces it deletes; and the plan of the app's part (the billing customer, the email contact) while a participant of it is retried.",
@@ -2899,7 +2899,7 @@
         "summary": "Requested from {details}.",
         "device": "{browser} on {os}",
         "place": "near {place}",
-        "time": "at {time}"
+        "time": "on {time}"
       },
       "newDevice": {
         "subject": "New sign-in to your account",
@@ -2937,7 +2937,7 @@
       },
       "deletionCanceled": {
         "subject": "Your account is kept",
-        "body": "The deletion of your account is cancelled, and nothing was deleted."
+        "body": "The deletion of your account is canceled, and nothing was deleted."
       },
       "welcome": {
         "subject": "Welcome aboard",

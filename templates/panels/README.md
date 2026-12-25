@@ -83,6 +83,6 @@ nobody is charged or mailed for real. There Panels holds itself to a public demo
 accounts use generated sandbox addresses (`delivered+<label>@resend.dev`, `backend/backend.ts`); strips start from canned ideas, copied for free once an administrator draws them from the admin
 console's Demo tab; an idea of one's own needs a passkey sign-in; share links are off; strips older
 than a day go each night; and `spendLimit` under the `ai` key in `backend/backend.ts` pauses AI for the rest of a costly day.
-[Deploy a demo or staging app](https://nuxt-backend.dev/docs/ship/deploy/staging) lists the limits
+[Deploy a demo or staging app](https://nuxt-backend.dev/docs/ship/deploy/previews#deploy-a-demo-or-staging-app) lists the limits
 a public demo needs. Deploy without `--sandbox`, on a project of its own, when you are ready to
 charge real customers.

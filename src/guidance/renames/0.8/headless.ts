@@ -1,0 +1,55 @@
+import type { Rename } from '../index'
+import { HEADLESS_IMPORTS } from './sections'
+
+/** The composables 0.7 auto-imported, each one packaged component's own logic. */
+const HEADLESS: readonly string[] = [
+  'useAuthForm',
+  'useReauthenticateDialog',
+  'useConsentPrompt',
+  'useOnboardingFlow',
+  'useHowDidYouHear',
+  'useProfileSettings',
+  'useSecuritySettings',
+  'useAccountData',
+  'useWorkspaceSettings',
+  'useAcceptInvitation',
+  'useAdminUsers',
+  'useAdminWorkspaces',
+  'usePricingTable',
+  'useWorkspaceBilling',
+  'useBillingCheckoutLink',
+  'useBillingPortalLink',
+  'useUpgradePrompt',
+  'useCancelFlow',
+  'useWithdrawalButton',
+  'useGiftForm',
+  'useGiftList',
+  'useNotificationInbox',
+  'useContactForm',
+  'useUploadField',
+  'useAiLabel',
+  'useAppShell',
+  'useGate',
+  'useBackendNotices',
+  'useAccessDenied',
+  'useConnectionStatus',
+  'useLegalProcessors',
+  'useLegalStorage',
+  'useLegalDetail',
+  'useLegalVersion',
+  'useLegalContactPoints',
+  'useLegalModeration',
+]
+
+/** 0.8.0's move of the headless composables: the same names and signatures, imported where 0.7 auto-imported them. */
+export const HEADLESS_RENAMES: readonly Rename[] = HEADLESS.map(name => ({
+  release: '0.8.0',
+  kind: 'composable',
+  from: `${name}()`,
+  to: `import { ${name} } from '#backend/headless'`,
+  change: 'reshaped',
+  section: HEADLESS_IMPORTS,
+  note: 'the same composable, no longer auto-imported: add the import, and its types come from there too',
+  scope: ['app/**/*.{vue,ts}', '{app,error}.vue', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue', 'server/**/*.ts', 'shared/**/*.ts'],
+  match: `\\b${name}\\(`,
+}))

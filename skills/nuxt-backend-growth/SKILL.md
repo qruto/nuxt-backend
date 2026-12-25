@@ -85,15 +85,14 @@ Everything here is a key of `defineBackend` in `backend/backend.ts`, and the pac
 ## Tasks
 
 <!-- generated:tasks -->
-- [Share campaign links](https://nuxt-backend.dev/docs/build/growth/offers/campaign-links): A link to your pricing page that gives a discount and tells you which newsletter, post or partner brought the customer. Nothing is stored on their device. Reach for `useCampaign()`.
 - [Gift a plan as a pass](https://nuxt-backend.dev/docs/build/growth/offers/plan-passes): Give someone a paid plan for a while, without a card and without a renewal. People can buy one for a friend, or every new workspace can start with one. Experimental. Reach for `useGifts()`.
 - [Run a referral program](https://nuxt-backend.dev/docs/build/growth/offers/referrals): Give each person a link to share. When a friend signs up and pays, both get a reward from your catalog: a discount, credits or free months.
 - [Send, receive and manage gifts](https://nuxt-backend.dev/docs/build/growth/offers/gifts): Let someone buy credits or a plan for a friend, by email. The buyer pays and can change or cancel it, and the friend signs in and takes it for free. Reach for `useGifts()`.
-- [Run a promotion](https://nuxt-backend.dev/docs/build/growth/offers): Write a discount in your catalog: 20% off for three months, or a price only your early users get. Show its real terms, and apply it at checkout or to someone who already subscribes. Reach for `nuxt-backend/billing`.
-- [Guide people to their first result](https://nuxt-backend.dev/docs/build/growth/engage/activation): A new account is an empty app. A short welcome asks what you need to know, and a checklist leads people to the moment your app becomes useful.
+- [Run a promotion](https://nuxt-backend.dev/docs/build/growth/offers): Write a discount in your catalog: 20% off for three months, or a price only your early users get. Show its real terms, apply it at checkout or to someone who already subscribes, and share a link that carries it and says which campaign brought the customer. Reach for `nuxt-backend/billing`.
 - [Send lifecycle emails](https://nuxt-backend.dev/docs/build/growth/engage/lifecycle-emails): Write to people at the moments that matter: a welcome, a tip after a quiet day, a notice before a trial ends. Turn on ready-made emails, or write a series of your own in code. Reach for `nuxt-backend/data`.
 - [Announce product news](https://nuxt-backend.dev/docs/build/growth/engage/announcements): Tell people about a release from the admin console: a notice in your app that they can dismiss, and, if you like, an email to everyone who opted in. Reach for `nuxt-backend/email`.
 - [Handle cancellations and win people back](https://nuxt-backend.dev/docs/build/growth/engage/cancel-flow): Ask why someone leaves, make one fair offer that fits the answer, and let them go in one step if they want to. Write again later to those who agreed. Reach for `useBilling()`.
+- [Keep people engaged](https://nuxt-backend.dev/docs/build/growth/engage): Lead new people to their first result with a welcome and a checklist, write to them at the right moment, tell them what's new, and let them go cleanly when they want to.
 - [Measure growth](https://nuxt-backend.dev/docs/build/growth/measure): See where people come from and where you lose them, from the waitlist to the first payment, and what you earn. Your own deployment counts it, without cookies and without another service. Reach for `nuxt-backend/auth`.
 <!-- /generated:tasks -->
 

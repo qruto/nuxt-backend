@@ -15,12 +15,12 @@ You can change everything the package shows. Start with the lightest way that do
 
 | You want to change | Use | What becomes yours |
 |---|---|---|
-| Nothing | The [packaged pages](/docs/build/ui/pages) | Nothing. |
+| Nothing | The [packaged pages](/docs/build/ui#the-pages-you-have) | Nothing. |
 | Colors, corners, fonts | [Tokens](/docs/build/ui/customize/tokens) | A few CSS variables. |
-| Words, or the language | [Labels](/docs/build/ui/customize/labels) and [translation](/docs/build/ui/customize/translation) | The text. |
+| Words, or the language | [Labels](/docs/build/ui/customize/labels) and [translation](/docs/build/ui/customize/labels#translate-the-ui) | The text. |
 | One region, in one place | [A slot](/docs/build/ui/customize/parts#one-place-only) | That region. |
 | One region, everywhere | [A part](/docs/build/ui/customize/parts) | A component with the part's name. |
-| All the markup | [The composables](/docs/build/ui/customize/headless) | The whole page. State, actions and accessibility attributes still come from the package. |
+| All the markup | [The composables](/docs/build/ui/customize/parts#build-on-the-composables) | The whole page. State, actions and accessibility attributes still come from the package. |
 | The source itself | [Eject](#eject) | A copy of the file. |
 
 To style everything with your own CSS, load none of the package's:
@@ -45,7 +45,7 @@ npx nuxt-backend eject PricingPlanCard
 | You want | Command | Where it goes |
 |---|---|---|
 | A part or a component | `npx nuxt-backend eject AuthForm` | `app/components/AuthForm.vue`, with its CSS |
-| A page | `npx nuxt-backend eject page:pricing` | `app/pages/pricing.vue`, with its sign-in rule if it has one. A page that you [moved](/docs/build/ui/pages#move-a-page) goes to its own address |
+| A page | `npx nuxt-backend eject page:pricing` | `app/pages/pricing.vue`, with its sign-in rule if it has one. A page that you [moved](/docs/build/ui#move-a-page) goes to its own address |
 | An email | `npx nuxt-backend eject email:invite` | `backend/emails/invite.ts` |
 
 `npx nuxt-backend eject --list` prints every name, and marks the ones you already have.
@@ -54,7 +54,7 @@ Your copy is used right away in place of the packaged one. An email is also list
 
 A parameter in an address is written the way Nuxt names files: `page:referral`, at `/r/:code`, becomes `app/pages/r/[code].vue`. If no file name can give the address, such as `/r/:code(\d+)`, the command says so and writes nothing.
 
-Some pages are only a frame around a component that you can't eject: `admin`, `accessibility`, `invite`, `keepAccount`, `privacy`, `referral`, `report`, `subprocessors`, `terms`, `unsubscribe` and `waitlist`. Their copy lets you change what is around it. To change what is inside, use labels, or build the page with [the composables](/docs/build/ui/customize/headless). For the admin console, `AdminUsers` and `AdminWorkspaces` are [components of their own](/docs/build/auth/admin#build-your-own-admin-page).
+Some pages are only a frame around a component that you can't eject: `admin`, `accessibility`, `invite`, `keepAccount`, `privacy`, `referral`, `report`, `subprocessors`, `terms`, `unsubscribe` and `waitlist`. Their copy lets you change what is around it. To change what is inside, use labels, or build the page with [the composables](/docs/build/ui/customize/parts#build-on-the-composables). For the admin console, `AdminUsers` and `AdminWorkspaces` are [components of their own](/docs/build/auth/admin#build-your-own-admin-page).
 
 An existing file is never overwritten, unless you add `--force`. To go back, delete your copy.
 
@@ -68,7 +68,7 @@ Ejected files
                        npx nuxt-backend upgrade --diff PricingPlanCard
 ```
 
-The second command shows the changes. Copy over the ones you want, then write the new version in the first line of your file. Your copy imports what it needs from `#backend/runtime`, which [may change in any release](/docs/reference/nuxt/import-aliases#files-of-the-package). Nothing edits your copy for you, so fixes, also for security and accessibility, reach it only this way. The old version is downloaded from jsDelivr, so this needs the network.
+The second command shows the changes. Copy over the ones you want, then write the new version in the first line of your file. Your copy imports what it needs from `#backend/runtime`, which [may change in any release](/docs/reference/nuxt#files-of-the-package). Nothing edits your copy for you, so fixes, also for security and accessibility, reach it only this way. The old version is downloaded from jsDelivr, so this needs the network.
 
 ## Why it works this way
 

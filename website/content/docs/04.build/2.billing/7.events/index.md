@@ -58,7 +58,7 @@ Your hook may run twice for one event. If it throws, it runs again after 30 seco
 2. Your app writes the order, the plan and the credits in one step. A delivery that comes twice changes nothing the second time, and an old one that arrives late can't undo a newer one.
 3. Then come the notices, the emails, the gifts and your hook.
 
-[The delivery log](/docs/ship/security/webhooks#the-delivery-log) shows each webhook, and you can [run one again](/docs/operate/replay).
+[The delivery log](/docs/ship/security/webhooks#the-delivery-log) shows each webhook, and you can [run one again](/docs/ship/security/webhooks#replay-a-delivery).
 
 ## Lifecycle events
 
@@ -129,7 +129,7 @@ The owner and admins of the workspace can read it, and so can your app's adminis
 | The provider gets `503` | The deployment has no secret. Run `npx nuxt-backend billing sync` |
 | The provider gets `403` | The secret is another one. Run `npx nuxt-backend billing sync --force` |
 | Nothing arrives on your own machine | The provider can't reach it. Use a [tunnel](/docs/start/dev-loop#let-a-provider-reach-your-machine) |
-| Many failed in a row | Some providers stop sending. Check their dashboard, then [send the missed ones again](/docs/operate/replay) |
+| Many failed in a row | Some providers stop sending. Check their dashboard, then [send the missed ones again](/docs/ship/security/webhooks#replay-a-delivery) |
 
 `npx nuxt-backend doctor --only billing` finds most of these for you.
 
@@ -142,7 +142,7 @@ The owner and admins of the workspace can read it, and so can your app's adminis
 
 1. Buy a pack on `/pricing` with your provider's [test card](/docs/test/sandboxes#billing-in-a-sandbox).
 2. Look at the delivery in the [delivery log](/docs/ship/security/webhooks#the-delivery-log), and check that your code ran.
-3. [Run the delivery again](/docs/operate/replay). Your code should change nothing the second time.
+3. [Run the delivery again](/docs/ship/security/webhooks#replay-a-delivery). Your code should change nothing the second time.
 
 ## Related
 

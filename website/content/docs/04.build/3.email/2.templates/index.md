@@ -1,6 +1,6 @@
 ---
 title: Customize email templates
-description: "Give every email your logo, colors and words, write emails of your own in the same layout, and look at each one before it goes out."
+description: "Give every email your logo, colors and words, write emails of your own in the same layout, send each one in its reader's language, and look at it before it goes out."
 kind: how-to
 capability: email
 api: /docs/reference/api/email
@@ -124,7 +124,7 @@ notification: (data, { byDefault, link }) => data.type !== 'app.strip_printed'
     },
 ```
 
-`words` are the title and body the person also sees in the app, and `fields` the values you recorded with the [event](/docs/build/email/notifications/custom-events).
+`words` are the title and body the person also sees in the app, and `fields` the values you recorded with the [event](/docs/build/email/notifications#notify-people-about-your-own-events).
 
 ## Write an email of your own
 
@@ -156,6 +156,102 @@ await backend.email.send(ctx, message)
 | `{ note }` | Small print. |
 
 Everything in a block is plain text, so a title that a user typed is safe. The plain-text version and the line that mailboxes preview are written for you.
+
+## Write in each reader's language
+
+Your app remembers each person's language and writes their emails in it. English, German, Spanish, French and Russian are already translated. For another language, or for words of your own, use the translation files that your pages use.
+
+### Translate the emails
+
+Pass your message files to your backend:
+
+```ts [backend/backend.ts]
+import de from '../i18n/locales/de.json'
+import pt from '../i18n/locales/pt.json'
+
+export const backend = defineBackend({
+  ...config,
+  email: { messages: { de, pt } },
+})
+```
+
+The package's words are under `backend.email`, next to the words of its [pages and components](/docs/build/ui/customize/labels#translate-the-ui):
+
+```json [i18n/locales/pt.json]
+{
+  "backend": {
+    "email": {
+      "welcome": { "subject": "Bem-vindo", "greetingNamed": "Olá, {name}!" }
+    }
+  }
+}
+```
+
+[Labels](/docs/reference/configuration/labels) lists every key. You can translate only some of them: a missing one uses the package's own translation if there is one, and then English.
+
+Use the same language codes as your i18n setup. Emails are written only in a language your app offers: the ones in `messages`, plus `defaultLocale` (English unless you set it). To also use one of the package's translations, name it in `locales`:
+
+```ts
+email: { messages: { de }, defaultLocale: 'de', locales: ['de', 'en', 'es'] }
+```
+
+Words you set in `app.config.ts` are the same in every language. If you write in more than one, keep them in the message files ([One language or many](/docs/build/ui/customize/labels#one-language-or-many)).
+
+### The recipient's language
+
+An account has a `locale`. It is set when the person signs up, and changes when they switch language with `@nuxtjs/i18n` or on their profile page. `ctx.user.locale` reads it.
+
+Someone without an account gets the first language that is known:
+
+1. The `locale` you pass with the email.
+2. The language of the account with that address.
+3. For a sign-in code, the language of the page that asked for it.
+4. The language of the person who sends it, for an invitation or a gift.
+5. Your `defaultLocale`.
+
+### Localized links
+
+If your pages carry the language in their address, as in `/pt/invite`, say how, and the links in emails follow:
+
+```ts
+email: { messages: { pt }, localePaths: 'prefix_except_default' }
+```
+
+Use the same value as the `strategy` of `@nuxtjs/i18n`. Only links to your own site change.
+
+### Your own emails, translated
+
+In [`compose`](#write-an-email-of-your-own) and in a template, `t` reads your own keys from the same files:
+
+```ts [backend/strips.ts]
+const message = await backend.email.compose(({ t }) => ({
+  to: ctx.user.email,
+  subject: t('strips.readySubject', { title: strip.title }),
+  blocks: [{ heading: strip.title }, { paragraph: t('strips.readyBody') }],
+}), { locale: ctx.user.locale })
+```
+
+```json [i18n/locales/de.json]
+{
+  "strips": {
+    "readySubject": "Fertig: {title}",
+    "readyBody": "Die vier Bilder sind gezeichnet."
+  }
+}
+```
+
+### Test a translation
+
+```ts [test/emails.test.ts]
+import { renderEmail } from 'nuxt-backend/test-utils'
+import { expect, it } from 'vitest'
+import pt from '../i18n/locales/pt.json'
+
+it('welcomes in Portuguese', async () => {
+  const message = await renderEmail('welcome', { email: 'ada@example.com', name: 'Ada' }, { locale: 'pt', messages: { pt } })
+  expect(message.subject).toBe('Bem-vindo')
+})
+```
 
 ## Copy a template into your app
 
@@ -197,7 +293,7 @@ The command also adds it to `email: { templates }` in `backend/backend.ts`. If i
 
 ## See every email
 
-The **Email** tab in [DevTools](/docs/start/devtools) shows every email with example data, in each language, light and dark, at phone width. Its send button sends the one you look at to a test address.
+The **Email** tab in [DevTools](/docs/start/dev-loop#see-your-backend-in-devtools) shows every email with example data, in each language, light and dark, at phone width. Its send button sends the one you look at to a test address.
 
 `backend.email.previews()` gives you the same list in code, for a page of your own.
 
@@ -227,7 +323,7 @@ A template that throws stops the email, and the log names the template.
 
 ## Related
 
-- [Write in each reader's language](/docs/build/email/templates/languages): translate all of these.
 - [Send an email](/docs/build/email/sending): send what you composed.
-- [Labels](/docs/build/ui/customize/labels): change the words without writing a template.
+- [Change and translate the words](/docs/build/ui/customize/labels): without writing a template, and with the same files for your pages.
 - [`nuxt-backend/email`](/docs/reference/api/email): every template's data.
+- [Let users edit their profile](/docs/build/auth/accounts#language): where people pick their language.

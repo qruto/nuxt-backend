@@ -118,10 +118,12 @@ await cancelPlanChange() // take back a change that waits for the period's end
 
 Creem can't keep a change for later. There, a change from yearly to monthly is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
 
-Say what will happen before you call it. `useWorkspaceBilling()` is the ready-made section without its markup, confirmation included:
+Say what will happen before you call it. `useWorkspaceBilling()`, from `#backend/headless`, is the ready-made section without its markup, confirmation included:
 
 ```vue [app/components/ChangePlan.vue]
 <script setup lang="ts">
+import { useWorkspaceBilling } from '#backend/headless'
+
 const { change } = useWorkspaceBilling()
 </script>
 

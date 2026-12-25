@@ -13,8 +13,16 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 |---|---|
 | `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it. |
 | `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`. |
+| `useRateLimit()` | How much of a rate limit the signed-in person has left, live, before they run into it: a button that waits the limit out and counts the seconds, instead of a call that comes back `rate_limited`. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
+
+## Headless composables
+
+A component without its markup, for one you draw yourself. Not auto-imported: import it, and its types, from `#backend/headless`.
+
+| Composable | What it does |
+|---|---|
 | `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
 | `useLegalStorage()` | `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice. |
 | `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site. |
@@ -199,4 +207,5 @@ Run the developer MCP server for your coding agent over stdio: doctor, the capab
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
 - flags: `getFlags`, `listAdminFlags`, `setFlag`
+- limits: `getRateLimit`
 - webhooks: `listAdminWebhooks`, `replayWebhook`

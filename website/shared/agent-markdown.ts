@@ -97,7 +97,7 @@ const HOME_FILLERS: Fillers = {
   ],
   'home-capabilities': () => [
     ['h2', {}, 'Every service, behind one API'],
-    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/start/concepts/capabilities', 'capabilities'), ', each a service a client app needs, and who runs it. Your code calls the package, and the package calls the provider:'],
+    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/reference/capabilities', 'capabilities'), ', each a service a client app needs, and who runs it. Your code calls the package, and the package calls the provider:'],
     ...HOME_GROUPS.flatMap((group): MinimarkNode[] => [
       ['h3', {}, group],
       ['ul', {}, ...HOME_CAPABILITIES.filter(entry => entry.group === group).map(entry => item(link(entry.docs, entry.title), `${entry.status === 'available' ? '' : ` (${entry.status})`}: ${entry.gives}. Runs on ${orList(entry.by.map(provider => provider.name))}.`))],

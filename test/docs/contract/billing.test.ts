@@ -52,7 +52,7 @@ describe('plan quotas never count people', () => {
   const listed = `quota on ${SEAT_WORDS.slice(0, -1).join(', ')} or ${SEAT_WORDS.at(-1)}`
 
   it.each([
-    'website/content/docs/04.build/2.billing/5.subscriptions/3.quotas.md',
+    'website/content/docs/04.build/2.billing/5.subscriptions/2.feature-gating.md',
     'website/content/docs/04.build/2.billing/3.catalog.md',
     'skills/nuxt-backend-billing/SKILL.md',
   ])('%s lists the people the check refuses', (file) => {

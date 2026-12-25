@@ -199,9 +199,9 @@ directory to get the dev server back.
 
 How it fits together:
 
-- **Every DevTools hook** (the tab, the RPC) is in `src/devtools/register.ts` and the serving
-  (a dev-server handler, or the proxy above) in `src/devtools/serve.ts`, so the move to
-  DevTools 4 (Vite DevTools docks) stays in those two files. The kit is imported for types only.
+- **Everything DevTools sees** (the dock, the RPC) is in `src/devtools/register.ts`, on the
+  `devtools:ready` hook of DevTools 4, and the serving (a dev-server handler, or the proxy above)
+  in `src/devtools/serve.ts`. The kit is imported for types only.
   The RPC's handlers are in `src/devtools/rpc.ts`, its types in `src/devtools/rpc-types.ts`,
   shared with the panel.
 - **Live app state** comes from `src/runtime/devtools/`: a dev-only plugin mirrors the

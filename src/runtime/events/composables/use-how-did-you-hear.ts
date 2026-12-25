@@ -57,8 +57,6 @@ export interface UseHowDidYouHearReturn {
  * one picked, an "Other" answer's own words, and keeping the answer (or the
  * skip) once, with the first-touch campaign the address carries. Needs
  * `getSource` and `recordSource` of `backend/backend.ts`.
- *
- * @internal
  */
 export function useHowDidYouHear(options: UseHowDidYouHearOptions = {}): UseHowDidYouHearReturn {
   const api = options.api ?? useApiNamespace<HowDidYouHearApi>('audit') ?? {}

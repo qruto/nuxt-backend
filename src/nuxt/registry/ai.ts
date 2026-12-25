@@ -7,6 +7,5 @@ import type { Composable } from './shared'
 export const generation: readonly Composable[] = [
   { name: 'useAiStream', from: './runtime/ai/composables/use-ai-stream' },
   { name: 'useJob', from: './runtime/ai/composables/use-job' },
-  { name: 'useAiLabel', from: './runtime/ai/composables/use-ai-label' },
   { name: 'useChat', from: './runtime/ai/composables/use-chat' },
 ]

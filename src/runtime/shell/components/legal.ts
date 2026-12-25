@@ -84,8 +84,6 @@ export function useLegalHealth() {
  * {@link useLegalHealth} read. When it cannot reach the backend, every
  * capability counts as in use, so a page lists too much rather than leave
  * a processor out.
- *
- * @internal
  */
 export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null | undefined>, overrides?: () => LabelGroupOverrides<'legal'> | undefined) {
   const config = useBackendConfig()

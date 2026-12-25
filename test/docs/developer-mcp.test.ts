@@ -8,10 +8,9 @@ import { contentFile, read } from './helpers'
 
 // The developer MCP server (src/mcp/) and the agent plugin
 // (.claude-plugin/marketplace.json) against the pages that describe them:
-// Start › Coding agents: Developer MCP server, Agent files, and the plugin's section of the overview.
+// the overview of Start › Coding agents, which has a section for each.
 
-const page = read(contentFile('/docs/start/agents/developer-mcp'))
-const plugin = read(contentFile('/docs/start/agents'))
+const page = read(contentFile('/docs/start/agents'))
 
 /** Every tool name the server lists in a mode, with the providers' parts faked so nothing reaches out. */
 async function toolNames(prod: boolean): Promise<string[]> {
@@ -30,7 +29,7 @@ describe('the developer MCP server page', () => {
   it('names every tool the server lists, and no other', async () => {
     const names = await toolNames(false)
     // The table's first column, one tool a row.
-    const table = page.slice(page.indexOf('## Tools'), page.indexOf('## What it changes'))
+    const table = page.slice(page.indexOf('### Its tools'), page.indexOf('### What it changes, and where'))
     const documented = [...table.matchAll(/^\| `([a-z_]+)` \|/gm)].map(match => match[1]!)
     expect(documented).toEqual(names)
   })
@@ -45,7 +44,7 @@ describe('the developer MCP server page', () => {
 
   it('shows the .mcp.json entry init writes', () => {
     const entry = { [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER }
-    const block = /```json \[\.mcp\.json\]\n([\s\S]*?)```/.exec(read(contentFile('/docs/start/agents/agent-files')))![1]!
+    const block = /```json \[\.mcp\.json\]\n([\s\S]*?)```/.exec(page)![1]!
     expect(JSON.parse(block)).toEqual({ mcpServers: entry })
     expect(page).toContain(`claude mcp add --scope project ${MCP_SERVER_NAME} -- ${DEVELOPER_MCP_SERVER.command} ${DEVELOPER_MCP_SERVER.args.join(' ')}`)
   })
@@ -63,8 +62,8 @@ describe('the agent plugin', () => {
   const [entry] = marketplace.plugins
 
   it('is installed as the page says', () => {
-    expect(plugin).toContain(`/plugin install ${entry!.name}@${marketplace.name}`)
-    expect(plugin).toContain(`/plugin marketplace update ${marketplace.name}`)
+    expect(page).toContain(`/plugin install ${entry!.name}@${marketplace.name}`)
+    expect(page).toContain(`/plugin marketplace update ${marketplace.name}`)
     expect(marketplace.plugins).toHaveLength(1)
   })
 
@@ -81,6 +80,6 @@ describe('the agent plugin', () => {
       [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER,
       [DOCS_MCP_NAME]: { type: 'http', url: DOCS_MCP_URL },
     })
-    expect(plugin).toContain(`\`${MCP_SERVER_NAME}\` and \`${DOCS_MCP_NAME}\``)
+    expect(page).toContain(`\`${MCP_SERVER_NAME}\` and \`${DOCS_MCP_NAME}\``)
   })
 })

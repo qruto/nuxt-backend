@@ -18,6 +18,9 @@
     // The `nuxt-backend` bin's source: build.config.ts names it as a build
     // entry (dist/cli.mjs), which fallow does not read as a reference.
     "src/cli.ts",
+    // `#backend/headless` (src/aliases.ts names it by path): an app imports it, and
+    // nothing here does.
+    "src/runtime/headless.ts",
     "nuxt.config.ts",
     "vitest.config.ts",
     "eslint.config.js",

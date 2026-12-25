@@ -301,7 +301,7 @@ describe('the docs links the module prints', () => {
   it('finds them', () => {
     expect(links).toEqual(expect.arrayContaining([
       '/docs/reference/configuration/module-options#page-keys',
-      '/docs/build/ui/pages#caches',
+      '/docs/build/ui#caches',
     ]))
   })
 
@@ -372,9 +372,10 @@ describe('DevTools panel', () => {
   // the code (`status: changing`, website/shared/planned.ts) describes the
   // panel its unit leaves, so it has a section for each tab that stays.
   const labels = [...read('devtools-client-app/app/nav.ts').matchAll(/label: '([^']+)'/g)].map(m => m[1]!)
-  const file = contentFile('/docs/start/devtools')
+  const file = contentFile('/docs/start/dev-loop')
   const page = read(file)
-  const described = aheadOfCode(file) ? labels.filter(label => page.includes(`\n## ${label}\n`)) : labels
+  const heading = (label: string) => `\n### The ${label.toLowerCase()} tab\n`
+  const described = aheadOfCode(file) ? labels.filter(label => page.includes(heading(label))) : labels
 
   it('reads the tabs', () => {
     expect(labels).toContain('Overview')
@@ -383,11 +384,12 @@ describe('DevTools panel', () => {
   })
 
   it.each(described)('`%s` has a section on the DevTools page', (label) => {
-    expect(page).toContain(`\n## ${label}\n`)
+    expect(page).toContain(heading(label))
   })
 
   it('lists them in the order of the panel', () => {
-    expect(described.map(label => page.indexOf(`\n## ${label}\n`))).toEqual(described.map(label => page.indexOf(`\n## ${label}\n`)).sort((a, b) => a - b))
+    const places = described.map(label => page.indexOf(heading(label)))
+    expect(places).toEqual([...places].sort((a, b) => a - b))
   })
 })
 
@@ -401,7 +403,7 @@ describe('the monitoring pages', () => {
   // The facts the monitoring page and the DevTools tab state, each read
   // from the constant that holds it.
   const page = read(contentFile('/docs/operate/monitoring'))
-  const devtools = read(contentFile('/docs/start/devtools'))
+  const devtools = read(contentFile('/docs/start/dev-loop'))
   const seconds = (ms: number) => `${['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][ms / 1000]} seconds`
 
   it('names every tag a report carries, in its table', () => {

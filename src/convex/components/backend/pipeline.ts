@@ -287,12 +287,14 @@ const grantKey = (provider: BillingProviderName, orderId: string, meterId: strin
  * same transaction. A plan's grant replaces the meter's open plan grant; a
  * refund takes back the order's grants in the share of what was paid, a
  * dispute all of them, and either gives them back when it fails or is won,
- * down to what the order's other refunds hold.
+ * down to what the order's other refunds hold. Answers how many credits a
+ * refund or a dispute gave back.
  */
-async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, { entityId, move }: { entityId: string, move: LedgerMove }): Promise<void> {
-  if (move.kind === 'order.grant') return grantOrder(ctx, provider, catalog, entityId, move)
-  if (move.kind === 'plan.lapse') return lapseSubscriptionIn(ctx, provider, entityId, move.subscriptionId)
-  return moveOrderGrants(ctx, provider, entityId, move)
+async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, { entityId, move }: { entityId: string, move: LedgerMove }): Promise<number> {
+  if (move.kind === 'order.revoke' || move.kind === 'order.restore') return moveOrderGrants(ctx, provider, entityId, move)
+  if (move.kind === 'order.grant') await grantOrder(ctx, provider, catalog, entityId, move)
+  else await lapseSubscriptionIn(ctx, provider, entityId, move.subscriptionId)
+  return 0
 }
 
 /** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, a pack's for good. */
@@ -322,12 +324,28 @@ async function payMonths(ctx: MutationCtx, entityId: string, subscriptionId: str
   }
 }
 
-/** Bring what is taken back of each grant of an order to what its refunds and disputes hold now, the one that moved counted. */
-async function moveOrderGrants(ctx: MutationCtx, provider: BillingProviderName, entityId: string, move: Extract<LedgerMove, { kind: 'order.revoke' | 'order.restore' }>): Promise<void> {
+/** Bring what is taken back of each grant of an order to what its refunds and disputes hold now, the one that moved counted. Answers how many credits went back to the balance. */
+async function moveOrderGrants(ctx: MutationCtx, provider: BillingProviderName, entityId: string, move: Extract<LedgerMove, { kind: 'order.revoke' | 'order.restore' }>): Promise<number> {
   const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
-  if (!order) return
+  if (!order) return 0
   const reversed = await reversedOf(ctx, order)
-  for (const grant of await orderGrants(ctx, entityId, move.orderId)) await takeBack(ctx, grant, reversed, move.kind === 'order.restore')
+  let taken = 0
+  for (const grant of await orderGrants(ctx, entityId, move.orderId)) taken += await takeBack(ctx, grant, reversed, move.kind === 'order.restore')
+  return Math.max(0, -taken)
+}
+
+/**
+ * Make every ledger move a delivery owes. Answers its effects, a failed
+ * refund's with how many credits it gave back (`credits`): only the ledger
+ * knows, and the refund's log line says it.
+ */
+async function settleLedger(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, writes: { ledger: Array<{ entityId: string, move: LedgerMove }>, effects: Effect[] }): Promise<Effect[]> {
+  const returned = new Map<string | undefined, number>()
+  for (const owed of writes.ledger) {
+    const credits = await moveLedger(ctx, provider, catalog, owed)
+    if (owed.move.kind === 'order.restore') returned.set(owed.move.refundId, credits)
+  }
+  return writes.effects.map(effect => effect.kind === 'order.refund_failed' ? { ...effect, data: { ...effect.data, credits: returned.get(effect.refundId) ?? 0 } } : effect)
 }
 
 /** Insert the delivery's new effects into the outbox, each once by its id. */
@@ -486,8 +504,8 @@ export const applyDelivery = mutation({
     const now = Date.now()
     const wake = await writeRows(ctx, provider, writes, now)
     for (const { customerId, entityId } of writes.links) await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: kinds.get(entityId) ?? 'user', createdAt: now })
-    for (const move of writes.ledger) await moveLedger(ctx, provider, catalog, move)
-    if (!quiet) await writeEffects(ctx, writes.effects, now)
+    const effects = await settleLedger(ctx, provider, catalog, writes)
+    if (!quiet) await writeEffects(ctx, effects, now)
     const noticed = await writeNotices(ctx, provider, delivery.events, now, quiet === true)
     if (!quiet && writes.effects.length + noticed > 0 && runEffects) await scheduleRunner(ctx, runEffects, now)
     // A subscription that changes on its own later (a trial's end) is read then: the runner waits for it.

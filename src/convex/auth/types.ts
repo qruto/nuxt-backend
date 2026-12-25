@@ -3,10 +3,10 @@ import type { BetterAuthOptions } from 'better-auth/minimal'
 import type { admin } from 'better-auth/plugins'
 import type { AnyComponents, AuthConfig, GenericActionCtx, GenericDataModel, GenericMutationCtx } from 'convex/server'
 import type { Audit } from '../events/index.js'
-import type { Account } from './account/index.js'
-import type { AccessTicket } from '../access/tickets.js'
-import type { Access } from '../access/index.js'
+import type { Account, AccountGate } from './account/index.js'
+import type { AccessGate, AccessTicket } from '../access/tickets.js'
 import type { Email } from '../email/index.js'
+import type { EmailLifecycleRunner } from '../email/lifecycle/index.js'
 import type { User, Workspace } from '../core/authorization.js'
 import type { BackendPaths } from '../core/paths.js'
 
@@ -35,7 +35,7 @@ export interface AuthMutationCtx {
  * the sign-in code, welcome and invitation emails there,
  * with `defineBackend({ email: { templates } })`.
  */
-export type AuthEmail = Pick<Email, 'sendTemplate'> & Partial<Pick<Email, 'lifecycle'>>
+export type AuthEmail = Pick<Email, 'sendTemplate'> & { lifecycle?: EmailLifecycleRunner }
 
 /**
  * Where the auth layer records its events (sign-ins, passkeys, workspace
@@ -49,7 +49,7 @@ export type AuthAudit = Pick<Audit, 'recordBackendEvent'>
  * leave a workspace without an owner: the app's account domain,
  * from `nuxt-backend/auth`.
  */
-export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<Pick<Account, 'gate' | 'scheduleDeletion' | 'keepPath'>>
+export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<Pick<Account, 'scheduleDeletion'>> & { gate?: AccountGate, keepPath?: string }
 
 /**
  * The named rate limits the auth flows consult (a subset of the defaults):
@@ -221,7 +221,9 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
 }
 
 /** What the auth domain reads of the access domain. */
-export type AuthAccess = Pick<Access, 'gate'>
+export interface AuthAccess {
+  gate: AccessGate
+}
 
 /** Options for the bundled admin plugin (roles, permissions, ban, impersonation). */
 export type AdminPluginOptions = Parameters<typeof admin>[0]
@@ -311,8 +313,6 @@ export interface SetupAuthOptions<
 /**
  * The options the auth domain builds the auth instance from, apart from the
  * cross-component wiring it resolves separately.
- *
- * @internal
  */
 export type AuthBuildOptions<DM extends GenericDataModel = GenericDataModel> = Omit<SetupAuthOptions<DM>, keyof AuthIntegrations | 'access'>
 
