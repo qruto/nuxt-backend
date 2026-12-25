@@ -401,7 +401,7 @@
       "items": [
         {
           "name": "backendAuth",
-          "to": "/docs/reference/nuxt/server-utilities"
+          "to": "/docs/reference/nuxt#server-utilities"
         }
       ]
     },
@@ -427,7 +427,7 @@
         },
         {
           "name": "defineAuthConfig",
-          "to": "/docs/reference/api/auth-config"
+          "to": "/docs/reference/api#nuxt-backendauthconfig"
         }
       ]
     },
@@ -1629,7 +1629,7 @@
       "items": [
         {
           "name": "defineFlags",
-          "to": "/docs/reference/api/flags"
+          "to": "/docs/reference/api#nuxt-backendflags"
         }
       ]
     },
@@ -1695,7 +1695,7 @@
       "items": [
         {
           "name": "1 in all",
-          "to": "/docs/reference/nuxt/server-utilities",
+          "to": "/docs/reference/nuxt#server-utilities",
           "label": "1 nitro auto-imports in all"
         }
       ]

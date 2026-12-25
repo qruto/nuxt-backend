@@ -6,7 +6,7 @@
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { COMPOSABLES_REFERENCE, REFERENCE_DIR, REFERENCE_ROUTE } from '../../website/shared/docs-routes.ts'
+import { COMPOSABLES_REFERENCE, REFERENCE_DIR, REFERENCE_ROUTE, REFERENCE_SECTIONS, referencePage } from '../../website/shared/docs-routes.ts'
 import { moduleRegistry } from '../lib/surface.mjs'
 import { docOf, firstSentence, readText, root } from './source.mjs'
 
@@ -63,9 +63,9 @@ export function areaTitle(area) {
   return title
 }
 
-/** The generated API page at a slug, when TypeDoc wrote one: `/docs/reference/api/billing`. */
+/** The generated API page at a slug, or its section of the first page: `/docs/reference/api/billing`, `/docs/reference/api#nuxt-backendflags`. */
 export function apiPageOf(slug) {
-  return existsSync(join(root, 'website/content', REFERENCE_DIR, `${slug}.md`)) ? `${REFERENCE_ROUTE}/${slug}` : undefined
+  return REFERENCE_SECTIONS[slug] || existsSync(join(root, 'website/content', REFERENCE_DIR, `${slug}.md`)) ? referencePage(slug) : undefined
 }
 
 /** A composable's heading on the generated Composables page, when TypeDoc wrote one: `/docs/reference/api/composables#usebilling`. */

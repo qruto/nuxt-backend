@@ -50,7 +50,7 @@ import { packRenames } from '../src/guidance/renames/map.ts'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../src/guidance/skills.ts'
 import { WRONG_NAMES } from '../src/guidance/wrong-names.ts'
 import { BACKEND_PAGE_DEFS } from '../src/pages/registry.ts'
-import { DOCS_TABS } from '../website/shared/docs-routes.ts'
+import { DOCS_TABS, REFERENCE_SECTIONS } from '../website/shared/docs-routes.ts'
 import { isPlanned } from '../website/shared/planned.ts'
 import { frontmatter } from './lib/frontmatter.mjs'
 import { baseModuleSurface, declarationOf, docOf, entrypoints, exportsOf, firstSentence, moduleRegistry, root, sourceOf, ts } from './lib/surface.mjs'
@@ -273,9 +273,10 @@ function table(head, rows) {
 /** Backticks around each `<Component>` a docs description names, so Markdown keeps the tag. */
 const tagsAsCode = text => text.replace(/(`[^`]*`)|<([A-Z]\w*)>/g, (match, quoted, tag) => quoted ?? code(`<${tag}>`))
 
-/** The composable or import path a docs `api` link names: `/docs/reference/api/composables#usecredits` → `useCredits()`. */
+/** The composable or import path a docs `api` link names: `/docs/reference/api/composables#usecredits` → `useCredits()`, `/docs/reference/api#nuxt-backendflags` → `nuxt-backend/flags`. */
 function apiNames(api, data) {
-  const [, slug, anchor] = /\/docs\/reference\/api\/([\w-]+)(?:#([\w-]+))?$/.exec(api ?? '') ?? []
+  const [, page, anchor] = /\/docs\/reference\/api(?:\/([\w-]+))?(?:#([\w-]+))?$/.exec(api ?? '') ?? []
+  const slug = page ?? Object.keys(REFERENCE_SECTIONS).find(name => REFERENCE_SECTIONS[name] === anchor)
   if (!slug) return []
   if (slug === 'composables') return data.composables.filter(item => item.name.toLowerCase() === anchor).map(item => code(`${item.name}()`))
   const slugOf = path => path === 'nuxt-backend' ? 'module' : path.slice('nuxt-backend/'.length).replace(/[/.]/g, '-')

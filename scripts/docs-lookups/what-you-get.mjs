@@ -30,7 +30,7 @@ const KINDS = {
   'Pages': `${PAGES.httpRoutes}#in-the-nuxt-app`,
   'Components': PAGES.components,
   'Composables': PAGES.composables,
-  'Nitro auto-imports': '/docs/reference/nuxt/server-utilities',
+  'Nitro auto-imports': '/docs/reference/nuxt#server-utilities',
   'Routes': PAGES.httpRoutes,
   'Backend helpers': PAGES.setupHelpers,
   'Environment variables': `${PAGES.envVars}#every-variable`,

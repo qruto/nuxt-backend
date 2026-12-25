@@ -173,7 +173,7 @@ export function llmsSections(pages: readonly AgentPage[], siteUrl: string): Llms
   return LLMS_SECTIONS.map(tab => ({
     title: tab.title,
     ...(llmsSectionOf(REFERENCE_ROUTE) === tab
-      ? { description: `The generated API reference, one page per import path and one for the composables, is a lookup rather than a page to read through: start at its [index](${siteUrl}/raw${REFERENCE_ROUTE}.md), or follow a page's API link.` }
+      ? { description: `The generated API reference, a page per import path with the small ones together and one for the composables, is a lookup rather than a page to read through: start at its [index](${siteUrl}/raw${REFERENCE_ROUTE}.md), or follow a page's API link.` }
       : {}),
     links: readable.filter(page => llmsSectionOf(page.route) === tab).map(page => ({
       title: page.title,
