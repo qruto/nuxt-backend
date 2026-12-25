@@ -786,6 +786,13 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
       })).text,
     })
     const encoded = Buffer.from(TEST_IMAGE_PNG).toString('base64')
+    // Gone until the request is sent: Node 24's own `Response` reads its body with the global.
+    const { Buffer: nodeBuffer } = globalThis
+    const answer = fetch.getMockImplementation()!
+    fetch.mockImplementation(() => {
+      vi.stubGlobal('Buffer', nodeBuffer)
+      return answer()
+    })
     vi.stubGlobal('Buffer', undefined)
 
     expect(await invoke(action, signedIn(), {})).toBe('From the Vercel AI Gateway.')
