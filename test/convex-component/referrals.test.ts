@@ -232,6 +232,17 @@ describe('claiming', () => {
     expect(await claim(old, code)).toEqual({ claimed: false, reason: 'too_late' })
   })
 
+  test('tells the email provider\'s test addresses apart by their label outside production, and makes them one person on it', async ({ onTestFinished }) => {
+    onTestFinished(() => void vi.stubEnv('BACKEND_ENVIRONMENT', undefined))
+    const ada = await asUser(t, { email: 'delivered+ada@resend.dev' })
+    const code = await codeOf(ada)
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'production')
+    expect(await claim(await asUser(t, { email: 'delivered+eve@resend.dev' }), code)).toEqual({ claimed: false, reason: 'self_referral' })
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
+    expect(await claim(await asUser(t, { email: 'delivered+grace@resend.dev' }), code)).toEqual({ claimed: true })
+    expect(await claim(await asUser(t, { email: 'delivered+linus@resend.dev' }), code)).toEqual({ claimed: true })
+  })
+
   test('runs on its own only after a sign-in that just happened: a link opened by someone signed in earlier claims nothing', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const code = await codeOf(ada)
