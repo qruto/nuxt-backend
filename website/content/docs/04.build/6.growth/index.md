@@ -30,11 +30,7 @@ You need none of this on the first day. Take each part when its moment comes: a 
 
 ::card-group
   :::card{icon="i-lucide-badge-percent" title="Run a promotion" to="/docs/build/growth/offers"}
-  A discount with its real end date, by code or by your server.
-  :::
-
-  :::card{icon="i-lucide-link" title="Share campaign links" to="/docs/build/growth/offers/campaign-links"}
-  A pricing link that carries a discount and says where people came from.
+  A discount with its real end date, by code, by [a campaign link](/docs/build/growth/offers#share-campaign-links) or by your server.
   :::
 
   :::card{icon="i-lucide-gift" title="Send, receive and manage gifts" to="/docs/build/growth/offers/gifts"}
@@ -53,7 +49,7 @@ You need none of this on the first day. Take each part when its moment comes: a 
 ## Engage
 
 ::card-group
-  :::card{icon="i-lucide-sparkles" title="Guide people to their first result" to="/docs/build/growth/engage/activation"}
+  :::card{icon="i-lucide-sparkles" title="Guide people to their first result" to="/docs/build/growth/engage#guide-people-to-their-first-result"}
   A short welcome and a checklist that ticks itself off.
   :::
 
@@ -74,12 +70,9 @@ You need none of this on the first day. Take each part when its moment comes: a 
 
 ::card-group
   :::card{icon="i-lucide-filter" title="Measure growth" to="/docs/build/growth/measure"}
-  From the waitlist to the first payment, and where people came from.
+  From the waitlist to the first payment, where people came from, and [what you earn](/docs/build/growth/measure#revenue).
   :::
 
-  :::card{icon="i-lucide-chart-line" title="See what you earn" to="/docs/build/growth/measure#revenue"}
-  Recurring revenue, subscriptions that start and end, and what people use.
-  :::
 ::
 
 ## The rules they keep

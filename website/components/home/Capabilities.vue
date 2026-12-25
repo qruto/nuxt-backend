@@ -28,7 +28,7 @@ const LIGHT: Record<HomeCapability['status'], { tone: 'ok' | 'warn', word?: stri
       </p>
       <div class="flex flex-wrap gap-3 pt-1">
         <Key
-          to="/docs/start/concepts/capabilities"
+          to="/docs/reference/capabilities"
           size="xs"
         >
           How capabilities work

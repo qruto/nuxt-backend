@@ -100,7 +100,7 @@ export function listenForInstallPrompt(): void {
  * Only Chrome and Edge hand the dialog over. iPhone and iPad install from
  * Share → Add to Home Screen, which no page can open: `needsShareMenu`
  * says when to tell people so. The module's manifest, or one of the app's
- * own, is what makes the app installable ([Make the app installable](https://nuxt-backend.dev/docs/build/email/notifications/installable)).
+ * own, is what makes the app installable ([Make the app installable](https://nuxt-backend.dev/docs/build/email/notifications/web-push#make-the-app-installable)).
  *
  * @example
  * ```vue

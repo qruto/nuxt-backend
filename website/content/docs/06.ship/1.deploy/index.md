@@ -1,13 +1,13 @@
 ---
 title: Deploy to production
-description: "Take your app live with npx nuxt-backend deploy: what the command does, what stays yours, the build command for your host, the same deploy by hand, and which values live where."
+description: "Take your app live with npx nuxt-backend deploy: what the command does, what stays yours, the build command for your host, the same deploy by hand, which values live where, and what changes with your own domain or your own Convex server."
 kind: how-to
 capability: hosting
 source: src/cli/deploy.ts
 related:
   - /docs/ship/deploy/vercel
-  - /docs/ship/checklist
-  - /docs/start/concepts/capabilities
+  - /docs/ship
+  - /docs/reference/capabilities
 navigation:
   icon: i-lucide-rocket
 ---
@@ -51,13 +51,13 @@ You can run it as often as you like. It looks before it writes, so it changes no
 
 In CI or with `--json` it asks nothing. Put `SITE_URL`, `BILLING_ACCESS_TOKEN` and `EMAIL_API_KEY` in the shell. A step whose key is missing is skipped, and the report says so. The command ends with `0` when `doctor --prod` passes, with `3` when it waits for something only you have, such as a key, and with `1` when something else failed.
 
-With `--sandbox`, it deploys a [demo or a staging app](/docs/ship/deploy/staging) instead.
+With `--sandbox`, it deploys a [demo or a staging app](/docs/ship/deploy/previews#deploy-a-demo-or-staging-app) instead.
 
 ### What stays yours
 
 - **Accounts and domains.** The command never signs up for you. The pages for [Convex](/docs/build/data/convex), your [billing provider](/docs/build/billing/providers), [Resend](/docs/build/email/resend) and [Vercel](/docs/ship/deploy/vercel) show how.
 - **Your provider's settings.** You confirm them in its dashboard ([Polar's](/docs/build/billing/providers/polar#recommended-settings), for example).
-- **What no command can see.** Go through [Prepare for launch](/docs/ship/checklist) before you open the doors.
+- **What no command can see.** Go through [Prepare for launch](/docs/ship#prepare-for-launch) before you open the doors.
 
 ## The build command
 
@@ -121,7 +121,7 @@ Set the [build command](#the-build-command) on your host, and deploy.
 
 - **Billing:** `npx nuxt-backend billing sync --prod --yes` creates the live products and the webhook. Commit `backend/billing.generated.ts` and deploy again ([Go live](/docs/build/billing/setup#go-live)).
 - **Email:** verify your domain at Resend, set `EMAIL_FROM`, and run `npx nuxt-backend email sync --prod --yes` ([Go to production](/docs/build/email/resend#go-to-production)).
-- **The rest, if you use it:** [bot protection](/docs/build/auth/sign-in/bots), the [AI gateway](/docs/build/ai/models/gateway#go-to-production) and [error reports](/docs/operate/sentry).
+- **The rest, if you use it:** [bot protection](/docs/build/auth/sign-in/bots), the [AI gateway](/docs/build/ai/models/gateway#go-to-production) and [error reports](/docs/operate/monitoring#set-up-sentry).
 
 ### Make the first administrator
 
@@ -145,7 +145,7 @@ Until then, nobody can open `/admin`.
 npx nuxt-backend doctor --prod
 ```
 
-It fails on anything a live app can't do without, and opens the live site to check it ([Prepare for launch](/docs/ship/checklist)).
+It fails on anything a live app can't do without, and opens the live site to check it ([Prepare for launch](/docs/ship#prepare-for-launch)).
 
 ::
 
@@ -161,9 +161,9 @@ The host needs a few values. Everything else lives on the Convex deployment. [En
 | `CONVEX_DEPLOY_KEY` | The production deploy key, for the build |
 | `PROTECTION_PROOF_SECRET` | The same secret as on the deployment. On Vercel, the bot check needs it. On another host, set it only together with the two challenge keys ([Stop bots](/docs/build/auth/sign-in/bots#elsewhere)) |
 | `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` | Off Vercel, the key of the [bot check](/docs/build/auth/sign-in/bots#create-the-account) |
-| `MONITORING_DSN` | Where the browser and your server report errors ([Sentry](/docs/operate/sentry#keys-and-environment)) |
+| `MONITORING_DSN` | Where the browser and your server report errors ([Sentry](/docs/operate/monitoring#the-keys)) |
 
-The app works out the address of the HTTP routes, `https://<slug>.convex.site`, from `NUXT_PUBLIC_BACKEND_URL`. With your own domain or your own Convex backend it can't, so [set it yourself](/docs/ship/deploy/self-hosting).
+The app works out the address of the HTTP routes, `https://<slug>.convex.site`, from `NUXT_PUBLIC_BACKEND_URL`. With your own domain or your own Convex backend it can't, so [set it yourself](#custom-domains-and-self-hosting).
 
 ### On the Convex deployment
 
@@ -196,9 +196,47 @@ The app deploys like any Nuxt 4 app. These are the hosts we check:
 Put `PROTECTION_PROOF_SECRET` on both sides, and check that your host passes on [the visitor's address](/docs/ship/security/rate-limits#the-visitors-address). Without them, all your visitors share one rate limit per address. Links are built on the `Host` header, never on `x-forwarded-host`, because anyone can send that one.
 ::
 
+## Custom domains and self-hosting
+
+A Convex deployment has two addresses. Your app talks to `https://<slug>.convex.cloud`. Sign-in, webhooks and the AI stream answer on `https://<slug>.convex.site`. The app works out the second from the first. With your own domain, or your own server, it can't, so you set both.
+
+### Put your own domain in front
+
+Your app's own domain needs nothing here: add it at your host, and set it as `SITE_URL` on the deployment. This part is for a domain in front of the backend, which needs Convex's Professional plan.
+
+Set the domains in the Convex dashboard, in the deployment's settings. When they answer, set both on your host:
+
+| Variable | Value |
+|---|---|
+| `NUXT_PUBLIC_BACKEND_URL` | The domain that replaces `<slug>.convex.cloud` |
+| `NUXT_PUBLIC_BACKEND_SITE_URL` | The domain that replaces `<slug>.convex.site` |
+
+Then move the webhooks to the second one:
+
+```bash
+npx nuxt-backend billing sync --prod --yes --webhook https://api.example.com/billing/events
+npx nuxt-backend email sync --prod --yes --webhook https://api.example.com/email/events
+```
+
+Deploy again. The [security headers](/docs/ship/security#content-security-policy) follow by themselves. `npx nuxt-backend doctor --prod` checks the live page.
+
+### Self-host the backend
+
+Set `CONVEX_SELF_HOSTED_URL` where the Convex CLI and your app can read it, and `NUXT_PUBLIC_BACKEND_SITE_URL` as above. Point the webhooks at your server. Your functions and the package run the same. What Convex's cloud gives you is now yours to do:
+
+- **AI.** Convex's own gateway isn't there. Set `AI_GATEWAY_API_KEY` to a key of Vercel's ([AI gateway](/docs/build/ai/models/gateway)).
+- **Backups.** Use the Convex CLI's export and import ([Back up and restore](/docs/operate/runbooks#back-up-restore-and-roll-back)).
+- **Error reports.** Actions still report to `MONITORING_DSN`. Queries and mutations don't, because that is a setting of Convex's dashboard ([Monitoring](/docs/operate/monitoring#what-gets-reported)).
+- **A proxy in front.** It must set `x-forwarded-for` to the address that connected to it, or all your visitors share one [rate limit per address](/docs/ship/security/rate-limits#the-visitors-address).
+
+::tip
+You can prerender your docs and marketing pages, but not pages that read live data. Their open connections keep `nuxt build` from ending. Turn it off for them with `routeRules: { '/app/**': { prerender: false } }`.
+::
+
 ## Related
 
 - [Deploy to Vercel](/docs/ship/deploy/vercel): the account, the project, and what your app gets there.
-- [Set up preview environments](/docs/ship/deploy/previews): a backend for each branch.
-- [Deploy a demo or staging app](/docs/ship/deploy/staging): the real build, on the providers' test modes.
-- [Prepare for launch](/docs/ship/checklist): everything to check before you open.
+- [Set up previews and staging](/docs/ship/deploy/previews): a backend for each branch, and a demo on the providers' test modes.
+- [Prepare for launch](/docs/ship#prepare-for-launch): everything to check before you open.
+- [Convex](/docs/build/data/convex): the account, the keys and the plans.
+- [Receive webhooks safely](/docs/ship/security/webhooks): the routes on the second address.

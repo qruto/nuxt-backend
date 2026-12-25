@@ -1,6 +1,6 @@
 # Security Policy
 
-This file says how to report a vulnerability in the package, and how the repository is checked. To secure an app you build with it, read the [security guide](https://nuxt-backend.dev/docs/ship/security) and the [launch checklist](https://nuxt-backend.dev/docs/ship/checklist).
+This file says how to report a vulnerability in the package, and how the repository is checked. To secure an app you build with it, read the [security guide](https://nuxt-backend.dev/docs/ship/security) and the [launch checklist](https://nuxt-backend.dev/docs/ship#prepare-for-launch).
 
 ## Supported Versions
 
@@ -213,7 +213,7 @@ upper bound (the Nuxt versions here are past their fixes).
 
 ## Known limits
 
-What the package does for an app is in the [security guide](https://nuxt-backend.dev/docs/ship/security). Its [Guarantees](https://nuxt-backend.dev/docs/ship/security/guarantees) name the test behind each promise, and [Surface](https://nuxt-backend.dev/docs/ship/security/surface) lists everything an outsider can reach. These limits are known and accepted, so a report about one needs a new way to use it:
+What the package does for an app is in the [security guide](https://nuxt-backend.dev/docs/ship/security). Its [Guarantees](https://nuxt-backend.dev/docs/ship/security/guarantees) name the test behind each promise, and [Surface](https://nuxt-backend.dev/docs/ship/security/access#what-an-outsider-can-reach) lists everything an outsider can reach. These limits are known and accepted, so a report about one needs a new way to use it:
 
 | Limit | Why it stands |
 | --- | --- |

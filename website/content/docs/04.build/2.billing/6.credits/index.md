@@ -1,6 +1,6 @@
 ---
-title: Sell credits and top-ups
-description: "Charge for what people use: give credits with a plan, sell more in packs, show the balance, and offer the right pack when someone runs out."
+title: Sell and spend credits
+description: "Charge for what people use: give credits with a plan, sell more in packs, show the balance, spend them in your functions only when the work succeeds, and offer the right pack when someone runs out."
 kind: how-to
 capability: billing
 demo: true
@@ -11,7 +11,7 @@ navigation:
   icon: i-lucide-coins
 ---
 
-A credit is one unit of what you sell: a generated page, a render, an export. Plans give some each month, packs add more, and your functions [spend them](/docs/build/billing/credits/spending).
+A credit is one unit of what you sell: a generated page, a render, an export. Plans give some each month, packs add more, and your functions [spend them](#spend-credits-in-your-functions).
 
 Both come from your [catalog](/docs/build/billing/catalog):
 
@@ -67,6 +67,132 @@ export default defineAppConfig({
 ```
 
 It is one of the [app notices](/docs/build/ui/app-shell#notices), and only people who can buy see it.
+
+## Spend credits in your functions
+
+For a quick piece of work, take the credits and go:
+
+```ts [backend/strips.ts]
+import { v } from 'convex/values'
+import { internal } from './_generated/api'
+import { backend, member } from './backend'
+
+export const generatePanel = member.action({
+  args: { prompt: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { prompt }) => {
+    await backend.billing.spendCredits(ctx, { meter: 'credits', value: 1, name: 'Panel' })
+    await ctx.runAction(internal.strips.draw, { prompt, workspaceId: ctx.workspace.id })
+    return null
+  },
+})
+```
+
+Someone without enough credits gets `insufficient_credits`, and nothing happens. `internal.strips.draw` is your own code. `name` is what people read in their usage history.
+
+::note
+For AI calls, start with [`ai.meteredAction`](/docs/build/ai/metered-actions). It spends in the same way, and limits the rate and the budget too.
+::
+
+### Reserve, run, settle
+
+In the example above, someone whose drawing fails has paid for nothing. To charge only for work that succeeded, do it in three steps:
+
+```ts [backend/strips.ts]
+const reservation = await backend.billing.reserveCredits(ctx, { meter: 'credits', value: 5 })
+try {
+  const { pages } = await ctx.runAction(internal.strips.drawAll, { prompt })
+  await backend.billing.settleSpend(ctx, reservation, { finalAmount: pages })
+}
+catch (error) {
+  await backend.billing.releaseSpend(ctx, reservation)
+  throw error
+}
+```
+
+1. **Reserve** takes the credits off the balance at once. Two calls at the same moment can't both use the last credit.
+2. **Settle** makes it final. If the work cost less, pass `finalAmount` and the rest goes back. It can't cost more than you reserved, so reserve the most it may cost.
+3. **Release** gives everything back.
+
+If your function crashes in between, the credits go back by themselves. The reservation lapses after ten minutes, and the balance gets them with the next spend, or within the hour.
+
+### Hold credits for a queued job
+
+Work that waits in a queue needs its credits held for longer. Say how long, up to a week:
+
+```ts [backend/render.ts]
+import { HOUR } from 'nuxt-backend/server'
+
+const reservation = await backend.billing.reserveCredits(ctx, { meter: 'credits', value: 50, hold: 6 * HOUR })
+```
+
+The reservation is plain data. Save it on the job, then settle or release it when the job runs. [The job queue](/docs/build/ai/jobs/credits) does all of this for you.
+
+If the work finishes after its reservation lapsed, `settleSpend` still charges it, once.
+
+### Never charge twice
+
+Name the work with an `externalId`, and a second spend under the same name takes nothing:
+
+```ts
+await backend.billing.spendCredits(ctx, { meter: 'credits', value: 1, externalId: `strip:${stripId}` })
+```
+
+So a retry is safe, however late it comes. Give each new piece of work a name of its own, or it is free.
+
+### Give credits back
+
+When the work was paid for but the person rejects it:
+
+```ts
+await backend.billing.refundCredits(ctx, { meter: 'credits', value: 5, externalId: `strip:${stripId}:refund` })
+```
+
+Here too, a second call with the same `externalId` does nothing.
+
+### Sum meters vs count meters
+
+Almost every app wants the default, `sum`: one call can spend any amount, and you can give credits back. A meter with `aggregation: 'count'` counts calls instead. Each spends exactly one, and nothing can be given back.
+
+### Who may spend
+
+Any member of the workspace that pays. An administrator visiting the account can't. In a job, where nobody is signed in, say whose credits to use:
+
+```ts
+await backend.billing.spendCredits(ctx, { meter: 'credits', value: 1, userId: workspaceId })
+```
+
+::warning
+Never pass a `userId` that came from the browser. Anyone could spend someone else's credits with it.
+::
+
+### When a spend is refused
+
+| Refused as | Because |
+|---|---|
+| `insufficient_credits` | Too few are left. It carries `need` and `balance` |
+| `not_ready` (`not_synced`) | The balance isn't known yet. Try again |
+| `forbidden` | Not a member any more, or an administrator visiting the account |
+
+### Test a spend
+
+```ts [backend/strips.test.ts]
+import { getBackendError } from 'nuxt-backend/server'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import { expect, test } from 'vitest'
+import { api } from './_generated/api'
+import schema from './schema'
+
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
+
+test('an admin visiting an account can\'t spend its credits', async () => {
+  const support = await asUser(testApp(), { impersonatedBy: 'admin_1' })
+  const refusal = await support.action(api.strips.generatePanel, { prompt: 'A cat in a cape' }).catch(getBackendError)
+  expect(refusal).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
+})
+```
+
+[Test backend functions](/docs/test/functions) shows how to start a test with a balance.
 
 ## Out of credits
 
@@ -184,8 +310,12 @@ Allow it only for plans with a `usage` price. Without one the balance goes below
 - **A refund takes the order's credits back**, in the same share as the money and as far as they are still there ([Credits after a refund](/docs/build/billing/subscriptions/orders#credits-after-a-refund)).
 - **A balance that doesn't move after paying** means the webhook didn't arrive. `refresh()` reads it from the provider.
 - **Pages rather than credits?** [Name the unit](/docs/build/billing/catalog#name-the-unit-a-meter-counts) once, and every component says it.
+- **Amounts you spend are above zero.** A negative amount is refused, so it can't be used to add credits.
+- **To spend in a mutation**, pass `allowRefresh: false`. An action may look up a balance it doesn't know yet, and a mutation can't.
+- **The provider can be down.** The balance is in your own deployment, so spending goes on.
+- **Spending below zero** needs `allowOverage` and a plan that pays for it ([Usage past the balance](#usage-past-the-balance)).
 
-## Test it
+## Test the page
 
 ```ts [test/app/credits.test.ts]
 import { mountSuspended } from '@nuxt/test-utils/runtime'
@@ -210,7 +340,8 @@ Then buy a pack on `/pricing` with your provider's [test card](/docs/test/sandbo
 
 ## Related
 
-- [Spend credits in your functions](/docs/build/billing/credits/spending): the server side.
 - [Meter an AI action](/docs/build/ai/metered-actions): model calls that spend credits.
 - [Show orders, invoices and usage](/docs/build/billing/subscriptions/orders): where the credits went.
 - [`useCredits`](/docs/reference/api/composables#usecredits): every field and option.
+- [Charge for a queued job](/docs/build/ai/jobs/credits): the same for jobs.
+- [Billing API](/docs/reference/api/billing): every option of a spend.

@@ -155,7 +155,7 @@ export function assertModuleOptions(options: unknown): void {
   assertRedirects(values.redirects)
   const installable = installableProblems(values.installable)
   if (installable.length > 0) {
-    const error = new Error(`nuxt-backend: \`backend.installable\` cannot make a manifest:\n${installable.map(problem => `  - ${problem}`).join('\n')}\nSee https://nuxt-backend.dev/docs/build/email/notifications/installable#colours-maskable-icons-and-other-paths`)
+    const error = new Error(`nuxt-backend: \`backend.installable\` cannot make a manifest:\n${installable.map(problem => `  - ${problem}`).join('\n')}\nSee https://nuxt-backend.dev/docs/build/email/notifications/web-push#colours-maskable-icons-and-other-paths`)
     error.name = 'BackendOptionsError'
     throw error
   }

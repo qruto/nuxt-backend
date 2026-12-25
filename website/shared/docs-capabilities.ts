@@ -6,7 +6,7 @@
 // hand, so the writers of different tabs never edit one shared list.
 //
 // The first twelve are the capabilities of the release these docs describe
-// (/docs/start/concepts/capabilities). The last two are not capabilities: they
+// (/docs/reference/capabilities). The last two are not capabilities: they
 // hold what spans every capability, the pages and components, and the tools
 // you build with. content.config.ts takes `capability` from this list only.
 //

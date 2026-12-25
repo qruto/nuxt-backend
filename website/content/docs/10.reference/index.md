@@ -7,7 +7,7 @@ navigation:
   icon: i-lucide-compass
 ---
 
-The reference lists every name the package gives you, exactly, so you can look one up while you build. It follows the shape of the package: its configuration, what it adds to the Nuxt app, its components, the backend it mounts, and its CLI. The [API reference](/docs/reference/api) under it is TypeDoc's, one page per import path and one for the composables.
+The reference lists every name the package gives you, exactly, so you can look one up while you build. It follows the shape of the package: its configuration, what it adds to the Nuxt app, its components, the backend it mounts, and its CLI. The [API reference](/docs/reference/api) under it is TypeDoc's, by import path, with one page for the composables.
 
 The pages describe the code as it is. Their lookups are generated from the code by `pnpm docs:lookups`, and a test fails when a lookup and its code drift apart, so a generated table is always the code as it stands. The [Feature map](/docs/start/feature-map) lists every feature with its status. The [Roadmap](/docs/start/roadmap) says what waits for a later release.
 
@@ -47,12 +47,8 @@ How much of each kind the package ships, in all:
 ## Configuration
 
 ::card-group
-  :::card{icon="i-lucide-settings-2" title="Configuration" to="/docs/reference/configuration"}
-  Where each setting lives: to change one thing, which file to edit.
-  :::
-
   :::card{icon="i-lucide-settings" title="Module options" to="/docs/reference/configuration/module-options"}
-  Every `backend` option with its default, the removed ones, and the runtime config.
+  [Where each setting lives](/docs/reference/configuration/module-options#where-each-setting-lives), every `backend` option with its default, the removed ones, and the runtime config.
   :::
 
   :::card{icon="i-lucide-key-round" title="Environment variables" to="/docs/reference/configuration/environment-variables"}
@@ -87,17 +83,10 @@ How much of each kind the package ships, in all:
   The shape every composable returns: loading, pending and errors.
   :::
 
-  :::card{icon="i-lucide-terminal" title="Server utilities" to="/docs/reference/nuxt/server-utilities"}
-  The auto-imported server helpers: fetch and preload, and `backendAuth`.
+  :::card{icon="i-lucide-terminal" title="Server, client and aliases" to="/docs/reference/nuxt"}
+  The [server helpers](/docs/reference/nuxt#server-utilities), the [client](/docs/reference/nuxt#backend-client) behind `useBackendClient()`, and the [`#backend` aliases](/docs/reference/nuxt#import-aliases).
   :::
 
-  :::card{icon="i-lucide-plug-zap" title="Backend client" to="/docs/reference/nuxt/client"}
-  The imperative client behind `useBackendClient()`, for one-off calls.
-  :::
-
-  :::card{icon="i-lucide-folder-symlink" title="Import aliases" to="/docs/reference/nuxt/import-aliases"}
-  The `#backend` aliases for your functions directory and its generated files.
-  :::
 ::
 
 ## Components
@@ -120,11 +109,7 @@ How much of each kind the package ships, in all:
   :::
 
   :::card{icon="i-lucide-shield" title="Shell, gates and notices" to="/docs/reference/components/shell"}
-  The gate, the notice region, the app shell, the notification inbox, the 403 and the connection status.
-  :::
-
-  :::card{icon="i-lucide-file-up" title="Upload and contact forms" to="/docs/reference/components/forms"}
-  The checked upload field and the contact and feedback form.
+  The gate, the notice region, the app shell, the notification inbox, the upload and contact forms, the 403 and the connection status.
   :::
 
   :::card{icon="i-lucide-palette" title="Theme tokens" to="/docs/reference/components/theme-tokens"}

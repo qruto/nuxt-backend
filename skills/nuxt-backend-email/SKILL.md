@@ -94,7 +94,7 @@ hour. Without a key, the code prints in the terminal that runs `dev`. Production
 
 ## Mail sent to the app
 
-- A contact form is `email: { contact: { to } }` and `<ContactForm />` (or `useContactForm()`). Production
+- A contact form is `email: { contact: { to } }` and `<ContactForm />` (or `useContactForm()` from `#backend/headless`). Production
   needs bot protection, or the form refuses. It never emails the address a visitor typed.
 - With `email: { inbound: { domain, support, onReply, onWorkspaceMail } }` people answer by email. Give a
   send `replyTo: [await backend.email.replyAddress(ctx, { userId, thread })]`. `onReply` can trust
@@ -106,24 +106,14 @@ hour. Without a key, the code prints in the terminal that runs `dev`. Production
 ## Tasks
 
 <!-- generated:tasks -->
-**Build**
-
 - [Send transactional email](https://nuxt-backend.dev/docs/build/email/sending): Write to a person from your own backend functions: one call, retried until it goes out, never sent twice, and tracked to delivery. Reach for `nuxt-backend/email`.
-- [Send email in each reader's language](https://nuxt-backend.dev/docs/build/email/templates/languages): Write every email in the language its reader uses your app in, from the translation files your pages already use. Reach for `nuxt-backend/email`.
-- [Customize email templates](https://nuxt-backend.dev/docs/build/email/templates): Give every email your logo, colors and words, write emails of your own in the same layout, and look at each one before it goes out. Reach for `nuxt-backend/email`.
-- [Get email into inboxes](https://nuxt-backend.dev/docs/build/email/delivery/deliverability): Send from your own domain, keep newsletters away from sign-in codes, pass the mailbox providers' rules, and check it all before launch.
-- [Track delivery](https://nuxt-backend.dev/docs/build/email/delivery): Show whether an email arrived, run your own code when one bounces, and help people whose address no longer gets your mail. Reach for `useEmailStatus()`.
+- [Customize email templates](https://nuxt-backend.dev/docs/build/email/templates): Give every email your logo, colors and words, write emails of your own in the same layout, send each one in its reader's language, and look at it before it goes out. Reach for `nuxt-backend/email`.
+- [Track and improve delivery](https://nuxt-backend.dev/docs/build/email/delivery): Show whether an email arrived, act when one bounces, and get your mail into inboxes: your own domain, the mailbox providers' rules, and the checks before launch. Reach for `useEmailStatus()`.
 - [Let people choose their emails](https://nuxt-backend.dev/docs/build/email/preferences): Newsletters that people join on purpose and leave with one click, proof that they asked for them, and limits on how often you write.
 - [Receive email](https://nuxt-backend.dev/docs/build/email/inbound): Let people answer your emails, write to a workspace, reach your team through a contact form, and get replies from one support inbox.
-- [Notify people about your own events](https://nuxt-backend.dev/docs/build/email/notifications/custom-events): Tell a person that a strip was shared with them or that their order is ready: in the app, by email and on their phone, from one event.
-- [Send web push notifications](https://nuxt-backend.dev/docs/build/email/notifications/web-push): Reach people on their phone or desktop while your app is closed, in Safari, Chrome, Edge and Firefox, with no push service to sign up for.
-- [Make the app installable](https://nuxt-backend.dev/docs/build/email/notifications/installable): Let people put your app on their home screen or desktop, where it opens in its own window. On iPhone and iPad, push notifications need it.
-- [Show in-app notifications](https://nuxt-backend.dev/docs/build/email/notifications): An inbox in your header that tells people what happened while they were away: an invitation accepted, a new role, a gift, credits running low.
+- [Send web push and make the app installable](https://nuxt-backend.dev/docs/build/email/notifications/web-push): Reach people on their phone or desktop while your app is closed, in Safari, Chrome, Edge and Firefox, with no push service to sign up for. On iPhone and iPad this needs an installed app, so give yours icons and an install button.
+- [Notify people](https://nuxt-backend.dev/docs/build/email/notifications): An inbox in your header that tells people what happened while they were away, and one entry to tell them about events of your own: in the app, by email and on their phone.
 - [Resend](https://nuxt-backend.dev/docs/build/email/resend): Set up Resend, the service that sends your email: an account, a key, your domain, and the connection to your app.
-
-**Test**
-
-- [Read test mail in the dev inbox](https://nuxt-backend.dev/docs/test/dev-inbox): Read the emails your app sent to a test address, from the terminal or in a page, so a demo, a preview or a test can sign in by code. Reach for `useSandboxInbox()`.
 <!-- /generated:tasks -->
 
 ## The API
