@@ -360,6 +360,7 @@ interface StorageRefs {
     release: FunctionReference<'mutation', 'internal', { storageId: string }, boolean>
     expire: FunctionReference<'mutation', 'internal', { storageId: string, at: number | null }, boolean>
     discard: FunctionReference<'mutation', 'internal', { storageId: string }, boolean>
+    unclaimable: FunctionReference<'query', 'internal', { storageId: string }, 'missing' | 'claimed' | null>
     url: FunctionReference<'query', 'internal', { storageId: string, userId?: string }, string | null>
     served: FunctionReference<'query', 'internal', { storageId: string }, { url: string, contentType: string, size: number } | null>
     isReady: FunctionReference<'query', 'internal', { storageId: string }, boolean>
@@ -545,11 +546,15 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     if ('refused' in result) throw await quotaRefusal(ctx, result.refused)
     if ('invalid' in result) {
       if (result.invalid === 'too_large') throw fileRefusal('too_large', `storage.claim: the upload is over maxSize (${maxSize} bytes).`)
-      if (result.invalid === 'claimed') throw fileRefusal('upload_claimed', 'storage.claim: this upload was claimed already.')
-      throw fileRefusal('upload_gone', 'storage.claim: no upload has this id (it was never stored here, or the sweep deleted it).')
+      throw unclaimed(result.invalid, 'storage.claim')
     }
     return { size: result.size }
   }
+
+  /** The refusal of an id no claim can take. */
+  const unclaimed = (why: 'missing' | 'claimed', from: string) => why === 'claimed'
+    ? fileRefusal('upload_claimed', `${from}: this upload was claimed already.`)
+    : fileRefusal('upload_gone', `${from}: no upload has this id (it was never stored here, or the sweep deleted it).`)
 
   const release: Storage<DM>['release'] = async (ctx, storageId) => {
     if (!storageId) return
@@ -575,6 +580,9 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     try {
       // `false` is a refusal as much as a throw: a check that answers it is never read as a pass.
       if (await check?.() === false) throw backendError('invalid_input', { field: 'file' }, '[nuxt-backend] storage.acceptUpload: your check returned false, so the upload is refused.')
+      // A kept file, anyone's, is never sent to the classifier: the claim would refuse it anyway, once its verdict was out and paid for.
+      const why = safety ? await ctx.runQuery(refs.storage.unclaimable, { storageId }) : null
+      if (why) throw unclaimed(why, 'storage.acceptUpload')
       if (safety) await safety.requireSafe(ctx, { images: [storageId] }, { ...about, stage: about?.stage ?? 'upload' })
       return await keep()
     }

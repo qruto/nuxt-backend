@@ -7705,6 +7705,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         | { blocked: true },
         Name
       >;
+      unclaimable: FunctionReference<
+        "query",
+        "internal",
+        { storageId: string },
+        null | "missing" | "claimed",
+        Name
+      >;
       url: FunctionReference<
         "query",
         "internal",
