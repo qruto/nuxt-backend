@@ -221,7 +221,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `useRateLimit()` | `useRateLimit('sendMessage')` | reshaped | only in an app that lists @convex-dev/rate-limiter, which had nuxt-convex-module's: take the limit's name, or import that one from nuxt-convex-module/rate-limiter/client |
+| `useRateLimit()` | `useRateLimit('sendMessage')` | reshaped | only in an app that lists @convex-dev/rate-limiter, which had nuxt-convex-module's: with a RateLimiter of your own, import that one from nuxt-convex-module/rate-limiter/client; the new one takes the name of a limit in `limits` of defineBackend |
 
 ## [The backend tab needs Nuxt DevTools 4](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-backend-tab-needs-nuxt-devtools-4)
 
