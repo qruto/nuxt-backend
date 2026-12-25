@@ -110,7 +110,7 @@ export const HOME_FEATURES: readonly HomeFeature[] = [
     title: 'Credits that wait for the work',
     body: 'Hold credits before a job starts, charge them when it succeeds, and give them back when it fails. Plans, packs and prices live in one catalog file.',
     code: 'await backend.billing.reserveCredits(ctx, { meter: \'credits\', value: 100 })',
-    docs: '/docs/build/billing/credits#hold-credits-for-a-queued-job',
+    docs: '/docs/build/billing/credits',
   },
   {
     capability: 'data',
