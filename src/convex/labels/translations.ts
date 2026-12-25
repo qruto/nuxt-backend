@@ -102,7 +102,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         summary: 'Запрос: {details}.',
         device: '{browser} на {os}',
         place: 'рядом с {place}',
-        time: 'в {time}',
+        time: '{time}',
       },
       newDevice: {
         subject: 'Новый вход в ваш аккаунт',
@@ -197,7 +197,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         subject: 'Вы в списке ожидания',
         intro: 'Ваше место в списке ожидания: {position} из {total}.',
         introUnplaced: 'Вы в списке ожидания.',
-        note: 'Мы допускаем людей волнами и можем допускать и по другим критериям. Ваше место может меняться. По этой ссылке его можно проверить в любой момент. Код для входа ей не нужен, поэтому никому не пересылайте это письмо.',
+        note: 'Мы открываем доступ волнами и можем учитывать другие критерии. Ваше место может меняться. По этой ссылке его можно проверить в любой момент. Код для входа ей не нужен, поэтому никому не пересылайте это письмо.',
         action: 'Посмотреть своё место',
       },
       waitlistFriendJoined: {
@@ -220,8 +220,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         privacy: 'Как {brand} обращается с вашими данными: {url}',
       },
       waitlistAdmitted: {
-        subject: 'Вы допущены',
-        intro: 'Вы допущены. Зарегистрируйтесь с тем адресом почты, с которым записывались.',
+        subject: 'Доступ открыт',
+        intro: 'Доступ открыт. Зарегистрируйтесь с тем адресом почты, с которым записывались.',
         action: 'Зарегистрироваться',
       },
       noticeReceived: {
@@ -269,7 +269,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       bellNameUnreadMore: 'Уведомления, непрочитанных больше {count}',
       countMore: '{count}+',
       listName: 'Уведомления',
-      markAllRead: 'Прочитать все',
+      markAllRead: 'Отметить все прочитанными',
       markingRead: 'Отмечаем прочитанными…',
       markRead: 'Отметить прочитанным',
       unreadMark: 'Не прочитано',
@@ -357,7 +357,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           body: 'Заказ на {amount} оплачен.',
         },
         order_refunded: {
-          title: 'Заказ возвращён',
+          title: 'Деньги за заказ возвращены',
           body: 'Возвращено: {amount}.',
         },
         credits_low: {
@@ -412,8 +412,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           bodyYours: 'Ваш подаренный тариф больше не действует.',
         },
         refunded: {
-          title: 'Подарок возвращён',
-          body: 'Деньги вернули до того, как подарок кто-то получил.',
+          title: 'Деньги за подарок возвращены',
+          body: 'Возврат сделан до того, как подарок кто-то получил.',
         },
       },
       referral: {
