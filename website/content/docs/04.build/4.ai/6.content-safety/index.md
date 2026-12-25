@@ -63,23 +63,25 @@ To use another classifier, set `moderation: { model }`.
 
 ## Check uploads
 
-`requireSafe` refuses content that isn't allowed. Call it in an action, before you keep the upload:
+For a file, use `backend.storage.acceptUpload`. It runs your own check first, so nobody can have you pay to check a file that isn't theirs. Then it checks what the image shows, and deletes an upload that is refused ([Check what a photo shows](/docs/build/data/files/checked-uploads#check-what-a-photo-shows)).
 
-```ts [backend/photos.ts]
+For anything else, call `requireSafe` in an action. It refuses content that isn't allowed:
+
+```ts [backend/comics.ts]
 import { v } from 'convex/values'
 import { backend, user } from './backend'
 
-export const check = user.action({
-  args: { storageId: v.string() },
+export const checkTitle = user.action({
+  args: { title: v.string() },
   returns: v.null(),
-  handler: async (ctx, { storageId }) => {
-    await backend.ai.requireSafe(ctx, { images: [storageId] })
+  handler: async (ctx, { title }) => {
+    await backend.ai.requireSafe(ctx, { text: title })
     return null
   },
 })
 ```
 
-`backend.storage.acceptUpload` does this for you, and deletes an upload that is refused ([Check what a photo shows](/docs/build/data/files/checked-uploads#check-what-a-photo-shows)).
+It takes `images` too, by file id. Make sure first that the caller may use the file.
 
 To decide yourself, use `backend.ai.moderate()`. It returns the result instead of refusing:
 

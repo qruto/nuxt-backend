@@ -43,8 +43,9 @@ function oldNames(text: string): string[] {
 function saidIn(file: string, source: string): string[] {
   if (file.endsWith('.json')) return [source]
   if (file.endsWith('.vue')) {
-    const { script, scriptSetup, template } = parse(source, { filename: file }).descriptor
-    return [...[script, scriptSetup].flatMap(block => block ? saidIn('script.ts', block.content) : []), template?.content ?? '']
+    const { script, scriptSetup, template, styles } = parse(source, { filename: file }).descriptor
+    // A style can say something too: `content: "…"`.
+    return [...[script, scriptSetup].flatMap(block => block ? saidIn('script.ts', block.content) : []), template?.content ?? '', ...styles.map(style => style.content)]
   }
   const { program, comments } = parseSync(file, source)
   const said = comments.filter(comment => comment.type === 'Block' && comment.value.startsWith('*')).map(comment => comment.value)

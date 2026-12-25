@@ -31,9 +31,9 @@ publishes only from it. The next release is built on its own line, `release/<lin
 **Before you start.**
 
 - **The line is in `main`.** Merge the release line into `main` first (*Release lines* above).
-- **Production is what you release.** Deploy `main` to nuxt-backend.dev by hand
-  ([website/README.md](./website/README.md#what-deploys)), confirm it built the latest commit, and
-  check the playground there before cutting the release.
+- **Production is what you release.** Note the head of `main`, wait for its CI, and deploy `main` to
+  nuxt-backend.dev by hand ([website/README.md](./website/README.md#what-deploys)). Confirm it
+  built the commit you noted, and check the playground there before cutting the release.
 - **Run CI on `main` if nothing merged for a while** — Actions → CI → Run workflow. Its `pack`
   job installs the packed module into the starter and both examples with the newest Nuxt and
   Convex, builds each and requests a page from the built server, so a breaking upstream release
@@ -58,6 +58,10 @@ publishes only from it. The next release is built on its own line, `release/<lin
    edit a Conventional Commit message (`docs(changelog): curate v0.2.0`): CI lints every commit on
    the pull request, and the web editor's default "Update CHANGELOG.md" fails it. Keep the
    squash title as it is, `chore(release): vX.Y.Z`: `Release` checks it.
+
+   For a new minor, move the docs to it on the same branch: `DOCS_VERSION` in
+   `website/shared/docs-version.ts` to the new line with `released: true`, then `pnpm generate`.
+   `test/docs/agent-surfaces.test.ts` fails until they agree with `package.json`.
 
    Expect `CI` to wait for **Approve and run**: the pull request is authored by
    `github-actions[bot]`, and the repository's approval policy for first-time contributors holds
