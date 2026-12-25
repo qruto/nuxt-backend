@@ -1,10 +1,10 @@
 /**
- * The homepage console: what each detent of the dial runs and what the LCD
+ * The homepage console: what each of its keys runs and what the LCD
  * prints, as `npx nuxt-backend doctor --only <capability>` prints it for a
  * configured app (src/cli/main.ts): every line, in the order the doctor
  * reports them. test/docs/homepage.test.ts runs the doctor against such an
  * app (a dev deployment with the env set, its routes mounted, a billing
- * catalog and a readable provider) and holds each detent's lines, their
+ * catalog and a readable provider) and holds each run's lines, their
  * order and its summary to what it reports.
  */
 
@@ -17,8 +17,8 @@ export interface ConsoleLine {
   fixHint?: string
 }
 
-/** One position of the dial. */
-export interface ConsoleDetent {
+/** What one key runs. */
+export interface ConsoleRun {
   /** The capability it checks: the name `doctor --only` takes. */
   capability: string
   label: string
@@ -27,7 +27,7 @@ export interface ConsoleDetent {
   lines: ConsoleLine[]
 }
 
-export const CONSOLE_DETENTS: ConsoleDetent[] = [
+export const CONSOLE_RUNS: ConsoleRun[] = [
   {
     capability: 'auth',
     label: 'Auth',
@@ -110,8 +110,8 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
   },
 ]
 
-/** The command a detent runs. */
-export const consoleCommand = (detent: ConsoleDetent) => `npx nuxt-backend doctor --only ${detent.capability}`
+/** The command a key runs. */
+export const consoleCommand = (run: ConsoleRun) => `npx nuxt-backend doctor --only ${run.capability}`
 
 /** The line under the findings, as the CLI prints it (formatPreflightSummary). */
 export function consoleSummary(lines: readonly ConsoleLine[]): string {
@@ -129,14 +129,14 @@ export const CONSOLE_GLYPH = { pass: '✓', warn: '⚠', fail: '✗' } as const
  * prints it: each finding, its fix indented under a warning, a blank line
  * and the summary.
  */
-export function consoleTranscript(detent: ConsoleDetent): string[] {
+export function consoleTranscript(run: ConsoleRun): string[] {
   return [
-    ...detent.lines.flatMap(line => [
+    ...run.lines.flatMap(line => [
       `${CONSOLE_GLYPH[line.status]} ${line.title}: ${line.message}`,
       ...(line.fixHint ? [`    ↳ ${line.fixHint}`] : []),
     ]),
     '',
-    consoleSummary(detent.lines),
+    consoleSummary(run.lines),
   ]
 }
 

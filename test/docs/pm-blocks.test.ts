@@ -181,13 +181,14 @@ describe('<PmCode>', () => {
 
   it('is drawn for every manager by CSS off html[data-pm], npm without it', () => {
     const css = read('website/app.css')
-    expect(css).toContain('[data-pm-variant]:not([data-pm-variant=\'npm\'])')
-    expect(css).toContain(':root:not([data-pm]) [data-pm-option=\'npm\']')
-    for (const name of pm.OTHER_PACKAGE_MANAGERS) {
-      expect(css).toContain(`:root[data-pm='${name}'] [data-pm-variant='npm']`)
-      expect(css).toContain(`:root[data-pm='${name}'] [data-pm-variant='${name}']`)
+    // Every variant is shown but the ones the pick rules out, so each keeps
+    // the display its component gives it.
+    for (const name of pm.PACKAGE_MANAGERS) {
+      expect(css).toContain(`:root[data-pm='${name}'] [data-pm-variant]:not([data-pm-variant='${name}'])`)
       expect(css).toContain(`:root[data-pm='${name}'] [data-pm-option='${name}']`)
     }
+    expect(css).toContain(':root:not([data-pm]) [data-pm-variant]:not([data-pm-variant=\'npm\'])')
+    expect(css).toContain(':root:not([data-pm]) [data-pm-option=\'npm\']')
   })
 
   it('uses the marks app.config.ts maps for code blocks', () => {

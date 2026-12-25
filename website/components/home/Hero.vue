@@ -1,77 +1,90 @@
 <script setup lang="ts">
-import { HOME_SERVICES, HOME_TALLY } from '~~/shared/home'
+import { HOME_CAPABILITIES, HOME_TALLY } from '~~/shared/home'
+import { CAPABILITY_ICONS } from '~~/shared/pixels'
 import { SITE } from '~~/shared/site'
 
 /**
- * The first screen: the title cut deep into the plate in two lines, what
- * the package is, the one GO key on the page, the install line, and the
- * services the package runs on, milled into one strip under it. Nothing
- * here is live: the homepage never loads the backend client
- * (test/docs/homepage.test.ts), and its playground key prefetches on intent.
+ * The first screen is a screen, and everything a reader needs is on it: the
+ * title across the whole glass, then the install line for the reader's own
+ * package manager and the one GO key on the page. The capabilities come on in the corner the title leaves free,
+ * one light at a time, as status lights do. Every size is a share of the
+ * glass, so the corner stays free at any width. Nothing here is live: the
+ * homepage never loads the backend client (test/docs/homepage.test.ts), and
+ * its playground key prefetches on intent.
  */
 const [first, second] = SITE.title.split(', ')
 </script>
 
 <template>
-  <section class="mx-auto grid w-full max-w-(--ui-container) justify-items-start gap-8 px-4 pt-16 pb-12 sm:px-6 lg:px-8 lg:pt-24">
-    <p class="flex items-center gap-3">
-      <Strip class="h-1.5 w-10" />
-      <span class="stamp">{{ HOME_TALLY }}</span>
-    </p>
+  <section class="mx-auto w-full max-w-(--ui-container) px-4 pt-5 pb-12 sm:px-6 lg:px-8 lg:pt-7">
+    <div class="p-[7px]">
+      <div class="lcd lcd-cast p-5 sm:p-8 lg:p-10">
+        <div
+          class="dots absolute inset-0 [mask:linear-gradient(200deg,#000,transparent_62%)]"
+          aria-hidden="true"
+        />
+        <div class="@container relative grid gap-7 lg:gap-9">
+          <p class="lcd-row [&_.stamp]:leading-normal [&_.stamp]:text-(--lcd-ink)">
+            <span class="pxled" />
+            <span class="stamp">{{ HOME_TALLY }}</span>
+          </p>
 
-    <h1 class="grid gap-1 font-display text-[clamp(2.4rem,7vw,5.25rem)] leading-[1.02] font-bold [font-stretch:118%] uppercase">
-      <span
-        class="cut-deep"
-        :data-text="`${first},`"
-      >{{ first }},</span>
-      <span
-        class="cut-deep"
-        :data-text="second"
-      >{{ second }}</span>
-    </h1>
+          <div class="relative grid gap-6">
+            <h1 class="power-on text-[19.6cqw] leading-[0.8] uppercase sm:text-[13.9cqw]">
+              <span class="px block">{{ first }},</span>
+              <span class="px block">{{ second }}</span>
+            </h1>
+            <ul
+              class="grid grid-cols-12 gap-[1.6cqw] sm:absolute sm:end-0 sm:top-[1.3cqw] sm:grid-cols-6 sm:gap-x-[1.7cqw] sm:gap-y-[1.3cqw]"
+              aria-hidden="true"
+            >
+              <li
+                v-for="(entry, index) in HOME_CAPABILITIES"
+                :key="entry.capability"
+                class="power-on"
+                :class="{ 'led-warn': entry.status === 'experimental' }"
+                :style="{ '--on': `${0.5 + index * 0.09}s` }"
+              >
+                <HomePixels
+                  :icon="CAPABILITY_ICONS[entry.capability]!"
+                  class="w-full sm:w-[3.7cqw]"
+                />
+              </li>
+            </ul>
+          </div>
 
-    <p class="engr-lt max-w-[62ch] text-lg text-pretty">
-      {{ SITE.lead }}
-    </p>
-
-    <div class="flex flex-wrap items-center gap-3">
-      <Key
-        to="/docs/start/quickstart"
-        signal="go"
-      >
-        Get started
-      </Key>
-      <Key to="/docs/start">
-        Read the docs
-      </Key>
-      <Key
-        to="/playground"
-        prefetch-on="interaction"
-      >
-        Open the playground
-      </Key>
-    </div>
-
-    <HomeCommandSlot class="w-full max-w-md" />
-
-    <div class="grid w-full gap-3 pt-4">
-      <p class="stamp">
-        Under the hood · one API over all of them
-      </p>
-      <ul class="slot grid grid-cols-2 gap-1 p-1.5 sm:grid-cols-3 lg:grid-cols-6">
-        <li
-          v-for="service in HOME_SERVICES"
-          :key="service.name"
-          class="grid content-start gap-1 px-3 py-2.5"
-        >
-          <span class="engr-lt font-display text-base font-bold [font-stretch:112%]">{{ service.name }}</span>
-          <span class="text-xs leading-snug text-(--ink-dim)">{{ service.gives }}</span>
-        </li>
-      </ul>
-      <p class="max-w-[70ch] text-sm text-(--ink-dim) text-pretty">
-        Your code calls the package, and the package calls them. Each service keeps its own dashboard and
-        pricing, and you never write against its SDK.
-      </p>
+          <div class="grid gap-x-12 gap-y-7 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center">
+            <div class="grid justify-items-start gap-5">
+              <div class="grid justify-items-start gap-2.5">
+                <PmChoice
+                  labels
+                  class="k-soft"
+                />
+                <HomeCommandSlot class="sm:[&_code]:text-[15px] xl:[&_code]:text-base" />
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <Key
+                  to="/docs/start/quickstart"
+                  signal="go"
+                  class="[--k-fs:13px] [--k-h:48px] [--k-px:24px]"
+                >
+                  Get started
+                </Key>
+                <Key
+                  to="/playground"
+                  prefetch-on="interaction"
+                  class="[--k-h:48px]"
+                >
+                  Open the playground
+                </Key>
+              </div>
+            </div>
+            <p class="max-w-[52ch] text-base text-(--lcd-ink) text-pretty lg:text-lg">
+              {{ SITE.lead }}
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 </template>

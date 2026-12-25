@@ -5,7 +5,8 @@
 // (shared/search-ranking.ts). It asks for ten times the results it shows,
 // ranks them again by weight, and keeps the best. The weights load with the
 // first search: their table of generated sections (shared/docs-routes.ts)
-// would otherwise sit in every page's initial JavaScript.
+// would otherwise sit in every page's initial JavaScript. It offers no
+// theme: the scheme is the operating system's.
 import type { ContentNavigationItem, PageCollections } from '@nuxt/content'
 
 const props = defineProps<{
@@ -13,7 +14,6 @@ const props = defineProps<{
 }>()
 
 const appConfig = useAppConfig()
-const { forced: forcedColorMode } = useDocusColorMode()
 const { locale, isEnabled } = useDocusI18n()
 
 /** Docus's collection key for a locale (its utils/locale.ts): lower-cased, `-` as `_`. */
@@ -71,6 +71,6 @@ const links = computed(() => useFts
     :search-status="searchStatus"
     :links="links"
     :navigation="navigation"
-    :color-mode="!forcedColorMode"
+    :color-mode="false"
   />
 </template>

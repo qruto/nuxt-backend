@@ -1,67 +1,88 @@
 <script setup lang="ts">
-import { HOME_CAPABILITIES, inWordsCapitalized, type HomeCapability } from '~~/shared/home'
+import { HOME_CAPABILITIES, HOME_GROUPS, inWordsCapitalized } from '~~/shared/home'
+import { CAPABILITY_ICONS } from '~~/shared/pixels'
 
 /**
- * The capabilities as a bank of plaques, each one key into its docs: what
- * it gives an app, and a light for its state. An experimental one says so
- * in words beside its light, never by colour alone.
+ * What an app gets, by what it is for: a column per group, and in it one
+ * module per service. The service is lit on the module's glass, and a
+ * milled plate at its foot names who runs it, as a machine names its maker.
+ * Every module links to its docs; an experimental one is amber and says so.
  */
-const LIGHT: Record<HomeCapability['status'], { tone: 'ok' | 'warn', word?: string }> = {
-  available: { tone: 'ok' },
-  experimental: { tone: 'warn', word: 'Experimental' },
-}
+const groups = HOME_GROUPS.map(name => ({ name, services: HOME_CAPABILITIES.filter(entry => entry.group === name) }))
 </script>
 
 <template>
-  <section class="mx-auto grid w-full max-w-(--ui-container) gap-8 px-4 py-12 sm:px-6 lg:px-8">
-    <div class="grid max-w-[62ch] gap-3">
-      <p class="stamp">
-        {{ inWordsCapitalized(HOME_CAPABILITIES.length) }} capabilities · one package
-      </p>
-      <EngravedTitle
-        text="Everything behind a client app."
-        class="font-display text-3xl font-bold [font-stretch:112%] sm:text-4xl"
-      />
-      <p class="engr-lt text-pretty">
-        Each capability is a part of the backend a product needs before its first user signs in. They share
-        one API and one look, and one command checks them all.
-      </p>
-      <div class="flex flex-wrap gap-3 pt-1">
-        <Key
-          to="/docs/start/concepts/capabilities"
-          size="xs"
-        >
-          How capabilities work
-        </Key>
-        <Key
-          to="/docs/build/ui"
-          size="xs"
-        >
-          Pages and components
-        </Key>
-      </div>
-    </div>
+  <section class="mx-auto grid w-full max-w-(--ui-container) gap-12 px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+    <HomeSectionHead title="Every service, behind one API.">
+      {{ inWordsCapitalized(HOME_CAPABILITIES.length) }} services a client app needs, and who runs each. Your code calls
+      the package, and the package calls the provider. Your accounts, dashboards and prices stay with them.
+    </HomeSectionHead>
 
-    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      <li
-        v-for="entry in HOME_CAPABILITIES"
-        :key="entry.capability"
+    <div class="grid gap-x-6 gap-y-14 md:grid-cols-2 lg:grid-cols-4 lg:grid-rows-[auto_repeat(3,auto)] lg:gap-y-7 xl:gap-x-8">
+      <section
+        v-for="group in groups"
+        :key="group.name"
+        class="grid content-start gap-5 lg:row-span-4 lg:grid-rows-subgrid"
       >
-        <NuxtLink
-          :to="entry.docs"
-          class="plaque grid h-full content-start gap-2 p-5"
-        >
-          <span class="flex items-center gap-2.5">
-            <Led :tone="LIGHT[entry.status].tone" />
-            <span class="font-display text-lg font-bold [font-stretch:112%]">{{ entry.title }}</span>
-            <span
-              v-if="LIGHT[entry.status].word"
-              class="stamp ms-auto"
-            >{{ LIGHT[entry.status].word }}</span>
-          </span>
-          <span class="text-sm leading-snug text-(--ink-dim) text-pretty">{{ entry.gives }}</span>
-        </NuxtLink>
-      </li>
-    </ul>
+        <h3 class="rule-carved pb-3 font-display text-xl font-bold [font-stretch:112%]">
+          {{ group.name }}
+        </h3>
+        <ul class="grid gap-5 lg:row-span-3 lg:grid-rows-subgrid lg:gap-y-7">
+          <li
+            v-for="entry in group.services"
+            :key="entry.capability"
+            class="grid"
+          >
+            <NuxtLink
+              :to="entry.docs"
+              class="plaque grid grid-cols-[minmax(0,min(38vw,9rem))_minmax(0,1fr)] p-3 lg:grid-cols-[minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:p-3.5"
+            >
+              <span
+                class="lcd grid content-between gap-5 p-3.5 [--lcd-r:12px] lg:p-4"
+                :class="{ 'lcd-warn': entry.status === 'experimental' }"
+              >
+                <HomePixels
+                  :icon="CAPABILITY_ICONS[entry.capability]!"
+                  class="size-11"
+                />
+                <span class="px text-xl leading-[0.95] sm:text-2xl lg:min-h-[1.9em] lg:content-end">{{ entry.title }}</span>
+              </span>
+              <span class="grid grid-cols-[minmax(0,1fr)] content-between gap-4 ps-4 lg:ps-0 lg:pt-4">
+                <span class="text-sm leading-snug text-(--ink-dim) text-pretty lg:px-1.5">{{ entry.gives }}<template v-if="entry.status === 'experimental'">. Experimental</template></span>
+                <span class="slot grid content-center gap-2 px-3 py-2.5 text-sm font-semibold [--slot-r:12px]">
+                  <span class="sr-only">Runs on </span>
+                  <span
+                    v-if="entry.by.length > 2"
+                    class="flex flex-wrap items-center gap-x-2.5 gap-y-2 sm:gap-x-3.5"
+                  >
+                    <template
+                      v-for="provider in entry.by"
+                      :key="provider.name"
+                    >
+                      <UIcon
+                        :name="provider.icon"
+                        class="size-5"
+                      /><span class="sr-only">{{ provider.name }}, </span>
+                    </template>
+                  </span>
+                  <template v-else>
+                    <span
+                      v-for="provider in entry.by"
+                      :key="provider.name"
+                      class="flex items-center gap-2.5"
+                    >
+                      <UIcon
+                        :name="provider.icon"
+                        class="size-5 shrink-0"
+                      />{{ provider.name }}
+                    </span>
+                  </template>
+                </span>
+              </span>
+            </NuxtLink>
+          </li>
+        </ul>
+      </section>
+    </div>
   </section>
 </template>

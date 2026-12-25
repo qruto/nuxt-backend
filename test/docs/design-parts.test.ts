@@ -112,41 +112,8 @@ function classTokens(vue: string): Set<string> {
   return tokens
 }
 
-/** The body of a block nested in a part (`&::after { … }`). */
-function nestedBody(body: string, prelude: string): string {
-  const open = body.indexOf('{', body.indexOf(`${prelude} {`))
-  expect(open, prelude).toBeGreaterThan(-1)
-  let depth = 0
-  for (let i = open; i < body.length; i++) {
-    if (body[i] === '{') depth++
-    if (body[i] === '}' && --depth === 0) return body.slice(open + 1, i)
-  }
-  throw new Error(`${prelude} is not closed`)
-}
-
-describe('the relief and the dial', () => {
-  const part = (name: string) => blocks.find(block => block.prelude === `@utility ${name}`)!.body
-
-  // A title that wraps keeps a floor on every line: a mask one line tall
-  // repeats, where a clip would cut the whole box once.
-  it('cut lays its floor on every line', () => {
-    const floor = nestedBody(part('cut'), '&::after')
-    expect(floor).toMatch(/mask:[^;]*\dlh\b/)
-    expect(floor).not.toMatch(/clip-path/)
-  })
-
-  // The knob stays lit from the top-left at every detent: only the pointer
-  // and the ridges read the angle.
-  it('dial turns its pointer and its ridges, never its lit face', () => {
-    const own = ownDeclarations(part('dial'))
-    expect(own.filter(declaration => /^(?:rotate|transform)\s*:/.test(declaration))).toEqual([])
-    expect(own.find(declaration => declaration.startsWith('background'))).toContain('from var(--dial-angle)')
-    expect(nestedBody(part('dial'), '&::after')).toMatch(/rotate:\s*var\(--dial-angle\)/)
-  })
-})
-
 describe('every part', () => {
-  const shown = new Set(['website/dev/pages/__parts.vue', ...['Led', 'Strip', 'Key', 'Lcd', 'Console', 'EngravedTitle', 'Dial'].map(name => `website/components/${name}.vue`)]
+  const shown = new Set(['website/dev/pages/__parts.vue', ...['Led', 'Strip', 'Key', 'Lcd'].map(name => `website/components/${name}.vue`)]
     .flatMap(file => [...classTokens(read(file))]))
   const design = read('website/design.md')
 

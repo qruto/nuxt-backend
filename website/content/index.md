@@ -12,6 +12,9 @@ seo:
 ::home-hero
 ::
 
+::home-features
+::
+
 ::home-capabilities
 ::
 
@@ -40,10 +43,10 @@ export const { user, member, admin } = backend.functions
 <!-- /generated:wiring -->
 ::
 
-::home-providers
+::home-console
 ::
 
-::home-console
+::home-providers
 ::
 
 ::home-agents

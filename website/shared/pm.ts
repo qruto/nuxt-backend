@@ -39,6 +39,16 @@ export const PM_HEAD_SCRIPT = `try{var p=localStorage.getItem(${JSON.stringify(P
 /** The tag a converted block takes (shared/pm-blocks.ts); components/PmCode.vue draws it. */
 export const PM_TAG = 'pm-code'
 
+/**
+ * What runs a binary the app has installed (`npx nuxt-backend doctor`), per
+ * manager: components/PmRun.vue letters it, and a command written with
+ * `npx` is copied with it (`runWith`).
+ */
+export const RUNNERS: Record<PackageManager, string> = { npm: 'npx', pnpm: 'pnpm', yarn: 'yarn', bun: 'bunx' }
+
+/** An `npx <installed binary> …` line as `pm` runs it. */
+export const runWith = (pm: PackageManager, command: string): string => command.replace(/^npx/, RUNNERS[pm])
+
 /** What the Markdown twins and llms.txt say once, since their commands stay npm. */
 export const PM_NOTE = 'Commands use npm; use your project\'s package manager.'
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contrast, designDoc, FLOOR, inkColor, measure, readTokens, resolve, unscopedBridges, withTable } from '../../scripts/design-contrast.mjs'
+import { contrast, designDoc, measure, readTokens, resolve, unscopedBridges, withTable } from '../../scripts/design-contrast.mjs'
 import { CODE_GROUND, codeInk } from '../../website/shiki-themes'
 import { THEME_COLOR } from '../../website/shared/theme-color'
 
@@ -29,17 +29,6 @@ describe('the per-ground inks', () => {
   // re-declares it.
   it('reach every :root property that reads them', () => {
     expect(unscopedBridges(tokens)).toEqual([])
-  })
-})
-
-describe('the cut floor', () => {
-  // A cut catches light at its bottom, on a light page as on a dark one.
-  const lightness = (colour: ReturnType<typeof inkColor>) => contrast(colour, '#000000')
-
-  it.each(['light', 'dark'] as const)('is lighter than the engraved ink in %s, on every ground', (theme) => {
-    for (const scope of ['ground', 'raised', 'well']) {
-      expect(lightness(inkColor(tokens, FLOOR, theme, scope)), scope).toBeGreaterThan(lightness(inkColor(tokens, '--engrave-ink', theme, scope)))
-    }
   })
 })
 

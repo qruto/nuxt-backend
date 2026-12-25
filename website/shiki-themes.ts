@@ -1,11 +1,11 @@
-// Syntax highlighting in the site's three signals and its gunmetal inks.
+// Syntax highlighting in the site's three signals and its metal inks.
 //
 // The site has three colours and no brand hue, so the code blocks get the
 // same three. Shiki's default here was @nuxt/ui's Material pair
 // (material-theme-lighter / -palenight), which paints comments violet,
 // strings lime and numbers orange: hues design.md rules out.
 //
-// The gunmetal inks carry structure (identifiers, punctuation, comments),
+// The metal inks carry structure (identifiers, punctuation, comments),
 // yellow marks the language's own machinery (keywords, storage, tags: "look
 // here"), green marks values (strings, numbers, insertions: "go"), red marks
 // what is wrong (invalid, deleted). The ground is the well code sits in,
@@ -21,28 +21,28 @@
 // passes the objects directly and casts the narrower type away.
 
 /** The well a code block sits in, per theme: `--sink`. */
-export const CODE_GROUND = { light: '#ced1d6', dark: '#1c1e22' } as const
+export const CODE_GROUND = { light: '#dfe5e0', dark: '#070a08' } as const
 
 export const codeInk = {
   light: {
-    fg: '#1f2226', //    10.43:1 on #ced1d6: --ink
-    dim: '#33373e', //    7.81:1: identifiers (zinc-800)
-    punct: '#42464e', //  6.18:1: punctuation and operators (zinc-700)
-    faint: '#54585f', //  4.67:1: comments (--ink-faint in a well)
-    warn: '#5e4800', //   5.71:1: keywords (amber-600)
-    ok: '#025727', //     5.73:1: strings (green-600)
-    okAlt: '#116632', //  4.62:1: numbers (green-500)
-    err: '#8d2423', //    5.69:1: invalid and deleted (red-600)
+    fg: '#171d19', //    13.39:1: --ink
+    dim: '#353d38', //    8.75:1: identifiers (zinc-700)
+    punct: '#454f48', //  6.66:1: punctuation and operators
+    faint: '#525c55', //  5.44:1: comments (--ink-faint in a well)
+    warn: '#5e4800', //   6.83:1: keywords (amber-600)
+    ok: '#025727', //     6.86:1: strings (green-600)
+    okAlt: '#116632', //  5.53:1: numbers (green-500)
+    err: '#8d2423', //    6.82:1: invalid and deleted (red-600)
   },
   dark: {
-    fg: '#e6e8ec', //    13.61:1 on #1c1e22: --ink
-    dim: '#c4c7cd', //    9.85:1: identifiers
-    punct: '#9fa3ad', //  6.61:1: punctuation and operators (--ink-dim)
-    faint: '#9498a3', //  5.79:1: comments (--ink-faint)
-    warn: '#facc15', //  10.90:1: keywords (amber-400)
-    ok: '#4ade80', //     9.58:1: strings (green-400)
-    okAlt: '#86efac', // 11.89:1: numbers (green-300)
-    err: '#f87171', //    6.03:1: invalid and deleted (red-400)
+    fg: '#e7ece8', //    16.63:1: --ink
+    dim: '#c5cec8', //   12.35:1: identifiers
+    punct: '#a3ada6', //  8.60:1: punctuation and operators (--ink-dim)
+    faint: '#8f9992', //  6.76:1: comments (--ink-faint in a well)
+    warn: '#facc15', //  12.99:1: keywords (amber-400)
+    ok: '#4ade80', //    11.41:1: strings (green-400)
+    okAlt: '#86efac', // 14.16:1: numbers (green-300)
+    err: '#f87171', //    7.19:1: invalid and deleted (red-400)
   },
 } as const
 

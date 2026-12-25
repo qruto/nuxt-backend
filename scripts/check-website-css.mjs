@@ -79,7 +79,7 @@ const problems = []
 if (css.includes('@theme')) problems.push('a literal `@theme` block reached the output (the app.css splice was not compiled)')
 
 // A token tokens.css declares as a plain hex, so no transform rewrites it.
-const TOKENS_SENTINEL = '--lcd-bezel:#15171b'
+const TOKENS_SENTINEL = '--go-ink:#052912'
 if (!css.includes(TOKENS_SENTINEL)) problems.push(`\`${TOKENS_SENTINEL}\` is missing (did app.css stop importing assets/css/tokens.css?)`)
 
 /** The width range each variable family must be served with (names and values as the whitespace-free output spells them). */

@@ -16,7 +16,7 @@ export const SITE = {
    */
   seoTitle: 'Auth, billing, email and AI for Nuxt apps on Convex',
   /** The hero's paragraph under the title, which the homepage's Markdown for agents opens with too. */
-  lead: 'Sign-in with codes and passkeys, workspaces, plans and credits, email and notifications, AI jobs, files and an admin console. One Nuxt module and one Convex component give a client app its whole backend, behind one API.',
+  lead: 'Sign-in, workspaces, plans and credits, email, AI jobs, files and an admin console for your client app. One Nuxt module, one Convex component, one API.',
   /**
    * The closing plate's send-off, a line at a time (components/home/ClosingCta.vue),
    * which the homepage's Markdown for agents closes with too. A word joiner

@@ -1,9 +1,9 @@
 <!-- Under the agent install prompt, embeddable from markdown:
      :agent-prompt-links
      A tab per agent and, under the chosen one, a key for every app that opens
-     it with the prompt typed in. The links come from shared/agent-prompt.ts. -->
+     it with the prompt typed in. The links come from shared/agent-links.ts. -->
 <script setup lang="ts">
-import { AGENT_PROVIDERS } from '#shared/agent-prompt'
+import { AGENT_PROVIDERS } from '#shared/agent-links'
 
 // The reader's agent is kept in localStorage: SSR renders the first one, the
 // stored one is applied on mount.

@@ -5,7 +5,7 @@ import { homeConsole, lcdRowCount as rows, NuxtLink, UIcon } from './sfc'
 
 // The homepage console's fold on a phone, pressed: the key under the glass
 // shows every row in place and folds them again, and the reader's choice
-// holds when the dial turns. Its own file, because pressing a key takes a
+// holds from one capability to the next. Its own file, because pressing a key takes a
 // DOM; test/docs/homepage.test.ts holds the folded page as it is served.
 // (Its doctor runs need Node's own fetch, which a DOM environment replaces.)
 
@@ -39,10 +39,10 @@ describe('the console\'s fold', () => {
     wrapper.unmount()
   })
 
-  it('keeps the reader\'s choice when the dial turns, and counts the new transcript', async () => {
+  it('keeps the reader\'s choice when another key goes down, and counts the new transcript', async () => {
     const wrapper = mountConsole()
     await wrapper.get('button[aria-controls]').trigger('click')
-    await wrapper.get('[data-detent="email"]').trigger('click')
+    await wrapper.get('input[value="email"]').setValue()
     const key = wrapper.get('button[aria-controls]')
     expect(key.attributes('aria-pressed')).toBe('true')
     expect(key.text()).toBe(`Show all ${rows('email')} lines`)

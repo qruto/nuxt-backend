@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { INSTALL_COMMAND } from '~~/shared/console'
+import { runWith } from '~~/shared/pm'
 
 /**
  * A command line, milled into the plate as a `slot-pill`, with a `k-xs`
  * key that copies it: the Quickstart's first command unless `command`
- * names another (the agents section's connect line), and `name` says what
- * it is to a screen reader. The line wraps where it does not fit and never
+ * names another, and `name` says what it is to a screen reader. It is
+ * written with `npx`, and shown and copied for the reader's package manager
+ * (PmRun, shared/pm.ts). The line wraps where it does not fit and never
  * clips: it is the page's main call to action, and the closing plate
  * leaves it less room than the hero; a line breaks between words, so an
  * option such as `--agents` stays whole. The pill is as wide as its line
@@ -19,6 +21,7 @@ const props = withDefaults(defineProps<{
   name?: string
 }>(), { command: INSTALL_COMMAND, name: 'install command' })
 
+const { pm } = usePackageManager()
 const words = computed(() => props.command.split(' '))
 const { state, copy } = useCopy()
 const LABEL = { idle: 'Copy', copied: 'Copied', failed: 'Failed' } as const
@@ -38,13 +41,13 @@ const said = computed(() => ({
     >$ </span><template
       v-for="(word, index) in words"
       :key="index"
-    >{{ index ? ' ' : '' }}<span class="inline-block max-w-full">{{ word }}</span></template></code>
+    >{{ index ? ' ' : '' }}<span class="inline-block max-w-full"><PmRun v-if="word === 'npx'" /><template v-else>{{ word }}</template></span></template></code>
     <button
       type="button"
       class="k k-xs ms-auto shrink-0"
       :class="{ 'k-err': state === 'failed' }"
       :aria-label="`Copy the ${props.name}`"
-      @click="copy(props.command)"
+      @click="copy(runWith(pm, props.command))"
     >
       <UIcon
         :name="ICON[state]"

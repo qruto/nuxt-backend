@@ -4,7 +4,8 @@ import type { NavBadge } from '~/utils/nav-badges'
 
 // Docus 5.15.0's AppHeaderBottom (test/docs/docus-copies.test.ts pins the
 // source), changed: a tab whose every page carries the same badge
-// (Experimental or Planned) carries it too (utils/nav-badges.ts).
+// (Experimental or Planned) carries it too (utils/nav-badges.ts), and the
+// empty slot Docus keeps at the right of the row is gone.
 const navigation = inject<Ref<ContentNavigationItem[]>>('navigation')
 const { sections } = useSubNavigation()
 
@@ -26,7 +27,5 @@ const items = computed(() => sections.value.map(section => ({ ...section, badge:
       :color="navMenuVariants.color"
       class="-mx-2.5 -mb-px"
     />
-
-    <AppHeaderBottomRight />
   </UContainer>
 </template>

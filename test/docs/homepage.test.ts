@@ -8,21 +8,28 @@ import { main } from '../../src/cli/main'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import { BILLING_PROVIDER_NAMES } from '../../src/convex/billing/providers/types'
 import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
+import { CAPABILITIES } from '../../src/convex/core/capabilities/registry'
 import { FINDINGS } from '../../src/diagnostics/findings'
+import { docsClient, docsTools } from '../../src/mcp/docs'
+import { projectTools } from '../../src/mcp/project'
+import { writeTools } from '../../src/mcp/writes'
 import { TASK_SKILLS } from '../../src/guidance/skills'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { useCopy } from '../../website/composables/useCopy'
 import * as shared from '../../website/shared/console'
-import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CAPABILITIES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_TALLY, inWords } from '../../website/shared/home'
-import { CONSOLE_DETENTS, CONSOLE_PHONE_ROWS, consoleCommand, consoleTranscript, foldsOnPhone, INSTALL_COMMAND, typedRows, type ConsoleDetent } from '../../website/shared/console'
+import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SKILLS, HOME_TALLY, HOME_WIRES, inWords } from '../../website/shared/home'
+import { CONSOLE_RUNS, CONSOLE_PHONE_ROWS, consoleCommand, consoleTranscript, foldsOnPhone, INSTALL_COMMAND, typedRows, type ConsoleRun } from '../../website/shared/console'
+import * as pixels from '../../website/shared/pixels'
+import { CAPABILITY_ICONS, PASSKEY_ICON } from '../../website/shared/pixels'
+import { convertCommand, PACKAGE_MANAGERS, runWith } from '../../website/shared/pm'
 import { SITE } from '../../website/shared/site'
 import { withoutComments } from '../helpers/html'
 import { BACKEND_CALL, namedComponents, reachableComponents, siteComponents } from './components'
 import { contentFile, frontmatter, read, walk } from './helpers'
-import { component, homeConsole, lcdRowCount, parts, renderComponent } from './sfc'
+import { component, homeConsole, lcdRowCount, npm, parts, renderComponent } from './sfc'
 
 // The homepage says what the package does in its own words and shows its
-// CLI's real output, so both are held to the code: each dial detent is what
+// CLI's real output, so both are held to the code: each of its keys shows what
 // `doctor --only <capability>` prints for a configured app, line for line; the
 // install line is the Quickstart's; and the site's one description is the
 // same everywhere. Nothing on it is live: it never loads the backend
@@ -79,18 +86,18 @@ describe('the console', () => {
     return log.mock.calls.map(call => call.join(' ')).join('\n').split('\n')
   }
 
-  it.each(CONSOLE_DETENTS.map(detent => [detent.capability, detent] as const))('%s: shows what `doctor --only` prints, every line in order, and its summary', async (capability, detent) => {
+  it.each(CONSOLE_RUNS.map(run => [run.capability, run] as const))('%s: shows what `doctor --only` prints, every line in order, and its summary', async (capability, run) => {
     expect(CAPABILITY_NAMES).toContain(capability)
-    expect(consoleCommand(detent)).toBe(`npx nuxt-backend doctor --only ${capability}`)
-    expect(consoleTranscript(detent)).toEqual(await doctor(capability))
+    expect(consoleCommand(run)).toBe(`npx nuxt-backend doctor --only ${capability}`)
+    expect(consoleTranscript(run)).toEqual(await doctor(capability))
   }, 30_000)
 
-  it.each(CONSOLE_DETENTS.map(detent => [detent.capability, detent] as const))('%s: links to docs that exist', (_capability, detent) => {
-    expect(() => contentFile(detent.docs)).not.toThrow()
+  it.each(CONSOLE_RUNS.map(run => [run.capability, run] as const))('%s: links to docs that exist', (_capability, run) => {
+    expect(() => contentFile(run.docs)).not.toThrow()
   })
 
-  it('has a detent for each capability a configured app checks clean', () => {
-    expect(CONSOLE_DETENTS.map(detent => detent.capability)).toEqual(['auth', 'billing', 'email', 'ai', 'protection', 'monitoring'])
+  it('has a key for each capability a configured app checks clean', () => {
+    expect(CONSOLE_RUNS.map(run => run.capability)).toEqual(['auth', 'billing', 'email', 'ai', 'protection', 'monitoring'])
   })
 
   // The untyped rest of every row stays in the page, invisible, so the LCD
@@ -107,19 +114,19 @@ describe('the console', () => {
   })
 })
 
-const detent = (capability: string) => CONSOLE_DETENTS.find(entry => entry.capability === capability)!
+const run = (capability: string) => CONSOLE_RUNS.find(entry => entry.capability === capability)!
 
 /** Server-rendered markup without the fragment comments Vue marks it with. */
 const markup = (html: string) => html.split('<!--[-->').join('').split('<!--]-->').join('')
 
-/** The home console rendered with `capability` on the dial, from the page's detents or `from`. */
-async function renderConsole(capability: string, from?: readonly ConsoleDetent[]): Promise<string> {
+/** The home console rendered with `capability`'s key down, from the page's runs or `from`. */
+async function renderConsole(capability: string, from?: readonly ConsoleRun[]): Promise<string> {
   const { root, components } = homeConsole(capability, from)
   return markup(await renderComponent(root, {}, components))
 }
 
 /** The command line the hero, the agents section and the closing mill in. */
-const commandSlot = () => component('website/components/home/CommandSlot.vue', { '~~/shared/console': shared }, { useCopy })
+const commandSlot = () => component('website/components/home/CommandSlot.vue', { ...npm.modules, '~~/shared/console': shared }, { ...npm.globals, useCopy })
 
 /** A row's text: its markup with every tag stripped, until none is left. */
 function textOf(html: string): string {
@@ -143,13 +150,13 @@ function lcdRows(html: string): Array<{ classes: string[], text: string }> {
 describe('the console on a phone', () => {
   it('folds every row past the first six but the summary, and nothing that fits', () => {
     expect(CONSOLE_PHONE_ROWS).toBe(6)
-    for (const entry of CONSOLE_DETENTS) {
+    for (const entry of CONSOLE_RUNS) {
       const count = lcdRowCount(entry.capability)
       const folded = Array.from({ length: count }, (_, index) => index).filter(index => foldsOnPhone(index, count))
       const expected = count > 7 ? Array.from({ length: count - 7 }, (_, index) => index + 6) : []
       expect(folded, entry.capability).toEqual(expected)
     }
-    expect(CONSOLE_DETENTS.filter(entry => lcdRowCount(entry.capability) > 7).map(entry => entry.capability)).toEqual(['billing', 'email', 'ai'])
+    expect(CONSOLE_RUNS.filter(entry => lcdRowCount(entry.capability) > 7).map(entry => entry.capability)).toEqual(['billing', 'email', 'ai'])
   })
 
   it('draws a long transcript folded below sm only, with the fold marked above the summary', async () => {
@@ -178,12 +185,12 @@ describe('the console on a phone', () => {
   it('reads a screen reader every line of the transcript, folded or not', async () => {
     const html = await renderConsole('billing')
     const read = [...(html.match(/<ol class="sr-only">([\s\S]*?)<\/ol>/)?.[1] ?? '').matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, text]) => text!.trim())
-    expect(read).toEqual([`$ ${consoleCommand(detent('billing'))}`, ...consoleTranscript(detent('billing')).filter(Boolean)].map(line => line.trim().replace(/'/g, '&#39;').replace(/"/g, '&quot;')))
+    expect(read).toEqual([`$ ${consoleCommand(run('billing'))}`, ...consoleTranscript(run('billing')).filter(Boolean)].map(line => line.trim().replace(/'/g, '&#39;').replace(/"/g, '&quot;')))
   })
 
   it('folds nothing and draws no key when the transcript fits', async () => {
-    // Every detent the page has folds; a short transcript stands in.
-    const short: ConsoleDetent = { capability: 'agents', label: 'Agents', docs: '/docs/start/agents', lines: [{ id: 'agent-login-path', status: 'pass', title: 'Agent sign-in route', message: 'Agent authorizations and the sign-in page agree on /login.' }] }
+    // Every run the page has folds; a short transcript stands in.
+    const short: ConsoleRun = { capability: 'agents', label: 'Agents', docs: '/docs/start/agents', lines: [{ id: 'agent-login-path', status: 'pass', title: 'Agent sign-in route', message: 'Agent authorizations and the sign-in page agree on /login.' }] }
     const html = await renderConsole('agents', [short])
     expect(lcdRows(html)).toHaveLength(3)
     expect(html).not.toMatch(/max-sm:hidden|Show all/)
@@ -195,7 +202,7 @@ describe('the install line', () => {
   // existing-app tab, beside the starter template's.
   it('is the Quickstart\'s first command for an existing app', () => {
     const quickstart = read(contentFile('/docs/start/quickstart'))
-    const existingApp = quickstart.match(/```bash \[existing app\]\n([^\n]+)/)?.[1]
+    const existingApp = quickstart.match(/label="Existing app"[^\n]*\n```bash\n([^\n]+)/)?.[1]
     expect(existingApp).toBe(INSTALL_COMMAND)
   })
 
@@ -209,6 +216,14 @@ describe('the install line', () => {
     expect(line?.split(' ')).toContain('wrap-anywhere')
     expect(line?.split(' ')).not.toContain('truncate')
     expect(line).not.toMatch(/whitespace-nowrap|text-nowrap/)
+  })
+
+  // The line shows and copies the reader's own package manager, and only the
+  // word that runs a binary changes: what the docs' converter says too.
+  it('and the other commands read for every package manager as the docs convert them', () => {
+    for (const command of [INSTALL_COMMAND, AGENT_FILES_COMMAND, ...CONSOLE_RUNS.map(consoleCommand)]) {
+      for (const pm of PACKAGE_MANAGERS) expect(runWith(pm, command), pm).toBe(convertCommand(command, pm))
+    }
   })
 
   it('says how a copy went, in a status a screen reader reads once', () => {
@@ -238,18 +253,46 @@ describe('the install line', () => {
   })
 })
 
-// The other sections are made of the parts the hero and the console
-// are (website/design.md §6): labels are `stamp`s, titles are
-// cut, panels are plaques and wells are slots, with no recipe of their own.
+// The other sections are made of the shared parts (website/design.md §6),
+// with no recipe of their own: the screens are `lcd`s, what is lit on them
+// is `px`, and a title outside them is a SectionHead.
 describe('the sections around the console', () => {
   const LEGACY = ['engraved', 'engraved-sm', 'embossed', 'embossed-sm', 'noise', 'hbtn', 'hbtn--primary', 'eyebrow']
-  it.each(['Capabilities', 'Wiring', 'Providers', 'Agents', 'ClosingCta'])('%s has no style block, no hand-rolled label and no legacy recipe', (name) => {
+  it.each(['Features', 'Capabilities', 'Wiring', 'Providers', 'Agents', 'ClosingCta'])('%s has no style block, no hand-rolled label and no legacy recipe', (name) => {
     const source = read(`website/components/home/${name}.vue`)
     expect(source).not.toMatch(/<style\b|text-transform|\buppercase\b|letter-spacing|tracking-/)
     const classes = [...source.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, list]) => list!.split(/\s+/))
     expect(classes.filter(name => LEGACY.includes(name))).toEqual([])
-    expect(classes).toContain('stamp')
-    expect(classes).toContain('plaque')
+    expect(/<Lcd\b|<HomeInstrument\b/.test(source) || classes.includes('lcd'), 'shows a screen').toBe(true)
+    expect(source.includes('<HomeSectionHead') || /<h2 [\s\S]*?class="px block"/.test(source), 'has its title').toBe(true)
+  })
+})
+
+describe('the features at work', () => {
+  it('are each a capability of the registry, once, with a docs page of its own', () => {
+    const names = HOME_FEATURES.map(feature => feature.capability)
+    expect(new Set(names).size).toBe(names.length)
+    for (const { capability, docs } of HOME_FEATURES) {
+      expect(CAPABILITY_NAMES).toContain(capability)
+      expect(() => contentFile(docs), docs).not.toThrow()
+    }
+  })
+
+  // The code line is the docs' own call, so a rename in the API fails here.
+  it.each(HOME_FEATURES.map(feature => [feature.capability, feature] as const))('%s names a call its docs make', (_capability, { code, docs }) => {
+    const call = code.match(/backend\.\w+\.\w+|use\w+|definePageMeta/)?.[0]
+    expect(call).toBeDefined()
+    const folder = contentFile(docs).replace(/\/index\.md$/, '')
+    const pages = folder.endsWith('.md') ? [folder] : walk(folder, ['.md'])
+    expect(pages.map(file => read(file)).join('\n')).toContain(call!)
+  })
+
+  it('have an icon of nine rows by nine dots per capability', () => {
+    expect(Object.keys(CAPABILITY_ICONS)).toEqual(CAPABILITY_NAMES)
+    for (const [name, icon] of Object.entries({ ...CAPABILITY_ICONS, passkey: PASSKEY_ICON })) {
+      expect(icon, name).toHaveLength(9)
+      for (const row of icon) expect(row, name).toMatch(/^[#.]{9}$/)
+    }
   })
 })
 
@@ -265,6 +308,22 @@ describe('the capabilities', () => {
     const said = frontmatter(read(contentFile(docs))).status
     expect(said === 'experimental' ? said : 'available').toBe(status)
     expect(said).not.toBe('planned')
+  })
+
+  it('stand in groups of one size, each group used', () => {
+    const sizes = HOME_GROUPS.map(group => HOME_CAPABILITIES.filter(entry => entry.group === group).length)
+    expect(new Set(sizes).size).toBe(1)
+    expect(sizes[0]).toBeGreaterThan(1)
+  })
+
+  // A plate names who runs the service: the registry's own providers, less
+  // the libraries among them, and every billing provider where one is Polar.
+  it.each(HOME_CAPABILITIES.map(entry => [entry.capability, entry] as const))('%s names who runs it as the registry does', (capability, { by }) => {
+    const providers: string[] = CAPABILITIES[capability as keyof typeof CAPABILITIES].providers.map(provider => provider.name)
+    const names = by.map(provider => provider.name)
+    if (capability === 'billing' || capability === 'analytics') expect(names).toEqual(HOME_PROVIDERS.map(provider => provider.name))
+    else expect(names.filter(name => !providers.includes(name))).toEqual([])
+    expect(names.length).toBeGreaterThan(0)
   })
 
   it('and the billing providers are counted over the hero\'s title from the registries', () => {
@@ -288,6 +347,12 @@ describe('the wiring', () => {
     for (const file of HOME_FILES.find(group => group.owner === 'Managed')!.files) expect(read(`templates/starter/backend/${file}`), file).toMatch(/^\/\/ nuxt-backend: managed/)
   })
 
+  it('counts what each line of code brings, in the file\'s order', () => {
+    const code = read('templates/starter/backend/backend.ts').split('\n').filter(line => line.startsWith('export'))
+    expect(HOME_WIRES.map(wire => wire.line)).toEqual(code)
+    expect(HOME_WIRES.at(-1)!.count).toBe(HOME_WIRES.at(-1)!.line.match(/\{([^}]*)\}/)![1]!.split(',').length)
+  })
+
   it('counts the public functions the starter\'s lock lists', () => {
     const lock = JSON.parse(read('templates/starter/backend/api.lock.json')) as { functions: Record<string, string> }
     expect(HOME_FUNCTIONS).toBe(Object.keys(lock.functions).length)
@@ -303,9 +368,13 @@ describe('the providers', () => {
       'Pause a subscription': of(({ pause }) => ({ 'until-date': 'Until a date', 'until-resumed': 'Until resumed', 'none': 'No' })[pause]),
       'Refunds': of(({ refunds }) => ({ partial: 'Any amount', full: 'Whole orders', none: 'No' })[refunds]),
       'Invoices': of(({ invoices }) => ({ link: 'Hosted page', pdf: 'PDF', none: 'By email only' })[invoices]),
-      'Meters at the provider': of(({ meters }) => meters ? 'Yes' : 'No'),
+      'Bill usage past the credits': of(({ meters }) => meters ? 'Yes' : 'No'),
       'Several currencies': of(({ currencies }) => currencies ? 'Yes' : 'No'),
     })
+  })
+
+  it('light the default one green: the only one whose docs are not experimental', () => {
+    for (const { id, name, standard } of HOME_PROVIDERS) expect(frontmatter(read(contentFile(`/docs/build/billing/providers/${id}`))).status !== 'experimental', name).toBe(standard)
   })
 
   // Nothing here may read as proven on a provider: the table is the code's
@@ -314,7 +383,8 @@ describe('the providers', () => {
     const source = read('website/components/home/Providers.vue').replace(/\s+/g, ' ')
     expect(source).toContain('what each adapter supports in code')
     expect(source).toContain('to="/docs/build/billing/providers"')
-    expect(frontmatter(read(contentFile('/docs/build/billing/providers'))).status === 'experimental').toBe(source.includes('<span class="stamp">Experimental</span>'))
+    // The three that are not the default stand under one label.
+    expect(source).toMatch(/Experimental/)
   })
 })
 
@@ -326,6 +396,7 @@ describe('the figures and the commands', () => {
 
   it('count the task skills the package ships', () => {
     expect(HOME_AGENT_TOOLS.map(tool => tool.body).join(' ')).toContain(`${inWords(TASK_SKILLS.length)} task skills`)
+    expect(HOME_SKILLS).toEqual(TASK_SKILLS.map(skill => skill.name.replace('nuxt-backend-', '')))
   })
 
   // A number typed into a block goes stale with the next release.
@@ -337,17 +408,29 @@ describe('the figures and the commands', () => {
     }
   })
 
+  it('name the developer MCP server\'s tools, and which of them write', () => {
+    const tools = [...projectTools(), ...docsTools(docsClient()), ...writeTools()]
+    expect([...HOME_MCP_TOOLS.reads].sort()).toEqual(tools.filter(tool => tool.readOnly).map(tool => tool.name).sort())
+    expect([...HOME_MCP_TOOLS.writes].sort()).toEqual(tools.filter(tool => !tool.readOnly).map(tool => tool.name).sort())
+  })
+
+  it('name the coding agents the docs do', () => {
+    const page = read(contentFile('/docs/start/agents'))
+    for (const { name } of HOME_AGENTS) expect(page).toContain(name)
+  })
+
   it('run commands the CLI has', () => {
     const said = [...walk('website/components/home', ['.vue']).map(file => read(file)), read('website/shared/home.ts')].join('\n')
     const commands = [...said.matchAll(/npx nuxt-backend ([a-z]+)/g)].map(([, command]) => command!)
     expect(AGENT_FILES_COMMAND).toBe('npx nuxt-backend init --agents')
-    expect(new Set(commands)).toEqual(new Set(['doctor', 'init', 'mcp']))
+    expect(new Set(commands)).toEqual(new Set(['doctor', 'init']))
     for (const command of commands) expect(Object.keys(main.subCommands!)).toContain(command)
   })
 
   it('link to docs that exist', () => {
     const links = [
       ...HOME_AGENT_TOOLS.map(tool => tool.link.to),
+      ...HOME_FEATURES.map(feature => feature.docs),
       ...walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/\sto="(\/docs\/[^"]+)"/g)].map(([, to]) => to!)),
     ]
     expect(links.length).toBeGreaterThan(8)
@@ -380,17 +463,17 @@ describe('the closing', () => {
     expect(read('website/components/home/Hero.vue').match(/signal="go"/g)).toHaveLength(1)
   })
 
-  // The send-off is cut into the plate as the hero's title is: one `cut`
-  // per line, each repeating its text for the floor.
-  it('cuts its title into the plate, a line at a time', async () => {
-    const html = markup(await renderComponent(component('website/components/home/ClosingCta.vue', { '~~/shared/site': { SITE } }), {}, { ...parts(), HomeCommandSlot: commandSlot() }))
+  // The send-off is lit on the glass as the hero's title is, a line at a
+  // time, with the cursor after the last.
+  it('lights its title on the glass, a line at a time', async () => {
+    const html = markup(await renderComponent(component('website/components/home/ClosingCta.vue', { '~~/shared/pixels': pixels, '~~/shared/site': { SITE } }), {}, { ...parts(), HomeCommandSlot: commandSlot(), HomePixels: component('website/components/home/Pixels.vue') }))
     const title = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
-    const lines = [...title.matchAll(/<span class="cut" data-text="([^"]+)">([^<]+)<\/span>/g)].map(([, floor, text]) => [floor, text])
+    const lines = [...title.matchAll(/<span class="px block">([^<]+)</g)].map(([, text]) => text!)
     // A word joiner holds the package name together on a phone; it reads as nothing.
     expect(title).toContain('nuxt-\u2060backend')
-    expect(lines.map(line => line.map(text => text!.replace('\u2060', '')))).toEqual([['Install the module.', 'Install the module.'], ['Run nuxt-backend dev. Ship.', 'Run nuxt-backend dev. Ship.']])
+    expect(lines.map(text => text.replace('\u2060', ''))).toEqual(['Install the module.', 'Run nuxt-backend dev. Ship.'])
+    expect(title.match(/class="caret"/g)).toHaveLength(1)
     expect(html).toContain('aria-label="Copy the install command"')
-    expect(html).toContain('<span class="stamp">Ready in one command</span>')
   })
 })
 
@@ -400,7 +483,7 @@ describe('the backend client', () => {
   const blocks = namedComponents(read('website/content/index.md'))
 
   it('is never loaded by the homepage, nor by the chrome around every page', () => {
-    expect(blocks).toEqual(['HomeHero', 'HomeCapabilities', 'HomeWiring', 'HomeProviders', 'HomeConsole', 'HomeAgents', 'HomeClosingCta'])
+    expect(blocks).toEqual(['HomeHero', 'HomeFeatures', 'HomeCapabilities', 'HomeWiring', 'HomeConsole', 'HomeProviders', 'HomeAgents', 'HomeClosingCta'])
     const reached = reachableComponents([...blocks, ...chrome], components)
     expect([...reached.keys()]).toContain('HomeCommandSlot')
     for (const [name, file] of reached) {

@@ -17,9 +17,9 @@
 
 /* ── Faces ──────────────────────────────────────────────────────── */
 
-/* The raised panel: paired inner bevels, an up-left bounce light and a
-   down-right cast over a matte sheen. A link or button plaque lifts one
-   step on hover. */
+/* The raised panel: a rim lit along its top, a hairline around it and a cast
+   below, over a matte sheen. A link or button plaque lifts one step on
+   hover. */
 @utility plaque {
   background: var(--grad-plaque);
   border-radius: var(--r-lg);
@@ -39,19 +39,19 @@
   }
 }
 
-/* The console slab: heavier than a plaque, with a bevelled rim drawn by a
-   masked gradient border. */
+/* The console slab: heavier than a plaque, with a rim drawn by a masked
+   gradient border, brightest along the top. */
 @utility unit {
   position: relative;
   border-radius: var(--r-lg);
-  background: linear-gradient(160deg, var(--surface-hi) 0%, var(--surface) 40%, var(--unit-lo) 100%);
+  background: linear-gradient(180deg, var(--surface-hi) 0%, var(--surface) 40%, var(--unit-lo) 100%);
   box-shadow: var(--unit-shadow);
 
   &::before {
     content: "";
     position: absolute;
     inset: 0;
-    padding: 2px;
+    padding: 1px;
     border-radius: inherit;
     background: var(--unit-bevel);
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -168,79 +168,21 @@
    A text-shadow never counts toward contrast, so each relief part sets
    an ink that clears its bar on its own (design.md §Palette). */
 
-/* Engraved display type, 24px and up. With `data-text` repeating the
-   text (<EngravedTitle> sets it), the lower half of each letter takes a
-   lighter floor, as a cut catches light at the bottom. */
-@utility cut {
-  position: relative;
-  display: block;
-  width: fit-content;
-  color: var(--engrave-ink);
-  text-shadow: var(--cut);
-
-  /* The floor repeats the text visually only: the `/ ""` alternative keeps
-     a screen reader from reading the heading twice. The mask repeats every
-     line (`lh`), so a title that wraps gets a floor on each line. The floor
-     is lighter in both themes: toward white on a light page, toward the
-     ink on a dark one, and it clears the large-text bar on its own
-     (design.md §Contrast). */
-  &::after {
-    content: attr(data-text);
-    content: attr(data-text) / "";
-    position: absolute;
-    inset: 0;
-    color: light-dark(color-mix(in srgb, var(--engrave-ink), #fff 12%), color-mix(in srgb, var(--engrave-ink), var(--ink) 18%));
-    text-shadow: none;
-    mask: repeating-linear-gradient(transparent 0 0.55lh, #000 0.55lh 1lh);
-    pointer-events: none;
-  }
-}
-
-/* The hero's engraving, cut deep into the plate. Its lips scale with the
-   type (`em`), so a 5rem title is cut as deep, for its size, as a 2rem one
-   is. The `data-text` layer is the floor: a concave face, darker under the
-   upper lip and lighter toward the lit one, repeated per line (`lh`). Its
-   middle is `--engrave-ink`, which clears the large-text bar on its own
-   (design.md §Contrast). */
-@utility cut-deep {
-  position: relative;
-  display: block;
-  width: fit-content;
-  color: var(--engrave-ink);
-  text-shadow: var(--cut-deep);
-
-  &::after {
-    content: attr(data-text);
-    content: attr(data-text) / "";
-    position: absolute;
-    inset: 0;
-    color: transparent;
-    text-shadow: none;
-    background: linear-gradient(180deg,
-      light-dark(color-mix(in oklch, var(--engrave-ink), #000 16%), color-mix(in oklch, var(--engrave-ink), #000 24%)) 18%,
-      var(--engrave-ink) 50%,
-      light-dark(color-mix(in oklch, var(--engrave-ink), #fff 24%), color-mix(in oklch, var(--engrave-ink), var(--ink) 34%)) 85%);
-    background-size: 100% 1lh;
-    background-clip: text;
-    pointer-events: none;
-  }
-}
-
-/* Engraved type without the floor: page and prose titles, which cannot
-   carry `data-text`. 24px and up only, like `cut`: its ink, `--engrave-ink`,
-   clears the large-text bar (3:1) and not the 4.5:1 smaller type needs
-   (tokens.css); a smaller engraved label is `engr`. */
-@utility cut-sm {
-  color: var(--engrave-ink);
-  text-shadow: var(--cut-sm);
-}
-
-/* A title lifted off the metal in stepped layers. */
+/* A title, raised off the metal and lit from above: a face that
+   darkens toward its foot, line by line (`lh`), a wall and a cast. The
+   shadows are the glyphs' own (`drop-shadow`): a text-shadow would lie
+   over a face painted through the text. */
 @utility emb {
-  color: var(--emb-ink);
-  text-shadow: var(--emb);
+  color: transparent;
+  background: linear-gradient(180deg, var(--emb-hi) 24%, var(--emb-lo) 90%) 0 0 / 100% 1lh;
+  background-clip: text;
+  filter:
+    drop-shadow(0 0.018em 0 var(--emb-wall))
+    drop-shadow(0 0.022em 0 var(--emb-foot))
+    drop-shadow(0 0.06em 0.06em var(--emb-cast));
 }
 
+/* A small title's relief: one ink, with a wall a pixel deep. */
 @utility emb-sm {
   color: var(--emb-ink);
   text-shadow: var(--emb-sm);

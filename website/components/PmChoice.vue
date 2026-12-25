@@ -70,6 +70,7 @@ const pick = (name: PackageManager) => choose(name)
       <UIcon
         :name="icons[name]!"
         class="size-3.5 shrink-0"
+        :class="{ 'max-[22.5rem]:hidden': props.labels }"
         aria-hidden="true"
       />
       <span v-if="props.labels">{{ name }}</span>

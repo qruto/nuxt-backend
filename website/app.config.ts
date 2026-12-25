@@ -43,7 +43,7 @@ export default defineAppConfig({
 
   docus: {
     locale: 'en',
-    // System preference with a toggle (EDC works in both light and dark).
+    // The operating system's scheme, with no toggle.
     colorMode: '',
   },
 
@@ -51,7 +51,7 @@ export default defineAppConfig({
     colors: {
       // No brand colour. The site speaks in three status signals — green (go /
       // ok / live / primary action), yellow (attention / idle / secondary /
-      // experimental), red (danger / error / destructive) — on gunmetal.
+      // experimental), red (danger / error / destructive) — on bare metal.
       // app.css re-tones Tailwind's `green`, `amber` (which carries the
       // yellow), `red` and `zinc` ramps in `@theme static`, so every Nuxt UI
       // alias below lands on the house palette natively (Nuxt UI binds each
@@ -85,7 +85,7 @@ export default defineAppConfig({
           classGroups: {
             'depth': ['k', 'unit', 'plaque', 'slot', 'lcd', 'bar', 'code-plate'],
             'depth-edge': ['carved', 'seam'],
-            'relief': ['cut', 'cut-sm', 'emb', 'emb-sm', 'engr', 'engr-lt'],
+            'relief': ['emb', 'emb-sm', 'engr', 'engr-lt'],
             'label': ['stamp'],
           },
           conflictingClassGroups: {
@@ -103,7 +103,7 @@ export default defineAppConfig({
     // copying Docus's own strings first — defu REPLACES same-key strings.
     header: { slots: { root: 'bar' } },
     pageHeader: {
-      slots: { title: 'font-display font-semibold tracking-[0.015em] cut-sm' },
+      slots: { title: 'emb font-display font-bold leading-[1.1] sm:text-4xl' },
     },
     contentToc: {
       slots: { trigger: 'engr uppercase tracking-[0.08em] text-xs' },
@@ -123,7 +123,7 @@ export default defineAppConfig({
     contentSurround: { slots: { link: 'plaque' } },
     footer: { slots: { root: 'seam' } },
     prose: {
-      h1: { slots: { base: 'font-display font-semibold tracking-[0.015em] cut-sm' } },
+      h1: { slots: { base: 'emb font-display font-bold leading-[1.1]' } },
       h2: { slots: { base: 'font-display font-semibold tracking-[0.01em] pb-2 rule-carved emb-sm' } },
       h3: { slots: { base: 'font-display font-medium tracking-[0.01em]' } },
       pre: { slots: { base: 'slot', header: 'code-plate' } },

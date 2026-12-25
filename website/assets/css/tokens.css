@@ -1,18 +1,18 @@
 /* ════════════════════════════════════════════════════════════════
    Console tokens: the palette, the inks and the depth ladders
    ----------------------------------------------------------------
-   Gunmetal with three signals, after the reference artboard "08 ·
-   Console" (design.md §Palette). Dark is the reference; light is
-   derived by inverting the gunmetal lightness ladder at the same cool
-   hue. Lit signals (LEDs, strips, fills) are the same in both themes;
-   signal TEXT runs the ramps' 500 step on light grounds and 400 on
-   dark ones.
+   A machine room with the lights off, lit by its own screens, with three
+   signals (design.md §Palette). Dark is the reference; light is the same
+   room by day: pale metal, and screens that read as an LCD does in
+   daylight, dark segments on pale glass. Lit lamps (LEDs, strips, fills)
+   are the same in both themes; signal TEXT runs the ramps' 500 step on
+   light grounds and 400 on dark ones.
 
    Every token is one declaration. Colours that differ by theme use
    `light-dark()`, and so does every layer of every shadow: the layer
    geometry is shared, only its colour changes, so a shadow follows the
-   page's `color-scheme` (the OS preference, or Docus's toggle through
-   `html.dark` / `html.light` in app.css) without a second copy.
+   page's `color-scheme` (the OS preference, through `html.dark` /
+   `html.light` in app.css) without a second copy.
 
    The ramps live in app.css's `@theme static` block, which Tailwind
    needs to see. scripts/design-contrast.mjs reads both files and fails
@@ -26,34 +26,33 @@
   /* ── Grounds ──────────────────────────────────────────────────
      The ground, the faces raised off it, and the wells cut into it.
      `--seam` is the dark line between two machined parts. */
-  --bg:         light-dark(#dcdee2, #26292e);
-  --surface:    light-dark(#ebedef, #33373e);
-  --surface-hi: light-dark(#f6f7f9, #3b3f46);
-  --sink:       light-dark(#ced1d6, #1c1e22);
-  --seam:       light-dark(#b7bac0, #101216);
+  --bg:         light-dark(#eef1ee, #0c100e);
+  --surface:    light-dark(#f9fbf9, #181e1b);
+  --surface-hi: light-dark(#ffffff, #212824);
+  --sink:       light-dark(#dfe5e0, #070a08);
+  --seam:       light-dark(#bcc5bf, #040605);
 
   /* Keys (the parts vocabulary builds on these): a face lit from above,
      the same face pressed in, and its lettering. `light-dark()` takes
      colours only, so each stop is a token and the gradients compose them. */
-  --key-hi:      light-dark(#f6f7f9, #42464e);
-  --key-mid:     light-dark(#ebedef, #33373e);
-  --key-lo:      light-dark(#dfe1e5, #282b31);
-  --key-down-hi: light-dark(#ced1d6, #24272c);
-  --key-down-lo: light-dark(#d9dce0, #2f3238);
-  --key-ink:     light-dark(#2b2e34, #d7dae0);
+  --key-hi:      light-dark(#ffffff, #353d38);
+  --key-mid:     light-dark(#f3f6f3, #262d29);
+  --key-lo:      light-dark(#e3e9e4, #1c221f);
+  --key-down-hi: light-dark(#d0d8d2, #0b0e0c);
+  --key-down-lo: light-dark(#dce3de, #151a17);
+  --key-ink:     light-dark(#252c28, #dbe2dd);
   --key-face:    linear-gradient(180deg, var(--key-hi) 0%, var(--key-mid) 50%, var(--key-lo) 100%);
   --key-down:    linear-gradient(180deg, var(--key-down-hi), var(--key-down-lo));
   /* A key at rest: a lit top edge, a dark bottom lip, a contact shadow and
      a cast. Pressed, it drops into the plate: all inset. */
   --key-shadow:
-    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.28)),
-    inset 1px 0 0 light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.08)),
-    inset 0 -2px 0 light-dark(rgb(24 28 36 / 0.14), rgb(0 0 0 / 0.55)),
-    1px 2px 1px light-dark(rgb(24 28 36 / 0.20), rgb(0 0 0 / 0.60)),
-    2px 4px 6px light-dark(rgb(24 28 36 / 0.12), rgb(0 0 0 / 0.45));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.16)),
+    inset 0 -1.5px 0 light-dark(rgb(20 36 26 / 0.12), rgb(0 0 0 / 0.50)),
+    0 1px 1px light-dark(rgb(20 36 26 / 0.18), rgb(0 0 0 / 0.60)),
+    0 3px 6px light-dark(rgb(20 36 26 / 0.10), rgb(0 0 0 / 0.40));
   --key-shadow-down:
-    inset 2px 3px 6px light-dark(rgb(24 28 36 / 0.22), rgb(0 0 0 / 0.80)),
-    inset -1px -1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06));
+    inset 0 2px 4px light-dark(rgb(20 36 26 / 0.20), rgb(0 0 0 / 0.70)),
+    inset 0 -1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.06));
   /* Lettering on a key that warns or destroys: the soft shade, which holds
      4.5:1 on the whole key face. */
   --key-warn-ink: light-dark(var(--color-amber-600), var(--color-amber-300));
@@ -66,45 +65,70 @@
   --go-down-hi: #369d5c;
   --go-down-lo: #43c873;
   /* An LED that is off. */
-  --led-off: light-dark(#b7bac0, #3a3e45);
-  /* The console slab: a heavy machined unit with a bevelled rim. */
-  --unit-lo: light-dark(#dfe1e5, #1f2126);
+  --led-off: light-dark(#bcc5bf, #303833);
+  /* The console slab: a machined unit, its rim lit along the top. */
+  --unit-lo: light-dark(#eef2ef, #101412);
   --unit-shadow:
-    inset 2px 2px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.18)),
-    inset -2px -3px 0 light-dark(rgb(24 28 36 / 0.10), rgb(0 0 0 / 0.60)),
-    inset 0 0 0 1px light-dark(rgb(24 28 36 / 0.08), rgb(0 0 0 / 0.50)),
-    10px 22px 30px light-dark(rgb(24 28 36 / 0.14), rgb(0 0 0 / 0.55)),
-    30px 70px 90px light-dark(rgb(24 28 36 / 0.12), rgb(0 0 0 / 0.50));
-  --unit-bevel: linear-gradient(160deg,
-    light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.55)),
-    light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.05)) 35%,
-    light-dark(rgb(24 28 36 / 0.04), rgb(0 0 0 / 0.10)) 65%,
-    light-dark(rgb(24 28 36 / 0.22), rgb(0 0 0 / 0.80)));
+    inset 0 -2px 0 light-dark(rgb(20 36 26 / 0.07), rgb(0 0 0 / 0.45)),
+    0 1px 2px light-dark(rgb(20 36 26 / 0.12), rgb(0 0 0 / 0.55)),
+    0 14px 28px light-dark(rgb(20 36 26 / 0.09), rgb(0 0 0 / 0.42)),
+    0 40px 72px light-dark(rgb(20 36 26 / 0.08), rgb(0 0 0 / 0.36));
+  --unit-bevel: linear-gradient(180deg,
+    light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.17)),
+    light-dark(rgb(20 36 26 / 0.10), rgb(255 255 255 / 0.055)) 28px,
+    light-dark(rgb(20 36 26 / 0.12), rgb(255 255 255 / 0.035)) 70%,
+    light-dark(rgb(20 36 26 / 0.18), rgb(0 0 0 / 0.55)));
   /* A milled slot: darkest at the near wall. */
-  --slot-near:   light-dark(#c3c6cc, #0e1013);
-  --slot-mid:    light-dark(#cdd0d5, #1a1c21);
-  --slot-far:    light-dark(#d6d9dd, #22252a);
-  --slot-face:   linear-gradient(135deg, var(--slot-near), var(--slot-mid) 60%, var(--slot-far));
+  --slot-near:   light-dark(#c8d0ca, #040605);
+  --slot-mid:    light-dark(#d4dbd6, #090c0a);
+  --slot-far:    light-dark(#dee4df, #0f1311);
+  --slot-face:   linear-gradient(180deg, var(--slot-near), var(--slot-mid) 60%, var(--slot-far));
 
-  /* The LCD is backlit dark glass in both themes: an emissive display,
-     so its signal glyphs read the same on a light page. `--lcd-lit` is the
-     glass where the backlight is brightest, and `--lcd-sheen` the
-     reflection over its top-left corner, which lies over the glyphs too. */
-  --lcd-lit:    #2a3a2e;
-  --lcd-ground: #151f18;
-  --lcd-glass:  radial-gradient(120% 90% at 30% 0%, var(--lcd-lit) 0%, var(--lcd-ground) 55%, #0d140f 100%);
-  --lcd-sheen:  rgb(255 255 255 / 0.14);
-  --lcd-bezel:  #15171b;
+  /* The LCD. In the dark it is backlit glass: lit glyphs on near-black. By
+     day it is the same display with its light off, as a calculator's is:
+     dark segments on pale glass, which cast a hair of shadow on the glass
+     behind them instead of a glow. `--lcd-lit` is the glass where it is
+     brightest, along the top, and `--lcd-sheen` the reflection over that
+     edge, which lies over the glyphs too. The `lcd` part gives its content
+     these signals in place of the lamps' (`--ok-lit` …), so a glyph and a
+     light on the glass are drawn with the same classes as anywhere else. */
+  --lcd-lit:    light-dark(#d3dfcd, #1d2a21);
+  --lcd-ground: light-dark(#c5d3bf, #111a14);
+  --lcd-foot:   light-dark(#bccbb6, #0c120e);
+  --lcd-glass:  linear-gradient(180deg, var(--lcd-lit), var(--lcd-ground) 45%, var(--lcd-foot));
+  --lcd-sheen:  light-dark(rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.05));
+  --lcd-scan:   light-dark(rgb(18 48 28 / 0.045), rgb(0 0 0 / 0.20));
+  --lcd-bezel:  light-dark(#aab5ad, #050706);
+  --lcd-lip:    light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.13));
+  --lcd-depth:
+    inset 0 1px 0 light-dark(rgb(18 48 28 / 0.22), rgb(0 0 0 / 0.55)),
+    inset 0 3px 7px light-dark(rgb(18 48 28 / 0.16), rgb(0 0 0 / 0.42));
+  --lcd-ok:     light-dark(#0d4420, #4ade80);
+  --lcd-warn:   light-dark(#5a3a00, #facc15);
+  --lcd-err:    light-dark(#8a1717, var(--color-red-300));
+  /* Lettering on a lit row or a filled cell of the glass. */
+  --lcd-on:     light-dark(#e2ecde, #052912);
+  /* Reading text on the glass, a sentence or more: plainer than a glyph and
+     without its glow. */
+  --lcd-ink:    light-dark(#1c3324, #cdf5da);
+  /* The shadow a segment casts on the glass by day. */
+  --lcd-shade:  light-dark(rgb(18 48 28 / 0.20), transparent);
+  /* The amber glass: a screen that warns. */
+  --lcd-amber-lit:    light-dark(#ecdcb0, #33290f);
+  --lcd-amber-ground: light-dark(#e3d09c, #1c160a);
+  --lcd-amber-foot:   light-dark(#dbc78f, #130f07);
+  --lcd-amber-glass:  linear-gradient(180deg, var(--lcd-amber-lit), var(--lcd-amber-ground) 45%, var(--lcd-amber-foot));
+  --lcd-amber-ink:    light-dark(#3a2a08, #faebc0);
 
   /* ── Inks ─────────────────────────────────────────────────────
      `--ink` is body copy, `--ink-dim` secondary text, `--ink-faint`
      captions and placeholders. All three carry real text, so all three
      clear 4.5:1 on the ground; raised faces and wells re-derive them
      below. `--trim` is decorative only (ticks, dividers, never words). */
-  --ink:       light-dark(#1f2226, #e6e8ec);
-  --ink-dim:   light-dark(#575b62, #9fa3ad);
-  --ink-faint: light-dark(#5b5f67, #989ca7);
-  --trim:      light-dark(#9a9ea7, #666a75);
+  --ink:       light-dark(#171d19, #e7ece8);
+  --ink-dim:   light-dark(#525c55, #a3ada6);
+  --ink-faint: light-dark(#59635c, #929c95);
+  --trim:      light-dark(#98a39b, #59635c);
 
   /* ── Signals ──────────────────────────────────────────────────
      Green = go / ok / live / the primary action. Yellow = attention /
@@ -142,9 +166,6 @@
   --err-dim:    light-dark(color-mix(in srgb, var(--color-red-500) 10%, transparent),
                            color-mix(in srgb, var(--color-red-400) 14%, transparent));
   --err-lit:    #f87171;
-  /* Red glyphs on the LCD: the lit red is a lamp, too dark to read as text
-     on the glass. */
-  --err-glyph:  var(--color-red-300);
   --err-glow:   light-dark(color-mix(in srgb, var(--err-lit) 34%, transparent),
                            color-mix(in srgb, var(--err-lit) 26%, transparent));
   --on-err:     light-dark(#ffffff, #1c0707);
@@ -153,8 +174,8 @@
   --focus:      var(--ok);
 
   /* Hairlines between rows, headers and panels. */
-  --edge:    light-dark(rgb(24 28 36 / 0.10), rgb(255 255 255 / 0.07));
-  --edge-hi: light-dark(rgb(24 28 36 / 0.16), rgb(255 255 255 / 0.12));
+  --edge:    light-dark(rgb(20 36 26 / 0.10), rgb(255 255 255 / 0.07));
+  --edge-hi: light-dark(rgb(20 36 26 / 0.16), rgb(255 255 255 / 0.12));
 
   /* ── Geometry ─────────────────────────────────────────────────── */
   --r-xs: 6px;
@@ -168,37 +189,37 @@
   --transition:  180ms var(--ease-out);
 
   /* ── Depth ────────────────────────────────────────────────────
-     One sun, top-left: a lit rim on the upper-left edge, a tight
-     contact shadow and a soft cast down-right (design.md §2). Shades
-     are a cool near-black on light grounds and black on gunmetal, so
-     a shadow never greys the hue it falls on. */
+     One light, straight above (design.md §1): a rim lit along the top, a
+     tight contact shadow and a soft cast below, never to a side. Shades
+     are a near-black of the ground's own hue on light grounds and black on
+     dark ones, so a shadow never greys what it falls on. */
   --elev-0:
-    inset 1px 1px 0 light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.08)),
-    0 0 0 1px light-dark(rgb(24 28 36 / 0.07), rgb(16 18 22 / 0.55));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.07)),
+    0 0 0 1px light-dark(rgb(20 36 26 / 0.08), rgb(0 0 0 / 0.45));
   --elev-1:
-    inset 1px 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.10)),
-    inset -1px -1px 0 light-dark(rgb(24 28 36 / 0.05), rgb(0 0 0 / 0.30)),
-    1px 1px 1px light-dark(rgb(24 28 36 / 0.08), rgb(0 0 0 / 0.45)),
-    2px 4px 8px light-dark(rgb(24 28 36 / 0.09), rgb(0 0 0 / 0.38));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.09)),
+    0 0 0 1px light-dark(rgb(20 36 26 / 0.05), rgb(0 0 0 / 0.35)),
+    0 1px 1px light-dark(rgb(20 36 26 / 0.08), rgb(0 0 0 / 0.45)),
+    0 4px 8px light-dark(rgb(20 36 26 / 0.07), rgb(0 0 0 / 0.36));
   --elev-2:
-    inset 1px 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.11)),
-    1px 2px 2px light-dark(rgb(24 28 36 / 0.07), rgb(0 0 0 / 0.45)),
-    3px 6px 14px light-dark(rgb(24 28 36 / 0.11), rgb(0 0 0 / 0.45));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.10)),
+    0 2px 2px light-dark(rgb(20 36 26 / 0.07), rgb(0 0 0 / 0.45)),
+    0 6px 14px light-dark(rgb(20 36 26 / 0.09), rgb(0 0 0 / 0.42));
   --elev-3:
-    inset 1px 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12)),
-    2px 4px 6px light-dark(rgb(24 28 36 / 0.06), rgb(0 0 0 / 0.40)),
-    5px 12px 24px light-dark(rgb(24 28 36 / 0.13), rgb(0 0 0 / 0.50));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.11)),
+    0 3px 6px light-dark(rgb(20 36 26 / 0.06), rgb(0 0 0 / 0.40)),
+    0 14px 28px light-dark(rgb(20 36 26 / 0.12), rgb(0 0 0 / 0.50));
   --elev-4:
-    inset 1px 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.14)),
-    8px 20px 48px light-dark(rgb(24 28 36 / 0.18), rgb(0 0 0 / 0.62));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.13)),
+    0 24px 56px light-dark(rgb(20 36 26 / 0.18), rgb(0 0 0 / 0.62));
   /* What a modal lays over the page behind it: the shade, not a flat grey. */
-  --scrim: light-dark(rgb(24 28 36 / 0.38), rgb(0 0 0 / 0.58));
+  --scrim: light-dark(rgb(20 36 26 / 0.38), rgb(0 0 0 / 0.62));
   --inset-1:
-    inset 1px 1px 2px light-dark(rgb(24 28 36 / 0.12), rgb(0 0 0 / 0.55)),
-    inset -1px -1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
+    inset 0 1px 2px light-dark(rgb(20 36 26 / 0.14), rgb(0 0 0 / 0.55)),
+    inset 0 -1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.05));
   --inset-2:
-    inset 2px 2px 5px light-dark(rgb(24 28 36 / 0.16), rgb(0 0 0 / 0.70)),
-    inset -1px -1px 0 light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.08));
+    inset 0 2px 4px light-dark(rgb(20 36 26 / 0.16), rgb(0 0 0 / 0.65)),
+    inset 0 -1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06));
 
   /* Glows: the bare glow is an LED (a live dot, a finding, a delivery
      outcome), -soft a resting primary control, -ring an active one.
@@ -214,121 +235,83 @@
   --glow-err-ring:  0 0 0 1px var(--err-glow), 0 4px 16px var(--err-glow);
 
   /* ── Carved and raised type ───────────────────────────────────
-     Engraving is subtractive: the near wall (up-left) falls into
-     shadow, the far wall (down-right) catches light. Embossing flips
-     the offsets. A text-shadow never counts toward contrast, so the
-     inks carry legibility alone: `--engrave-ink` is for type of 24px
-     and up (3:1), `--engrave-ink-sm` for anything smaller (4.5:1). */
-  --engrave-ink:    light-dark(#5b6069, #7a7e89);
-  --engrave-ink-sm: light-dark(#5b6069, #989ca7);
-  --engrave:
-    -0.8px -1.39px 0.8px  light-dark(rgb(24 28 36 / 0.50), rgb(0 0 0 / 0.85)),
-    -1.7px -2.94px 4.95px light-dark(rgb(24 28 36 / 0.19), rgb(0 0 0 / 0.45)),
-     1px    1.73px 0.94px light-dark(rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.16)),
-     1.8px  3.12px 4.5px  light-dark(rgb(255 255 255 / 0.30), rgb(255 255 255 / 0.05));
-  --engrave-sm:
-    -0.4px -0.7px 0.45px light-dark(rgb(24 28 36 / 0.45), rgb(0 0 0 / 0.80)),
-     0.5px  0.9px 0.5px  light-dark(rgb(255 255 255 / 0.90), rgb(255 255 255 / 0.14));
-  --emboss:
-    -0.8px -1.39px 0.8px  light-dark(rgb(255 255 255 / 0.90), rgb(255 255 255 / 0.12)),
-    -1.7px -2.94px 4.95px light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.04)),
-     1px    1.73px 0.94px light-dark(rgb(24 28 36 / 0.30), rgb(0 0 0 / 0.70)),
-     1.8px  3.12px 4.5px  light-dark(rgb(24 28 36 / 0.12), rgb(0 0 0 / 0.35));
+     Engraving is subtractive: the wall under the upper lip falls into
+     shadow, and the lower lip catches the light. Embossing flips the two.
+     A text-shadow never counts toward contrast, so the inks carry
+     legibility alone. */
+  --engrave-ink-sm: light-dark(#59635c, #929c95);
   --emboss-sm:
-    -0.5px -0.87px 0.47px light-dark(rgb(255 255 255 / 0.90), rgb(255 255 255 / 0.12)),
-     0.5px  0.87px 0.47px light-dark(rgb(24 28 36 / 0.28), rgb(0 0 0 / 0.60));
-  /* The parts' relief (depth.css): `cut` engraves display type with a dark
-     upper lip and a lit lower one, `cut-sm` is its two-layer cousin, `emb`
-     lifts a title off the metal in stepped layers, `engr` cuts a label. */
-  --cut:
-    0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.30)),
-    0 2px 1px light-dark(rgb(255 255 255 / 0.30), rgb(255 255 255 / 0.08)),
-    0 -1px 0 light-dark(rgb(24 28 36 / 0.50), rgb(0 0 0 / 1)),
-    0 -2px 2px light-dark(rgb(24 28 36 / 0.20), rgb(0 0 0 / 0.70));
-  --cut-sm:
-    0 1px 0 light-dark(rgb(255 255 255 / 0.80), rgb(255 255 255 / 0.22)),
-    0 -1px 0 light-dark(rgb(24 28 36 / 0.40), rgb(0 0 0 / 0.85));
-  /* `cut-deep` (the hero): the lips of `cut`, measured in `em` so the depth
-     grows with the type, each with a soft falloff; The floor is
-     drawn in the utility, where `--engrave-ink` resolves per ground. */
-  --cut-deep:
-    0 0.022em 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.34)),
-    0 0.045em 0.03em light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.10)),
-    0 -0.018em 0 light-dark(rgb(24 28 36 / 0.62), rgb(0 0 0 / 1)),
-    0 -0.04em 0.035em light-dark(rgb(24 28 36 / 0.30), rgb(0 0 0 / 0.80)),
-    0 -0.07em 0.08em light-dark(rgb(24 28 36 / 0.12), rgb(0 0 0 / 0.45));
-  --emb-ink: light-dark(#1f2226, #eef0f4);
-  --emb:
-    0 1px 0 light-dark(#9a9ea7, #4a4e57),
-    0 2px 0 light-dark(#a9adb5, #3a3d44),
-    0 3px 0 light-dark(#b7bac0, #2b2e34),
-    0 5px 3px light-dark(rgb(24 28 36 / 0.16), rgb(0 0 0 / 0.55)),
-    0 12px 16px light-dark(rgb(24 28 36 / 0.10), rgb(0 0 0 / 0.45));
+    0 -0.8px 0.4px light-dark(rgb(255 255 255 / 0.90), rgb(255 255 255 / 0.12)),
+    0 0.8px 0.4px light-dark(rgb(20 36 26 / 0.26), rgb(0 0 0 / 0.60));
+  /* The parts' relief (depth.css): `engr` cuts a label. `emb` raises a title off the metal: a face lit from above
+     (`--emb-hi` to `--emb-lo`), the wall under it and its cast, all in
+     `em`, so a larger title stands higher. `emb-sm` is a small title's: one
+     ink, with a wall a pixel deep. */
+  --emb-ink:  light-dark(#171d19, #eef3ef);
+  --emb-hi:   light-dark(#3d4841, #ffffff);
+  --emb-lo:   light-dark(#121714, #b6c2ba);
+  --emb-wall: light-dark(#a9b4ac, #57635b);
+  --emb-foot: light-dark(#c9d1cb, #29312c);
+  --emb-cast: light-dark(rgb(20 36 26 / 0.20), rgb(0 0 0 / 0.75));
   --emb-sm:
-    0 1px 0 light-dark(#a9adb5, #3a3d44),
-    0 2px 2px light-dark(rgb(24 28 36 / 0.15), rgb(0 0 0 / 0.50));
+    0 1px 0 light-dark(#b3bdb6, #47524b),
+    0 2px 2px light-dark(rgb(20 36 26 / 0.12), rgb(0 0 0 / 0.55));
   --engr:
-    0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.10)),
-    0 -1px 0 light-dark(rgb(24 28 36 / 0.22), rgb(0 0 0 / 0.70));
+    0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.08)),
+    0 -1px 0 light-dark(rgb(20 36 26 / 0.18), rgb(0 0 0 / 0.70));
 
   /* Icon glyphs emboss with two chained drop-shadows: a token, so the
      contrast kill-switch in app.css can zero it. */
   --emboss-icon:
-    drop-shadow(-0.5px -0.87px 0.4px light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12)))
-    drop-shadow(0.5px 0.87px 0.4px light-dark(rgb(24 28 36 / 0.25), rgb(0 0 0 / 0.6)));
+    drop-shadow(0 -0.8px 0.4px light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12)))
+    drop-shadow(0 0.8px 0.4px light-dark(rgb(20 36 26 / 0.25), rgb(0 0 0 / 0.6)));
 
   /* ── Plaques and slots ────────────────────────────────────────
-     A plaque is the raised panel: paired inner bevels at two scales,
-     an up-left bounce light and a down-right cast. A slot is a milled
-     well, deeper than `--inset-2`, with a lit lower lip. */
+     A plaque is the raised panel: a rim lit along its top, a hairline
+     around it, a contact shadow and a cast. A slot is a milled well: a
+     shade under its upper lip, and a lower lip that catches the light. */
   --plaque:
-    inset  1.2px   2.08px 2.68px light-dark(rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.10)),
-    inset -1.2px  -2.08px 2.68px light-dark(rgb(24 28 36 / 0.10), rgb(0 0 0 / 0.50)),
-    inset  0.5px   0.78px 1.25px light-dark(rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.09)),
-    inset -0.5px  -0.78px 1.25px light-dark(rgb(24 28 36 / 0.10), rgb(0 0 0 / 0.42)),
-    -3px -5.2px 16.2px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.03)),
-     0.18px 0.31px 0.43px light-dark(rgb(24 28 36 / 0.38), rgb(0 0 0 / 0.80)),
-     1.5px  2.6px  3.6px  light-dark(rgb(24 28 36 / 0.10), rgb(0 0 0 / 0.42)),
-     4px    7px   14px    light-dark(rgb(24 28 36 / 0.09), rgb(0 0 0 / 0.38));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.11)),
+    inset 0 0 0 1px light-dark(rgb(20 36 26 / 0.05), rgb(255 255 255 / 0.03)),
+    inset 0 -1px 0 light-dark(rgb(20 36 26 / 0.07), rgb(0 0 0 / 0.45)),
+    0 1px 1px light-dark(rgb(20 36 26 / 0.10), rgb(0 0 0 / 0.55)),
+    0 4px 8px light-dark(rgb(20 36 26 / 0.05), rgb(0 0 0 / 0.34)),
+    0 12px 24px light-dark(rgb(20 36 26 / 0.05), rgb(0 0 0 / 0.26));
   --plaque-hi:
-    inset  1.2px   2.08px 2.68px light-dark(rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.10)),
-    inset -1.2px  -2.08px 2.68px light-dark(rgb(24 28 36 / 0.10), rgb(0 0 0 / 0.50)),
-    inset  0.5px   0.78px 1.25px light-dark(rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.09)),
-    inset -0.5px  -0.78px 1.25px light-dark(rgb(24 28 36 / 0.10), rgb(0 0 0 / 0.42)),
-    -3px -5.2px 16.2px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.03)),
-     0.18px 0.31px 0.43px light-dark(rgb(24 28 36 / 0.38), rgb(0 0 0 / 0.80)),
-     2px    3.5px  5px    light-dark(rgb(24 28 36 / 0.12), rgb(0 0 0 / 0.48)),
-     6px   11px   22px    light-dark(rgb(24 28 36 / 0.11), rgb(0 0 0 / 0.44));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.20)),
+    inset 0 0 0 1px light-dark(rgb(20 36 26 / 0.09), rgb(255 255 255 / 0.06)),
+    inset 0 -1px 0 light-dark(rgb(20 36 26 / 0.07), rgb(0 0 0 / 0.45)),
+    0 2px 2px light-dark(rgb(20 36 26 / 0.10), rgb(0 0 0 / 0.55)),
+    0 8px 14px light-dark(rgb(20 36 26 / 0.08), rgb(0 0 0 / 0.40)),
+    0 20px 36px light-dark(rgb(20 36 26 / 0.08), rgb(0 0 0 / 0.34));
   --slot:
-    inset  1.2px  2.08px 3px    light-dark(rgb(24 28 36 / 0.18), rgb(0 0 0 / 0.65)),
-    inset  0.5px  0.87px 1.25px light-dark(rgb(24 28 36 / 0.22), rgb(0 0 0 / 0.60)),
-    inset -1px   -1.73px 2px    light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.07)),
-    0 1px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.07));
+    inset 0 1px 1px light-dark(rgb(20 36 26 / 0.16), rgb(0 0 0 / 0.60)),
+    inset 0 2px 5px light-dark(rgb(20 36 26 / 0.10), rgb(0 0 0 / 0.45)),
+    0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.07));
 
-  /* Plaque face: two diagonal sheens and a fine grain over --surface. Text
-     reads on the face at its lightest, the top-left sheen over a lit line
-     of grain, and at its darkest, the bottom-right shade, so
+  /* Plaque face: a sheen from above, a shade at its foot and a fine grain
+     over --surface. Text reads on the face at its lightest, the sheen over
+     a lit line of grain, and at its darkest, the shade, so
      scripts/design-contrast.mjs measures both (design.md §Contrast). */
-  --plaque-sheen: light-dark(rgb(255 255 255 / 0.50), rgb(255 255 255 / 0.07));
-  --plaque-shade: light-dark(rgb(24 28 36 / 0.045), rgb(0 0 0 / 0.22));
-  --plaque-grain: light-dark(rgb(255 255 255 / 0.02), rgb(255 255 255 / 0.012));
+  --plaque-sheen: light-dark(rgb(255 255 255 / 0.60), rgb(255 255 255 / 0.05));
+  --plaque-shade: light-dark(rgb(20 36 26 / 0.03), rgb(0 0 0 / 0.20));
+  --plaque-grain: light-dark(rgb(255 255 255 / 0.02), rgb(255 255 255 / 0.008));
   --grad-plaque:
-    linear-gradient(135deg, var(--plaque-sheen), transparent 40%),
-    linear-gradient(315deg, var(--plaque-shade), transparent 45%),
+    linear-gradient(180deg, var(--plaque-sheen), transparent 45%),
+    linear-gradient(0deg, var(--plaque-shade), transparent 45%),
     repeating-linear-gradient(0deg, var(--plaque-grain) 0 1px, transparent 1px 3px),
     linear-gradient(var(--surface), var(--surface));
 
-  /* The ground: a light ray from the top-left over a 135° hairline
-     grain, on `--bg`. Anchored at the document top (no
-     background-attachment: fixed, which janks on iOS). Where the ray is
-     strongest, the ground is lighter: the contrast test measures the inks
-     on the ray's peak as well as on `--bg`. */
-  --ray:        light-dark(rgb(240 241 243 / 0.85), rgb(58 62 69 / 0.50));
-  --ray-fade:   light-dark(rgb(240 241 243 / 0.22), rgb(58 62 69 / 0.13));
-  --matte-grain: light-dark(rgb(24 28 36 / 0.006), rgb(255 255 255 / 0.007));
+  /* The ground: light falling from above over a hairline grain, on `--bg`.
+     Anchored at the document top (no background-attachment: fixed, which
+     janks on iOS). Where it is strongest, the ground is lighter: the
+     contrast test measures the inks at its peak as well as on `--bg`. */
+  --ray:        light-dark(rgb(255 255 255 / 0.85), rgb(28 48 36 / 0.50));
+  --ray-fade:   light-dark(rgb(255 255 255 / 0.25), rgb(28 48 36 / 0.10));
+  --matte-grain: light-dark(rgb(20 36 26 / 0.006), rgb(255 255 255 / 0.007));
   --matte-bg:
-    radial-gradient(130vmax 90vmax at 15% -4%, var(--ray), var(--ray-fade) 45%, transparent 100%),
-    repeating-linear-gradient(135deg, var(--matte-grain) 0 2px, transparent 2px 6px),
+    radial-gradient(120vmax 80vmax at 50% -10%, var(--ray), var(--ray-fade) 45%, transparent 100%),
+    repeating-linear-gradient(0deg, var(--matte-grain) 0 1px, transparent 1px 4px),
     linear-gradient(var(--bg), var(--bg));
 }
 
@@ -341,6 +324,8 @@
     --ok-lit:   color(display-p3 0.32 0.98 0.5);
     --warn-lit: color(display-p3 1 0.84 0.12);
     --err-lit:  color(display-p3 1 0.36 0.3);
+    --lcd-ok:   light-dark(#0d4420, color(display-p3 0.32 0.98 0.5));
+    --lcd-warn: light-dark(#5a3a00, color(display-p3 1 0.84 0.12));
   }
 }
 
@@ -359,20 +344,18 @@
    those too (test/docs/design-tokens.test.ts holds every such property
    to it). */
 .plaque, .unit, .card, .code-plate {
-  --ink-dim:        light-dark(#575b62, #b1b5bf);
-  --ink-faint:      light-dark(#5b5f67, #b1b5c0);
-  --engrave-ink:    light-dark(#5b6069, #8f939e);
-  --engrave-ink-sm: light-dark(#5b6069, #b1b5c0);
-  /* Small red on a gunmetal plate drops under 4.5:1; the soft red holds. */
+  --ink-dim:        light-dark(#525c55, #a9b3ac);
+  --ink-faint:      light-dark(#59635c, #9da79f);
+  --engrave-ink-sm: light-dark(#59635c, #9da79f);
+  /* Small red on a raised plate sits close to 4.5:1; the soft red holds. */
   --err:            light-dark(var(--color-red-500), var(--color-red-300));
   --ui-text-muted:  var(--ink-dim);
   --ui-text-dimmed: var(--ink-faint);
 }
 .slot, .well, .input, .pill, details.dev {
-  --ink-dim:        light-dark(#54585f, #9fa3ad);
-  --ink-faint:      light-dark(#555860, #9498a3);
-  --engrave-ink:    light-dark(#5b6069, #7a7e89);
-  --engrave-ink-sm: light-dark(#545961, #9498a3);
+  --ink-dim:        light-dark(#4c564f, #a3ada6);
+  --ink-faint:      light-dark(#525c55, #8f9992);
+  --engrave-ink-sm: light-dark(#525c55, #8f9992);
   --ui-text-muted:  var(--ink-dim);
   --ui-text-dimmed: var(--ink-faint);
 }

@@ -88,8 +88,7 @@ export default defineNuxtConfig({
     head: {
       meta: [
         { name: 'color-scheme', content: 'light dark' },
-        // The page ground per scheme; plugins/theme-color.client.ts follows
-        // the mode a visitor picks.
+        // The page ground per scheme.
         { key: 'theme-color-dark', name: 'theme-color', content: THEME_COLOR.dark, media: '(prefers-color-scheme: dark)' },
         { key: 'theme-color-light', name: 'theme-color', content: THEME_COLOR.light, media: '(prefers-color-scheme: light)' },
         { name: 'apple-mobile-web-app-title', content: 'Nuxt backend' },
@@ -129,9 +128,9 @@ export default defineNuxtConfig({
     // indexable.
     indexable: process.env.VERCEL_ENV !== 'preview',
   },
-  // The visitor's colour mode, under a key of this site's own: another
-  // Nuxt app on the same origin (localhost) keeps its choice.
-  colorMode: { storageKey: 'nuxt-backend-color-mode' },
+  // The scheme is the operating system's: the site has no toggle. The key is
+  // one the toggle it once had never wrote, so an old pick holds nobody.
+  colorMode: { storageKey: 'nuxt-backend-scheme' },
   // Use Node's built-in `node:sqlite` for Nuxt Content's local DB instead of the
   // `better-sqlite3` native addon — no node-gyp compile, no prebuilds, no
   // `allowBuilds` entry. Requires Node >= 22.5 at build & runtime (we pin >=24).
@@ -452,10 +451,11 @@ export default defineNuxtConfig({
   },
   // Docus bundles every icon the client may draw, found by scanning sources —
   // but Nuxt Icon's scan skips `.ts`, and the agent links name their brand
-  // icons in shared/agent-prompt.ts. Unbundled, an icon the client drew first
+  // icons in shared/agent-links.ts. Unbundled, an icon the client drew first
   // (a tab switch, a client-side page change) stayed blank until it was
-  // fetched.
+  // fetched. `i-brand-*` are the makers' own marks that no icon set carries.
   icon: {
+    customCollections: [{ prefix: 'brand', dir: './assets/brand' }],
     clientBundle: {
       scan: { globInclude: ['**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml,ts}'] },
     },
