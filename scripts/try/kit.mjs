@@ -8,7 +8,8 @@
  * file the Convex CLI writes when it runs in `website/` (the try kit, and the
  * component codegen in CI and in worktrees). The repository root's
  * `.env.local` belongs to `pnpm dev`, which may name a cloud deployment: the
- * kit never reads it, and never touches a cloud deployment.
+ * kit reads only the sandbox keys there (sandbox.mjs), and never touches a
+ * cloud deployment.
  */
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'

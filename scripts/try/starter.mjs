@@ -12,7 +12,7 @@
  * The starter runs `nuxt-backend dev`, the command the template's `dev`
  * script is: it provisions an account-less local deployment, pushes its env
  * (`SITE_URL` the starter's origin, the local origins trusted) and pushes the
- * sandbox keys the root `.env.local` holds (a Polar sandbox token, a Resend
+ * sandbox keys the root holds (sandbox.mjs: a Polar sandbox token, a Resend
  * key), which the copy's `.env.local` is given. Without a key, billing and
  * email read `missing` and sign-in codes print in the terminal. Sign-in takes
  * a test address (`delivered+you@resend.dev`); the one-time catalog sync is

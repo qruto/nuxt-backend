@@ -10,8 +10,11 @@
  * the backend component's (`defineBackend({ storage })`): the `backend` scope
  * empties their rows. It keeps the keys the sessions are signed with: they are
  * no one's data, and Convex reads them every five minutes or so, refusing a
- * session signed with a newer one until then. The visitors' counters live in the sharded counter
- * component, whose one table is emptied the same way.
+ * session signed with a newer one until then. So a wiped account's token goes
+ * on verifying until it expires (15 minutes), and after an AUTH_SECRET
+ * changed by hand, which the kept keys can't be read with, delete the
+ * `jwks` rows in the Convex dashboard. The visitors' counters live in the
+ * sharded counter component, whose one table is emptied the same way.
  *
  * Usage:
  *   pnpm db:reset                          every scope, on the dev deployment

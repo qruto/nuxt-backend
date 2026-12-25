@@ -165,6 +165,8 @@ narrow it:
 - `app`: the website's tables and counters.
 - `backend`: the backend component (accounts, sessions, workspaces, the billing cache, gifts, uploads), but
   not the keys that sign sessions: Convex reads them every five minutes or so, and refuses sessions signed with newer ones until then.
+  After you change `AUTH_SECRET` by hand the kept keys can't be read: delete the rows of the `jwks` table in the
+  Convex dashboard.
 - `email`: the email provider's component.
 
 For example, `pnpm db:reset backend email`. There is no demo data to load again: for an app
@@ -806,7 +808,7 @@ It empties every table of the local deployment but the session signing keys, and
 pnpm try:starter
 ```
 
-It packs the package, installs the tarball into a fresh copy of `templates/starter` in a temporary directory, and runs it at `https://starter.localhost` on a local deployment of its own. The copy's `.env.local` gets the sandbox keys of the root `.env.local`. Sign in with a test address (`delivered+you@resend.dev`) and read the code in the terminal, or with `npx nuxt-backend email inbox` in the copy. Then walk the [Quickstart](https://nuxt-backend.dev/docs/start/quickstart)'s second checkpoint in it: the catalog, the `billing` and `ai` keys, and the page that sells credits. `npx nuxt-backend upgrade --dry-run` in the copy finds nothing to rewrite or repair in a starter of the installed version.
+It packs the package, installs the tarball into a fresh copy of `templates/starter` in `~/.cache/nuxt-backend/try-starter`, and runs it at `https://starter.localhost` on a local deployment of its own. The copy's `.env.local` gets the sandbox keys `pnpm try` uses. Sign in with a test address (`delivered+you@resend.dev`) and read the code in the terminal, or with `npx nuxt-backend email inbox` in the copy. Then walk the [Quickstart](https://nuxt-backend.dev/docs/start/quickstart)'s second checkpoint in it: the catalog, the `billing` and `ai` keys, and the page that sells credits. `npx nuxt-backend upgrade --dry-run` in the copy finds nothing to rewrite or repair in a starter of the installed version.
 
 A local deployment gets no webhooks from Polar or Resend, so the rows that wait on one (a renewal, a delivery status) need a cloud dev deployment or a tunnel.
 
@@ -846,7 +848,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Sign-in by code | `/login` | Any persona | Type the address and send the code: it prints in the `pnpm try` terminal, and entering it signs you in. The form offers to add a passkey (**Skip for now** goes on), then you land on the playground's first page, or on the page that asked you to sign in. |
+| Sign-in by code | `/login` | Any persona | Type the address and send the code: it prints in the `pnpm try` terminal, and entering it signs you in. The form offers to add a passkey (**Skip for now** goes on), then you land on the playground's first page, or on the page that asked you to sign in. In a persona's first day it opens the first run (`/playground/welcome`) instead, until that is finished or skipped. |
 | Strips by workspace | `/playground/strips` | Owner on Studio, then Member, then Free user | The owner and the member both list Acme's two strips, "Two pigeons open a café · ready" and "The office plant plots a takeover · queued"; the free user lists only "A snail enters a marathon". Opening an Acme strip's address as the free user says "This strip is not in your workspace." |
 | Workspaces | `/playground/settings` | Owner on Studio, then Member | The shell's switcher holds Acme and the owner's other workspaces, and switching changes every page. The owner sees Milo among Acme's members and can invite a sandbox address, which appears as pending; the member sees the members and manages none. |
 | Accept an invitation | `/playground/accept-invitation` | Owner on Studio, then Leaving user | Invite `delivered+tryleavingpersona@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
@@ -958,7 +960,7 @@ The site's `/playground` runs on a `sandbox` deployment, where Panels holds itse
 | Sharing off | `/playground/strips` | Owner on Studio | Here a ready strip's page offers **Turn on a link**, and the link opens the strip for anyone, signed out too, until **Turn the link off**. On the demo the same section reads "Sharing is off on the public demo." with a link to run Panels yourself. |
 | Own ideas | `/playground/strips` | Free user | Here any idea draws. On the demo, an idea of one's own asks for a passkey sign-in, and strips start from the canned ideas, copied for free. |
 | Access links | `/playground/invite` | Anyone | Where an access link lands: it checks the link's token and sends the person on to sign in. Opened bare, it asks for an invite code. |
-| Waitlist | `/playground/waitlist` | Anyone | "Everyone can sign up now: there's no waitlist." Panels sets no early access, here or on the demo. |
+| Waitlist | `/playground/waitlist` | Anyone | Signed out, "Everyone can sign up now: there's no waitlist." Panels sets no early access, here or on the demo. |
 
 ## Releasing
 

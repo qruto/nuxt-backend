@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resetPlan } from '../../scripts/db-reset.mjs'
 import { makeSigningKey } from '../../scripts/try/kit.mjs'
-import { differingKeyLine, forwardSandboxKeys, keySource, rootSandboxKeys } from '../../scripts/try/sandbox.mjs'
+import { differingKeyLine, dropForeignBillingKey, forwardSandboxKeys, keySource, rootSandboxKeys, syncSandboxCatalog } from '../../scripts/try/sandbox.mjs'
 
 // `pnpm try` forwards the root `.env.local`'s sandbox keys to the local
 // deployment, and never replaces one the deployment holds: a renewed token
@@ -55,6 +55,35 @@ describe('the billing key', () => {
   it('is none when neither file has one of Polar\'s', async () => {
     const local = { BILLING_PROVIDER: 'stripe', BILLING_ACCESS_TOKEN: 'sk_test_1' }
     expect(await rootSandboxKeys({ local, sandbox: { STRIPE_ACCESS_TOKEN: 'sk_test_1' } })).toEqual({})
+  })
+
+  it('leaves the deployment when it is the one .env.local holds for another provider, and no other key does', async () => {
+    const stripe = { BILLING_PROVIDER: 'stripe', BILLING_ACCESS_TOKEN: 'sk_test_1' }
+    const cases = [
+      { local: stripe, held: 'sk_test_1', dropped: true },
+      { local: stripe, held: 'polar_by_hand', dropped: false },
+      { local: { BILLING_ACCESS_TOKEN: 'polar_local' }, held: 'polar_local', dropped: false },
+    ]
+    for (const { local, held, dropped } of cases) {
+      const remove = vi.fn(async () => {})
+      expect(await dropForeignBillingKey(['BILLING_ACCESS_TOKEN'], { local, get: async () => held, remove })).toBe(dropped)
+      expect(remove).toHaveBeenCalledTimes(dropped ? 1 : 0)
+    }
+    expect(await dropForeignBillingKey([], { local: stripe, get: async () => 'sk_test_1', remove: vi.fn() })).toBe(false)
+  })
+
+  it('goes to the catalog sync as Polar\'s, whatever provider the shell names', async () => {
+    vi.stubEnv('BILLING_PROVIDER', 'stripe')
+    vi.stubEnv('BILLING_ACCESS_TOKEN', 'sk_test_1')
+    const seen: unknown[] = []
+    const sync = async () => {
+      seen.push([process.env.BILLING_PROVIDER, process.env.BILLING_ACCESS_TOKEN])
+      return { errors: [] }
+    }
+    expect(await syncSandboxCatalog(() => {}, { keys: { BILLING_ACCESS_TOKEN: 'polar_sandbox' }, sync })).toBe(true)
+    expect(await syncSandboxCatalog(() => {}, { keys: {}, sync })).toBe(false)
+    expect(seen).toEqual([['polar', 'polar_sandbox']])
+    vi.unstubAllEnvs()
   })
 
   it('is set by the command the kit prints from the file it is in', () => {

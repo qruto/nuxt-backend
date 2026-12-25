@@ -40,7 +40,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, sandboxCatalog, waitFor, websiteDir, websiteEnv } from './kit.mjs'
 import { PERSONAS } from './personas.mjs'
-import { differingKeyLines, forwardSandboxKeys, POLAR_TOKEN_HINT, syncSandboxCatalog } from './sandbox.mjs'
+import { deploymentValue, differingKeyLines, dropForeignBillingKey, forwardSandboxKeys, POLAR_TOKEN_HINT, syncSandboxCatalog } from './sandbox.mjs'
 import { seedPersonas } from './seeds.mjs'
 
 /** The HTTPS ports `tailscale serve` shares the deployment's two URLs on: outside portless's own (443, 8443…). */
@@ -133,12 +133,21 @@ async function provisionEnv(deployment, siteUrl) {
   if (!run.deployedNames.includes('TRY_KIT_LOCAL')) await setDeploymentEnv(websiteDir, 'TRY_KIT_LOCAL', '1')
   // The deployment is a local one, so `env push` named it `development`: mail stays in test mode (every persona is a sandbox address) and the local origins are trusted.
   // The sandbox keys, unless the deployment holds them already; one it holds with another value is named.
-  const { forwarded, differing } = await forwardSandboxKeys(run.deployedNames)
+  // Polar's alone: another provider named on the deployment would be sent Polar's token.
+  const provider = run.deployedNames.includes('BILLING_PROVIDER') ? await deploymentValue('BILLING_PROVIDER') : null
+  if (provider && provider.toLowerCase() !== 'polar') {
+    fail(`The local deployment sells through ${provider} (its BILLING_PROVIDER), and the kit sells through Polar. Run \`npx convex env remove BILLING_PROVIDER\` in website/, then start again.`)
+  }
+  const dropped = await dropForeignBillingKey(run.deployedNames)
+  if (dropped) log('Removed BILLING_ACCESS_TOKEN from the deployment: it was another provider\'s key, and the kit sells through Polar.')
+  const held = new Set(run.deployedNames)
+  if (dropped) held.delete('BILLING_ACCESS_TOKEN')
+  const { forwarded, differing } = await forwardSandboxKeys([...held])
   if (forwarded.length > 0) log(`Forwarded to the deployment: ${forwarded.join(', ')}.`)
   for (const line of await differingKeyLines(differing)) log(line)
   // What the dev server's own env check reads: the required names are on the deployment.
   markEnvProvisioned(websiteDir, deployment)
-  const held = new Set([...run.deployedNames, ...forwarded])
+  for (const name of forwarded) held.add(name)
   return { billing: held.has('BILLING_ACCESS_TOKEN'), email: held.has('EMAIL_API_KEY'), ai: held.has('AI_GATEWAY_API_KEY') }
 }
 

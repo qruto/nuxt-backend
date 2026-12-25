@@ -67,7 +67,7 @@ export async function rootSandboxKeys({ local, sandbox } = {}) {
 }
 
 /** The deployment's value of an env name (`convex env get`), or `null` when it cannot be read. */
-async function deploymentValue(name) {
+export async function deploymentValue(name) {
   const { runConvex } = await import(pathToFileURL(join(root, 'src/convex-cli.ts')).href)
   try {
     return (await runConvex(websiteDir, ['env', 'get', name])).stdout.trim()
@@ -75,6 +75,30 @@ async function deploymentValue(name) {
   catch {
     return null
   }
+}
+
+/** Remove an env name from the deployment (`convex env remove`). */
+async function removeDeploymentValue(name) {
+  const { runConvex } = await import(pathToFileURL(join(root, 'src/convex-cli.ts')).href)
+  await runConvex(websiteDir, ['env', 'remove', name])
+}
+
+/**
+ * Take another provider's key off the deployment: an earlier kit forwarded
+ * `.env.local`'s BILLING_ACCESS_TOKEN whatever its provider, and the
+ * deployment would go on sending it to Polar. Only the very key that file
+ * holds for another provider goes. Resolves with whether it was there.
+ *
+ * @param {readonly string[]} held
+ * @param {{ local?: Record<string, string | undefined>, get?: (name: string) => Promise<string | null>, remove?: (name: string) => Promise<void> }} [options]
+ */
+export async function dropForeignBillingKey(held, { local, get = deploymentValue, remove = removeDeploymentValue } = {}) {
+  const name = 'BILLING_ACCESS_TOKEN'
+  const env = local ?? await rootEnv()
+  const foreign = keySource(name, env).file === '.env.local' ? undefined : env[name]?.trim()
+  if (!foreign || !held.includes(name) || await get(name) !== foreign) return false
+  await remove(name)
+  return true
 }
 
 /**
@@ -131,18 +155,22 @@ export async function differingKeyLines(names) {
  * sync`): its ids land in `billing.generated.ts`, and the deployment loads
  * the products. A local deployment gets no webhooks from Polar, so the sync
  * leaves the webhook alone and says why. Resolves with whether it ran.
+ * `options` stands in for the root's keys and the sync (tests).
+ *
+ * @param {(line: string) => void} log
+ * @param {{ keys?: Record<string, string>, sync?: (...args: unknown[]) => Promise<{ errors: Error[] }> }} [options]
  */
-export async function syncSandboxCatalog(log) {
-  const keys = await rootSandboxKeys()
+export async function syncSandboxCatalog(log, options = {}) {
+  const keys = options.keys ?? await rootSandboxKeys()
   if (!keys.BILLING_ACCESS_TOKEN) {
     log(`No catalog was synced: ${POLAR_TOKEN_HINT}, and run again.`)
     return false
   }
-  const { runBillingSync } = await import(pathToFileURL(join(root, 'src/cli/billing.ts')).href)
+  const sync = options.sync ?? (await import(pathToFileURL(join(root, 'src/cli/billing.ts')).href)).runBillingSync
   // The sync reads the token, and whose it is, from the process env or the website's own env files.
   process.env.BILLING_ACCESS_TOKEN = keys.BILLING_ACCESS_TOKEN
   process.env.BILLING_PROVIDER = 'polar'
-  const { errors } = await runBillingSync(websiteDir, { environment: 'sandbox' }, { print: line => log(line) }).catch(error => ({ errors: [error] }))
+  const { errors } = await sync(websiteDir, { environment: 'sandbox' }, { print: line => log(line) }).catch(error => ({ errors: [error] }))
   if (errors.length > 0) log(`The catalog could not be synced to Polar's sandbox (${errors[0].message}): billing pages show empty states.`)
   return errors.length === 0
 }
