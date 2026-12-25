@@ -118,6 +118,29 @@ describe('the redirect to the first run', () => {
     expect(push).toHaveBeenCalledWith({ path: '/welcome', query: { redirect: '/studio' } })
   })
 
+  it('waits for the page to hydrate, when it was opened by its address', async () => {
+    let nuxtApp!: ReturnType<typeof useNuxtApp>
+    await mountSuspended(defineComponent({
+      setup() {
+        nuxtApp = useNuxtApp()
+        return () => h('div')
+      },
+    }))
+    nuxtApp.isHydrating = true
+    try {
+      stops.push(watchOnboarding({ nuxtApp, router: { currentRoute: route as never, push, afterEach: () => () => {} } }))
+      await flushPromises()
+      expect(push).not.toHaveBeenCalled()
+    }
+    finally {
+      nuxtApp.isHydrating = false
+    }
+    await nuxtApp.callHook('app:suspense:resolve')
+    await flushPromises()
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith({ path: '/welcome', query: { redirect: '/studio' } })
+  })
+
   it('waits while the consents are still being read', async () => {
     delete backend.state.queries['backend:getConsents']
     await start()

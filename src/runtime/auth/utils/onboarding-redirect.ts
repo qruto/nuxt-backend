@@ -1,4 +1,4 @@
-import { computed, effectScope, inject, watch } from 'vue'
+import { computed, effectScope, inject, ref, watch } from 'vue'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { NuxtApp } from '#app'
@@ -65,7 +65,16 @@ function watchAccount({ nuxtApp, router }: WatchOnboarding): void {
       const view = consents.data.value as { missing?: string[] } | null | undefined
       return view != null && (view.missing ?? []).length === 0
     })
-    const due = computed(() => isSignedIn.value && !impersonating.value && onboarding.onboardedAt.value === null && answered.value && recent.value)
+    // A page opened by its address hydrates first: a navigation in the middle
+    // would set up the first run's page while the browser still takes over
+    // the server's render of this one.
+    const hydrated = ref(!nuxtApp.isHydrating)
+    if (!hydrated.value) {
+      nuxtApp.hooks.hookOnce('app:suspense:resolve', () => {
+        hydrated.value = true
+      })
+    }
+    const due = computed(() => hydrated.value && isSignedIn.value && !impersonating.value && onboarding.onboardedAt.value === null && answered.value && recent.value)
 
     let sent = false
     // Watched with the route: the account is often known while the person
