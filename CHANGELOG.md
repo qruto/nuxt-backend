@@ -4,6 +4,12 @@
 
 [compare changes](https://github.com/qruto/nuxt-backend/compare/v0.7.1...v0.7.2)
 
+This release fixes what turned up when a real app moved from 0.6 to 0.7. No name changes and no data migration. Install it with `npm install nuxt-backend@0.7`, then push your backend as usual.
+
+- **Moving from 0.6? Go straight to this version.** `billing resync` in 0.7.0 and 0.7.1 drops the credits 0.6 gave back as refunds or welcome credits, and an account that held nothing else ends up with none. This version keeps them. It can't restore a balance that an earlier resync already dropped: grant those credits again from your backup.
+- **Calls through the Vercel AI Gateway work when Convex refuses its own.** On a team without the Convex AI Gateway, such as one on the Free plan, every photo was refused as unchecked. To check images there, name a classifier that reads them, such as Llama Guard 4, in `moderation.contentSafety`: the default one reads text only.
+- **An upload that someone already kept is refused before its content check.** Before, a signed-in person who knew the id of another person's file could have your app pay for its check and read the verdict. They never saw the file itself.
+
 ### 🩹 Fixes
 
 #### AI
