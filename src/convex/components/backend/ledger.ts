@@ -361,8 +361,10 @@ async function periodGrant(ctx: MutationCtx, provider: string, to: string, plan:
  * here already (the resync ran before this carried anything, or the plan
  * renewed since) takes the place of 0.6's: what was left of that is
  * `dropped`, and the others stand for what is left of them alone.
+ * `returned`, what 0.6 credited back with no benefit behind it, carries
+ * with the rest.
  */
-async function carriedGrants(ctx: MutationCtx, provider: Doc<'billingOrders'>['provider'], userId: string, carry: typeof vCarriedMeter.type, credited: number, consumed: number): Promise<{ grants: CarriedGrant[], dropped: number, again: boolean }> {
+async function carriedGrants(ctx: MutationCtx, provider: Doc<'billingOrders'>['provider'], userId: string, carry: typeof vCarriedMeter.type, { credited, returned, spent: consumed }: { credited: number, returned: number, spent: number }): Promise<{ grants: CarriedGrant[], dropped: number, again: boolean }> {
   const bought = await packsBought(ctx, provider, userId, carry, credited)
   let planned = credited - Math.min(credited, bought.reduce((sum, pack) => sum + pack.amount, 0))
   let spent = consumed
@@ -377,7 +379,7 @@ async function carriedGrants(ctx: MutationCtx, provider: Doc<'billingOrders'>['p
   }
   const again = periods.some(period => period.made)
   const grants = periods.filter(period => !period.made).map(({ grant, amount, left }) => ({ ...grant, amount: again ? left : amount }))
-  let kept = credited - periods.reduce((sum, period) => sum + period.amount, 0) - (again ? spent : 0)
+  let kept = credited + returned - periods.reduce((sum, period) => sum + period.amount, 0) - (again ? spent : 0)
   for (const pack of [...bought, { externalId: `carried:${provider}:${userId}:${carry.to}`, amount: kept, source: 'grant' as const, rollover: true }]) {
     const amount = Math.min(kept, pack.amount)
     if (amount > 0) grants.push({ ...pack, amount })
@@ -395,12 +397,15 @@ async function carryOne(ctx: MutationCtx, row: Doc<'billingEntitlements'>, meter
   // Below zero is overage, which 0.6 reported to the provider's meter as it was spent: taken from the next grant too, it would be paid twice.
   const balance = Math.max(legacy.balance, -held)
   const credited = Math.max(0, legacy.balance + legacy.consumedUnits)
+  // 0.6 gave its welcome credits and refunds as usage below zero, which Polar counts as units not consumed, never as credited ones.
+  const returned = Math.max(0, -legacy.consumedUnits)
   // Never credited, nor held: there is nothing to carry, and the period is still to grant.
-  if (credited === 0 && held === 0) return meters.filter(meter => meter !== legacy)
-  const spent = credited - balance
+  if (credited === 0 && returned === 0 && held === 0) return meters.filter(meter => meter !== legacy)
+  const spent = credited + returned - balance
   const others = meters.filter(meter => meter.meterId !== carry.from && meter.meterId !== carry.to)
   const meter = meters.find(each => each.meterId === carry.to) ?? { meterId: carry.to, balance: 0, consumedUnits: 0, creditedUnits: 0 }
-  const { grants, dropped, again } = credited === 0 ? { grants: [], dropped: 0, again: false } : await carriedGrants(ctx, provider, userId, carry, credited, spent)
+  // Only credited units can be a plan's: with none, its period is still to grant.
+  const { grants, dropped, again } = credited + returned === 0 ? { grants: [], dropped: 0, again: false } : await carriedGrants(ctx, provider, userId, credited === 0 ? { ...carry, plans: [] } : carry, { credited, returned, spent })
   for (const grant of grants) await ctx.db.insert('billingCreditGrants', { userId, meterId: carry.to, ...grant, consumedAtGrant: meter.consumedUnits, at: Date.now() })
   const consumed = again ? held : spent
   const [period] = carry.plans
