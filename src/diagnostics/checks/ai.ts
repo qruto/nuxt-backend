@@ -379,7 +379,7 @@ export function moderationImagesFinding(rootDir: string, deployed: readonly stri
     'warn',
     `The backend checks images, but its default safety classifier goes through the Vercel AI Gateway here${pinned ? ' (inference is pinned to a region)' : ''}, where it is openai/gpt-oss-safeguard-20b, which reads text only, so every check with images is refused as unchecked.`,
     pinned
-      ? `Name a classifier that reads images and that a host in the region serves, in defineBackend({ ai: { moderation: { model } } }), or an image provider in moderation.providers.`
+      ? `Name a classifier that reads images and that a host in the region serves, in defineBackend({ ai: { moderation: { model } } }), or an image provider in moderation.contentSafety.`
       : `Name a classifier that reads images: defineBackend({ ai: { moderation: { model: '${DEFAULT_MODERATION_MODEL}' } } }), which either gateway serves.`,
   )
 }
