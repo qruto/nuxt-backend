@@ -18,9 +18,9 @@ import { type CategoryScore, classifierReading, combineReadings, flaggedCategori
 // trained to classify. By default, the one the answering gateway serves:
 // Llama Guard 4 through the Convex AI Gateway, which reads text and images
 // and answers `safe`, or `unsafe` and the hazard codes (`S1` to `S14`) on the
-// next line; gpt-oss-safeguard through the Vercel AI Gateway, which serves no
-// Llama Guard, reads text only, and is given the same categories and asked
-// for the same answer. The call is the app's,
+// next line; gpt-oss-safeguard through the Vercel AI Gateway, which reads text
+// only, and is given the same categories and asked for the same answer. An
+// app that names Llama Guard 4 gets it through either gateway. The call is the app's,
 // on its gateway bill: nothing is reserved from the person's credits for it,
 // and its cost is recorded like any run's, so the Costs tab and the
 // `spendLimit` count it.
@@ -30,8 +30,8 @@ export { DEFAULT_MODERATION_MODEL }
 
 /**
  * The classifier the AI domain checks with through the Vercel AI Gateway, unless
- * `moderation.model` names another: that gateway serves no Llama Guard. It
- * reads text only, so a check with images is refused as unchecked.
+ * `moderation.model` names another. It reads text only, so a check with
+ * images is refused as unchecked until the app names Llama Guard 4.
  */
 export const VERCEL_MODERATION_MODEL = 'openai/gpt-oss-safeguard-20b'
 
@@ -145,7 +145,8 @@ export interface ModerationOptions {
    * reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI
    * Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key,
    * or the Convex one unable to serve the deployment), which reads text only:
-   * a check with images is then refused as unchecked.
+   * a check with images is then refused as unchecked. Name
+   * `meta-llama/llama-guard-4-12b` to check images through either gateway.
    */
   model?: AiModel
   /** The text classifier: `model`'s name beside the providers. Name one or the other. */
@@ -430,10 +431,10 @@ function checkFailure(id: string, error: unknown): Error {
 
 /** Refuse a check with images its classifier cannot read: passing them unread would call them safe. */
 function refuseUnreadImages(id: string, defaulted: boolean): never {
-  // The default reads text only where the Vercel AI Gateway answers, which serves no Llama Guard.
+  // The default reads text only where the Vercel AI Gateway answers.
   const fix = defaulted
-    ? `the Vercel AI Gateway answers here, and serves no classifier that reads images: route moderation through the Convex AI Gateway, or name a model that reads images in defineBackend({ ai: { moderation: { model } } })`
-    : `name a classifier that reads images, such as ${DEFAULT_MODERATION_MODEL} through the Convex AI Gateway`
+    ? `the Vercel AI Gateway answers here, and its default classifier reads no images: name one that does in defineBackend({ ai: { moderation: { model: '${DEFAULT_MODERATION_MODEL}' } } })`
+    : `name a classifier that reads images, such as ${DEFAULT_MODERATION_MODEL}`
   if (!imagesUncheckedNoticed) {
     imagesUncheckedNoticed = true
     logBackend('error', 'ai.moderation_images_unchecked', `The moderation model ${id} reads text only: a check with images is refused as unchecked. To check images, ${fix}.`)

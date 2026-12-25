@@ -1,3 +1,4 @@
+import { base64 } from '../core/base64.js'
 import { backendError } from '../core/errors.js'
 import { testDoubles } from './doubles.js'
 import { type CategoryScore, combineReadings, type ModerationCategory, type ProviderReading } from './moderation-taxonomy.js'
@@ -135,13 +136,6 @@ function withoutTrailingSlashes(url: string): string {
   let end = url.length
   while (end > 0 && url[end - 1] === '/') end--
   return url.slice(0, end)
-}
-
-/** Base64 of bytes, as a provider takes an image in JSON. */
-function base64(bytes: Uint8Array): string {
-  let binary = ''
-  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  return btoa(binary)
 }
 
 /** An image's width and height, read from its header: PNG and JPEG; `null` for a format it does not read. */
