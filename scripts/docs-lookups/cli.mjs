@@ -311,6 +311,7 @@ export const FINDING_DOCS = {
   },
   'name-collisions': {
     checks: 'The app\'s own components (`app/components/`, named as Nuxt names them) and composables (the top level of `app/composables/` and `app/utils/`), against the names the installed package and the Convex module under it register. It always passes: the message names each shared name and the file it is in.',
+    passes: true,
     why: 'A same-named component is how an app swaps a [part](/docs/reference/components/parts), so sharing a name is often meant. One shared by accident hides the package\'s from that app.',
     fix: 'Nothing, when you meant it. Otherwise rename yours.',
   },
@@ -400,7 +401,8 @@ export const FINDING_DOCS = {
   },
   'protection-challenge-keys': {
     checks: 'The challenge\'s two keys: the site key the app shows (`NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY`) and the secret key the deployment verifies with (`PROTECTION_CHALLENGE_SECRET_KEY`), both or neither. A site key alone warns; the secret key alone refuses every code request without a proof. Under `--prod` it reads the app\'s keys from the shell\'s env only (`vercel env pull`): the provider\'s test keys found there fail, and a deployment that verifies answers while no site key is visible warns, since doctor cannot check it.',
-    fails: 'the deployment asks for answers the app never gives (and no proof stands in), or production runs on the provider\'s test keys',
+    fails: 'the deployment asks for answers the app never gives (and no proof stands in)',
+    prodFails: 'production runs on the provider\'s test keys',
     why: 'A widget nothing verifies protects nothing; a deployment that wants an answer the app never sends refuses everyone; the test keys answer the same for every caller.',
     fix: 'Create a widget in the provider\'s dashboard, set its site key for the app and its secret key on the deployment (`npx nuxt-backend env push`), or remove both.',
   },
@@ -725,9 +727,10 @@ export const findingIds = () => Object.keys(FINDINGS)
 /** When a finding fails, in dev and under `--prod`, as its entry says it; `prod` is left out where it is what dev says. */
 function severities(entry, docs) {
   const dev = docs.prodOnly ? 'not checked' : docs.fails ? `fails when ${docs.fails}; otherwise ${docs.otherwise ?? 'warns'}` : 'warns'
+  if (docs.passes) return { dev: 'passes' }
   if (docs.devOnly) return { dev, prod: 'not checked' }
+  if (docs.prodFails) return { dev, prod: docs.fails ? `also fails when ${docs.prodFails}` : `fails when ${docs.prodFails}; otherwise warns` }
   if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'a warning fails, except before billing launches' : 'a warning fails' }
-  if (docs.prodFails) return { dev, prod: `fails when ${docs.prodFails}; otherwise warns` }
   if (docs.notChecked) return { dev, prod: 'passes, saying it was not checked' }
   return docs.prodOnly ? { dev, prod: 'warns' } : { dev }
 }
