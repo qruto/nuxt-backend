@@ -315,6 +315,8 @@ Sync the backend's env from `.env` and `.env.local` onto the deployment. On a de
 
 Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new value goes in beside the old, both are accepted for a window, then the old one is retired. A webhook secret is rotated at the provider too, through the adapter's `rotateSecret` for `BILLING_WEBHOOK_SECRET`. Where a provider makes one only in its dashboard (Stripe, Dodo, Creem), the command changes nothing, reports a `manual` step and exits `3`.
 
+`AUTH_SECRET` takes the session signing key with it: every version of the secret has its own, and Convex reads the new one at once. After an upgrade, push your backend before you rotate: until then, Convex can refuse new sessions for up to ten minutes after the command.
+
 | Flag | Effect |
 |---|---|
 | `--retire` | `AUTH_SECRET` only: retire the old value now, after a leak |
