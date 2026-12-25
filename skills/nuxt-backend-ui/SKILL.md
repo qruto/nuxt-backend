@@ -77,17 +77,14 @@ drafts, not legal advice: leave their `disclaimer` label until a lawyer has revi
 ## Tasks
 
 <!-- generated:tasks -->
-- [Build the app shell](https://nuxt-backend.dev/docs/build/ui/app-shell): Wrap your pages in `<AppShell>`: a header with your brand, the workspace, notifications and the account, and the notices every page should show.
-- [Show parts of a page to the right people](https://nuxt-backend.dev/docs/build/ui/gate): Show a button or a section only to people who are signed in, hold a role, or have a plan that includes it, and something else to everyone else.
+- [Build the app shell and gate content](https://nuxt-backend.dev/docs/build/ui/app-shell): Wrap your pages in `<AppShell>`: a header with your brand, the workspace, notifications and the account, and the notices every page should show. Show a button or a section only to the people it is for with `<Gate>`.
 - [Restyle with tokens](https://nuxt-backend.dev/docs/build/ui/customize/tokens): Give every packaged page and component your colors, corners, fonts and shadows with a few CSS variables, and style any element through its data attributes.
-- [Change copy and labels](https://nuxt-backend.dev/docs/build/ui/customize/labels): Change any word the packaged pages, emails and notifications show, with your own text in app config. Set the brand and the plan descriptions there too. Reach for `useLabels()`.
-- [Translate the UI](https://nuxt-backend.dev/docs/build/ui/customize/translation): Show every packaged page, email and notification in your visitor's language with @nuxtjs/i18n. English, German, Spanish, French and Russian are ready. Reach for `useLabels()`.
-- [Replace a part or a page](https://nuxt-backend.dev/docs/build/ui/customize/parts): Put your own component in place of one region of the packaged UI, in one spot or everywhere, or replace a whole page.
-- [Build on the composables](https://nuxt-backend.dev/docs/build/ui/customize/headless): Write all the markup yourself, with any UI library, and keep the state, the actions and the accessibility attributes of the packaged UI.
+- [Change and translate the words](https://nuxt-backend.dev/docs/build/ui/customize/labels): Change any word the packaged pages, emails and notifications show, with your own text in app config. Set the brand and the plan descriptions there too, and show it all in your visitor's language with @nuxtjs/i18n. Reach for `useLabels()`.
+- [Replace a part, a page or all the markup](https://nuxt-backend.dev/docs/build/ui/customize/parts): Put your own component in place of one region of the packaged UI, in one spot or everywhere, replace a whole page, or write all the markup yourself on the composables.
 <!-- /generated:tasks -->
 
 ## The API
 
 [references/api.md](references/api.md) lists the composables of this area with their doc
 comments' first sentences. Labels: https://nuxt-backend.dev/docs/build/ui/customize/labels, and
-translation: https://nuxt-backend.dev/docs/build/ui/customize/translation.
+translation: https://nuxt-backend.dev/docs/build/ui/customize/labels#translate-the-ui.

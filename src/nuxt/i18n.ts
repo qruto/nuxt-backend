@@ -13,7 +13,7 @@ import { logger } from './logger'
 // line of @nuxtjs/i18n; without it the hook never fires and the note has no
 // locales to read.
 
-const TRANSLATION_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui/customize/translation'
+const TRANSLATION_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui/customize/labels#translate-the-ui'
 
 /** A locale as `i18n.locales` lists it: a code, or an object with its message files. */
 type LocaleEntry = string | { code: string, language?: string, file?: LocaleFile, files?: LocaleFile[] }

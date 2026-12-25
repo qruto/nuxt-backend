@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { headingAnchor } from '../../scripts/agent-guidance.mjs'
 import { sentenceCase, styled, styledFiles } from '../../scripts/docs-style.mjs'
 import { LABELS } from '#hub/labels'
 import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, withoutOldNames } from './helpers'
@@ -42,12 +43,14 @@ describe('kinds', () => {
 /**
  * The routes that document STABILITY.md's experimental tier, by the tier
  * entry that makes them so. A page under one of them carries
- * `status: experimental` (the docs show a chip); no other page does.
+ * `status: experimental` (the docs show a chip); no other page does. An
+ * entry with an `#anchor` is one section of a stable page: the section says
+ * it is experimental and links the tier, and the page has no chip.
  */
 const EXPERIMENTAL: Record<string, string[]> = {
   '`nuxt-backend/ai`': ['/docs/build/ai'],
-  '`useSandboxInbox`': ['/docs/test/dev-inbox'],
-  '`<Gate quota>`': ['/docs/build/billing/subscriptions/quotas'],
+  '`useSandboxInbox`': ['/docs/test/sandboxes#read-test-mail-in-the-dev-inbox'],
+  '`<Gate quota>`': ['/docs/build/billing/subscriptions/feature-gating#limit-resources-per-plan'],
   '`defineBackend({ presence })`': ['/docs/build/data/read-write/presence'],
   '`BillingUnsupportedError`': ['/docs/build/billing/providers'],
 }
@@ -67,6 +70,13 @@ describe('stability chips', () => {
     const route = contentRoute(file)
     const experimental = !STABLE.includes(route) && Object.values(EXPERIMENTAL).flat().some(prefix => route === prefix || route.startsWith(`${prefix}/`))
     expect(frontmatter(read(file)).status === 'experimental', route).toBe(experimental)
+  })
+
+  it.each(Object.values(EXPERIMENTAL).flat().filter(route => route.includes('#')))('%s says it is experimental, with a link to the tier', (target) => {
+    const [route, anchor] = target.split('#') as [string, string]
+    const text = read(contentFile(route)).split(/^(?=## )/m).find(section => headingAnchor(section.split('\n')[0]!.replace(/^## /, '')) === anchor)
+    expect(text, target).toMatch(/\bexperimental\b/i)
+    expect(text, target).toContain('(/docs/operate/releases/stability#the-experimental-tier)')
   })
 })
 

@@ -50,7 +50,7 @@ export interface AgentSkill {
 export const CORE_SKILL = {
   name: 'nuxt-backend',
   covers: 'the ground rules, install, the CLI and env, and where each task lives',
-  docs: ['/docs/start', '/docs/test/sandboxes', '/docs/test/doctor', '/docs/test/analyze'],
+  docs: ['/docs/start', '/docs/test/sandboxes', '/docs/test/doctor'],
   entrypoints: ['nuxt-backend', 'nuxt-backend/server', 'nuxt-backend/api', 'nuxt-backend/app', 'nuxt-backend/convex.config', 'nuxt-backend/_generated/component'],
   commands: ['init', 'add', 'dev', 'open'],
   // The `scaffold` group holds `agent-files`, which checks the coding-agent files this skill explains.
@@ -93,7 +93,7 @@ export const TASK_SKILLS = [
   {
     name: 'nuxt-backend-email',
     covers: 'transactional email, templates, delivery tracking, the dev inbox and notifications',
-    docs: ['/docs/build/email', '/docs/test/dev-inbox'],
+    docs: ['/docs/build/email'],
     entrypoints: ['nuxt-backend/email'],
     composables: ['useEmailStatus', 'useSandboxInbox', 'useNotifications', 'useNotificationInbox', 'useEmailPreferences', 'useEmailLink', 'usePushSubscription', 'useInstallPrompt', 'useAnnouncements', 'useAdminAnnouncements', 'useContactForm', 'useAdminInbox'],
     components: ['NotificationInbox', 'ContactForm'],

@@ -128,16 +128,14 @@ describe('the Start tab', () => {
     '/docs/start/roadmap',
     '/docs/start/installation',
     '/docs/start/templates',
-    '/docs/start/playground',
 
     '/docs/start/concepts/how-it-works',
-    '/docs/start/concepts/capabilities',
+    '/docs/reference/capabilities',
     '/docs/start/concepts/principles',
     '/docs/start/concepts/environments',
 
     '/docs/start/dev-loop',
     '/docs/test/doctor',
-    '/docs/start/devtools',
     '/docs/test/sandboxes',
     '/docs/reference/glossary',
   ]
@@ -146,9 +144,11 @@ describe('the Start tab', () => {
     expect(() => contentFile(route)).not.toThrow()
   })
 
-  it('answers the dev loop and the playground with pages of their own, not redirects', () => {
+  it('answers the dev loop and the templates with pages of their own, not redirects', () => {
     const redirected = new Set(DOCS_REDIRECTS.map(redirect => redirect.from))
-    for (const route of ['/docs/start/dev-loop', '/docs/start/playground']) expect(redirected.has(route), route).toBe(false)
+    for (const route of ['/docs/start/dev-loop', '/docs/start/templates']) expect(redirected.has(route), route).toBe(false)
+    expect(read(contentFile('/docs/start/templates'))).toContain('\n## Try the demo\n')
+    expect(read(contentFile('/docs/start/dev-loop'))).toContain('\n## See your backend in DevTools\n')
   })
 
   it('tells an evaluator when to pick something else', () => {
@@ -160,13 +160,13 @@ describe('the Start tab', () => {
   it('says what an app has on day one, who it is for and what it is not', () => {
     const intro = read(contentFile('/docs/start'))
     for (const heading of ['Day one', 'Is it for you', 'What it is not']) expect(intro).toContain(`\n## ${heading}\n`)
-    expect(intro).toContain('(/docs/start/concepts/capabilities#what-powers-each)')
+    expect(intro).toContain('(/docs/reference/capabilities#what-powers-each)')
     expect(intro).toContain('to="/docs/start/feature-map"')
     expect(intro).toContain('(/docs/start/roadmap)')
   })
 
   it('names the service behind each capability, with its page, once: on the Capabilities page', () => {
-    const table = section(read(contentFile('/docs/start/concepts/capabilities')), '## What powers each').split('\n').filter(line => line.startsWith('| ')).slice(1)
+    const table = section(read(contentFile('/docs/reference/capabilities')), '## What powers each').split('\n').filter(line => line.startsWith('| ')).slice(1)
     for (const service of ['Convex', 'Better Auth', 'Polar', 'Resend', 'The Convex AI Gateway, or Vercel\'s', 'Vercel', 'Vercel BotID or Cloudflare Turnstile', 'Sentry']) expect(table.some(row => row.startsWith(`| [${service}](`)), service).toBe(true)
     // Every capability is in the table.
     const named = table.flatMap(row => [...row.split('|')[2]!.matchAll(/`([a-z]+)`/g)].map(([, id]) => id!))
@@ -174,9 +174,9 @@ describe('the Start tab', () => {
   })
 
   it('describes the release\'s twelve capabilities, in the Feature map\'s order', () => {
-    const page = read(contentFile('/docs/start/concepts/capabilities'))
-    const rows = [...page.slice(page.indexOf('## The twelve capabilities')).matchAll(/^\| `([a-z]+)`/gm)].map(([, name]) => name)
-    expect(rows.slice(0, 12)).toEqual(APP_CAPABILITY_IDS)
+    const page = read(contentFile('/docs/reference/capabilities'))
+    const rows = [...section(page, '## Every capability').matchAll(/^\| \[`([a-z]+)`\]/gm)].map(([, name]) => name)
+    expect(rows).toEqual(APP_CAPABILITY_IDS)
   })
 
   it('names each service-app feature the release defers, and the upstream holds, on the Roadmap', () => {
