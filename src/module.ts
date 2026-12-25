@@ -17,7 +17,7 @@ import { readModuleOptions, settleModuleOptions, type ModuleOptions, type Module
 import { registerModulePages } from './nuxt/pages'
 import { registerInstallable } from './nuxt/installable'
 import { registerConfigFile } from './nuxt/config-file'
-import { hideBaseBrandNames, registerBackendApi, registerBaseComponentAliases, registerPageAccess, registerSaasComposables } from './nuxt/registry'
+import { COMPOSABLE_NAMES, hideBaseBrandNames, registerBackendApi, registerBaseComponentAliases, registerPageAccess, registerSaasComposables } from './nuxt/registry'
 import { imageDependency } from './nuxt/image'
 import { registerStyles } from './nuxt/styles'
 import { registerPhotoDecoder } from './nuxt/photos'
@@ -238,7 +238,7 @@ export default defineNuxtModule<ModuleOptions>({
       addPlugin({ src: resolver.resolve('./runtime/plugins/chunk-recovery.client'), mode: 'client' })
     }
     registerBaseComponentAliases()
-    hideBaseBrandNames(nuxt)
+    hideBaseBrandNames(nuxt, COMPOSABLE_NAMES)
 
     // The pages of a domain the app lacks stay out: no billing, no pricing page.
     const pagesInfo = registerModulePages({ ...options, pages: pagesOf(options.pages, capabilities) }, resolver, nuxt)
