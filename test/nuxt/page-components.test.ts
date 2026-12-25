@@ -42,6 +42,7 @@ const billing = {
   isSubscribed: computed(() => subscription.value != null && subscription.value.free !== true),
   isFree: computed(() => subscription.value === null || subscription.value?.free === true),
   isLoading: computed(() => false),
+  isReady: computed(() => subscription.value !== undefined),
   status: computed(() => subscription.value?.status ?? null),
   cancelAtPeriodEnd: computed(() => subscription.value?.cancelAtPeriodEnd === true),
   resumesAt: computed(() => null),

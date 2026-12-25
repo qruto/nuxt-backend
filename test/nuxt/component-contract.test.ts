@@ -181,6 +181,7 @@ const billing = {
   isSubscribed: computed(() => world.subscription.value != null),
   isFree: computed(() => world.subscription.value === null),
   isLoading: computed(() => world.billingLoading.value),
+  isReady: computed(() => !world.billingLoading.value && world.subscription.value !== undefined),
   isPending: computed(() => false),
   canManage: computed(() => world.canManage.value),
   canTrial: computed(() => world.subscription.value === null),
