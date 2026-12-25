@@ -431,7 +431,7 @@ Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `
 | Export | What it is |
 |---|---|
 | `EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
-| `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
+| `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, on 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
 | `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
 | `html()` | A tagged template for an email's HTML: every value it interpolates is escaped, so a name or anything else a user typed cannot put markup into an email your domain sends. |
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |

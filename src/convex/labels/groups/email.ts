@@ -53,12 +53,12 @@ const EMAIL_LABELS = {
       warning: 'If you didn\'t ask for this, someone may be signed in to your account. Sign out of your other sessions.',
     },
   },
-  // Where a request came from, under a code: "Requested from Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET."
+  // Where a request came from, under a code: "Requested from Chrome on macOS, near Lisbon, Portugal, on 27 Oct 2026, 14:02 WET."
   origin: {
     summary: 'Requested from {details}.',
     device: '{browser} on {os}',
     place: 'near {place}',
-    time: 'at {time}',
+    time: 'on {time}',
   },
   // A sign-in from a device the account had not used before.
   newDevice: {
@@ -99,7 +99,7 @@ const EMAIL_LABELS = {
   },
   deletionCanceled: {
     subject: 'Your account is kept',
-    body: 'The deletion of your account is cancelled, and nothing was deleted.',
+    body: 'The deletion of your account is canceled, and nothing was deleted.',
   },
   welcome: {
     subject: 'Welcome aboard',

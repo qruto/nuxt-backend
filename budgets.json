@@ -1,12 +1,12 @@
 {
   "tarball": {
     "measured": {
-      "bytes": 12538506,
-      "files": 2579
+      "bytes": 10571108,
+      "files": 2116
     },
     "ceiling": {
-      "bytes": 13200000,
-      "files": 2708
+      "bytes": 11100000,
+      "files": 2222
     }
   },
   "install": {
@@ -21,7 +21,7 @@
   },
   "starter": {
     "measured": {
-      "bytes": 107397
+      "bytes": 106668
     },
     "ceiling": {
       "bytes": 113000
@@ -65,7 +65,7 @@
       },
       "build": {
         "pages": 88,
-        "words": 105810
+        "words": 105889
       },
       "test": {
         "pages": 7,
@@ -73,15 +73,15 @@
       },
       "ship": {
         "pages": 18,
-        "words": 30908
+        "words": 31089
       },
       "operate": {
         "pages": 9,
-        "words": 36363
+        "words": 36558
       },
       "reference": {
         "pages": 42,
-        "words": 170674
+        "words": 170890
       }
     },
     "ceiling": {
@@ -99,11 +99,11 @@
       },
       "ship": {
         "pages": 19,
-        "words": 32500
+        "words": 32700
       },
       "operate": {
         "pages": 10,
-        "words": 38200
+        "words": 38400
       },
       "reference": {
         "pages": 45,

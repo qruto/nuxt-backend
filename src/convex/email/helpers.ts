@@ -29,7 +29,7 @@ export function linkBlocks(url: string, label: string, { t }: Pick<EmailRenderCo
 
 /**
  * Where a request came from, in the reader's language: `Requested from
- * Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET.` Each
+ * Chrome on macOS, near Lisbon, Portugal, on 27 Oct 2026, 14:02 WET.` Each
  * part the request did not give is left out; the time is always there, in
  * the requester's time zone when the host named one, else in UTC. The code
  * emails name it, so a person can tell a request that is not theirs.
