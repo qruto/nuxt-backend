@@ -211,11 +211,7 @@ export const claim = mutation({
     const file = storageId ? await ctx.db.system.get('_storage', storageId) : null
     if (!storageId || !file) return { invalid: 'missing' as const }
     // A file the component keeps for itself, or one already kept, is never claimed again.
-    const taken = await recordOf(ctx, storageId)
-      ?? await ctx.db.query('files').withIndex('servedId', q => q.eq('servedId', storageId)).first()
-      ?? await ctx.db.query('accountExports').withIndex('storageId', q => q.eq('storageId', storageId)).first()
-      ?? await ctx.db.query('accountExportParts').withIndex('storageId', q => q.eq('storageId', storageId)).first()
-    if (taken) return { invalid: 'claimed' as const }
+    if (await isKept(ctx, storageId)) return { invalid: 'claimed' as const }
     if (file.size > maxSize) return { invalid: 'too_large' as const }
     const refused = await overQuota(ctx, holder, limits, file.size)
     if (refused) return { refused }
@@ -226,6 +222,23 @@ export const claim = mutation({
     await registerQuotaCounters(ctx, counters)
     await ctx.scheduler.runAfter(0, internal.storage.check, { storageId })
     return { size: file.size }
+  },
+})
+
+/**
+ * Whether an upload may still be claimed, asked before anything reads it:
+ * `missing` for an id with no file, `claimed` for one the component keeps,
+ * anyone's, and `null` when a claim may take it.
+ */
+export const unclaimable = query({
+  args: { storageId: v.string() },
+  returns: v.union(v.null(), v.literal('missing'), v.literal('claimed')),
+  handler: async (ctx, { storageId: id }) => {
+    const storageId = storageIdOf(ctx, id)
+    if (!storageId) return 'missing' as const
+    // Asked first: a checked file's upload is gone, and its id still names the copy kept in its place.
+    if (await isKept(ctx, storageId)) return 'claimed' as const
+    return await ctx.db.system.get('_storage', storageId) ? null : 'missing' as const
   },
 })
 

@@ -659,6 +659,25 @@ describe('acceptUpload', () => {
     expect(await coverOf(t, id)).toBe(fileId)
   })
 
+  test('never sends a file that is kept already, or gone, to the content check', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const stranger = await asUser(t)
+    const id = await author.mutation(ref.create, { title: 'Monday' })
+    const fileId = await upload(t, png())
+    await author.action(ref.acceptCover, { id, fileId })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    safety.read.length = 0
+
+    const theirs = await stranger.mutation(ref.create, { title: 'Tuesday' })
+    expect(await refusal(stranger.action(ref.acceptCover, { id: theirs, fileId }))).toMatchObject({ code: 'invalid_input', data: { field: 'file', reason: 'upload_claimed' } })
+    const gone = await upload(t, png())
+    await t.run(ctx => ctx.runMutation(components.backend.storage.discard, { storageId: gone }))
+    expect(await refusal(stranger.action(ref.acceptCover, { id: theirs, fileId: gone }))).toMatchObject({ code: 'invalid_input', data: { field: 'file', reason: 'upload_gone' } })
+    expect(safety.read).toEqual([])
+    expect(await author.query(ref.getFileUrl, { storageId: fileId })).toMatch(/^https:/)
+  })
+
   test('stops at the check: no content check is paid for, and the upload stays', async () => {
     const t = appUnderTest()
     const author = await asUser(t)
