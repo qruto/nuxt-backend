@@ -80,6 +80,8 @@ export interface DeployDeps {
   doctor: () => Promise<PreflightFinding[]>
   /** Why the host's build would not ship the backend; null when it does or cannot be told. */
   buildAdvice: string | null
+  /** Whether the app has `botid` installed: without it nothing signs a proof. */
+  botCheck: boolean
   print: (line: string) => void
 }
 
@@ -126,8 +128,6 @@ interface DeployState {
   /** Keys only the developer holds, as given this run: never stored but on production. */
   billingToken?: string
   emailKey?: string
-  /** The proof secret generated this run, for the host's half. */
-  proofSecret?: string
   url?: string | null
   hostNames?: string[] | null
   stopped: boolean
@@ -266,28 +266,51 @@ async function providerKeyStep(state: DeployState, name: keyof typeof PROVIDER_K
   await writeStep(state, base, name, value, 'set on production')
 }
 
+/** Why this run sets no proof secret, or that both halves are there; `null` where it makes the pair. */
+function protectionSettled({ deps, names, hostNames }: DeployState): Pick<DeployStep, 'outcome' | 'detail'> | null {
+  const deployed = names.has('PROTECTION_PROOF_SECRET')
+  if (deps.host.kind !== 'vercel') {
+    return { outcome: 'skipped', detail: deployed ? 'set on production; off Vercel nothing signs a proof, so set it on your host by hand or rely on the challenge keys' : 'off Vercel nothing signs a proof: set the challenge keys instead (/docs/build/auth/sign-in/bots)' }
+  }
+  if (!hostNames) return { outcome: 'skipped', detail: 'the Vercel project\'s env could not be read (vercel env ls production): check your Vercel login and run deploy again' }
+  if (hostNames.includes('PROTECTION_PROOF_SECRET')) {
+    return deployed
+      ? { outcome: 'unchanged', detail: 'PROTECTION_PROOF_SECRET is on production and in the app\'s env' }
+      : { outcome: 'skipped', detail: 'the Vercel project holds one production lacks: remove it there (vercel env rm PROTECTION_PROOF_SECRET production), and run deploy again for a new pair' }
+  }
+  if (deployed) return null
+  if (!deps.botCheck) return { outcome: 'skipped', detail: 'botid is not installed, so the app would sign no proof and production would refuse every sign-in code: npm install botid, and run deploy again' }
+  if (!hostNames.includes('NUXT_PUBLIC_BACKEND_URL')) return null
+  return { outcome: 'skipped', detail: 'the app is live, and would sign no proof until it is deployed again: set PROTECTION_PROOF_SECRET in the Vercel project, redeploy the app, then set the same value on production (/docs/build/auth/sign-in/bots#on-vercel)' }
+}
+
 /**
  * 6. The bot check's proof secret, on Vercel, where BotID signs proofs: one
  * value on production and in the app's production env. A half the other
  * lacks is replaced by a new pair, since the existing value is never read.
+ *
+ * Once production holds the secret, it refuses every sign-in code asked for
+ * without a proof. So it is set only for an app that signs them: one with
+ * `botid` installed, whose host has the secret first, and that is not live
+ * yet, since a running app signs none until its next deploy.
  */
 async function protectionStep(state: DeployState): Promise<void> {
   const base = { id: 'protection-secret', capability: 'protection', title: 'The bot check\'s proof secret' } as const
-  const { host } = state.deps
-  const deployed = state.names.has('PROTECTION_PROOF_SECRET')
-  if (host.kind !== 'vercel') {
-    return record(state, { ...base, outcome: 'skipped', detail: deployed ? 'set on production; off Vercel nothing signs a proof, so set it on your host by hand or rely on the challenge keys' : 'off Vercel nothing signs a proof: set the challenge keys instead (/docs/build/auth/sign-in/bots)' })
-  }
-  if (state.hostNames === null) return record(state, { ...base, outcome: 'skipped', detail: 'the Vercel project\'s env could not be read (vercel env ls production): check your Vercel login and run deploy again' })
-  const onHost = state.hostNames!.includes('PROTECTION_PROOF_SECRET')
-  if (deployed && onHost) return record(state, { ...base, outcome: 'unchanged', detail: 'PROTECTION_PROOF_SECRET is on production and in the app\'s env' })
-  if (onHost) return record(state, { ...base, outcome: 'skipped', detail: 'the Vercel project holds one production lacks: remove it there (vercel env rm PROTECTION_PROOF_SECRET production), and run deploy again for a new pair' })
+  const settled = protectionSettled(state)
+  if (settled) return record(state, { ...base, ...settled })
   if (state.options.dryRun) return record(state, { ...base, outcome: 'planned', detail: 'would generate PROTECTION_PROOF_SECRET for production and the app' })
+  const replaced = state.names.has('PROTECTION_PROOF_SECRET')
   const secret = generateSecret()
+  // The app's half first: a proof nobody asks for harms nothing, and a missing one locks everyone out.
+  try {
+    await state.deps.host.addEnv('PROTECTION_PROOF_SECRET', secret)
+  }
+  catch (error) {
+    return record(state, { ...base, outcome: 'failed', detail: `PROTECTION_PROOF_SECRET: ${error instanceof Error ? error.message : String(error)}` })
+  }
   const error = await write(state, 'PROTECTION_PROOF_SECRET', secret)
   if (error) return record(state, { ...base, outcome: 'failed', detail: error })
-  state.proofSecret = secret
-  record(state, { ...base, outcome: 'done', detail: 'PROTECTION_PROOF_SECRET generated and set on production; the app\'s half follows with its env' })
+  record(state, { ...base, outcome: 'done', detail: `PROTECTION_PROOF_SECRET generated, and set on production and in the Vercel project${replaced ? '. Redeploy the app now: until then it signs with no secret, and codes are refused' : ''}` })
 }
 
 /**
@@ -344,8 +367,9 @@ async function billingStep(state: DeployState): Promise<string | null> {
   }
   catch (error) {
     const said = providerFailure(error, state.billingToken)
-    if (failureOf(error).code === 'credits-not-carried') {
-      record(state, { ...base, outcome: 'skipped', detail: said }, { kind: 'person', fix: 'npx nuxt-backend billing resync --prod --yes' })
+    const { code, fix } = failureOf(error)
+    if (code === 'credits-not-carried') {
+      record(state, { ...base, outcome: 'skipped', detail: said }, { kind: 'person', fix: fix ?? 'npx nuxt-backend billing resync --prod --yes' })
       return null
     }
     record(state, { ...base, outcome: 'failed', detail: error instanceof CommandFailure ? said : `${said}: check the billing access token and the network, and run deploy again` }, kindOf(error))
@@ -545,7 +569,6 @@ async function hostValues(state: DeployState): Promise<Array<{ name: string, val
   const wanted: Array<{ name: string, value: () => Promise<string> }> = []
   if (!names.includes('NUXT_PUBLIC_BACKEND_URL') && url) wanted.push({ name: 'NUXT_PUBLIC_BACKEND_URL', value: async () => url })
   if (!names.includes('CONVEX_DEPLOY_KEY')) wanted.push({ name: 'CONVEX_DEPLOY_KEY', value: () => state.deps.backend.createDeployKey() })
-  if (state.proofSecret) wanted.push({ name: 'PROTECTION_PROOF_SECRET', value: async () => state.proofSecret! })
   return wanted
 }
 

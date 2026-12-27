@@ -67,6 +67,7 @@ beforeEach(() => {
     'keys:rotate': () => ({ expired: 2 }),
     'keys:retire': () => ({ removed: 2 }),
     'access:staleInvites': () => ({ count: 0, more: false }),
+    'keys:sealed': () => ({ rows: [], cursor: null }),
   }
   deployment.calls.length = 0
   lines = []
@@ -147,6 +148,7 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect(deployment.calls.map(call => call.args)).toEqual([
       ['env', 'get', 'AUTH_SECRET'],
       ['run', '--component', 'backend', 'access:staleInvites', JSON.stringify({ keyVersion: VERSION, now: NOW })],
+      ['run', '--component', 'backend', 'keys:sealed', JSON.stringify({ keyVersion: VERSION, cursor: null })],
       ['run', '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: VERSION })],
       ['env', 'set', 'AUTH_SECRET'],
     ])

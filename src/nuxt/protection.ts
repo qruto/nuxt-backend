@@ -1,8 +1,7 @@
-import { createRequire } from 'node:module'
-import { join } from 'node:path'
 import { addPlugin, addServerHandler, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { nitroAliases } from '../aliases'
+import { botIdInstalled } from '../botid'
 import { readEnvFiles } from '../deployment'
 import { logger } from './logger'
 
@@ -21,17 +20,6 @@ function onVercel(nuxt: Nuxt): boolean {
 
 /** The BotID entry points the runtime imports. */
 const BOTID_ENTRIES = ['botid/client/core', 'botid/server'] as const
-
-/** Whether `botid` resolves from the app's root, as its build would find it. */
-export function botIdInstalled(rootDir: string): boolean {
-  try {
-    createRequire(join(rootDir, 'package.json')).resolve('botid')
-    return true
-  }
-  catch {
-    return false
-  }
-}
 
 /**
  * Register bot protection. Nothing here is a switch: on Vercel BotID runs,

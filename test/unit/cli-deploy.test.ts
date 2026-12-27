@@ -130,6 +130,7 @@ function deps(production: ReturnType<typeof fakeProduction>, overrides: Partial<
     migrate,
     doctor,
     buildAdvice: null,
+    botCheck: true,
     print: line => printed.push(line),
     ...overrides,
   }
@@ -193,7 +194,7 @@ describe('nuxt-backend deploy', () => {
     expect(run.billingSync).toHaveBeenCalledWith({ environment: 'production', production: true, accessToken: BILLING_TOKEN, dryRun: false })
     expect(run.emailWebhook).toHaveBeenCalledWith(EMAIL_KEY, 'https://happy-otter-123.convex.site/email/events', { dryRun: false })
     // The app's half: the backend URL, a deploy key for its build, and the same proof secret as production's.
-    expect([...added.keys()]).toEqual(['NUXT_PUBLIC_BACKEND_URL', 'CONVEX_DEPLOY_KEY', 'PROTECTION_PROOF_SECRET'])
+    expect([...added.keys()]).toEqual(['PROTECTION_PROOF_SECRET', 'NUXT_PUBLIC_BACKEND_URL', 'CONVEX_DEPLOY_KEY'])
     expect(added.get('NUXT_PUBLIC_BACKEND_URL')).toBe(PROD_URL)
     expect(added.get('CONVEX_DEPLOY_KEY')).toBe(DEPLOY_KEY)
     expect(added.get('PROTECTION_PROOF_SECRET')).toBe(production.env.get('PROTECTION_PROOF_SECRET'))
@@ -320,6 +321,26 @@ describe('nuxt-backend deploy', () => {
     const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
     expect(exitCode).toBe(1)
     expect(outcomes(report)).toMatchObject({ 'site-url': 'failed', 'backend': 'skipped' })
+  })
+
+  // Production refuses every code without a proof once it holds the secret.
+  it('turns the bot check on only for an app that signs proofs: botid installed, not live yet, and its own half set first', async () => {
+    const without = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
+    const skipped = await deployed({ dryRun: false, sandbox: false }, deps(without, { botCheck: false }).deps)
+    expect(skipped.report.steps.find(step => step.id === 'protection-secret')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('npm install botid') })
+    expect(without.env.has('PROTECTION_PROOF_SECRET')).toBe(false)
+
+    const live = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
+    const running = fakeHost('vercel', ['NUXT_PUBLIC_BACKEND_URL', 'CONVEX_DEPLOY_KEY'])
+    const kept = await deployed({ dryRun: false, sandbox: false }, deps(live, { host: running.host }).deps)
+    expect(kept.report.steps.find(step => step.id === 'protection-secret')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('the app is live') })
+    expect([live.env.has('PROTECTION_PROOF_SECRET'), running.added.has('PROTECTION_PROOF_SECRET')]).toEqual([false, false])
+
+    const refusing = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
+    const host: DeployHost = { ...fakeHost().host, addEnv: () => Promise.reject(new Error('vercel env add: not logged in')) }
+    const failed = await deployed({ dryRun: false, sandbox: false }, deps(refusing, { host }).deps)
+    expect(outcomes(failed.report)['protection-secret']).toBe('failed')
+    expect(refusing.env.has('PROTECTION_PROOF_SECRET')).toBe(false)
   })
 
   it('names what to set on a host other than Vercel', async () => {

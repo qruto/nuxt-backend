@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTH_SECRET_WINDOW_MS, parseAuthSecret } from '../../src/convex/core/secrets'
 import { runRotate, type RotateDeps } from '../../src/cli/rotate'
+import type { SealedAuthenticator } from '../../src/cli/reseal'
+import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
 import { ended } from '../helpers/cli-outcome'
 
@@ -29,6 +31,9 @@ afterEach(() => {
 function deployment(env: Record<string, string>) {
   const writes: Array<[string, string]> = []
   const calls: string[] = []
+  /** What the deployment holds of authenticator apps, and what the command wrote back. */
+  const apps: SealedAuthenticator[] = []
+  const resealed: SealedAuthenticator[] = []
   const deps: RotateDeps = {
     getEnv: async (_root, name) => env[name] ?? null,
     setEnv: async (_root, name, value) => {
@@ -44,11 +49,22 @@ function deployment(env: Record<string, string>) {
       calls.push(`access:staleInvites ${keyVersion}`)
       return { count: 0, more: false }
     },
+    authenticators: () => ({
+      sealed: async () => {
+        calls.push('keys:sealed')
+        return { rows: apps.splice(0), cursor: null }
+      },
+      reseal: async (keyVersion, rows) => {
+        calls.push(`keys:reseal ${keyVersion}`)
+        resealed.push(...rows)
+        return rows.length
+      },
+    }),
     newSecret: () => NEW,
     now: () => NOW,
   }
   const lines: string[] = []
-  return { env, writes, calls, deps, lines, print: (line: string) => lines.push(line) }
+  return { env, writes, calls, apps, resealed, deps, lines, print: (line: string) => lines.push(line) }
 }
 
 /** A rotation as the command ends it, its failures among the lines a person reads. */
@@ -88,7 +104,7 @@ describe('env rotate AUTH_SECRET', () => {
     const later = deployment({ AUTH_SECRET: rotating })
     later.deps.now = () => NOW + AUTH_SECRET_WINDOW_MS
     const { output } = await rotate(rootDir, 'AUTH_SECRET', {}, later.print, later.deps)
-    expect(later.calls).toEqual([`access:staleInvites ${NOW / 1000}`, `keys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
+    expect(later.calls).toEqual([`access:staleInvites ${NOW / 1000}`, 'keys:sealed', `keys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
     expect(later.env.AUTH_SECRET).toBe(`${NOW / 1000}:${NEW}`)
     expect(output?.state).toBe('rotated')
   })
@@ -96,7 +112,7 @@ describe('env rotate AUTH_SECRET', () => {
   it('retires the old secret at once with --retire, after a leak', async () => {
     const d = deployment({ AUTH_SECRET: OLD })
     await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
-    expect(d.calls).toEqual(['set AUTH_SECRET', `keys:rotate ${NOW / 1000}`, `access:staleInvites ${NOW / 1000}`, `keys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
+    expect(d.calls).toEqual(['set AUTH_SECRET', `keys:rotate ${NOW / 1000}`, `access:staleInvites ${NOW / 1000}`, 'keys:sealed', `keys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
     expect(d.env.AUTH_SECRET).toBe(`${NOW / 1000}:${NEW}`)
   })
 
@@ -113,6 +129,35 @@ describe('env rotate AUTH_SECRET', () => {
     }
     expect((await rotate(rootDir, 'AUTH_SECRET', { retire: true }, failed.print, failed.deps)).exitCode).toBe(0)
     expect(failed.lines.join('\n')).toContain('could not be counted')
+  })
+
+  it('moves authenticator apps to the current secret before the old one retires, whichever secret they were made under', async () => {
+    const version = NOW / 1000 - AUTH_SECRET_WINDOW_MS / 1000
+    const d = deployment({ AUTH_SECRET: `${version}:${NEW},0:${OLD}` })
+    const bare = async (data: string) => symmetricEncrypt({ key: OLD, data })
+    d.apps.push({ id: 'ada', secret: await bare('ADA-KEY'), backupCodes: await bare('["a-1"]') }, { id: 'eve', secret: 'not-encrypted' })
+    expect((await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)).exitCode).toBe(0)
+    expect(d.calls.indexOf(`keys:reseal ${version}`)).toBeLessThan(d.calls.indexOf('set AUTH_SECRET'))
+    // The new secret alone opens them now.
+    const key = { keys: new Map([[version, NEW]]), currentVersion: version }
+    expect(d.resealed.map(row => row.id)).toEqual(['ada'])
+    expect(await symmetricDecrypt({ key, data: d.resealed[0]!.secret! })).toBe('ADA-KEY')
+    expect(await symmetricDecrypt({ key, data: d.resealed[0]!.backupCodes! })).toBe('["a-1"]')
+    expect(d.lines.join('\n')).toContain('1 moved, 1 no live secret opens')
+    expect(d.lines.join('\n')).not.toContain('ADA-KEY')
+  })
+
+  it('keeps the old secret when the apps could not move, except after a leak', async () => {
+    const down = () => ({ sealed: () => Promise.reject(new Error('offline')), reseal: async () => 0 })
+    const due = `${NOW / 1000 - AUTH_SECRET_WINDOW_MS / 1000}:${NEW},0:${OLD}`
+    const kept = deployment({ AUTH_SECRET: due })
+    expect((await rotate(rootDir, 'AUTH_SECRET', {}, kept.print, { ...kept.deps, authenticators: down })).exitCode).not.toBe(0)
+    expect(kept.env.AUTH_SECRET).toBe(due)
+    expect(kept.lines.join('\n')).toContain('was not retired')
+    const leaked = deployment({ AUTH_SECRET: OLD })
+    expect((await rotate(rootDir, 'AUTH_SECRET', { retire: true }, leaked.print, { ...leaked.deps, authenticators: down })).exitCode).toBe(0)
+    expect(parseAuthSecret(leaked.env.AUTH_SECRET)!.previous).toEqual([])
+    expect(leaked.lines.join('\n')).toContain('can\'t sign in with it any more')
   })
 
   it('changes nothing on a dry run', async () => {
