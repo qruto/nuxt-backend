@@ -8,7 +8,7 @@ import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices,
 import type { ProviderFeature } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct, UsagePriceWrite } from '../../convex/billing/providers/provider'
-import { type ProviderIds, FLAG_REFUSED, isManaged, ownFirst, polarProvider, type SyncLogEntry } from './provider'
+import { type ProviderIds, FLAG_REFUSED, isManaged, keepSoldIds, ownFirst, polarProvider, type SyncLogEntry } from './provider'
 import type { PolarTarget, ProviderTarget } from './target'
 import { syncWebhookEndpoint, type ProvisionedWebhook } from './webhook'
 import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePlanQuotas, planQuotasFeatures, planQuotasKeys, recordQuotaKeys, refuseInvalidQuotas } from './quotas'
@@ -499,7 +499,9 @@ export async function syncBillingCatalog(
     ...derivedPassKeys(catalog),
   ])
   const droppedQuotas = new Set(droppedQuotasKeys(catalog))
-  log.push(...unpricedPlanProducts(catalog, managedProducts))
+  const unpriced = unpricedPlanProducts(catalog, managedProducts)
+  log.push(...unpriced)
+  keepSoldIds(ids, options.previous, Object.fromEntries(unpriced.map(({ id, key }) => [id!, key])))
   for (const [kind, items] of [['meter', heldMeters], ['product', managedProducts], ['feature', heldFeatures], ['checkout-field', heldCheckoutFields]] as const) {
     for (const { managed = false, ...item } of items) {
       if (managed && item.key && !knownKeys.has(item.key)) {

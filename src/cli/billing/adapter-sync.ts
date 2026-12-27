@@ -1,9 +1,9 @@
 import { inCatalogCurrency } from '../../convex/billing/adapter'
-import { type Catalog, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { type Catalog, CATALOG_INTERVALS, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { createBillingProvider } from '../../convex/billing/providers/index'
 import type { BillingProvider, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
-import { ownFirst, type ProviderIds, quoteRefusal, type SyncLogEntry } from './provider'
+import { keepSoldIds, ownFirst, type ProviderIds, quoteRefusal, type SyncLogEntry } from './provider'
 import { giftablePlans, refuseInvalidGifts } from './passes'
 import type { BillingSyncOptions, BillingSyncResult } from './sync'
 import { syncWebhookEndpoint } from './webhook'
@@ -99,8 +99,8 @@ function heldByKey(listed: readonly ProviderProduct[], adopt: Readonly<Record<st
 
 /**
  * Whether a changed price makes a new id at the provider: Stripe's prices
- * cannot change, so the sync makes a new one and archives the old, whose
- * subscribers stay on it.
+ * cannot change, so the sync makes a new one, and archives the old, whose
+ * subscribers stay on it, a sync later ({@link archiveReplaced}).
  */
 const NEW_ID_ON_PRICE: ReadonlySet<AdapterName> = new Set(['stripe'])
 
@@ -115,7 +115,7 @@ async function syncProduct(client: BillingProvider, wanted: Wanted, held: Provid
   if (!drift) return { entry: { action: 'exists', kind: 'product', key: wanted.key, id: held.id }, id: held.id }
   if (dryRun) {
     const repriced = NEW_ID_ON_PRICE.has(provider) && /\bprice\b/.test(drift)
-    const note = repriced ? `${drift}; a new price makes a new id: existing subscribers stay on the old price, which is archived and still read as ${wanted.key}` : drift
+    const note = repriced ? `${drift}; a new price makes a new id: existing subscribers stay on the old price, still read as ${wanted.key} and archived by the next sync` : drift
     return { entry: { action: 'would-update', kind: 'product', key: wanted.key, id: held.id, note }, id: held.id }
   }
   // Stripe answers a new price for a changed amount: the id the app sells changes with it.
@@ -128,8 +128,8 @@ async function syncProduct(client: BillingProvider, wanted: Wanted, held: Provid
  * made or brought in line through the provider's `catalog`, the retired
  * plans' archived, and the ids by catalog key for `billing.generated.ts`.
  * Nothing a subscriber still holds leaves the map: a retired plan's ids
- * stay under its keys, and an id a sync replaced (a Stripe price changed)
- * stays as `superseded`, with every one the last sync wrote (`previous`).
+ * stay under its keys, and an id that sells nothing any more (a Stripe price
+ * changed, an interval dropped) stays as `superseded` ({@link keepSoldIds}).
  * The webhook endpoint is made where the provider's API can (Stripe, Dodo).
  * A dry run reads and changes nothing.
  *
@@ -143,13 +143,15 @@ export async function syncAdapterCatalog(
   const log: SyncLogEntry[] = []
   const ids: ProviderIds = { products: {}, meters: {} }
   refuseInvalidGifts(catalog, new Set([...Object.keys(catalog.plans ?? {}), ...Object.keys(catalog.packs ?? {})]))
-  const kept = new KeptIds(ids, options.previous)
-  const held = heldByKey(ownFirst(await client.catalog.list(), options.previous).products, options.adopt)
+  const { products: listed } = ownFirst(await client.catalog.list(), options.previous)
+  const held = heldByKey(listed, options.adopt)
+  /** What each key's product at the provider was before this run. */
+  const sellable = sellableKeys(catalog)
+  const sold = Object.fromEntries([...held].filter(([key]) => sellable.has(key)).map(([key, { id }]) => [id, key]))
   for (const wanted of adapterProducts(catalog)) {
     const { entry, id } = await syncProduct(client, wanted, held.get(wanted.key), options.dryRun, options.provider)
     log.push(entry)
     if (id) ids.products[wanted.key] = id
-    kept.supersede(wanted.key, held.get(wanted.key)?.id)
   }
   // A plan's gift products: never sold on their own, so outside `products`, listed under `passes`.
   for (const { plan, months, wanted } of adapterGiftProducts(catalog, options.provider)) {
@@ -157,62 +159,39 @@ export async function syncAdapterCatalog(
     log.push(entry)
     if (id) ((ids.passes ??= {})[plan] ??= { months: {} }).months[String(months)] = id
   }
-  await retirePlans(client, catalog, held, kept, options.dryRun, log)
-  kept.close()
+  await retirePlans(client, catalog, { held, ids, previous: options.previous }, options.dryRun, log)
+  keepSoldIds(ids, options.previous, sold)
+  await archiveReplaced(client, listed, ids, options, log)
   const webhook = options.webhookUrl ? await syncWebhookEndpoint(client, options.provider, { url: options.webhookUrl, dryRun: options.dryRun, blocked: options.webhookBlocked }, log) : undefined
   return { log, ids, ...(webhook ? { webhook } : {}) }
 }
 
+/** The product keys the catalog's packs and plans may sell under, at every interval, priced or not: a gift's is none of them. */
+function sellableKeys(catalog: Catalog): Set<string> {
+  return new Set([...Object.keys(catalog.packs ?? {}), ...Object.keys(catalog.plans ?? {}).flatMap(plan => CATALOG_INTERVALS.map(interval => planProductKey(plan, interval)))])
+}
+
 /**
- * The ids a subscriber may still hold, kept in the map being written: an
- * id that sold a key before this run (held at the provider, or in the map
- * the last sync wrote) and sells nothing now is `superseded`, carried
- * forward with every one the last sync kept.
+ * Archive the prices an earlier sync replaced. Never in the sync that
+ * replaces one: the deployed app sells it until it is deployed with the
+ * new map, and Stripe opens no checkout on an archived price.
  */
-class KeptIds {
-  private readonly ids: ProviderIds
-  private readonly previous: ProviderIds | undefined
-  private readonly superseded: Record<string, string>
-
-  constructor(ids: ProviderIds, previous: ProviderIds | undefined) {
-    this.ids = ids
-    this.previous = previous
-    this.superseded = { ...previous?.superseded }
-  }
-
-  /** The id the last sync wrote for a key, if any. */
-  previousOf(key: string): string | undefined {
-    return this.previous?.products[key]
-  }
-
-  /** Keep the ids that sold `key` before this run, unless one is still its own. */
-  supersede(key: string, held: string | undefined): void {
-    for (const id of [held, this.previousOf(key)]) {
-      if (id && id !== this.ids.products[key]) this.superseded[id] = key
-    }
-  }
-
-  /** A retired plan's id, kept under its key; the id the last sync wrote for it, if another, stays as superseded. */
-  keep(key: string, id: string): void {
-    this.ids.products[key] = id
-    this.supersede(key, undefined)
-  }
-
-  /** Write the superseded ids into the map, but for one sold again (an adopt, or a price brought back). */
-  close(): void {
-    const selling = new Set(Object.values(this.ids.products))
-    const kept = Object.entries(this.superseded).filter(([id]) => !selling.has(id))
-    if (kept.length > 0) this.ids.superseded = Object.fromEntries(kept)
+async function archiveReplaced(client: BillingProvider, listed: readonly ProviderProduct[], ids: ProviderIds, { provider, previous, dryRun }: Pick<BillingSyncOptions, 'previous' | 'dryRun'> & { provider: AdapterName }, log: SyncLogEntry[]): Promise<void> {
+  if (!NEW_ID_ON_PRICE.has(provider)) return
+  for (const [id, key] of Object.entries(ids.superseded ?? {})) {
+    if (!previous?.superseded?.[id] || !listed.some(product => product.id === id && !product.archived)) continue
+    if (!dryRun) await client.catalog.archive(id)
+    log.push({ action: dryRun ? 'would-archive' : 'archived', kind: 'product', key, id, note: 'an earlier sync replaced it; subscribers keep it' })
   }
 }
 
 /** A retired plan's products stop selling: archived, never deleted, and still read by their keys. */
-async function retirePlans(client: BillingProvider, catalog: Catalog, held: Map<string, ProviderProduct>, kept: KeptIds, dryRun: boolean, log: SyncLogEntry[]): Promise<void> {
+async function retirePlans(client: BillingProvider, catalog: Catalog, { held, ids, previous }: { held: Map<string, ProviderProduct>, ids: ProviderIds, previous: ProviderIds | undefined }, dryRun: boolean, log: SyncLogEntry[]): Promise<void> {
   const retired = Object.entries(catalog.plans ?? {}).filter(([, plan]) => plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).map(interval => planProductKey(key, interval)))
   for (const key of retired) {
     const product = held.get(key)
-    const id = product?.id ?? kept.previousOf(key)
-    if (id) kept.keep(key, id)
+    const id = product?.id ?? previous?.products[key]
+    if (id) ids.products[key] = id
     if (!product || product.archived) continue
     if (!dryRun) await client.catalog.archive(product.id)
     log.push({ action: dryRun ? 'would-archive' : 'archived', kind: 'product', key, id: product.id })

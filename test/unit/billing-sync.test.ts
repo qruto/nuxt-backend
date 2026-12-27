@@ -1059,6 +1059,18 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
     expect(result.log.filter(entry => entry.action === 'warn')).toEqual([])
   })
 
+  it('keeps the id of an interval the catalog no longer prices for its subscribers, a sync later too', async () => {
+    const monthly: Catalog = { ...yearly, plans: { pro: { ...yearly.plans!.pro!, prices: { month: 2900 } } } }
+    vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month'), planProduct('prod_y', 'pro', 'year')]) as never)
+    const first = await syncBillingCatalog(monthly, options)
+    expect(first.ids.plans).toEqual({ pro: { month: 'prod_m' } })
+    expect(first.ids.superseded).toEqual({ prod_y: 'pro:year' })
+    // Archived in the dashboard since, and one an adopt replaced: both stay read as their plan.
+    vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month')]) as never)
+    const second = await syncBillingCatalog(monthly, { ...options, previous: first.ids, adopt: { pro: 'prod_mine' } })
+    expect(second.ids.superseded).toEqual({ prod_y: 'pro:year', prod_m: 'pro' })
+  })
+
   it('records a retired plan\'s adopted product and leaves it as it is', async () => {
     vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month')]) as never)
 
