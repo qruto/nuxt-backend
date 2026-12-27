@@ -216,6 +216,57 @@ describe('useConsents', () => {
       expect(calls.choose).toHaveBeenCalledWith({ purposes: ['preferences'], source: 'prompt' })
     })
 
+    // The other browser's own cookie won, so analytics and replay ran on there for up to six months.
+    it('stops what the person withdrew in another browser, and turns on nothing this one declined', async () => {
+      purposes.value = ['analytics', 'replay']
+      document.cookie = `${STORAGE_COOKIE}=analytics; path=/`
+      view.value = viewOf({ storage: ['analytics', 'replay'] })
+      const { storage } = inSetup(() => useConsents())
+      await flushPromises()
+      expect(storage.value).toEqual({ preferences: false, analytics: true, replay: false })
+      view.value = viewOf({ storage: [] })
+      await flushPromises()
+      expect(storage.value).toEqual({ preferences: false, analytics: false, replay: false })
+      expect(document.cookie).toContain(`${STORAGE_COOKIE}=none`)
+      expect(calls.choose).not.toHaveBeenCalled()
+    })
+
+    it('keeps a choice just made here while the ledger still says the one before, on every part of the page', async () => {
+      purposes.value = ['analytics']
+      view.value = viewOf({ storage: [] })
+      const manager = inSetup(() => useConsents())
+      const settings = inSetup(() => useConsents())
+      await flushPromises()
+      let saved = () => {}
+      calls.choose.mockImplementationOnce(() => new Promise<null>((resolve) => {
+        saved = () => {
+          view.value = viewOf({ storage: ['analytics'] })
+          resolve(null)
+        }
+      }))
+      const allowed = settings.allowStorage({ analytics: true })
+      await flushPromises()
+      expect(manager.storage.value.analytics).toBe(true)
+      saved()
+      await allowed
+      await flushPromises()
+      expect(manager.storage.value.analytics).toBe(true)
+      expect(calls.choose).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the choice of an administrator\'s browser alone while they visit an account', async () => {
+      purposes.value = ['analytics']
+      visiting.value = true
+      document.cookie = `${STORAGE_COOKIE}=analytics; path=/`
+      view.value = viewOf({ storage: [] })
+      inSetup(() => useConsents())
+      await flushPromises()
+      expect(document.cookie).toContain(`${STORAGE_COOKIE}=analytics`)
+      view.value = viewOf({ storage: null })
+      await flushPromises()
+      expect(calls.choose).not.toHaveBeenCalled()
+    })
+
     it('tells integrations the choice through the backend:storage hook', async () => {
       purposes.value = ['analytics']
       const heard = vi.fn()
