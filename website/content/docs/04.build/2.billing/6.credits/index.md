@@ -234,6 +234,8 @@ const pack = computed(() => packFor(props.need - props.balance, 'credits'))
 
 With `rollover: true` in a plan's `credits`, what is left stays. While a payment is failing, a plan gives no new credits.
 
+A plan gives its credits once per paid period. Someone who switches away and back within the period gets back what they had left, not a new allowance.
+
 ### Grant credits every month on a yearly plan
 
 A yearly plan grants a whole year of credits at once, and someone can use them all in the first week. `meterCycle: 'month'` spreads them:

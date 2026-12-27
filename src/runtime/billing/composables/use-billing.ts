@@ -193,9 +193,10 @@ export interface Credits {
 }
 
 /**
- * Pre-filled customer details for a checkout session, all still editable.
- * The email goes to every provider's checkout; the name where its checkout
- * takes one (`capabilities.prefillName`: Polar and Dodo).
+ * Pre-filled customer details for a checkout session.
+ * The email goes to every provider's checkout, except on Polar where people
+ * pay for themselves: there it is their account's. The name goes where the
+ * checkout takes one (`capabilities.prefillName`: Polar and Dodo).
  */
 export interface CheckoutPrefill {
   name?: string

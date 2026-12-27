@@ -1045,7 +1045,7 @@ interface CheckoutOptions {
   digitalConsent?: boolean // For a credit pack whose use starts at once, sold to people in the EU
 }
 
-// Pre-filled customer details for a checkout session, all still editable
+// Pre-filled customer details for a checkout session
 interface CheckoutPrefill {
   name?: string
   email?: string
