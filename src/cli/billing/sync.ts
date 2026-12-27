@@ -1,5 +1,5 @@
 import type { Catalog, CatalogInterval, CatalogPlan } from '../../convex/billing/catalog'
-import { isFreePlan, providerTrialOf, packPricesByCurrency, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
+import { isFreePlan, providerTrialOf, packPricesByCurrency, passPurchaseKey, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
 import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from './discounts'
 import { addCurrencyPrices } from './prices'
 import { derivedPassKeys, productKeys, refuseInvalidGifts, syncPassProducts } from './passes'
@@ -8,7 +8,7 @@ import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices,
 import type { ProviderFeature } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct, UsagePriceWrite } from '../../convex/billing/providers/provider'
-import { type ProviderIds, FLAG_REFUSED, isManaged, keepSoldIds, ownFirst, polarProvider, type SyncLogEntry } from './provider'
+import { type ProviderIds, FLAG_REFUSED, isManaged, keepSoldIds, ownFirst, polarProvider, stillAdopted, type SyncLogEntry } from './provider'
 import type { PolarTarget, ProviderTarget } from './target'
 import { syncWebhookEndpoint, type ProvisionedWebhook } from './webhook'
 import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePlanQuotas, planQuotasFeatures, planQuotasKeys, recordQuotaKeys, refuseInvalidQuotas } from './quotas'
@@ -110,6 +110,16 @@ export interface BillingSyncResult {
   webhook?: ProvisionedWebhook
 }
 
+/** Each gift product the last sync wrote, by its catalog key (`pro-gift-3`). */
+function passIdsByKey(previous: ProviderIds | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(previous?.passes ?? {}).flatMap(([plan, { months }]) => Object.entries(months).map(([length, id]) => [passPurchaseKey(plan, Number(length)), id])))
+}
+
+/** Each meter the last sync wrote, by its catalog key. */
+function meterIdsByKey(previous: ProviderIds | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(previous?.meters ?? {}).map(([key, { meterId }]) => [key, meterId]))
+}
+
 /**
  * The managed products this app sells: those whose id the last sync wrote
  * or `adopt` names, and the one found for each key of the catalog. Any
@@ -168,7 +178,7 @@ export async function syncBillingCatalog(
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
   const ids: ProviderIds = { products: {}, meters: {} }
-  const { dryRun, adopt } = options
+  const { dryRun, previous } = options
   refuseDerivedKeyCollisions(catalog)
   refuseUnpricedPlans(catalog)
   refuseInvalidPrices(catalog)
@@ -180,7 +190,11 @@ export async function syncBillingCatalog(
   // --- What the provider holds (one list per kind) ---
   const heldMeters = await provider.meters.list()
   const heldFeatures = await provider.features.list()
-  const { products: managedProducts, own } = ownFirst((await provider.catalog.list()).filter(product => product.managed), options.previous)
+  const heldProducts = await provider.catalog.list()
+  const { products: managedProducts, own } = ownFirst(heldProducts.filter(product => product.managed), previous)
+  /** Catalog key → the provider object it sells as it is: what `--adopt` names, and each product an earlier run adopted. */
+  const adopt = { ...stillAdopted({ ...previous?.products, ...passIdsByKey(previous) }, heldProducts), ...options.adopt }
+  const adoptedMeters = { ...stillAdopted(meterIdsByKey(previous), heldMeters), ...options.adopt }
   // Only read when the catalog declares any, so a token without the
   // `custom_fields` scope keeps working for catalogs that don't use them.
   const heldCheckoutFields = catalog.customFields ? await provider.checkoutFields.list() : []
@@ -199,9 +213,9 @@ export async function syncBillingCatalog(
     const record = (meterId: string) => {
       ids.meters[key] = { meterId, eventName, ...(property ? { property } : {}), ...(meter.unit ? { unit: meter.unit } : {}) }
     }
-    if (adopt[key]) {
-      record(adopt[key])
-      log.push({ action: 'adopted', kind: 'meter', key, id: adopt[key] })
+    if (adoptedMeters[key]) {
+      record(adoptedMeters[key])
+      log.push({ action: 'adopted', kind: 'meter', key, id: adoptedMeters[key] })
       continue
     }
     const existing = heldMeters.find(item => isManaged(item, key))
@@ -233,9 +247,9 @@ export async function syncBillingCatalog(
   // --- Checkout fields (attached to products further down) ---
   const checkoutFieldIdByKey = new Map<string, string>()
   for (const [key, field] of Object.entries(catalog.customFields ?? {})) {
-    if (adopt[key]) {
-      checkoutFieldIdByKey.set(key, adopt[key])
-      log.push({ action: 'adopted', kind: 'checkout-field', key, id: adopt[key] })
+    if (options.adopt[key]) {
+      checkoutFieldIdByKey.set(key, options.adopt[key])
+      log.push({ action: 'adopted', kind: 'checkout-field', key, id: options.adopt[key] })
       continue
     }
     const existing = heldCheckoutFields.find(item => isManaged(item, key))
@@ -486,7 +500,8 @@ export async function syncBillingCatalog(
       ids,
       currency,
       dryRun,
-      adopt,
+      adopt: options.adopt,
+      previous: previous?.discounts,
       log,
     })
   }
@@ -501,7 +516,7 @@ export async function syncBillingCatalog(
   const droppedQuotas = new Set(droppedQuotasKeys(catalog))
   const unpriced = unpricedPlanProducts(catalog, managedProducts)
   log.push(...unpriced)
-  keepSoldIds(ids, options.previous, Object.fromEntries(unpriced.map(({ id, key }) => [id!, key])))
+  keepSoldIds(ids, previous, Object.fromEntries(unpriced.map(({ id, key }) => [id!, key])))
   for (const [kind, items] of [['meter', heldMeters], ['product', managedProducts], ['feature', heldFeatures], ['checkout-field', heldCheckoutFields]] as const) {
     for (const { managed = false, ...item } of items) {
       if (managed && item.key && !knownKeys.has(item.key)) {

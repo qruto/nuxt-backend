@@ -293,6 +293,25 @@ describe('the grant', () => {
     expect(await creditsOf(ada)).toBe(500)
   })
 
+  // The referral was voided as if the account were erased, and the reward lost.
+  test('is paid to a referrer whose personal workspace others joined, and waits a day at a time for one who owns none', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
+    const mate = await asUser(t, { email: 'mate@example.com', workspace: ada.workspaceId!, workspaceRole: 'member' })
+    expect(mate.workspaceId).toBe(ada.workspaceId)
+    const role = (value: string) => t.mutation(components.backend.adapter.updateMany, { input: { model: 'member', where: [{ field: 'userId', value: ada.userId }], update: { role: value } }, paginationOpts: { cursor: null, numItems: 10 } } as never)
+    await role('member')
+    vi.setSystemTime(Date.now() + 21 * DAY)
+    await sweep()
+    expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
+    await role('owner')
+    vi.setSystemTime(Date.now() + DAY + HOUR)
+    await sweep()
+    await settle()
+    expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
+    expect(await creditsOf(ada)).toBe(500)
+  })
+
   test('is not paid to a referrer banned before the hold ends: the referral is voided, and its slot goes to the next one', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const bob = await asUser(t, { email: 'bob@example.com' })

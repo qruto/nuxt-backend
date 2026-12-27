@@ -11,6 +11,7 @@ import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/s
 import { needsAttention } from './alerts.js'
 import { grantCreditsIn, lapseSubscriptionIn, planGrantLeft, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
+import { confirmConsentIn } from './subscriptions.js'
 import { claimOf, logDelivery } from './webhooks.js'
 
 // The one mutation a verified billing delivery runs through
@@ -93,7 +94,7 @@ const vDeliveredEvent = v.union(
   vApplicableEvent,
   v.object({ type: v.literal('customer.deleted'), provider: vBillingProvider, customerId: v.string() }),
   v.object({ type: v.literal('checkout.expired'), provider: vBillingProvider, checkoutId: v.string(), amount: v.optional(v.union(v.null(), v.number())) }),
-  v.object({ type: v.literal('checkout.completed'), provider: vBillingProvider, checkoutId: v.string(), orderId: vNullableString }),
+  v.object({ type: v.literal('checkout.completed'), provider: vBillingProvider, checkoutId: v.string(), orderId: vNullableString, subscriptionId: v.optional(vNullableString) }),
   v.object({ type: v.literal('refetch'), provider: vBillingProvider, kind: v.union(v.literal('subscription'), v.literal('order'), v.literal('refund')), id: v.string(), productId: v.optional(v.string()) }),
 )
 
@@ -377,7 +378,10 @@ async function writeNotices(ctx: MutationCtx, provider: BillingProviderName, eve
   for (const event of events) {
     if (event.type === 'customer.deleted') await deleteCustomerLink(ctx, provider, event.customerId, now)
     if (event.type === 'checkout.expired') written += Number(await expireCheckoutById(ctx, provider, event.checkoutId, now, quiet, event.amount ?? null))
-    if (event.type === 'checkout.completed') await completeCheckout(ctx, provider, event.checkoutId, event.orderId, now)
+    if (event.type !== 'checkout.completed') continue
+    await completeCheckout(ctx, provider, event.checkoutId, event.orderId, now)
+    // Its charge names no checkout, so nothing else confirms the renewal consent it showed.
+    if (event.subscriptionId) await confirmConsentIn(ctx, { checkoutId: event.checkoutId, subscriptionId: event.subscriptionId, at: now, provider })
   }
   return written
 }

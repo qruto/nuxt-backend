@@ -76,6 +76,18 @@ export function keepSoldIds(ids: ProviderIds, previous: ProviderIds | undefined,
   if (kept.length > 0) ids.superseded = Object.fromEntries(kept)
 }
 
+/**
+ * The objects of one kind an earlier run adopted (`--adopt`), by catalog
+ * key: an id the last sync wrote for a key, whose object the provider still
+ * lists without the package's tag. An adopted object is never tagged, so
+ * its id is all that says a key sells it: without this the next run would
+ * make a second one, and leave those who pay for the first behind.
+ */
+export function stillAdopted(previous: Readonly<Record<string, string>>, listed: ReadonlyArray<{ id: string, managed?: boolean }>): Record<string, string> {
+  const untagged = new Set(listed.filter(item => !item.managed).map(item => item.id))
+  return Object.fromEntries(Object.entries(previous).filter(([, id]) => untagged.has(id)))
+}
+
 export interface SyncLogEntry {
   action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'detached' | 'would-detach' | 'archived' | 'would-archive' | 'drift' | 'warn'
   kind: 'meter' | 'feature' | 'product' | 'webhook' | 'checkout-field' | 'currency' | 'discount'

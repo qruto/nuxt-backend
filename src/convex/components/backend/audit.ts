@@ -78,7 +78,9 @@ export const record = mutation({
     if (!late?.overtaken) await beside(() => notifyEvent(ctx, { ...recorded, at: now }, notify as NotificationPlan | undefined, deliver ? { deliver } : {}), error => logBackend('warn', 'notifications.deliver_failed', `Notifications for ${event.type} ${id} were not delivered; the event is recorded.`, error))
     // A billing event starts and stops the lifecycle flows it names, unless it was overtaken.
     if (event.type.startsWith('billing.') && !late?.overtaken) {
-      await beside(() => onLifecycleSignal(ctx, { type: event.type, ...(event.entityId ? { entityId: event.entityId } : {}), ...(event.data ? { data: event.data } : {}) }), error => logBackend('warn', 'email.lifecycle_failed', `The lifecycle flows did not hear of ${event.type} ${id}; the event is recorded.`, error))
+      // Billed on its own, an account is the event's subject, and names no entity.
+      const entityId = event.entityId ?? event.subjectId
+      await beside(() => onLifecycleSignal(ctx, { type: event.type, ...(entityId ? { entityId } : {}), ...(event.data ? { data: event.data } : {}) }), error => logBackend('warn', 'email.lifecycle_failed', `The lifecycle flows did not hear of ${event.type} ${id}; the event is recorded.`, error))
     }
     // The growth funnel counts it.
     await beside(() => countEvent(ctx, recorded, { ...(activation ? { activation } : {}), ...(forward ? { forward } : {}) }), error => logBackend('warn', 'funnel.count_failed', `The growth funnel did not count ${event.type} ${id}; the event is recorded.`, error))

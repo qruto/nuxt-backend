@@ -24,9 +24,9 @@ export async function seedLegacyRow(t: AnyTest, table: 'billingEntitlements' | '
   return await t.mutation(refs().testKit.putRecord, { table, row })
 }
 
-/** Link `customerId` to `entityId`, as the first delivery for the entity does. */
-export async function seedRecordCustomer(t: AnyTest, entityId: string, customerId: string): Promise<void> {
-  await t.mutation(refs().testKit.linkCustomer, { provider: provider(), entityId, customerId })
+/** Link `customerId` to `entityId`, as the first delivery for the entity does, at the provider the app sells through or the one `at` names. */
+export async function seedRecordCustomer(t: AnyTest, entityId: string, customerId: string, at = provider()): Promise<void> {
+  await t.mutation(refs().testKit.linkCustomer, { provider: at, entityId, customerId })
 }
 
 /** A subscription row; `fields` override the defaults: active on `productId`, its month started a minute ago. */

@@ -827,7 +827,7 @@ export type DeliveredEvent
   = | ApplicableEvent
     | { type: 'customer.deleted', provider: BillingProviderName, customerId: string }
     | { type: 'checkout.expired', provider: BillingProviderName, checkoutId: string, amount?: number | null }
-    | { type: 'checkout.completed', provider: BillingProviderName, checkoutId: string, orderId: string | null }
+    | { type: 'checkout.completed', provider: BillingProviderName, checkoutId: string, orderId: string | null, subscriptionId?: string | null }
     | ({ type: 'refetch', provider: BillingProviderName, productId?: string } & Refetch)
 
 /**

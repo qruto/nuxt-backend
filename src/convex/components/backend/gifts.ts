@@ -366,23 +366,29 @@ export const getByOrder = query({
  * The personal workspace of a user, the billing entity a gift is bought from
  * and claimed into by default: the workspace the sign-in hook made for them
  * (its slug starts `personal-<their id>`) that they still own, with no other
- * member. `null` when they have none.
+ * member. `null` when they have none, unless `orOwned` takes one they own
+ * with others in it: the one made for them first, else the oldest. A
+ * referral reward lands there, since it is theirs to give.
  */
 export const personalEntity = query({
-  args: { userId: v.string() },
+  args: { userId: v.string(), orOwned: v.optional(v.boolean()) },
   returns: v.union(v.string(), v.null()),
-  handler: async (ctx, { userId }) => {
+  handler: async (ctx, { userId, orOwned }) => {
     const prefix = `personal-${userId.toLowerCase()}`
+    const owned: Array<{ id: string, own: boolean }> = []
     for await (const member of ctx.db.query('member').withIndex('userId', q => q.eq('userId', userId))) {
       if (!member.role.split(',').some(role => role.trim() === 'owner')) continue
       const id = ctx.db.normalizeId('organization', member.organizationId)
       const workspace = id ? await ctx.db.get('organization', id) : null
-      if (!workspace?.slug.startsWith(prefix)) continue
+      if (!workspace) continue
+      const own = workspace.slug.startsWith(prefix)
+      owned.push({ id: member.organizationId, own })
+      if (!own) continue
       // Personal only while its owner is its one member: one others joined is shared.
       const members = await ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', member.organizationId)).take(2)
       if (members.length === 1) return member.organizationId
     }
-    return null
+    return orOwned ? (owned.find(each => each.own) ?? owned[0])?.id ?? null : null
   },
 })
 

@@ -5,6 +5,7 @@ import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFlags, depl
 import { isHttpUrl } from '../../diagnostics/preflight'
 import { CommandFailure } from '../failure'
 import type { Environment } from './provider'
+import { RESYNC_ENTITY_MAX } from './resync'
 import { type DeployedProvider, readDeployedProvider } from './target'
 
 // Where `billing sync` writes: the deployment the Convex CLI acts on, read
@@ -45,38 +46,48 @@ export async function readSyncDeployment(rootDir: string, prod: boolean): Promis
   return { url: spec?.url ?? null, envNames, billingEnvironment: environment, billingProvider }
 }
 
+/** The credit balances a deployment still keeps under Polar's meter ids: a user's or a workspace's, and the ids of the app's own entities (its `resolveEntity`) that have one. */
+export interface BalancesLeft {
+  left: boolean
+  own: string[]
+}
+
 /**
- * Whether a page of the entitlements has a user's or a workspace's credit
- * balance under one of `meterIds`, and the cursor of the next page. One of
- * an entity that is gone is left out: no resync visits it.
+ * The {@link BalancesLeft} of one page of the entitlements under one of
+ * `meterIds`, and the cursor of the next page. A user or a workspace that
+ * is gone is left out: no resync visits it. An id of neither kind is the
+ * app's own entity, which `billing resync --entity` visits.
  */
 export const balancesLeftQuery = (meterIds: string[], cursor: string | null): string => `const read = await ctx.db.query("billingEntitlements").paginate({ numItems: 1000, cursor: ${JSON.stringify(cursor)} })
+const own = []
 for (const row of read.page) {
   if (!row.meters.some(meter => meter.balance > 0 && ${JSON.stringify(meterIds)}.includes(meter.meterId))) continue
   const id = ctx.db.normalizeId("organization", row.userId) ?? ctx.db.normalizeId("user", row.userId)
-  if (id && await ctx.db.get(id)) return { left: true, next: null }
+  if (!id) own.push(row.userId)
+  else if (await ctx.db.get(id)) return { left: true, own: [], next: null }
 }
-return { left: false, next: read.isDone ? null : read.continueCursor }`
+return { left: false, own: own.slice(0, ${RESYNC_ENTITY_MAX}), next: own.length > 0 || read.isDone ? null : read.continueCursor }`
 
 /**
- * Whether the deployment still keeps a credit balance under one of Polar's
- * meter ids, as 0.6 cached it: `billing resync` moves each to the
+ * The credit balances the deployment still keeps under Polar's meter ids,
+ * as 0.6 cached them, `null` for none: `billing resync` moves each to the
  * catalog's meter. A deployment the backend was never pushed to keeps none;
  * one that cannot be read stops the command, since a guess could cost a
  * customer their credits.
  */
-export async function balancesLeft(rootDir: string, prod: boolean, meterIds: string[], run: typeof runConvex = runConvex): Promise<boolean> {
+export async function balancesLeft(rootDir: string, prod: boolean, meterIds: string[], run: typeof runConvex = runConvex): Promise<BalancesLeft | null> {
   let cursor: string | null = null
   try {
     for (;;) {
       const { stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', '--inline-query', balancesLeftQuery(meterIds, cursor)])
-      const page = JSON.parse(stdout) as { left: boolean, next: string | null }
-      if (page.left || page.next === null) return page.left
-      cursor = page.next
+      const { left, own, next } = JSON.parse(stdout) as BalancesLeft & { next: string | null }
+      if (left || own.length > 0) return { left, own }
+      if (next === null) return null
+      cursor = next
     }
   }
   catch (error) {
-    if (error instanceof ConvexCliError && error.components) return false
+    if (error instanceof ConvexCliError && error.components) return null
     throw new CommandFailure({ code: 'credits-unread', kind: 'unanswered', message: `the deployment could not be read for credit balances 0.6 left there, which this sync would empty, so nothing was synced: ${error instanceof Error ? error.message : String(error)}` })
   }
 }

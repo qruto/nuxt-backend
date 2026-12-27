@@ -447,11 +447,12 @@ async function refuseBeforeResync(rootDir: string, { environment, prod, provider
   const meters = Object.values((await loadGenerated(rootDir))[environment]?.polar?.meters ?? {}).flatMap(({ meterId }) => meterId ? [meterId] : [])
   if (meters.length === 0) return
   const left = await (deps.balancesLeft ?? balancesLeft)(rootDir, prod, meters).catch((error: unknown) => {
-    if (dryRun) return false
+    if (dryRun) return null
     throw error
   })
   if (!left) return
-  throw refusal('the deployment still keeps credit balances as 0.6 cached them from Polar, and this sync takes them back there. Push the backend and run `upgrade`, then `billing resync`; sync once the deployment\'s log says `billing.resync_done`.', { code: 'credits-not-carried', fix: `npx nuxt-backend billing resync${prod ? ' --prod --yes' : ''}` })
+  const entities = left.left ? '' : ` --entity ${left.own.join(',')}`
+  throw refusal('the deployment still keeps credit balances as 0.6 cached them from Polar, and this sync takes them back there. Push the backend and run `upgrade`, then `billing resync`; sync once the deployment\'s log says `billing.resync_done`. The app\'s own entities are resynced by their ids.', { code: 'credits-not-carried', fix: `npx nuxt-backend billing resync${entities}${prod ? ' --prod --yes' : ''}` })
 }
 
 /**
