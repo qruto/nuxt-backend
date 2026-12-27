@@ -24,7 +24,7 @@ import { moderationProcessorsOf } from './auth/account/legal.js'
 import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index.js'
 import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
-import { setupAuth } from './auth/index.js'
+import { type AuthInstance, setupAuth } from './auth/index.js'
 import type { AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
 import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuthOptions, BillingOptions, EmailOptions, EventsOptions, NotificationsOptions, ReferralsOptions, StorageOptions } from './core/options.js'
 import { setupBilling } from './billing/index.js'
@@ -50,6 +50,7 @@ import { type Notifications, type NotificationsComponents, setupNotifications } 
 import { type Audit, type AuditComponents, type BackendEvent, setupAudit, type SetupAuditOptions } from './events/index.js'
 import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
 import { defineFlags, type FlagDefinitions } from './flags/rules.js'
+import { setupLimits } from './core/limits.js'
 import { type BackendRetention, createRetention } from './core/retention.js'
 import { registerBackendRoutes } from './core/routes.js'
 
@@ -333,7 +334,7 @@ interface BackendFunctions {
 }
 
 /** The auth instance and the factory of its Better Auth server, for an HTTP action of your own. */
-type BackendAuth = Pick<ReturnType<typeof setupAuth<RegisteredDataModel>>, 'authComponent' | 'createAuth'>
+type BackendAuth = AuthInstance<RegisteredDataModel>
 
 /** The email domain, with the sequences it sends. */
 interface BackendEmail extends Email {
@@ -605,6 +606,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const administrators = administratorsOf(options.admin)
 
   const limits = setupRateLimiter(components, checkedLimits(options.limits))
+  const limitNames = Object.keys({ ...DEFAULT_LIMITS, ...options.limits })
   const limiter = limits as AnyLimiter
   const workflows = setupWorkflows(components)
   // Bound late: the events domain needs the inbox, which needs this one. Read when an event is recorded, long after this call.
@@ -637,10 +639,11 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     ...authHooks(hooks, presence),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
-  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }), forward: events.forward })
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
   const webhooks = setupWebhooks(components, { ...administrators, audit: events })
+  const limitReads = setupLimits(components, { limiter: limits, names: limitNames, ...ownBilling })
   const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
   // What `backend.search` checks a signed-in caller with.
@@ -653,7 +656,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collectApis(forwarded, { account, admin, webhooks, notifications, events, access, waitlist, flags, storage, billing, ai, referrals, presence })
+  collectApis(forwarded, { account, admin, webhooks, notifications, events, access, waitlist, flags, limits: limitReads, storage, billing, ai, referrals, presence })
 
   setBackend({
     forwarded,

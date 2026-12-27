@@ -7,7 +7,6 @@ import type { Composable } from './shared'
 /** The in-app inbox. */
 export const inbox: readonly Composable[] = [
   { name: 'useNotifications', from: './runtime/email/composables/use-notifications' },
-  { name: 'useNotificationInbox', from: './runtime/email/composables/use-notification-inbox' },
 ]
 
 /** Push on a device, the install prompt, and announcements. */

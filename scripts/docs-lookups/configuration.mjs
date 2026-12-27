@@ -139,11 +139,7 @@ export function labelGroups() {
   return blocks(Object.entries(LABELS).map(([group, tree]) => blocks(
     `### \`${group}\``,
     docs[group],
-    table(['Message', 'English', 'Params', 'Forms'], leaves(tree, [group]).map(({ path, message }) => {
-      const params = [...new Set([...message.matchAll(/\{(\w+)\}/g)].map(([, name]) => name))]
-      const forms = message.split('|').length
-      return [code(messageName(path)), code(message), codes(params, ''), forms > 1 ? String(forms) : '']
-    })),
+    table(['Message', 'English'], leaves(tree, [group]).map(({ path, message }) => [code(messageName(path)), code(message)])),
   )))
 }
 

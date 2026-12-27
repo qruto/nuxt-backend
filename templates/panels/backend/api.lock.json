@@ -71,6 +71,7 @@
     "getOnboarding": "query 5151b7eb8536aa97 ce2f7399bce03d27 user",
     "getPricing": "query d79be52005dcce59 730eb83e1f4441ce public",
     "getPushConfig": "query 5151b7eb8536aa97 c8884188451dbeb5 public",
+    "getRateLimit": "query c65d613d63397626 729acd4392d77006 user",
     "getReferralPreview": "query 7ce6507fc4db4d21 517d04abd964a46c public",
     "getReferrals": "query 5151b7eb8536aa97 23ef16a8e663221b user",
     "getSandboxInbox": "action 4065713dec16fc26 c3a8800622905a08 public",

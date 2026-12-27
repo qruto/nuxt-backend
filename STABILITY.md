@@ -155,7 +155,7 @@ Nuxt `^4.7.0` and Node `>=24.11.0`. Nuxt 5 is not supported yet: the package's s
 | `@convex-dev/presence` | `^0.4.0` | presence |
 | `@convex-dev/rag` | `^0.7.8` | knowledge search |
 
-`convex`'s floor is the highest one a bundled package asks for. The Backend tab works with Nuxt DevTools 3.x. Every week CI installs the packed package into the starter and the examples with the newest Nuxt and Convex, builds them, and serves a page from each.
+`convex`'s floor is the highest one a bundled package asks for. The Backend tab works with Nuxt DevTools 4.x. Every week CI installs the packed package into the starter and the examples with the newest Nuxt and Convex, builds them, and serves a page from each.
 
 ## Not covered
 

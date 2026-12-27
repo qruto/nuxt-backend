@@ -14,7 +14,7 @@
     // No declaration maps: they only served go-to-definition into sources an
     // app does not edit. The JavaScript maps stay in local builds, where test
     // coverage reads through them to src/convex; `prepack` strips them from
-    // the package (scripts/build-convex-component.mjs --strip-maps).
+    // the package (scripts/slim-package.mjs).
     "declarationMap": false
   },
   "include": ["src/convex/**/*"],

@@ -315,6 +315,8 @@ Sync the backend's env from `.env` and `.env.local` onto the deployment. On a de
 
 Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new value goes in beside the old, both are accepted for a window, then the old one is retired. A webhook secret is rotated at the provider too, through the adapter's `rotateSecret` for `BILLING_WEBHOOK_SECRET`. Where a provider makes one only in its dashboard (Stripe, Dodo, Creem), the command changes nothing, reports a `manual` step and exits `3`.
 
+`AUTH_SECRET` takes the session signing key with it: every version of the secret has its own, and Convex reads the new one at once. After an upgrade, push your backend before you rotate: until then, Convex can refuse new sessions for up to ten minutes after the command.
+
 | Flag | Effect |
 |---|---|
 | `--retire` | `AUTH_SECRET` only: retire the old value now, after a leak |
@@ -332,7 +334,7 @@ Push `billing.catalog.ts` to the provider, archive what the catalog dropped, and
 | Flag | Effect |
 |---|---|
 | `--prod` | Sync the live catalog, and write the production deployment |
-| `--env <environment>` | `sandbox` or `production`: the billing environment, where it is not the deployment's own. `--prod --env sandbox` syncs the test catalog for the production deployment of a [demo](/docs/ship/deploy/staging) |
+| `--env <environment>` | `sandbox` or `production`: the billing environment, where it is not the deployment's own. `--prod --env sandbox` syncs the test catalog for the production deployment of a [demo](/docs/ship/deploy/previews#deploy-a-demo-or-staging-app) |
 | `--webhook <url>` | Point the webhook endpoint elsewhere than the deployment's `/billing/events`; `off` leaves it alone |
 | `--force` | Store the endpoint's secret over a `BILLING_WEBHOOK_SECRET` the deployment already holds |
 | `--adopt <key>=<id>` | Take over objects the provider already has, each by its catalog key and id, comma-separated |

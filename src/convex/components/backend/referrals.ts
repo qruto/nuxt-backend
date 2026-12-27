@@ -13,9 +13,11 @@ import {
   type ReferralState,
   type ReferralVoidReason,
 } from '../../billing/referrals/rules.js'
+import { isSandboxAddress } from '../../core/delivery.js'
+import { isLive } from '../../core/environment.js'
 import { sha256Hex } from '../../core/tokens.js'
 import type { Doc } from './_generated/dataModel.js'
-import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { env, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { vReferralTerms } from './schema.js'
 import { keepWake } from './wake.js'
 import { attributeReferral } from './funnel.js'
@@ -229,6 +231,14 @@ const vClaimed = v.union(
 )
 
 /**
+ * The person behind an address: its mailbox. Outside production the email
+ * provider's test addresses are kept whole, as each `delivered+<label>` is
+ * an account of its own there and one mailbox to the rule, so none could
+ * refer another (the free trial counts them the same way: `trialAddress`).
+ */
+const personOf = (email: string) => (!isLive(env.BACKEND_ENVIRONMENT) && isSandboxAddress(email) ? email.trim().toLowerCase() : mailboxOf(email))
+
+/**
  * Claim a code for an account. Never an error for a code that cannot be
  * used: it is ignored (`claimed: false` and why) and the sign-up goes on.
  * The first referral claimed wins; an account older than a day is past
@@ -250,9 +260,9 @@ export const claim = mutation({
     const now = Date.now()
     if (!referred || !referrer || referrer.banned) return { claimed: false as const, reason: 'invalid' as const }
     if (now - referred.createdAt > REFERRAL_CLAIM_WINDOW_MS) return { claimed: false as const, reason: 'too_late' as const }
-    if (mailboxOf(referred.email) === mailboxOf(referrer.email)) return { claimed: false as const, reason: 'self_referral' as const }
+    if (personOf(referred.email) === personOf(referrer.email)) return { claimed: false as const, reason: 'self_referral' as const }
     // A mailbox is referred once: an account erased and made again with the address claims nothing.
-    const mailbox = await sha256Hex(mailboxOf(referred.email))
+    const mailbox = await sha256Hex(personOf(referred.email))
     if (await ctx.db.query('referrals').withIndex('mailbox', q => q.eq('mailbox', mailbox)).first()) return { claimed: false as const, reason: 'already_claimed' as const }
     const draft = { code, referrerId: row.ownerId, referredId: userId }
     const flags = await flagsOf(ctx, draft, await burstBefore(ctx, code, now))

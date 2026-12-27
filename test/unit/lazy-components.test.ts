@@ -22,15 +22,14 @@ const loads = globalThis as { __probeLoads?: number }
 
 /**
  * The lazy module for a fresh copy of the probe (so no other test has loaded
- * it), written where the bundler can import it, over the probe's `exported`
- * export.
+ * it), written where the bundler can import it.
  */
-async function lazyProbe(exported = 'Probe'): Promise<Component> {
+async function lazyProbe(): Promise<Component> {
   mkdirSync(generated, { recursive: true })
   const stem = join(generated, `probe-${Date.now()}-${Math.random().toString(36).slice(2)}`)
   copyFileSync(join(fixture, 'probe.ts'), `${stem}.ts`)
-  writeFileSync(`${stem}.lazy.mjs`, lazyComponentModule('Probe', exported, `${stem}.ts`))
-  return ((await import(/* @vite-ignore */ `${stem}.lazy.mjs`)) as { Probe: Component }).Probe
+  writeFileSync(`${stem}.lazy.mjs`, lazyComponentModule(`${stem}.ts`))
+  return ((await import(/* @vite-ignore */ `${stem}.lazy.mjs`)) as { default: Component }).default
 }
 
 const app = (component: Component) => createSSRApp({ render: () => h(component, { label: 'Ada' }, () => ' signed in') })
@@ -49,20 +48,11 @@ describe('a lazy component', () => {
     expect(loads.__probeLoads).toBe(before + 1)
   })
 
-  it('wraps a default export under the component\'s name', async () => {
-    expect(await renderToString(app(await lazyProbe('default')))).toBe(MARKUP)
-  })
-
-  it('refuses a name a module cannot export', () => {
-    expect(() => lazyComponentModule('chat-thread', 'default', '/x.ts')).toThrow(/not a component name/)
-  })
-
-  it('writes the path and the export as literals no script element or line ends inside', () => {
-    const code = lazyComponentModule('Probe', 'de\u2028fault', '/a</script>.ts')
+  it('writes the path as a literal no script element or line ends inside', () => {
+    const code = lazyComponentModule('/a</script>\u2028.ts')
     expect(code).not.toContain('</script>')
     expect(code).not.toMatch(/[\u2028\u2029]/)
-    expect(code).toContain('import("/a\\u003c/script\\u003e.ts")')
-    expect(code).toContain('module["de\\u2028fault"]')
+    expect(code).toContain('import("/a\\u003c/script\\u003e\\u2028.ts")')
   })
 
   it('renders on the server what the component renders', async () => {

@@ -1,5 +1,5 @@
 // What a `provider/model` id looks like, as the AI Gateway names its models:
-// `openai/gpt-5-mini`, `anthropic/claude-sonnet-4.5`. One pattern for the
+// `openai/gpt-5-mini`, `anthropic/claude-sonnet-5.6`. One pattern for the
 // runtime, which refuses any other id where it is configured, and for
 // doctor, which reads the ids a backend names from its source. Both are
 // literals, written with the same id inside: a provider (letters, digits,

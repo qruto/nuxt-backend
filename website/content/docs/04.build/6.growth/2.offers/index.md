@@ -1,13 +1,13 @@
 ---
 title: Run a promotion
-description: "Write a discount in your catalog: 20% off for three months, or a price only your early users get. Show its real terms, and apply it at checkout or to someone who already subscribes."
+description: "Write a discount in your catalog: 20% off for three months, or a price only your early users get. Show its real terms, apply it at checkout or to someone who already subscribes, and share a link that carries it and says which campaign brought the customer."
 kind: how-to
 capability: billing
 playground: /playground/pricing
 api: /docs/reference/api/billing
 source: src/convex/billing/catalog.ts
 navigation:
-  title: Promotions
+  title: Promotions and links
   icon: i-lucide-badge-percent
 ---
 
@@ -89,7 +89,76 @@ const { checkout } = useBilling()
 
 If the offer has ended or this person already used it, the checkout is refused as `invalid_input` with `field: 'discount'`. Call it again without the discount to sell at the normal price. The pricing page does that by itself. Only one discount counts at a time.
 
-To put it in a newsletter, share a [campaign link](/docs/build/growth/offers/campaign-links).
+To put it in a newsletter, share a [campaign link](#share-campaign-links).
+
+## Share campaign links
+
+Add the code and the campaign to the address of your pricing page:
+
+```text
+https://example.com/pricing?discount=LAUNCH20&utm_source=newsletter&utm_medium=email&utm_campaign=autumn
+```
+
+That is all. Someone who follows it sees the offer, signs in, pays with the discount, and the order remembers the campaign.
+
+### What the link carries
+
+- **`discount`** is the code of a promotion. Leave it out if you only want to count.
+- **`utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`** say where the link was. Other tools use the same names. Describe the campaign in them, never the person.
+
+An old link keeps working. When the code has ended, people see and pay the normal price, and nothing tells them a discount failed.
+
+### Use it in your own checkout buttons
+
+The pricing page reads the link by itself. On a page of yours, pass it on:
+
+```vue [app/pages/launch.vue]
+<script setup lang="ts">
+const { checkoutOptions, attribution } = useCampaign()
+const { checkout } = useBilling()
+</script>
+
+<template>
+  <p v-if="attribution?.campaign === 'autumn'">
+    Welcome, newsletter readers.
+  </p>
+  <button type="button" @click="checkout({ plan: 'studio' }, checkoutOptions)">
+    Get Studio
+  </button>
+</template>
+```
+
+Here a code that no longer works refuses the checkout, as `invalid_input` on `discountCode`. Call `checkout` again without the code to sell anyway.
+
+### Read the results
+
+- **In your admin console**, [Measure growth](/docs/build/growth/measure#see-where-they-came-from) shows how many people each campaign brought, up to the first payment.
+- **At the provider**, each order carries the `utm_` values.
+- **In your own code**, the [billing hook](/docs/build/billing/events#run-your-code-on-an-event) has them:
+
+```ts [backend/backend.ts]
+hooks: {
+  'billing:event': async (ctx, event) => {
+    if (event.type !== 'order.paid') return
+    const campaign = event.order.metadata.utm_campaign
+    if (campaign) await ctx.runMutation(internal.campaigns.count, { campaign, eventId: event.id })
+  },
+},
+```
+
+### Test a campaign link
+
+```ts [tests/campaign.spec.ts]
+import { expect, test } from '@playwright/test'
+
+test('a campaign survives the sign-in', async ({ page }) => {
+  await page.goto('/pricing?discount=LAUNCH20&utm_source=newsletter&utm_campaign=autumn')
+  await page.getByRole('button', { name: /sign in to subscribe/i }).first().click()
+  await expect(page).toHaveURL(/utm_campaign/)
+})
+```
+
+Then pay with the test card, and find `utm_campaign` on the order in your provider's dashboard.
 
 ## Pick one per customer
 
@@ -166,6 +235,10 @@ This is not legal advice ([Subscription law](/docs/ship/compliance/subscriptions
 - **People who already subscribe don't see the promotion**, because switching plans takes no discount.
 - **It stays with the subscription** when someone changes plan, also to a plan it wasn't for. `doctor` warns you when that can happen in the provider's portal.
 - **Cancelling ends it.** Someone who comes back after the offer pays the normal price.
+- **Campaign links set no cookie.** The campaign stays in the address and is gone when the visitor leaves. Say in your privacy notice that the values go to your payment provider with an order.
+- **A `utm_` value is cut at 100 characters.**
+- **Guessing codes doesn't work.** After ten wrong ones in an hour, codes are refused for a while ([Rate limits](/docs/ship/security/rate-limits)).
+- **Clicks on a campaign link aren't counted here.** Your newsletter tool does that.
 
 ## Test it
 
@@ -183,7 +256,7 @@ Then pay with the test card in the sandbox, and look for the discount on the ord
 
 ## Related
 
-- [Share campaign links](/docs/build/growth/offers/campaign-links): a link that carries the code.
 - [Customize the pricing page](/docs/build/billing/pricing-page): where the offer shows.
 - [Handle cancellations and win people back](/docs/build/growth/engage/cancel-flow): an offer for people who leave.
 - [Catalog files](/docs/reference/configuration/catalogs): every field of a discount.
+- [Measure growth](/docs/build/growth/measure): which campaign brought paying people.

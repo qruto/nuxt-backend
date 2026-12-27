@@ -3,6 +3,7 @@ import { backendError, defineBackend } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { components, internal } from './_generated/api'
 import { internalAction } from './_generated/server'
+import { activation } from './activation'
 import catalog from './billing.catalog'
 import { products } from './billing.generated'
 import { config } from './config.generated'
@@ -114,6 +115,9 @@ export const backend = defineBackend({
       },
     },
   },
+  // The first tasks of a new account (activation.ts), and the event that counts as
+  // activated in the admin console's funnel.
+  events: { checklist: activation, activation: 'app.strip_ready' },
   // Panels' colours and topics, and the languages its emails are written in,
   // by each account's own: the package's translations, as the site runs
   // without @nuxtjs/i18n.
@@ -129,6 +133,9 @@ export const backend = defineBackend({
       },
     },
     locales: ['en', 'de', 'es', 'fr', 'ru'],
+    // The contact page (app/pages/contact.vue): the admin console's Inbox tab keeps the
+    // messages. `to` would also send each to your team's address.
+    contact: {},
   },
   // The strip-ready event strips.ts records becomes a notification in the
   // inbox, an email, and a push to each device that allowed them. Its words
@@ -142,8 +149,7 @@ export const backend = defineBackend({
     },
   },
   // A flag of the app's own, for the admin console's Flags tab to turn on
-  // and roll out. The strips page shows its example ideas to everyone, so no
-  // page reads it yet.
+  // and roll out: the strips page reads it with `useFlag`.
   flags: {
     ideaExamples: {
       default: false,
@@ -164,8 +170,25 @@ export const backend = defineBackend({
   // product sells one currency (Stripe, Dodo, Creem), only the catalog's own
   // prices are sold, and the pricing page offers no other.
   // `lifecycle` turns on what a provider leaves to the app: the EU withdrawal
-  // button in the settings, and an email before a year renews.
-  billing: { catalog, products, lifecycle: { withdrawal: true, renewalReminders: true } },
+  // button in the settings, an email before a year renews, and one offer to
+  // someone who cancels, by the reason they give. An offer the provider
+  // can't make (Polar alone pauses and discounts) is never shown.
+  billing: {
+    catalog,
+    products,
+    lifecycle: {
+      withdrawal: true,
+      renewalReminders: true,
+      saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } },
+    },
+  },
+  // Bring a friend (app/pages/invite-friends.vue): the friend's first payment
+  // is cheaper, and once the hold is over (30 days, in case it is refunded)
+  // the one who shared gets a pack of credits.
+  referrals: {
+    rewards: { referred: { discount: 'friend' }, referrer: { pack: 'credits100' } },
+    caps: { perReferrer: 20, perMonth: 500 },
+  },
   // Moderation refuses a flagged photo (strips.ts); each image a job step
   // stores carries a signed C2PA manifest. A strip costs cents, so 5 dollars
   // a UTC day holds a busy demo day; the sandbox refuses AI without a limit.

@@ -136,10 +136,10 @@ export type JobEnd = {
   free: boolean
 }
 
-/** The app's `'job:ended'` hook, as `defineBackend` hands it to the queue. @internal */
+/** The app's `'job:ended'` hook, as `defineBackend` hands it to the queue. */
 export type OnJobEnd = (ctx: GenericMutationCtx<GenericDataModel>, end: JobEnd) => unknown
 
-/** What the queue is built with: the app's options, and what `defineBackend` adds. @internal */
+/** What the queue is built with: the app's options, and what `defineBackend` adds. */
 export type QueueOptions = JobQueueOptions & { ai: Ai, onJobEnd?: OnJobEnd }
 
 /** Where a model's limit starts, and the range it adapts within, in calls a minute. */

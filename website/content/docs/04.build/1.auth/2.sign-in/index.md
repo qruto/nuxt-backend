@@ -99,7 +99,7 @@ This page covers the three everyday steps. A real one needs markup for every ste
 | `waitlisted` | Reads their place, while the app has a [waitlist](/docs/build/growth/launch/waitlist). | | `invite-code`, if they have one |
 | `undeliverable` | Reads that their address [can't receive email](/docs/build/email/delivery#addresses-that-stopped). | `goTo('request-code')` | `request-code` |
 
-`two-factor` appears for an account that added an [authenticator app](/docs/build/auth/accounts/security#an-authenticator-app). The person has ten minutes to finish it.
+`two-factor` appears for an account that added an [authenticator app](/docs/build/auth/accounts#an-authenticator-app). The person has ten minutes to finish it.
 
 ### Options and fields
 
@@ -122,7 +122,7 @@ This page covers the three everyday steps. A real one needs markup for every ste
 | `waitlist` | The person's place on the waitlist. |
 | `lastMethod` | How this browser last signed in: `'passkey'`, `'email-otp'` or `null`. |
 | `goTo(step)`, `reset()` | Moves to a step, or starts over with empty fields. |
-| `bind` | Attributes for your own inputs and buttons, labels and accessibility included ([Build on the composables](/docs/build/ui/customize/headless)). |
+| `bind` | Attributes for your own inputs and buttons, labels and accessibility included ([Build on the composables](/docs/build/ui/customize/parts#build-on-the-composables)). |
 
 ## Passkeys
 
@@ -144,7 +144,7 @@ When someone removes a passkey on `/security`, or changes their name or address,
 
 ### Passkey-only accounts
 
-A person with a passkey can turn email codes off for their account, so someone who gets into their mailbox can't sign in. They do it on `/security`, and [Manage passkeys and sessions](/docs/build/auth/accounts/security#passkey-only) covers that side. At sign-in:
+A person with a passkey can turn email codes off for their account, so someone who gets into their mailbox can't sign in. They do it on `/security`, and [Manage passkeys and sessions](/docs/build/auth/accounts#passkey-only) covers that side. At sign-in:
 
 - **A code request looks normal but sends no code.** The email says that this account uses a passkey. The page shows strangers the same answer as always, so it never reveals how an account signs in.
 - **"Lost your passkey?" starts a recovery.** The person types their address and the recovery code they saved. They must then save a new passkey within fifteen minutes. Until they do, the session can save that passkey or sign out, and nothing else.
@@ -184,7 +184,7 @@ An action never throws. The flow stays on its step with the reason in `error`, s
 
 ## Test it
 
-End to end, read the code from the [dev inbox](/docs/test/dev-inbox). The email takes a moment to arrive, so poll for it ([Run end-to-end tests](/docs/test/e2e)):
+End to end, read the code from the [dev inbox](/docs/test/sandboxes#read-test-mail-in-the-dev-inbox). The email takes a moment to arrive, so poll for it ([Run end-to-end tests](/docs/test/e2e)):
 
 ```ts [tests/sign-in.spec.ts]
 import { execFileSync } from 'node:child_process'

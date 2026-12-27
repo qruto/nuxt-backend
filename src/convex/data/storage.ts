@@ -33,6 +33,7 @@ import {
   stripImageMetadata,
   verifyFileUrl,
 } from './files.js'
+import type { RunQueryCtx } from '../billing/types/base.js'
 import type { BillingDomain } from '../billing/types/surface.js'
 import type { ModerationCtx, ModerationInput, ModerationSubject } from '../ai/moderation.js'
 import type { AdapterFindOne } from '../core/policy.js'
@@ -237,7 +238,10 @@ export interface SetupStorageOptions {
   /** How many files and how many bytes the billing entity (else the workspace, else the account) may keep. */
   quota?: { files?: StorageQuota, bytes?: StorageQuota }
   /** The app's billing, which a quota key needs. */
-  billing?: Pick<BillingDomain, 'requireEntity' | 'getQuota' | 'plansAllowing'>
+  billing?: Pick<BillingDomain, 'requireEntity' | 'getQuota'> & {
+    /** The plans on sale whose quota allows `needed`, by catalog key. */
+    plansAllowing: (ctx: RunQueryCtx, quota: string, needed: number) => Promise<string[]>
+  }
   /**
    * The app's rate limiter, whose `upload` limit bounds upload URLs and
    * whose `write` limit every signed-in write spends. Default: the

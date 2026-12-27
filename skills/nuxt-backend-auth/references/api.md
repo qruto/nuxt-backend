@@ -32,6 +32,13 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
 | `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
+
+## Headless composables
+
+A component without its markup, for one you draw yourself. Not auto-imported: import it, and its types, from `#backend/headless`.
+
+| Composable | What it does |
+|---|---|
 | `useAccessDenied()` | `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account). |
 | `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
 | `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did. |

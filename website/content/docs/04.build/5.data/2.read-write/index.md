@@ -299,12 +299,12 @@ const backend = useBackendClient()
 const strips = await backend.query(api.strips.list, {})
 ```
 
-The [client reference](/docs/reference/nuxt/client) lists the rest. Server routes have no client: use the [server helpers](/docs/build/data/read-write/server-rendering#call-the-backend-from-a-nitro-route).
+The [client reference](/docs/reference/nuxt#backend-client) lists the rest. Server routes have no client: use the [server helpers](/docs/build/data/read-write/server-rendering#call-the-backend-from-a-nitro-route).
 
 ## Related
 
 - [Render data on the server](/docs/build/data/read-write/server-rendering): pages that arrive with their data.
 - [Handle errors](/docs/build/data/read-write/errors): why a call was refused.
-- [Protect backend functions](/docs/build/auth/access/functions): who may call what.
+- [Protect backend functions](/docs/build/auth/access#protect-backend-functions): who may call what.
 - [Keep counts and sums](/docs/build/data/read-write/aggregates): numbers without reading every row.
 - [Composables](/docs/reference/nuxt/composables): the full reference.

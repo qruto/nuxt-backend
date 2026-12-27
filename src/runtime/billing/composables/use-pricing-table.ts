@@ -488,7 +488,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   const trialText = (trial: PlanTrial): string =>
     t(`trial.${trial.interval}` as LabelKey<BackendLabels['pricing']>, { count: trial.count })
 
-  const offersTrial = (plan: ResolvedPlan): boolean => plan.trial != null && !plan.isCurrent && billing.canTrial.value
+  // A session is known before the billing answers: until it does, the server's render and the browser's first one offer no trial alike.
+  const offersTrial = (plan: ResolvedPlan): boolean => plan.trial != null && !plan.isCurrent && billing.canTrial.value && (billing.isReady.value || !isAuthenticated.value)
 
   /** What a plan card's action area shows: a sign-in link, a note, or the plan's own button. */
   function planAction(plan: ResolvedPlan): PlanAction {

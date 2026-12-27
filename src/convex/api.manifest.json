@@ -857,6 +857,17 @@
       }
     },
     {
+      "name": "getRateLimit",
+      "domain": "limits",
+      "kind": "query",
+      "visibility": "public",
+      "args": "c65d613d63397626",
+      "returns": "729acd4392d77006",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
       "name": "getReferralPreview",
       "domain": "referrals",
       "kind": "query",

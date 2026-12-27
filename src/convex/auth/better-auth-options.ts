@@ -108,8 +108,6 @@ function openedSession(session: Record<string, unknown>, activeOrganizationId: s
  * The one place the auth options are assembled: the auth domain builds every
  * auth instance through it, per request ctx. Tests call it with a memory
  * adapter to run real flows.
- *
- * @internal
  */
 export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>(
   database: ReturnType<ReturnType<typeof createClient>['adapter']>,

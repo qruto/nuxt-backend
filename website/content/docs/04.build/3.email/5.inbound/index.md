@@ -3,6 +3,7 @@ title: Receive email
 description: "Let people answer your emails, write to a workspace, reach your team through a contact form, and get replies from one support inbox."
 kind: how-to
 capability: email
+playground: /playground/contact
 navigation:
   title: Receiving
   icon: i-lucide-mail-open
@@ -42,7 +43,7 @@ The form is protected for you:
 - It limits how many messages one person can send, and how many arrive in total ([Limits](/docs/ship/security/rate-limits)).
 - It never sends email to the address a visitor types. Otherwise anyone could use your form to send mail to other people.
 
-To build your own form, use `useContactForm()`: the same checks, without the markup.
+To build your own form, use `useContactForm()` from `#backend/headless`: the same checks, without the markup.
 
 ## Set up the receiving domain
 
@@ -134,7 +135,7 @@ The text of an email can hold anything, including instructions meant for an AI. 
 
 ## Test it
 
-Open your contact page on the dev deployment, signed out, and send a message from `delivered@resend.dev`. It shows up in the **Inbox** tab at once. With a key, the copy for your team goes to `delivered@resend.dev` instead of their real address, so you can read it in the [dev inbox](/docs/test/dev-inbox).
+Open your contact page on the dev deployment, signed out, and send a message from `delivered@resend.dev`. It shows up in the **Inbox** tab at once. With a key, the copy for your team goes to `delivered@resend.dev` instead of their real address, so you can read it in the [dev inbox](/docs/test/sandboxes#read-test-mail-in-the-dev-inbox).
 
 A preview or a sandbox keeps the message in the console and sends no copy, because its dev inbox may be public.
 
@@ -143,4 +144,4 @@ A preview or a sandbox keeps the message in the console and sends no copy, becau
 - [Resend](/docs/build/email/resend): the domain and the inbox.
 - [Run the admin console](/docs/build/auth/admin): where your team reads the messages.
 - [Turn on bot protection](/docs/build/auth/sign-in/bots): the check in front of the form.
-- [`<ContactForm>`](/docs/reference/components/forms#contactform): its props, slots and events.
+- [`<ContactForm>`](/docs/reference/components/shell#contactform): its props, slots and events.

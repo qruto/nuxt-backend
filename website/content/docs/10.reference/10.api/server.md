@@ -484,7 +484,7 @@ interface BackendOptions {
 }
 ```
 
-Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api/access#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions).
+Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions).
 
 ### Backend
 

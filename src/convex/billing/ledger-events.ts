@@ -279,7 +279,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     await kit.gifts.ledgerRefundFailed(ctx, { orderId: effect.orderId })
     const { order } = await recordsOf(ctx, effect)
     const status = order?.status === 'paid' ? 'paid' : 'partly refunded'
-    logBackend('error', 'billing.refund_failed', `A refund of order ${effect.orderId} failed at ${effect.provider} after it went through (the customer's bank returned it): the order counts as ${status} again, and the credits it took are back where the ledger still had them. Refund the customer outside ${effect.provider} if you still mean to.`)
+    logBackend('error', 'billing.refund_failed', `A refund of order ${effect.orderId} failed at ${effect.provider} after it went through (the customer's bank returned it): the order counts as ${status} again. Credits given back: ${effect.data.credits ?? 'those the ledger still had'}. If you still mean to refund the customer, do it outside ${effect.provider}, then take the credits back.`)
   }
 
   /** The app's own `billing:event` hook, last: it reads the records as the package left them. */

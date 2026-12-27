@@ -76,21 +76,6 @@ export const access: readonly Composable[] = [
   { name: 'useAdminWaitlist', from: './runtime/access/composables/use-admin-waitlist' },
 ]
 
-/** The sign-in, account, workspace and admin components without their markup. */
-export const views: readonly Composable[] = [
-  { name: 'useAuthForm', from: './runtime/auth/composables/use-auth-form' },
-  { name: 'useReauthenticateDialog', from: './runtime/auth/composables/use-reauthenticate-dialog' },
-  { name: 'useConsentPrompt', from: './runtime/auth/composables/use-consent-prompt' },
-  { name: 'useOnboardingFlow', from: './runtime/auth/composables/use-onboarding-flow' },
-  { name: 'useAccountData', from: './runtime/auth/composables/use-account-data' },
-  { name: 'useAcceptInvitation', from: './runtime/auth/composables/use-accept-invitation' },
-  { name: 'useProfileSettings', from: './runtime/auth/composables/use-profile-settings' },
-  { name: 'useSecuritySettings', from: './runtime/auth/composables/use-security-settings' },
-  { name: 'useWorkspaceSettings', from: './runtime/auth/composables/use-workspace-settings' },
-  { name: 'useAdminUsers', from: './runtime/auth/composables/use-admin-lists' },
-  { name: 'useAdminWorkspaces', from: './runtime/auth/composables/use-admin-lists' },
-]
-
 /** Where sign-in returns to. */
 export const returnPath: readonly Composable[] = [
   { name: 'useReturnPath', from: './runtime/auth/composables/use-return-path' },
@@ -107,11 +92,11 @@ export const returnPath: readonly Composable[] = [
  */
 export function registerPageAccess(resolver: Resolver, nuxt: Nuxt): void {
   addRouteMiddleware({ name: 'backend-access', path: resolver.resolve('./runtime/middleware/page-access'), global: true })
-  // The `PageMeta` augmentation lives beside the rules' type; a type of its
-  // own here brings that file into the app's type program.
+  // The `PageMeta` augmentation lives beside the rules: importing the file
+  // brings it into the app's type program.
   addTypeTemplate({
     filename: 'types/nuxt-backend-page-access.d.ts',
-    getContents: () => `export type { PageAccessRules } from ${JSON.stringify(slashed(resolver.resolve('./runtime/auth/utils/page-access')))}\n`,
+    getContents: () => `import ${JSON.stringify(slashed(resolver.resolve('./runtime/auth/utils/page-access')))}\n`,
   }, { nuxt: true })
   protectGuardedPages(nuxt)
   // Nuxt's own error page, the one it falls back to when neither the app nor

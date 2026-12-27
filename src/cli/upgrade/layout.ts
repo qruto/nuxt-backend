@@ -13,7 +13,7 @@
  * and becomes the managed file. Any other is the app's and stays, named in
  * the report with what it still reads.
  */
-import { existsSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveFunctionsDir } from '../../functions-dir'
 import { MANAGED_FILES, type ManagedFile, MANAGED_MARKER, managedHash } from '../../managed-files'
@@ -60,9 +60,15 @@ export function moveManagedFiles(rootDir: string): LayoutMove & { created: strin
   const functionsDir = resolveFunctionsDir(rootDir)
   const created = [BACKEND_FILE, CONFIG_FILE].filter((file) => {
     const path = join(rootDir, functionsDir, file)
-    if (existsSync(path)) return false
-    writeFileSync(path, BACKEND_FILE_TEMPLATES[file]!)
-    return true
+    // One exclusive create, so a file that appears meanwhile is kept, never overwritten.
+    try {
+      writeFileSync(path, BACKEND_FILE_TEMPLATES[file]!, { flag: 'wx' })
+      return true
+    }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+      throw error
+    }
   }).map(file => `${functionsDir}/${file}`)
   const move: LayoutMove & { created: string[] } = { moved: true, replaced: [], kept: [], created }
   const templates = managedTemplates(rootDir)

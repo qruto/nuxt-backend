@@ -66,6 +66,14 @@ beforeEach(() => {
 })
 
 describe('<NotificationInbox>, on the backend mock', () => {
+  it('names several credits in a title that shows no number, and counts them in the body that shows one', async () => {
+    rows.value = [entry('n1', { type: 'billing.credits_low', actor: { kind: 'app', name: null }, entity: 'workspace', data: { balance: 1, threshold: 20 } })]
+    const inbox = await mountSuspended(NotificationInbox)
+    await flushPromises()
+    expect(inbox.get('[data-notifications="title"]').text()).toBe('Running low on credits')
+    expect(inbox.get('[data-notifications="body"]').text()).toBe('Acme has 1 credit left.')
+  })
+
   it('names the button with the unread count, and lists the notifications worded, newest first', async () => {
     const inbox = await mountSuspended(NotificationInbox)
     await flushPromises()

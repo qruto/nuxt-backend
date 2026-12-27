@@ -191,9 +191,7 @@ export default defineNuxtPlugin({
     }
 
     const publish = (bridge: BackendDevtoolsBridgeHost): void => {
-      // The DevTools iframe reads the bridge from the host app: primarily via
-      // `client.host.nuxt.$backendDevtools`, with the window global as fallback.
-      nuxtApp.provide('backendDevtools', bridge)
+      // The panel's iframe reads it off the page that holds it.
       window.__NUXT_BACKEND_DEVTOOLS__ = bridge
       if (!attachConnection(bridge)) {
         nuxtApp.hook('app:mounted', () => {

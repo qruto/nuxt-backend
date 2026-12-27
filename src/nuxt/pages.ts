@@ -11,7 +11,7 @@ import { logger } from './logger'
 // and the warning for an app-wide cache rule.
 
 /** Where the docs explain the private pages' cache exemption, and where it ends. */
-const CACHES_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui/pages#caches'
+const CACHES_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui#caches'
 
 /**
  * Warn when a wildcard route rule (`'/**': { swr: 60 }`) would cache a
@@ -209,7 +209,7 @@ function readyMadePage(files: Map<string, BackendPageDef>, route: { file?: strin
 }
 
 /** Where the docs say what the path of a private page an app page replaces keeps. */
-const REPLACED_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui/pages#search-engines'
+const REPLACED_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui#search-engines'
 
 /** The route rule keys that keep a page out of search: what a private page's path gives up to a public page of the app's. */
 const INDEX_KEYS = ['robots', 'sitemap'] as const

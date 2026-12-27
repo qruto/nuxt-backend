@@ -61,6 +61,15 @@ describe('templates/panels/backend on BILLING_PROVIDER=stripe', { timeout: 30_00
     expect(credits?.meters.find(meter => meter.name === 'credits')?.balance).toBe(30)
   })
 
+  test('shows no launch offer, which this provider does not take from a catalog, and keeps Studio\'s trial', async () => {
+    const t = testApp()
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const { plans } = await ada.query(fn<'query'>('backend:getPricing'), { discount: 'PANELS20' }) as { plans: Array<{ key: string, prices: Record<string, { trial?: unknown, promotion?: unknown }> }> }
+    const month = plans.find(plan => plan.key === 'studio')?.prices.month
+    expect(month?.promotion).toBeUndefined()
+    expect(month?.trial).toEqual({ interval: 'day', count: 14 })
+  })
+
   test('prices in US dollars only, so a checkout the pricing page opens in its currency reaches Stripe', async () => {
     const t = testApp()
     const ada = await asUser(t, { email: 'ada@example.com' })

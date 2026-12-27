@@ -91,7 +91,7 @@ describe('the findings registry', () => {
 
 describe('the findings in the docs', () => {
   it('escalates under --prod exactly what the production page lists', () => {
-    const listed = namesBetween(read('website/content/docs/06.ship/2.checklist.md'), 'These findings escalate', 'Everything else')
+    const listed = namesBetween(read('website/content/docs/06.ship/index.md'), 'These findings escalate', 'Everything else')
     expect([...listed].filter(name => (ids as string[]).includes(name)).sort()).toEqual(ids.filter(id => FINDINGS[id].prod === 'fail').sort())
   })
 

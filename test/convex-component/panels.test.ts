@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, queryGeneric, type FunctionReference, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
@@ -256,6 +257,57 @@ describe('templates/panels/backend', () => {
     expect(await grace.query(fn<'query'>('strips:list'), {})).toEqual([])
     // Nor can another workspace start it.
     expect(await refusal(grace.mutation(fn<'mutation'>('strips:generate'), { id }))).toMatchObject({ code: 'forbidden' })
+  })
+
+  test('a search finds a strip by the words of its idea, in its own workspace, and never a hidden one', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const surf = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'The last bus on the moon' })
+    await grace.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat bakes bread' })
+    const find = async (as: typeof ada, query: string) => (await as.query(fn<'query'>('strips:find'), { query }) as { idea: string }[]).map(each => each.idea)
+    expect(await find(ada, 'cat')).toEqual(['A cat learns to surf'])
+    expect(await find(grace, 'cat')).toEqual(['A cat bakes bread'])
+    expect(await find(grace, 'moon')).toEqual([])
+    await t.run(async ctx => await ctx.db.patch(surf as never, { hidden: true } as never))
+    expect(await find(ada, 'cat')).toEqual([])
+  })
+
+  test('hidden strips take no place among a search\'s results', async () => {
+    const ada = await asUser(t)
+    const seen = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await t.run(async (ctx) => {
+      const { _id, _creationTime, ...row } = await ctx.db.get(seen as never) as Record<string, unknown>
+      for (let i = 0; i < 60; i++) await ctx.db.insert('strips' as never, { ...row, hidden: true } as never)
+    })
+    const found = await ada.query(fn<'query'>('strips:find'), { query: 'cat' }) as { _id: string }[]
+    expect(found.map(each => each._id)).toEqual([seen])
+  })
+
+  test('the launch offer\'s code takes 20% off Studio\'s monthly price for 3 months, and leaves the yearly one', async () => {
+    const ada = await asUser(t)
+    const { promotion, plans } = await ada.query(fn<'query'>('backend:getPricing'), { discount: 'PANELS20' }) as { promotion?: unknown, plans: Array<{ key: string, prices: Record<string, { promotion?: unknown }> }> }
+    expect(promotion).toMatchObject({ percentOff: 20, months: 3 })
+    const studio = plans.find(plan => plan.key === 'studio')
+    expect(studio?.prices.month?.promotion).toEqual({ amount: 960, off: 240 })
+    expect(studio?.prices.year?.promotion).toBeUndefined()
+  })
+
+  test('every discount the backend gives by itself is in the catalog', () => {
+    // backend.ts names them for the offers to stay and the invited friend; a name the catalog lacks gives nothing, silently.
+    const given = [...readFileSync('templates/panels/backend/backend.ts', 'utf8').matchAll(/discount: '(\w+)'/g)].map(([, key]) => key!)
+    expect(given.length).toBeGreaterThan(1)
+    expect(Object.keys(catalogDefinition.discounts ?? {})).toEqual(expect.arrayContaining(given))
+  })
+
+  test('the first strip ticks the checklist\'s first task, for the one who started it', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const done = async (as: typeof ada) => (await as.query(fn<'query'>('backend:getActivation'), {}) as { tasks: { key: string, done: boolean }[] }).tasks.filter(task => task.done).map(task => task.key)
+    expect(await done(ada)).toEqual([])
+    await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' })
+    expect(await done(ada)).toEqual(['start'])
+    expect(await done(grace)).toEqual([])
   })
 
   test('an idea of the wrong length is refused on its field', async () => {

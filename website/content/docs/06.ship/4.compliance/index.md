@@ -24,7 +24,7 @@ An app that people sign in to, pay for and create in meets seven areas of law. F
 | Moderation | People upload or publish content in your app | [Digital Services Act Art. 16 to 18](https://eur-lex.europa.eu/eli/reg/2022/2065/oj), the US [TAKE IT DOWN Act](https://www.congress.gov/bill/119th-congress/senate-bill/146) | [Moderation](/docs/ship/compliance/moderation) |
 | Email | You send email, above all marketing email | The mailbox providers' sender rules, [CAN-SPAM](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business), [ePrivacy Art. 13](https://eur-lex.europa.eu/eli/dir/2002/58/oj) | [Email law](/docs/ship/compliance/email-law) |
 | Subscriptions | You sell plans that renew | [Consumer Rights Directive Art. 11a](https://eur-lex.europa.eu/eli/dir/2023/2673/oj), California's [automatic renewal law](https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=17602) | [Subscriptions](/docs/ship/compliance/subscriptions) |
-| Minimum age | Children could sign up | [COPPA Rule](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312), [GDPR Art. 8](https://eur-lex.europa.eu/eli/reg/2016/679/oj) | [Minimum age](/docs/ship/compliance/age) |
+| Minimum age | Children could sign up | [COPPA Rule](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312), [GDPR Art. 8](https://eur-lex.europa.eu/eli/reg/2016/679/oj) | [Minimum age](/docs/build/auth/accounts/consents#what-the-law-asks-about-age) |
 
 Other laws are out of scope here: sector rules such as health, finance and education, the UK's children's code, US state privacy laws other than California's, the Cyber Resilience Act and export controls.
 
@@ -61,10 +61,10 @@ The package is code that runs on your accounts. It is no party to any of this. I
 Work through these before you launch:
 
 1. Read [Privacy](/docs/ship/compliance/privacy). It lists what each table and each provider holds, for your privacy notice.
-2. [Set a minimum age](/docs/ship/compliance/age) that fits your users.
+2. [Set a minimum age](/docs/build/auth/accounts/consents#what-the-law-asks-about-age) that fits your users.
 3. Check your own pages for [accessibility](/docs/ship/compliance/accessibility), and publish a statement.
 4. If your app generates content, [label it](/docs/ship/compliance/ai-transparency).
 5. If people upload or publish, [set up reports](/docs/ship/compliance/moderation).
 6. Before the first marketing email, read [email law](/docs/ship/compliance/email-law).
 7. Before you sell a plan that renews, read [subscription law](/docs/ship/compliance/subscriptions).
-8. Then go on to [Prepare for launch](/docs/ship/checklist).
+8. Then go on to [Prepare for launch](/docs/ship#prepare-for-launch).

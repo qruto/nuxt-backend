@@ -235,7 +235,7 @@ describe('the Announcements tab', () => {
     expect(group('scheduled').find('p').text()).toMatch(/· Scheduled for /)
     expect(group('sent').find('p').text()).toMatch(/· Sent /)
     expect(group('unsent').find('p').text()).toContain('· Not sent')
-    expect(group('cancelled').find('p').text()).toContain('· Cancelled')
+    expect(group('cancelled').find('p').text()).toContain('· Canceled')
     expect(item(wrapper, 'plain').find('[data-admin="announcement-email"]').exists()).toBe(false)
 
     expect(controls('draft')).toEqual(['preview', 'send', 'cancel'])
@@ -286,7 +286,7 @@ describe('the Announcements tab', () => {
     await flushPromises()
     expect(asked).toHaveLength(1)
     expect(backend.callsTo('backend:cancelAnnouncement')).toEqual([{ id: 'a1' }])
-    expect(message(wrapper).text()).toBe('The email is cancelled.')
+    expect(message(wrapper).text()).toBe('The email is canceled.')
   })
 
   it('says outside production that only a preview goes out, and offers no send', async () => {
