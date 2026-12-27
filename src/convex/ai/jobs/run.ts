@@ -226,6 +226,30 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
     }
   }
 
+  /**
+   * Start a picked job's workflow. One that cannot start (a deploy removed
+   * or renamed its kind while it waited) fails and is refunded on its own:
+   * thrown out of the pick, it would take every other start back with it,
+   * at each pick after this one too.
+   */
+  const startPicked = async (ctx: Ctx, { jobId, kind, args }: { jobId: string, kind: string, args: unknown }): Promise<boolean> => {
+    try {
+      const workflowId = await workflow.start(ctx, makeFunctionReference<'mutation'>(kind) as never, { jobId, args } as never, {
+        onComplete: RUN_QUEUE as never,
+        context: { jobId },
+      })
+      await ctx.runMutation(queue.attachWorkflow, { jobId, workflowId })
+      return true
+    }
+    catch (error) {
+      await ctx.runMutation(queue.recordError, { jobId, error: failure('job_failed'), lastError: errorText(error) })
+      const ended = await ctx.runMutation(queue.finish, { jobId, outcome: 'failed' }) as JobRow | null
+      if (ended) await afterEnd(ctx, ended)
+      logBackend('error', 'ai.job_unstarted', `Job ${jobId} could not start its workflow \`${kind}\`: failed and refunded.`, error)
+      return false
+    }
+  }
+
   /** Fail the running jobs whose lease ran out, then fill the free slots. */
   const runPick = async (ctx: Ctx): Promise<void> => {
     for (const stalled of await ctx.runQuery(queue.stalled, { now: Date.now() })) await failStalled(ctx, stalled)
@@ -233,13 +257,10 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
     // The component's sweep wakes the queue by this handle (crons.ts): no timer of the app's own while jobs run.
     const wake = await createFunctionHandle(RUN_QUEUE)
     const { started } = await ctx.runMutation(queue.pick, { policy, pausedAi, wake })
-    for (const job of started) {
-      const workflowId = await workflow.start(ctx, makeFunctionReference<'mutation'>(job.kind) as never, { jobId: job.jobId, args: job.args } as never, {
-        onComplete: RUN_QUEUE as never,
-        context: { jobId: job.jobId },
-      })
-      await ctx.runMutation(queue.attachWorkflow, { jobId: job.jobId, workflowId })
-    }
+    let unstarted = 0
+    for (const job of started) if (!await startPicked(ctx, job)) unstarted++
+    // The slots they left are for the next in line.
+    if (unstarted > 0) await schedulePick(ctx)
   }
 
   /** A workflow's end (the Workflow component's onComplete): the job ends as its workflow did. */
