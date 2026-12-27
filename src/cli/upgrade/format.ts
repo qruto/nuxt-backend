@@ -6,9 +6,9 @@ import { formatEjected } from './ejected'
 /** Indent each line of a block, a diff's. */
 const indented = (block: string) => block.split('\n').map(line => `      ${line}`)
 
-/** The header: the version the app moves from (`?` when its AGENTS.md names none) and to, and whether this is a dry run. */
+/** The header: the version the app moves from (left out when its AGENTS.md names none) and to, and whether this is a dry run. */
 function header(report: UpgradeReport): string[] {
-  return [`nuxt-backend upgrade: ${report.from ?? '?'} → ${report.to}${report.dryRun ? ' — dry run, nothing written' : ''}`]
+  return [`nuxt-backend upgrade: ${report.from ? `${report.from} → ` : 'to '}${report.to}${report.dryRun ? ' — dry run, nothing written' : ''}`]
 }
 
 /** What the repairs wrote and changed. */
