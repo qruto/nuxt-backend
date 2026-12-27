@@ -302,9 +302,7 @@ export const generateChapter = member.action({
 Someone who used 520 of 500 credits pays for 20. Show them where they stand with `useCredits().overage`, so the bill is no surprise.
 
 ::warning
-Allow it only for plans with a `usage` price. Without one the balance goes below zero and nobody pays.
-
-`cap` limits the bill, not the use: past it your customer goes on for free. To stop them, refuse in your own function.
+Allow it only for plans with a `usage` price. Without one the balance goes below zero and nobody pays. `cap` limits the bill, not the use: past it your customer goes on for free. To stop them, refuse in your own function.
 ::
 
 ## Good to know
