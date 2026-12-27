@@ -248,6 +248,18 @@ export async function planGrantLeft(ctx: MutationCtx, charge: Doc<'billingOrders
   return null
 }
 
+/** Whether a plan's `charge` lands late: the subscription moved on, and the charge of the plan it moved to was paid after it and is granted already. */
+export async function isOvertaken(ctx: MutationCtx, charge: Doc<'billingOrders'>, { userId, meterId, subscriptionId }: { userId: string, meterId: string, subscriptionId: string }): Promise<boolean> {
+  let read = 0
+  const grants = ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc')
+  for await (const grant of grants) {
+    if (++read > PLAN_GRANTS_READ) break
+    const paid = paidByOrder(grant, userId, meterId) ? await payerOf(ctx, { provider: charge.provider, orderId: grant.orderId }) : null
+    if (paid) return paid.productId !== charge.productId && paid.paidAt > charge.paidAt
+  }
+  return false
+}
+
 /**
  * Whether the grant under `externalId` was made already: `'made'` under
  * that key, `'adopted'` when 0.6's grant of the month (`adopts`) takes the

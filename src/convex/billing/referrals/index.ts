@@ -482,7 +482,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
       await ctx.runMutation(refs.voidReferral, { id, reason: 'account_erased' })
       return
     }
-    // No workspace of theirs to pay into now: their next sign-in makes one.
+    // No workspace of theirs to pay into now: their next sign-in makes one, and the slot stays theirs until then.
     if (to === 'no_workspace') {
       await ctx.runMutation(refs.deferReward, { id, until: Date.now() + DAY_MS })
       return

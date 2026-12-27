@@ -9,7 +9,7 @@ import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { needsAttention } from './alerts.js'
-import { grantCreditsIn, lapseSubscriptionIn, planGrantLeft, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
+import { grantCreditsIn, isOvertaken, lapseSubscriptionIn, planGrantLeft, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { confirmConsentIn } from './subscriptions.js'
 import { claimOf, logDelivery } from './webhooks.js'
@@ -298,8 +298,9 @@ async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catal
   return 0
 }
 
-/** Grant a plan's credits for the subscription's period, whole or as the plan was left in it ({@link planGrantLeft}). */
+/** Grant a plan's credits for the subscription's period, whole or as the plan was left in it ({@link planGrantLeft}); nothing for a charge that lands after the next plan's. */
 async function grantPlan(ctx: MutationCtx, order: Doc<'billingOrders'> | null, grant: Parameters<typeof grantCreditsIn>[1] & { subscriptionId: string }): Promise<void> {
+  if (order && await isOvertaken(ctx, order, grant)) return
   const returnsTo = order && grant.cycleStart !== undefined ? await planGrantLeft(ctx, order, { ...grant, periodStart: grant.cycleStart }) : null
   if (!returnsTo) await grantCreditsIn(ctx, grant)
   else if (returnsTo.closed === undefined) await resumePlanGrant(ctx, returnsTo, grant)

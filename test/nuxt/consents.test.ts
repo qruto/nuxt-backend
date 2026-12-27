@@ -254,6 +254,18 @@ describe('useConsents', () => {
       expect(calls.choose).toHaveBeenCalledTimes(1)
     })
 
+    it('goes back to what the account says when a choice could not be saved: nothing runs without its record', async () => {
+      purposes.value = ['analytics']
+      view.value = viewOf({ storage: [] })
+      const { storage, allowStorage, error } = inSetup(() => useConsents())
+      await flushPromises()
+      calls.choose.mockRejectedValueOnce(new ConvexError({ code: 'unavailable', message: 'down' }))
+      await expect(allowStorage({ analytics: true })).rejects.toThrow()
+      await flushPromises()
+      expect(storage.value.analytics).toBe(false)
+      expect(error.value).not.toBeNull()
+    })
+
     it('leaves the choice of an administrator\'s browser alone while they visit an account', async () => {
       purposes.value = ['analytics']
       visiting.value = true

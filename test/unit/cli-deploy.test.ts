@@ -335,6 +335,11 @@ describe('nuxt-backend deploy', () => {
     const kept = await deployed({ dryRun: false, sandbox: false }, deps(live, { host: running.host }).deps)
     expect(kept.report.steps.find(step => step.id === 'protection-secret')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('the app is live') })
     expect([live.env.has('PROTECTION_PROOF_SECRET'), running.added.has('PROTECTION_PROOF_SECRET')]).toEqual([false, false])
+    // Half way through the steps for a live app: its own half is there, and removing it would undo them.
+    const halfway = fakeHost('vercel', ['NUXT_PUBLIC_BACKEND_URL', 'CONVEX_DEPLOY_KEY', 'PROTECTION_PROOF_SECRET'])
+    const waiting = await deployed({ dryRun: false, sandbox: false }, deps(live, { host: halfway.host }).deps)
+    expect(waiting.report.steps.find(step => step.id === 'protection-secret')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('set the same value on production') })
+    expect(live.env.has('PROTECTION_PROOF_SECRET')).toBe(false)
 
     const refusing = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const host: DeployHost = { ...fakeHost().host, addEnv: () => Promise.reject(new Error('vercel env add: not logged in')) }

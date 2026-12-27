@@ -137,6 +137,7 @@ describe('env rotate AUTH_SECRET', () => {
     const bare = async (data: string) => symmetricEncrypt({ key: OLD, data })
     d.apps.push({ id: 'ada', secret: await bare('ADA-KEY'), backupCodes: await bare('["a-1"]') }, { id: 'eve', secret: 'not-encrypted' })
     expect((await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)).exitCode).toBe(0)
+    expect(d.calls).toContain(`keys:reseal ${version}`)
     expect(d.calls.indexOf(`keys:reseal ${version}`)).toBeLessThan(d.calls.indexOf('set AUTH_SECRET'))
     // The new secret alone opens them now.
     const key = { keys: new Map([[version, NEW]]), currentVersion: version }

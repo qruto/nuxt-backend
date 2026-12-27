@@ -562,7 +562,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await t.query(components.backend.records.checkoutOf, { key })).toMatchObject({ status: 'completed' })
       // The proof of the renewal's consent is confirmed too: one that is not is deleted two days on.
       await t.action(internalFn('backend:runBillingEffects'), {})
-      expect(await t.query(components.backend.subscriptions.consents, { entityId: ada.workspaceId! })).toEqual([expect.objectContaining({ subscriptionId: subscription.id, amount: 1200 })])
+      expect(await t.query(components.backend.subscriptions.consents, { entityId: ada.workspaceId! })).toEqual([expect.objectContaining({ subscriptionId: (await current(ada))!.id, amount: 1200 })])
       await dayLater()
       expect(await abandoned(ada)).toBe(0)
     })

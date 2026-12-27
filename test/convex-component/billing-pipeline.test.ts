@@ -393,6 +393,16 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
       for (const [flip, productId] of ['prod_pro', 'prod_basic', 'prod_pro', 'prod_basic'].entries()) expect(await change(`ord_flip_${flip}`, productId, T0 + (5 + flip) * DAY)).toBe(0)
     })
 
+    test('grants nothing for its own charge landing after the next plan\'s: the plan the subscription is on keeps its credits', async () => {
+      await known('wh_1', subscription(), T0)
+      expect(await change('ord_a', 'prod_basic', T0 + 2 * DAY)).toBe(20)
+      await spend(5)
+      // The provider is asked first, and says the subscription is on the next plan.
+      const now = asRead(updated(subscription({ productId: 'prod_basic', updatedAt: T0 + 2 * DAY }), T0 + 2 * DAY))
+      expect((await apply('wh_late', [paid(order(), T0)], { catalog: plans, reads: [now] })).outcomes).toEqual(['applied'])
+      expect([await balance(), await openGrants()]).toEqual([15, [['order:polar:ord_a:credits', 20]]])
+    })
+
     test('does so after a plan that has no credits of its own, which leaves the balance as it is', async () => {
       await known('wh_1', subscription(), T0, [paid(order(), T0)])
       await spend(100)

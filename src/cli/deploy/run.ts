@@ -274,8 +274,9 @@ function protectionSettled({ deps, names, hostNames }: DeployState): Pick<Deploy
   }
   if (!hostNames) return { outcome: 'skipped', detail: 'the Vercel project\'s env could not be read (vercel env ls production): check your Vercel login and run deploy again' }
   if (hostNames.includes('PROTECTION_PROOF_SECRET')) {
-    return deployed
-      ? { outcome: 'unchanged', detail: 'PROTECTION_PROOF_SECRET is on production and in the app\'s env' }
+    if (deployed) return { outcome: 'unchanged', detail: 'PROTECTION_PROOF_SECRET is on production and in the app\'s env' }
+    return hostNames.includes('NUXT_PUBLIC_BACKEND_URL')
+      ? { outcome: 'skipped', detail: 'the Vercel project holds one production lacks: once the app is deployed with it, set the same value on production (/docs/build/auth/sign-in/bots#on-vercel)' }
       : { outcome: 'skipped', detail: 'the Vercel project holds one production lacks: remove it there (vercel env rm PROTECTION_PROOF_SECRET production), and run deploy again for a new pair' }
   }
   if (deployed) return null
