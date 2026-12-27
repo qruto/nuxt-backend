@@ -357,6 +357,22 @@ describe('billing sync --prod', () => {
     expect(output()).toContain('--webhook')
   })
 
+  it('never takes the key in .env.local, which is development\'s: it stops before anything is written', async () => {
+    vi.stubEnv('BILLING_ACCESS_TOKEN', undefined)
+    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_PROVIDER=stripe\nBILLING_ACCESS_TOKEN=key_of_development\n')
+    const steps = production()
+    const { exitCode } = await sync(rootDir, { environment: 'production' }, steps)
+
+    expect(exitCode).toBe(3)
+    expect(steps.sync).not.toHaveBeenCalled()
+    expect(output()).toContain('BILLING_ACCESS_TOKEN is not set in this shell (the one in .env.local is development\'s')
+    expect(output()).not.toContain('key_of_development')
+    // The sandbox still reads it there.
+    const syncAdapter = providerSync()
+    expect((await sync(rootDir, { environment: 'sandbox' }, deps({ syncAdapter, deployment: { billingProvider: 'stripe' } }))).exitCode).toBe(0)
+    expect(syncAdapter).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accessToken: 'key_of_development', provider: 'stripe' }))
+  })
+
   it('refuses a dev or preview deploy key, which would put the secret on that deployment', async () => {
     for (const key of ['dev:brave-fox-123|secret', 'preview:team:app|secret']) {
       vi.stubEnv('CONVEX_DEPLOY_KEY', key)

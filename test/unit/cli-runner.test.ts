@@ -253,6 +253,24 @@ describe('a line no command takes', () => {
     expect(process.exitCode).toBe(2)
   })
 
+  // citty reads the flags after the command only: `--dry-run deploy` deployed.
+  it.each([
+    ['a flag', ['--dry-run', 'deploy', '--json'], 'deploy', 'npx nuxt-backend deploy --dry-run --json'],
+    ['several', ['--prod', '--dry-run', 'billing', 'sync', '--json'], 'billing sync', 'npx nuxt-backend billing sync --prod --dry-run --json'],
+    ['one inside a group', ['billing', '--dry-run', 'sync', '--json'], 'billing sync', 'npx nuxt-backend billing sync --dry-run --json'],
+    ['one with a value, named without it', ['--access-token=made-up', 'billing', 'sync', '--json'], 'billing sync', undefined],
+  ])('%s written before the command runs nothing, and says where it goes', async (_name, args, command, fix) => {
+    await runCli(args)
+    expect(printed()).toMatchObject({ ok: false, command, data: null, errors: [{ code: 'unknown-flag', ...(fix ? { fix } : {}) }] })
+    expect(stdout.join('')).not.toContain('made-up')
+    expect(process.exitCode).toBe(2)
+  })
+
+  it('takes `--json` and `--cwd` in any place after the command', async () => {
+    await runCli(['add', '--json'])
+    expect(printed()).toMatchObject({ command: 'add', errors: [{ code: 'usage' }] })
+  })
+
   it('shows the usage to a person', async () => {
     await runCli(['billing'])
     expect(stderr.join('\n')).toContain('resync')

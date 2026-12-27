@@ -211,6 +211,20 @@ async function readLeftover(rootDir: string, environment: Environment, provider:
   return { adopt: leftoverToAdopt(leftover.products[environment], synced), leftover }
 }
 
+/**
+ * The key a sync finds in the env files, where the shell has none; refused
+ * without one. Production's is never read there: `.env.local` holds
+ * development's (billingProviderTarget), which Stripe takes on the same
+ * host, so the sync would write test ids as production's.
+ */
+function syncKeyOf(local: string | undefined, environment: Environment, prod: boolean): string {
+  if (local && environment !== 'production') return local
+  const message = environment !== 'production'
+    ? 'BILLING_ACCESS_TOKEN is not set (env or .env.local): create an organization access token in the provider dashboard.'
+    : `BILLING_ACCESS_TOKEN is not set in this shell${local ? ' (the one in .env.local is development\'s, and is not used for production)' : ''}: create a live access token in the provider dashboard.`
+  throw new CommandFailure({ code: 'billing-access', message, fix: `npx nuxt-backend open billing${prod ? ' --prod' : ''}`, kind: 'person' })
+}
+
 /** What a sync runs against; refused when it can't run. */
 async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps, readDeployment: (prod: boolean) => Promise<SyncDeployment>): Promise<SyncInputs> {
   const localEnv = readEnvFiles(rootDir)
@@ -226,10 +240,7 @@ async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOpt
   const keyRefusal = deployKeyRefusal(keyType, prod, deployed)
   if (keyRefusal) throw refusal(keyRefusal)
   const shellToken = options.accessToken || process.env.BILLING_ACCESS_TOKEN
-  const accessToken = shellToken || localEnv.BILLING_ACCESS_TOKEN
-  if (!accessToken) {
-    throw new CommandFailure({ code: 'billing-access', message: 'BILLING_ACCESS_TOKEN is not set (env or .env.local): create an organization access token in the provider dashboard.', fix: `npx nuxt-backend open billing${prod ? ' --prod' : ''}`, kind: 'person' })
-  }
+  const accessToken = shellToken || syncKeyOf(localEnv.BILLING_ACCESS_TOKEN, environment, prod)
   const loaded = await loadCatalog(rootDir)
   if (!loaded) {
     throw refusal('no billing.catalog.ts found.', { code: 'no-catalog', fix: 'npx nuxt-backend add billing' })

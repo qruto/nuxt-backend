@@ -115,13 +115,28 @@ describe('runDev', () => {
   it('never provisions through a deploy key that selects another deployment, and says why', async () => {
     mkdirSync(join(rootDir, 'backend'))
     configureDeployment('dev:brave-fox-123')
-    vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:steady-owl-456|secret')
+    vi.stubEnv('CONVEX_DEPLOY_KEY', 'preview:steady-owl-456|secret')
     const { steps, lines } = recordingSteps()
 
     await runDev(rootDir, [], steps)
     expect(steps.envPush).not.toHaveBeenCalled()
-    expect(lines.some(line => line.startsWith('env push skipped: CONVEX_DEPLOY_KEY is a prod deploy key'))).toBe(true)
+    expect(lines.some(line => line.startsWith('env push skipped: CONVEX_DEPLOY_KEY is a preview deploy key'))).toBe(true)
     expect(isEnvProvisioned(rootDir, 'dev:brave-fox-123')).toBe(false)
+  })
+
+  it.each([
+    ['in the shell', false, () => vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:steady-owl-456|secret')],
+    ['in the shell, with --anonymous', true, () => vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:steady-owl-456|secret')],
+    ['in .env.local', false, () => writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\nCONVEX_DEPLOY_KEY=prod:steady-owl-456|secret\n')],
+  ])('starts nothing with a production deploy key %s: the Convex CLI would push every save to production', async (_where, anonymous, set) => {
+    configureDeployment('dev:brave-fox-123')
+    markEnvProvisioned(rootDir, 'dev:brave-fox-123')
+    set()
+    const { steps, convexCalls } = recordingSteps()
+
+    await expect(runDev(rootDir, [], steps, { anonymous })).rejects.toThrow(/production deploy key/)
+    expect(convexCalls).toEqual([])
+    expect(existsSync(join(rootDir, 'backend'))).toBe(false)
   })
 
   it('never provisions a deployment that is not dev-class', async () => {
