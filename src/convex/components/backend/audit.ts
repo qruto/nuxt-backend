@@ -139,7 +139,7 @@ function rowsOf(ctx: QueryCtx, view: View, after: Cursor | null) {
   // A person's own view leaves out 0.6's `experiment.exposed` rows, which would tell them
   // which test cohort they were in, until the 0.7.0 migration `exposureEvents` has deleted
   // them. No index holds the type beside the subject and the time; they are rare (once per
-  // person and experiment), so few rows are skipped. Removed in 0.8.
+  // person and experiment), so few rows are skipped. Kept while an app can come from 0.6.
   const shown = (query: ReturnType<typeof scoped>) => view.kind === 'subject'
     // eslint-disable-next-line @convex-dev/no-filter-in-query
     ? query.order('desc').filter(q => q.neq(q.field('type'), 'experiment.exposed'))

@@ -79,7 +79,7 @@ export const auditTables = {
  *   migrations of the same names have deleted their rows (and the counts
  *   `funnelCounts` kept under `experiment:<key>`), so the migrations read
  *   them and a push onto a deployment that holds them passes. An account's
- *   erasure still deletes its exposures meanwhile. Removed in 0.8.
+ *   erasure still deletes its exposures meanwhile. Kept while an app can come from 0.6.
  */
 /** A campaign link's UTM values, as the first-touch claim takes them. */
 export const vCampaignTouch = v.object({
@@ -129,7 +129,7 @@ export const funnelTables = {
   })
     .index('dimension_value', ['dimension', 'value'])
     .index('dimension_people', ['dimension', 'people']),
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
   experiments: defineTable({
     key: v.string(),
     variants: v.array(v.string()),
@@ -138,14 +138,14 @@ export const funnelTables = {
     guardrails: v.array(v.string()),
     startedAt: v.number(),
   }).index('key', ['key']),
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
   experimentKinds: defineTable({
     kind: v.string(),
     experiment: v.string(),
   })
     .index('kind', ['kind'])
     .index('experiment', ['experiment']),
-  /** @deprecated Read since 0.7 by an account's export and erasure only; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  /** @deprecated Read since 0.7 by an account's export and erasure only; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
   experimentExposures: defineTable({
     experiment: v.string(),
     /** The account the variant belongs to, or the workspace for an experiment `by: 'workspace'`. */
