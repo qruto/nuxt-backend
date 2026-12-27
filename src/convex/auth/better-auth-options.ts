@@ -343,9 +343,9 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   // sources. Never the deletion's failure: the account is gone already.
   const account = runtime?.account
   const deleteAfterHook = account && emailCtx
-    ? async (user: { id: string, email?: string | null }) => {
+    ? async (user: { id: string, email?: string | null, name?: string | null }) => {
       try {
-        await account.forget(emailCtx as never, { userId: user.id, ...(user.email ? { email: user.email } : {}) })
+        await account.forget(emailCtx as never, { userId: user.id, ...(user.email ? { email: user.email } : {}), ...(user.name ? { name: user.name } : {}) })
       }
       catch (error) {
         logBackend('error', 'account.erasure_failed', 'A deleted account\'s erasure could not start; run backend.account.forget for its id.', error)
@@ -368,21 +368,9 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   // Account deletion: on, and immediate — the request guard asks for a
   // recent sign-in and for the account's address typed to confirm, and
   // refuses the only owner of a workspace others belong to — merged with
-  // the consumer's own `deleteUser` options (theirs win field by field),
-  // and the user:deleted hook chained after their `afterDelete`.
-  const consumerDeleteUser = resolvedAuthOptions.user?.deleteUser
-  const onUserDeleted = runtime?.onUserDeleted
-  const afterDelete = onUserDeleted && emailCtx
-    ? async (user: { id: string, email: string, name: string }, request?: Request) => {
-      await consumerDeleteUser?.afterDelete?.(user as never, request)
-      await onUserDeleted(emailCtx, { id: user.id, email: user.email, name: user.name })
-    }
-    : consumerDeleteUser?.afterDelete
-  const deleteUser = withRefusals({
-    enabled: true,
-    ...consumerDeleteUser,
-    ...(afterDelete ? { afterDelete } : {}),
-  })
+  // the consumer's own `deleteUser` options (theirs win field by field).
+  // The erasure calls the user:deleted hook, whoever deletes the account.
+  const deleteUser = withRefusals({ enabled: true, ...resolvedAuthOptions.user?.deleteUser })
 
   // Local development: trust the origins the Nuxt dev server actually runs
   // on (loopback on any port, or a `.localhost` name behind a local HTTPS

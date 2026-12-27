@@ -371,7 +371,7 @@ Every callback the package calls after something happened.
 interface BackendHooks {
   // After an account is created, after its welcome email
   'user:created'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
-  // After an account is deleted
+  // After an account is deleted, whoever deletes it
   'user:deleted'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
   // After a workspace is created
   'workspace:created'?: (ctx: BackendHookCtx, event: {

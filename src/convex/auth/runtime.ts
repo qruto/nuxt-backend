@@ -1,6 +1,6 @@
 import type { GenericCtx } from '@convex-dev/better-auth'
 import type { GenericActionCtx, GenericDataModel, GenericMutationCtx } from 'convex/server'
-import type { AuthAccount, AuthAudit, AuthEmail, AuthMutationCtx, AuthRateLimiter, CanSignIn, OnUserCreated, OnUserDeleted, WorkspaceEvent, WorkspaceHook, WorkspaceMemberEvent } from './types.js'
+import type { AuthAccount, AuthAudit, AuthEmail, AuthMutationCtx, AuthRateLimiter, CanSignIn, OnUserCreated, WorkspaceEvent, WorkspaceHook, WorkspaceMemberEvent } from './types.js'
 import type { PauseCheck } from '../flags/pauses.js'
 import type { EntityCreatedListener, EntityDeletionGuard } from './entities.js'
 import type { AccessGate } from '../access/tickets.js'
@@ -47,7 +47,6 @@ export interface AuthRuntime<DM extends GenericDataModel = GenericDataModel> {
   rateLimiter?: AuthRateLimiter
   onUserCreated?: OnUserCreated<DM>
   canSignIn?: CanSignIn<DM>
-  onUserDeleted?: OnUserDeleted<DM>
   onWorkspaceCreated?: WorkspaceHook<WorkspaceEvent, DM>
   onWorkspaceDeleted?: WorkspaceHook<WorkspaceEvent, DM>
   onMemberAdded?: WorkspaceHook<WorkspaceMemberEvent, DM>

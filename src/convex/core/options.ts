@@ -17,13 +17,13 @@ import type { SetupAuditOptions } from '../events/index.js'
 import type { RegisteredDataModel } from './register.js'
 
 /** Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces. */
-export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved' | 'admin'> {
+export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved' | 'admin'> {
   /** Better Auth's admin plugin: ban, impersonation, access control. Its administrators are the `admin` key's `adminRoles` and `adminUserIds`. */
   admin?: Omit<NonNullable<AdminPluginOptions>, 'adminRoles' | 'adminUserIds'>
 }
 
 /** Account data, the `account` key of `defineBackend`: export, erasure, consents. */
-export type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter'>
+export type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter' | 'onUserDeleted'>
 
 /** The admin console, the `admin` key of `defineBackend`. With `reports`, the content duties: the report functions exist once it is set. */
 export type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'audit' | 'email' | 'paths' | 'rateLimiter'>

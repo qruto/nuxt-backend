@@ -95,17 +95,6 @@ export type OnUserCreated<DM extends GenericDataModel = GenericDataModel>
   = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: Pick<User, 'id' | 'email' | 'name'>) => Promise<void>
 
 /**
- * Fired once after a user account is deleted (`/delete-user`, immediate
- * after a recent sign-in and the account's address typed to confirm) — a
- * side effect of yours: tell a team channel, stop a workflow. Erasing your
- * own tables belongs in `defineBackend({ account: { sources } })`, which retries and
- * also runs for a deletion from server code. Runs after a consumer-supplied
- * `user.deleteUser.afterDelete`.
- */
-export type OnUserDeleted<DM extends GenericDataModel = GenericDataModel>
-  = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: Pick<User, 'id' | 'email' | 'name'>) => Promise<void>
-
-/**
  * Where a `CanSignIn` verdict is being asked for:
  *
  * - `'sign-in'` — an OTP sign-in code was requested for the address, before
@@ -167,7 +156,7 @@ export type CanSignIn<DM extends GenericDataModel = GenericDataModel>
  * The cross-component part of {@link SetupAuthOptions}: the `email`
  * instance every auth email goes out through (required), a `rateLimiter` to
  * throttle sending and checking codes and the privileged routes, `canSignIn`
- * to gate who may sign in or sign up, and `onUserCreated` / `onUserDeleted`
+ * to gate who may sign in or sign up, and `onUserCreated`
  * to run side effects (durable workflows, analytics, erasure) around the
  * account lifecycle. A code or an invitation the deployment cannot deliver —
  * no `EMAIL_API_KEY`, test mode, no `EMAIL_FROM` — is refused on the request,
@@ -191,8 +180,6 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
    * - Idempotency: a read only: it runs several times for one sign-in
    */
   canSignIn?: CanSignIn<DM>
-  /** The app's `'user:deleted'` hook: after an account is deleted, after any consumer `afterDelete`. See {@link OnUserDeleted}. @internal */
-  onUserDeleted?: OnUserDeleted<DM>
   /** The app's `'workspace:created'` hook. @internal */
   onWorkspaceCreated?: WorkspaceHook<WorkspaceEvent, DM>
   /** The app's `'workspace:deleted'` hook. @internal */

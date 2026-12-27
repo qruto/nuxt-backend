@@ -796,30 +796,6 @@ describe('email that would not arrive', () => {
 describe('account deletion', () => {
   const user = { id: 'u1', email: 'ada@example.com', name: 'Ada' }
 
-  it('chains onUserDeleted after a consumer afterDelete', async () => {
-    const order: string[] = []
-    const afterDelete = vi.fn(async () => {
-      order.push('consumer')
-    })
-    const onUserDeleted = vi.fn(async () => {
-      order.push('package')
-    })
-    const ctx = mutationCtx()
-    const options = buildAuthOptions(
-      fakeDb,
-      { authOptions: { user: { deleteUser: { afterDelete } } } },
-      { account, ctx, email: emailSpy(), onUserDeleted },
-    )
-
-    const request = new Request('https://app.example.com/api/auth/delete-user')
-    await options.user!.deleteUser!.afterDelete!({ ...user, emailVerified: true, createdAt: new Date(), updatedAt: new Date() }, request)
-
-    expect(order).toEqual(['consumer', 'package'])
-    expect(afterDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }), request)
-    expect(onUserDeleted).toHaveBeenCalledWith(ctx, user)
-    expect(options.user!.deleteUser!.enabled).toBe(true)
-  })
-
   it('deletes at once, and keeps a consumer\'s beforeDelete and its own confirmation email', async () => {
     const beforeDelete = vi.fn(async () => {})
     const options = buildAuthOptions(
@@ -839,16 +815,12 @@ describe('account deletion', () => {
     expect(sendDeleteAccountVerification).toHaveBeenCalledExactlyOnceWith(email, request)
   })
 
-  it('runs onUserDeleted alone without a transport, and the consumer’s enabled: false still wins', async () => {
-    const onUserDeleted = vi.fn(async () => {})
-    const ctx = mutationCtx()
-    const options = buildAuthOptions(fakeDb, {}, { account, ctx, onUserDeleted })
-    expect(options.user!.deleteUser!.sendDeleteAccountVerification).toBeUndefined()
+  it('keeps the consumer\'s afterDelete and enabled: false', async () => {
+    const afterDelete = vi.fn(async () => {})
+    const options = buildAuthOptions(fakeDb, { authOptions: { user: { deleteUser: { afterDelete, enabled: false } } } }, { account, ctx: mutationCtx() })
+    expect(options.user!.deleteUser!.enabled).toBe(false)
     await options.user!.deleteUser!.afterDelete!({ ...user, emailVerified: true, createdAt: new Date(), updatedAt: new Date() })
-    expect(onUserDeleted).toHaveBeenCalledWith(ctx, user)
-
-    const disabled = buildAuthOptions(fakeDb, { authOptions: { user: { deleteUser: { enabled: false } } } }, { account, ctx, onUserDeleted })
-    expect(disabled.user!.deleteUser!.enabled).toBe(false)
+    expect(afterDelete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'u1' }))
   })
 
   it('turns deletion on with nothing passed: the account system is complete out of the box', () => {

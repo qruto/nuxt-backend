@@ -389,18 +389,15 @@ describe('the hooks', () => {
     const { defineBackend } = await import('nuxt-backend/server')
     defineBackend({ ...options, ...(hooks ? { hooks } : {}) })
     type Hook = (ctx: unknown, event: unknown) => Promise<unknown>
-    return seen[0] as { onUserCreated?: Hook, onUserDeleted?: Hook, onWorkspaceDeleted?: Hook, onMemberRemoved?: Hook, access?: unknown, account?: unknown }
+    return seen[0] as { onUserCreated?: Hook, onWorkspaceDeleted?: Hook, onMemberRemoved?: Hook, access?: unknown, account?: unknown }
   }
 
-  it('user:created and user:deleted reach auth with the event\'s ctx and user, and what they return is dropped', async () => {
+  it('user:created reaches auth with the event\'s ctx and user, and what it returns is dropped', async () => {
     const created = vi.fn((_ctx: unknown, _user: unknown) => 'a workflow id')
-    const deleted = vi.fn(async (_ctx: unknown, _user: unknown) => ({ erased: 3 }))
-    const options = await authOptionsFor({ 'user:created': created, 'user:deleted': deleted })
+    const options = await authOptionsFor({ 'user:created': created })
     const ctx = { runMutation: vi.fn() }
     await expect(options.onUserCreated!(ctx, { id: 'u1', email: 'ada@example.com', name: 'Ada' })).resolves.toBeUndefined()
-    await expect(options.onUserDeleted!(ctx, { id: 'u1', email: 'ada@example.com' })).resolves.toBeUndefined()
     expect(created).toHaveBeenCalledExactlyOnceWith(ctx, { id: 'u1', email: 'ada@example.com', name: 'Ada' })
-    expect(deleted).toHaveBeenCalledExactlyOnceWith(ctx, { id: 'u1', email: 'ada@example.com' })
   })
 
   it('a member who is removed, and everyone of a deleted workspace, leave its own presence room before the app hears', async () => {
@@ -444,7 +441,6 @@ describe('the hooks', () => {
   it('no hook leaves auth its own default, and auth is handed access and account', async () => {
     const options = await authOptionsFor(undefined)
     expect(options).not.toHaveProperty('onUserCreated')
-    expect(options).not.toHaveProperty('onUserDeleted')
     expect(options.access).toBeDefined()
     expect(options.account).toBeDefined()
   })
