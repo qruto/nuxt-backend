@@ -560,11 +560,15 @@ function subscriptionToRead(order: OrderRow, subscription: SubscriptionRow | nul
  * same, and its refund then takes nothing back. Earlier by more than
  * {@link PERIOD_SKEW_MS}: an order's line period and its subscription's
  * own may differ by moments (Dodo's trial charge starts 0.3 s before the
- * subscription it opened), and no plan renews more often than daily.
+ * subscription it opened), and no plan renews more often than daily. A
+ * renewal can also bill the period that ended (its usage, a proration it
+ * carried over): its lines then start early, and reach the current
+ * period's end all the same.
  */
 function grantOf(order: OrderRow, subscription: SubscriptionRow | null): LedgerMove[] {
   const planless = order.subscriptionId !== null && (subscription === null || subscription.status === 'ended' || subscription.free)
-  const earlier = subscription !== null && order.periodStart !== null && order.periodStart < subscription.currentPeriodStart - PERIOD_SKEW_MS
+  const reaches = order.periodEnd !== null && subscription?.currentPeriodEnd != null && order.periodEnd >= subscription.currentPeriodEnd - PERIOD_SKEW_MS
+  const earlier = subscription !== null && order.periodStart !== null && order.periodStart < subscription.currentPeriodStart - PERIOD_SKEW_MS && !reaches
   if (planless || earlier) return []
   return [{
     kind: 'order.grant',

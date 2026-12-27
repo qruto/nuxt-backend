@@ -20,7 +20,12 @@ export interface ProviderEntity {
   id: string
   kind: 'user' | 'workspace'
   email: string
-  /** A workspace's name and who owns it, where the app knows them: Polar's customer of a workspace is made with them. The others know it by `email`. */
+  /**
+   * A workspace's name and who owns it, where the app knows them: Polar's
+   * customer is made with them, and the others know it by `email`. A person's
+   * `owner` is the person, at their account's own address: `email` may be
+   * one the client sent to prefill, which proves nothing.
+   */
   name?: string
   owner?: { email: string, name?: string }
 }

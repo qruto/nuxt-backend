@@ -127,7 +127,7 @@ export function createCustomers(
    * `no_customer`).
    */
   const portal = async (ctx: RunWriteCtx & { auth?: Auth }, options: { returnUrl?: string } = {}): Promise<{ url: string }> => {
-    const { id: userId, kind } = await requireEntity(ctx, BILLING_ACCESS.portal)
+    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.portal)
     requireProviderAccess('portal session')
     requireTrustedUrl(options.returnUrl, 'returnUrl')
     await throttle(ctx, userId, 'portal sessions')
@@ -136,7 +136,7 @@ export function createCustomers(
       throw backendError('not_ready', { reason: 'no_customer' }, '[nuxt-backend] No billing customer yet — the portal opens after a first checkout.')
     }
     await requireWholeCustomer(ctx, userId, customerId)
-    return await adapterCall('portal session', () => adapter.client().createPortal(customerId, { kind, ...(options.returnUrl ? { returnUrl: options.returnUrl } : {}) }))
+    return await adapterCall('portal session', () => adapter.client().createPortal(customerId, options.returnUrl ? { returnUrl: options.returnUrl } : {}))
   }
 
   return { mappedCustomer, profileOf, trialAllowed, trialLeft, recordTrial, portal }

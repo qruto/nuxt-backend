@@ -766,7 +766,7 @@ describe('provider refusals stop at the package boundary', () => {
     await handlerOf(personal.api.createPortal)(ctx, {})
     expect(called(ctx.runQuery, 'adapter.findOne').filter(args => (args as { model: string }).model === 'member')).toEqual([])
     expect(called(ctx.runQuery, 'records.customerOf')).toEqual([{ entityId: 'u1', provider: 'polar' }])
-    expect(portalSessions()).toEqual([expect.objectContaining({ body: { customer_id: 'cus_1' } })])
+    expect(portalSessions()).toEqual([expect.objectContaining({ body: { customer_id: 'cus_1', member_id: 'mem_owner' } })])
   })
 
   it('refuses a signed-out caller as unauthenticated before it says billing is not configured', async () => {

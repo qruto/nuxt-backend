@@ -211,6 +211,43 @@ async function reopenable(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): 
   return false
 }
 
+/** How far a paid period's end and the next one's start may differ: one starts where the other ends, give or take the provider's moments. */
+const PERIOD_SLACK_MS = 60 * 60_000
+
+/** Whether a grant is what one of the entity's orders paid for of a meter: a plan's month, and no yearly plan's (its cycle grants those). */
+const paidByOrder = (grant: Doc<'billingCreditGrants'>, userId: string, meterId: string): boolean =>
+  grant.userId === userId && grant.meterId === meterId && grant.source === 'plan' && grant.externalId.startsWith('order:')
+
+/** Whether `charge` comes back to a plan `paid` holds already: another plan came between, or the provider says it charges a change. A plan's first payment after a free start (a trial) is neither. */
+const returnsToPlan = (paid: Doc<'billingOrders'>, charge: Doc<'billingOrders'>, between: boolean): boolean =>
+  between || (charge.reason === 'subscription_update' && !(paid.reason === 'subscription_create' && paid.amount === 0))
+
+/**
+ * The grant a plan's `charge` returns to: the plan's own latest, when the
+ * subscription left it and came back while the time that grant was paid
+ * for still runs. A provider charges only the difference for such a
+ * change, so the plan's credits come back as they were left, never whole,
+ * as a yearly plan's month does ({@link reopenable}).
+ *
+ * `null` grants the plan whole: its first charge, a renewal, a trial that
+ * ended early, or a return once the time paid for is over.
+ */
+export async function planGrantLeft(ctx: MutationCtx, charge: Doc<'billingOrders'>, { userId, meterId, subscriptionId, periodStart }: { userId: string, meterId: string, subscriptionId: string, periodStart: number }): Promise<Doc<'billingCreditGrants'> | null> {
+  let between = false
+  let read = 0
+  const grants = ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc')
+  for await (const grant of grants) {
+    if (++read > PLAN_GRANTS_READ) break
+    const paid = paidByOrder(grant, userId, meterId) ? await payerOf(ctx, { provider: charge.provider, orderId: grant.orderId }) : null
+    if (paid?.productId === charge.productId) {
+      const runs = (paid.periodEnd ?? grant.at) > periodStart + PERIOD_SLACK_MS
+      return runs && returnsToPlan(paid, charge, between) ? grant : null
+    }
+    between ||= paid !== null
+  }
+  return null
+}
+
 /**
  * Whether the grant under `externalId` was made already: `'made'` under
  * that key, `'adopted'` when 0.6's grant of the month (`adopts`) takes the
@@ -226,8 +263,8 @@ async function grantMade(ctx: MutationCtx, { userId, meterId, externalId, paidBy
   return 'adopted'
 }
 
-/** What {@link grantCreditsIn} takes: `grantCredits`'s arguments, and the subscription a plan's grant is for (the billing pipeline's), which its end lapses. */
-type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: string }
+/** What {@link grantCreditsIn} takes: `grantCredits`'s arguments, and the subscription a plan's grant is for (the billing pipeline's), which its end lapses. `returnsTo`: the plan's earlier grant ({@link planGrantLeft}), of which only what was left is granted. */
+type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: string, returnsTo?: Doc<'billingCreditGrants'> }
 
 /** A grant as it lands: `takenBack` is what refunds had already taken of a month that reopens, which never reaches the balance. */
 type LandingGrant = GrantCreditsArgs & { takenBack: number }
@@ -244,11 +281,17 @@ export async function grantCreditsIn(ctx: MutationCtx, args: GrantCreditsArgs): 
   if (args.pass !== undefined && !await passRuns(ctx, args.pass, Date.now())) return { granted: false, balance: meter.balance }
   const order = await payerOf(ctx, args)
   if (paidBy && order && (order.status === 'refunded' || order.status === 'disputed')) return { granted: false, balance: meter.balance }
-  // A month reopened: its lapsed row keeps its history under an archived key, and what was left of it lands again, with what refunds had taken of it.
+  // A month reopened: its lapsed row keeps its history under an archived key, and what was left of it lands again.
   if (made) await ctx.db.patch('billingCreditGrants', made.reopens._id, { externalId: `${externalId}~${made.reopens.at}` })
-  const takenBack = made?.reopens.takenBack ?? 0
-  const landed = await landGrant(ctx, { row, index, meter }, { ...args, amount: made ? made.reopens.closed! + takenBack : amount, takenBack }, order?.orderId ?? orderId)
+  const landed = await landGrant(ctx, { row, index, meter }, { ...args, ...leftOf(made?.reopens ?? args.returnsTo, amount) }, order?.orderId ?? orderId)
   return { granted: true, balance: landed.balance - await takenAtLanding(ctx, landed.grant, order) }
+}
+
+/** What lands of a grant: `amount` whole for a new one, else what was left of the one it reopens, with what refunds had taken of it (nothing is left of one taken back whole). */
+function leftOf(reopened: Doc<'billingCreditGrants'> | undefined, amount: number): { amount: number, takenBack: number } {
+  if (!reopened) return { amount, takenBack: 0 }
+  const takenBack = reopened.takenBack ?? 0
+  return { amount: takenBack + (reopened.revoked ? 0 : reopened.closed ?? 0), takenBack }
 }
 
 /** Take back, of a grant that just landed, the share its order's refunds held before it did. Answers how many left the balance. */

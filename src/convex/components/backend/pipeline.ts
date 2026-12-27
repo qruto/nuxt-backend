@@ -9,7 +9,7 @@ import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { needsAttention } from './alerts.js'
-import { grantCreditsIn, lapseSubscriptionIn, reversedOf, takeBack } from './ledger.js'
+import { grantCreditsIn, lapseSubscriptionIn, planGrantLeft, reversedOf, takeBack } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { claimOf, logDelivery } from './webhooks.js'
 
@@ -297,15 +297,24 @@ async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catal
   return 0
 }
 
-/** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, a pack's for good. */
+/** Grant a plan's credits for the subscription's period, whole or as the plan was left in it ({@link planGrantLeft}). */
+async function grantPlan(ctx: MutationCtx, order: Doc<'billingOrders'> | null, grant: Parameters<typeof grantCreditsIn>[1] & { subscriptionId: string }): Promise<void> {
+  const returnsTo = order && grant.cycleStart !== undefined ? await planGrantLeft(ctx, order, { ...grant, periodStart: grant.cycleStart }) : null
+  if (!returnsTo) await grantCreditsIn(ctx, grant)
+  // One still open stays as it is: no plan with credits of its own came between, or they roll over. Else it is kept under the order that paid for it, whose refund takes it back.
+  else if (returnsTo.closed !== undefined) await grantCreditsIn(ctx, { ...grant, orderId: returnsTo.orderId, returnsTo })
+}
+
+/** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, or what was left of them when the plan comes back in it, and a pack's for good. */
 async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, entityId: string, move: Extract<LedgerMove, { kind: 'order.grant' }>): Promise<void> {
   const period = move.periodStart === null ? {} : { cycleStart: move.periodStart, ...(move.periodEnd === null ? {} : { cycleEnd: move.periodEnd }) }
   // A gift's purchase grants its pack to nobody until the gift is claimed; one that bought no gift is granted by the gift's handler (billing/ledger-gifts.ts).
   const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
   const gift = order?.metadata.giftId !== undefined
   for (const credit of catalog.credits.filter(entry => entry.productId === move.productId && entry.units > 0 && !(gift && entry.source === 'pack'))) {
-    const forSubscription = credit.source === 'plan' && move.subscriptionId ? { subscriptionId: move.subscriptionId } : {}
-    await grantCreditsIn(ctx, { userId: entityId, meterId: credit.meterId, amount: credit.units, externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, provider, orderId: move.orderId, ...forSubscription, ...period })
+    const grant = { userId: entityId, meterId: credit.meterId, amount: credit.units, externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, provider, orderId: move.orderId, ...period }
+    if (credit.source === 'plan' && move.subscriptionId) await grantPlan(ctx, order, { ...grant, subscriptionId: move.subscriptionId })
+    else await grantCreditsIn(ctx, grant)
   }
   if (move.subscriptionId !== null && move.periodStart !== null) await payMonths(ctx, entityId, move.subscriptionId, move.orderId, move.periodStart, move.periodEnd)
 }

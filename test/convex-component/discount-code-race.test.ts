@@ -34,10 +34,11 @@ const accepted: Answer = () => later(200, {})
 /** What the provider answers: a checkout created, and a code applied to it on the checkout's client session. */
 const provider = { create: vi.fn<Answer>(), applyCode: vi.fn<Answer>() }
 
-/** The checkouts' provider calls: create one, apply a code, read one back (still open) when a held checkout is reused. */
+/** The checkouts' provider calls: make the buyer's customer, create one, apply a code, read one back (still open) when a held checkout is reused. */
 async function polar(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request = new Request(input, init)
   const path = new URL(request.url).pathname.replace(/\/+$/, '')
+  if (request.method === 'POST' && path === '/v1/customers') return later(201, { id: 'cus_1' })
   if (request.method === 'POST' && path === '/v1/checkouts') return provider.create()
   if (request.method === 'PATCH' && path.startsWith('/v1/checkouts/client/')) return provider.applyCode()
   if (request.method === 'GET' && path.startsWith('/v1/checkouts/')) return later(200, { id: path.split('/').at(-1), status: 'open' })
