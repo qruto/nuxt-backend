@@ -1,6 +1,6 @@
 ---
 title: How your app is protected
-description: "What the package guards by default, where each guard runs and what stays with you: the threats and what stops them, the content security policy, the origins it trusts, and how to report a vulnerability."
+description: "See which threats the package guards against by default, where each check runs, and what production still needs from you."
 kind: concept
 capability: hosting
 related:
@@ -12,7 +12,7 @@ navigation:
   icon: i-lucide-shield-check
 ---
 
-Every part of your app that an outsider can reach is guarded where it runs, with nothing to switch on. This page shows what stops what, and what production still needs from you.
+Every part of your app that an outsider can reach is guarded where it runs, with nothing to switch on. This page shows what stops each threat, and what production still needs from you.
 
 | Threat | What stops it | More |
 |---|---|---|
@@ -37,7 +37,7 @@ Three things reach the deployment from outside: your app and its visitors, the b
 
 ## Content Security Policy
 
-The module installs [`nuxt-security`](https://nuxt-security.vercel.app), which sends the security headers on every page. The package extends its policy with what your app needs and nothing else:
+The module installs [`nuxt-security`](https://nuxt-security.vercel.app), which sends the security headers on every page. The package adds only what your app needs to its policy:
 
 | When | What joins the policy |
 |---|---|
@@ -105,11 +105,11 @@ Write the whole list, because yours replaces the default one. On these pages the
 
 ### The package's own script
 
-The package adds one inline script of its own. It reloads the page once when a file of the app is missing after a deploy ([`chunkRecovery`](/docs/reference/configuration/module-options#options)). It carries the page's nonce, so the policy needs nothing for it.
+The package adds one inline script of its own. It reloads the page once when a file of the app is missing after a deploy ([`chunkRecovery`](/docs/reference/configuration/module-options#options)). It has the page's nonce, so the policy needs nothing for it.
 
 ### In development
 
-`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS. A production build keeps all four. A value you set for the last three is for production. To try one locally, set it under `$development`:
+`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four. A value you set for the last three is for production. To try one locally, set it under `$development`:
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({
@@ -123,7 +123,7 @@ export default defineNuxtConfig({
 ### Turn it off
 
 - `convex: { security: false }` leaves your deployment's origins out of the policy, so you list them yourself.
-- `security: false` turns every header off, which we don't recommend. If you then send a policy of your own, allow the recovery script with a nonce, or set `backend: { chunkRecovery: false }`.
+- `security: false` turns every header off. It isn't recommended. If you then send a policy of your own, allow the recovery script with a nonce, or set `backend: { chunkRecovery: false }`.
 
 ## What other sites may load
 

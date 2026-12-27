@@ -44,7 +44,7 @@ const { items, unreadCount, markRead, markAllRead, hasMore, loadMore } = useNoti
 </template>
 ```
 
-`useNotificationInbox()`, from `#backend/headless`, goes one step further: it also gives you the attributes for a button and a list that open and close, so that only the look is yours.
+`useNotificationInbox()`, from `#backend/headless`, also gives you the attributes for a button and a list that open and close, so you only write the look.
 
 ## What people hear about
 
@@ -144,7 +144,7 @@ The same words are used in the app, in the email and on the phone. If your app h
 
 ### Send what people wait for at once
 
-Email and push wait for the end of a person's quiet hours, and count toward your [weekly limit](/docs/build/email/preferences#cap-how-often-people-hear-from-you). That is right for a shared strip. It is wrong for news a person is waiting for, such as an order that is ready. Mark that kind:
+Email and push wait for the end of a person's quiet hours, and count toward your [weekly limit](/docs/build/email/preferences#cap-how-often-people-hear-from-you). That suits a shared strip, but not news a person is waiting for, such as an order that is ready. Mark such a kind as `transactional`:
 
 ```ts
 'app.strip_printed': { channels: ['app', 'email', 'push'], transactional: true },

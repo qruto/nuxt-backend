@@ -192,9 +192,9 @@ Each capability reads `live`, `test`, `missing` or `failing`, in green, amber, g
 
 - **`project`** holds the versions: the range `package.json` asks for, the one installed, and the one the deployment's backend runs.
 - **`status`** is `ok` while every capability is live or test, `degraded` once one is missing, `failing` once one fails.
-- **`capabilities`** are 0.6's `status --json` capabilities, each with its most pressing finding as `top`, with `docsUrl` renamed `docs` on both and `fixHint` renamed `fix` on `top`.
-- **`findings`** are 0.6's `doctor --json` findings, with `fixHint` and `docsUrl` renamed `fix` and `docs`, and `fixable` added: whether `--fix` repairs it. One that fails is in `errors` too.
-- **`summary`** is the findings' one-line summary, where 0.6's `status --json` counted the capabilities by state.
+- **`capabilities`** lists each capability with its state, and its most pressing finding as `top`.
+- **`findings`** lists every finding with its `fix`, its `docs` link and `fixable`: whether `--fix` repairs it. One that fails is in `errors` too.
+- **`summary`** sums the findings up in one line.
 
 ### Under `--prod`
 

@@ -30,7 +30,7 @@ Start with [Polar](/docs/build/billing/providers/polar) unless you have a reason
 | [Polar](/docs/build/billing/providers/polar) | You want several currencies, promotions from your catalog, or pay-as-you-go |
 | [Stripe](/docs/build/billing/providers/stripe) | Your company already uses Stripe. Digital products only, and no pause |
 | [Dodo](/docs/build/billing/providers/dodo) | You can't use Polar, and want pauses and part refunds |
-| [Creem](/docs/build/billing/providers/creem) | You want a simple account, and need no gifts, no part refunds and no switch from yearly to monthly |
+| [Creem](/docs/build/billing/providers/creem) | You need no gifts, no part refunds and no switch from yearly to monthly |
 
 Compare their fees and the countries they pay out to on their own sites, as these change.
 
@@ -61,9 +61,9 @@ Last checked on 2026-12-15 against each provider's own docs.
 
 <!-- /generated:provider-capabilities -->
 
-When a provider can't do something, the ready-made pages don't show it, and the server refuses it as `unavailable` with the reason `provider_unsupported`. In your pages, ask `useBilling().capabilities`.
+When a provider can't do something, the ready-made pages don't show it, and the server refuses it as `unavailable` with the reason `provider_unsupported`. In your pages, read `useBilling().capabilities`.
 
-Everything else works on all of them: plans, packs, trials, credits, features, limits, the portal, plan passes, referrals, and the [withdrawal button](/docs/ship/compliance/subscriptions). Credits live in your own deployment, so they don't depend on the provider.
+Everything else works on all of them: plans, packs, trials, credits, features, limits, the portal, plan passes, referrals, and the [withdrawal button](/docs/ship/compliance/subscriptions). Credits are kept in your own deployment, so they don't depend on the provider.
 
 ## Keys
 
@@ -73,7 +73,7 @@ Everything else works on all of them: plans, packs, trials, credits, features, l
 | `BILLING_ACCESS_TOKEN` | The provider's secret key. The test one in development, the live one in production |
 | `BILLING_WEBHOOK_SECRET` | Proves that a webhook is real. `billing sync` sets it, except on Creem |
 
-Send the first two to your deployment with `npx nuxt-backend env push`. Keep them together everywhere, also in your shell when you run a command for production. A command never sends a key to a provider it isn't sure about.
+Send the first two to your deployment with `npx nuxt-backend env push`. Keep them together everywhere, also in your shell when you run a command for production. A command stops when it can't tell which provider the key belongs to.
 
 ## The webhook
 

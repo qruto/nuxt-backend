@@ -8,23 +8,9 @@ navigation:
   icon: i-lucide-compass
 ---
 
-This tab is where you build the product people sign in to, pay for and create things in. Each group below is one part of the app, and each page in it does one job: the code, the page that shows it, what refuses, the limits and the test. The examples build Panels, a comic-strip maker, the same app the [tutorial](/docs/start/tutorial) builds end to end.
+In this tab you build the product people sign in to, pay for and create things in. Each group below is one part of the app. Each page in a group covers one job: the code, the page that shows it, what is refused, the limits and the test. The examples build Panels, a comic-strip maker, the same app the [tutorial](/docs/start/tutorial) builds end to end.
 
-Every group says what the provider does natively and what the package adds on top. When a group needs a provider account, its pages link to the provider's page under [Services](/docs/reference/capabilities#what-powers-each).
-
-## The groups and their capabilities
-
-| Group | Capabilities | Powered by |
-|---|---|---|
-| [Auth, accounts and workspaces](/docs/build/auth) | `auth`, `protection` | Better Auth inside your [Convex](/docs/build/data/convex) deployment |
-| [Billing and credits](/docs/build/billing) | `billing` | [Polar](/docs/build/billing/providers/polar), as merchant of record |
-| [Email and notifications](/docs/build/email) | `email`, `notifications` | [Resend](/docs/build/email/resend), and the browser's push service |
-| [AI features](/docs/build/ai) | `ai`, `jobs`, `protection` | The [AI gateway](/docs/build/ai/models/gateway) |
-| [Data, files and jobs](/docs/build/data) | `data`, `jobs` | [Convex](/docs/build/data/convex): database, file storage, scheduler, components |
-| [Grow your app](/docs/build/growth) | `auth`, `billing`, `email`, `analytics`, `flags` | The providers above |
-| [Pages and components](/docs/build/ui) | spans them all | Nuxt and Vue |
-
-[Capabilities](/docs/reference/capabilities) explains each of the twelve, and the [Feature map](/docs/start/feature-map) lists every page with its status.
+Every group says what the provider does natively and what the package adds on top. When a group needs a provider account, the provider's page is in that group. [What powers each](/docs/reference/capabilities#what-powers-each) lists every provider by capability.
 
 ## Where to start
 
@@ -35,9 +21,11 @@ Every group says what the provider does natively and what the package adds on to
 
 ## The groups
 
+[Capabilities](/docs/reference/capabilities) says what powers each group, and the [Feature map](/docs/start/feature-map) lists every page with its status.
+
 ::card-group
   :::card{icon="i-lucide-key-round" title="Auth, accounts and workspaces" to="/docs/build/auth"}
-  Sign-in with sign-in codes and passkeys, protected pages and functions, roles, accounts with export, deletion and consents, workspaces with members and invitations, and an admin console.
+  Sign-in with codes and passkeys, protected pages and functions, roles, accounts with export, deletion and consents, workspaces with members and invitations, and an admin console.
   :::
 
   :::card{icon="i-lucide-credit-card" title="Billing and credits" to="/docs/build/billing"}

@@ -104,7 +104,7 @@ export const savePanel = internalMutation({
 - What you return is the job's `result`. Keep it small, such as an id.
 
 ::warning
-Only give orders in the job itself. Read data and call models in the steps. After a restart, the job's code runs again from the top and skips the steps that are done, so it must always ask for the same steps in the same order.
+In the job itself, only start steps and report progress. Read data and call models in the steps. After a restart, the job's code runs again from the top and skips the steps that are done, so it must always ask for the same steps in the same order.
 
 If you change the steps and deploy, jobs of that kind that are running fail. To avoid that, add the new version under a new name, such as `renderV2`.
 ::
@@ -140,6 +140,8 @@ export const create = member.mutation({
 For content that belongs to everyone, such as examples on a demo page, add `{ billTo: 'app' }` as the last argument. The job must be one with `meter: false`. It needs nobody signed in, so your mutation decides who may start it. Its pictures belong to the app, not to a person.
 
 ## Follow it in the page
+
+`useJob` follows a job by its id, live:
 
 ```vue [app/pages/strips/[id].vue]
 <script setup lang="ts">
@@ -218,7 +220,7 @@ export const backend = defineBackend({
 
 `kind` is the job's file and name, so one hook serves them all. It runs as a mutation, once for each end. If it throws, only its own changes are undone.
 
-An administrator can run a failed job again, and then you hear a second end. `retries` counts the runs, so keep the newest, as above. Credits are already taken care of. If the owner's account is erased, its jobs end without a word.
+An administrator can run a failed job again, and then you hear a second end. `retries` counts the runs, so keep the newest, as above. Credits are already taken care of. If the owner's account is erased, its jobs are deleted and the hook doesn't run.
 
 From your own functions, `jobs.get(ctx, jobId)` reads a job and `jobs.cancel(ctx, jobId)` cancels it. Neither checks who is asking, so your function has to.
 
