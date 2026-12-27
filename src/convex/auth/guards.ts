@@ -12,6 +12,7 @@ import { assertAgeBeforeCode } from './age-gate.js'
 import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
 import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
 import { markAdministrator } from './administrator.js'
+import { assertNoPluginFields, hideSessionTokens, readSessionHandle } from './admin-routes.js'
 import { type AuthHookCtx, requestSession, type RequestSession } from './request-session.js'
 import { authRefusal, withRefusals } from './refusals.js'
 import { announceLeaving, reopenWorkspace } from './workspaces.js'
@@ -482,6 +483,9 @@ const ROUTE_CHECKS: Readonly<Record<string, {
   '/delete-user/callback': {
     then: async (guarded, session) => assertNotSoleOwner(guarded, session.user.id),
   },
+  // What `data` may name: never a field a plugin keeps to its own routes.
+  '/admin/update-user': { then: async ({ request }) => assertNoPluginFields(request.context.options, bodyOf(request)) },
+  '/admin/create-user': { then: async ({ request }) => assertNoPluginFields(request.context.options, bodyOf(request)) },
   // An administrator deleting an account is held to the same: no workspace left without an owner.
   '/admin/remove-user': {
     then: async (guarded) => {
@@ -895,6 +899,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await assertAgeBeforeCode(runtime, ctx)
         await assertRouteAllowed(runtime, policy, ctx)
         await assertKeepsAPasskey(ctx)
+        await readSessionHandle(ctx)
         // An account's own deletion waits out its grace period instead of running.
         const deferred = await deferAccountDeletion(runtime, ctx)
         if (deferred) return ctx.json(deferred)
@@ -912,6 +917,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         clearCodeCookie(ctx)
         stableUserHandle(ctx as never)
         markAdministrator(ctx as never, policy.administrators)
+        hideSessionTokens(ctx as never)
         await releaseRecoverySession(ctx as never)
         await revokeSuperseded(ctx as never)
         await recordRouteEvent(runtime, ctx)
