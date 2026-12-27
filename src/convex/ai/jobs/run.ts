@@ -233,13 +233,12 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
    * at each pick after this one too.
    */
   const startPicked = async (ctx: Ctx, { jobId, kind, args }: { jobId: string, kind: string, args: unknown }): Promise<boolean> => {
+    let workflowId: string
     try {
-      const workflowId = await workflow.start(ctx, makeFunctionReference<'mutation'>(kind) as never, { jobId, args } as never, {
+      workflowId = await workflow.start(ctx, makeFunctionReference<'mutation'>(kind) as never, { jobId, args } as never, {
         onComplete: RUN_QUEUE as never,
         context: { jobId },
       })
-      await ctx.runMutation(queue.attachWorkflow, { jobId, workflowId })
-      return true
     }
     catch (error) {
       await ctx.runMutation(queue.recordError, { jobId, error: failure('job_failed'), lastError: errorText(error) })
@@ -248,6 +247,9 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
       logBackend('error', 'ai.job_unstarted', `Job ${jobId} could not start its workflow \`${kind}\`: failed and refunded.`, error)
       return false
     }
+    // Not the job's own failure: thrown, it takes the start back too, so no workflow runs for a job that was refunded.
+    await ctx.runMutation(queue.attachWorkflow, { jobId, workflowId })
+    return true
   }
 
   /** Fail the running jobs whose lease ran out, then fill the free slots. */

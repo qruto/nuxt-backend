@@ -1185,10 +1185,11 @@ interface Withdrawal {
 
 type OrdersArgs = unknown // Args of the `listOrders` action
 
-// A page of provider records
+// A page of billing history
 interface BillingPage<Item> {
   items: Item[]
   pagination?: { totalCount: number, maxPage: number }
+  nextCursor?: string
 }
 
 // A past charge
@@ -2196,7 +2197,11 @@ interface ProviderPager<Item> {
 }
 
 // Fetches one page from a provider-history action
-type PageFetcher<Item> = (args: { page: number, limit?: number }) => Promise<BillingPage<Item> | Item[] | null>
+type PageFetcher<Item> = (args: {
+  page: number
+  limit?: number
+  cursor?: string
+}) => Promise<BillingPage<Item> | Item[] | null>
 
 // Options for createProviderPager
 interface ProviderPagerOptions {

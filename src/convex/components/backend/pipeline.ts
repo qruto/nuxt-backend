@@ -9,7 +9,7 @@ import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { needsAttention } from './alerts.js'
-import { grantCreditsIn, lapseSubscriptionIn, planGrantLeft, reversedOf, takeBack } from './ledger.js'
+import { grantCreditsIn, lapseSubscriptionIn, planGrantLeft, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { claimOf, logDelivery } from './webhooks.js'
 
@@ -301,8 +301,9 @@ async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catal
 async function grantPlan(ctx: MutationCtx, order: Doc<'billingOrders'> | null, grant: Parameters<typeof grantCreditsIn>[1] & { subscriptionId: string }): Promise<void> {
   const returnsTo = order && grant.cycleStart !== undefined ? await planGrantLeft(ctx, order, { ...grant, periodStart: grant.cycleStart }) : null
   if (!returnsTo) await grantCreditsIn(ctx, grant)
-  // One still open stays as it is: no plan with credits of its own came between, or they roll over. Else it is kept under the order that paid for it, whose refund takes it back.
-  else if (returnsTo.closed !== undefined) await grantCreditsIn(ctx, { ...grant, orderId: returnsTo.orderId, returnsTo })
+  else if (returnsTo.closed === undefined) await resumePlanGrant(ctx, returnsTo, grant)
+  // Kept under the order that paid for it, whose refund takes it back.
+  else await grantCreditsIn(ctx, { ...grant, orderId: returnsTo.orderId, returnsTo })
 }
 
 /** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, or what was left of them when the plan comes back in it, and a pack's for good. */

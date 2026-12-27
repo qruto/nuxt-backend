@@ -549,6 +549,36 @@ describe('useOrders', () => {
     expect(result.hasPrevious.value).toBe(true)
   })
 
+  it('pages by the cursor the packaged function answers, and knows the totals at the last page', async () => {
+    const order = (id: string) => ({ ...page.items[0], id })
+    // As `listOrders` answers: `page` is not read, and the totals are of the page in view.
+    const actionSpy = vi.spyOn(client, 'action').mockImplementation((async (_ref: unknown, { cursor }: { cursor?: string }) => {
+      if (cursor === undefined) return { items: [order('a'), order('b')], pagination: { totalCount: 2, maxPage: 2 }, nextCursor: 'after-b' }
+      if (cursor === 'after-b') return { items: [order('c'), order('d')], pagination: { totalCount: 2, maxPage: 2 }, nextCursor: 'after-d' }
+      return { items: [order('e')], pagination: { totalCount: 1, maxPage: 1 } }
+    }) as never)
+    const { result } = await mountWithConvex(client, () => useOrders({ api: ordersApi, limit: 2 }), { provide: authedProvide })
+    await flushPromises()
+    const ids = () => result.orders.value?.map(each => each.id)
+    expect([ids(), result.hasMore.value, result.total.value, result.pageCount.value]).toEqual([['a', 'b'], true, undefined, undefined])
+
+    await result.next()
+    expect(actionSpy).toHaveBeenLastCalledWith(ordersRef, { page: 2, limit: 2, cursor: 'after-b' })
+    expect([ids(), result.page.value, result.hasMore.value]).toEqual([['c', 'd'], 2, true])
+    await result.next()
+    expect([ids(), result.page.value, result.hasMore.value, result.total.value, result.pageCount.value]).toEqual([['e'], 3, false, 5, 3])
+    await result.next()
+    expect(result.page.value).toBe(3)
+
+    await result.previous()
+    expect([ids(), result.hasMore.value]).toEqual([['c', 'd'], true])
+    await result.goTo(1)
+    expect(actionSpy).toHaveBeenLastCalledWith(ordersRef, { page: 1, limit: 2 })
+    // No further than where a page read so far ends.
+    await result.goTo(9)
+    expect([ids(), result.page.value]).toEqual([['c', 'd'], 2])
+  })
+
   it('reads as loading from the first frame, never as empty', async () => {
     // A fetch that never settles: the state a first paint sees must be
     // "loading", not a flash of "no charges yet".

@@ -400,6 +400,22 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
       expect((await openGrants()).map(([, units]) => units)).toEqual([100])
     })
 
+    test('leaves none of the credits of the plan in between, where its own roll over and so are still there', async () => {
+      const rolling = { ...plans, credits: plans.credits.map(credit => credit.productId === 'prod_pro' ? { ...credit, rollover: true } : credit) }
+      await apply('wh_1', [updated(subscription(), T0), paid(order(), T0)], { catalog: rolling, reads: [asRead(updated(subscription(), T0))] })
+      expect(await balance()).toBe(100)
+      const to = async (id: string, productId: string, day: number) => {
+        const at = T0 + day * DAY
+        vi.setSystemTime(at)
+        await apply(`wh_${id}`, [updated(subscription({ productId, updatedAt: at }), at), paid(order({ id, productId, reason: 'subscription_update', amount: 10, periodStart: at, paidAt: at, updatedAt: at }), at)], { catalog: rolling })
+        return balance()
+      }
+      expect(await to('ord_a', 'prod_basic', 2)).toBe(120)
+      expect(await to('ord_b', 'prod_pro', 3)).toBe(100)
+      expect(await to('ord_c', 'prod_basic', 4)).toBe(120)
+      expect(await to('ord_d', 'prod_pro', 5)).toBe(100)
+    })
+
     test('does so where the change starts a new period too, and is granted whole once the time it was paid for is over', async () => {
       await known('wh_1', subscription(), T0, [paid(order(), T0)])
       await spend(100)
@@ -432,6 +448,20 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
       // Refunded, the plan has nothing left to come back with.
       await change('ord_c', 'prod_basic', T0 + 5 * DAY)
       expect(await change('ord_d', 'prod_pro', T0 + 6 * DAY)).toBe(0)
+    })
+
+    test('gives back the same share with a refund in part, whether it comes before the plan is left or after it is back', async () => {
+      const half = (at: number) => apply(`wh_half_${at}`, [refunded(refund({ amount: 500 }), at)], { catalog: plans })
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      await spend(40)
+      await change('ord_a', 'prod_basic', T0 + 2 * DAY)
+      expect(await change('ord_b', 'prod_pro', T0 + 3 * DAY)).toBe(60)
+      // Half of the 100 the order bought, not of the 60 that were left.
+      await half(T0 + 4 * DAY)
+      expect(await balance()).toBe(10)
+      // Left and taken again once more, the share stays what it was.
+      await change('ord_c', 'prod_basic', T0 + 5 * DAY)
+      expect(await change('ord_d', 'prod_pro', T0 + 6 * DAY)).toBe(10)
     })
 
     test('a trial that ends early is no such change: its first payment grants the plan whole', async () => {

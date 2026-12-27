@@ -266,8 +266,8 @@ async function grantMade(ctx: MutationCtx, { userId, meterId, externalId, paidBy
 /** What {@link grantCreditsIn} takes: `grantCredits`'s arguments, and the subscription a plan's grant is for (the billing pipeline's), which its end lapses. `returnsTo`: the plan's earlier grant ({@link planGrantLeft}), of which only what was left is granted. */
 type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: string, returnsTo?: Doc<'billingCreditGrants'> }
 
-/** A grant as it lands: `takenBack` is what refunds had already taken of a month that reopens, which never reaches the balance. */
-type LandingGrant = GrantCreditsArgs & { takenBack: number }
+/** A grant as it lands: `takenBack` is what refunds had already taken of a month that reopens, which never reaches the balance; `basis`, the credits that one was made with. */
+type LandingGrant = GrantCreditsArgs & { takenBack: number, basis?: number }
 
 /** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. `adopted`: a grant 0.6 made of the month took the key instead. */
 export async function grantCreditsIn(ctx: MutationCtx, args: GrantCreditsArgs): Promise<{ granted: boolean, balance: number, adopted?: boolean }> {
@@ -287,11 +287,14 @@ export async function grantCreditsIn(ctx: MutationCtx, args: GrantCreditsArgs): 
   return { granted: true, balance: landed.balance - await takenAtLanding(ctx, landed.grant, order) }
 }
 
+/** The credits its order bought, whole: more than `amount` for a grant that came back with what was left of an earlier one. */
+const basisOf = (grant: Doc<'billingCreditGrants'>): number => grant.basis ?? grant.amount
+
 /** What lands of a grant: `amount` whole for a new one, else what was left of the one it reopens, with what refunds had taken of it (nothing is left of one taken back whole). */
-function leftOf(reopened: Doc<'billingCreditGrants'> | undefined, amount: number): { amount: number, takenBack: number } {
+function leftOf(reopened: Doc<'billingCreditGrants'> | undefined, amount: number): { amount: number, takenBack: number, basis?: number } {
   if (!reopened) return { amount, takenBack: 0 }
   const takenBack = reopened.takenBack ?? 0
-  return { amount: takenBack + (reopened.revoked ? 0 : reopened.closed ?? 0), takenBack }
+  return { amount: takenBack + (reopened.revoked ? 0 : reopened.closed ?? 0), takenBack, basis: basisOf(reopened) }
 }
 
 /** Take back, of a grant that just landed, the share its order's refunds held before it did. Answers how many left the balance. */
@@ -300,11 +303,11 @@ async function takenAtLanding(ctx: MutationCtx, grant: Doc<'billingCreditGrants'
 }
 
 /** Insert a grant and move its meter by it, after lapsing the meter's earlier plan grants where it is a plan's. */
-async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'billingEntitlements'>, index: number, meter: Doc<'billingEntitlements'>['meters'][number] }, { userId, meterId, amount, takenBack, externalId, source, rollover, cycleStart, cycleEnd, keep, paidBy, subscriptionId }: LandingGrant, orderId: string | undefined): Promise<{ grant: Doc<'billingCreditGrants'>, balance: number }> {
+async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'billingEntitlements'>, index: number, meter: Doc<'billingEntitlements'>['meters'][number] }, { userId, meterId, amount, takenBack, basis, externalId, source, rollover, cycleStart, cycleEnd, keep, paidBy, subscriptionId }: LandingGrant, orderId: string | undefined): Promise<{ grant: Doc<'billingCreditGrants'>, balance: number }> {
   const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
   const now = Date.now()
   const forSubscription = paidBy?.subscriptionId ?? subscriptionId
-  const id = await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, ...(takenBack > 0 ? { takenBack } : {}), source, rollover, consumedAtGrant: meter.consumedUnits, ...(orderId ? { orderId } : {}), ...(forSubscription ? { subscriptionId: forSubscription } : {}), at: now })
+  const id = await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, ...(takenBack > 0 ? { takenBack } : {}), ...(basis !== undefined && basis !== amount ? { basis } : {}), source, rollover, consumedAtGrant: meter.consumedUnits, ...(orderId ? { orderId } : {}), ...(forSubscription ? { subscriptionId: forSubscription } : {}), at: now })
   const credited = amount - takenBack
   const balance = meter.balance - lapsed + credited
   // The meter rolls over when any of what it holds does: a pack on top of a
@@ -321,6 +324,22 @@ async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'bi
   const meters = index === -1 ? [...row.meters, next] : row.meters.map((entry, at) => at === index ? next : entry)
   await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: now })
   return { grant: (await ctx.db.get('billingCreditGrants', id))!, balance: next.balance }
+}
+
+/**
+ * Bring a meter back to a plan whose credits are still open (they roll
+ * over, or no plan with credits of its own came between): nothing is
+ * granted, and what is left of the plan in between lapses, as it does where
+ * credits land.
+ */
+export async function resumePlanGrant(ctx: MutationCtx, open: Doc<'billingCreditGrants'>, { cycleStart, cycleEnd }: Pick<GrantCreditsArgs, 'cycleStart' | 'cycleEnd'>): Promise<void> {
+  const row = await entitlementRow(ctx, open.userId)
+  const meter = row.meters.find(entry => entry.meterId === open.meterId)
+  if (!meter) return
+  const lapsed = await lapsePlanGrants(ctx, open.userId, meter, [open.externalId])
+  const left = { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed, ...pick({ cycleStart, cycleEnd }) }
+  const next = { ...left, rollover: open.rollover || await carriesOver(ctx, open.userId, left) }
+  await ctx.db.patch('billingEntitlements', row._id, { meters: row.meters.map(entry => entry === meter ? next : entry), updatedAt: Date.now() })
 }
 
 /**
@@ -545,7 +564,8 @@ export async function takeBack(ctx: MutationCtx, grant: Doc<'billingCreditGrants
   if (grant.closed !== undefined && (!grant.revoked || reversed.whole)) return 0
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', grant.userId)).unique()
   const taken = grant.closed ?? grant.takenBack ?? 0
-  const target = shareOf(grant.amount, reversed)
+  // Its share of what the order bought, of which this grant holds no more than its own.
+  const target = Math.min(grant.amount, shareOf(basisOf(grant), reversed))
   const next = giving ? Math.min(taken, target) : Math.max(taken, Math.min(target, reclaimable(row, grant, taken)))
   await ctx.db.patch('billingCreditGrants', grant._id, reversed.whole
     ? { closed: next, revoked: true, takenBack: undefined }

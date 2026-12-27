@@ -426,6 +426,12 @@ export const billingTables = {
     closed: v.optional(v.number()),
     /** What refunds of part of its order took of it: the grant stays open, less that. Absent on one taken back whole, whose `closed` says it all. */
     takenBack: v.optional(v.number()),
+    /**
+     * Of a grant that came back with what was left of an earlier one: the
+     * credits the order bought, whole. A refund in part takes its share of
+     * these, not of what was left.
+     */
+    basis: v.optional(v.number()),
     /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again, unless a lapse it would have met since (a later plan grant, its subscription's end) cleared this. */
     revoked: v.optional(v.boolean()),
     /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */

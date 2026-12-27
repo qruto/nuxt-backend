@@ -99,8 +99,9 @@ function heldByKey(listed: readonly ProviderProduct[], adopt: Readonly<Record<st
 
 /**
  * Whether a changed price makes a new id at the provider: Stripe's prices
- * cannot change, so the sync makes a new one, and archives the old, whose
- * subscribers stay on it, a sync later ({@link archiveReplaced}).
+ * cannot change, so the sync makes a new one. The old one stays active: the
+ * deployed app sells it until the new map is deployed, which no sync can
+ * see, and Stripe opens no checkout on an archived price.
  */
 const NEW_ID_ON_PRICE: ReadonlySet<AdapterName> = new Set(['stripe'])
 
@@ -115,7 +116,7 @@ async function syncProduct(client: BillingProvider, wanted: Wanted, held: Provid
   if (!drift) return { entry: { action: 'exists', kind: 'product', key: wanted.key, id: held.id }, id: held.id }
   if (dryRun) {
     const repriced = NEW_ID_ON_PRICE.has(provider) && /\bprice\b/.test(drift)
-    const note = repriced ? `${drift}; a new price makes a new id: existing subscribers stay on the old price, still read as ${wanted.key} and archived by the next sync` : drift
+    const note = repriced ? `${drift}; a new price makes a new id: existing subscribers stay on the old price, still read as ${wanted.key}; archive it at the provider once the app is deployed` : drift
     return { entry: { action: 'would-update', kind: 'product', key: wanted.key, id: held.id, note }, id: held.id }
   }
   // Stripe answers a new price for a changed amount: the id the app sells changes with it.
@@ -161,7 +162,6 @@ export async function syncAdapterCatalog(
   }
   await retirePlans(client, catalog, { held, ids, previous: options.previous }, options.dryRun, log)
   keepSoldIds(ids, options.previous, sold)
-  await archiveReplaced(client, listed, ids, options, log)
   const webhook = options.webhookUrl ? await syncWebhookEndpoint(client, options.provider, { url: options.webhookUrl, dryRun: options.dryRun, blocked: options.webhookBlocked }, log) : undefined
   return { log, ids, ...(webhook ? { webhook } : {}) }
 }
@@ -169,20 +169,6 @@ export async function syncAdapterCatalog(
 /** The product keys the catalog's packs and plans may sell under, at every interval, priced or not: a gift's is none of them. */
 function sellableKeys(catalog: Catalog): Set<string> {
   return new Set([...Object.keys(catalog.packs ?? {}), ...Object.keys(catalog.plans ?? {}).flatMap(plan => CATALOG_INTERVALS.map(interval => planProductKey(plan, interval)))])
-}
-
-/**
- * Archive the prices an earlier sync replaced. Never in the sync that
- * replaces one: the deployed app sells it until it is deployed with the
- * new map, and Stripe opens no checkout on an archived price.
- */
-async function archiveReplaced(client: BillingProvider, listed: readonly ProviderProduct[], ids: ProviderIds, { provider, previous, dryRun }: Pick<BillingSyncOptions, 'previous' | 'dryRun'> & { provider: AdapterName }, log: SyncLogEntry[]): Promise<void> {
-  if (!NEW_ID_ON_PRICE.has(provider)) return
-  for (const [id, key] of Object.entries(ids.superseded ?? {})) {
-    if (!previous?.superseded?.[id] || !listed.some(product => product.id === id && !product.archived)) continue
-    if (!dryRun) await client.catalog.archive(id)
-    log.push({ action: dryRun ? 'would-archive' : 'archived', kind: 'product', key, id, note: 'an earlier sync replaced it; subscribers keep it' })
-  }
 }
 
 /** A retired plan's products stop selling: archived, never deleted, and still read by their keys. */

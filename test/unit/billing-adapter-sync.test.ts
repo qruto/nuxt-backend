@@ -258,7 +258,7 @@ describe('syncAdapterCatalog', () => {
     expect(back.ids.superseded ?? {}).not.toHaveProperty(year)
   })
 
-  it('archives a price a change replaced one sync later: the deployed app still sells it until then', async () => {
+  it('leaves a Stripe price it replaced on sale, a second sync too: the deployed app sells it until the new map is deployed', async () => {
     const price = (id: string, key: string | null, amount: number): ProviderProduct => ({ id, key, name: 'Pro', archived: false, interval: 'month', prices: [{ currency: 'usd', amount }], trialDays: null })
     const replacing = fakeProvider([price('price_old', 'pro', 1000)])
     const stripe = { ...replacing.client, catalog: { ...replacing.client.catalog, upsert: async (product: ProductWrite) => ({ ...product, id: `price_${product.key}`, archived: false }) } } as BillingProvider
@@ -267,10 +267,11 @@ describe('syncAdapterCatalog', () => {
     expect(replacing.writes).toEqual([])
     const listed = [price('price_old', null, 1000), price('price_pro', 'pro', 1200)]
     const dry = await syncAdapterCatalog(CATALOG, options('stripe', { previous: first.ids, dryRun: true }), fakeProvider(listed).client)
-    expect(dry.log).toContainEqual(expect.objectContaining({ action: 'would-archive', key: 'pro', id: 'price_old' }))
+    expect(dry.log.filter(entry => entry.action === 'would-archive')).toEqual([])
     const next = fakeProvider(listed)
     const second = await syncAdapterCatalog(CATALOG, options('stripe', { previous: first.ids }), next.client)
-    expect(next.writes).toContain('archive price_old')
+    expect(next.writes).not.toContain('archive price_old')
+    expect(second.ids.products.pro).toBe('price_pro')
     expect(second.ids.superseded).toMatchObject({ price_old: 'pro' })
   })
 
