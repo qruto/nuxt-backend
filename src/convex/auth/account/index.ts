@@ -653,8 +653,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
 
   /** Schedule a kept plan's next round at `at`, noted like a deletion's end. */
-  const scheduleRound = async (ctx: AccountWriteCtx, plan: ErasureTarget & ErasurePlanState, round: number, at: number): Promise<void> => {
-    await ctx.scheduler.runAt(at, eraseByName, { ...targetOf(plan), deleted: plan.deleted, left: plan.left, done: plan.done, round })
+  const scheduleRound = async (ctx: AccountWriteCtx, plan: ErasureTarget & ErasurePlanState, round: number, at: number, name?: string): Promise<void> => {
+    await ctx.scheduler.runAt(at, eraseByName, { ...targetOf(plan), ...(name ? { name } : {}), deleted: plan.deleted, left: plan.left, done: plan.done, round })
     await ctx.runMutation(refs.erasures.timePlan, { ...targetOf(plan), timer: ERASE_ACCOUNT_FUNCTION })
   }
 
@@ -754,7 +754,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const round = args.round ?? 1
     const plan = { ...target, deleted: args.deleted ?? [], left: args.left ?? [], done, failed, rounds: round }
     await ctx.runMutation(refs.erasures.keepFailure, plan)
-    if (round <= ERASURE_LATE_ROUNDS) await scheduleRound(ctx, plan, round + 1, Date.now() + lateRetryMs(round))
+    if (round <= ERASURE_LATE_ROUNDS) await scheduleRound(ctx, plan, round + 1, Date.now() + lateRetryMs(round), args.name)
     else logBackend('error', 'account.erasure_failed', `An account's erasure still fails at ${failed.join(', ')} after ${round} rounds; its plan is kept: run \`npx convex run backend:runErasure '{"retryFailed":true}'\` once the cause is fixed.`)
   }
 
