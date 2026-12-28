@@ -404,12 +404,15 @@ interface UseReauthenticationReturn {
   step: Ref<ReauthenticationStep>
   email: ComputedRef<string | null>
   otp: Ref<string>
+  twoFactorCode: Ref<string>
+  withBackupCode: Ref<boolean>
   isPending: ComputedRef<boolean>
   error: ComputedRef<BackendError | null>
   retryAfter: ComputedRef<number | null>
   withPasskey: () => Promise<void>
   sendCode: () => Promise<void>
   verifyCode: () => Promise<void>
+  verifyTwoFactor: () => Promise<void>
   back: () => void
   clearError: () => void
   cancel: () => void
@@ -417,8 +420,9 @@ interface UseReauthenticationReturn {
   withReauthentication: <T>(action: () => Promise<T>) => Promise<T>
 }
 
-// Where a re-authentication is: choosing a passkey or a code, then entering the code
-type ReauthenticationStep = 'choose' | 'verify-code'
+// Where a re-authentication is: choosing a passkey or a code, entering the code, then the
+// authenticator app's, for an account with one
+type ReauthenticationStep = 'choose' | 'verify-code' | 'two-factor'
 
 interface UseReauthenticationOptions {
   prompt?: boolean // This component asks the person itself

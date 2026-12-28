@@ -106,7 +106,7 @@ Generated from the contract's rows, which the contract tests render every compon
 | `<Gate>` | `data-quota` | `quota` | `default`, `fallback`, `loading`, `error` | none | loading, ready, refused, error |
 | `<BackendNotices>` | none: only your slots | none | `impersonation`, `maintenance`, `past-due`, `deletion`, `low-credits`, `gift`, `announcement` | none | empty, ready |
 | `<AccessDenied>` | `data-access` | `access` | `header`, `default`, `footer` | `signed-out`, `error` | ready, pending, error |
-| `<ReauthenticateDialog>` | `data-reauthenticate` | `reauthenticate` | `choose`, `verify-code`, `error`, `footer` | `reauthenticated`, `canceled`, `error`, `step-changed` | empty, ready, verify-code, pending, error |
+| `<ReauthenticateDialog>` | `data-reauthenticate` | `reauthenticate` | `choose`, `verify-code`, `two-factor`, `error`, `footer` | `reauthenticated`, `canceled`, `error`, `step-changed` | empty, ready, verify-code, two-factor, pending, error |
 | `<ConnectionStatus>` | `data-connection` | `connection` | `default` | none | empty, ready |
 | `<UploadField>` | `data-upload` | `upload` | `default`, `file`, `error` | `update:modelValue`, `error` | ready, uploading, claiming, done, refused, error |
 | `<NotificationInbox>` | `data-notifications` | `notifications` | `notification`, `empty` | none | ready, loading, empty, error, pending, refused |

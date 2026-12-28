@@ -206,9 +206,13 @@ function signedInUser(data: unknown): BetterAuthUser {
   return (data as { user: BetterAuthUser }).user
 }
 
-/** A code's answer for an account with an authenticator app: no session yet, the app's code next. */
+/** Whether a code's answer is that of an account with an authenticator app: no session yet, the app's code next. */
+export function needsTwoFactor(data: unknown): boolean {
+  return (data as { twoFactorRedirect?: unknown } | null)?.twoFactorRedirect === true
+}
+
 function codeSignedIn(data: unknown): BetterAuthUser {
-  if ((data as { twoFactorRedirect?: unknown } | null)?.twoFactorRedirect === true) throw backendError('forbidden', { reason: 'two_factor_required' })
+  if (needsTwoFactor(data)) throw backendError('forbidden', { reason: 'two_factor_required' })
   return signedInUser(data)
 }
 

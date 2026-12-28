@@ -8,14 +8,16 @@ import type { StepState } from './auth-steps'
 // loads this file with every page, so the sign-in itself (the passkey, the
 // code) stays in the composable, which loads with what asks.
 
-/** Where a re-authentication is: choosing a passkey or a code, then entering the code. */
-export type ReauthenticationStep = 'choose' | 'verify-code'
+/** Where a re-authentication is: choosing a passkey or a code, entering the code, then the authenticator app's, for an account with one. */
+export type ReauthenticationStep = 'choose' | 'verify-code' | 'two-factor'
 
 /** One app's re-authentication: every call of the composable and every dialog read the same. */
 interface Coordinator {
   required: Ref<boolean>
   step: Ref<ReauthenticationStep>
   otp: Ref<string>
+  twoFactorCode: Ref<string>
+  withBackupCode: Ref<boolean>
   /** Set by the first call of the composable. */
   steps?: StepState
   waiting: Array<{ resolve: () => void, reject: (reason: unknown) => void }>
@@ -36,6 +38,8 @@ function createCoordinator(): Coordinator {
     required: ref(false),
     step: ref<ReauthenticationStep>('choose'),
     otp: ref(''),
+    twoFactorCode: ref(''),
+    withBackupCode: ref(false),
     waiting: [],
     prompts: ref([]),
     shells: ref([]),
@@ -61,13 +65,20 @@ export function cancelled(): Error {
   return backendError('reauthentication_required', {}, '[nuxt-backend] The person cancelled the sign-in this action needed.')
 }
 
+/** Back to the first step, with every field empty. */
+export function startOver(state: Coordinator): void {
+  state.step.value = 'choose'
+  state.otp.value = ''
+  state.twoFactorCode.value = ''
+  state.withBackupCode.value = false
+}
+
 /** Settle everything waiting, and close: resolved once confirmed, else refused. */
 export function settle(state: Coordinator, outcome: 'confirmed' | 'cancelled'): void {
   const waiting = state.waiting.splice(0)
   state.outcome = outcome
   state.required.value = false
-  state.step.value = 'choose'
-  state.otp.value = ''
+  startOver(state)
   // A step still on its way, the sign-in a cancel interrupted, is dropped.
   state.steps?.restart()
   for (const waiter of waiting) {

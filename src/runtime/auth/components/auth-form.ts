@@ -1,6 +1,7 @@
 import { computed, inject, provide, toValue, type ComputedRef, type InjectionKey, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { refusedField } from '../../core/utils/refused-field'
 import type { UseLoginFlowReturn } from '../composables/use-login-flow'
 
 /**
@@ -103,11 +104,5 @@ export function injectAuthFormContext(part: string): AuthFormContext {
  * @internal
  */
 export function fieldState(flow: UseLoginFlowReturn, view: Pick<AuthFormContext, 'errorId' | 'errorText'>, field: string): Record<string, string | undefined> {
-  const error = flow.error.value
-  const refused = error?.code === 'invalid_input' && (error.data as { field?: unknown }).field === field
-  return {
-    'aria-invalid': refused ? 'true' : undefined,
-    'data-invalid': refused ? '' : undefined,
-    'aria-describedby': refused && view.errorText.value ? view.errorId : undefined,
-  }
+  return refusedField(flow.error.value, field, { errorId: view.errorText.value ? view.errorId : undefined })
 }

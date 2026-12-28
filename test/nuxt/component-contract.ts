@@ -295,10 +295,10 @@ export const COMPONENT_CONTRACT = {
     file: 'auth/components/ReauthenticateDialog',
     family: 'reauthenticate',
     labels: 'reauthenticate',
-    slots: ['choose', 'verify-code', 'error', 'footer'],
+    slots: ['choose', 'verify-code', 'two-factor', 'error', 'footer'],
     emits: ['reauthenticated', 'canceled', 'error', 'step-changed'],
-    states: ['empty', 'ready', 'verify-code', 'pending', 'error'],
-    a11y: 'A native modal dialog named by its heading: it opens on its first control, keeps focus inside, closes on Escape or "Cancel", and gives focus back to the control that opened it; the code field has a visible label, autocompletes as a one-time code and is described by the sent-code note, a polite status; a busy button keeps focus (`aria-disabled`) and says what it waits for; a failure is an alert. Nothing renders until a sensitive action asks.',
+    states: ['empty', 'ready', 'verify-code', 'two-factor', 'pending', 'error'],
+    a11y: 'A native modal dialog named by its heading: it opens on its first control, keeps focus inside, closes on Escape or "Cancel", and gives focus back to the control that opened it; the code field has a visible label, autocompletes as a one-time code and is described by the sent-code note, a polite status; the authenticator app\'s code field has a visible label too and is described by the line that says which code to enter; a busy button keeps focus (`aria-disabled`) and says what it waits for; a failure is an alert. Nothing renders until a sensitive action asks.',
   },
   ConnectionStatus: {
     file: 'data/components/ConnectionStatus',

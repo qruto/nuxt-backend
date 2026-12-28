@@ -17,11 +17,12 @@ import { normalizeLocale } from '../core/locale.js'
 import { auditDatabaseHooks, recordSignedUp } from './audit.js'
 import { checkNewDevice } from './devices.js'
 import { clientAddressPlugin } from './client-address.js'
-import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, reauthenticatedWorkspace, reauthenticating } from './guards.js'
+import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, reauthenticatedWorkspace, reauthenticating, reauthenticationPlugin, signInSettled } from './guards.js'
 import { authRefusal, withRefusals } from './refusals.js'
 import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
 import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod } from './plugins.js'
+import { afterSecondStep } from './second-step.js'
 import { defaultTwoFactor, twoFactorAfterCode } from './two-factor.js'
 import { type Administrators, isAdministrator } from '../core/policy.js'
 import { CLIENT_IP_HEADER, protectionEnv } from '../core/proof.js'
@@ -225,7 +226,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     organization(organizationOptions(options.workspaces, runtime, sendInvitationEmail)),
     // An authenticator app as a second factor after a sign-in code, for an account that turns it on.
     twoFactorPlugin as DefaultAuthPlugin,
-    twoFactorAfterCode(twoFactorPlugin) as DefaultAuthPlugin,
+    // The session a re-authentication replaces is signed out right after it: not while the app's code is still to come.
+    twoFactorAfterCode(twoFactorPlugin, [signInSettled]) as DefaultAuthPlugin,
     ...(challenge ? [challenge as DefaultAuthPlugin] : []),
     // Sessions signed before an AUTH_SECRET rotation keep working until the previous secret retires.
     secretRotationPlugin(),
@@ -397,8 +399,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     ? { session: { create: { after: async (session, hookCtx) => checkNewDevice(runtime, session as never, hookCtx) } } }
     : undefined
   // The audit trail's hooks follow the package's own, then the new-device
-  // check, ahead of the app's.
-  const databaseHooks = withRefusals(mergeDatabaseHooks(mergeDatabaseHooks(mergeDatabaseHooks(packageHooks, auditDatabaseHooks(runtime, reauthenticating)), deviceHooks), resolvedAuthOptions.databaseHooks))
+  // check, ahead of the app's. Both wait for the authenticator app's step.
+  const databaseHooks = withRefusals(mergeDatabaseHooks(mergeDatabaseHooks(packageHooks, afterSecondStep(mergeDatabaseHooks(auditDatabaseHooks(runtime, reauthenticating), deviceHooks))), resolvedAuthOptions.databaseHooks))
   // The routes the package turns off, refused by the request guard as well.
   const disabled = disabledRoutes(resolvedAuthOptions)
   const hooks = makeRequestHooks(runtime, resolvedAuthOptions.hooks, {
@@ -478,6 +480,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       }),
       ...defaultPlugins,
       ...userPlugins,
+      // Last: it reads the credential every other plugin's hook has settled on.
+      reauthenticationPlugin(),
     ],
   } satisfies BetterAuthOptions
 }

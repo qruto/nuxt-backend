@@ -13,8 +13,10 @@ import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
 import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
 import { markAdministrator } from './administrator.js'
 import { assertNoPluginFields, hideSessionTokens, readSessionHandle } from './admin-routes.js'
-import { type AuthHookCtx, requestSession, type RequestSession } from './request-session.js'
+import { type AuthHookCtx, type RequestCarrier, requestKey, requestSession, type RequestSession, rewrittenHeaders } from './request-session.js'
 import { authRefusal, withRefusals } from './refusals.js'
+import { settleSecondStep } from './second-step.js'
+import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
 import { announceLeaving, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 import { logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
@@ -655,7 +657,9 @@ async function spendForCaller<DM extends GenericDataModel>(guarded: Guarded<DM>,
 // - when the route opens its new session, it must be for the same account,
 //   and it keeps the old one's active workspace;
 // - once the new session is open, the old one is signed out: the browser
-//   holds only the new one.
+//   holds only the new one. An account with an authenticator app is asked
+//   for the app's code after the emailed one: until that code checks, the
+//   browser keeps the old session, so closing the dialog signs nobody out.
 //
 // The new session's sign-in is now, so its token's `authTime` claim is too:
 // the client fetches that token before it retries the action.
@@ -666,6 +670,8 @@ const REAUTHENTICATION_ROUTES: Readonly<Record<string, 'email' | null>> = {
   '/sign-in/email-otp': 'email',
   '/passkey/generate-authenticate-options': null,
   '/passkey/verify-authentication': null,
+  '/two-factor/verify-totp': null,
+  '/two-factor/verify-backup-code': null,
 }
 
 /** The session a re-authentication replaces. */
@@ -683,17 +689,6 @@ interface Superseded {
  * objects every hook of one request is handed.
  */
 const superseding = new WeakMap<object, Superseded>()
-
-/** What a hook's context carries of its request. */
-interface RequestCarrier {
-  request?: Request
-  headers?: Headers
-  path?: string
-}
-
-function requestKey(ctx: RequestCarrier): object | undefined {
-  return ctx.request ?? ctx.headers
-}
 
 /** Whether a request marks its sign-in as a re-authentication. */
 function marked(ctx: RequestCarrier): boolean {
@@ -764,6 +759,9 @@ export function reauthenticating(hookCtx: unknown): boolean {
 /** What the after-hook reads of the route's outcome. */
 interface AfterCtx extends RequestCarrier {
   context?: {
+    returned?: unknown
+    responseHeaders?: Headers
+    authCookies?: SessionCookies
     newSession?: { session?: { token?: string, userId?: string } } | null
     internalAdapter?: { deleteSession: (token: string) => Promise<unknown> }
   }
@@ -784,6 +782,82 @@ export async function revokeSuperseded(ctx: AfterCtx): Promise<void> {
   const opened = ctx.context?.newSession?.session
   if (!opened?.token || opened.userId !== replaced.userId || opened.token === replaced.token) return
   await ctx.context?.internalAdapter?.deleteSession(replaced.token)
+}
+
+/** The cookies that carry a session, as Better Auth names them on a context. */
+type SessionCookies = Partial<Record<'sessionToken' | 'sessionData' | 'accountData', { name: string }>>
+
+/** Whether a cookie pair (`name=value`, or a whole `Set-Cookie`) is one of a session's, a chunk of it (`name.0`) included. */
+function ofSession(pair: string, cookies: SessionCookies | undefined): boolean {
+  const name = pair.trim().split('=')[0]!
+  return Object.values(cookies ?? {}).some(cookie => name === cookie.name || name.startsWith(`${cookie.name}.`))
+}
+
+/**
+ * Leave the browser its session while the authenticator app's code is still
+ * to come: the two-factor plugin answers the emailed code by ending the
+ * session it opened, and expires the session cookie, which here is the
+ * cookie of the session being confirmed.
+ */
+function keepSessionCookies(ctx: AfterCtx): void {
+  const headers = ctx.context?.responseHeaders
+  if (!headers) return
+  const kept = headers.getSetCookie().filter(entry => !ofSession(entry, ctx.context?.authCookies))
+  headers.delete('set-cookie')
+  for (const entry of kept) headers.append('set-cookie', entry)
+}
+
+/**
+ * What ends a sign-in's request, right after the second step
+ * (`twoFactorAfterCode`). While the authenticator app's code is still to
+ * come, nothing tells of a sign-in, and a re-authentication keeps the
+ * session it confirms; once the new session is open, that one is signed out.
+ *
+ * @internal
+ */
+export const signInSettled = {
+  matcher: (ctx: RequestCarrier) => FIRST_FACTOR_ROUTES.has(ctx.path ?? '') || Object.hasOwn(REAUTHENTICATION_ROUTES, ctx.path ?? ''),
+  handler: createAuthMiddleware(async (ctx) => {
+    const { returned } = ctx.context as { returned?: { twoFactorRedirect?: unknown } | null }
+    const pending = returned?.twoFactorRedirect === true
+    await settleSecondStep(ctx, !pending)
+    if (!reauthenticating(ctx)) return
+    if (pending) keepSessionCookies(ctx as never)
+    else await revokeSuperseded(ctx as never)
+  }),
+}
+
+const SECOND_STEP_ROUTES: ReadonlySet<string> = new Set(['/two-factor/verify-totp', '/two-factor/verify-backup-code'])
+
+/**
+ * The authenticator app's code in a re-authentication. Better Auth checks it
+ * against the challenge the emailed code left, and opens a new session, only
+ * for a request without one; with one it answers that session again, no
+ * fresher than it was. So the route runs without the session being
+ * confirmed, which the request guard has read by then
+ * ({@link assertReauthentication}). Last of the plugins, since those before
+ * it may turn another header into the session cookie.
+ *
+ * @internal
+ */
+export function reauthenticationPlugin(): BetterAuthPlugin {
+  return {
+    id: REAUTHENTICATION_PLUGIN_ID,
+    hooks: {
+      before: [{
+        matcher: ctx => SECOND_STEP_ROUTES.has(ctx.path ?? ''),
+        handler: createAuthMiddleware(async (ctx) => {
+          if (!reauthenticating(ctx)) return
+          const cookies = ctx.context.authCookies as SessionCookies
+          const sent = (await rewrittenHeaders(ctx) ?? ctx.headers)?.get('cookie') ?? ''
+          const cookie = sent.split(';').filter(pair => !ofSession(pair, cookies)).map(pair => pair.trim()).join('; ')
+          // Neither the cookie nor the session the guard read: that one the library keeps on the context.
+          ctx.context.session = null
+          return { context: { headers: new Headers({ cookie }) } }
+        }),
+      }],
+    },
+  } satisfies BetterAuthPlugin
 }
 
 // The bot check on the auth routes that send a code or create an account
@@ -919,7 +993,6 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         markAdministrator(ctx as never, policy.administrators)
         hideSessionTokens(ctx as never)
         await releaseRecoverySession(ctx as never)
-        await revokeSuperseded(ctx as never)
         await recordRouteEvent(runtime, ctx)
         await announceLeaving(runtime, ctx)
         await reopenWorkspace(runtime, ctx)
