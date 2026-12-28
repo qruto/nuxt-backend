@@ -496,9 +496,8 @@ const ROUTE_CHECKS: Readonly<Record<string, {
   // a workspace others belong to is refused, so none is left without one.
   '/delete-user': {
     then: async (guarded, session) => {
-      const { confirmation, token } = bodyOf(guarded.request)
-      const confirmed = typeof confirmation === 'string' && confirmation.trim().toLowerCase() === session.user.email.toLowerCase()
-      if (!confirmed && !(typeof token === 'string' && token !== '')) throw authRefusal('invalid_input', { field: 'confirmation' })
+      const { token } = bodyOf(guarded.request)
+      if (!confirmsAddress(guarded.request, session) && !(typeof token === 'string' && token !== '')) throw authRefusal('invalid_input', { field: 'confirmation' })
       await assertNotSoleOwner(guarded, session.user.id)
     },
   },
@@ -529,18 +528,27 @@ const ROUTE_CHECKS: Readonly<Record<string, {
  * route's row has checked by now) is scheduled instead of run, when the app's
  * account domain can: the route answers as if it went through and
  * Better Auth never deletes anything. The erasure runs at the end of the
- * grace period. `null` leaves the route to Better Auth: another route, a
- * confirmation link of an earlier release, or no instance to schedule with.
+ * grace period. The app's `user.deleteUser` rule holds first, as on the
+ * route: its `beforeDelete` may refuse. `null` leaves the route to Better
+ * Auth: another route, a rule that turns deletion off (404), a confirmation
+ * link of an earlier release, or no instance to schedule with.
  */
-async function deferAccountDeletion<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, request: AuthHookCtx): Promise<{ success: true, scheduled: true, requestedAt: number, deletesAt: number } | null> {
+async function deferAccountDeletion<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, request: AuthHookCtx): Promise<unknown> {
   if (request.path !== '/delete-user' || !runtime?.account.scheduleDeletion) return null
-  const { confirmation } = bodyOf(request)
-  if (typeof confirmation !== 'string' || confirmation === '') return null
+  const rule = request.context.options.user?.deleteUser
+  if (!rule?.enabled) return null
   const ctx = asMutationCtx(runtime.ctx)
   const session = await requestSession(request)
-  if (!ctx || !session) return null
+  if (!ctx || !session || !confirmsAddress(request, session)) return null
+  await rule.beforeDelete?.(session.user as never, request.request)
   const deletion = await runtime.account.scheduleDeletion(ctx as never, session.user.id)
-  return { success: true, scheduled: true, ...deletion }
+  return request.json({ success: true, scheduled: true, ...deletion })
+}
+
+/** Whether the body's `confirmation` is the account's own address, typed. */
+function confirmsAddress(request: AuthHookCtx, session: RequestSession): boolean {
+  const { confirmation } = bodyOf(request)
+  return typeof confirmation === 'string' && confirmation.trim().toLowerCase() === session.user.email.toLowerCase()
 }
 
 /**
@@ -976,6 +984,11 @@ async function assertProofOnProtectedRoute(ctx: AuthHookCtx, proofSecret: string
   throw authRefusal('forbidden', { reason: 'bot_check' })
 }
 
+/** Whether what a before-hook returned answers the request: only a `context` lets the route run on. */
+function answersRequest(returned: unknown): boolean {
+  return typeof returned === 'object' && returned !== null && !('context' in returned)
+}
+
 /** The package's before- and after-hooks, each chained ahead of a consumer-supplied one. */
 export function makeRequestHooks<DM extends GenericDataModel>(
   runtime: AuthRuntime<DM> | undefined,
@@ -1021,13 +1034,12 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await assertProvenEmail(ctx)
         await assertKeepsAPasskey(ctx)
         await readSessionHandle(ctx)
-        // An account's own deletion waits out its grace period instead of running.
-        const deferred = await deferAccountDeletion(runtime, ctx)
-        if (deferred) return ctx.json(deferred)
         // Allowed: what its event will need from before it runs.
         await noteRouteBefore(ctx)
       }
-      if (consumerBefore) return consumerBefore(ctx)
+      const answered = await consumerBefore?.(ctx)
+      // An account's own deletion waits out its grace period instead of running.
+      return answersRequest(answered) ? answered : await deferAccountDeletion(runtime, ctx) ?? answered
     })),
     after: createAuthMiddleware(withRefusals(async (ctx) => {
       if (typeof ctx.path === 'string') {
