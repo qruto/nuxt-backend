@@ -6072,6 +6072,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           catalog: {
             credits: Array<{
               meterId: string;
+              monthUnits?: number;
               productId: string;
               rollover: boolean;
               source: "plan" | "pack";
