@@ -327,7 +327,7 @@ export interface Gift {
   /** The date the purchaser chose for the notice (the payment's own moment when none), and when it went out: the recipient sees and claims the gift from then. */
   deliverAt?: number
   deliveredAt?: number
-  /** The last notice sent (the first, the reminder or a resend), and how many. */
+  /** The last notice sent (the first, the reminder or a resend), and how many, whoever got them. */
   noticedAt?: number
   noticeCount?: number
   /** How many times the purchaser changed the address: each address's notices carry their own idempotency keys. */

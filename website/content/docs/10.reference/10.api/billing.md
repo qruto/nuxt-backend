@@ -981,7 +981,7 @@ interface Gift {
   months?: number
   deliverAt?: number // The date the purchaser chose for the notice
   deliveredAt?: number
-  noticedAt?: number // The last notice sent, and how many
+  noticedAt?: number // The last notice sent
   noticeCount?: number
   recipientChanges?: number // How many times the purchaser changed the address
   remindedAt?: number // The one reminder, a week after delivery

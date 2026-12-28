@@ -174,11 +174,13 @@ const vGiftRow = v.object({
   // with neither is a gift paid before delivery dates, delivered when paid.
   deliverAt: v.optional(v.number()),
   deliveredAt: v.optional(v.number()),
-  // The last notice sent (the first, a reminder or a resend), and how many.
+  // The last notice sent (the first, a reminder or a resend), and how many, whoever got them.
   noticedAt: v.optional(v.number()),
   noticeCount: v.optional(v.number()),
   // How many times the purchaser changed the address: each address's notices carry their own idempotency keys.
   recipientChanges: v.optional(v.number()),
+  // When the purchaser last changed the address: what the limit per address counts an older gift by.
+  addressedAt: v.optional(v.number()),
   // The one reminder, a week after delivery.
   remindedAt: v.optional(v.number()),
   // A pass once claimed: when it began and ends, the ending notice and the

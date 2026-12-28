@@ -4,6 +4,7 @@ import type { Doc, Id } from './_generated/dataModel.js'
 import { internalMutation, mutation, query, type QueryCtx } from './_generated/server.js'
 import { vBillingProvider, vGift, vPackCredits } from './schema.js'
 import { keepWake } from './wake.js'
+import { NOTICE_LIMIT, RECIPIENT_CHANGES } from '../../billing/gift-rules.js'
 
 /**
  * Gift purchases: one person pays for a credit pack that a recipient
@@ -293,8 +294,8 @@ export const listByPurchaser = query({
 
 /**
  * How many gifts an address was sent since a moment: paid, claimed or
- * refunded ones, plus the checkouts still open since `pendingSince`.
- * What the per-address cap counts, so nobody can flood one inbox. Pass
+ * refunded ones, those moved to it since included, plus the checkouts still
+ * open since `pendingSince`. What the per-address cap counts, so nobody can flood one inbox. Pass
  * `excludeGiftId` to leave out the gift being paid for.
  */
 export const countToAddress = query({
@@ -306,6 +307,10 @@ export const countToAddress = query({
     for await (const row of rows) {
       if (row._id === excludeGiftId || row.reverseTrial || (row.status === 'pending' && row.createdAt < pendingSince)) continue
       count++
+    }
+    // An older gift the purchaser addressed to it since.
+    for await (const row of ctx.db.query('billingGifts').withIndex('recipientEmail_status', q => q.eq('recipientEmail', email.toLowerCase()).eq('status', 'paid'))) {
+      if (row._id !== excludeGiftId && row.createdAt < since && (row.addressedAt ?? 0) >= since) count++
     }
     return count
   },
@@ -426,9 +431,11 @@ export const noteNotice = mutation({
 
 /**
  * Address an unclaimed gift to someone else: the old address can no longer
- * claim it, the new one is told as a fresh gift (its notice and reminder
- * start over, under keys of their own). Refused once a claim started, and
- * while the purchaser's cancellation holds it. Returns whether it changed.
+ * claim it, the new one gets a notice and a reminder of its own, under keys
+ * of their own. How many went out and when stays the gift's, whoever got
+ * them. Refused once a claim started, while the purchaser's cancellation
+ * holds it, and once its changes or its notices are used up. Returns whether
+ * it changed.
  */
 export const setRecipient = mutation({
   args: { giftId: v.id('billingGifts'), recipientEmail: v.string() },
@@ -436,13 +443,14 @@ export const setRecipient = mutation({
   handler: async (ctx, { giftId, recipientEmail }) => {
     const gift = await unclaimedGift(ctx, giftId)
     if (!gift || canceling(gift)) return false
+    const changes = gift.recipientChanges ?? 0
+    if (changes >= RECIPIENT_CHANGES || (gift.noticeCount ?? 0) >= NOTICE_LIMIT) return false
     await ctx.db.patch('billingGifts', giftId, {
       recipientEmail: recipientEmail.toLowerCase(),
+      addressedAt: Date.now(),
       notifiedAt: undefined,
-      noticedAt: undefined,
-      noticeCount: undefined,
       remindedAt: undefined,
-      recipientChanges: (gift.recipientChanges ?? 0) + 1,
+      recipientChanges: changes + 1,
     })
     return true
   },

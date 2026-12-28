@@ -6,7 +6,7 @@ import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
 import type { BillingContext } from './context.js'
 import { GIFT_ACCESS, giftCaller } from './gift-access.js'
-import { giftDeliverAt } from './gift-rules.js'
+import { giftDeliverAt, NOTICE_LIMIT, RECIPIENT_CHANGES } from './gift-rules.js'
 import type { LedgerGifts } from './ledger-gifts.js'
 import type { BillingPasses } from './passes.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -23,8 +23,8 @@ import type { Gift } from './types/records.js'
 const HOUR_MS = 60 * 60 * 1000
 /** A notice may be sent again this long after the last one. */
 const RESEND_AFTER_MS = HOUR_MS
-/** The most notices a gift ever sends: the first, the reminder and a few resends. */
-const NOTICE_LIMIT = 6
+/** Why a gift's recipient stays: its changes or its emails are used up. */
+const RECIPIENT_STAYS = 'This gift can\'t go to another address any more. Cancel it and send a new one instead.'
 /** How long one cancellation is given before the purchaser may ask again: the refund at the provider, with room to spare. The gift stays held until its outcome is known. */
 const CANCEL_HOLD_MS = 5 * 60 * 1000
 /** How soon the sweep runs again when more was due than it took, and it got something done. */
@@ -144,7 +144,9 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * Address an unclaimed gift to someone else, for a mistyped address: the
    * old address can no longer claim it, and the new one gets the notice once
    * the gift is delivered. The same checks as a new gift, the purchaser's own
-   * address, the app's \`canGift\` and the address's daily limit included.
+   * address, the app's \`canGift\` and the address's daily limit included. A
+   * gift changes its recipient three times at most, and only while it has an
+   * email left to tell the new one.
    */
   const changeGiftRecipient = fn.action('changeGiftRecipient', { policy: { access: 'user', sensitive: true }, returns: v.null(), args: { giftId: v.string(), recipientEmail: v.string() }, handler: async (ctx, { giftId, recipientEmail: typed }) => {
     const what = 'changeGiftRecipient'
@@ -160,6 +162,9 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
       throw backendError('forbidden', { reason: 'gift_refused', message }, message)
     }
     if (recipientEmail === gift.recipientEmail) return null
+    if ((gift.recipientChanges ?? 0) >= RECIPIENT_CHANGES || (gift.noticeCount ?? 0) >= NOTICE_LIMIT) {
+      throw backendError('forbidden', { reason: 'gift_refused', message: RECIPIENT_STAYS }, RECIPIENT_STAYS)
+    }
     await throttle(ctx, caller.userId, 'gift changes')
     await kit.askCanGift(ctx as never, { recipientEmail, purchaserUserId: caller.userId, purchaserEntityId: gift.purchaserEntityId ?? '' })
     requireDeliverable(recipientEmail, what)

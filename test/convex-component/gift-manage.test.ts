@@ -309,6 +309,50 @@ describe('changing the recipient', () => {
     expect((await sent(ada))![0]).toMatchObject({ recipientEmail: 'delivered+second@resend.dev', status: 'delivered' })
   })
 
+  test('goes to three other addresses at most, and starts neither the hour nor the six emails over', async () => {
+    const ada = await purchaser()
+    const gift = await send(ada, 'delivered+first@resend.dev')
+    const change = (name: string) => ada.action(fn<'action'>('billing:changeGiftRecipient'), { giftId: gift.id, recipientEmail: `delivered+${name}@resend.dev` })
+    await change('second')
+    // The new address was told just now: the hour runs for it too.
+    expect(await refusal(ada.action(fn<'action'>('billing:resendGift'), { giftId: gift.id }))).toMatchObject({ code: 'rate_limited', data: { limit: 'giftNotice' } })
+    await change('first')
+    await change('second')
+    expect(await stored(gift.id)).toMatchObject({ recipientChanges: 3, noticeCount: 4 })
+    expect(await refusal(change('first'))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refused' } })
+    for (let resend = 0; resend < 2; resend++) {
+      vi.setSystemTime(Date.now() + HOUR + 1000)
+      await ada.action(fn<'action'>('billing:resendGift'), { giftId: gift.id })
+    }
+    vi.setSystemTime(Date.now() + DAY)
+    expect(await refusal(ada.action(fn<'action'>('billing:resendGift'), { giftId: gift.id }))).toMatchObject({ code: 'rate_limited' })
+    expect(notices('delivered+first@resend.dev').length + notices('delivered+second@resend.dev').length).toBe(6)
+  })
+
+  test('is refused once the gift sent its six emails: the new address could not be told', async () => {
+    const ada = await purchaser()
+    const gift = await send(ada, 'delivered+first@resend.dev')
+    for (let resend = 0; resend < 5; resend++) {
+      vi.setSystemTime(Date.now() + HOUR + 1000)
+      await ada.action(fn<'action'>('billing:resendGift'), { giftId: gift.id })
+    }
+    expect(await refusal(ada.action(fn<'action'>('billing:changeGiftRecipient'), { giftId: gift.id, recipientEmail: 'delivered+second@resend.dev' }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refused' } })
+    expect(await stored(gift.id)).toMatchObject({ recipientEmail: 'delivered+first@resend.dev' })
+  })
+
+  test('counts an older gift moved to an address as one of its five today', async () => {
+    const ada = await purchaser()
+    const older = []
+    for (const name of ['a', 'b', 'c', 'd', 'e', 'f']) older.push(await send(ada, `delivered+${name}@resend.dev`))
+    vi.setSystemTime(Date.now() + 2 * DAY)
+    const move = (gift: { id: string }) => ada.action(fn<'action'>('billing:changeGiftRecipient'), { giftId: gift.id, recipientEmail: 'delivered+one@resend.dev' })
+    for (const gift of older.slice(0, 5)) {
+      await move(gift)
+      vi.setSystemTime(Date.now() + 60_000)
+    }
+    expect(await refusal(move(older[5]!))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refused' } })
+  })
+
   test('refuses an address that was sent five gifts today', async () => {
     const ada = await purchaser()
     for (let n = 0; n < 5; n++) await send(ada, 'delivered+full@resend.dev')

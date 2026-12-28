@@ -389,7 +389,7 @@ export function createGifts(
    * It stays unstamped, so a redelivery once the setting is fixed sends it.
    * The key is namespaced so it can never collide with one of the app's own,
    * and is the gift's alone for its first notice: later ones count up, and an
-   * address the purchaser changed to gets keys of its own. The
+   * address the purchaser changed to gets keys of its own, a first one too. The
    * email names the sender and the gift and links to the app with no token;
    * the message stays in the app. Returns whether an email went out.
    */
@@ -412,7 +412,7 @@ export function createGifts(
       ...(gift.plan && gift.months ? { months: gift.months } : {}),
       claimUrl: readEnv('SITE_URL') ?? '',
       ...(kind === 'reminder' ? { reminder: true } : {}),
-    }, { senderId: gift.purchaserUserId, idempotencyKey: kind === 'first' && count === 0 ? key : `${key}:${count + 1}` })
+    }, { senderId: gift.purchaserUserId, idempotencyKey: kind === 'first' ? key : `${key}:${count + 1}` })
     if (kind === 'first') await ctx.runMutation(gifts.markNotified, { giftId: gift.id })
     await ctx.runMutation(gifts.noteNotice, { giftId: gift.id, reminder: kind === 'reminder' })
     return true
