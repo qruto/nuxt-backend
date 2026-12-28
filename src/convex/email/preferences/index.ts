@@ -109,7 +109,7 @@ export interface EmailPreferences {
   providerTopics: (ctx: RunMutationCtx, data: unknown, at?: number) => Promise<void>
   /** A change of the provider's contact (`contact.updated`): unsubscribed from everything there leaves every topic. */
   providerContact: (ctx: RunMutationCtx, data: unknown, at?: number) => Promise<void>
-  /** The RFC 8058 route's handler: `GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once. */
+  /** The RFC 8058 route's handler: `POST` unsubscribes at once; any other method sends the reader to the unsubscribe page. */
   unsubscribeHandler: (ctx: RunMutationCtx, request: Request) => Promise<Response>
   /** Join a paying customer to every topic with `softOptIn`, unless they objected at checkout; the consent ledger keeps the checkout it came from. */
   softOptIn: (ctx: RunMutationCtx, customer: { email: string, userId?: string, objected: boolean, checkoutId?: string }) => Promise<void>
@@ -284,8 +284,9 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
   const unsubscribeHandler: EmailPreferences['unsubscribeHandler'] = async (ctx, request) => {
     const url = new URL(request.url)
     const token = url.searchParams.get('token') ?? ''
-    // Mail scanners open every link: a GET changes nothing, and sends the reader to the page that asks.
-    if (request.method === 'GET') {
+    // Mail scanners open every link, with GET or HEAD (which the router hands to the GET route):
+    // only a POST leaves anything, the rest go to the page that asks.
+    if (request.method !== 'POST') {
       return new Response(null, { status: 302, headers: { 'Location': pageUrl(deps.unsubscribePath, token ? `token=${encodeURIComponent(token)}` : ''), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
     }
     try {

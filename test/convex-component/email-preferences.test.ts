@@ -456,6 +456,14 @@ describe('one-click unsubscribe (RFC 8058)', () => {
     expect(await states('ada@example.com')).toMatchObject({ stripTips: 'unsubscribed' })
   })
 
+  test('a HEAD, as link checkers send, changes nothing either', async () => {
+    await t.mutation(sendRef, { to: 'ana@example.com', topic: 'updates' })
+    const { contactId } = await t.mutation(readRef, { email: 'ana@example.com' })
+    const probed = await t.action(oneClickRef, { method: 'HEAD', token: await unsubscribeToken(SECRET, contactId!, 'updates') })
+    expect(probed.status).toBe(302)
+    expect(await states('ana@example.com')).toMatchObject({ updates: 'subscribed' })
+  })
+
   test('answers 200 for a token that names nobody, so the status reveals nothing', async () => {
     expect((await t.action(oneClickRef, { method: 'POST', token: 'garbage' })).status).toBe(200)
     expect((await t.action(oneClickRef, { method: 'POST', token: await unsubscribeToken(SECRET, 'k000000000000000', 'stripTips') })).status).toBe(200)
