@@ -91,6 +91,7 @@ interface SessionRow {
  * sign-in by the route's method, else the account's last sign-in method.
  */
 async function recordSessionCreated<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, session: SessionRow, hookCtx: unknown, reauthenticating: boolean): Promise<void> {
+  if (replacesSession(hookCtx)) return
   const target = session.id ? { targetId: session.id } : {}
   if (session.impersonatedBy) {
     await record(runtime, { type: 'admin.impersonation_started', actor: { userId: session.impersonatedBy }, subjectId: session.userId, ...target })
@@ -104,6 +105,15 @@ async function recordSessionCreated<DM extends GenericDataModel>(runtime: AuthRu
     ...target,
     data: method ? { method } : {},
   })
+}
+
+/** The routes that turn the authenticator app on (its first code) and off. The first is the second step of a sign-in too, with no session yet. */
+const APP_ROUTES = new Set(['/two-factor/verify-totp', '/two-factor/disable'])
+
+/** Whether a new session takes the place of the one that turned the authenticator app on or off: nobody signed in. */
+function replacesSession(hookCtx: unknown): boolean {
+  const { path = '', context } = (hookCtx ?? {}) as HookCarrier
+  return APP_ROUTES.has(path) && Boolean(context?.session)
 }
 
 /** The account's last sign-in method, as Better Auth's `lastLoginMethod` plugin records it; `null` when it holds none. */
@@ -158,6 +168,8 @@ async function recordSessionDeleted<DM extends GenericDataModel>(runtime: AuthRu
 interface Noted {
   caller?: AuthEvent['actor']
   previousRole?: string | null
+  /** Whether the caller's account had the authenticator app on. */
+  hadApp?: boolean
   /** The account's fields an edit gives another value, by name. */
   changed?: string[]
   /** The account as it was before an edit. */
@@ -216,7 +228,11 @@ async function noteRoute(ctx: AuthHookCtx): Promise<void> {
   const caller = actorOf(await requestSession(ctx, { lenient: true }) as never)
   if (caller) note(carrier, { caller })
   const body = bodyOf(carrier)
-  if (ctx.path === '/organization/update-member-role' && typeof body.memberId === 'string') {
+  if (APP_ROUTES.has(ctx.path) && caller) {
+    const user = await ctx.context.adapter.findOne<{ twoFactorEnabled?: boolean | null }>({ model: 'user', where: [{ field: 'id', value: caller.userId }] })
+    note(carrier, { hadApp: user?.twoFactorEnabled === true })
+  }
+  else if (ctx.path === '/organization/update-member-role' && typeof body.memberId === 'string') {
     const member = await ctx.context.adapter.findOne<{ role?: unknown }>({ model: 'member', where: [{ field: 'id', value: body.memberId }] })
     note(carrier, { previousRole: eventRole(member?.role) })
   }
@@ -270,7 +286,7 @@ const BAN_FIELDS = new Set(['banned', 'banReason', 'banExpires'])
  * what it held or holds.
  */
 function editEvents(user: Returned, actor: NonNullable<AuthEvent['actor']>, subjectId: string, { changed = [], previousRole }: Noted): AuthEvent[] {
-  const role = changed.includes('role') ? eventRole(user.role) : null
+  const role = changed.includes('role') ? eventRole(user.role) ?? 'user' : null
   const ban = changed.includes('banned')
   const expiresIn = banLength(user)
   const fields = changed.filter(field => field !== 'role' && !(ban && BAN_FIELDS.has(field)))
@@ -295,6 +311,9 @@ const ROUTE_EVENTS: Readonly<Record<string, RouteEvent>> = {
     const subjectId = targetOf(body)
     return subjectId ? { type: 'auth.passkey_only_changed', actor, subjectId, data: { enabled: false } } : null
   },
+  // The app's first code turns it on; every later one is a sign-in's second step, or a check of the person.
+  '/two-factor/verify-totp': (_, actor, { noted }) => noted.hadApp === false ? { type: 'auth.two_factor_changed', actor, data: { enabled: true } } : null,
+  '/two-factor/disable': (_, actor, { noted }) => noted.hadApp ? { type: 'auth.two_factor_changed', actor, data: { enabled: false } } : null,
   '/email-otp/change-email': (_, actor) => ({ type: 'auth.email_changed', actor }),
   '/organization/create': (workspace, actor) => {
     const entityId = idOf(workspace.id)
@@ -330,10 +349,11 @@ const ROUTE_EVENTS: Readonly<Record<string, RouteEvent>> = {
     if (!entityId || !subjectId || !role || role === noted.previousRole) return null
     return { type: 'workspace.member_role_changed', actor, subjectId, entityId, ...(idOf(member.id) ? { targetId: idOf(member.id) } : {}), data: { role } }
   },
-  '/admin/set-role': (_, actor, { body, noted }) => {
+  // The role the route stored: an empty list takes every role away, which leaves an ordinary account.
+  '/admin/set-role': (answer, actor, { body, noted }) => {
     const subjectId = targetOf(body)
-    const role = eventRole(body.role)
-    if (!subjectId || !role || role === noted.previousRole) return null
+    const role = eventRole(recordOf(answer.user).role) ?? 'user'
+    if (!subjectId || role === noted.previousRole) return null
     return { type: 'admin.role_changed', actor, subjectId, data: { role } }
   },
   // The reason an administrator gives is free text, and stays off the trail.

@@ -60,6 +60,7 @@ const AUDIT_LABELS = {
       passkey_added: '{actor} added a passkey',
       passkey_removed: '{actor} removed a passkey',
       passkey_only_changed: '{actor} changed whether sign-in codes work',
+      two_factor_changed: '{actor} turned the authenticator app on or off',
       email_changed: '{actor} changed the email address',
       session_revoked: '{actor} signed a session out',
       new_device: '{actor} signed in from a new device',

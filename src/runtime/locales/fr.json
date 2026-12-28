@@ -520,6 +520,7 @@
           "passkey_added": "{actor} : ajout d’une clé d’accès",
           "passkey_removed": "{actor} : suppression d’une clé d’accès",
           "passkey_only_changed": "{actor} : modification de l’accès par code de connexion",
+          "two_factor_changed": "{actor} : activation ou désactivation de l’application d’authentification",
           "email_changed": "{actor} : modification de l’adresse e-mail",
           "session_revoked": "{actor} : fermeture d’une session",
           "new_device": "{actor} : connexion depuis un nouvel appareil"
@@ -2410,6 +2411,10 @@
         "passkey_only_changed": {
           "title": "La connexion par clé d’accès uniquement a changé",
           "body": "Vérifiez votre mode de connexion dans vos paramètres de sécurité."
+        },
+        "two_factor_changed": {
+          "title": "Votre application d’authentification a été activée ou désactivée",
+          "body": "Si ce n’était pas vous, vérifiez immédiatement vos paramètres de sécurité."
         },
         "email_changed": {
           "title": "Votre adresse e-mail a changé",

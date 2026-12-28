@@ -520,6 +520,7 @@
           "passkey_added": "{actor}: Passkey hinzugefügt",
           "passkey_removed": "{actor}: Passkey entfernt",
           "passkey_only_changed": "{actor}: geändert, ob Anmeldecodes funktionieren",
+          "two_factor_changed": "{actor}: Authenticator-App ein- oder ausgeschaltet",
           "email_changed": "{actor}: E-Mail-Adresse geändert",
           "session_revoked": "{actor}: eine Sitzung abgemeldet",
           "new_device": "{actor}: von einem neuen Gerät angemeldet"
@@ -2410,6 +2411,10 @@
         "passkey_only_changed": {
           "title": "Anmeldung nur mit Passkey geändert",
           "body": "Prüfen Sie in Ihren Sicherheitseinstellungen, wie Sie sich anmelden."
+        },
+        "two_factor_changed": {
+          "title": "Ihre Authenticator-App wurde ein- oder ausgeschaltet",
+          "body": "Falls Sie das nicht waren, prüfen Sie sofort Ihre Sicherheitseinstellungen."
         },
         "email_changed": {
           "title": "Ihre E-Mail-Adresse wurde geändert",

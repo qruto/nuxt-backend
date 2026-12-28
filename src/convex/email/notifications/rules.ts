@@ -76,6 +76,7 @@ export const NOTIFICATION_KINDS = {
   'auth.passkey_added': SUBJECT_SECURITY,
   'auth.passkey_removed': SUBJECT_SECURITY,
   'auth.passkey_only_changed': SUBJECT_SECURITY,
+  'auth.two_factor_changed': SUBJECT_SECURITY,
   'auth.email_changed': SUBJECT_SECURITY,
   'auth.new_device': SUBJECT_SECURITY,
   'workspace.invitation_accepted': { audience: 'inviter', page: 'settings', skipSelf: true },

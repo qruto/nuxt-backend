@@ -73,6 +73,34 @@ describe('the authenticator app', () => {
     expect(told.sort()).toEqual(['auth.signed_in', 'device'])
   })
 
+  it('is on the trail when it is turned on and off, and neither is a sign-in', async () => {
+    const { told, runtime } = telling()
+    const flow = await authFlow({ runtime })
+    const { cookie } = await flow.signInWithCode(ADA)
+    told.length = 0
+    const { cookie: on, secret } = await turnOn(flow, cookie)
+    expect(told.filter(type => type !== 'device')).toEqual(['auth.two_factor_changed'])
+    // The app's code again, with the app on already: a check, no change.
+    expect((await flow.post('/two-factor/verify-totp', { code: appCode(secret) }, { cookie: on })).status).toBe(200)
+    expect((await flow.post('/two-factor/disable', {}, { cookie: on })).status).toBe(200)
+    expect(told.filter(type => type !== 'device')).toEqual(['auth.two_factor_changed', 'auth.two_factor_changed'])
+  })
+
+  it('opens no session from a step a sign-in reached before the account went passkey-only, and still turns on there', async () => {
+    const flow = await authFlow()
+    const { cookie, userId } = await flow.signInWithCode(ADA)
+    const { secret, cookie: home } = await turnOn(flow, cookie)
+    const challenge = cookiesOf(await flow.post('/sign-in/email-otp', { email: ADA, otp: (await flow.sendCode(ADA)).code }))
+    flow.db.passkey!.push({ id: 'pk-1', userId, name: 'Laptop', publicKey: 'key', credentialID: 'cred-1', counter: 0, deviceType: 'multiDevice', backedUp: true, createdAt: new Date() })
+    expect((await flow.post('/passkey-only/set', { enabled: true }, { cookie: home })).status).toBe(200)
+    const refused = await flow.post('/two-factor/verify-totp', { code: appCode(secret) }, { cookie: challenge })
+    expect(refused.status).toBe(400)
+    expect(flow.db.session).toHaveLength(1)
+    const off = await flow.post('/two-factor/disable', {}, { cookie: home })
+    await turnOn(flow, cookiesOf(off, home))
+    expect(flow.db.user!.find(row => row.id === userId)).toMatchObject({ twoFactorEnabled: true, passkeyOnly: true })
+  })
+
   it('turns on without a password, then a sign-in code opens no session until the app\'s code', async () => {
     const flow = await authFlow()
     const { cookie, userId } = await flow.signInWithCode(ADA)

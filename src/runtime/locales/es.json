@@ -520,6 +520,7 @@
           "passkey_added": "{actor} añadió una llave de acceso",
           "passkey_removed": "{actor} eliminó una llave de acceso",
           "passkey_only_changed": "{actor} cambió el acceso con códigos de inicio de sesión",
+          "two_factor_changed": "{actor} activó o desactivó la app de autenticación",
           "email_changed": "{actor} cambió la dirección de correo",
           "session_revoked": "{actor} cerró una sesión",
           "new_device": "{actor} inició sesión desde un dispositivo nuevo"
@@ -2410,6 +2411,10 @@
         "passkey_only_changed": {
           "title": "Cambió el inicio de sesión solo con llave de acceso",
           "body": "Revisa cómo inicias sesión en tu configuración de seguridad."
+        },
+        "two_factor_changed": {
+          "title": "Se activó o desactivó tu app de autenticación",
+          "body": "Si no fuiste tú, revisa tu configuración de seguridad ahora mismo."
         },
         "email_changed": {
           "title": "Tu dirección de correo cambió",

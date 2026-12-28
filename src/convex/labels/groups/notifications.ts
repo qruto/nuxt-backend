@@ -48,6 +48,7 @@ const NOTIFICATIONS_LABELS = {
     passkey_added: { title: 'A passkey was added', body: 'If this was not you, remove it in your security settings.' },
     passkey_removed: { title: 'A passkey was removed', body: 'If this was not you, review your security settings.' },
     passkey_only_changed: { title: 'Passkey-only sign-in changed', body: 'Review how you sign in in your security settings.' },
+    two_factor_changed: { title: 'Your authenticator app was turned on or off', body: 'If this was not you, review your security settings right away.' },
     email_changed: { title: 'Your email address changed', body: 'If this was not you, review your security settings right away.' },
     new_device: { title: 'New sign-in to your account', body: 'A device you had not used before signed in. If this was not you, sign it out in your security settings.' },
   },

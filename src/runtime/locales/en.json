@@ -520,6 +520,7 @@
           "passkey_added": "{actor} added a passkey",
           "passkey_removed": "{actor} removed a passkey",
           "passkey_only_changed": "{actor} changed whether sign-in codes work",
+          "two_factor_changed": "{actor} turned the authenticator app on or off",
           "email_changed": "{actor} changed the email address",
           "session_revoked": "{actor} signed a session out",
           "new_device": "{actor} signed in from a new device"
@@ -2410,6 +2411,10 @@
         "passkey_only_changed": {
           "title": "Passkey-only sign-in changed",
           "body": "Review how you sign in in your security settings."
+        },
+        "two_factor_changed": {
+          "title": "Your authenticator app was turned on or off",
+          "body": "If this was not you, review your security settings right away."
         },
         "email_changed": {
           "title": "Your email address changed",

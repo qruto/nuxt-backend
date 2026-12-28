@@ -50,7 +50,7 @@ const { items, unreadCount, markRead, markAllRead, hasMore, loadMore } = useNoti
 
 | About | Examples | In the app | By email |
 |---|---|---|---|
-| Their account | A passkey added or removed, a new address, a sign-in from a new device. | Yes | Yes |
+| Their account | A passkey added or removed, the authenticator app turned on or off, a new address, a sign-in from a new device. | Yes | Yes |
 | Their workspaces | An invitation accepted, a role changed, a member removed. | Yes | No |
 | Their plan and credits | A plan started or ended, a failed payment, credits running low. | Yes | No |
 | Gifts and referrals | A gift claimed, a friend who joined. | Yes | No |

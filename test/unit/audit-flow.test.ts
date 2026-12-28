@@ -291,6 +291,17 @@ describe('administration', () => {
     expect(trail.of('admin.role_changed')).toEqual([{ type: 'admin.role_changed', actor: { userId: admin.userId }, subjectId: ada.userId, data: { role: 'admin' } }])
   })
 
+  it('records every role taken away as the ordinary one, by either route', async () => {
+    const { flow, trail } = await flowWithAudit()
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
+    const grace = await flow.signedIn('grace@acme.dev', { role: 'admin' })
+    const ada = await flow.signedIn('ada@acme.dev', { role: 'admin' })
+    await json(await flow.post('/admin/set-role', { userId: [grace.userId], role: [] }, { cookie: admin.cookie }))
+    await json(await flow.post('/admin/update-user', { userId: ada.userId, data: { role: [] } }, { cookie: admin.cookie }))
+    const about = { type: 'admin.role_changed', actor: { userId: admin.userId }, data: { role: 'user' } }
+    expect(trail.of('admin.role_changed')).toEqual([{ ...about, subjectId: grace.userId }, { ...about, subjectId: ada.userId }])
+  })
+
   it('reads the same roles in another order as the role already held', async () => {
     const { flow, trail } = await flowWithAudit()
     const ada = await flow.signedIn('ada@acme.dev')

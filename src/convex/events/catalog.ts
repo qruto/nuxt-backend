@@ -109,6 +109,13 @@ export const BACKEND_EVENTS = {
     description: 'Sign-in codes were turned off for the account (`enabled: true`: it signs in with a passkey only) or back on, by the person, or by an administrator for someone who lost every passkey.',
     recordedBy: '`/passkey-only/set` and `/admin/disable-passkey-only`',
   },
+  'auth.two_factor_changed': {
+    scope: 'account',
+    data: { enabled: 'boolean' },
+    channels: ['in-app', 'email'],
+    description: 'The account\'s authenticator app was turned on (`enabled: true`: a sign-in code needs the app\'s code after it) or off.',
+    recordedBy: '`/two-factor/verify-totp`, for the app\'s first code, and `/two-factor/disable`',
+  },
   'auth.email_changed': {
     scope: 'account',
     data: {},

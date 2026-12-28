@@ -302,6 +302,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Изменён вход только по ключу доступа',
           body: 'Проверьте способы входа в настройках безопасности.',
         },
+        two_factor_changed: {
+          title: 'Приложение-аутентификатор включено или отключено',
+          body: 'Если это были не вы, немедленно проверьте настройки безопасности.',
+        },
         email_changed: {
           title: 'Ваш адрес почты изменён',
           body: 'Если это были не вы, немедленно проверьте настройки безопасности.',
@@ -800,6 +804,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         passkey_only_changed: {
           title: 'Anmeldung nur mit Passkey geändert',
           body: 'Prüfen Sie in Ihren Sicherheitseinstellungen, wie Sie sich anmelden.',
+        },
+        two_factor_changed: {
+          title: 'Ihre Authenticator-App wurde ein- oder ausgeschaltet',
+          body: 'Falls Sie das nicht waren, prüfen Sie sofort Ihre Sicherheitseinstellungen.',
         },
         email_changed: {
           title: 'Ihre E-Mail-Adresse wurde geändert',
@@ -1300,6 +1308,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Cambió el inicio de sesión solo con llave de acceso',
           body: 'Revisa cómo inicias sesión en tu configuración de seguridad.',
         },
+        two_factor_changed: {
+          title: 'Se activó o desactivó tu app de autenticación',
+          body: 'Si no fuiste tú, revisa tu configuración de seguridad ahora mismo.',
+        },
         email_changed: {
           title: 'Tu dirección de correo cambió',
           body: 'Si no fuiste tú, revisa tu configuración de seguridad ahora mismo.',
@@ -1798,6 +1810,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         passkey_only_changed: {
           title: 'La connexion par clé d’accès uniquement a changé',
           body: 'Vérifiez votre mode de connexion dans vos paramètres de sécurité.',
+        },
+        two_factor_changed: {
+          title: 'Votre application d’authentification a été activée ou désactivée',
+          body: 'Si ce n’était pas vous, vérifiez immédiatement vos paramètres de sécurité.',
         },
         email_changed: {
           title: 'Votre adresse e-mail a changé',
