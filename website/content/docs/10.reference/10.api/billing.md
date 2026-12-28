@@ -255,7 +255,8 @@ interface BillingProvider {
   uncancelSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
   // Pause
   pauseSubscription: (subscriptionId: string, options?: { until?: number }) => Promise<ProviderSubscription>
-  resumeSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
+  // Resume now, on a new period that is charged
+  resumeSubscription: (subscriptionId: string, options?: { scheduled?: boolean }) => Promise<ProviderSubscription>
   refundOrder: (input: RefundInput) => Promise<Refund> // Refund an order, in full or in part
   // Every refund of an order, disputes left out
   listRefunds?: (orderId: string) => Promise<Refund[]>

@@ -2018,7 +2018,7 @@
           "kept": "Aussi longtemps que le compte ; une invitation, avec ou sans réponse, 30 jours après son expiration."
         },
         "auth": {
-          "holds": "Le compte : nom, adresse, langue, rôle dans l’application et bannissement, et s’il a terminé le premier lancement et fermé la liste de tâches d’activation ; ses sessions avec leur navigateur et leur adresse réseau ; ses clés d’accès ; la clé de son application d’authentification et ses codes de secours, chiffrés avec le secret d’authentification ; les codes de connexion et de changement d’e-mail en attente pour son adresse, stockés sous forme de hachages à clé.",
+          "holds": "Le compte : nom, adresse et adresses précédentes, langue, rôle dans l’application et bannissement, et s’il a terminé le premier lancement et fermé la liste de tâches d’activation ; ses sessions avec leur navigateur et leur adresse réseau ; ses clés d’accès ; la clé de son application d’authentification et ses codes de secours, chiffrés avec le secret d’authentification ; les codes de connexion et de changement d’e-mail en attente pour son adresse, stockés sous forme de hachages à clé.",
           "kept": "Aussi longtemps que le compte ; une session, un jour après son expiration ; un code, une heure après son expiration."
         },
         "knownDevices": {

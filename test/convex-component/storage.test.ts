@@ -252,7 +252,7 @@ async function stored(t: App): Promise<number> {
 }
 
 /** The component's owner records. */
-async function records(t: App): Promise<Array<{ servedId?: string, contentType?: string, status: string }>> {
+async function records(t: App): Promise<Array<{ servedId?: string, size?: number, contentType?: string, status: string }>> {
   return await t.query(backend.testing!.files as unknown as FunctionReference<'query', 'internal'>, {}) as never
 }
 
@@ -367,7 +367,7 @@ describe('upload URLs and claims', () => {
     const bytes = await t.action(backend.storage!.bytes as unknown as FunctionReference<'action', 'internal'>, { storageId: fileId }) as ArrayBuffer | null
     expect(bytes?.byteLength).toBe(record!.size)
     const { exportId } = await t.mutation(backend.account!.startExport as unknown as FunctionReference<'mutation', 'internal'>, { userId: author.userId }) as { exportId: string }
-    const parts = await t.action(backend.account!.bundleFiles as unknown as FunctionReference<'action', 'internal'>, { exportId, files: [{ storageId: fileId, name: 'files/photo.jpg', size: record!.size }] }) as Array<{ files: string[] }>
+    const parts = await t.action(backend.account!.bundleFiles as unknown as FunctionReference<'action', 'internal'>, { exportId, files: [{ storageId: fileId, name: 'files/photo.jpg', size: record!.size! }] }) as Array<{ files: string[] }>
     expect(parts.map(part => part.files)).toEqual([['files/photo.jpg']])
   })
 

@@ -2018,7 +2018,7 @@
           "kept": "So lange wie das Konto; eine Einladung, beantwortet oder nicht, bis 30 Tage nach ihrem Ablauf."
         },
         "auth": {
-          "holds": "Das Konto: Name, Adresse, Sprache, App-Rolle und Sperre sowie ob es die Ersteinrichtung abgeschlossen und die Aktivierungs-Checkliste ausgeblendet hat; seine Sitzungen mit Browser und Netzwerkadresse; seine Passkeys; der Schlüssel seiner Authenticator-App und die Backup-Codes, verschlüsselt mit dem Auth-Secret; die Anmelde- und E-Mail-Änderungscodes, die für seine Adresse ausstehen, gespeichert als schlüsselbasierte Hashes.",
+          "holds": "Das Konto: Name, Adresse und frühere Adressen, Sprache, App-Rolle und Sperre sowie ob es die Ersteinrichtung abgeschlossen und die Aktivierungs-Checkliste ausgeblendet hat; seine Sitzungen mit Browser und Netzwerkadresse; seine Passkeys; der Schlüssel seiner Authenticator-App und die Backup-Codes, verschlüsselt mit dem Auth-Secret; die Anmelde- und E-Mail-Änderungscodes, die für seine Adresse ausstehen, gespeichert als schlüsselbasierte Hashes.",
           "kept": "So lange wie das Konto; eine Sitzung bis einen Tag nach ihrem Ablauf, ein Code bis eine Stunde nach seinem Ablauf."
         },
         "knownDevices": {
