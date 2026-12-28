@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { GROUP_HUES, HOME_CAPABILITIES, HOME_TALLY } from '~~/shared/home'
 import { CAPABILITY_ICONS } from '~~/shared/pixels'
-import { INSTALL_COMMAND } from '~~/shared/console'
 import { SITE } from '~~/shared/site'
 
 /**
@@ -59,7 +58,7 @@ const [first, second] = SITE.title.split(', ')
         </div>
 
         <HomeCommandLine
-          :command="INSTALL_COMMAND"
+          :command="SITE.install"
           name="install command"
           class="text-[8.2cqw] sm:text-[5cqw]"
           large

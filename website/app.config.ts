@@ -139,7 +139,9 @@ export default defineAppConfig({
       // Nuxt UI masks the other variant's line to 1px, light and all.
       defaultVariants: { highlightVariant: 'straight' },
     },
-    contentSearchButton: { slots: { base: 'slot' } },
+    // The docs assistant's panel: its field is a well, and what sends a key.
+    chatPrompt: { slots: { root: 'slot m-3 w-auto flex-1 py-3' } },
+    chatPromptSubmit: { slots: { base: 'k k-go k-xs text-(--go-ink)' } },
     contentNavigation: {
       slots: {
         // Docus's string, kept.

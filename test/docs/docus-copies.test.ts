@@ -37,6 +37,7 @@ const DEPENDS: Record<string, [reliedOn: string, sha256: string]> = {
   'app/components/app/AppHeaderLeft.vue': ['the logo link\'s only accessible name, `header.title`: AppHeaderLogo\'s mark is hidden from assistive technology and its wordmark drops out below 420px', '02b3f61019af6548'],
   'app/templates/landing.vue': ['the homepage\'s <title> and social card, both from `seo.title` (SITE.seoTitle)', '722a1fe5604e8a80'],
   'app/error.vue': ['website/error.vue, which imports it by this path (Docus has no exports map) for every error but the page guard\'s 403, with the one `error` prop', 'abc0ccea3d9bbbfb'],
+  'modules/assistant/runtime/components/AssistantFloatingInput.vue': ['app.css, which finds its form by `pointer-events-none` and styles the `input` and the `button` in it', '3362e80aaf7c0f7c'],
   'server/api/__sitemap__/urls.ts': ['the sitemap\'s `lastmod`, read from `meta.modifiedAt`, which modules/docs-pages.ts stamps', '52eb23417d3584e6'],
 }
 

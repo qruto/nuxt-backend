@@ -2,7 +2,7 @@ import { CORE_SKILL, TASK_SKILLS } from '../../src/guidance/skills'
 import { AGENT_PROVIDERS } from './agent-links'
 import { AGENT_PROMPT } from './agent-prompt'
 import { CORE_SKILL_URL, DOCS_FOR_AGENTS, skillsAddCommand, tabOf } from './agent-surfaces'
-import { CONSOLE_RUNS, consoleCommand, INSTALL_COMMAND } from './console'
+import { CONSOLE_RUNS, consoleCommand } from './console'
 import { DOCS_MCP_PAGE, DOCS_MCP_URL } from './docs-mcp'
 import { DOCS_VERSION } from './docs-version'
 import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILE_NOTES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_WIRES, HOME_TALLY, inWordsCapitalized, isExperimental } from './home'
@@ -78,7 +78,7 @@ const HOME_FILLERS: Fillers = {
   'home-hero': () => [
     ['p', {}, SITE.lead],
     ['p', {}, `${HOME_TALLY}.`],
-    ['p', {}, 'Install it with ', code(INSTALL_COMMAND), ', or hand the install to a coding agent with this prompt:'],
+    ['p', {}, 'Install it with ', code(SITE.install), ', or hand the install to a coding agent with this prompt:'],
     ['pre', { language: 'text', code: AGENT_PROMPT }, code(AGENT_PROMPT)],
     ['ul', {},
       item(link('/docs/start/quickstart', 'Quickstart'), ': from an empty Nuxt app to a running backend.'),
@@ -129,7 +129,7 @@ const HOME_FILLERS: Fillers = {
   ],
   'home-closing-cta': () => [
     ['h2', {}, SITE.closing.join(' ').replaceAll('\u2060', '')],
-    ['p', {}, 'Add the module with ', code(INSTALL_COMMAND), '. The first ', code('npx nuxt-backend dev'), ' writes the backend\'s files and fills in the environment. Open the app and sign in with the code in the terminal.'],
+    ['p', {}, 'Add the module with ', code(SITE.install), '. The first ', code('npx nuxt-backend dev'), ' writes the backend\'s files and fills in the environment. Open the app and sign in with the code in the terminal.'],
   ],
 }
 

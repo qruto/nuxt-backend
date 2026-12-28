@@ -18,7 +18,7 @@ import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { useCopy } from '../../website/composables/useCopy'
 import * as shared from '../../website/shared/console'
 import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILE_USES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SKILLS, HOME_TALLY, HOME_WIRES, inWords } from '../../website/shared/home'
-import { CONSOLE_RUNS, CONSOLE_PHONE_ROWS, consoleCommand, consoleTranscript, foldsOnPhone, INSTALL_COMMAND, typedRows, type ConsoleRun } from '../../website/shared/console'
+import { CONSOLE_RUNS, CONSOLE_PHONE_ROWS, consoleCommand, consoleTranscript, foldsOnPhone, typedRows, type ConsoleRun } from '../../website/shared/console'
 import * as pixels from '../../website/shared/pixels'
 import { CAPABILITY_ICONS, PASSKEY_ICON } from '../../website/shared/pixels'
 import { CAPABILITY_MOTION } from '../../website/shared/pixel-motion'
@@ -207,7 +207,7 @@ describe('the install line', () => {
   it('is the Quickstart\'s first command for an existing app', () => {
     const quickstart = read(contentFile('/docs/start/quickstart'))
     const existingApp = quickstart.match(/label="Existing app"[^\n]*\n```bash\n([^\n]+)/)?.[1]
-    expect(existingApp).toBe(INSTALL_COMMAND)
+    expect(existingApp).toBe(SITE.install)
   })
 
   // Clipped, it lost the package name on every phone, and most in the
@@ -223,7 +223,7 @@ describe('the install line', () => {
   // The line shows and copies the reader's own package manager, and only the
   // word that runs a binary changes: what the docs' converter says too.
   it('and the other commands read for every package manager as the docs convert them', () => {
-    for (const command of [INSTALL_COMMAND, AGENT_FILES_COMMAND, ...CONSOLE_RUNS.map(consoleCommand)]) {
+    for (const command of [SITE.install, AGENT_FILES_COMMAND, ...CONSOLE_RUNS.map(consoleCommand)]) {
       for (const pm of PACKAGE_MANAGERS) expect(runWith(pm, command), pm).toBe(convertCommand(command, pm))
     }
   })
@@ -239,10 +239,10 @@ describe('the install line', () => {
     const scope = effectScope()
     try {
       const { state, copy } = scope.run(() => useCopy(1600))!
-      await copy(INSTALL_COMMAND)
-      expect(writeText).toHaveBeenCalledWith(INSTALL_COMMAND)
+      await copy(SITE.install)
+      expect(writeText).toHaveBeenCalledWith(SITE.install)
       expect(state.value).toBe('copied')
-      await copy(INSTALL_COMMAND)
+      await copy(SITE.install)
       expect(state.value).toBe('failed')
       vi.advanceTimersByTime(1600)
       expect(state.value).toBe('idle')

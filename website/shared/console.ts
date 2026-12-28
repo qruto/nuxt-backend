@@ -166,6 +166,3 @@ export const CONSOLE_PHONE_ROWS = 6
 export function foldsOnPhone(index: number, count: number): boolean {
   return index >= CONSOLE_PHONE_ROWS && index < count - 1
 }
-
-/** The install line the hero and the closing show: the Quickstart's first command. */
-export const INSTALL_COMMAND = 'npx nuxt module add nuxt-backend'

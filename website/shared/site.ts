@@ -23,5 +23,7 @@ export const SITE = {
    * keeps `nuxt-backend` whole where a phone wraps the title.
    */
   closing: ['Install the module.', 'Run nuxt-\u2060backend dev. Ship.'],
+  /** The install line the hero and the closing show: the Quickstart's first command. */
+  install: 'npx nuxt module add nuxt-backend',
   description: 'The all-in-one backend for client apps on Nuxt and Convex — sign-in with codes and passkeys, workspaces, plans and credits, email and notifications, AI jobs, files and an admin console, from one package.',
 } as const

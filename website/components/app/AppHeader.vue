@@ -38,7 +38,7 @@ const { announcement } = usePackageManager()
       <AppHeaderCTA />
 
       <template v-if="isAssistantEnabled">
-        <LazyAssistantChat />
+        <LazyAssistantChat hydrate-on-idle />
       </template>
 
       <template v-if="isEnabled && locales.length > 1">
@@ -56,7 +56,10 @@ const { announcement } = usePackageManager()
         />
       </template>
 
-      <UContentSearchButton class="search-field lg:hidden" />
+      <SearchField
+        compact
+        class="lg:hidden"
+      />
     </template>
 
     <template #toggle="{ open, toggle }">

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { INSTALL_COMMAND } from '~~/shared/console'
 import { SHIP } from '~~/shared/pixels'
 import { SITE } from '~~/shared/site'
 
@@ -33,7 +32,7 @@ const anchored = ref(false)
         </p>
         <div class="grid max-w-full justify-items-center gap-6">
           <HomeCommandLine
-            :command="INSTALL_COMMAND"
+            :command="SITE.install"
             name="install command"
             class="text-3xl sm:text-4xl"
             large
