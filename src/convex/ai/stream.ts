@@ -7,6 +7,7 @@ import type { AiContext } from './context.js'
 import type { AiMetering } from './metering.js'
 import { failedRun, type ModelCall } from './models.js'
 import { creditsInUsd, finalizeCost } from './pricing.js'
+import { getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { vStreamBody } from './validators.js'
 
@@ -16,7 +17,7 @@ import { vStreamBody } from './validators.js'
  * handler, then settles a delivered stream or releases an interrupted one.
  */
 export function createStreams(
-  { pts, requests, corsOrigin, streamRegistry, recordCost, fn }: AiContext,
+  { pts, requests, refuseAi, corsOrigin, streamRegistry, recordCost, fn }: AiContext,
   { prepareCall, closeSpend, releaseMetered, armRelease, checkDefinition, modelPicker }: AiMetering,
 ): Pick<Ai, 'stream' | 'httpHandler'> {
   const stream: Ai['stream'] = (definition) => {
@@ -46,11 +47,10 @@ export function createStreams(
           cost,
           externalId: reservation.externalId,
         })
-        // A stream that is started and never delivered (the browser closed
-        // before the HTTP call, or it died mid-flight) would otherwise hold its
-        // credits until the TTL pruned the reservation — and a pruned
-        // reservation is never re-credited, only re-synced.
-        await armRelease(ctx as never, reservation)
+        // A stream that is started and never opened (the browser closed
+        // before the HTTP call) gives its credits back, and can't be opened
+        // from then on.
+        await armRelease(ctx as never, reservation, streamId)
         return { streamId }
       }) as never,
     })
@@ -86,6 +86,13 @@ export function createStreams(
     // Possession of the unguessable stream id is the capability: it was
     // handed to this caller by the authenticated `start` action moments ago.
     const row = await ctx.runQuery(requests.getByStream, { streamId })
+    // A stream that will not run ends here, so a page that follows it stops waiting.
+    const refuse = async (status: number, message: string) => {
+      await ctx.runMutation(pts.component.lib.setStreamStatus, { streamId: streamId as StreamId, status: 'error' })
+      return new Response(message, { status, headers })
+    }
+    const expired = 'Stream expired: its credits went back before it was opened'
+    if (row?.status === 'released') return await refuse(410, expired)
     if (!row || row.status !== 'reserved') {
       return new Response('Unknown or finished stream', { status: 404, headers })
     }
@@ -95,8 +102,11 @@ export function createStreams(
     }
     // One dispatch runs the model per reservation: the claim is one
     // transaction, so a second POST of the same stream id (a retry, a
-    // replay) loses it here, before any model call.
-    if (!await ctx.runMutation(requests.claimRequest, { streamId })) {
+    // replay) loses it here, before any model call. So does one opened
+    // after its credits went back: nothing would pay for it.
+    const claim = await ctx.runMutation(requests.claimRequest, { streamId })
+    if (claim === 'expired') return await refuse(410, expired)
+    if (claim !== 'claimed') {
       return new Response('Stream already started', { status: 409, headers })
     }
 
@@ -119,6 +129,16 @@ export function createStreams(
       // An unmetered stream keeps its cost on the row, but the budget never counted it.
       if (definition.meter !== false) await releaseMetered(ctx as never, reservation)
       await ctx.runMutation(requests.markReleased, { streamId })
+    }
+    // AI may have been paused since `start`.
+    try {
+      await refuseAi(ctx)
+    }
+    catch (error) {
+      await release()
+      const refusal = getBackendError(error)
+      if (!refusal) throw error
+      return await refuse(503, refusal.code)
     }
     const settle = async (result: unknown, calls: readonly ModelCall[]) => {
       try {
@@ -145,7 +165,7 @@ export function createStreams(
     // only a delivered stream; anything else releases (ingested provider
     // events cannot be un-ingested, so the charge happens strictly after
     // success). Should the action die mid-stream, neither runs, and the
-    // timer `start` armed releases the reservation.
+    // hold the claim renewed lapses by itself.
     const response = await pts.stream(ctx, request, streamId as StreamId, async (streamCtx, _request, _id, append) => {
       // The model calls the handler makes, which a reported cost settles from.
       const calls: ModelCall[] = []

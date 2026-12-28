@@ -14,6 +14,7 @@ const components = {
     ai: {
       createRequest: 'ref:ai.createRequest',
       getByStream: 'ref:ai.getByStream',
+      expireRequest: 'ref:ai.expireRequest',
       markSettled: 'ref:ai.markSettled',
       markReleased: 'ref:ai.markReleased',
     },
@@ -784,10 +785,7 @@ describe('setupAi().stream', () => {
 
     await invoke(start, ctx, {})
 
-    expect(ctx.scheduler.runAfter).toHaveBeenCalledWith(5 * 60 * 1000, 'ref:billing.release', {
-      userId: 'org_1',
-      externalId: 'ext_1',
-    })
+    expect(ctx.scheduler.runAfter).toHaveBeenCalledWith(5 * 60 * 1000, 'ref:ai.expireRequest', { streamId: expect.any(String) })
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:billing.attachReleaseJob', {
       userId: 'org_1',
       externalId: 'ext_1',
@@ -799,7 +797,7 @@ describe('setupAi().stream', () => {
     const timed = setupAi(components, { billing: makeBilling(), streamTimeout: 30_000 })
     const timedCtx = identityCtx()
     await invoke(timed.stream({ name: 'a', meter: 'credits', args: {}, handler: async () => {} }).start, timedCtx, {})
-    expect(timedCtx.scheduler.runAfter).toHaveBeenCalledWith(30_000, 'ref:billing.release', expect.anything())
+    expect(timedCtx.scheduler.runAfter).toHaveBeenCalledWith(30_000, 'ref:ai.expireRequest', expect.anything())
 
     const untimed = setupAi(components, { billing: makeBilling(), streamTimeout: false })
     const untimedCtx = identityCtx()

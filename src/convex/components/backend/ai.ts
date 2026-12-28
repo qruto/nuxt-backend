@@ -3,6 +3,7 @@ import { type ObjectType, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internal } from './_generated/api.js'
 import { action, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { releaseReservation, renewHold } from './billing.js'
 import { vAiDocument, vAiRequest } from './schema.js'
 import { fileOwnerOf, fileSha256, keepGenerated } from './storage.js'
 
@@ -41,19 +42,38 @@ function requestOf(ctx: QueryCtx, streamId: string) {
 }
 
 /**
- * Claim a reserved request for the one dispatch that runs its model: `true`
- * for the first, `false` for every other (one transaction, so two
+ * Claim a reserved request for the one dispatch that runs its model:
+ * `claimed` for the first, `taken` for every other (one transaction, so two
  * dispatches of the same stream id cannot both win and both run the model
- * on one charge).
+ * on one charge). The credits it holds are held for the whole run from here;
+ * when they went back already, the request is `expired`, and nothing runs.
  */
 export const claimRequest = mutation({
   args: { streamId: v.string() },
-  returns: v.boolean(),
+  returns: v.union(v.literal('claimed'), v.literal('taken'), v.literal('expired')),
   handler: async (ctx, { streamId }) => {
     const row = await requestOf(ctx, streamId)
-    if (row?.status !== 'reserved') return false
-    await ctx.db.patch('aiRequests', row._id, { status: 'streaming' })
-    return true
+    if (row?.status !== 'reserved') return 'taken'
+    const held = row.meterId === undefined || await renewHold(ctx, row.entityId, row.externalId)
+    if (!held) await releaseReservation(ctx, row.entityId, row.externalId)
+    await ctx.db.patch('aiRequests', row._id, { status: held ? 'streaming' : 'released' })
+    return held ? 'claimed' : 'expired'
+  },
+})
+
+/**
+ * Give back the credits of a request nobody opened: what the timer `start`
+ * arms calls. One that was claimed keeps its hold, which its run settles.
+ */
+export const expireRequest = mutation({
+  args: { streamId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { streamId }) => {
+    const row = await requestOf(ctx, streamId)
+    if (row?.status !== 'reserved') return null
+    await releaseReservation(ctx, row.entityId, row.externalId)
+    await ctx.db.patch('aiRequests', row._id, { status: 'released' })
+    return null
   },
 })
 

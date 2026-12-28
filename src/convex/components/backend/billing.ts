@@ -249,6 +249,19 @@ export const debit = mutation({
   },
 })
 
+/** Keep a live hold for as long as the run that starts now may take; `false` when its credits are back on the balance already. */
+export async function renewHold(ctx: MutationCtx, userId: string, externalId: string): Promise<boolean> {
+  const row = await entitlementOf(ctx, userId)
+  if (!row) return false
+  const now = Date.now()
+  const { meters, holds } = lapsed(row, now)
+  const held = holds.find(entry => entry.externalId === externalId)
+  if (!held) return false
+  const until = Math.max(lapseOf(held), now + PENDING_SPEND_TTL_MS)
+  await ctx.db.patch('billingEntitlements', row._id, { meters, ...holdFields(holds.map(entry => entry === held ? { ...entry, until } : entry)), updatedAt: now })
+  return true
+}
+
 /** What closing a reservation did to the meter. */
 export interface SettleOutcome {
   /** `false` when there was nothing to settle: the spend settled before, or nothing of it was left to charge. */

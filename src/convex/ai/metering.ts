@@ -332,12 +332,16 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
    * Arm the release of a reservation that settles in another function than
    * the one that reserved it (a stream, a chat reply): if that function never
    * runs or dies mid-flight, the credits come back after `streamTimeout`,
-   * while the reservation is still live. The settle cancels it.
+   * while the reservation is still live. The settle cancels it. A stream's
+   * (`streamId`) come back only while nobody has opened it: from then on
+   * they are held for its run.
    */
-  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation): Promise<void> => {
+  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation, streamId?: string): Promise<void> => {
     if (!reservation.reserved || streamTimeout === false) return
     try {
-      const jobId = await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
+      const jobId = streamId === undefined
+        ? await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
+        : await ctx.scheduler.runAfter(streamTimeout, requests.expireRequest, { streamId })
       await ctx.runMutation(cache.attachReleaseJob, { userId: reservation.entityId, externalId: reservation.externalId, jobId })
     }
     catch (error) {

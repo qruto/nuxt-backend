@@ -168,7 +168,7 @@ const testApp = backendTest(defineSchema({}), {
   './unpriced.js': () => Promise.resolve(unpricedChat),
   './knowledge.js': () => Promise.resolve(knowledge),
   './help.js': () => Promise.resolve({ publishArticle }),
-  './writing.js': () => Promise.resolve({ summarize, startStory: story.start, startUnpriced: unpricedStory.start }),
+  './writing.js': () => Promise.resolve({ summarize, startStory: story.start, readStory: story.body, startUnpriced: unpricedStory.start }),
   './http.js': () => Promise.resolve({ default: http }),
   './down.js': () => Promise.resolve({ failingDelete }),
 })
@@ -221,6 +221,7 @@ async function costsToday(t: App): Promise<Costs> {
 const writing = {
   summarize: makeFunctionReference<'action', { text: string, fail?: boolean }, string>('writing:summarize'),
   startStory: makeFunctionReference<'action', { prompt: string }, { streamId: string }>('writing:startStory'),
+  readStory: makeFunctionReference<'query', { streamId: string }, { text: string, status: string }>('writing:readStory'),
   startUnpriced: makeFunctionReference<'action', Record<string, never>, { streamId: string }>('writing:startUnpriced'),
 }
 
@@ -483,6 +484,38 @@ describe('a chat the workspace pays for', () => {
 
     expect(provider.charges.map(charge => charge.finalAmount)).toEqual([20, 20])
     expect(error.mock.calls.filter(([line]) => String(line).includes('ai.cost_finalize_failed'))).toHaveLength(2)
+  })
+
+  test('a stream opened after its credits went back calls no model, and reads failed', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+
+    const { streamId } = await ada.action(writing.startStory, { prompt: 'Once' })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(80)
+    vi.advanceTimersByTime(11 * 60 * 1000)
+    const late = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+
+    expect(late.status).toBe(410)
+    expect(provider.charges).toEqual([])
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(await costsToday(t)).toMatchObject({ runs: 0 })
+    expect(await t.query(writing.readStory, { streamId })).toEqual({ text: '', status: 'error' })
+  })
+
+  test('a stream opened while AI is paused calls no model and gives its credits back', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+
+    const { streamId } = await ada.action(writing.startStory, { prompt: 'Once' })
+    await t.mutation(backend.flags.set, { key: 'pause_ai', override: { enabled: true } } as never)
+    const paused = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+
+    expect(paused.status).toBe(503)
+    expect(provider.charges).toEqual([])
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(await t.query(writing.readStory, { streamId })).toEqual({ text: '', status: 'error' })
   })
 
   test('a reply that fails releases the whole reservation and reads failed', async () => {

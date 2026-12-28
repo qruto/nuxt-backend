@@ -3273,7 +3273,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { streamId: string },
-        boolean,
+        "claimed" | "taken" | "expired",
         Name
       >;
       clear: FunctionReference<
@@ -3343,6 +3343,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { threadId: string },
+        null,
+        Name
+      >;
+      expireRequest: FunctionReference<
+        "mutation",
+        "internal",
+        { streamId: string },
         null,
         Name
       >;
