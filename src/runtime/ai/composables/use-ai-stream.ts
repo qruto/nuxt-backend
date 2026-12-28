@@ -40,8 +40,9 @@ export interface UseAiStreamReturn {
    * `rate_limited` or `unauthenticated`, or anything else as
    * `unavailable` (see the composable conventions) — else why its driving
    * fetch failed (the text keeps following the persisted body), else why
-   * the persisted body could not be read, else `null`. Cleared when the next
-   * `start` begins.
+   * the persisted body could not be read, else that the stream failed on the
+   * server (`status` is `'error'` or `'timeout'`), else `null`. Cleared when
+   * the next `start` begins.
    */
   error: ComputedRef<BackendError | null>
   /**
@@ -90,6 +91,9 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
   const drivenText = ref('')
   const drivenStatus = ref<AiStreamStatus>('idle')
   const driving = ref(false)
+  // The response of the stream being driven ended. A failed one ends as a
+  // finished one does, so only the persisted status says which it was.
+  const ended = ref(false)
   const activeStreamId = ref<string | undefined>()
   const startError = ref<BackendError | null>(null)
   const starting = ref(false)
@@ -99,9 +103,10 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
   let controller: AbortController | null = null
 
   // Viewer/fallback path: the reactive persisted body. Subscribed whenever a
-  // stream id exists and this client is not (or no longer) driving.
-  const watchedId = computed(() => toValue(options.streamId) ?? activeStreamId.value)
-  const bodyArgs = computed(() => driving.value || !watchedId.value ? undefined : { streamId: watchedId.value })
+  // stream id exists and this client is not (or no longer) driving, and once
+  // the stream it drives has ended.
+  const watchedId = computed(() => driving.value ? activeStreamId.value : toValue(options.streamId) ?? activeStreamId.value)
+  const bodyArgs = computed(() => (driving.value && !ended.value) || !watchedId.value ? undefined : { streamId: watchedId.value })
   const bodyRead = useLiveQuery(
     stream.body as never,
     // `undefined` args skip the subscription ('skip' convention).
@@ -127,6 +132,7 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
     controller?.abort()
     controller = null
     driving.value = false
+    ended.value = false
   }
 
   /** Drive one accepted stream over HTTP, for as long as its generation is the latest. */
@@ -154,7 +160,7 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
         drivenText.value += decoder.decode(value, { stream: true })
       }
       drivenText.value += decoder.decode()
-      drivenStatus.value = 'done'
+      ended.value = true
     }
     catch (error) {
       // Stopped or replaced: the abort is no failure of the latest stream.
@@ -218,19 +224,24 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
     abortDrive()
   }
 
+  const status = computed<AiStreamStatus>(() => {
+    if ((driving.value && !ended.value) || refused.value) return drivenStatus.value
+    if (ended.value && bodyRead.error.value) return 'error'
+    return body.value?.status as AiStreamStatus | undefined ?? drivenStatus.value
+  })
+  const failed = computed(() => status.value === 'error' || status.value === 'timeout'
+    ? failureOf(new Error(`[nuxt-backend] useAiStream: the stream ended in '${status.value}' on the server; its logs say why.`))
+    : null)
+
   return {
     text: computed(() => driving.value ? drivenText.value : body.value?.text ?? drivenText.value),
-    status: computed<AiStreamStatus>(() => {
-      if (driving.value || refused.value) return drivenStatus.value
-      const persisted = body.value?.status as AiStreamStatus | undefined
-      return persisted ?? drivenStatus.value
-    }),
+    status,
     isStreaming: computed(() => driving.value || refused.value
-      ? drivenStatus.value === 'streaming' || drivenStatus.value === 'pending'
+      ? status.value === 'streaming' || status.value === 'pending'
       : body.value?.status === 'streaming' || body.value?.status === 'pending'),
     isPending: computed(() => starting.value),
     streamId: computed(() => watchedId.value ?? undefined),
-    error: computed(() => startError.value ?? bodyRead.error.value),
+    error: computed(() => startError.value ?? bodyRead.error.value ?? failed.value),
     start,
     stop,
   }

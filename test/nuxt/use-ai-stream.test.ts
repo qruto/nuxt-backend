@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { makeFunctionReference } from 'convex/server'
 import { ConvexError } from 'convex/values'
 import type { OptimisticLocalStore } from 'convex/browser'
@@ -46,6 +46,9 @@ function hangingThenStreaming(text: string) {
   return fetch
 }
 
+/** What the server saved of a stream, its outcome with it: it is there before the response ends. */
+const saved = (streamId: string, text: string, status = 'done') => seed(store => store.setQuery(bodyRef, { streamId }, { text, status }))
+
 const mountStream = (options: Parameters<typeof useAiStream>[1] = { url }) =>
   mountWithConvex(client, () => useAiStream({ start: startRef, body: bodyRef }, options))
 
@@ -60,6 +63,7 @@ afterEach(() => {
 
 describe('useAiStream', () => {
   it('drives a started stream to done, with no error', async () => {
+    saved('s1', 'streamed')
     vi.spyOn(client, 'action').mockResolvedValue({ streamId: 's1' })
     const fetch = vi.fn(async () => streaming('stre', 'amed'))
     vi.stubGlobal('fetch', fetch)
@@ -72,6 +76,51 @@ describe('useAiStream', () => {
     expect(result.status.value).toBe('done')
     expect(result.streamId.value).toBe('s1')
     expect(result.error.value).toBeNull()
+  })
+
+  it.each(['error', 'timeout'] as const)('reads a stream that failed on the server as %s, with an error, and keeps what it said', async (status) => {
+    saved('s1', 'Half an', status)
+    vi.spyOn(client, 'action').mockResolvedValue({ streamId: 's1' })
+    vi.stubGlobal('fetch', vi.fn(async () => streaming('Half an ', 'ans')))
+    const { result } = await mountStream()
+    const seen: string[] = []
+    watch(result.status, value => seen.push(value), { flush: 'sync' })
+
+    await result.start()
+    await flushPromises()
+    expect(result.status.value).toBe(status)
+    expect(result.isStreaming.value).toBe(false)
+    expect(result.error.value).toEqual(unexpected)
+    // The saved copy lacks the unfinished sentence.
+    expect(result.text.value).toBe('Half an ans')
+    expect(seen).not.toContain('done')
+
+    // The next start clears it.
+    saved('s2', 'whole')
+    vi.mocked(client.action).mockResolvedValue({ streamId: 's2' })
+    vi.stubGlobal('fetch', vi.fn(async () => streaming('whole')))
+    await result.start()
+    await flushPromises()
+    expect(result.status.value).toBe('done')
+    expect(result.error.value).toBeNull()
+  })
+
+  it('stays streaming until the outcome is known, and reads an attached stream that failed with an error', async () => {
+    vi.spyOn(client, 'action').mockResolvedValue({ streamId: 's1' })
+    vi.stubGlobal('fetch', vi.fn(async () => streaming('all of it')))
+    const { result } = await mountStream()
+    await result.start()
+    await flushPromises()
+    expect(result.status.value).toBe('streaming')
+    saved('s1', 'all of it')
+    await flushPromises()
+    expect(result.status.value).toBe('done')
+
+    saved('s-old', 'Half', 'error')
+    const { result: attached } = await mountStream({ url, streamId: 's-old' })
+    expect(attached.status.value).toBe('error')
+    expect(attached.text.value).toBe('Half')
+    expect(attached.error.value).toEqual(unexpected)
   })
 
   it('is pending while the server has not accepted the start', async () => {
@@ -177,6 +226,7 @@ describe('useAiStream', () => {
         accept = resolve as never
       }))
     vi.stubGlobal('fetch', hangingThenStreaming('second'))
+    saved('s2', 'second')
     const { result } = await mountStream()
 
     await result.start()
