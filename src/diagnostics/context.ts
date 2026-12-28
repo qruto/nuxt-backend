@@ -8,6 +8,7 @@
 import { existsSync } from 'node:fs'
 import { readEnvFiles, computeDeployment, deriveDeploymentUrls, resolveSiteUrl } from '../deployment'
 import { runConvex } from '../convex-cli'
+import { shellEnv, withConfigEnv } from '../shell-env'
 import { deploymentEnvNames, deploymentFlags, deploymentFunctionSpec } from '../env-push'
 import type { FindingGroup } from './findings'
 import { capabilityOfGroup, type CapabilityName } from '../convex/core/capabilities'
@@ -32,13 +33,14 @@ export interface AppConfig {
  * read it; `null` when it does not load, or when the folder has none: a
  * monorepo's root whose `convex.json` points into the app. Nuxt answers its
  * defaults there, which say nothing of the app's own paths, brand or labels.
+ * The config may read `.env`, whose values stay out of `process.env` after.
  */
 export function appConfigLoader(rootDir: string): () => Promise<AppConfig | null> {
   let loading: Promise<AppConfig | null> | undefined
   return () => loading ??= (async () => {
     try {
       const { loadNuxtConfig } = await import('@nuxt/kit')
-      const config = await loadNuxtConfig({ cwd: rootDir }) as AppConfig & { _nuxtConfigFile?: string }
+      const config = await withConfigEnv(() => loadNuxtConfig({ cwd: rootDir })) as AppConfig & { _nuxtConfigFile?: string }
       // The file it read; only the name it looked for when there is none.
       return config._nuxtConfigFile && existsSync(config._nuxtConfigFile) ? config : null
     }
@@ -156,7 +158,7 @@ export function createDoctorContext(rootDir: string, { prod, only, deployedNames
     return memo.get(key) as Promise<T>
   }
   const wants = (group: FindingGroup) => wantsCapability(only, capabilityOfGroup(group))
-  const env = { ...readEnvFiles(rootDir), ...process.env } as Record<string, string | undefined>
+  const env = { ...readEnvFiles(rootDir), ...shellEnv() } as Record<string, string | undefined>
   const siteUrl = resolveSiteUrl({ env, derived: deriveDeploymentUrls(rootDir, env) })
   const kind = computeDeployment(rootDir, env).kind
   const appConfig = appConfigLoader(rootDir)
@@ -183,8 +185,8 @@ export function createDoctorContext(rootDir: string, { prod, only, deployedNames
     deployedProvider: () => once('deployedProvider', async () => prod ? (await posture())?.billingProvider ?? 'unset' : readDeployedProvider(rootDir, await deployed(), false)),
     identifiers: async () => (await spec())?.identifiers ?? null,
     authConfig: () => once('authConfig', async () => await reached() ? deployedAuthConfig(rootDir, prod) : null),
-    // An explicit site URL in the process env (a custom domain) still wins under --prod; .env.local's points at dev.
-    probeSiteUrl: async () => prod ? resolveSiteUrl({ env: process.env, derived: null, ...((await spec())?.url ? { url: (await spec())!.url! } : {}) }) : siteUrl,
+    // An explicit site URL in the shell (a custom domain) still wins under --prod; .env's and .env.local's point at dev.
+    probeSiteUrl: async () => prod ? resolveSiteUrl({ env: shellEnv(), derived: null, ...((await spec())?.url ? { url: (await spec())!.url! } : {}) }) : siteUrl,
     deploymentUrl: async () => (await spec())?.url ?? null,
     appConfig,
     backendFile: () => once('backendFile', () => backendFileOf(rootDir)),

@@ -24,8 +24,9 @@ import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
 import { type Stage, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
-import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
+import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, mintsDeployKey, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
+import { shellEnv } from './shell-env'
 import { usesProvenance } from './named-models'
 import { envLine, generateProvenanceCredentials } from './provenance-keys'
 import { generatePushKeys } from './convex/email/notifications/web-push'
@@ -257,20 +258,23 @@ export function nonProductionDeployKey(env: Record<string, string | undefined> =
  * What the Convex CLI acts on when no flag names a deployment. `project` is
  * a project key's own pick, `unknown` one that can't be told from here, and
  * `none` no deployment at all. `why` says how it was selected and how to
- * select the dev one; empty for `dev` and `none`.
+ * select the dev one; empty for `dev` and `none`. `name` is what a dev one
+ * is known by here: its `dev:<name>`, or a self-hosted backend's URL.
  */
 export interface SelectedDeployment {
   kind: 'dev' | 'preview' | 'project' | 'production' | 'unknown' | 'none'
   why: string
+  name?: string
 }
 
 /** What a deploy key's type is called, where it selects something other than a dev deployment. */
 const KEY_KINDS: Readonly<Record<string, SelectedDeployment['kind']>> = { dev: 'dev', preview: 'preview', project: 'project', prod: 'production' }
 
-/** The deployment a key of this type selects. */
-function keyDeployment(type: string): SelectedDeployment {
+/** The deployment a key of this type selects. A dev key names its deployment before the `|`; the secret after it is not read. */
+function keyDeployment(type: string, key: string): SelectedDeployment {
   const kind = KEY_KINDS[type] ?? 'unknown'
-  return { kind, why: kind === 'dev' ? '' : `CONVEX_DEPLOY_KEY is a ${type === 'prod' ? 'production' : type} deploy key, and the Convex CLI follows it whatever .env.local names. Unset it to act on your dev deployment.` }
+  if (kind === 'dev') return { kind, why: '', ...(key.includes('|') ? { name: key.slice(0, key.indexOf('|')) } : {}) }
+  return { kind, why: `CONVEX_DEPLOY_KEY is a ${type === 'prod' ? 'production' : type} deploy key, and the Convex CLI follows it whatever .env.local names. Unset it to act on your dev deployment.` }
 }
 
 /**
@@ -280,7 +284,7 @@ function keyDeployment(type: string): SelectedDeployment {
  */
 function namedDeployment(name: string | undefined): SelectedDeployment {
   if (!name) return { kind: 'none', why: '' }
-  if (isDevDeploymentId(name) && !/^anonymous:(?!anonymous-)/.test(name)) return { kind: 'dev', why: '' }
+  if (isDevDeploymentId(name) && !/^anonymous:(?!anonymous-)/.test(name)) return { kind: 'dev', why: '', name }
   const kind = name.startsWith('prod:') ? 'production' : name.startsWith('preview:') ? 'preview' : 'unknown'
   return { kind, why: `CONVEX_DEPLOYMENT is ${name}, which ${kind === 'unknown' ? 'does not say that it is a dev deployment' : `is a ${kind} deployment`}. Set it to your dev deployment, dev:<name>.` }
 }
@@ -293,15 +297,15 @@ function namedDeployment(name: string | undefined): SelectedDeployment {
  * only in its `BACKEND_ENVIRONMENT`, so that one is read.
  */
 export async function selectedDeployment(rootDir: string): Promise<SelectedDeployment> {
-  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...process.env }
-  if (env.CONVEX_DEPLOY_CONFIG && env.VERCEL_OIDC_TOKEN && !env.CONVEX_SELF_HOSTED_URL && !env.CONVEX_OVERRIDE_ACCESS_TOKEN) {
+  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...shellEnv() }
+  if (mintsDeployKey(env)) {
     return { kind: 'unknown', why: 'The Convex CLI gets its deploy key from Vercel here (CONVEX_DEPLOY_CONFIG), and which deployment that key is for can\'t be told. Unset it to act on your dev deployment.' }
   }
   const type = deployKeyType(env)
-  if (type !== null) return keyDeployment(type)
+  if (type !== null) return keyDeployment(type, (env.CONVEX_DEPLOY_KEY || env.CONVEX_DEPLOYMENT_TOKEN)!)
   if (!env.CONVEX_SELF_HOSTED_URL) return namedDeployment(env.CONVEX_DEPLOYMENT)
   const environment = await deploymentBackendEnvironment(rootDir)
-  if (environment === 'development') return { kind: 'dev', why: '' }
+  if (environment === 'development') return { kind: 'dev', why: '', name: env.CONVEX_SELF_HOSTED_URL }
   return {
     kind: environment === 'production' ? 'production' : 'unknown',
     why: `CONVEX_SELF_HOSTED_URL names a self-hosted deployment, whose BACKEND_ENVIRONMENT is ${environment ?? 'not set, or could not be read'}. If it is your dev deployment, run \`npx convex env set BACKEND_ENVIRONMENT development\`.`,
@@ -317,7 +321,7 @@ export async function selectedDeployment(rootDir: string): Promise<SelectedDeplo
  */
 export async function targetRefusal(rootDir: string, prod = false): Promise<string | null> {
   if (prod) {
-    const foreign = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...process.env })
+    const foreign = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...shellEnv() })
     return foreign ? `CONVEX_DEPLOY_KEY is a ${foreign} deploy key, and the Convex CLI would act on that deployment instead of production. Use the production deploy key, or unset it to use your Convex login.` : null
   }
   return (await selectedDeployment(rootDir)).why || null
@@ -475,7 +479,8 @@ export async function executeEnvPush(
 
 export interface EnvPushRunResult {
   /**
-   * What was written: the deployment `.env.local` names (`dev:<slug>`),
+   * What was written: the dev deployment selected (`dev:<slug>`, or a
+   * self-hosted backend's URL),
    * `production`, `preview:<name>`, or a type's project env defaults
    * (`defaults:preview`).
    */
@@ -494,7 +499,7 @@ export interface EnvPushRunResult {
  * nothing to say about a local backend whose URLs were not written.
  */
 export function configuredDeployment(rootDir: string): string | null {
-  return process.env.CONVEX_DEPLOYMENT
+  return shellEnv().CONVEX_DEPLOYMENT
     ?? readEnvFiles(rootDir).CONVEX_DEPLOYMENT
     ?? deriveDeploymentUrls(rootDir)?.deployment
     ?? null
@@ -567,11 +572,11 @@ export interface RunEnvPushOptions extends DeploymentTarget {
  * The deployment a push lands on, and what kind it is. Under --prod the
  * target is the project's production deployment, whatever .env.local names;
  * under --preview, that preview; else a dev one ({@link targetRefusal}),
- * which gets required-gap filling.
+ * which gets required-gap filling and is known by what selected it.
  */
-function pushTarget(rootDir: string, options: RunEnvPushOptions): { deployment: string | null, dev: boolean, preview: boolean } {
+function pushTarget(options: RunEnvPushOptions, selected: SelectedDeployment | null): { deployment: string | null, dev: boolean, preview: boolean } {
   const preview = !options.prod && options.preview !== undefined
-  const deployment = options.prod ? 'production' : preview ? `preview:${options.preview}` : configuredDeployment(rootDir)
+  const deployment = options.prod ? 'production' : preview ? `preview:${options.preview}` : selected?.name ?? null
   return { deployment, dev: !options.prod && !preview, preview }
 }
 
@@ -583,12 +588,12 @@ function pushTarget(rootDir: string, options: RunEnvPushOptions): { deployment: 
  */
 export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {}): Promise<EnvPushRunResult | null> {
   const target = { prod: options.prod, preview: options.preview }
-  const refusal = !options.prod && options.preview === undefined ? await targetRefusal(rootDir) : null
-  if (refusal) throw new Error(`[nuxt-backend] env push refused: ${refusal}`)
+  const selected = !options.prod && options.preview === undefined ? await selectedDeployment(rootDir) : null
+  if (selected?.why) throw new Error(`[nuxt-backend] env push refused: ${selected.why}`)
   const deployedNames = await deploymentEnvNames(rootDir, target)
   if (deployedNames === null) return null
 
-  const { deployment, dev, preview } = pushTarget(rootDir, options)
+  const { deployment, dev, preview } = pushTarget(options, selected)
   const localEnv = readEnvFiles(rootDir)
   // A SITE_URL in .env(.local) is the dev app's origin, never a preview's.
   if (preview) delete localEnv.SITE_URL

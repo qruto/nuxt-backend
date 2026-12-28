@@ -236,7 +236,7 @@ Set `CONVEX_SELF_HOSTED_URL` where the Convex CLI and your app can read it, and 
 - **AI.** Convex's own gateway isn't there. Set `AI_GATEWAY_API_KEY` to a key of Vercel's ([AI gateway](/docs/build/ai/models/gateway)).
 - **Backups.** Use the Convex CLI's export and import ([Back up and restore](/docs/operate/runbooks#back-up-restore-and-roll-back)).
 - **Error reports.** Actions still report to `MONITORING_DSN`. Queries and mutations don't, because that is a setting of Convex's dashboard ([Monitoring](/docs/operate/monitoring#what-gets-reported)).
-- **A proxy in front.** It must set `x-forwarded-for` to the address that connected to it, or all your visitors share one [rate limit per address](/docs/ship/security/rate-limits#the-visitors-address).
+- **A proxy in front.** It must add the address that connected to it to `x-forwarded-for`, or write that header anew. A proxy that passes the header on as it came lets a visitor claim any address, and so get around the [rate limits per address](/docs/ship/security/rate-limits#the-visitors-address).
 
 ## Related
 

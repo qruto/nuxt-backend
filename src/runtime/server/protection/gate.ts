@@ -35,7 +35,8 @@ function hasChallenge(): boolean {
  * these routes send mail and create accounts. In development it answers
  * human without asking, as BotID itself does there (BotID's own development
  * mode logs a misconfiguration on every request, since its client does not
- * run on a dev server). Anywhere else no check runs: off Vercel, the
+ * run on a dev server). BotID passes its service's answer on as it comes, an
+ * error's too, so only a plain yes or no counts as a verdict. Anywhere else no check runs: off Vercel, the
  * challenge does the work, on the deployment.
  */
 export async function botVerdict(): Promise<BotVerdict> {
@@ -58,10 +59,13 @@ export async function botVerdict(): Promise<BotVerdict> {
   }
   try {
     const { checkBotId } = await import('botid/server')
-    return (await checkBotId()).isBot ? 'bot' : 'human'
+    const { isBot } = await checkBotId() as { isBot?: unknown }
+    if (typeof isBot === 'boolean') return isBot ? 'bot' : 'human'
+    console.error('[nuxt-backend] BotID answered without a verdict, so the request counts as unchecked.')
+    return 'unavailable'
   }
   catch (cause) {
-    console.error('[nuxt-backend] BotID could not check a request, so it was refused:', cause)
+    console.error('[nuxt-backend] BotID could not check a request, so it counts as unchecked:', cause)
     return 'unavailable'
   }
 }
@@ -132,11 +136,15 @@ function isAuthPath(path: string, route: string): boolean {
   return path === route || path.startsWith(`${route}/`)
 }
 
-/** The refusal for a failed check, as the auth client and `getBackendError` read it. */
-export function verdictRefusal(verdict: 'bot' | 'unavailable'): Response {
-  return refusalResponse(verdict === 'bot'
-    ? backendError('forbidden', { reason: 'bot_check' })
-    : backendError('unavailable', { service: 'protection', reason: 'provider_refused' }))
+/**
+ * The refusal a verdict calls for, as the auth client and `getBackendError`
+ * read it, or none. A bot is refused. So is everyone while BotID is down,
+ * unless the app shows the challenge beside it: the request then goes on
+ * without a proof, and the deployment asks for the challenge's answer.
+ */
+function verdictRefusal(verdict: BotVerdict): Response | undefined {
+  if (verdict === 'bot') return refusalResponse(backendError('forbidden', { reason: 'bot_check' }))
+  if (verdict === 'unavailable' && !hasChallenge()) return refusalResponse(backendError('unavailable', { service: 'protection', reason: 'provider_refused' }))
 }
 
 /** The longest subject a call may name: an address, an id, a code. */
@@ -151,7 +159,8 @@ const invalid = (field: 'action' | 'subject') => refusalResponse(backendError('i
  * (`useHumanCheck().token`). A person gets `{ proof }`, signed for `CALL`,
  * the action, the subject when one is named and the deployment, which
  * `verifyHuman` takes for a minute; `{ proof: null }` when this server
- * signs none (no `PROTECTION_PROOF_SECRET`, or no check runs here). A bot
+ * signs none (no `PROTECTION_PROOF_SECRET`, no check runs here, or BotID
+ * is down and the app shows the challenge). A bot
  * gets the same refusal the auth routes give it.
  *
  * A call that names no subject is bound to the browser instead: the proof
@@ -166,7 +175,8 @@ async function proofForCall(event: RequestEvent): Promise<Response | { proof: st
   const subject = body?.subject
   if (subject !== undefined && subject !== null && (typeof subject !== 'string' || subject.length > MAX_SUBJECT_LENGTH)) return invalid('subject')
   const verdict = await botVerdict()
-  if (verdict === 'bot' || verdict === 'unavailable') return verdictRefusal(verdict)
+  const refusal = verdictRefusal(verdict)
+  if (refusal) return refusal
   const secret = proofSecret()
   if (verdict !== 'human' || !secret) return { proof: null }
   const audience = serverAudience()
@@ -217,7 +227,8 @@ export default defineEventHandler(async (event) => {
   if (!isProtectedAuthPath(path, route)) return
   setProofHeader(event, null)
   const verdict = await botVerdict()
-  if (verdict === 'bot' || verdict === 'unavailable') return verdictRefusal(verdict)
+  const refusal = verdictRefusal(verdict)
+  if (refusal) return refusal
   const secret = proofSecret()
   if (verdict !== 'human' || !secret) return
   const proof = await signProof(secret, { method, path, audience: serverAudience(), subject: await requestAddress(event) })

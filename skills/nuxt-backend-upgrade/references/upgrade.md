@@ -272,6 +272,12 @@ agent files and skills.
 |---|---|---|---|
 | `@nuxt/devtools@3` | `@nuxt/devtools@4` | reshaped | DevTools 3 doesn't show the Backend tab: update the package in an app that lists it, or let Nuxt install version 4 |
 
+## [A Bun or Deno server names the header with the visitor's address](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-bun-or-deno-server-names-the-header-with-the-visitors-address)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `x-forwarded-for` | `PROTECTION_CLIENT_IP_HEADER=x-forwarded-for` | reshaped | only for a server built with Nitro's `bun` or `deno-server` preset: name the header the proxy in front of it writes, or all visitors share one rate limit per address |
+
 ## [A command writes production only with `--prod`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with---prod)
 
 | Was | Now | Change | Note |

@@ -136,7 +136,7 @@ When a page of yours [replaces a private one](/docs/build/ui/customize/parts#rep
 
 ### Caches
 
-A page rendered for a signed-in person contains their session. So the package turns every cache off for private pages, packaged and yours, and sends `cache-control: private, no-store`. Translated copies such as `/fr/settings` are covered too.
+A page rendered for a signed-in person contains their session. So the package turns every cache off for private pages, packaged and yours, and sends `cache-control: private, no-store`. Translated copies such as `/fr/settings` are covered too, and every `alias` of your page.
 
 Give cache rules only to the public pages they are for, and never to the whole app:
 
@@ -150,6 +150,8 @@ export default defineNuxtConfig({
 ```
 
 If a rule with a wildcard covers a private page, the module warns you when the app starts. It also warns about a private page of yours that it can't cover, such as `[...slug].vue`: turn the caches off for that one with a rule of your own.
+
+Name `auth` in the page's own `definePageMeta`. The build then sees that the page is private, also when the value is imported. It can't see `auth` inside a spread, such as `definePageMeta({ ...shared })`.
 
 ::warning
 Never cache a page that reads [signed-in data](/docs/build/data/read-write#signed-in-reads), even if anyone can open it. The stored copy would be wrong for everyone.

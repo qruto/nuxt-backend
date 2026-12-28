@@ -26,6 +26,6 @@ export default defineNuxtPlugin({
       // The labels load with the challenge, never with the page.
       caption: () => import('../protection/utils/challenge-caption').then(({ challengeCaption }) => nuxtApp.runWithContext(challengeCaption)),
     })
-    if (botDetection) startBotCheck(import('botid/client/core').then(({ initBotId }) => initBotId({ protect: protectedRequests(route) })))
+    if (botDetection) startBotCheck(async () => (await import('botid/client/core')).initBotId({ protect: protectedRequests(route) }))
   },
 })

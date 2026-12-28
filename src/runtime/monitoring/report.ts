@@ -2,7 +2,7 @@
 // the same tags the backend's own reports carry (src/convex/core/monitoring/envelope.ts),
 // read off what the call threw. Service-neutral: the SDK's plugins (./sdk/)
 // and the dev server's local error log both use it.
-import { getBackendError } from '../../convex/core/errors.js'
+import { getReportedRefusal } from '../../convex/core/errors.js'
 import { backendCallOf, isReportable, monitoringTags } from '../../convex/core/monitoring/envelope.js'
 
 export { isReportable, monitoringTags }
@@ -17,13 +17,13 @@ export type ReportSource = 'browser' | 'server'
 /**
  * Add a failed backend call's tags to an event about it: the function the
  * call ran and its catalog code. Tags the event already carries win; an
- * event about anything else passes through untouched. An event about a
+ * event about anything else (another service's 401 too) passes through untouched. An event about a
  * refusal from the error catalog is dropped (`null`): the app working as
  * designed, which a report leaves out wherever it was captured, the SDK's
  * own global handlers included.
  */
 export function tagBackendEvent<Event extends { tags?: Record<string, unknown> }>(event: Event, error: unknown, source: ReportSource): Event | null {
-  if (!backendCallOf(error) && !getBackendError(error)) return event
+  if (!backendCallOf(error) && !getReportedRefusal(error)) return event
   if (!isReportable(error)) return null
   event.tags = { ...monitoringTags(error, { source }), ...event.tags }
   return event

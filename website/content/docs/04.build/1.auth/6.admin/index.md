@@ -198,7 +198,7 @@ The page hides the screen, not the data. Build every function the tab calls with
 | `icon` | An icon class, if your app has an icon set. |
 | `order` | Where it sits. The built-in tabs run from 10 (Users) to 170 (System), mostly ten apart, so `25` goes after Workspaces. Without it, your tab comes last. |
 
-The console's own guard covers every page under `/admin`. Repeating `auth` on your page, as above, keeps the rule where you read it.
+The console's own guard covers every page under `/admin`, also one that gets its address from `definePageMeta({ path })`. Repeating `auth` on your page, as above, keeps the rule where you read it.
 
 ### Write from a tab
 
@@ -267,7 +267,7 @@ test('only an administrator can list accounts', async () => {
 ## Good to know
 
 - **A page with a parameter**, such as `/admin/strips/[id]`, can't be a tab. Make the list page the tab and link to the detail. The list stays selected.
-- **Your own `app/pages/admin.vue` replaces the console,** tab bar included.
+- **Your own `app/pages/admin.vue` replaces the console,** tab bar and guard included. The module then warns about each page under `/admin` without `auth`, in a build too. Give it `auth: { admin: true, hidden: true }`, or `auth: false` if everyone may open it.
 - **The tab bar wraps** on small screens. If you have many small tools of your own, group them on one page.
 
 ## Related

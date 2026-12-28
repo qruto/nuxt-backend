@@ -3,6 +3,7 @@ import type { BillingProviderName } from '../../convex/billing/providers/types'
 import { billingEnvironment, parseBackendEnvironment } from '../../convex/core/environment'
 import { runConvex } from '../../convex-cli'
 import { deploymentFlags } from '../../env-push'
+import { shellEnv } from '../../shell-env'
 import type { Environment } from './provider'
 
 // Whose key BILLING_ACCESS_TOKEN is. A provider's secret key goes to that
@@ -56,7 +57,7 @@ const NAME_IT = 'Set BILLING_PROVIDER (polar, stripe, dodo or creem) beside BILL
  * name anywhere while `.env.local` names another provider for dev.
  */
 export async function keyOwner({ env, production, deployed }: KeySource): Promise<KeyOwner> {
-  const beside = (production ? process.env : env).BILLING_PROVIDER?.trim()
+  const beside = (production ? shellEnv() : env).BILLING_PROVIDER?.trim()
   const named = beside || await deployed()
   if (!beside && named === 'unread') return { unsettled: `The deployment names a BILLING_PROVIDER that could not be read, so whose key BILLING_ACCESS_TOKEN is can't be told. ${NAME_IT}.` }
   const name = !beside && named === 'unset' ? undefined : named
@@ -75,12 +76,12 @@ export async function keyOwner({ env, production, deployed }: KeySource): Promis
 /**
  * The key, its provider and its environment, as `doctor`, `doctor --fix` and
  * `env rotate` reach the billing provider: the local env for the dev
- * deployment, the process env alone under `--prod` (a CI secret, `vercel env
- * pull`), since `.env.local` holds dev's. Production bills live unless that
+ * deployment, the shell alone under `--prod` (a CI secret), since `.env` and
+ * `.env.local` hold dev's. Production bills live unless that
  * env names another kind. `null` without a key.
  */
 export async function billingProviderTarget(env: KeySource['env'], prod: boolean, deployed: KeySource['deployed']): Promise<ProviderTarget | { unsettled: string } | null> {
-  const source = prod ? process.env : env
+  const source = prod ? shellEnv() : env
   const accessToken = source.BILLING_ACCESS_TOKEN
   if (!accessToken) return null
   const owner = await keyOwner({ env, production: prod, deployed })

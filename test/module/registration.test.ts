@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { basename, posix, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadNuxt, nuxtCtx, runWithNuxtContext } from '@nuxt/kit'
@@ -762,8 +763,8 @@ describe('in an app that lists @convex-dev/rate-limiter', () => {
   })
 })
 
-describe('the admin console and the app\'s own tabs', () => {
-  // The module logs through consola, which writes to the process streams.
+/** What the module logs in a suite: it goes through consola, which writes to the process streams. Call before `useBoot`. */
+function captureLog(): string[] {
   const written: string[] = []
   const streams: Array<{ mockRestore: () => void }> = []
   beforeAll(() => {
@@ -774,10 +775,90 @@ describe('the admin console and the app\'s own tabs', () => {
       }))
     }
   })
-  const getNuxt = useBoot()
   afterAll(() => {
     for (const stream of streams) stream.mockRestore()
   })
+  return written
+}
+
+/** Page files with these scripts, in a directory of their own, removed after the suite. */
+function pageFiles(scripts: Record<string, string>): (name: string) => string {
+  let dir: string
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'nuxt-backend-pages-'))
+    for (const [name, script] of Object.entries(scripts)) writeFileSync(join(dir, `${name}.vue`), `<script setup lang="ts">\n${script}\n</script>\n\n<template><p>Page</p></template>\n`)
+  })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  return name => join(dir, `${name}.vue`)
+}
+
+describe('a page with `auth` rules, at every address it answers', () => {
+  const written = captureLog()
+  const getNuxt = useBoot({ routeRules: { '/u/**': { isr: 3600 }, '/users/**': { swr: 60 } } })
+  const file = pageFiles({
+    imported: `import { staff } from '~/access'\ndefinePageMeta({ auth: staff })`,
+    aliased: `const others = ['/people']\ndefinePageMeta({ auth: true, alias: others })`,
+    plain: `// Nothing about auth: a comment is no rule.\ndefinePageMeta({ layout: 'wide', auth: undefined })`,
+  })
+  const PRIVATE = { prerender: false, cache: false, swr: false, isr: false, robots: false, sitemap: false, headers: { 'cache-control': 'private, no-store' } }
+
+  it('keeps an alias out of caches, and the pages nested under it, and names the wildcard rule over it', async () => {
+    const nuxt = getNuxt()
+    written.length = 0
+    await nuxt.callHook('pages:resolved', [
+      { name: 'account', path: '/account', alias: ['/u/me'], file: 'account.vue', meta: { auth: true }, children: [
+        { name: 'account-keys', path: 'keys', alias: 'tokens', file: 'account/keys.vue' },
+      ] },
+      { name: 'open', path: '/open', alias: '/u/open', file: 'open.vue' },
+    ])
+    const rules = nitroRouteRules(nuxt)
+    for (const path of ['/account', '/u/me', '/account/keys', '/account/tokens', '/u/me/keys', '/u/me/tokens']) expect(rules[path], path).toMatchObject(PRIVATE)
+    expect(rules['/u/open']).toBeUndefined()
+    expect(written.join('')).toContain('`routeRules[\'/u/**\']` (isr) covers /u/me, /u/me/keys, /u/me/tokens')
+  })
+
+  it('counts `auth` the build can\'t read as rules, and names an alias it can\'t read', async () => {
+    const nuxt = getNuxt()
+    written.length = 0
+    await nuxt.callHook('pages:resolved', [
+      { name: 'imported', path: '/imported', file: file('imported') },
+      { name: 'aliased', path: '/aliased', file: file('aliased'), meta: { auth: true } },
+      { name: 'plain', path: '/plain', file: file('plain') },
+    ])
+    const rules = nitroRouteRules(nuxt)
+    expect(rules['/imported']).toMatchObject(PRIVATE)
+    expect(rules['/plain']).toBeUndefined()
+    expect(written.join('')).toContain('The page at `/aliased` has `auth` rules, and an `alias` the build can\'t read')
+    expect(written.join('')).not.toContain('/imported')
+  })
+
+  it('names a page whose parameter can span segments, and covers one whose parameter can\'t', async () => {
+    const nuxt = getNuxt()
+    written.length = 0
+    const spans = [String.raw`/files/:path(.*)`, String.raw`/notes/:id(\S+)`, String.raw`/logs/:day([--9]+)`]
+    const single = [String.raw`/a/:id`, String.raw`/b/:id()`, String.raw`/c/:id(\d+)`, String.raw`/d/:lang(en|de)`, String.raw`/e/:slug([a-z0-9-]+)`, String.raw`/f/:code(\w{2,8})`]
+    await nuxt.callHook('pages:resolved', [...spans, ...single].map((path, index) => ({ name: `page-${index}`, path, file: 'page.vue', meta: { auth: true } })))
+    const rules = nitroRouteRules(nuxt)
+    for (const path of spans) {
+      expect(written.join(''), path).toContain(`The page at \`${path}\` has \`auth\` rules, and route rules cannot follow its path`)
+      expect(rules[`${path.slice(0, path.indexOf(':'))}*`], path).toBeUndefined()
+    }
+    for (const path of single) expect(rules[`${path.slice(0, path.indexOf(':'))}*`], path).toMatchObject(PRIVATE)
+  })
+
+  // Nitro's Vercel preset sorts the rules by depth, where `/users/*` and `/users/**` tie, and the first one answers.
+  it('puts a page\'s rules before an app\'s wildcard of the same depth', async () => {
+    const nuxt = getNuxt()
+    await nuxt.callHook('pages:resolved', [{ name: 'user', path: '/users/:id()', file: 'user.vue', meta: { auth: true } }])
+    const patterns = Object.keys(nitroRouteRules(nuxt))
+    expect(patterns).toContain('/users/*')
+    expect(patterns.indexOf('/users/*')).toBeLessThan(patterns.indexOf('/users/**'))
+  })
+})
+
+describe('the admin console and the app\'s own tabs', () => {
+  const written = captureLog()
+  const getNuxt = useBoot()
 
   it('nests the app\'s pages below the console\'s path under it, so its guard holds for them', async () => {
     const featured: NuxtPage = { name: 'admin-featured', path: '/admin/featured', file: 'admin/featured.vue', meta: { adminTab: { label: 'Featured' } } }
@@ -805,6 +886,39 @@ describe('the admin console and the app\'s own tabs', () => {
     expect(pages.filter(page => page.name === 'backend-admin')).toEqual([])
     expect(pages.filter(page => page.path.startsWith('/admin'))).toEqual([appAdmin, other])
     expect(appAdmin.children).toHaveLength(1)
+  })
+
+  // Nuxt applies `definePageMeta({ path })` between the two hooks; a router module mounts the console again before the second.
+  it('nests a page whose path is only then under the console, and one under a localized console', async () => {
+    const nuxt = getNuxt()
+    const tools: NuxtPage = { name: 'tools', path: '/tools', file: 'tools.vue', meta: { adminTab: { label: 'Tools' } } }
+    const pages = await extendPages(nuxt, [tools])
+    tools.path = '/admin/tools'
+    const admin = pages.find(page => page.name === 'backend-admin')!
+    pages.push({ ...admin, name: 'backend-admin___fr', path: '/fr/admin', children: undefined }, { name: 'outils', path: '/fr/admin/outils', file: 'tools.vue' })
+    written.length = 0
+    await nuxt.callHook('pages:resolved', pages)
+    expect(admin.children?.map(page => page.path)).toEqual(['tools'])
+    expect(pages.find(page => page.path === '/fr/admin')?.children?.map(page => page.path)).toEqual(['outils'])
+    expect(pages.map(page => page.name)).not.toContain('tools')
+    expect(nitroRouteRules(nuxt)['/admin/tools']).toMatchObject({ cache: false, robots: false, headers: { 'cache-control': 'private, no-store' } })
+    expect(written.join('')).not.toContain('Anyone can open')
+  })
+
+  it('names the pages under the console\'s path that nothing guards, once', async () => {
+    const nuxt = getNuxt()
+    const own = (): NuxtPage[] => [
+      { name: 'admin', path: '/admin', file: 'admin/index.vue', meta: { auth: { admin: true } } },
+      { name: 'admin-pulse', path: '/admin/pulse', file: 'admin/pulse.vue' },
+      { name: 'report', path: '/report', alias: '/Admin/report', file: 'report.vue' },
+      { name: 'admin-help', path: '/admin/help', file: 'admin/help.vue', meta: { auth: false } },
+      { name: 'admin-safe', path: '/admin/safe', file: 'admin/safe.vue', meta: { auth: true }, children: [{ name: 'admin-safe-one', path: 'one', file: 'admin/safe/one.vue' }] },
+      { name: 'administrators', path: '/administrators', file: 'administrators.vue' },
+    ]
+    written.length = 0
+    for (let pass = 0; pass < 2; pass++) await nuxt.callHook('pages:resolved', await extendPages(nuxt, own()))
+    const warnings = written.join('').match(/Anyone can open [^:]*/g)
+    expect(warnings).toEqual(['Anyone can open `/admin/pulse`, `/Admin/report`'])
   })
 
   it('has Nuxt extract `adminTab` from page meta, and keeps the tab pages out of caches and indexes', async () => {
@@ -1137,6 +1251,13 @@ describe('option forwarding through moduleDependencies', () => {
   const siteUrl = 'https://example.convex.site'
   // Any existing file: the base module validates a custom auth client path.
   const authClient = join(fixtureDir, 'backend/backend.ts')
+  // The deployment `convex dev` names is another one: both URLs follow `backend.url`.
+  beforeAll(() => {
+    vi.stubEnv('CONVEX_DEPLOYMENT', 'dev:brave-otter-123')
+  })
+  afterAll(() => {
+    vi.stubEnv('CONVEX_DEPLOYMENT', undefined)
+  })
   const getNuxt = useBoot({
     backend: { url, pages: { auth: '/api/session' } },
     convex: { betterAuth: { authClient } },

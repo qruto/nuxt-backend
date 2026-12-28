@@ -22,7 +22,9 @@ name: Release
 #      release/vX.Y.Z branch by github-actions[bot] — so no other merge can
 #      take the tag.
 #   3. Credentials never sit next to dependency code. No job holding one
-#      installs anything, and all of them run behind an egress allowlist.
+#      installs anything, and all of them run behind an egress allowlist. pnpm
+#      loads hooks from the directory it runs in, so `publish` runs it in an
+#      empty one, never beside a file `build` produced.
 #
 # `dry-run: true` writes and uploads nothing: `tag` reports the version it would
 # release, `build` packs and checks main as it is, and `publish` skips the
@@ -407,16 +409,41 @@ jobs:
         with:
           version: ${{ needs.tag.outputs.pnpm-version }}
           install: false
+          cache: false
 
+      # Each artifact in a directory of its own: `build` ran the dependency
+      # code, so what it hands over is data here, and nothing of it lands in
+      # the directory these steps run in.
       - name: Download the tarball
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: tarball
+          path: tarball
 
       - name: Download the release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-assets
+          path: assets
+
+      # Exactly the three files `build` is there to make, each a plain file of
+      # the version being released. Anything else stops the run before a token
+      # is minted or a signature made.
+      - name: Check what was downloaded
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: |
+          expected=$(printf '%s\n' \
+            "assets/nuxt-backend-$VERSION.cdx.json" \
+            assets/release-notes.md \
+            "tarball/nuxt-backend-$VERSION.tgz")
+          actual=$(find assets tarball ! -type d | LC_ALL=C sort)
+          links=$(find assets tarball ! -type d ! -type f)
+          if [ "$actual" != "$expected" ] || [ -n "$links" ]; then
+            echo "::error::The build handed over other files than the tarball, the SBOM and the release notes of v$VERSION; nothing was released."
+            printf 'Expected:\n%s\nDownloaded:\n%s\n' "$expected" "$actual"
+            exit 1
+          fi
 
       # Both files are subjects of one attestation: what a consumer installs,
       # and what it says is inside. Skipped on a dry run, which has no tag to
@@ -427,8 +454,8 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            nuxt-backend-*.tgz
-            nuxt-backend-*.cdx.json
+            tarball/nuxt-backend-*.tgz
+            assets/nuxt-backend-*.cdx.json
 
       # The attestation is fetched back from GitHub and checked against the
       # files before anything is published: a signature that cannot be verified
@@ -439,7 +466,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for file in nuxt-backend-*.tgz nuxt-backend-*.cdx.json; do
+          for file in tarball/nuxt-backend-*.tgz assets/nuxt-backend-*.cdx.json; do
             for attempt in 1 2 3 4 5 6; do
               gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" && continue 2
               echo "$file: attestation not verifiable yet (attempt $attempt) — retrying in 10s."
@@ -478,14 +505,14 @@ jobs:
             echo "Release v$VERSION is an unfinished draft from an earlier attempt — recreating it."
             gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" --yes
           fi
-          tarball=$(ls nuxt-backend-*.tgz)
+          tarball="tarball/nuxt-backend-$VERSION.tgz"
           cp "$BUNDLE" "$tarball.sigstore.json"
           gh release create "v$VERSION" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "v$VERSION" \
-            --notes-file release-notes.md \
-            "$tarball" "$tarball.sigstore.json" "nuxt-backend-$VERSION.cdx.json"
+            --notes-file assets/release-notes.md \
+            "$tarball" "$tarball.sigstore.json" "assets/nuxt-backend-$VERSION.cdx.json"
 
       # npm puts the tarball in a queue. It becomes installable only after a
       # maintainer approves it with 2FA:
@@ -500,20 +527,31 @@ jobs:
       # `--provenance` is explicit on purpose. Without it pnpm treats a failed
       # attestation as a warning and stages anyway. With it, no attestation means
       # no release.
+      #
+      # pnpm imports `.pnpmfile.mjs` and reads its settings from the directory it
+      # runs in and those above it, before any command. So it runs in a new,
+      # empty one outside the workspace, and gets the tarball by its full path.
       - name: Stage the release on npm
         if: env.DRY_RUN != 'true'
-        run: pnpm stage publish ./nuxt-backend-*.tgz --provenance
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: |
+          cd "$(mktemp -d "$RUNNER_TEMP/publish.XXXXXX")"
+          pnpm stage publish "$GITHUB_WORKSPACE/tarball/nuxt-backend-$VERSION.tgz" --provenance
 
       # `--dry-run` stops before any upload, but after the OIDC token has been
       # minted and exchanged. So a rehearsal proves npm's Trusted Publisher still
       # matches on repository, workflow filename and environment. pnpm only warns
       # when that exchange fails, so this step turns the warning into a failure —
       # otherwise a green dry run would prove nothing. Sigstore is not reached in
-      # a dry run.
+      # a dry run. pnpm runs in an empty directory here too.
       - name: Rehearse the publish (dry run)
         if: env.DRY_RUN == 'true'
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
         run: |
-          if ! output=$(pnpm stage publish ./nuxt-backend-*.tgz --provenance --dry-run 2>&1); then
+          cd "$(mktemp -d "$RUNNER_TEMP/publish.XXXXXX")"
+          if ! output=$(pnpm stage publish "$GITHUB_WORKSPACE/tarball/nuxt-backend-$VERSION.tgz" --provenance --dry-run 2>&1); then
             printf '%s\n' "$output"
             exit 1
           fi

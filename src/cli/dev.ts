@@ -11,7 +11,8 @@
  * 1. scaffold `backend/` when the app has no functions directory yet — or
  *    Convex would create `convex/`, and the scaffold would follow it there;
  * 2. `convex dev --once` when no deployment is configured (the login and
- *    project prompts happen here, before anything else prints);
+ *    project prompts happen here, before anything else prints). A self-hosted
+ *    backend and a dev deploy key name one without `CONVEX_DEPLOYMENT`;
  * 3. `env push` on a dev deployment not yet provisioned (the same engine and
  *    marker as the module's dev-startup auto-provision);
  * 4. `convex dev --start "nuxt dev …"`: the first push now succeeds, codegen
@@ -25,8 +26,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { spawnConvex } from '../convex-cli'
-import { isDevDeploymentId } from '../deployment'
-import { configuredDeployment, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, targetRefusal, type EnvPushRunResult } from '../env-push'
+import { configuredDeployment, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, type EnvPushRunResult, type SelectedDeployment } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
 import { resolveFunctionsDir } from '../functions-dir'
@@ -170,15 +170,17 @@ export function devScriptFinding(rootDir: string): PreflightFinding[] {
 const INTERRUPTED = 130
 
 /**
- * The configured deployment, set up with `convex dev --once` when there is
- * none yet (the login and project prompts happen there). `null` when that
- * run ended without one, `INTERRUPTED` when it was stopped.
+ * The deployment this run is for: the dev one the env selects, else the one
+ * `CONVEX_DEPLOYMENT` names, else one set up with `convex dev --once` (the
+ * login and project prompts happen there). `null` when that run ended
+ * without one, `INTERRUPTED` when it was stopped.
  */
-async function attachDeployment(rootDir: string, env: NodeJS.ProcessEnv, steps: DevSteps, anonymous: boolean): Promise<string | null | typeof INTERRUPTED> {
-  const configured = configuredDeployment(rootDir)
+async function attachDeployment(rootDir: string, selected: SelectedDeployment, env: NodeJS.ProcessEnv, steps: DevSteps, anonymous: boolean): Promise<string | null | typeof INTERRUPTED> {
+  const named = configuredDeployment(rootDir)
+  const configured = selected.name ?? named
   if (configured) {
     if (anonymous && !configured.startsWith('anonymous:')) {
-      steps.log(`--anonymous: CONVEX_DEPLOYMENT already names ${configured}, and this run uses it. Remove it from .env.local to start on an account-free local deployment instead.`)
+      steps.log(`--anonymous: ${configured === named ? 'CONVEX_DEPLOYMENT' : 'the env here'} already names ${configured}, and this run uses it. Remove it from .env.local to start on an account-free local deployment instead.`)
     }
     return configured
   }
@@ -200,10 +202,10 @@ async function attachDeployment(rootDir: string, env: NodeJS.ProcessEnv, steps: 
  * no marker.
  */
 async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps): Promise<void> {
-  if (!isDevDeploymentId(deployment) || isEnvProvisioned(rootDir, deployment)) return
-  const refusal = await targetRefusal(rootDir)
-  if (refusal) {
-    steps.log(`env push skipped: ${refusal}`)
+  if (isEnvProvisioned(rootDir, deployment)) return
+  const { kind, why } = await selectedDeployment(rootDir)
+  if (kind !== 'dev') {
+    if (why) steps.log(`env push skipped: ${why}`)
     return
   }
   const run = await steps.envPush().catch((error: unknown) => {
@@ -218,15 +220,16 @@ async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps
   if (run.results.every(result => result.outcome !== 'failed')) markEnvProvisioned(rootDir, deployment)
 }
 
-/** Whether the first run would have to ask for a login and a project: no deployment yet, and nothing in the env that stands in for a person. */
-function needsLogin(rootDir: string): boolean {
-  return !configuredDeployment(rootDir) && process.env.CONVEX_AGENT_MODE !== 'anonymous' && !process.env.CONVEX_DEPLOY_KEY && !process.env.CONVEX_SELF_HOSTED_URL
+/** Whether the first run would have to ask for a login and a project: no deployment yet, and nothing in the shell, `.env.local` or `.env` that stands in for a person. */
+async function needsLogin(rootDir: string): Promise<boolean> {
+  return process.env.CONVEX_AGENT_MODE !== 'anonymous' && (await selectedDeployment(rootDir)).kind === 'none'
 }
 
 /** Run the four steps (see the file header); resolves with the exit code to pass on. */
 export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps: DevSteps, { anonymous = false } = {}): Promise<number> {
   // `convex dev` pushes every save without asking, and takes the deployment the env selects, `--anonymous` or not.
-  const { kind, why } = await selectedDeployment(rootDir)
+  const selected = await selectedDeployment(rootDir)
+  const { kind, why } = selected
   if (kind === 'production' || kind === 'unknown') throw refusal(`every file you save would go to ${kind === 'production' ? 'production' : 'a deployment that may be production'}. ${why}`)
   // `nuxt` for the command Convex starts, whether this runs from a package
   // script (which already has it on PATH) or straight from a terminal.
@@ -242,7 +245,7 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
   // A managed file an earlier version wrote takes this version's text before the push.
   else keepManagedFiles(rootDir, steps.log)
 
-  const deployment = await attachDeployment(rootDir, env, steps, anonymous)
+  const deployment = await attachDeployment(rootDir, selected, env, steps, anonymous)
   if (deployment === INTERRUPTED) return INTERRUPTED
   if (!deployment) {
     steps.log('No deployment is configured, so there is nothing to start against. Run `npx convex dev` once to set one up, then run this again.')
@@ -272,7 +275,7 @@ export const dev = withContract('dev', {
   forwards: true,
   async run({ rawArgs, rootDir }) {
     const { anonymous, nuxtArgs } = splitDevArgs(rawArgs)
-    if (!anonymous && !canPrompt() && needsLogin(rootDir)) {
+    if (!anonymous && !canPrompt() && await needsLogin(rootDir)) {
       throw new CommandFailure({ code: 'convex-login', message: 'there is no Convex deployment yet, and setting one up asks for a login and a project: run it once at a terminal, or pass --anonymous for an account-free local one.', fix: 'npx nuxt-backend dev --anonymous', kind: 'person' })
     }
     // While Convex runs, a stop signal sent here is passed on to it and this

@@ -510,13 +510,37 @@ function readOne(candidate: Record<string, unknown>): BackendError | null {
  * ```
  */
 export function getBackendError(error: unknown): BackendError | null {
+  return firstRefusal(error, readOne)
+}
+
+/** The first refusal `read` finds in an error and its chain of causes. */
+function firstRefusal(error: unknown, read: (link: Record<string, unknown>) => BackendError | null): BackendError | null {
   const seen = new Set<unknown>()
   let current = error
   while (typeof current === 'object' && current !== null && !seen.has(current)) {
     seen.add(current)
-    const found = readOne(current as Record<string, unknown>)
+    const found = read(current as Record<string, unknown>)
     if (found) return found
     current = (current as { cause?: unknown }).cause
   }
   return null
+}
+
+/**
+ * {@link getBackendError}, for deciding what is reported. An HTTP client's
+ * error (ofetch's `FetchError`, a vendor SDK's) has a status whoever
+ * answered: a 401 from a payment provider is a revoked key, not a visitor
+ * who is signed out. So an `Error` counts by its status never, only by a
+ * catalog code in the body it carries, as the app's own routes relay one.
+ */
+export function getReportedRefusal(error: unknown): BackendError | null {
+  return firstRefusal(error, (link) => {
+    const isAnswer = link instanceof Error && typeof link.status === 'number' && link.name !== 'APIError' && !convexErrorData(link)
+    return isAnswer ? relayedRefusal(link.data) : readOne(link)
+  })
+}
+
+/** A refusal in a response's body: `refusalResponse`'s own, or the `data` of a server route's error. */
+function relayedRefusal(body: unknown): BackendError | null {
+  return fromData(body) ?? fromData((body as { data?: unknown } | null | undefined)?.data)
 }

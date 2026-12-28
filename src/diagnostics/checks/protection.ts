@@ -5,6 +5,7 @@ import { finding, type PreflightFinding } from '../findings'
 import { type BackendFile, setsOption } from '../../backend-file'
 import { aiFeatures } from '../../named-models'
 import type { ProtectionDoctorInput } from '../../cli/protection'
+import { shellEnv } from '../../shell-env'
 
 /**
  * A job queue open to signed-out visitors needs PROTECTION_PROOF_SECRET on
@@ -23,20 +24,20 @@ export function guestJobsFinding(rootDir: string, deployed: readonly string[], {
 }
 
 /**
- * What the bot protection checks read. Under --prod, .env.local holds dev's
- * values: only the process env (a `vercel env pull`, CI) speaks for
- * production's app, and .env.local is what it must not share. A Vercel
+ * What the bot protection checks read. Under --prod, .env and .env.local
+ * hold dev's values: only the shell (CI's env, say) speaks for
+ * production's app, and theirs are what it must not share. A Vercel
  * link (or a run on Vercel) says the app's server signs proofs.
  */
 export function protectionInput(rootDir: string, { prod, deployed, env, local, siteUrl, backendFile }: { prod: boolean, deployed: string[] | null, env: Record<string, string | undefined>, local: boolean, siteUrl: string | undefined, backendFile: BackendFile | null }): ProtectionDoctorInput {
   // The key of defineBackend that turns each on.
   return {
-    env: prod ? process.env : env,
+    env: prod ? shellEnv() : env,
     ...(prod ? { devEnv: readEnvFiles(rootDir) } : {}),
     deployed,
     prod,
     local,
-    vercel: process.env.VERCEL === '1' || existsSync(join(rootDir, '.vercel', 'project.json')),
+    vercel: shellEnv().VERCEL === '1' || existsSync(join(rootDir, '.vercel', 'project.json')),
     waitlist: setsOption(backendFile, 'access.waitlist') === true,
     contact: setsOption(backendFile, 'email.contact') === true,
     ...(siteUrl ? { siteUrl } : {}),
