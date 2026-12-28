@@ -243,9 +243,9 @@ function reportingActions<Builder>(builder: Builder): Builder {
  * read on every call (a removed member is locked out immediately, not at
  * token expiry), and its `roles` the member's role. The `admin` builder
  * reads the role fresh too, so a demoted admin is refused on their next
- * call. The mutations and actions of every builder read the account fresh,
- * so a ban or a deletion lands on the next write; `authed` queries read
- * the token's claims, which can lag by up to its 15-minute lifetime.
+ * call. Both, and the mutations and actions of `authed`, read the account
+ * fresh, so a ban or a deletion lands on the next call; `authed` queries
+ * read the token's claims, which can lag by up to its 15-minute lifetime.
  *
  * Impersonation is one rule: while an administrator impersonates a person,
  * every `admin` function refuses, and so does every `sensitive` and
@@ -320,7 +320,7 @@ export function createFunctions<DM extends GenericDataModel>(
     /**
      * Workspace member (fresh check), of one of its `roles` when the
      * function names some: injects `ctx.user` + `ctx.workspace`
-     * (`{ id, slug, name, role }`). Its writes read the account fresh too.
+     * (`{ id, slug, name, role }`). It reads the account fresh too.
      */
     workspace: tier<{ user: User, workspace: Workspace }, MemberFunctionDeclaration>('workspace', { roles: true, feature: true }, async (ctx, _write, rule, { roles }) => {
       const { user, workspace } = await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })

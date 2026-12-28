@@ -11,10 +11,12 @@ function fakeBuilders() {
   return { query: builder as never, mutation: builder as never, action: builder as never }
 }
 
+/** A caller whose account is live unless a row says otherwise. */
 function ctxWith(claims: Record<string, unknown> | null, rowsByModel: Record<string, unknown> = {}) {
+  const rows: Record<string, unknown> = { user: { role: 'user' }, ...rowsByModel }
   return {
     auth: { getUserIdentity: vi.fn(async () => claims) },
-    runQuery: vi.fn(async (_reference: unknown, args: { model: string }) => rowsByModel[args.model] ?? null),
+    runQuery: vi.fn(async (_reference: unknown, args: { model: string }) => rows[args.model] ?? null),
   }
 }
 
@@ -50,7 +52,8 @@ describe('createFunctions tiers', () => {
     const seen = await invoke(workspace, 'query', ctx, c =>
       (c as { workspace: { id: string, role: string } }).workspace)
     expect(seen).toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'owner' })
-    expect(ctx.runQuery).toHaveBeenCalledTimes(2)
+    // The account, the membership and the workspace.
+    expect(ctx.runQuery).toHaveBeenCalledTimes(3)
 
     await expect(invoke(workspace, 'query', ctxWith(claims, {}), () => 'unreachable')).rejects.toThrow(/not a member/)
     // A membership of a workspace deleted since is no membership.
@@ -159,15 +162,16 @@ describe('createFunctions tiers', () => {
     })
   })
 
-  it('reads the account fresh on every tier\'s writes, so a ban lands at once; reads use the token\'s claims', async () => {
+  it('reads the account fresh on every write and every member read, so a ban lands at once; a user read uses the token\'s claims', async () => {
     const { authed, workspace } = createFunctions(fakeBuilders(), { components })
     const banned = { user: { role: 'admin,editor', banned: true }, member: { role: 'owner' }, organization: { slug: 'acme', name: 'Acme' } }
     for (const tier of [authed, workspace]) {
       for (const kind of ['mutation', 'action'] as const) {
         await expect(invoke(tier, kind, ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'x'), kind).rejects.toThrow(/banned/)
       }
-      expect(await invoke(tier, 'query', ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'read')).toBe('read')
     }
+    await expect(invoke(workspace, 'query', ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'x')).rejects.toThrow(/banned/)
+    expect(await invoke(authed, 'query', ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'read')).toBe('read')
   })
 
   it('consumes the tier rate limit on mutations, keyed by user', async () => {

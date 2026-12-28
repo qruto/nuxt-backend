@@ -7,12 +7,17 @@ const component = { backend: { adapter: { findOne: {} as never, updateOne: {} as
 
 type Identity = Record<string, unknown> | null
 
+/** A caller whose account is live unless a row says otherwise. */
 function fakeCtx(identity: Identity, rowsByModel: Record<string, unknown> = {}): AuthorizationCtx {
+  if (!('user' in rowsByModel)) rowsByModel.user = { role: 'user' }
   return {
     auth: { getUserIdentity: vi.fn(async () => identity) },
     runQuery: vi.fn(async (_reference: unknown, args: { model: string }) => rowsByModel[args.model] ?? null),
   } as unknown as AuthorizationCtx
 }
+
+/** The models the checks read, in order. */
+const readsOf = (ctx: AuthorizationCtx) => vi.mocked(ctx.runQuery).mock.calls.map(([, args]) => (args as { model: string }).model)
 
 const signedIn = {
   subject: 'user-1',
@@ -72,10 +77,10 @@ describe('requireUser', () => {
 
   it('reads the account fresh when asked: a ban or a deletion since the token lands at once', async () => {
     await expect(authorization.requireUser(fakeCtx(signedIn, { user: { role: 'admin', banned: true } }), { fresh: true })).rejects.toThrow(/banned/)
-    await expect(authorization.requireUser(fakeCtx(signedIn, {}), { fresh: true })).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
+    await expect(authorization.requireUser(fakeCtx(signedIn, { user: null }), { fresh: true })).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
     await expect(authorization.requireMember(fakeCtx(signedIn, { member: { role: 'owner' }, user: { banned: true } }), { fresh: true })).rejects.toThrow(/banned/)
     // The token's claims, without it.
-    expect(await authorization.requireUser(fakeCtx(signedIn, {}))).toMatchObject({ id: 'user-1' })
+    expect(await authorization.requireUser(fakeCtx(signedIn, { user: null }))).toMatchObject({ id: 'user-1' })
   })
 })
 
@@ -125,11 +130,12 @@ describe('requireWorkspace / requireMember', () => {
       .rejects.toMatchObject({ data: { code: 'no_workspace' } })
   })
 
-  it('requireMember reads the member row fresh', async () => {
+  it('requireMember reads the account and the member row fresh', async () => {
     const ctx = fakeCtx(signedIn, { member: { role: 'owner' } })
     const member = await authorization.requireMember(ctx)
     expect(member).toMatchObject({ workspaceId: 'org-1', role: 'owner' })
-    expect(ctx.runQuery).toHaveBeenCalledOnce()
+    expect(readsOf(ctx)).toEqual(['user', 'member'])
+    await expect(authorization.requireMember(fakeCtx(signedIn, { member: { role: 'owner' }, user: { banned: true } }))).rejects.toThrow(/banned/)
   })
 
   it('reads once per call, and again with reread', async () => {
@@ -139,9 +145,9 @@ describe('requireWorkspace / requireMember', () => {
     // The call removes the member, then checks again.
     delete rows.member
     expect(await authorization.requireMember(ctx)).toMatchObject({ role: 'owner' })
-    expect(ctx.runQuery).toHaveBeenCalledOnce()
+    expect(readsOf(ctx)).toEqual(['user', 'member'])
     await expect(authorization.requireMember(ctx, { reread: true })).rejects.toThrow(/not a member/)
-    expect(ctx.runQuery).toHaveBeenCalledTimes(2)
+    expect(readsOf(ctx)).toEqual(['user', 'member', 'member'])
   })
 
   it('requireMember rejects non-members and insufficient workspace roles', async () => {

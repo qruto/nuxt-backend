@@ -206,7 +206,7 @@ Administrators have checks of their own: `auth: { admin: true }` on a page, `use
 
 ### When a change takes effect
 
-A role change or a ban applies to the person's next write, and a workspace role to their next call of any kind. The `admin` builder always reads the account again, so someone you demote is refused at once.
+A role change or a ban applies to the person's next write, and to their next call of any kind to a `member` or an `admin` function. A workspace role applies to their next call of any kind. The `admin` builder always reads the account again, so someone you demote is refused at once.
 
 Only `user` queries can lag. They read the session token, which is up to fifteen minutes old. For that long, they can still see the old role, or answer someone you banned. Where that matters, check in a mutation or use `admin` or `member`.
 

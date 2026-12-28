@@ -236,7 +236,7 @@ interface Surface {
 
 const SCAFFOLD_SURFACE: Surface = { app: testApp, functions: publicFunctions }
 
-async function probeWorld(policy: Policy, probe: Probe | 'principal', surface: Surface = SCAFFOLD_SURFACE, sandbox?: Pick<TestUserOptions, 'passkeyOnly' | 'signInMethod'>): Promise<{ caller: Caller, owned: Owned }> {
+async function probeWorld(policy: Policy, probe: Probe | 'principal', surface: Surface = SCAFFOLD_SURFACE, sandbox?: Pick<TestUserOptions, 'passkeyOnly' | 'signInMethod'>): Promise<{ t: App, caller: Caller, owned: Owned }> {
   const t = surface.app()
   const role = policy.access === 'admin' ? 'admin' : undefined
   const impersonatedBy = probe === 'impersonated' ? (await asUser(t, { role: 'admin', workspace: false })).userId : undefined
@@ -247,19 +247,19 @@ async function probeWorld(policy: Policy, probe: Probe | 'principal', surface: S
   const owned = surface.seed ? await surface.seed(t, principal, seeded) : seeded
   switch (probe) {
     case 'anonymous':
-      return { caller: t.withRequestMetadata({ ip: '203.0.113.7' }), owned }
+      return { t, caller: t.withRequestMetadata({ ip: '203.0.113.7' }), owned }
     case 'otherUser':
-      return { caller: await withPersonalWorkspace(t, await withDeletion(t, await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' }))), owned }
+      return { t, caller: await withPersonalWorkspace(t, await withDeletion(t, await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' }))), owned }
     case 'otherWorkspace':
-      return { caller: await withPersonalWorkspace(t, await withDeletion(t, await formerMember(t, principal, role))), owned }
+      return { t, caller: await withPersonalWorkspace(t, await withDeletion(t, await formerMember(t, principal, role))), owned }
     case 'otherManager': {
       // The owner of a workspace of their own, with a plan of its own, passing the principal's ids.
       const manager = await withDeletion(t, await asUser(t))
       await seedOtherPlan(t, manager.workspaceId!)
-      return { caller: manager, owned }
+      return { t, caller: manager, owned }
     }
     default:
-      return { caller: principal, owned }
+      return { t, caller: principal, owned }
   }
 }
 
@@ -690,6 +690,37 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
 const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }
 
 probeEach(OPT_IN_POLICIES, OPT_IN_SURFACE, '%s (opt-in)')
+
+// --- A token that outlived its caller -------------------------------------------
+
+// A session's token stays valid for up to fifteen minutes after the account
+// is banned. Every write, and every member, billing and administrator's
+// function, reads the account again, so it refuses that caller at once.
+// Only a query of the account's own may answer from the token (SECURITY.md).
+const readsNow = ([path, policy]: readonly [string, Policy, Surface]) =>
+  policy.access !== 'public' && !(policy.access === 'authed' && /:(?:get|list)/.test(path))
+const OUTLIVED = [
+  ...Object.entries(POLICIES).map(([path, policy]) => [path, policy, SCAFFOLD_SURFACE] as const),
+  ...Object.entries(OPT_IN_POLICIES).map(([path, policy]) => [path, policy, OPT_IN_SURFACE] as const),
+].filter(readsNow)
+
+describe.each(OUTLIVED)('%s with a token that outlived its caller', (path, policy, surface) => {
+  test('refuses an account banned since', async () => {
+    const kind = (await surface.functions()).get(path)!
+    const { t, caller, owned } = await probeWorld(policy, 'principal', surface)
+    const { adapter } = components.backend!
+    await run(t, adapter!.updateOne!, { input: { model: 'user', where: [{ field: '_id', value: (caller as unknown as TestUser).userId }], update: { banned: true } } })
+    const call = caller[kind] as (ref: FunctionReference<Kind>, args: Record<string, unknown>) => Promise<unknown>
+    const got = await call(makeFunctionReference<typeof kind>(path), ARGS[path]?.(owned) ?? {}).then(
+      result => kind === 'query' && result === null ? null : `returned ${JSON.stringify(result)?.slice(0, 120)}`,
+      (error: unknown) => {
+        const { code, data } = getBackendError(error) ?? { code: String(error).slice(0, 200), data: {} }
+        return code === 'forbidden' && ['banned', 'admin_only'].includes((data as { reason?: string }).reason ?? '') ? null : `threw ${code} ${JSON.stringify(data)}`
+      },
+    )
+    expect(got).toBeNull()
+  })
+})
 
 // --- A sandbox's administrators ------------------------------------------------
 

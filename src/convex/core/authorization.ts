@@ -19,7 +19,7 @@ export type { CallerRule } from './policy.js'
  * Convex JWT (see the auth domain) — unless a check passes `{ fresh: true }`:
  * claims can lag a role change by up to the JWT lifetime (15 min).
  * Workspace membership (`requireMember`, `requireWorkspace`) is always
- * read fresh from the member table. A fresh read is made once per function
+ * read fresh from the member table, and the account beside it. A fresh read is made once per function
  * invocation and reused by every check after it in the same call; pass
  * `{ reread: true }` to read again after the call changed the membership or
  * the role it checks.
@@ -173,8 +173,8 @@ export interface Authorization {
    */
   requireWorkspace: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<{ user: User, workspace: Workspace }>
   /**
-   * Require workspace membership (always a fresh member-table read, once per
-   * call unless `reread: true`). Defaults to the active workspace; pass
+   * Require workspace membership (always a fresh read of the account and the
+   * member table, once per call unless `reread: true`). Defaults to the active workspace; pass
    * `role` to also require a workspace role.
    */
   requireMember: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<AuthorizationMember>
@@ -270,8 +270,8 @@ export function createAuthorization(components: AuthorizationComponents): Author
 
   const requireMember: Authorization['requireMember'] = async (ctx, { workspaceId: chosen, role, fresh, reread, recentSignIn, ...rule } = {}) => {
     assertWindowCtx(ctx, recentSignIn)
-    // `reread` is the membership's; the account is read again only with `fresh`.
-    const user = await requireUser(ctx, { ...rule, fresh, reread: fresh ? reread : undefined })
+    // The account beside the membership, so a ban lands on a member's reads too. `reread` is the membership's; the account is read again only with `fresh`.
+    const user = await requireUser(ctx, { ...rule, fresh: true, reread: fresh ? reread : undefined })
     const workspaceId = chosen ?? user.activeWorkspaceId
     if (!workspaceId) {
       throw backendError('no_workspace', {}, 'No active workspace — create or switch to one first')
