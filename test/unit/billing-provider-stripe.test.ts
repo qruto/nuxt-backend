@@ -676,9 +676,9 @@ describe('stripe, beyond the suite', () => {
       const declined = update(() => refused(402, 'card_declined'))
       expect(await declined.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_c', proration: 'immediately' }).catch((thrown: unknown) => thrown)).toBeInstanceOf(BillingHttpError)
       expect(declined.routes()).toEqual(['GET subscriptions/sub_1', 'POST subscriptions/sub_1'])
-      // Held until its invoice is paid (`pending_if_incomplete`): the subscription as it was, its schedule kept.
+      // Held until its invoice is paid (`pending_if_incomplete`): refused as not paid, the plan and its schedule kept.
       const pending = update(() => ({ ...subscriptionObject(scheduledState, { expanded: true }), pending_update: { expires_at: seconds(NOW + DAY), subscription_items: [{ id: 'si_1', price: 'prod_c' }] } }))
-      expect(await pending.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_c', proration: 'immediately' })).toMatchObject({ productId: 'prod_a', pendingChange: { productId: 'prod_b' } })
+      await expect(pending.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_c', proration: 'immediately' })).rejects.toMatchObject({ data: { code: 'not_ready', reason: 'not_paid' } })
       expect(pending.routes()).toEqual(['GET subscriptions/sub_1', 'POST subscriptions/sub_1'])
       // Made: then the schedule goes, and the subscription is read again without it.
       const made = update(() => undefined)

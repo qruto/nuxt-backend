@@ -344,8 +344,9 @@ export interface BillingProvider {
    * Change the product. Answers the subscription as it is after the call,
    * which the caller applies like a refetch: the plan shows without waiting
    * for the delivery. A change whose payment is still pending (Stripe
-   * `pending_if_incomplete`) answers the subscription unchanged. On Stripe a
-   * running schedule is released only after the update succeeds, never before.
+   * `pending_if_incomplete`) is refused as `not_ready`, reason `not_paid`:
+   * the plan stays as it was. On Stripe a running schedule is released only
+   * after the change is made, never before.
    */
   changePlan: (input: ChangePlanInput) => Promise<ProviderSubscription>
   /** Take back a plan change scheduled for the period's end; answers the subscription unchanged when none is scheduled. */

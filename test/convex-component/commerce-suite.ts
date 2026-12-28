@@ -1439,6 +1439,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
+    test.runIf(fixture.name === 'stripe')('refuses a plan change whose payment is declined, and records none: the plan, and the activity, stay as they were', async () => {
+      const { ada } = await subscribedAda()
+      const changes = async () => (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.type === 'billing.plan_changed').length
+      api.objects.declined = {}
+      expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'year' }))).toMatchObject({ code: 'not_ready', data: { reason: 'not_paid' } })
+      expect(await changes()).toBe(0)
+      expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'month' })
+      delete api.objects.declined
+      expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'year' }))).toBeNull()
+      expect(await changes()).toBe(1)
+    })
+
     test('records a subscription\'s charge for the synced plan when the provider cannot be read', async () => {
       const { ada, subscription } = await subscribedAda()
       // The provider answers no subscription of that id.
