@@ -84,6 +84,7 @@ function authTables(claims: Record<string, unknown> | null, stored: { role?: str
     if (ref !== 'ref:findOne') return undefined
     const model = (args as { model?: string } | undefined)?.model
     if (model === 'user') return claims ? { role: stored.role ?? claims.role ?? 'user', banned: false } : null
+    if (model === 'session') return claims ? { userId: claims.subject } : null
     return model === 'member' && claims ? { role: 'owner' } : null
   }
 }

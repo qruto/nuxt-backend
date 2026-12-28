@@ -63,7 +63,7 @@ export function createRewards(
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'rewardMonths'>,
 ): BillingRewards {
-  const { components, config, billTo, adapter, reads, account, fn } = context
+  const { components, config, billTo, adapter, reads, caller, fn } = context
   const findOne = components.backend.adapter.findOne as FunctionReference<'query', 'internal'>
 
   const ownerOf: BillingRewards['ownerOf'] = async (ctx, entityId) => {
@@ -117,7 +117,7 @@ export function createRewards(
       }
     },
     caller: async (ctx, what, rule) => {
-      const found = await giftCaller(ctx, what, rule, account)
+      const found = await giftCaller(ctx, what, rule, caller)
       return { userId: found.userId, email: found.email, ...(found.name ? { name: found.name } : {}) }
     },
     fn,

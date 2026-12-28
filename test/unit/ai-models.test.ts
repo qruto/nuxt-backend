@@ -123,12 +123,12 @@ function makeBilling(value = 50): Billing {
 }
 
 const signedIn = () => ({
-  auth: { getUserIdentity: async () => ({ subject: 'user_1', email: 'a@b.co' }) },
+  auth: { getUserIdentity: async () => ({ subject: 'user_1', email: 'a@b.co', sessionId: 'session_1' }) },
   runMutation: vi.fn(async (ref: unknown) => ref === 'ref:billing.finalize'
     ? { settled: true, released: 0, balance: 10, balanceBefore: 20 }
     : null),
-  // The caller's account, as the builder reads it fresh before a write: present, not banned.
-  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : null)),
+  // The caller's account and session, as the builder reads them fresh before a write: present, not banned, not ended.
+  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : args?.model === 'session' ? { userId: 'user_1' } : null)),
   scheduler: { runAfter: vi.fn(async () => 'job_1'), cancel: vi.fn(async () => {}) },
 })
 

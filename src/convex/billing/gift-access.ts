@@ -17,21 +17,21 @@ export const GIFT_ACCESS = {
   claim: { access: 'manage', impersonation: 'refused' },
 } as const satisfies Record<string, BillingAccessRule>
 
-/** The account as the user table holds it now (see `BillingContext.account`). */
-type AccountReader = BillingContext['account']
+/** The caller's account as the user table holds it now (see `BillingContext.caller`). */
+type CallerReader = BillingContext['caller']
 
 /**
  * The caller's identity as a gift needs it, or the refusal: nobody signed
- * in, a token the rule refuses, or an account banned or deleted since its
- * token was minted (read fresh).
+ * in, a token the rule refuses, or an account banned or deleted, or a
+ * session ended, since the token was minted (read fresh).
  */
-export async function giftCaller(ctx: RunQueryCtx & { auth: Auth }, what: string, rule: CallerRule, account: AccountReader) {
+export async function giftCaller(ctx: RunQueryCtx & { auth: Auth }, what: string, rule: CallerRule, caller: CallerReader) {
   const identity = await ctx.auth.getUserIdentity()
   if (!identity) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: sign in first.`)
   const claims = identity as unknown as Record<string, unknown>
   refuseCaller(claims, rule, what)
-  const stored = await account(ctx, identity.subject)
-  if (!stored) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: this account no longer exists.`)
+  const stored = await caller(ctx, identity)
+  if (!stored) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: this session has ended.`)
   if (stored.banned) throw backendError('forbidden', { reason: 'banned' }, `[nuxt-backend] ${what}: this account is banned.`)
   return {
     claims,

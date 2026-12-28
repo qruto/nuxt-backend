@@ -113,6 +113,7 @@ function makeCtx(answers: Record<string, unknown> = {}) {
   const answer = (name: unknown, args: unknown) => {
     calls.push([String(name), args])
     const key = String(name).replace(/^ref:/, '')
+    if (key === 'findOne' && (args as { model?: string }).model === 'session') return { userId: 'u1' }
     if (key in answers) return typeof answers[key] === 'function' ? (answers[key] as (args: unknown) => unknown)(args) : answers[key]
     if (key === 'findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false, email: 'u1@example.com' } : null
     if (key === 'subscriptionChanges') return []

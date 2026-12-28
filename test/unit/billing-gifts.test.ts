@@ -55,8 +55,8 @@ function build(extra: Record<string, unknown> = {}) {
   return createGifts(context, createCustomers(context, rules), rules, freePlan)
 }
 
-const purchaser = { subject: 'u-buyer', email: 'buyer@example.com', emailVerified: true, name: 'Buyer', activeOrganizationId: 'org-team' }
-const recipient = { subject: 'u-r', email: 'R@Example.com', emailVerified: true, name: 'Rita', activeOrganizationId: 'org-team' }
+const purchaser = { subject: 'u-buyer', sessionId: 's-buyer', email: 'buyer@example.com', emailVerified: true, name: 'Buyer', activeOrganizationId: 'org-team' }
+const recipient = { subject: 'u-r', sessionId: 's-r', email: 'R@Example.com', emailVerified: true, name: 'Rita', activeOrganizationId: 'org-team' }
 
 type Read = (name: string, args?: unknown) => unknown
 
@@ -68,9 +68,15 @@ const memberOf = (memberships: Record<string, string>): Read => (name, args) => 
   return role ? { role } : null
 }
 
-/** The account row the fresh ban read finds for a test's caller; `undefined` for any other read. */
+/** The session row the fresh check finds for a test's caller, who is the session's; `undefined` for any other read. */
+const liveSession: Read = (name, args) => {
+  const { model, where = [] } = (args ?? {}) as { model?: string, where?: Array<{ value: unknown }> }
+  return name === 'adapter.findOne' && model === 'session' ? { userId: String(where[0]?.value).replace('s-', 'u-') } : undefined
+}
+
+/** The account and session rows the fresh check finds for a test's caller; `undefined` for any other read. */
 const liveAccount: Read = (name, args) =>
-  name === 'adapter.findOne' && (args as { model?: string } | undefined)?.model === 'user' ? { role: 'user', banned: false } : undefined
+  name === 'adapter.findOne' && (args as { model?: string } | undefined)?.model === 'user' ? { role: 'user', banned: false } : liveSession(name, args)
 
 const giftArgs = { pack: 'credits500', recipientEmail: 'r@example.com', origin: 'https://app', successUrl: 'https://app/done' }
 
@@ -128,6 +134,7 @@ function world(row: Partial<GiftRow> = {}, { claims = purchaser as Record<string
     const input = (args ?? {}) as Record<string, unknown>
     // The account as the user table holds it now, read fresh.
     if (name === 'adapter.findOne' && input.model === 'user') return account
+    if (name === 'adapter.findOne' && input.model === 'session') return liveSession(name, args)
     if (name === 'gifts.get') return { ...gift }
     if (name === 'gifts.getByOrder') return gift.billingOrderId !== undefined && input.billingOrderId === gift.billingOrderId ? { ...gift } : null
     if (name === 'gifts.listByEmail') return [{ ...gift }]

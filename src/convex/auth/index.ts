@@ -69,8 +69,9 @@ function authApi<DM extends GenericDataModel>(
   const authComponent = createAuthComponent<DM>(components.backend)
   const adapter = componentAdapterRefs(components)
   // Each function's policy is checked before its handler: a `user` write
-  // reads the account fresh, so one deleted or banned since its token was
-  // minted is refused at once; a read trusts the token's claims.
+  // reads the account and the session fresh, so one deleted, banned or signed
+  // out since its token was minted is refused at once; a read trusts the
+  // token's claims.
   const fn = packagedBuilders({ components: components as never, rateLimiter })
 
   // The signed-in account, without the hash of a passkey-only account's

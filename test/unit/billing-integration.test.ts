@@ -72,7 +72,7 @@ interface MakeCtxOptions {
 
 /**
  * The auth tables as the adapter answers `findOne` for one caller: their
- * account (`null` once deleted), and their role in each workspace they
+ * account (`null` once deleted), their live session, and their role in each workspace they
  * belong to — no row for any other.
  */
 function authTables(memberships: Record<string, string>, account: { role?: string, banned?: boolean } | null = { role: 'user', banned: false }) {
@@ -80,6 +80,7 @@ function authTables(memberships: Record<string, string>, account: { role?: strin
     if (String(ref) !== 'adapter.findOne') return undefined
     const { model, where = [] } = (args ?? {}) as { model?: string, where?: Array<{ field: string, value: unknown }> }
     if (model === 'user') return account
+    if (model === 'session') return { userId: 'u1' }
     const workspace = where.find(clause => clause.field === 'organizationId')?.value as string
     return model === 'member' && memberships[workspace] ? { role: memberships[workspace] } : null
   }
@@ -460,7 +461,7 @@ describe('getCredits', () => {
       billTo: 'user',
     } as never)
     const ctx = {
-      auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'a@b.com' }) },
+      auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'a@b.com', sessionId: 's1' }) },
       runQuery: vi.fn(componentReads({
         row: {
           customerId: 'cus_1',
@@ -506,7 +507,7 @@ describe('billing entity resolution (billTo)', () => {
     return {
       runQuery: vi.fn(componentReads({}, member)),
       runMutation: makeCtx().runMutation,
-      auth: { getUserIdentity: vi.fn(async () => claims) },
+      auth: { getUserIdentity: vi.fn(async () => claims && { sessionId: 's1', ...claims }) },
     }
   }
 
@@ -711,7 +712,7 @@ describe('billing entity resolution (billTo)', () => {
 })
 
 describe('provider refusals stop at the package boundary', () => {
-  const signedIn = (claims: Record<string, unknown> = {}, options: MakeCtxOptions = { customer: 'cus_1' }) => ({ ...makeCtx(options), auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'a@example.com', emailVerified: true, activeOrganizationId: 'org-1', ...claims }) } })
+  const signedIn = (claims: Record<string, unknown> = {}, options: MakeCtxOptions = { customer: 'cus_1' }) => ({ ...makeCtx(options), auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'a@example.com', emailVerified: true, activeOrganizationId: 'org-1', sessionId: 's1', ...claims }) } })
   const portalSessions = () => polar.filter(call => call.method === 'POST' && call.path === 'customer-sessions')
 
   beforeEach(() => {
@@ -807,7 +808,7 @@ describe('provider refusals stop at the package boundary', () => {
 
 describe('syncEntitlements', () => {
   it('writes the plan the records hold to the cache, asking the provider nothing', async () => {
-    const ctx = { ...makeCtx({ customer: 'cus_1', subscriptions: [proSubscription({ entityId: 'org-1' })] }), auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'a@example.com', activeOrganizationId: 'org-1' }) } }
+    const ctx = { ...makeCtx({ customer: 'cus_1', subscriptions: [proSubscription({ entityId: 'org-1' })] }), auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'a@example.com', activeOrganizationId: 'org-1', sessionId: 's1' }) } }
     await expect(handlerOf(billing.api.syncEntitlements)(ctx, {})).resolves.toBeNull()
     expect(called(ctx.runMutation, 'ledger.setPlanState')).toEqual([expect.objectContaining({ userId: 'org-1', customerId: 'cus_1', activeProductIds: ['p1'] })])
     expect(polar).toEqual([])

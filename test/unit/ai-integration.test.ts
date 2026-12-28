@@ -58,15 +58,15 @@ type FinalizeOutcome = {
 }
 
 const identityCtx = (finalizeOutcome: Partial<FinalizeOutcome> = {}) => ({
-  auth: { getUserIdentity: async () => ({ subject: 'user_1', email: 'a@b.co' }) },
+  auth: { getUserIdentity: async () => ({ subject: 'user_1', email: 'a@b.co', sessionId: 'session_1' }) },
   runMutation: vi.fn(async (ref: unknown, _args?: unknown) => {
     if (ref === 'ref:billing.finalize') {
       return { settled: true, released: 0, balance: 10, balanceBefore: 11, ...finalizeOutcome } satisfies FinalizeOutcome
     }
     return ref === 'ref:pts.createStream' ? 'stream_1' : null
   }),
-  // The caller's account, as the builder reads it fresh before a write: present, not banned.
-  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : null)),
+  // The caller's account and session, as the builder reads them fresh before a write: present, not banned, not ended.
+  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : args?.model === 'session' ? { userId: 'user_1' } : null)),
   scheduler: { runAfter: vi.fn(async () => 'job_1'), cancel: vi.fn(async () => {}) },
 })
 

@@ -229,6 +229,12 @@ agent files and skills.
 |---|---|---|---|
 | `useRateLimit()` | `useRateLimit('sendMessage')` | reshaped | only in an app that lists @convex-dev/rate-limiter, which had nuxt-convex-module's: with a RateLimiter of your own, import that one from nuxt-convex-module/rate-limiter/client; the new one takes the name of a limit in `limits` of defineBackend |
 
+## [A session that was ended is refused at once](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-session-that-was-ended-is-refused-at-once)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `t.withIdentity({ subject })` | `asUser(t)` | reshaped | in tests: a write, and every `member` and `admin` function, refuses an identity with no live session as `unauthenticated`; `asUser` from `nuxt-backend/test` makes the account and the session |
+
 ## [The backend tab needs Nuxt DevTools 4](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-backend-tab-needs-nuxt-devtools-4)
 
 | Was | Now | Change | Note |

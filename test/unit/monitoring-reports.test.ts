@@ -390,7 +390,8 @@ describe('the tiers of createFunctions', () => {
   const ctx = {
     // A session signed in just now: the admin tier's writes take a recent sign-in.
     auth: { getUserIdentity: async () => ({ subject: 'user-1', role: 'admin', sessionId: 'session-1', authTime: Date.now() }) },
-    runQuery: async () => ({ role: 'admin' }),
+    // The account's row and the session's.
+    runQuery: async () => ({ role: 'admin', userId: 'user-1' }),
   }
 
   it('report a crash of an action\'s handler and rethrow it; a query\'s is reported where it is called', async () => {

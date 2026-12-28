@@ -29,10 +29,13 @@ const log = [{ service: 'billing', deliveryId: 'wh_1', type: 'order.paid', outco
 /** The log as an administrator reads it here, where no BACKEND_ENVIRONMENT is set: nothing replays. */
 const served = log.map(row => ({ ...row, canReplay: false }))
 
-const member = { subject: 'u1', email: 'member@example.com' }
+const member = { subject: 'u1', email: 'member@example.com', sessionId: 's1' }
 const admin = { ...member, role: 'admin' }
 /** Signed in a minute ago: recent enough for a write. */
 const fresh = () => ({ ...admin, sessionId: 's1', authTime: Date.now() - 60_000 })
+
+/** What the auth tables answer: the caller's live session, and the account as `stored`. */
+const authTables = (args: unknown, stored: unknown) => (args as { model: string }).model === 'session' ? { userId: 'u1' } : stored
 
 /** The account as the user table holds it now: by default, as its token says. */
 type Stored = { role?: string, banned?: boolean } | null
@@ -43,7 +46,7 @@ function read(claims: Record<string, unknown> | null, options: SetupWebhooksOpti
   const webhooks = setupWebhooks(components, options)
   const ctx = {
     auth: { getUserIdentity: vi.fn(async () => claims) },
-    runQuery: vi.fn(async (ref: unknown, _args?: unknown) => ref === listRecent ? log : ref === findOne ? stored : null),
+    runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === listRecent ? log : ref === findOne ? authTables(args, stored) : null),
   }
   return { ctx, result: (webhooks.api.listAdminWebhooks as unknown as Handler)._handler(ctx, args) }
 }
@@ -63,11 +66,11 @@ describe('listAdminWebhooks — admin-only', () => {
     // A token minted before the demotion or the ban still says admin until it expires.
     ['the admin role in a token, on an account demoted since', admin, { role: 'user' }],
     ['the admin role on a banned account', admin, { role: 'admin', banned: true }],
-    ['the admin role in a token, on an account deleted since', admin, null],
-  ])('refuses a signed-in member with %s', async (_, claims, stored) => {
+    ['the admin role in a token, on an account deleted since', admin, null, { code: 'unauthenticated' }],
+  ])('refuses a signed-in member with %s', async (_, claims, stored, refused: object = { code: 'forbidden', reason: 'admin_only' }) => {
     const { ctx, result } = read(claims, {}, {}, stored)
 
-    await expect(result).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'admin_only' } })
+    await expect(result).rejects.toMatchObject({ data: refused })
     expect(ctx.runQuery).toHaveBeenCalledWith(findOne, { model: 'user', where: [{ field: '_id', value: 'u1' }] })
     expect(ctx.runQuery).not.toHaveBeenCalledWith(listRecent, expect.anything())
   })
@@ -116,7 +119,7 @@ describe('listAdminWebhooks — which rows can be replayed', () => {
     const webhooks = setupWebhooks(components)
     const ctx = {
       auth: { getUserIdentity: vi.fn(async () => admin) },
-      runQuery: vi.fn(async (ref: unknown) => ref === listRecent ? [paid, sent, tally] : ref === findOne ? admin : null),
+      runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === listRecent ? [paid, sent, tally] : ref === findOne ? authTables(args, admin) : null),
     }
     const rows = await (webhooks.api.listAdminWebhooks as unknown as Handler)._handler(ctx, {}) as Array<{ canReplay: boolean }>
     expect(rows.map(row => row.canReplay)).toEqual(expected)
@@ -138,7 +141,7 @@ describe('replayWebhook', () => {
     const webhooks = setupWebhooks(components, { audit: { recordBackendEvent } as never })
     const ctx = {
       auth: { getUserIdentity: vi.fn(async () => claims) },
-      runQuery: vi.fn(async (ref: unknown) => ref === findOne ? { role: claims?.role } : ref === entry ? held : null),
+      runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === findOne ? authTables(args, { role: claims?.role }) : ref === entry ? held : null),
       runMutation: vi.fn(async (ref: unknown) => ref === markReplayed ? 42 : null),
     }
     return { ctx, recordBackendEvent, result: (webhooks.api.replayWebhook as unknown as Handler)._handler(ctx, args) }

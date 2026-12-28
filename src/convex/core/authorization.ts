@@ -19,7 +19,9 @@ export type { CallerRule } from './policy.js'
  * Convex JWT (see the auth domain) — unless a check passes `{ fresh: true }`:
  * claims can lag a role change by up to the JWT lifetime (15 min).
  * Workspace membership (`requireMember`, `requireWorkspace`) is always
- * read fresh from the member table, and the account beside it. A fresh read is made once per function
+ * read fresh from the member table, and the account beside it. A fresh read
+ * of the account reads the token's session too, so one that was ended is
+ * refused at once. A fresh read is made once per function
  * invocation and reused by every check after it in the same call; pass
  * `{ reread: true }` to read again after the call changed the membership or
  * the role it checks.
@@ -111,8 +113,8 @@ export interface AuthorizationCtx {
 }
 
 /**
- * How a check reads the account: `fresh: true` reads the user table instead
- * of the token's claims, once per function invocation; `reread: true` reads
+ * How a check reads the account: `fresh: true` reads the user table and the
+ * session instead of the token's claims, once per function invocation; `reread: true` reads
  * it again even when the same call already read it (after the call changed
  * the role or the membership it checks).
  */
@@ -154,8 +156,8 @@ export interface Authorization {
    * (reason `banned`) when banned — catalog codes (see `backendError`).
    * The rule refuses an impersonated session (`forbidden`, reason
    * `impersonating`). `fresh: true`
-   * also reads the account, so one banned or deleted since its token was
-   * minted is refused at once.
+   * also reads the account and the session, so an account banned or deleted
+   * and a session ended since the token was minted are refused at once.
    */
   requireUser: (ctx: AuthorizationCtx, options?: FreshRead & CallerRule) => Promise<User>
   /**
@@ -186,8 +188,8 @@ export interface Authorization {
    * signs in again (`useReauthentication`) and retries. It fails closed: a
    * session an administrator opened by impersonating the account never
    * passes (`forbidden`, reason `impersonating`), and `unauthenticated` and `banned` refuse as
-   * `requireUser` does. `fresh: true` also reads the account, so one
-   * banned or deleted since the sign-in is refused at once. Call it from a
+   * `requireUser` does. `fresh: true` also reads the account and the
+   * session, so one banned, deleted or ended since is refused at once. Call it from a
    * mutation or an action: a query is not rerun as time passes, so from
    * one it throws a `TypeError`, as does a `recentSignIn` rule on the
    * other checks.
@@ -248,10 +250,11 @@ export function createAuthorization(components: AuthorizationComponents): Author
     return user
   }
 
-  // Re-read the user document past JWT staleness, mutating `user.role`/`banned`
-  // in place. Throws when the account has since been deleted or banned.
+  // Re-read the account and the session past JWT staleness, mutating
+  // `user.role`/`banned` in place. Throws when the account has since been
+  // deleted or banned, or the session ended.
   const refreshUser = async (ctx: AuthorizationCtx, user: User, reread?: boolean): Promise<void> => {
-    const account = await reads.account(ctx, user.id, reread)
+    const account = await reads.caller(ctx, { ...user.claims, subject: user.id }, reread)
     if (!account) throw backendError('unauthenticated', {}, 'Unauthenticated')
     if (account.banned) throw backendError('forbidden', { reason: 'banned' }, 'Forbidden: account is banned')
     user.role = account.role

@@ -61,7 +61,7 @@ export function createGifts(
   { requireTrustedUrl, requirePack, requirePassGift, requireClientMetadata, requireCurrency }: PurchaseRules,
   freePlan: Pick<BillingFreePlan, 'start' | 'queue' | 'isFreeProduct'>,
 ) {
-  const { components, config, billTo, reads, requireEntity, account, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
+  const { components, config, billTo, reads, requireEntity, caller, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
   const { profileOf } = customers
   const passes = createPasses(context, customers, freePlan, ctx => registerSweep(ctx))
   const gifts = components.backend.gifts
@@ -240,7 +240,7 @@ export function createGifts(
       currency: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
-      const purchaser = await giftCaller(ctx, 'createGiftCheckout', GIFT_ACCESS.buy, account)
+      const purchaser = await giftCaller(ctx, 'createGiftCheckout', GIFT_ACCESS.buy, caller)
       await refusePaused(paused, ctx, 'checkout')
       requireLaunched('gift checkout')
       ledgerGifts.requireSupported(args)
@@ -303,7 +303,7 @@ export function createGifts(
     args: { giftId: v.string(), successUrl: v.optional(v.string()), workspaceId: v.optional(v.string()) },
     returns: v.object({ url: v.union(v.string(), v.null()) }),
     handler: async (ctx, { giftId, successUrl, workspaceId }): Promise<{ url: string | null }> => {
-      const recipient = await giftCaller(ctx, 'claimGift', GIFT_ACCESS.claim, account)
+      const recipient = await giftCaller(ctx, 'claimGift', GIFT_ACCESS.claim, caller)
       if (!recipient.email || !recipient.emailVerified) {
         throw backendError('forbidden', { reason: 'no_email' }, '[nuxt-backend] claimGift: the signed-in identity has no verified email.')
       }
@@ -348,8 +348,8 @@ export function createGifts(
     const claims = identity as unknown as Record<string, unknown>
     const email = typeof claims.email === 'string' && claims.emailVerified === true ? claims.email.toLowerCase() : null
     if (!email) return null
-    // A banned or deleted account receives nothing, whatever its token says.
-    const stored = await account(ctx, identity.subject)
+    // A banned or deleted account, or an ended session, receives nothing, whatever its token says.
+    const stored = await caller(ctx, identity)
     if (!stored || stored.banned) return null
     const rows = await ctx.runQuery(gifts.listByEmail, { email })
     return rows.map(gift => ({

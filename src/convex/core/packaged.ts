@@ -160,7 +160,7 @@ function checkEntity(entity: unknown, access: unknown, deps: PackagedDeps, name:
  * Check a policy against the caller, or throw the refusal: `unauthenticated`
  * for nobody signed in, `forbidden` with its reason for anyone the access
  * leaves out, `reauthentication_required` for an old sign-in. Every function
- * reads the account fresh but a `user` query, which trusts the token's
+ * reads the account and the session fresh but a `user` query, which trusts the token's
  * claims.
  */
 async function enforce(ctx: AuthorizationCtx, policy: Policy<Kind>, kind: Kind, deps: Required<Pick<PackagedDeps, 'administrators'>> & PackagedDeps, name: string): Promise<void> {

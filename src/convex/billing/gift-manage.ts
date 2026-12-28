@@ -71,12 +71,12 @@ function sentOf(gift: Gift, delivered: GiftKit['delivered']) {
 
 /** The purchaser's side of gifts, and the sweep. */
 export function createGiftManagement(context: BillingContext, kit: GiftKit) {
-  const { components, account, requireProviderAccess, throttle, fn } = context
+  const { components, caller: callerNow, requireProviderAccess, throttle, fn } = context
   const gifts = components.backend.gifts
 
   /** The caller as the gift's purchaser, or the refusal. */
   const purchaserOf = async (ctx: RunQueryCtx & { auth: Auth }, what: string, giftId: string) => {
-    const caller = await giftCaller(ctx, what, GIFT_ACCESS.buy, account)
+    const caller = await giftCaller(ctx, what, GIFT_ACCESS.buy, callerNow)
     const gift = await ctx.runQuery(gifts.get, { giftId })
     // A gift that does not exist refuses like someone else's.
     if (!gift || gift.purchaserUserId !== caller.userId) {
@@ -111,8 +111,8 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
   const sentGifts = async (ctx: GenericQueryCtx<GenericDataModel>) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) return null
-    // A banned or deleted account lists nothing, whatever its token says.
-    const stored = await account(ctx, identity.subject)
+    // A banned or deleted account, or an ended session, lists nothing, whatever its token says.
+    const stored = await callerNow(ctx, identity)
     if (!stored || stored.banned) return null
     return (await ctx.runQuery(gifts.listByPurchaser, { purchaserUserId: identity.subject })).map(gift => sentOf(gift, kit.delivered))
   }

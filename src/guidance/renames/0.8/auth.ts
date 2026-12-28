@@ -1,5 +1,10 @@
 import type { Rename } from '../index'
-import { CONFIRM_TWO_FACTOR } from './sections'
+import { CONFIRM_TWO_FACTOR, ENDED_SESSIONS } from './sections'
+
+/** The identity a test signs in with: a write, and every `member` and `admin` function, now reads its session. */
+export const SESSION_RENAMES: readonly Rename[] = [
+  { release: '0.8.0', kind: 'export', from: 't.withIdentity({ subject })', to: 'asUser(t)', change: 'reshaped', section: ENDED_SESSIONS, note: 'in tests: a write, and every `member` and `admin` function, refuses an identity with no live session as `unauthenticated`; `asUser` from `nuxt-backend/test` makes the account and the session', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'test/**/*.ts', 'tests/**/*.ts', 'vitest.config.ts'], match: '\\bwithIdentity\\(' },
+]
 
 /** The step `useReauthentication()` gained: only a dialog the app draws itself has to show it. */
 export const REAUTHENTICATION_RENAMES: readonly Rename[] = [

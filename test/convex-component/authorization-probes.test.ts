@@ -694,31 +694,49 @@ probeEach(OPT_IN_POLICIES, OPT_IN_SURFACE, '%s (opt-in)')
 // --- A token that outlived its caller -------------------------------------------
 
 // A session's token stays valid for up to fifteen minutes after the account
-// is banned. Every write, and every member, billing and administrator's
-// function, reads the account again, so it refuses that caller at once.
-// Only a query of the account's own may answer from the token (SECURITY.md).
-const readsNow = ([path, policy]: readonly [string, Policy, Surface]) =>
-  policy.access !== 'public' && !(policy.access === 'authed' && /:(?:get|list)/.test(path))
+// is banned or the session is ended, by signing the device out or signing
+// out everywhere. Every write, and every member, billing and
+// administrator's function, reads the account and the session again, so it
+// refuses that caller at once: a ban as `forbidden`, an ended session as
+// `unauthenticated`. Only a query of the account's own may answer from the
+// token (SECURITY.md).
+const mayLag = (path: string, policy: Policy) => policy.access === 'authed' && /:(?:get|list)/.test(path)
 const OUTLIVED = [
   ...Object.entries(POLICIES).map(([path, policy]) => [path, policy, SCAFFOLD_SURFACE] as const),
   ...Object.entries(OPT_IN_POLICIES).map(([path, policy]) => [path, policy, OPT_IN_SURFACE] as const),
-].filter(readsNow)
+].filter(([path, policy]) => policy.access !== 'public' && !mayLag(path, policy))
+
+test('only a query of the account\'s own may answer from a token that outlived its caller', async () => {
+  const functions = await publicFunctions()
+  const lagging = Object.entries({ ...POLICIES, ...OPT_IN_POLICIES }).filter(([path, policy]) => mayLag(path, policy)).map(([path]) => path)
+  expect(lagging.filter(path => functions.get(path) !== 'query')).toEqual([])
+})
 
 describe.each(OUTLIVED)('%s with a token that outlived its caller', (path, policy, surface) => {
-  test('refuses an account banned since', async () => {
+  const refusal = async (end: 'account' | 'session') => {
     const kind = (await surface.functions()).get(path)!
     const { t, caller, owned } = await probeWorld(policy, 'principal', surface)
     const { adapter } = components.backend!
-    await run(t, adapter!.updateOne!, { input: { model: 'user', where: [{ field: '_id', value: (caller as unknown as TestUser).userId }], update: { banned: true } } })
+    const { userId, sessionId } = caller as unknown as TestUser
+    if (end === 'account') await run(t, adapter!.updateOne!, { input: { model: 'user', where: [{ field: '_id', value: userId }], update: { banned: true } } })
+    else await run(t, adapter!.deleteOne!, { input: { model: 'session', where: [{ field: '_id', value: sessionId! }] } })
     const call = caller[kind] as (ref: FunctionReference<Kind>, args: Record<string, unknown>) => Promise<unknown>
-    const got = await call(makeFunctionReference<typeof kind>(path), ARGS[path]?.(owned) ?? {}).then(
+    return call(makeFunctionReference<typeof kind>(path), ARGS[path]?.(owned) ?? {}).then(
       result => kind === 'query' && result === null ? null : `returned ${JSON.stringify(result)?.slice(0, 120)}`,
       (error: unknown) => {
         const { code, data } = getBackendError(error) ?? { code: String(error).slice(0, 200), data: {} }
-        return code === 'forbidden' && ['banned', 'admin_only'].includes((data as { reason?: string }).reason ?? '') ? null : `threw ${code} ${JSON.stringify(data)}`
+        const refused = end === 'session' ? code === 'unauthenticated' : code === 'forbidden' && ['banned', 'admin_only'].includes((data as { reason?: string }).reason ?? '')
+        return refused ? null : `threw ${code} ${JSON.stringify(data)}`
       },
     )
-    expect(got).toBeNull()
+  }
+
+  test('refuses an account banned since', async () => {
+    expect(await refusal('account')).toBeNull()
+  })
+
+  test('refuses a session ended since', async () => {
+    expect(await refusal('session')).toBeNull()
   })
 })
 

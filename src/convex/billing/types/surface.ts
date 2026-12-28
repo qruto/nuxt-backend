@@ -293,8 +293,8 @@ export interface BillingDomain {
   resolveEntity: (ctx: BillingEntityCtx) => Promise<BillingEntity | null>
   /**
    * The caller's billing entity, checked the way the package's own
-   * functions check it, for a function of yours: signed in, an account not
-   * banned, a member of the workspace that pays, its owner or an admin for
+   * functions check it, for a function of yours: signed in to a live
+   * session, an account not banned, a member of the workspace that pays, its owner or an admin for
    * `access: 'manage'` — each read fresh, once per call (`reread: true`
    * reads again) — and no impersonated session where the rule refuses one.
    * Throws the refusal:

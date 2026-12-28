@@ -218,7 +218,7 @@ What the package does for an app is in the [security guide](https://nuxt-backend
 | Limit | Why it stands |
 | --- | --- |
 | Session tokens are stored as they are | Whoever can read the deployment's data could act as any signed-in account. Keep the dashboard and the deploy keys to the people who need them ([Access](https://nuxt-backend.dev/docs/ship/security/access)) |
-| A `user` query can lag up to fifteen minutes behind a ban or a sign-out | It reads the short token. Every write, and every `member` and `admin` function, reads the account again |
+| A `user` query can lag up to fifteen minutes behind a ban or a sign-out | It reads the short token. Every write, and every `member` and `admin` function, reads the account and the session again |
 | The page guard reads the token's claims without checking its signature | It decides what a page shows, on a token its own server fetched. The data behind the page is guarded by the functions |
 | An AI stream can be read by anyone who has its id | The id can't be guessed, and only the caller who started the stream receives it |
 | A bot-check proof works more than once | It lasts a minute, for one route and one address, whose own limits still apply |
