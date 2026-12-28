@@ -85,7 +85,7 @@ const setEnv = (name, value) => convex(['env', 'set', name], { input: value, std
  * again: on a busy machine that is the module loading, and nothing was written.
  */
 function call(name, args = {}, person, attempts = 5) {
-  const identity = person ? ['--identity', JSON.stringify({ subject: person, issuer: 'https://example.com', tokenIdentifier: `https://example.com|${person}` })] : []
+  const identity = person ? ['--identity', JSON.stringify({ subject: person.userId, sessionId: person.sessionId, issuer: 'https://example.com', tokenIdentifier: `https://example.com|${person.userId}` })] : []
   const { status, stdout, stderr } = spawnSync(process.execPath, [convexBin, 'run', '--typecheck', 'disable', '--codegen', 'disable', ...identity, name, JSON.stringify(args)], { cwd: app, env, encoding: 'utf8' })
   if (status !== 0 && attempts > 1 && /Function execution timed out/.test(stderr)) return call(name, args, person, attempts - 1)
   if (status !== 0) throw new Error(`${name} failed:\n${stderr.trim().split('\n').slice(0, 6).join('\n')}`)
@@ -109,7 +109,7 @@ async function until(ask, done) {
 }
 
 async function checkPresence(person) {
-  const room = call('presence:sendHeartbeat', { roomId: 'doc:1', userId: person, sessionId: 'tab', interval: 10_000 }, person)
+  const room = call('presence:sendHeartbeat', { roomId: 'doc:1', userId: person.userId, sessionId: 'tab', interval: 10_000 }, person)
   expect('presence:sendHeartbeat (a mutation) answers the room\'s token', typeof room?.roomToken === 'string', room)
   const people = call('presence:listRoomMembers', { roomToken: room.roomToken }, person)
   expect('presence:listRoomMembers (a query) lists who is in the room, by name', people?.[0]?.name === 'Ada' && people[0].online === true, people)
