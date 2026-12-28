@@ -1,8 +1,7 @@
-import { whenever } from '@vueuse/core'
-import { ref, shallowRef, watch, type Ref } from 'vue'
-import { tryUseNuxtApp, useNuxtApp, useState } from '#imports'
+import { ref, type Ref } from 'vue'
+import { tryUseNuxtApp, useState } from '#imports'
 import { LAST_SIGN_IN_COOKIE, type SignInMethod } from '../../../convex/core/constants.js'
-import { choiceOwner, encodeChoice, parseStorage, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import { encodeChoice, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import { authRoute } from '../../core/utils/auth-route'
 
 // What this browser chose for optional storage (the consent manager): a
@@ -56,30 +55,6 @@ export function useStorageSaving(): Ref<number> {
 export function storageReader(state: { isPending: boolean, data: unknown } | undefined): string | null | undefined {
   const { session, user } = (state?.data ?? {}) as { session?: { userId?: string, impersonatedBy?: string | null }, user?: { id?: string } }
   return session?.impersonatedBy ?? user?.id ?? session?.userId ?? (state?.isPending ? undefined : null)
-}
-
-/**
- * {@link storageReader} for a plugin that runs on every page. The auth client
- * loads only for a choice that allows something and that no visitor made: the
- * others read the same whoever looks.
- */
-export function useStorageReader(choice: Ref<string | undefined>): Ref<string | null | undefined> {
-  const nuxtApp = useNuxtApp()
-  const reader = shallowRef<string | null>()
-  whenever(() => Boolean(choice.value && parseStorage(choice.value)?.length && choiceOwner(choice.value) !== 'visitor'), () => {
-    import('./auth-session')
-      .then(({ useAuthSession }) => nuxtApp.runWithContext(() => {
-        const { session } = useAuthSession()
-        watch(() => storageReader(session.value), (now) => {
-          reader.value = now
-        }, { immediate: true })
-      }))
-      .catch((cause: unknown) => {
-        // Unknown stays unknown: nothing optional runs.
-        if (import.meta.dev) console.error('[nuxt-backend] the session could not be read for the storage choice:', cause)
-      })
-  }, { immediate: true, once: true })
-  return reader
 }
 
 /** A cookie as `document.cookie` takes it: its pair, then its attributes. */
