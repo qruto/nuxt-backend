@@ -6702,6 +6702,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       >;
     };
     records: {
+      askedRefund: FunctionReference<
+        "query",
+        "internal",
+        { orderId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        null | number,
+        Name
+      >;
       askRefund: FunctionReference<
         "mutation",
         "internal",
@@ -6716,13 +6723,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         | { state: "asked" | "nothing_left" }
         | { state: "waiting"; until?: number }
         | { amount: number; key: string; state: "unknown" },
-        Name
-      >;
-      askedRefund: FunctionReference<
-        "query",
-        "internal",
-        { orderId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
-        null | number,
         Name
       >;
       carriedCustomer: FunctionReference<
