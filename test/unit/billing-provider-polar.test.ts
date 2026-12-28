@@ -713,6 +713,7 @@ describe('polar on the wire', () => {
     await patched(adapter.uncancelSubscription('sub_1'))
     await patched(adapter.pauseSubscription('sub_1', { until: Date.UTC(2027, 0, 1) }))
     await patched(adapter.resumeSubscription('sub_1'))
+    await patched(adapter.resumeSubscription('sub_1', { scheduled: true }))
     expect(patches).toEqual([
       { product_id: 'prod_b', proration_behavior: 'invoice' },
       { product_id: 'prod_b', proration_behavior: 'next_period' },
@@ -722,6 +723,7 @@ describe('polar on the wire', () => {
       { cancel_at_period_end: false },
       { pause_at_period_end: true, resumes_at: '2027-01-01T00:00:00.000Z' },
       { resume: true },
+      { pause_at_period_end: false },
     ])
   })
 

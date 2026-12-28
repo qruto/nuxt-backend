@@ -48,6 +48,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
       [{ status: 'past_due' }, 'past_due', 'portal'],
       [{ status: 'paused', resumesAt: Date.parse('2099-02-01T00:00:00.000Z') }, 'paused', 'resume'],
       [{ cancelAtPeriodEnd: true }, 'canceling', 'uncancel'],
+      [{ resumesAt: Date.parse('2099-04-01T00:00:00.000Z') }, 'pausing', 'resume'],
       [{ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse('2099-02-01T00:00:00.000Z') } }, 'changing', 'cancel-change'],
       [{}, 'active', 'cancel'],
     ]
@@ -69,6 +70,18 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     const other = held.interval === 'year' ? 'month' : 'year'
     expect(await to(held.plan, other)).toMatch(new RegExp(`switches on .*2099 to .+, billed ${other}ly$`))
     expect(await to('team', held.interval as 'month')).toMatch(/ to Team$/)
+  })
+
+  it('says when a scheduled pause starts and ends, and takes it back', async () => {
+    backend.state.queries['backend:getBilling'] = subscription({ currentPeriodEnd: Date.parse('2099-02-15T00:00:00.000Z'), resumesAt: Date.parse('2099-04-15T00:00:00.000Z') })
+    const wrapper = await mountSection()
+    expect(wrapper.find('[data-settings="plan-status"]').text()).toMatch(/^Pause scheduled · pauses .*Feb.*2099, resumes .*Apr.*2099$/)
+    const undo = wrapper.find('[data-settings="resume"]')
+    expect(undo.text()).toBe('Cancel the pause')
+    await undo.trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:resumeSubscription')).toEqual([{}])
+    expect(wrapper.find('[data-settings="status"]').text()).toBe('The pause is canceled: the plan renews as before.')
   })
 
   it('sends each action to the scaffolded function', async () => {

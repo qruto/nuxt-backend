@@ -612,7 +612,7 @@ export interface BillingDomain {
    * ends; after it the entity reads as on the free plan until it resumes.
    */
   pauseSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: PauseSubscriptionOptions) => Promise<UpdatedSubscription>
-  /** Resume a paused subscription immediately, starting a new billing period. */
+  /** Resume a paused subscription immediately, starting a new billing period; a pause that has not started is taken back, at no charge. */
   resumeSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<UpdatedSubscription>
   /**
    * The billing entity's order history, from the records the backend keeps

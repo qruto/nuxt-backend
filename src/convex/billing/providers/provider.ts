@@ -356,7 +356,8 @@ export interface BillingProvider {
   uncancelSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
   /** Pause. `until` is required where `capabilities.pause` is `until-date` and refused where it is `until-resumed`. */
   pauseSubscription: (subscriptionId: string, options?: { until?: number }) => Promise<ProviderSubscription>
-  resumeSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
+  /** Resume now, on a new period that is charged. `scheduled`: the pause has not started, so it is taken back, at no charge. */
+  resumeSubscription: (subscriptionId: string, options?: { scheduled?: boolean }) => Promise<ProviderSubscription>
 
   /** Refund an order, in full or (where `capabilities.refunds` is `partial`) in part. The answer may still be `pending`: the delivery settles it. */
   refundOrder: (input: RefundInput) => Promise<Refund>

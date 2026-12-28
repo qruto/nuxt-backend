@@ -338,13 +338,13 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(patched()).toHaveLength(1)
   })
 
-  it('resumeSubscription resumes immediately', async () => {
+  it('resumeSubscription takes back a pause that has not started: Polar resumes only a paused subscription', async () => {
     const billing = make()
     withSubscriptions()
 
     await billing.resumeSubscription(makeCtx() as never)
 
-    expect(patched()).toEqual([['sub_1', { resume: true }]])
+    expect(patched()).toEqual([['sub_1', { pause_at_period_end: false }]])
   })
 
   it('acts on a paused subscription — pause/resume statuses stay manageable', async () => {

@@ -373,6 +373,21 @@ describe('the billing section\'s states, on the fake provider', () => {
     expect(await current(ada)).toMatchObject({ plan: 'pro' })
   })
 
+  test('a pause that has not started is taken back at no charge, and the plan renews', async () => {
+    const ada = await subscribed()
+    const resumesAt = Date.now() + 60 * 24 * 3600_000
+    await ada.action(fn<'action'>('backend:pauseSubscription'), { resumesAt })
+    await settle()
+    expect(await current(ada)).toMatchObject({ status: 'active', resumesAt })
+    const charges = Object.keys(fake.state.orders).length
+    await ada.action(fn<'action'>('backend:resumeSubscription'), {})
+    await settle()
+    expect(await current(ada)).toMatchObject({ status: 'active', resumesAt: null })
+    expect(Object.keys(fake.state.orders)).toHaveLength(charges)
+    await clock('renew')
+    expect(await current(ada)).toMatchObject({ status: 'active' })
+  })
+
   test('a pause takes effect when the period ends, and resuming starts a new, charged period', async () => {
     const ada = await subscribed()
     // A pause on Polar ends on a date.

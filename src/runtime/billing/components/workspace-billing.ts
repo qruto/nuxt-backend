@@ -21,10 +21,10 @@ export type { PlanSwitch } from '../utils/plan-switch'
  * The states a running plan can be in, in the order they are tried: the
  * first that holds is the one shown. A plan pass gifted until its end date,
  * a failed payment, a pause, a cancellation set for the period's end, a
- * plan change scheduled for it, a trial, else active. The Subscriptions
+ * pause or a plan change scheduled for it, a trial, else active. The Subscriptions
  * page lists them in this order (test/docs pins it).
  */
-export const PLAN_STATES = ['gifted', 'past_due', 'paused', 'canceling', 'changing', 'trialing', 'active'] as const
+export const PLAN_STATES = ['gifted', 'past_due', 'paused', 'canceling', 'pausing', 'changing', 'trialing', 'active'] as const
 
 /** The state a running plan is in: the first of {@link PLAN_STATES} that holds. */
 export type PlanState = typeof PLAN_STATES[number]
@@ -43,7 +43,8 @@ export const PAUSE_MONTHS = [1, 2, 3] as const
 /**
  * One thing a billing manager can do with the plan, as the billing section
  * offers it: keep a gifted plan by checking it out, open the portal (to
- * update the payment method first when one failed), resume a pause, keep a
+ * update the payment method first when one failed), resume a pause (or take
+ * back one that has not started), keep a
  * plan set to end, cancel a scheduled change, switch the plan or its
  * billing period, pause it, cancel it.
  */
@@ -111,8 +112,8 @@ export interface UseWorkspaceBillingReturn {
 /**
  * The billing section of `/settings` without its markup: the state the
  * plan is in, in the order the section tries them (a gifted plan, a failed
- * payment, a pause, a cancellation or a plan change set for the period's
- * end, a trial, else active), a read that failed as a failure rather than
+ * payment, a pause, a cancellation, a pause or a plan change set for the
+ * period's end, a trial, else active), a read that failed as a failure rather than
  * a plan, a return from checkout still finishing as busy, and what each
  * state calls for, with the rules each offer follows: a switch only while
  * nothing is scheduled, a pause only while none is, and its resume date
@@ -146,6 +147,8 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
     past_due: () => billing.isPastDue.value,
     paused: () => billing.isPaused.value,
     canceling: () => billing.cancelAtPeriodEnd.value,
+    // Set to pause at the period's end: running until then.
+    pausing: () => billing.resumesAt.value !== null && !billing.isPaused.value,
     changing: () => billing.pendingChange.value !== null,
     trialing: () => billing.isTrialing.value,
     active: () => true,
@@ -170,7 +173,7 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
       gifted.value && 'keep-gifted',
       // A failed payment's first way back is the payment method.
       now === 'past_due' && 'portal',
-      billing.isPaused.value && 'resume',
+      (billing.isPaused.value || holds.pausing()) && 'resume',
       billing.cancelAtPeriodEnd.value && 'uncancel',
       billing.pendingChange.value !== null && !billing.cancelAtPeriodEnd.value && 'cancel-change',
       // A gifted plan has no card to manage.
@@ -284,7 +287,7 @@ export interface BillingSection {
   flowKept: () => void
   /** Undo the cancellation set for the period's end. */
   keepPlan: () => Promise<void>
-  /** Resume the paused plan now. */
+  /** Resume the paused plan now, or take back a pause that has not started. */
   resumePlan: () => Promise<void>
   /** Undo the plan change scheduled for the period's end. */
   cancelChange: () => Promise<void>
@@ -457,10 +460,13 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
       await billing.uncancel()
       notify('plan-uncanceled')
     }, () => t('kept')),
-    resumePlan: () => run('resume', () => t('resuming'), async () => {
-      await billing.resume()
-      notify('plan-resumed')
-    }, () => t('resumed')),
+    resumePlan: () => {
+      const paused = billing.isPaused.value
+      return run('resume', () => t(paused ? 'resuming' : 'cancelingPause'), async () => {
+        await billing.resume()
+        notify('plan-resumed')
+      }, () => t(paused ? 'resumed' : 'pauseCanceled'))
+    },
     cancelChange: () => run('cancel-change', () => t('cancelingChange'), async () => {
       await billing.cancelPlanChange()
       notify('change-canceled')
