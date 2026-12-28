@@ -359,7 +359,7 @@
           ]
         },
         "webhook": {
-          "description": "The webhook that carries the events: found, its events completed (`would-update` on a dry run, with the events it would add), or missing (it needs the route's URL and secret, which only you can set).",
+          "description": "This deployment's webhook, which carries the events: found, its events completed (`would-update` on a dry run, with the events it would add), or missing (it needs the route's URL and secret, which only you can set).",
           "type": "object",
           "required": [
             "state",
