@@ -57,12 +57,19 @@ function regionName(code: string, locale: string): string {
   }
 }
 
+/** A link with its scheme, or one that starts with `www.`. */
+const URL_LIKE = /(?:[a-z][\w+.-]*:\/\/|www\.)\S*/gi
 /**
- * A link, or a bare domain with a top-level domain people link with: what
- * a name an email shows may not carry. A dot alone is no link, so a name
- * like "St.John" or "J. R. R. Tolkien" stays as it is.
+ * What a mail app may turn into a link: two words with a dot and no space
+ * between them, in any script and under any top-level domain (new ones are
+ * added all the time), with what leads up to an `@` and what follows the
+ * domain. An initial ("J.R.") and a number ("v2.0") are no domain's end.
  */
-export const LINK = /(?:[a-z][\w+.-]*:\/\/|www\.)\S*|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|co|app|dev|ai|me|info|biz|xyz|online|site|store|shop|link|click|top|club|live|pro|tech|cloud|page|ly|gg|tv|uk|de|ru|fr|us|ca|au|in|cn|jp|nl|br|es|it|pl|ch|se|eu|cc)(?![\w-])(?:\/\S*)?/gi
+const DOMAIN_LIKE = /(?:[^\s@]*@)?[\p{L}\p{N}\p{M}_-]+(?:\.[\p{L}\p{N}\p{M}_-]+)*\.\p{L}[\p{L}\p{N}\p{M}_-]+(?:[:/?#]\S*)?/gu
+/** A dot a mail app would link across. */
+const LINKING_DOT = /\.(?=\p{L}[\p{L}\p{N}\p{M}_-])/gu
+/** The same dot before a small letter, or one of a script without capitals: a domain is written so, and "St.John" is not. */
+const DOMAIN_DOT = /\.(?!\p{Lu})\p{L}[\p{L}\p{N}\p{M}_-]/u
 /** The ideographic full stops a domain can hide behind. */
 const IDEOGRAPHIC_STOP = /[。｡]/g
 /** Format characters (zero-width joiners and the like) that split a domain to slip it past a check. */
@@ -77,7 +84,10 @@ export function readable(text: string): string {
  * A name someone typed as an email shows it: every link and bare domain
  * taken out, whitespace collapsed, at most `max` characters; `undefined`
  * when nothing is left. An email from the app's domain never carries a
- * link a person put in their name, a workspace's or a gift sender's.
+ * link a person put in their name, a workspace's or a gift sender's. A name
+ * written without a space ("St.John") gets one after its dot instead. No
+ * two words are left joined by a dot, so the cut at `max` makes no domain
+ * of a longer one.
  *
  * @example
  * ```ts
@@ -86,6 +96,6 @@ export function readable(text: string): string {
  */
 export function plainName(name: string | undefined, max: number): string | undefined {
   if (name === undefined) return undefined
-  const plain = readable(name).replace(LINK, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim()
+  const plain = readable(name).replace(URL_LIKE, ' ').replace(DOMAIN_LIKE, match => DOMAIN_DOT.test(match) ? ' ' : match.replace(LINKING_DOT, '. ')).replace(/\s+/g, ' ').trim().slice(0, max).trim()
   return plain || undefined
 }

@@ -266,7 +266,7 @@ export interface GiftPassEndingEmailData {
   email: string
   /** The plan the pass holds: its name. */
   plan: string
-  /** The workspace's name, as a member typed it: escape it in HTML. */
+  /** The workspace's name, as a member typed it, at most 60 characters, with links and domains taken out: escape it in HTML. */
   workspace?: string
   /** When the pass ends, epoch milliseconds. */
   endsAt: number
@@ -1112,11 +1112,13 @@ function servedLocales(options: EmailRenderOptions, messageLocales: readonly str
 }
 
 /**
- * An invitation with the names its sender typed as an email may show them,
- * so no template, the app's own included, mails a link from them.
+ * The templates' data that holds names people typed, with those names as an
+ * email may show them, so no template, the app's own included, mails a link
+ * from them. A gift's sender is cleaned where the gift is mailed.
  */
-function plainInvite(data: InviteEmailData): InviteEmailData {
-  return { ...data, inviterName: plainName(data.inviterName, 40) ?? '', workspaceName: plainName(data.workspaceName, 60) ?? '' }
+const PLAIN_NAMES: { [K in EmailTemplateName]?: (data: EmailData<K>) => EmailData<K> } = {
+  invite: data => ({ ...data, inviterName: plainName(data.inviterName, 40) ?? '', workspaceName: plainName(data.workspaceName, 60) ?? '' }),
+  giftPassEnding: data => ({ ...data, workspace: plainName(data.workspace, 60) }),
 }
 
 /**
@@ -1153,7 +1155,7 @@ export function createEmailRenderer(options: EmailRenderOptions, env: () => Emai
   }
 
   const render: EmailRenderer['render'] = async (name, data, locale) =>
-    await (templates[name] as (data: unknown, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>)(name === 'invite' ? plainInvite(data as InviteEmailData) : data, context(locale))
+    await (templates[name] as (data: unknown, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>)((PLAIN_NAMES[name] as ((data: unknown) => unknown) | undefined)?.(data) ?? data, context(locale))
 
   return {
     locales,
