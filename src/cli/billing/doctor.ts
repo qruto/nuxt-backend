@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { type Catalog, type CatalogPlan, freePlanOf, packPricesByCurrency, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { finding, type PreflightFinding } from '../../diagnostics/findings'
 import { resolveFunctionsDir } from '../../functions-dir'
+import { importFresh } from '../../import-fresh'
 import { scopedForeverDiscounts } from './discounts'
 import { loadGenerated } from './generated'
 import { giftablePlans, productKeys } from './passes'
@@ -17,12 +17,12 @@ import { emailWords } from './settings'
 
 // --- doctor: catalog ↔ provider cross-checks ---
 
-/** Load the app's `billing.catalog.ts` via native TS import. */
+/** Load the app's `billing.catalog.ts` via native TS import, as it is now: an edit counts in a server that loaded it before. */
 export async function loadCatalog(rootDir: string): Promise<{ catalog: Catalog, path: string } | null> {
   const functionsDir = resolveFunctionsDir(rootDir)
   const path = join(rootDir, functionsDir, 'billing.catalog.ts')
   if (!existsSync(path)) return null
-  const module = await import(pathToFileURL(path).href) as { default?: Catalog }
+  const module = await importFresh<{ default?: Catalog }>(path)
   return { catalog: module.default ?? {}, path }
 }
 
