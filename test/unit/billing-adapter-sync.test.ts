@@ -166,6 +166,18 @@ describe('syncAdapterCatalog', () => {
     expect(result.webhook).toBeUndefined()
   })
 
+  it('refuses an adopted id the provider does not list, before it makes a second product', async () => {
+    const { client, writes } = fakeProvider()
+    await expect(syncAdapterCatalog(CATALOG, options('stripe', { adopt: { pro: 'prod_typo' } }), client)).rejects.toThrow('stripe lists no product to adopt for pro=prod_typo, so nothing was written. It takes a price id (price_…), not the product\'s (prod_…)')
+    expect(writes).toEqual([])
+  })
+
+  it('refuses a plan and a pack of one key: a checkout of the plan would sell the pack', async () => {
+    const { client, writes } = fakeProvider()
+    await expect(syncAdapterCatalog({ ...CATALOG, packs: { pro: CATALOG.packs!.credits100! } }, options('dodo'), client)).rejects.toThrow('plans.pro and packs.pro share a key')
+    expect(writes).toEqual([])
+  })
+
   it('makes the webhook endpoint where the API can, and says to add it in the dashboard on Creem', async () => {
     const url = 'https://app.example.com/billing/events'
     const stripe = await syncAdapterCatalog(CATALOG, options('stripe', { webhookUrl: url }), fakeProvider().client)

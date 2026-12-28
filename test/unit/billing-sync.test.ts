@@ -593,6 +593,22 @@ describe('syncBillingCatalog — trials, usage prices, tax behaviour, custom fie
     }))
   })
 
+  it('keeps an adopted custom field adopted on the next run, which does not name it', async () => {
+    const first = await syncBillingCatalog(richCatalog, { ...options, adopt: { company: 'cf_existing' } })
+    expect(first.ids.checkoutFields).toEqual({ company: 'cf_existing' })
+    vi.mocked(customFieldsList).mockResolvedValue(page([{ id: 'cf_existing', metadata: {} }]) as never)
+    vi.mocked(customFieldsCreate).mockClear()
+    const next = await syncBillingCatalog(richCatalog, { ...options, previous: first.ids })
+    expect(customFieldsCreate).not.toHaveBeenCalled()
+    expect(next.ids.checkoutFields).toEqual({ company: 'cf_existing' })
+  })
+
+  it('refuses a plan and a pack of one key, before the provider hears of it', async () => {
+    const shared: Catalog = { plans: { pro: { name: 'Pro', prices: { month: 2900 } } }, packs: { pro: { name: 'Pro pack', price: 500, credits: { meter: 'credits', units: 10 } } } }
+    await expect(syncBillingCatalog(shared, options)).rejects.toThrow('plans.pro and packs.pro share a key')
+    expect(productsCreate).not.toHaveBeenCalled()
+  })
+
   it('reports drift for a managed custom field whose key left the catalog', async () => {
     vi.mocked(customFieldsList).mockResolvedValue(page([{ id: 'cf_old', metadata: { managedBy: 'nuxt-backend', key: 'legacy' } }]) as never)
 

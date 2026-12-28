@@ -263,7 +263,7 @@ function leftoverToAdopt(ids: Record<string, string> | undefined, synced: Record
 function settleLeftoverFile(leftover: LeftoverProducts, generated: GeneratedIds, provider: BillingProviderName, print: Print): void {
   const settled = settleLeftover(leftover, generated, provider)
   if (!settled.deleted && settled.stuck.length > 0) {
-    print(`[nuxt-backend] Kept ${leftover.path}: ${settled.stuck.join(', ')} ${settled.stuck.length === 1 ? 'names' : 'name'} nothing billing.catalog.ts sells, so no sync takes ${settled.stuck.length === 1 ? 'it' : 'them'} over. Once no subscriber is on ${settled.stuck.length === 1 ? 'it' : 'them'}, remove ${settled.stuck.length === 1 ? 'that key' : 'those keys'} from the file, or delete the file.`)
+    print(`[nuxt-backend] Kept ${leftover.path}: ${settled.stuck.join(', ')} ${settled.stuck.length === 1 ? 'is' : 'are'} not in billing.generated.ts: billing.catalog.ts sells nothing under the key, or another product holds it (\`--adopt key=id\` takes yours over). Once no subscriber is on ${settled.stuck.length === 1 ? 'it' : 'them'}, remove ${settled.stuck.length === 1 ? 'that key' : 'those keys'} from the file, or delete the file.`)
   }
   if (!settled.deleted && settled.pending.length === 0) return
   print(settled.deleted

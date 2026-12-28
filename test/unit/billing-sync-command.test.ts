@@ -687,7 +687,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     const { client } = dashboard('dodo')
     await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
     expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
-    expect(output()).toContain('sandbox legacy (pdt_legacy06) names nothing billing.catalog.ts sells')
+    expect(output()).toContain('sandbox legacy (pdt_legacy06) is not in billing.generated.ts: billing.catalog.ts sells nothing under the key')
     expect(output()).toContain('remove that key from the file, or delete the file')
     expect(output()).not.toContain('Run `npx nuxt-backend billing sync')
   })

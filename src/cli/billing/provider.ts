@@ -35,6 +35,8 @@ export interface ProviderIds {
   /** Plan key → its gift products: the one-time purchase product per length in months, outside `products`. */
   passes?: Record<string, CatalogPassIds>
   meters: Record<string, CreditMeterIds>
+  /** Checkout field key → the field `--adopt` took over: the provider lists no tag of the package's on it. */
+  checkoutFields?: Record<string, string>
   /** Quota key → what it counts (its `description`): what a feature read reports, granted or not. */
   quotas?: Record<string, string>
   /** The free plan's key: what every billing entity starts on, and returns to when a paid plan ends. */
