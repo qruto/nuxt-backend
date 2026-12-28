@@ -6,6 +6,7 @@
 // message without it. Messages are in the admin console's Inbox tab. With no
 // mailbox set (`email.contact.to`), nobody is emailed, so the form says so.
 definePageMeta({ auth: true })
+useSeoMeta({ title: 'Contact us' })
 const labels = {
   sent: 'Thank you. Your message was received.',
   disclosure: 'The team reads messages in the admin console, and sends no answer by email.',

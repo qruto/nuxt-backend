@@ -5,6 +5,7 @@
 // a slot named like it in `steps`; <HowDidYouHear> keeps the answer for the
 // growth funnel's first-touch source.
 definePageMeta({ auth: true })
+useSeoMeta({ title: 'Welcome' })
 
 // Back to the page the person was headed for, else where sign-in lands.
 const back = useReturnPath()

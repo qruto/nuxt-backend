@@ -4,8 +4,9 @@ import type { Doc } from '#backend/dataModel'
 
 // The drawing: the button that queues it, at what it costs (strips.get),
 // then its place in line, its progress and the panels, each with the URL
-// strips.get read for it. useJob reads the job live. A job that failed or
-// was canceled offers to try again: strips.retry makes the strip a draft.
+// strips.get read for it. useJob reads the job live. A strip whose job
+// failed, was canceled or is no longer kept offers to try again:
+// strips.retry makes it a draft.
 type Panel = Doc<'strips'>['panels'][number] & { url: string | null }
 const props = defineProps<{ strip: Omit<Doc<'strips'>, 'panels'> & { panels: Panel[], cost: number | null } }>()
 const generate = useMutation(api.strips.generate)
@@ -14,7 +15,7 @@ const job = useJob(() => props.strip.jobId)
 const pricing = usePagePath('pricing')
 const { errorMessage } = useLabels('errors')
 const refusal = ref<string | null>(null)
-const stopped = computed(() => job.status.value === 'failed' || job.status.value === 'canceled')
+const stopped = computed(() => job.status.value === 'failed' || job.status.value === 'canceled' || (job.isReady.value && !job.status.value))
 
 async function start() {
   refusal.value = null
@@ -44,6 +45,11 @@ async function again() {
     <h2 id="drawing-heading">
       Panels
     </h2>
+    <StripPanels
+      :panels="strip.panels"
+      :unfinished="strip.status !== 'ready'"
+    />
+    <AiLabel v-if="strip.panels.length" />
 
     <template v-if="strip.status === 'draft'">
       <button
@@ -82,7 +88,15 @@ async function again() {
     </template>
 
     <template v-else-if="job.status.value === 'queued'">
-      <p>Number {{ job.position.value ?? '100+' }} in line</p>
+      <p v-if="job.waitingOn.value === 'owner'">
+        Your workspace draws one strip at a time. This one starts after the other.
+      </p>
+      <p v-else-if="job.waitingOn.value === 'paused'">
+        Drawing is paused for now. Your strip keeps its place.
+      </p>
+      <p v-else>
+        Number {{ job.position.value ?? '100+' }} in line
+      </p>
       <button
         type="button"
         @click="job.cancel()"
@@ -95,7 +109,7 @@ async function again() {
         :value="job.progress.value?.done"
         :max="job.progress.value?.total"
       />
-      <p>{{ job.progress.value?.label }}</p>
+      <p>{{ job.progress.value?.label ?? 'Writing the captions…' }}</p>
       <button
         type="button"
         @click="job.cancel()"
@@ -110,8 +124,11 @@ async function again() {
       >
         {{ job.error.value?.message }} Your credits were refunded.
       </p>
-      <p v-else>
+      <p v-else-if="job.status.value === 'canceled'">
         You canceled this strip. Credits held while it waited went back; a strip canceled while drawing keeps its charge.
+      </p>
+      <p v-else>
+        This strip stopped before it was drawn.
       </p>
       <button
         type="button"
@@ -126,19 +143,5 @@ async function again() {
         {{ refusal }}
       </p>
     </template>
-
-    <figure
-      v-for="panel in strip.panels"
-      :key="panel.imageId"
-    >
-      <img
-        v-if="panel.url"
-        :src="panel.url"
-        :alt="panel.caption"
-        width="480"
-      >
-      <figcaption>{{ panel.caption }}</figcaption>
-    </figure>
-    <AiLabel v-if="strip.panels.length" />
   </section>
 </template>

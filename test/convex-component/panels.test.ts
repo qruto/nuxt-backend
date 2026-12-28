@@ -255,6 +255,8 @@ describe('templates/panels/backend', () => {
     expect(await strip(ada, id)).toMatchObject({ idea: 'A cat learns to surf', status: 'draft' })
     expect(await strip(grace, id)).toBeNull()
     expect(await grace.query(fn<'query'>('strips:list'), {})).toEqual([])
+    // An address with a mistake in it reads as no strip, not as an error.
+    expect(await strip(ada, 'not-a-strip')).toBeNull()
     // Nor can another workspace start it.
     expect(await refusal(grace.mutation(fn<'mutation'>('strips:generate'), { id }))).toMatchObject({ code: 'forbidden' })
   })
@@ -393,6 +395,24 @@ describe('templates/panels/backend', () => {
     expect(await stored(panel)).toBe(false)
     // A draft has no job to retry.
     expect(await refusal(ada.mutation(fn<'mutation'>('strips:retry'), { id }))).toMatchObject({ code: 'invalid_input', data: { reason: 'not_stopped' } })
+  })
+
+  test('a queued strip with no job at all can be drawn again', async () => {
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'queued' } as never))
+    await ada.mutation(fn<'mutation'>('strips:retry'), { id })
+    expect(await strip(ada, id)).toMatchObject({ status: 'draft', panels: [] })
+  })
+
+  test('the list and the search show each strip\'s pictures', async () => {
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const imageId = await storeImage(ada.workspaceId)
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready', panels: [{ imageId, caption: 'Surf' }] } as never))
+    const shown = [{ _id: id, panels: [{ caption: 'Surf', url: expect.stringMatching(/^https?:/) }] }]
+    expect(await ada.query(fn<'query'>('strips:list'), {})).toMatchObject(shown)
+    expect(await ada.query(fn<'query'>('strips:find'), { query: 'cat' })).toMatchObject(shown)
   })
 
   test('a panel saved twice is one panel, and one announcement', async () => {

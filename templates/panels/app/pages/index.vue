@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The landing page. The strips page asks a signed-out visitor to sign in
 // and brings them back, so both links go there.
+useSeoMeta({ title: 'Panels' })
 const { isSignedIn } = useAuth()
 // The catalog's public promotion, by its code. The link is a campaign link: the
 // pricing page reads the code from it, shows the terms and applies them at

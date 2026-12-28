@@ -153,7 +153,7 @@ export const backend = defineBackend({
   flags: {
     ideaExamples: {
       default: false,
-      description: 'Example ideas under the field for a new strip.',
+      description: 'Three more ideas to start a strip from.',
     },
   },
   // Photos only, up to 8 MB, 200 files and 500 MB a workspace, stripped of
