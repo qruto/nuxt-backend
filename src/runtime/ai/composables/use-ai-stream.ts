@@ -30,6 +30,7 @@ export interface UseAiStreamReturn {
   /** The streamed text so far (live while driving; persisted otherwise). */
   text: ComputedRef<string>
   status: ComputedRef<AiStreamStatus>
+  /** `true` from the call to `start` until the stream ends: while `status` is `'pending'` or `'streaming'`. */
   isStreaming: ComputedRef<boolean>
   /** `true` while `start` waits for the server to accept the stream. */
   isPending: ComputedRef<boolean>
@@ -102,11 +103,15 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
   const refused = ref(false)
   let controller: AbortController | null = null
 
+  // From the call to `start` on, this client's own stream is the one shown,
+  // never the one it is attached to.
+  const own = computed(() => starting.value || driving.value)
+
   // Viewer/fallback path: the reactive persisted body. Subscribed whenever a
   // stream id exists and this client is not (or no longer) driving, and once
   // the stream it drives has ended.
-  const watchedId = computed(() => driving.value ? activeStreamId.value : toValue(options.streamId) ?? activeStreamId.value)
-  const bodyArgs = computed(() => (driving.value && !ended.value) || !watchedId.value ? undefined : { streamId: watchedId.value })
+  const watchedId = computed(() => own.value ? activeStreamId.value : toValue(options.streamId) ?? activeStreamId.value)
+  const bodyArgs = computed(() => (own.value && !ended.value) || !watchedId.value ? undefined : { streamId: watchedId.value })
   const bodyRead = useLiveQuery(
     stream.body as never,
     // `undefined` args skip the subscription ('skip' convention).
@@ -225,7 +230,7 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
   }
 
   const status = computed<AiStreamStatus>(() => {
-    if ((driving.value && !ended.value) || refused.value) return drivenStatus.value
+    if ((own.value && !ended.value) || refused.value) return drivenStatus.value
     if (ended.value && bodyRead.error.value) return 'error'
     return body.value?.status as AiStreamStatus | undefined ?? drivenStatus.value
   })
@@ -234,11 +239,9 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
     : null)
 
   return {
-    text: computed(() => driving.value ? drivenText.value : body.value?.text ?? drivenText.value),
+    text: computed(() => own.value ? drivenText.value : body.value?.text ?? drivenText.value),
     status,
-    isStreaming: computed(() => driving.value || refused.value
-      ? status.value === 'streaming' || status.value === 'pending'
-      : body.value?.status === 'streaming' || body.value?.status === 'pending'),
+    isStreaming: computed(() => status.value === 'pending' || status.value === 'streaming'),
     isPending: computed(() => starting.value),
     streamId: computed(() => watchedId.value ?? undefined),
     error: computed(() => startError.value ?? bodyRead.error.value ?? failed.value),

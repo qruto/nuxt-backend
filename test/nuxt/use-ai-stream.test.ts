@@ -140,6 +140,37 @@ describe('useAiStream', () => {
     expect(result.isPending.value).toBe(false)
   })
 
+  it('streams from the moment it starts, whatever stream it is attached to, so a second click starts nothing', async () => {
+    saved('s-old', 'The old answer', 'done')
+    saved('s1', 'new')
+    for (const streamId of [undefined, 's-old']) {
+      let accept!: (value: { streamId: string }) => void
+      const action = vi.spyOn(client, 'action').mockReset().mockImplementation(() => new Promise((resolve) => {
+        accept = resolve as never
+      }))
+      vi.stubGlobal('fetch', vi.fn(async () => streaming('new')))
+      const { result } = await mountStream({ url, streamId })
+      // The guard the docs show.
+      const ask = async () => result.isStreaming.value ? undefined : await result.start()
+
+      const first = ask()
+      await ask()
+      expect(action).toHaveBeenCalledTimes(1)
+      expect(result.status.value).toBe('pending')
+      expect(result.isStreaming.value).toBe(true)
+      expect(result.text.value).toBe('')
+      expect(result.streamId.value).toBeUndefined()
+
+      accept({ streamId: 's1' })
+      await first
+      await flushPromises()
+      expect(result.status.value).toBe('done')
+      expect(result.isStreaming.value).toBe(false)
+      expect(result.text.value).toBe('new')
+      expect(result.streamId.value).toBe('s1')
+    }
+  })
+
   it('ends a refused start in error, with the refusal in error, and rejects', async () => {
     const refusal = new ConvexError({ code: 'insufficient_credits', meter: 'credits', balance: 0, need: 1 })
     vi.spyOn(client, 'action').mockRejectedValue(refusal)
