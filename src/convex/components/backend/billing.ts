@@ -16,6 +16,7 @@ type PendingSpend = {
   meterId: string
   amount: number
   overage?: number
+  lapsed?: number
   externalId: string
   at: number
   until?: number
@@ -33,11 +34,19 @@ function entitlementOf(ctx: QueryCtx, userId: string) {
 /** When a hold lapses: at its own time, else ten minutes after it was taken. */
 const lapseOf = (hold: PendingSpend): number => hold.until ?? hold.at + PENDING_SPEND_TTL_MS
 
-/** The meters with `amount` of a hold's credits back on the balance. */
+/** The meters with `amount` of spent credits back on the balance; below zero, spent from it. */
 function giveBack(meters: Array<typeof vEntitlementMeter.type>, meterId: string, amount: number): Array<typeof vEntitlementMeter.type> {
   if (amount === 0) return meters
   return meters.map(meter => meter.meterId === meterId ? { ...meter, balance: meter.balance + amount, consumedUnits: Math.max(0, meter.consumedUnits - amount) } : meter)
 }
+
+/**
+ * How many of a hold's credits go back to the balance when it keeps or
+ * spends `used` of them. Those of a plan's period that ended meanwhile
+ * (`lapsed`) are used first and never go back: they count as consumed, as
+ * they did while they were held.
+ */
+const returnedOf = (hold: PendingSpend, used: number): number => hold.amount - Math.max(used, hold.lapsed ?? 0)
 
 /** A row's holds as it stores them, with the time the first one lapses, which the sweep reads. */
 function holdFields(holds: PendingSpend[]): { pendingSpends: PendingSpend[], holdsLapseAt: number | undefined } {
@@ -55,7 +64,7 @@ function lapsed(row: Pick<Doc<'billingEntitlements'>, 'meters' | 'pendingSpends'
   const holds: PendingSpend[] = []
   for (const hold of row.pendingSpends ?? []) {
     if (now < lapseOf(hold) || hold.externalId === except) holds.push(hold)
-    else meters = giveBack(meters, hold.meterId, hold.amount)
+    else meters = giveBack(meters, hold.meterId, returnedOf(hold, 0))
   }
   return { meters, holds }
 }
@@ -253,7 +262,7 @@ export const debit = mutation({
 export interface SettleOutcome {
   /** `false` when there was nothing to settle: the spend settled before, or nothing of it was left to charge. */
   settled: boolean
-  /** Reserved minus actual: the credits handed back to the balance. */
+  /** The credits handed back to the balance: reserved minus actual, less those whose plan's period ended while they were held. */
   released: number
   /** The meter's balance after settling. */
   balance: number
@@ -324,13 +333,14 @@ export const finalize = mutation({
       return { settled: true, released: 0, balance: balanceBefore - amount, balanceBefore }
     }
     const final = Math.min(finalAmount ?? hold.amount, hold.amount)
-    const released = hold.amount - final
+    const released = returnedOf(hold, final)
     const after = giveBack(meters, hold.meterId, released)
     await write(after)
-    // What was handed back comes off the overage first: the credits covered the rest.
-    if (spend && final > 0) await recordUsage(ctx, { userId, externalId, meterId: hold.meterId, name: spend.name, amount: final, overage: Math.max(0, (hold.overage ?? 0) - released), mirror: spend.mirror })
+    // What was not spent comes off the overage first: the credits covered the rest.
+    if (spend && final > 0) await recordUsage(ctx, { userId, externalId, meterId: hold.meterId, name: spend.name, amount: final, overage: Math.max(0, (hold.overage ?? 0) - (hold.amount - final)), mirror: spend.mirror })
     const balance = balanceOf(after, hold.meterId)
-    return { settled: true, released, balance, balanceBefore: balance + final, ...(hold.releaseJobId === undefined ? {} : { releaseJobId: hold.releaseJobId }) }
+    // Credits that lapsed while they were held are none of this balance's, spent or not.
+    return { settled: true, released, balance, balanceBefore: balance + Math.max(0, final - (hold.lapsed ?? 0)), ...(hold.releaseJobId === undefined ? {} : { releaseJobId: hold.releaseJobId }) }
   },
 })
 
@@ -385,8 +395,8 @@ export async function releaseReservation(ctx: MutationCtx, userId: string, exter
   if (!hold) return
   const kept = Math.min(keep ?? 0, hold.amount)
   await ctx.db.patch('billingEntitlements', row._id, {
-    meters: giveBack(meters, hold.meterId, hold.amount - kept),
-    ...holdFields(holds.flatMap(candidate => candidate !== hold ? [candidate] : kept > 0 ? [{ ...candidate, amount: kept }] : [])),
+    meters: giveBack(meters, hold.meterId, returnedOf(hold, kept)),
+    ...holdFields(holds.flatMap(candidate => candidate !== hold ? [candidate] : kept > 0 ? [{ ...candidate, amount: kept, ...(candidate.lapsed ? { lapsed: Math.min(candidate.lapsed, kept) } : {}) }] : [])),
     updatedAt: now,
   })
 }

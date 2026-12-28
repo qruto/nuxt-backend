@@ -80,6 +80,12 @@ export const vPendingSpend = v.object({
    * mirror sends. Absent when the balance covered it all.
    */
   overage: v.optional(v.number()),
+  /**
+   * What of `amount` a plan's period took with it when it ended while the
+   * credits were held: the work may still spend them, and what it does not
+   * spend of them never goes back to the balance.
+   */
+  lapsed: v.optional(v.number()),
   externalId: v.string(),
   at: v.number(),
   /**
