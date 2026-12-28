@@ -17,6 +17,7 @@ import { type AuthHookCtx, type RequestCarrier, requestKey, requestSession, type
 import { authRefusal, withRefusals } from './refusals.js'
 import { settleSecondStep } from './second-step.js'
 import { holdSessionEnds } from './session-end.js'
+import { endTrustAfterRoute } from './trusted-devices.js'
 import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
 import { announceLeaving, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
@@ -1023,6 +1024,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         markAdministrator(ctx as never, policy.administrators)
         hideSessionTokens(ctx as never)
         await releaseRecoverySession(ctx as never)
+        await endTrustAfterRoute(ctx as never)
         await recordRouteEvent(runtime, ctx)
         await announceLeaving(runtime, ctx)
         await reopenWorkspace(runtime, ctx)

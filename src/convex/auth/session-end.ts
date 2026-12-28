@@ -1,5 +1,7 @@
 import { type Administrators, isAdministrator } from '../core/policy.js'
 import { RECOVERY_SESSION_SECONDS } from './passkey-only.js'
+import type { AuthHookAdapter } from './runtime.js'
+import { forgetTrustedDevices } from './trusted-devices.js'
 
 // Two kinds of session end at a fixed time, counted from when they opened:
 // an administrator's visit to an account, and a recovery's, which saves a
@@ -57,7 +59,8 @@ const held = new WeakSet<object>()
  * go ({@link releaseRecoverySession}).
  *
  * An administrator's visits end when their own sessions are all ended (a
- * ban, a deletion, a sign-out everywhere) and when they stop being one.
+ * ban, a deletion, a sign-out everywhere) and when they stop being one. The
+ * browsers any account trusted end with all its sessions too.
  */
 export function holdSessionEnds(context: SessionContext | undefined, visitSeconds: number, administrators: Administrators): void {
   const store = context?.internalAdapter as SessionStore | undefined
@@ -83,6 +86,7 @@ export function holdSessionEnds(context: SessionContext | undefined, visitSecond
   store.deleteUserSessions = async (userId) => {
     const ended = await deleteUserSessions(userId)
     await endVisitsOf(userId)
+    await forgetTrustedDevices(context?.adapter as AuthHookAdapter | undefined, userId)
     return ended
   }
   store.updateUser = async (userId, data) => {

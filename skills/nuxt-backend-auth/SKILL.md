@@ -59,6 +59,7 @@ holds the rules every change follows; this one covers who the caller is and what
   off, and makes new backup codes; wrap each in `withReauthentication`. A code sign-in of such an
   account rejects with `forbidden`, reason `two_factor_required`, and `verifyTwoFactor` finishes it;
   `useLoginFlow` moves to its `two-factor` step by itself. A passkey sign-in asks for no second step.
+  Signing out another device, a ban, or turning the app off or on ends every trusted device's 30 days.
 
 ## Functions
 

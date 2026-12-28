@@ -23,6 +23,7 @@ import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
 import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod, visitSeconds } from './plugins.js'
 import { afterSecondStep } from './second-step.js'
+import { endTrustWithSession } from './trusted-devices.js'
 import { defaultTwoFactor, twoFactorAfterCode } from './two-factor.js'
 import { type Administrators, isAdministrator } from '../core/policy.js'
 import { CLIENT_IP_HEADER, protectionEnv } from '../core/proof.js'
@@ -374,7 +375,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       },
       ...(deleteAfterHook ? { delete: { after: deleteAfterHook } } : {}),
     },
-    session: { create: { before: sessionBeforeHook } },
+    session: { create: { before: sessionBeforeHook }, delete: { after: endTrustWithSession as never } },
     // A new code replaces every earlier one for its address and purpose.
     verification: { create: { before: replaceEarlierCodes } },
   }
