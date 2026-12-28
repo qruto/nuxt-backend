@@ -3,7 +3,7 @@ import { type LockDifference, packagedFunctions } from '../api-lock'
 import { packageVersion } from '../dirs'
 import { deploymentOf, envelope, type Envelope, type Outcome, withContract } from './contract'
 import { DEPLOY_COMMAND } from './deploy/host'
-import type { Failure } from './failure'
+import { type Failure, refusal } from './failure'
 import { type ProjectRepairs, repairProjectFiles } from './repair'
 import { type DataReport, migrateDeployment } from './upgrade/data'
 import { unifiedDiff } from './upgrade/diff'
@@ -150,6 +150,8 @@ export const upgrade = withContract('upgrade', {
       const ejected = await ejectedChanges(rootDir, { diff: true, only: args.name || undefined })
       return { dryRun: true, deployment: null, data: { ejected }, lines: ejected.length ? formatEjected(ejected) : ['No ejected file names an older version.'] }
     }
+    // Without --diff the name would be dropped, and the whole upgrade run.
+    if (args.name) throw refusal('it takes a name with --diff alone: the ejected file to diff.', { code: 'usage' })
     const report = await runUpgrade(rootDir, { dryRun, prod: args.prod, print })
     return { ...upgradeOutcome(report, args.prod), lines: formatUpgrade(report) }
   },

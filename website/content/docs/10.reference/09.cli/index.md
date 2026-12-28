@@ -41,7 +41,7 @@ It is built on `citty` and `std-env`, and a subcommand loads only when it runs.
 | `--prod` | Act on production, not the dev deployment |
 | `--yes` | Confirm what the command would ask about. Writing production always takes it |
 
-A command takes the ones its section needs, and refuses a flag it does not have. Write flags after the command: `npx nuxt-backend deploy --dry-run`. A deployment's env is read by name, and a value is never printed.
+A command takes the ones its section needs, and refuses a flag or an argument it does not have. Write flags after the command, with no `--` before them: `npx nuxt-backend deploy --dry-run`. A deployment's env is read by name, and a value is never printed.
 
 ## The JSON envelope
 
@@ -82,7 +82,7 @@ The shapes are stable ([Stability](/docs/operate/releases/stability)); the wordi
 |---|---|
 | `0` | Done. Warnings are allowed |
 | `1` | A check or a run failed |
-| `2` | Usage, or a refusal: an unknown flag, a missing input, `--prod` without `--yes`, a deployment the flags do not name |
+| `2` | Usage, or a refusal: an unknown flag, an argument the command does not take, a missing input, `--prod` without `--yes`, a deployment the flags do not name |
 | `3` | It needs a person: a sign-in, or a step in a provider's dashboard. `errors[].fix` says what |
 | `4` | A provider or the deployment did not answer. Run it again |
 | `130` | Interrupted |

@@ -46,6 +46,7 @@ export const accessAdmit = withContract('access admit', {
     'days': { type: 'string', description: `How many days the invitations admit (default ${ADMISSION_DAYS}, at most 365)`, default: String(ADMISSION_DAYS) },
     'dry-run': { type: 'boolean', description: 'Print which addresses it would admit, and admit none; one that has an account is only found, and skipped, by the run itself', default: false },
   },
+  variadic: true,
   async run({ args, rootDir, dryRun }): Promise<Outcome<AccessAdmitReport>> {
     const emails = addressesOf(args)
     const days = Number(args.days)
