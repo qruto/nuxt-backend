@@ -636,7 +636,7 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 - `--cwd`: Project directory
 - `<name>`: The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET
 - `--prod`: Rotate production's secret
-- `--retire`: AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)
+- `--retire`: AUTH_SECRET, after a leak: make a new value and end every other now, not after the 30-day window
 - `--dry-run`: Print the plan, and write nothing
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr

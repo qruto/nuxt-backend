@@ -10,8 +10,9 @@
  *   signing keys rotate with it (`keys:rotate`). Convex reads the key set
  *   afresh at each write of the secret, whose versions its URL names
  *   (src/convex/auth.config.ts), so it knows a new key before it meets it.
- *   A later run retires the old one once the window passed; `--retire`
- *   retires it at once. Authenticator apps move to the new one first
+ *   A later run retires the old one once the window passed. `--retire`, for
+ *   a leak, makes a new value and retires every other at once, the current
+ *   one of a rotation under way too. Authenticator apps move to the new one first
  *   (./reseal.ts).
  * - `EMAIL_WEBHOOK_SECRET` rotates at the email provider, which signs with
  *   the new and the old secret for 24 hours; the deployment takes the new.
@@ -221,18 +222,24 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
   }
 }
 
-/** A rotation under way: its old secret retires once the window passed, or now with `--retire`. */
-async function retirePrevious(current: AuthSecrets, steps: ReturnType<typeof authSteps>, { retire, now }: { retire: boolean, now: number }): Promise<void> {
+/** A rotation under way: its old secret retires once the window passed. */
+async function retirePrevious(current: AuthSecrets, steps: ReturnType<typeof authSteps>, now: number): Promise<void> {
   const signing = current.entries![0]!
-  if (!retire && !retirementDue(current, now)) {
-    throw refusal(`A rotation is under way: the previous AUTH_SECRET verifies until ${new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()}. Run \`env rotate AUTH_SECRET\` again then to retire it, or now with --retire.`)
+  if (!retirementDue(current, now)) {
+    throw refusal(`A rotation is under way: the previous AUTH_SECRET verifies until ${new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()}. Run \`env rotate AUTH_SECRET\` again then to retire it. After a leak, --retire replaces the current one too and ends both now.`)
   }
   await steps.countStaleInvites(signing.version)
-  await steps.moveAuthenticators(current.entries!, retire)
+  await steps.moveAuthenticators(current.entries!, false)
   // The keys first: none is left encrypted with the secret about to go, and
   // the set Convex reads after the write holds the current one alone.
   await steps.retireKeys(signing.version)
   await steps.write('retire the previous AUTH_SECRET: the current one alone signs and verifies', formatAuthSecret([signing]))
+}
+
+/** After a new dev secret: `.env.local` may hold the old one, which a forced push would put back. */
+function warnOfLocalSecret(rootDir: string, prod: boolean, print: (line: string) => void): void {
+  if (prod || !readEnvFiles(rootDir).AUTH_SECRET) return
+  print('  .env.local still holds the old AUTH_SECRET: nothing pushes it over the deployment\'s, but `env push --force AUTH_SECRET` would. Remove it from .env.local, or leave --force alone.')
 }
 
 /** `AUTH_SECRET`: a new version beside the old and the keys rotated, or the old one retired. */
@@ -244,29 +251,29 @@ async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>,
   const steps = authSteps(rootDir, flags, deps, print, output)
   const now = deps.now()
   const finished = dryRun ? 'rotating' as const : 'rotated' as const
-  if (current.previous.length > 0) {
-    await retirePrevious(current, steps, { retire, now })
+  // After a leak whoever holds the env has every value in it, so `--retire` never keeps the current one.
+  if (current.previous.length > 0 && !retire) {
+    await retirePrevious(current, steps, now)
     return { ...output, state: finished }
   }
-  const kept: AuthSecretEntry = current.entries ? current.entries[0]! : { version: 0, value: current.current }
-  // Always above the one it replaces, whatever clock wrote that: the keys go by the version.
-  const signing: AuthSecretEntry = { version: Math.max(versionAt(now), kept.version + 1), value: deps.newSecret() }
+  const kept: AuthSecretEntry[] = current.entries ?? [{ version: 0, value: current.current }]
+  // Always above the ones it replaces, whatever clock wrote those: the keys go by the version.
+  const signing: AuthSecretEntry = { version: Math.max(versionAt(now), ...kept.map(entry => entry.version + 1)), value: deps.newSecret() }
   // The new secret first, so the key made next is encrypted with it; then the keys rotate.
-  await steps.write('set a new AUTH_SECRET beside the old one: the new one signs, the old one still verifies', formatAuthSecret([signing, kept]))
+  await steps.write('set a new AUTH_SECRET beside the old one: the new one signs, the old one still verifies', formatAuthSecret([signing, ...kept]))
   await steps.rotateKeys(signing.version)
   if (retire) {
-    // After a leak: the old value stops now. Sessions and links it signed stop with it.
+    // Sessions and links the old values signed stop with them.
     await steps.countStaleInvites(signing.version)
-    await steps.moveAuthenticators([signing, kept], true)
+    await steps.moveAuthenticators([signing, ...kept], true)
     await steps.retireKeys(signing.version)
     await steps.write('retire the old AUTH_SECRET at once (--retire): sessions and links it signed stop working', formatAuthSecret([signing]))
+    warnOfLocalSecret(rootDir, prod, print)
     return { ...output, state: finished }
   }
   const retiresAt = new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()
   print(`  The old AUTH_SECRET verifies until ${retiresAt}. Run \`npx nuxt-backend env rotate AUTH_SECRET${prod ? ' --prod --yes' : ''}\` then to retire it.`)
-  if (!prod && readEnvFiles(rootDir).AUTH_SECRET) {
-    print('  .env.local still holds the old AUTH_SECRET: nothing pushes it over the deployment\'s, but `env push --force AUTH_SECRET` would. Remove it from .env.local, or leave --force alone.')
-  }
+  warnOfLocalSecret(rootDir, prod, print)
   return { ...output, state: 'rotating', retiresAt }
 }
 
@@ -387,7 +394,7 @@ export const envRotate = withContract('env rotate', {
   args: {
     name: { type: 'positional', description: 'The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET', required: true },
     prod: { type: 'boolean', description: 'Rotate production\'s secret', default: false },
-    retire: { type: 'boolean', description: 'AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)', default: false },
+    retire: { type: 'boolean', description: 'AUTH_SECRET, after a leak: make a new value and end every other now, not after the 30-day window', default: false },
   },
   run: ({ args, rootDir, dryRun, print }): Promise<Outcome<RotateReport>> => runRotate(rootDir, args.name, { prod: args.prod, dryRun, retire: args.retire }, print),
 })

@@ -323,7 +323,7 @@ Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new valu
 
 | Flag | Effect |
 |---|---|
-| `--retire` | `AUTH_SECRET` only: retire the old value now, after a leak |
+| `--retire` | `AUTH_SECRET` only, after a leak: make a new value and end every other now |
 
 <!-- generated:cli-env-rotate (pnpm docs:lookups, from src/cli/contract.ts) -->
 

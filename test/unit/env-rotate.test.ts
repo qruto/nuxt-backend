@@ -119,7 +119,8 @@ describe('env rotate AUTH_SECRET', () => {
   it('warns, before retiring, of the open invite codes still under the old secret', async () => {
     const d = deployment({ AUTH_SECRET: `${NOW / 1000}:${NEW},0:${OLD}` })
     d.deps.staleInvites = async () => ({ count: 3, more: false })
-    const { output } = await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
+    d.deps.now = () => NOW + AUTH_SECRET_WINDOW_MS
+    const { output } = await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)
     expect(output?.steps[0]).toMatchObject({ step: expect.stringContaining('access:staleInvites'), outcome: 'done', note: '3 open' })
     expect(d.lines.join('\n')).toMatch(/Warning: open invite codes or links still hashed under the old AUTH_SECRET: 3\./)
 
