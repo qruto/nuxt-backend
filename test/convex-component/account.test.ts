@@ -429,6 +429,74 @@ describe('the erasure sweep', () => {
     expect(JSON.stringify(tables.billingGifts)).toContain(seeded.gone)
   })
 
+  describe('an account that changed its address', () => {
+    const NOW_AT = 'now@example.com'
+    /** The account moves to another address, as Better Auth's route writes it. */
+    const move = (userId: string, email: string) => root.mutation(api.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: userId }], update: { email } } } as never)
+
+    /** What is kept by the address alone: its waitlist entry, and a pack sent to it that nobody claimed. */
+    const seedAddress = (purchaserUserId: string) => root.run(async (ctx) => {
+      const now = Date.now()
+      await ctx.db.insert('waitlistEntries', { email: GONE, domain: 'example.com', status: 'admitted', source: 'form', answers: { team: '5' }, note: 'A friend of the team.', verifiedAt: now, admittedAt: now, boost: 0 })
+      await ctx.db.insert('billingGifts', { recipientEmail: GONE, purchaserUserId, purchaserEmail: 'stays@example.com', productIds: ['p'], message: 'Unclaimed', status: 'paid', createdAt: now })
+    })
+
+    test('leaves nothing under the old address either', async () => {
+      const seeded = await seed()
+      await seedAddress(seeded.stays)
+      await move(seeded.gone, NOW_AT)
+      const plan = await erase({ userId: seeded.gone })
+      expect(plan.email).toBe(NOW_AT)
+      for (const [table, rows] of Object.entries(await everything())) {
+        if (table === 'billingDeletions') continue
+        for (const [what, value] of Object.entries({ 'id': seeded.gone, 'address': NOW_AT, 'old address': GONE, 'message': 'Unclaimed' })) {
+          expect(JSON.stringify(rows), `${table} still holds the account's ${what}`).not.toContain(value)
+        }
+      }
+    })
+
+    test('exports what was kept under the old address, up to the day it moved', async () => {
+      const seeded = await seed()
+      await seedAddress(seeded.stays)
+      await move(seeded.gone, NOW_AT)
+      // The mailbox went to someone else since.
+      vi.setSystemTime(Date.now() + 86_400_000)
+      await root.run(ctx => ctx.db.insert('contactMessages', { ref: 'dddddddddddd', name: 'Next', email: GONE, message: 'From the next holder.', sentAt: Date.now(), delivery: 'kept' }))
+      const data = await exportedAccount(root, api, seeded.gone) as Record<string, any>
+      expect(data.formerEmails).toEqual([{ email: GONE, until: expect.any(Number) }])
+      expect(data.waitlist).toEqual([expect.objectContaining({ email: GONE, answers: { team: '5' } })])
+      expect(data.giftsReceived.map((gift: { message: string }) => gift.message)).toContain('Enjoy')
+      expect(JSON.stringify(data.contactMessages)).toContain('A message sent before it had an account.')
+      expect(JSON.stringify(data)).not.toContain('From the next holder.')
+    })
+
+    test('leaves an old address alone once another account holds it, in the erasure and in the export', async () => {
+      const seeded = await seed()
+      await seedAddress(seeded.stays)
+      await move(seeded.gone, NOW_AT)
+      await move(seeded.stays, GONE)
+      const data = await exportedAccount(root, api, seeded.gone) as Record<string, any>
+      expect(data.waitlist).toEqual([])
+      await erase({ userId: seeded.gone })
+      const tables = await everything()
+      expect(tables.waitlistEntries).toHaveLength(1)
+      expect(JSON.stringify(tables.billingGifts)).toContain('Unclaimed')
+      // A gift the account claimed names it no longer, whoever holds the address.
+      const claimed = (tables.billingGifts as Array<Record<string, unknown>>).find(row => row._id === seeded.received)
+      expect(claimed).toMatchObject({ recipientEmail: expect.stringMatching(/^erased:/), claimedByUserId: expect.stringMatching(/^erased:/), claimedEntityId: expect.stringMatching(/^erased:/) })
+      expect(claimed).not.toHaveProperty('message')
+    })
+
+    test('forgets no address that was never confirmed as the account\'s', async () => {
+      const seeded = await seed()
+      await seedAddress(seeded.stays)
+      await root.run(ctx => ctx.db.patch('user', seeded.gone, { email: 'typo@example.com', emailVerified: false }))
+      await move(seeded.gone, NOW_AT)
+      await erase({ userId: seeded.gone })
+      expect((await everything()).waitlistEntries).toHaveLength(1)
+    })
+  })
+
   test('marks each billing entity as deleting before anything else, so no free plan starts for it again', async () => {
     const seeded = await seed()
     await root.mutation(api.account.forget, { userId: seeded.gone })

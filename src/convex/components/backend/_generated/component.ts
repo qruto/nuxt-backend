@@ -231,6 +231,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | {
           data: any;
           email: string;
+          former: Array<{ email: string; until: number }>;
           lists: Array<string>;
           ownedAlone: Array<string>;
         },
@@ -4425,7 +4426,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           cursor: string | null;
           list: string;
           numItems: number;
-          person: { email: string; ownedAlone: Array<string>; userId: string };
+          person: {
+            email: string;
+            former?: Array<{ email: string; until: number }>;
+            ownedAlone: Array<string>;
+            userId: string;
+          };
         },
         { continueCursor: string; isDone: boolean; page: Array<any> },
         Name

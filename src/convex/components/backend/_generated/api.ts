@@ -11,6 +11,7 @@
 import type * as access from "../access.js";
 import type * as account from "../account.js";
 import type * as adapter from "../adapter.js";
+import type * as addresses from "../addresses.js";
 import type * as ai from "../ai.js";
 import type * as alerts from "../alerts.js";
 import type * as announcements from "../announcements.js";
@@ -67,6 +68,7 @@ const fullApi: ApiFromModules<{
   access: typeof access;
   account: typeof account;
   adapter: typeof adapter;
+  addresses: typeof addresses;
   ai: typeof ai;
   alerts: typeof alerts;
   announcements: typeof announcements;

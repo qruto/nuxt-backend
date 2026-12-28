@@ -249,11 +249,25 @@ export const vErasureTimer = v.object({ name: v.string(), setAt: v.number() })
  * until it is cancelled or the erasure removes it.
  */
 export const accountTables = {
+  /** The addresses an account moved away from: what was kept by one of them alone is still the account's (addresses.ts). */
+  accountAddresses: defineTable({
+    userId: v.string(),
+    /** The address it left, lower-cased. */
+    email: v.string(),
+    /** When it left it: what came from the address later is someone else's. */
+    until: v.number(),
+  })
+    .index('userId', ['userId'])
+    .index('email', ['email']),
   accountErasures: defineTable({
     /** The account's id; absent for an erasure by address alone (`account.forget` with only `email`), and for a workspace's. */
     userId: v.optional(v.string()),
     /** The address, lower-cased, for the participants that erase by it. */
     email: v.optional(v.string()),
+    /** The addresses the account moved away from, still to erase by: each takes a round of its own through the participants. */
+    former: v.optional(v.array(v.string())),
+    /** The former address of the round under way; absent in the first, which erases by `email`. */
+    round: v.optional(v.string()),
     /** The workspace a deleted workspace's erasure is for, alone in `deleted`. */
     workspaceId: v.optional(v.string()),
     /** The app's part deletes the provider customer, and then the records it is found by, which this part leaves to it. */

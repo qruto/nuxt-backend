@@ -600,6 +600,8 @@ export const billingTables = {
     .index('passEndedAt_passEndsAt', ['passEndedAt', 'passEndsAt'])
     .index('passEndedAt_passNoticedAt_reverseTrial_passEndsAt', ['passEndedAt', 'passNoticedAt', 'reverseTrial', 'passEndsAt'])
     .index('claimedEntityId_passEndedAt', ['claimedEntityId', 'passEndedAt'])
+    // The gifts an account claimed, whatever address they were sent to.
+    .index('claimedByUserId', ['claimedByUserId'])
     // The pass a workspace holds: a claimed pack has no end date, so it is out of the range.
     .index('claimedEntityId_passEndedAt_passEndsAt', ['claimedEntityId', 'passEndedAt', 'passEndsAt'])
     // A plan pass's claim in flight, by the workspace it goes to.

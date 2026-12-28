@@ -79,8 +79,8 @@ export function exportReader(budget: number = DOCUMENT_BYTES): ExportReader {
 
 /** The component's functions an export reads. */
 export interface AccountExportRefs {
-  account: { exportData: FunctionReference<'query', 'internal', { userId: string }, { email: string, ownedAlone: string[], lists: string[], data: Record<string, unknown> } | null> }
-  exports: { exportPage: FunctionReference<'query', 'internal', { person: { userId: string, email: string, ownedAlone: string[] }, list: string, cursor: string | null, numItems: number }, { page: unknown[], isDone: boolean, continueCursor: string }> }
+  account: { exportData: FunctionReference<'query', 'internal', { userId: string }, { email: string, former: Array<{ email: string, until: number }>, ownedAlone: string[], lists: string[], data: Record<string, unknown> } | null> }
+  exports: { exportPage: FunctionReference<'query', 'internal', { person: { userId: string, email: string, former?: Array<{ email: string, until: number }>, ownedAlone: string[] }, list: string, cursor: string | null, numItems: number }, { page: unknown[], isDone: boolean, continueCursor: string }> }
 }
 
 /**
@@ -91,7 +91,7 @@ export interface AccountExportRefs {
 export async function readAccountData(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, refs: AccountExportRefs, userId: string, reader: ExportReader): Promise<{ data: Record<string, unknown>, ownedAlone: string[] } | null> {
   const once = await ctx.runQuery(refs.account.exportData, { userId })
   if (!once) return null
-  const person = { userId, email: once.email, ownedAlone: once.ownedAlone }
+  const person = { userId, email: once.email, former: once.former, ownedAlone: once.ownedAlone }
   const data: Record<string, unknown> = { ...once.data, ownedAlone: once.ownedAlone }
   for (const list of once.lists) data[list] = await reader.all(list, options => ctx.runQuery(refs.exports.exportPage, { person, list, ...options }))
   return { data, ownedAlone: once.ownedAlone }
