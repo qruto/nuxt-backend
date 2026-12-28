@@ -7,7 +7,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventoryTable, deploymentRoutesTable, emailEventsTable, legalPurposesTable, limitsTable, noPersonalDataTable, retentionTable, subprocessorsTable } from './backend.mjs'
+import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventory, deploymentRoutesTable, emailEventsTable, legalPurposesTable, limitsTable, noPersonalDataTable, retentionTable, subprocessorsTable } from './backend.mjs'
 import { billingProvidersTable } from './billing-providers.mjs'
 import { cheatSheet } from './cheat-sheet.mjs'
 import { commandPaths, contractLine, contractRegion, diagnostics, findingIdsSource, reportSchema } from './cli.mjs'
@@ -91,7 +91,7 @@ const ALL = [
   { file: `${BACKEND}/7.limits.md`, region: 'retention', source: 'the constants it names', render: retentionTable },
   // Ship
   { file: 'website/content/docs/06.ship/3.security/1.guarantees.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable, next: true },
-  { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventoryTable },
+  { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventory },
   { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/auth/account/legal.ts', render: subprocessorsTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'browser-storage', source: 'src/convex/auth/account/legal.ts', render: browserStorageTable },

@@ -9,7 +9,7 @@ navigation:
 
 The reference lists every name the package gives you, exactly, so you can look one up while you build. It follows the shape of the package: its configuration, what it adds to the Nuxt app, its components, the backend it mounts, and its CLI. The [API reference](/docs/reference/api) under it is TypeDoc's, by import path, with one page for the composables.
 
-The pages describe the code as it is. Their lookups are generated from the code by `pnpm docs:lookups`, and a test fails when the two drift apart. The [Roadmap](/docs/start/roadmap) says what waits for a later release.
+The pages describe the code as it is. Their tables are generated from it, and a test fails when the two drift apart. The [Roadmap](/docs/start/roadmap) says what waits for a later release.
 
 A page header's keys lead to the code: **Source** opens the registry the page is generated from, **API** the generated page of what it documents. A name marked experimental may change shape in a minor release ([Stability](/docs/operate/releases/stability)).
 

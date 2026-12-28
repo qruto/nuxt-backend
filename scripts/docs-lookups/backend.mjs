@@ -352,18 +352,35 @@ const ERASURE_WORDS = { deleted: 'Deleted', pseudonymized: 'Pseudonymized', anon
 /** What a participant's rows are found by, in words. */
 const KEY_WORDS = { account: 'account id', email: 'address', entity: 'billing entity' }
 
-/** One row per participant of export and erasure: the capability that brings it, where, what it holds, what an erasure does, how long it is kept. */
-export function dataInventoryTable() {
-  return table(['Participant', 'Capability', 'Where', 'Holds', 'Found by', 'Erasure', 'Kept', 'Exported'], Object.entries(ACCOUNT_DATA_SOURCES).map(([key, source]) => [
-    code(key),
-    code(source.capability),
-    source.where === 'provider' ? `the ${source.tables.join(', ')}` : `the backend component: ${codes(source.tables)}`,
-    source.holds,
-    source.keyedBy.map(entry => KEY_WORDS[entry]).join(', ') || 'none',
-    `${ERASURE_WORDS[source.erasure]}. ${source.erasureNote}`,
-    source.retention,
-    `${source.exported ? 'Yes' : 'No'}.${source.leftOut ? ` ${source.exported ? 'Left out: ' : ''}${source.leftOut}` : ''}`,
-  ]))
+/** Every participant of export and erasure: a table to scan, then what each holds, under the capability that brings it. */
+export function dataInventory() {
+  const sources = Object.entries(ACCOUNT_DATA_SOURCES)
+  const groups = Object.keys(CAPABILITIES).map(name => [name, sources.filter(([, source]) => source.capability === name)]).filter(([, records]) => records.length)
+  // A record can be named like its capability (`billing`), so a group's heading says more than its name.
+  const slug = key => `#${key.toLowerCase()}`
+  return [
+    table(['Record', 'Capability', 'On erasure', 'Exported'], groups.flatMap(([name, records]) => records.map(([key, source]) => [
+      link(code(key), slug(key)),
+      code(name),
+      ERASURE_WORDS[source.erasure],
+      source.exported ? 'Yes' : 'No',
+    ]))),
+    ...groups.flatMap(([name, records]) => [
+      `### ${CAPABILITIES[name].title} records`,
+      ...records.flatMap(([key, source]) => [`#### ${code(key)}`, source.holds, inventoryFacts(source)]),
+    ]),
+  ].join('\n\n')
+}
+
+/** Where a participant's rows are, what finds them, and what becomes of them. */
+function inventoryFacts(source) {
+  return [
+    ['Where', source.where === 'provider' ? `the ${source.tables.join(', ')}` : codes(source.tables)],
+    ['Found by', source.keyedBy.map(entry => KEY_WORDS[entry]).join(', ') || 'none'],
+    ['Erasure', `${ERASURE_WORDS[source.erasure]}. ${source.erasureNote}`],
+    ['Kept', source.retention],
+    ['Exported', `${source.exported ? 'Yes' : 'No'}.${source.leftOut ? ` ${source.exported ? 'Left out: ' : ''}${source.leftOut}` : ''}`],
+  ].map(([label, text]) => `- **${label}:** ${text}`).join('\n')
 }
 
 /** The processors, each with the capability that brings it in, what it processes, where, and its agreement. */
