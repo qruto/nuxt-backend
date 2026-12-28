@@ -590,13 +590,13 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
 
     /**
      * The search's embedding calls a reply's cost can price: the ones that
-     * reported a cost, or whose model the cost's `prices` list. One that
+     * reported a cost, or whose counted tokens the cost's `prices` cover. One that
      * can be neither leaves the reply's own cost standing rather than
      * settling it at the estimate.
      */
     const pricedSearches = (searches: ModelCall[]): ModelCall[] => {
       const prices = isReportedCost(definition.cost) ? definition.cost.prices : undefined
-      return searches.filter(call => call.usd !== undefined || prices?.[call.usage.model] !== undefined)
+      return searches.filter(call => call.usd !== undefined || (!call.uncounted && prices?.[call.usage.model] !== undefined))
     }
 
     /**

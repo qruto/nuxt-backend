@@ -43,13 +43,14 @@ export function requireReportedCost(cost: unknown, where: string): void {
  * One call's credits: its reported cost at `creditsPerUsd`, else, once it
  * finished, its tokens at `prices` (keyed by the id the call was made with).
  * A refused call never answered and costs nothing. `undefined` for a call
- * that cannot be priced: one that finished with no cost and no price, or a
- * stream that broke or was left unread before it reported anything.
+ * that cannot be priced: one that finished with no cost and no price, or
+ * whose provider counted no tokens, or a stream that broke or was left
+ * unread before it reported anything.
  */
 function priceCall(call: ModelCall, cost: Pick<ReportedCost<PropertyValidators>, 'creditsPerUsd' | 'prices'>): number | undefined {
   if (call.state === 'refused') return 0
   if (call.usd !== undefined) return call.usd * cost.creditsPerUsd
-  if (call.state === 'finished' && cost.prices?.[call.usage.model]) return priceTokens(call.usage, cost.prices)
+  if (call.state === 'finished' && !call.uncounted && cost.prices?.[call.usage.model]) return priceTokens(call.usage, cost.prices)
   return undefined
 }
 
@@ -57,7 +58,7 @@ function priceCall(call: ModelCall, cost: Pick<ReportedCost<PropertyValidators>,
  * Credits for the model calls a run made, from the cost each one reported at
  * `creditsPerUsd`, or its tokens at `prices` when it reported none. A run
  * with no call costs nothing but the `minimum`. `undefined` when a call
- * cannot be priced (no cost, no price, or a stream that never reported one):
+ * cannot be priced (no cost, no price or no token counts, or a stream that never reported one):
  * the caller then settles at the reservation, never at a guess.
  */
 export function priceModelCalls(calls: readonly ModelCall[], cost: Pick<ReportedCost<PropertyValidators>, 'creditsPerUsd' | 'prices' | 'round' | 'minimum'>): number | undefined {
@@ -86,7 +87,7 @@ export function finalizeCost(cost: unknown, result: unknown, usage: MeteredUsage
   if (isReportedCost(cost)) {
     const credits = priceModelCalls(calls, cost)
     if (credits === undefined) {
-      logBackend('warn', 'ai.cost_unreported', `A model call reported no cost (no price covers its model, or its stream never reached its end): charging the ${usage.cost} credits reserved. Add the model to the cost's \`prices\`, and read a stream to its end.`)
+      logBackend('warn', 'ai.cost_unreported', `A model call reported no cost (no price covers its model, its provider sent no token counts, or its stream never reached its end): charging the ${usage.cost} credits reserved. Add the model to the cost's \`prices\`, turn on the provider's usage reports (\`includeUsage: true\` in @ai-sdk/openai-compatible), and read a stream to its end.`)
     }
     return credits
   }

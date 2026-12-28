@@ -1089,6 +1089,31 @@ describe('a run whose model calls fail or stop early', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('ai.cost_unreported'))
   })
 
+  it.each([
+    ['no token counts', { inputTokens: { total: undefined, noCache: undefined }, outputTokens: { total: undefined } }, 50],
+    ['the input\'s count alone', { inputTokens: { total: 1000, noCache: undefined }, outputTokens: { total: undefined } }, 50],
+    ['both counts', { inputTokens: { total: 1000, noCache: undefined }, outputTokens: { total: 80 } }, 2.64],
+  ])('charges the reservation for a priced model unless its provider counted the tokens: %s', async (_label, usage, charged) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const billing = makeBilling(50)
+    const ai = setupAi(components, { billing })
+    const own = streamingModel([
+      { type: 'stream-start', warnings: [] },
+      { type: 'text-start', id: 't' },
+      { type: 'text-delta', id: 't', delta: 'A whole answer' },
+      { type: 'text-end', id: 't' },
+      { type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage },
+    ])
+    const prices = { 'acme-1': { input: 2, output: 8, per: 1000 } }
+    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 50, creditsPerUsd: 1000, prices, minimum: 1 }, args: {}, returns: v.string(), handler: async ctx => readAll(ctx.model(own)) })
+
+    await invoke(action, signedIn(), {})
+
+    expect(settledAt(billing)).toBeCloseTo(charged, 9)
+    if (charged === 50) expect(warn).toHaveBeenCalledWith(expect.stringContaining('ai.cost_unreported'))
+    else expect(warn).not.toHaveBeenCalled()
+  })
+
   it('prices a fallback by the call that answered: the refused one cost nothing', async () => {
     const billing = makeBilling(50)
     const ai = setupAi(components, { billing, model: testModel('openai/gpt-5-mini') })

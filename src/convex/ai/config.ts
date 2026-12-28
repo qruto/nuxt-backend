@@ -463,8 +463,8 @@ export interface FinalizedCost<Args extends PropertyValidators, Result> {
  * The estimate is the ceiling, as for a `FinalizedCost`: a cost above it
  * settles at the reservation. A call that reports no cost (a model object of
  * your own) is priced by its tokens from `prices` when the table has its
- * model; otherwise, and for a stream left unread or broken before it
- * reported one, the run settles at the reservation and the line
+ * model and the provider counted them; otherwise, and for a stream left
+ * unread or broken before it reported one, the run settles at the reservation and the line
  * `ai.cost_unreported` is logged, so an unpriced call is never free. A run
  * that made no model call settles at `minimum`, zero by default; one whose
  * every call failed is a failed run, released.
