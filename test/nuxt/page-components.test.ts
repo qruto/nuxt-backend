@@ -395,6 +395,7 @@ const { default: ProfileSettings } = await import('../../src/runtime/auth/compon
 type UseEmailChangeReturn = import('../../src/runtime/auth/composables/use-email-change').UseEmailChangeReturn
 const { default: SecuritySettings } = await import('../../src/runtime/auth/components/account/SecuritySettings.vue')
 const { default: AcceptInvitation } = await import('../../src/runtime/auth/components/workspaces/AcceptInvitation.vue')
+const { default: InvitationSlots } = await import('../fixtures/slots/InvitationSlots.vue')
 const { default: GiftClaimBanner } = await import('../../src/runtime/shell/components/NoticeGift.vue')
 const { default: PricingPage } = await import('../../src/runtime/pages/pricing.vue')
 const { default: GiftsPage } = await import('../../src/runtime/pages/gifts.vue')
@@ -2737,6 +2738,29 @@ describe('AcceptInvitation', () => {
     // The party popper is decoration, hidden from the accessible name.
     expect(done.find('[aria-hidden="true"]').text()).toBe('🎉')
     expect(wrapper.emitted('accepted')).toEqual([[invitation]])
+  })
+
+  it('swaps the app\'s own slot of one state for the next one\'s, its handler with it', async () => {
+    organization.getInvitation.mockResolvedValueOnce(invitation)
+    organization.acceptInvitation.mockClear()
+    organization.acceptInvitation.mockResolvedValueOnce(undefined)
+    const wrapper = mount(InvitationSlots)
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('button').text()).toBe('Continue to Acme')
+    expect(wrapper.find('button').classes()).toEqual(['continue'])
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('continue')).toHaveLength(1)
+    expect(organization.acceptInvitation).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps its own markup mounted from one state to the next', async () => {
+    organization.getInvitation.mockResolvedValueOnce(invitation)
+    const wrapper = mount(AcceptInvitation, { props: { invitationId: 'inv1' } })
+    const root = wrapper.find('[data-invitation="loading"]').element
+    await flushPromises()
+    expect(wrapper.find('[data-invitation="ready"]').element).toBe(root)
   })
 
   it('raises an alert for a dead link and for a failed load', async () => {
