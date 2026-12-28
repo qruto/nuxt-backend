@@ -133,10 +133,16 @@ interface SessionsCtx {
   }
 }
 
-/** End every session of an account but the one making the request. */
+/** End every session of an account but the one making the request: a listing answers a hundred at most, so it is read until it names no other. */
 async function revokeOtherSessions(ctx: SessionsCtx, userId: string, keep: string): Promise<void> {
-  for (const session of await ctx.context.internalAdapter.listSessions(userId)) {
-    if (session.token !== keep) await ctx.context.internalAdapter.deleteSession(session.token)
+  const ended = new Set([keep])
+  for (;;) {
+    const others = (await ctx.context.internalAdapter.listSessions(userId)).filter(session => !ended.has(session.token))
+    if (others.length === 0) return
+    for (const { token } of others) {
+      await ctx.context.internalAdapter.deleteSession(token)
+      ended.add(token)
+    }
   }
 }
 

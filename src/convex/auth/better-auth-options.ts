@@ -49,6 +49,17 @@ import { authLibrarySecretOptions, authSecrets, oldestSecret } from '../core/sec
  */
 const CODE_SESSION_PATHS = new Set(['/sign-in/email-otp', '/email-otp/verify-email', '/email-otp/reset-password', '/sign-in/email'])
 
+/**
+ * Whether a route opens a session from a code: one of
+ * {@link CODE_SESSION_PATHS}, or the authenticator app's step after one,
+ * which a sign-in may have reached before the account went passkey-only.
+ * Turning the app on goes through that step's route too, with a session.
+ */
+function opensFromCode(hookCtx: unknown): boolean {
+  const { path = '', context } = (hookCtx ?? {}) as { path?: string, context?: { session?: unknown } }
+  return CODE_SESSION_PATHS.has(path) || (path.startsWith('/two-factor/verify-') && !context?.session)
+}
+
 /** How long a session's token lasts, in seconds. A session that ends sooner gets one that ends with it. */
 const TOKEN_SECONDS = 15 * 60
 
@@ -334,7 +345,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     }) as { email?: string, name?: string, role?: unknown, passkeyOnly?: boolean | null } | null | undefined
     // A passkey-only account opens no session from a code, whichever route
     // checked it: the code request sends none, and this is the backstop.
-    if (user?.passkeyOnly && CODE_SESSION_PATHS.has((hookCtx as { path?: string } | null)?.path ?? '')) {
+    if (user?.passkeyOnly && opensFromCode(hookCtx)) {
       throw authRefusal('invalid_input', { field: 'otp' })
     }
     // An administrator's account is never visited, whoever asks and whatever

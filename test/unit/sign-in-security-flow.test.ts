@@ -212,10 +212,55 @@ describe('a passkey-only account', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ success: true })
     expect(response.headers.getSetCookie().find(entry => entry.includes('.sign_in_code='))).toMatch(/=[0-9a-f]{64};/)
-    expect(flow.db.verification!.filter(row => String(row.identifier).startsWith('sign-in-otp-'))).toHaveLength(0)
     expect(flow.sent).toEqual([{ name: 'otp', data: expect.objectContaining({ email: ADA, otp: '', type: 'sign-in', reason: 'passkey-only' }) }])
     // Spent like any other request: a probe costs what a code does.
     expect(flow.limiter.total('emailOtp')).toBe(1)
+  })
+
+  it('answers a guess as any address does: from another browser, wrong, then too many', async () => {
+    const answers = async (address: string) => {
+      const guess = async (credential = {}) => {
+        const response = await flow.post('/sign-in/email-otp', { email: address, otp: '000000' }, credential)
+        return [response.status, await response.json()]
+      }
+      await flow.post('/email-otp/send-verification-otp', { email: address, type: 'sign-in' })
+      return [await guess({ codeBrowser: false }), await guess(), await guess(), await guess(), await guess()]
+    }
+    const flow = await authFlow()
+    await passkeyOnly(flow)
+    expect(await answers(ADA)).toEqual(await answers('nobody@example.com'))
+    expect(flow.limiter.total('emailOtpAttempt')).toBe(8)
+  })
+
+  it('answers a password reset as any account does, and sets no password with a code asked for before', async () => {
+    const flow = await authFlow({ build: { authOptions: { emailAndPassword: { enabled: true } } } })
+    const reset = async (address: string, otp: string) => {
+      const response = await flow.post('/email-otp/reset-password', { email: address, otp, password: 'a-new-password-1234' })
+      return [response.status, await response.json()]
+    }
+    await flow.signedIn('bob@example.com')
+    const ada = await flow.signedIn(ADA)
+    passkeyFor(flow, ada.userId)
+    // A reset code that went out before the account turned passkey-only.
+    const { code } = await flow.sendCode(ADA, 'forget-password')
+    await flow.sendCode('bob@example.com', 'forget-password')
+    expect((await flow.post('/passkey-only/set', { enabled: true }, { cookie: ada.cookie })).status).toBe(200)
+    const answers = async (address: string, otp: string) => [await reset(address, otp), await reset(address, otp), await reset(address, otp), await reset(address, otp)]
+    expect(await answers(ADA, code!)).toEqual(await answers('bob@example.com', 'wrong!'))
+    expect(flow.db.account!.filter(row => row.providerId === 'credential')).toHaveLength(0)
+    // Neither a request nor its answer tells the two apart.
+    const asked = await Promise.all([ADA, 'bob@example.com'].map(async email => flow.post('/email-otp/request-password-reset', { email })))
+    expect(asked[0]!.headers.getSetCookie()).toEqual(asked[1]!.headers.getSetCookie())
+  })
+
+  it('ends every other session when it turns codes off, past a listing\'s first hundred', async () => {
+    const flow = await authFlow()
+    const person = await flow.signedIn(ADA)
+    passkeyFor(flow, person.userId)
+    const opened = flow.db.session![0]!
+    for (let index = 0; index < 230; index++) flow.db.session!.push({ ...opened, id: `s-${index}`, token: `token-${index}` })
+    expect((await flow.post('/passkey-only/set', { enabled: true }, { cookie: person.cookie })).status).toBe(200)
+    expect(flow.db.session!.map(row => row.token)).toEqual([person.token])
   })
 
   it('never opens a session from a code, whatever route checked it', async () => {
@@ -428,10 +473,8 @@ describe('a passkey-only account, beside what an app turns on', () => {
     const reset = await flow.post('/email-otp/request-password-reset', { email: ADA })
     expect(reset.status).toBe(200)
     expect(flow.sent).toEqual([{ name: 'otp', data: expect.objectContaining({ email: ADA, otp: '', reason: 'passkey-only' }) }])
-    expect(flow.db.verification!.filter(row => String(row.identifier).startsWith('forget-password-otp-'))).toHaveLength(0)
     expect((await flow.post('/email-otp/send-verification-otp', { email: ADA, type: 'forget-password' })).status).toBe(200)
-    expect(flow.db.verification!.filter(row => String(row.identifier).startsWith('forget-password-otp-'))).toHaveLength(0)
-    expect(await refusal(await flow.post('/email-otp/reset-password', { email: ADA, otp: '123456', password: 'attacker password 1' }))).toMatchObject({ status: 400, field: 'otp' })
+    expect(await refusal(await flow.post('/email-otp/reset-password', { email: ADA, otp: '123456', password: 'attacker password 1' }))).toMatchObject({ status: 400, code: 'INVALID_OTP' })
 
     expect((await flow.post('/sign-in/email', { email: ADA, password: 'a long password 123' })).status).toBe(400)
     expect(flow.db.session).toHaveLength(sessions)

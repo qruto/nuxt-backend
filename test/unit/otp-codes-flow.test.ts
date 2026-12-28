@@ -91,6 +91,31 @@ describe('guessing a code', () => {
     expect((await flow.post('/sign-in/email-otp', { email: ADA, otp: code })).status).toBe(200)
   })
 
+  it('refuses a check while no code is waiting, so none stored meanwhile is compared uncounted', async () => {
+    let store = () => {}
+    const flow = await authFlow({
+      adapter: (adapter) => {
+        const { findMany } = adapter as { findMany: (args: { model: string }) => Promise<unknown[]> }
+        adapter.findMany = async (args: { model: string }) => {
+          const rows = await findMany(args)
+          // A code request lands right after the guard looked.
+          if (args.model === 'verification') store()
+          return rows
+        }
+      },
+    })
+    await flow.signedIn(ADA)
+    const { code } = await flow.sendCode(ADA)
+    const waiting = flow.db.verification!.splice(0)
+    store = () => {
+      flow.db.verification!.push(...waiting.splice(0))
+    }
+    const response = await flow.post('/sign-in/email-otp', { email: ADA, otp: code }, { codeBrowser: false })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'INVALID_OTP' })
+    expect(String(flow.db.verification![0]!.value)).toMatch(/:0$/)
+  })
+
   it('offers no way to check a code without using it up', async () => {
     const flow = await authFlow()
     await flow.signedIn(ADA)

@@ -7,7 +7,7 @@ import * as z from 'zod'
 import type { AuthMutationCtx, AuthRateLimitName, CanSignIn, CanSignInInput } from './types.js'
 import { noteRouteBefore, recordRouteEvent } from './audit.js'
 import { notifyBanned, notifyEmailChanged } from './notices.js'
-import { assertCodeBrowser, bindCodeToBrowser, clearCodeCookie, setUnboundCodeCookie } from './code-binding.js'
+import { assertCodeBrowser, bindCodeToBrowser, clearCodeCookie, codeIdentifier, spoilCode, storeDecoyCode, waitingCode } from './code-binding.js'
 import { assertAgeBeforeCode } from './age-gate.js'
 import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
 import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
@@ -232,14 +232,8 @@ async function spendAttempt<DM extends GenericDataModel>(
   limit = routeLimit(guarded.request.path).address,
 ): Promise<void> {
   if (typeof address !== 'string' || !guarded.runtime.rateLimiter || !limit) return
-  if (!await codeWaiting(guarded.request, identifier(address.toLowerCase()))) return
+  await waitingCode(guarded.request, identifier(address.toLowerCase()))
   await spend(guarded, limit, await hashKey(address))
-}
-
-/** Whether a code is waiting under the emailOTP plugin's `identifier`, unexpired. */
-async function codeWaiting(request: AuthHookCtx, identifier: string): Promise<boolean> {
-  const waiting = await request.context.internalAdapter.findVerificationValue(identifier)
-  return waiting != null && new Date(waiting.expiresAt).getTime() > Date.now()
 }
 
 /** Ask the gate, when the app has one. */
@@ -370,14 +364,29 @@ async function passkeyOnlyCode(request: AuthHookCtx, policy: RequestPolicy, type
 }
 
 /**
- * A password reset of a passkey-only account, refused before it checks the
- * code: its code request sent none, and a password would be a way in
- * around the passkey. Answered as a wrong code is.
+ * Answer a code request of a passkey-only account: no code, but an email
+ * that says it signs in with a passkey, and the answer, row and cookie any
+ * code request gets.
  */
-async function assertNoResetForPasskeyOnly(request: AuthHookCtx): Promise<void> {
+async function answerWithoutCode<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, policy: RequestPolicy, ctx: AuthHookCtx): Promise<unknown> {
+  const { email, type } = bodyOf(ctx) as { email: string, type: string }
+  if (policy.codes) await storeDecoyCode(ctx, ctx.path === SEND_CODE_PATH ? type : 'forget-password', email)
+  await sendPasskeyOnlyNotice(runtime, ctx, email)
+  return ctx.json({ success: true })
+}
+
+/**
+ * A password reset of a passkey-only account takes no code, whatever is
+ * waiting for its address: its code request sent none, and a password would
+ * be a way in around the passkey. The route answers it as a wrong code.
+ */
+async function assertNoResetForPasskeyOnly(request: AuthHookCtx, policy: RequestPolicy): Promise<void> {
   if (request.path !== RESET_PASSWORD_PATH) return
   const { email } = bodyOf(request)
-  if (isEmail(email) && await passkeyOnlyAccount(request, email)) throw authRefusal('invalid_input', { field: 'otp' })
+  if (!isEmail(email) || !await passkeyOnlyAccount(request, email)) return
+  // An app's own emailOTP plugin stores codes in a form of its own.
+  if (!policy.codes) throw authRefusal('invalid_input', { field: 'otp' })
+  await spoilCode(request, codeIdentifier('forget-password', email))
 }
 
 /**
@@ -397,7 +406,7 @@ async function assertCodeCheckAllowed<DM extends GenericDataModel>(runtime: Auth
   if (!type) return
   const ctx = asMutationCtx(runtime?.ctx)
   if (!runtime || !ctx) return
-  await spendAttempt({ runtime, ctx, request }, bodyOf(request).email, address => `${type}-otp-${address}`)
+  await spendAttempt({ runtime, ctx, request }, bodyOf(request).email, address => codeIdentifier(type, address))
 }
 
 /**
@@ -462,14 +471,16 @@ const ROUTE_CHECKS: Readonly<Record<string, {
       // The package's plugin requires the current address's code; Better
       // Auth refuses a change without it, or to the same address.
       if (!isEmail(newEmail) || newEmail.toLowerCase() === current) return false
-      return !guarded.policy.codes || (checksCode && await codeWaiting(guarded.request, `email-verification-otp-${current}`))
+      if (!guarded.policy.codes) return true
+      if (checksCode) await waitingCode(guarded.request, codeIdentifier('email-verification', current))
+      return checksCode
     },
     then: async (guarded, session) => {
       const { newEmail, otp } = bodyOf(guarded.request) as { newEmail: string, otp?: unknown }
       await gate(guarded, { email: newEmail.toLowerCase(), isNewUser: false, purpose: 'email-change', ticket: null })
       if (guarded.policy.codes) assertDeliverable(guarded.runtime, newEmail, 'code')
       if (guarded.policy.codes) await assertNotSuppressed(guarded.runtime, guarded.ctx, newEmail)
-      if (typeof otp === 'string' && otp !== '') await spendAttempt(guarded, session.user.email, address => `email-verification-otp-${address}`)
+      if (typeof otp === 'string' && otp !== '') await spendAttempt(guarded, session.user.email, address => codeIdentifier('email-verification', address))
     },
   },
   // The new address's code, the step that moves the account. Only a pair
@@ -481,7 +492,8 @@ const ROUTE_CHECKS: Readonly<Record<string, {
       const { newEmail } = bodyOf(guarded.request)
       const current = session.user.email.toLowerCase()
       if (!isEmail(newEmail) || newEmail.toLowerCase() === current) return false
-      return codeWaiting(guarded.request, `change-email-otp-${session.user.id}:${newEmail.toLowerCase()}`)
+      await waitingCode(guarded.request, `change-email-otp-${session.user.id}:${newEmail.toLowerCase()}`)
+      return true
     },
     then: async (guarded) => {
       const { newEmail } = bodyOf(guarded.request) as { newEmail: string }
@@ -1014,16 +1026,12 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         // On a sandbox, Better Auth's admin routes are a passkey-only administrator's, as the admin tier is.
         await assertSandboxAdminPasskeyOnly(ctx)
         if (await assertCodeSendAllowed(runtime, policy, ctx) === 'passkey-only') {
-          // No code: an email that says the account signs in with a
-          // passkey, and the answer and cookie any code request gets.
-          await sendPasskeyOnlyNotice(runtime, ctx, String(bodyOf(ctx).email))
-          setUnboundCodeCookie(ctx)
-          return ctx.json({ success: true })
+          return answerWithoutCode(runtime, policy, ctx)
         }
-        await assertNoResetForPasskeyOnly(ctx)
         // A code checked in another browser than the one that asked, before it spends an attempt.
         await assertCodeBrowser(ctx)
         await assertCodeCheckAllowed(runtime, ctx)
+        await assertNoResetForPasskeyOnly(ctx, policy)
         // A new address in a closed launch phase, with no ticket: refused once its code checks, before it is used up.
         await assertTicketBeforeCode(runtime, ctx)
         // A new address under the app's minimum age, or one that has not said: refused once its code checks, before it is used up.
