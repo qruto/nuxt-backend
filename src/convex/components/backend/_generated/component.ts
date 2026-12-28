@@ -4734,6 +4734,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { giftId: string },
         {
+          addressedAt?: number;
+          admittedAt?: number;
           amount?: number;
           billingCustomerId?: string;
           billingOrderId?: string;
@@ -4783,6 +4785,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { billingOrderId: string },
         {
+          addressedAt?: number;
+          admittedAt?: number;
           amount?: number;
           billingCustomerId?: string;
           billingOrderId?: string;
@@ -4845,6 +4849,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { email: string; status?: "paid" | "claimed" },
         Array<{
+          addressedAt?: number;
+          admittedAt?: number;
           amount?: number;
           billingCustomerId?: string;
           billingOrderId?: string;
@@ -4894,6 +4900,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { purchaserUserId: string },
         Array<{
+          addressedAt?: number;
+          admittedAt?: number;
           amount?: number;
           billingCustomerId?: string;
           billingOrderId?: string;
@@ -7916,6 +7924,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
+      isMarked: FunctionReference<
+        "query",
+        "internal",
+        { every?: number; key: string },
+        boolean,
+        Name
+      >;
       lastOffer: FunctionReference<
         "query",
         "internal",
@@ -7964,13 +7979,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             userId: string;
           }>;
         },
-        Name
-      >;
-      isMarked: FunctionReference<
-        "query",
-        "internal",
-        { every?: number; key: string },
-        boolean,
         Name
       >;
       markOnce: FunctionReference<
