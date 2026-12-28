@@ -87,7 +87,7 @@ You can trust `userId` and `thread`. The package lets a reply through only if it
 
 ## Give a workspace an address
 
-Mail to `<slug>@in.panels.app` belongs to the workspace with that slug:
+Mail to `<slug>@in.panels.app` belongs to the workspace with that slug. Mail to a slug it had before still reaches it, and no other workspace can take that slug:
 
 ```ts [backend/backend.ts]
 email: {

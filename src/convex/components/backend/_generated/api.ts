@@ -49,6 +49,7 @@ import type * as quotas from "../quotas.js";
 import type * as records from "../records.js";
 import type * as referrals from "../referrals.js";
 import type * as reports from "../reports.js";
+import type * as slugs from "../slugs.js";
 import type * as storage from "../storage.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as suppressions from "../suppressions.js";
@@ -107,6 +108,7 @@ const fullApi: ApiFromModules<{
   records: typeof records;
   referrals: typeof referrals;
   reports: typeof reports;
+  slugs: typeof slugs;
   storage: typeof storage;
   subscriptions: typeof subscriptions;
   suppressions: typeof suppressions;

@@ -19,6 +19,9 @@ export type UserExists = (ctx: AuthMutationCtx, email: string) => Promise<boolea
 /** Whether the email provider suppressed an address, as the backend component's copy of its list knows it: one indexed read. */
 export type SuppressionCheck = (ctx: AuthMutationCtx, email: string) => Promise<boolean>
 
+/** The slug a workspace is stored under for what someone typed, or `null` when it may not have it: the backend component's `slugs.accept`. */
+export type AcceptSlug = (ctx: AuthMutationCtx, slug: string, workspaceId?: string) => Promise<string | null>
+
 /** A sign-in's device, as the new-device check notes it. */
 export interface SeenDevice {
   userId: string
@@ -70,6 +73,8 @@ export interface AuthRuntime<DM extends GenericDataModel = GenericDataModel> {
   guests?: AuthGuests
   /** The email provider's suppression list, mirrored: a sign-in code to a suppressed address is refused before it is minted. */
   suppressed?: SuppressionCheck
+  /** What a workspace's slug becomes, and whether it is free: one another workspace has or had is not. */
+  acceptSlug?: AcceptSlug
   /** The account's known devices: a new one is alerted. */
   devices?: DeviceCheck
   /** The person's notification channel choices: the new-device email asks them before it goes. */

@@ -29,6 +29,7 @@ import { eraseAnnouncements } from './announcements.js'
 import { eraseLifecycle } from './lifecycle.js'
 import { abandonedEffectId } from './pipeline.js'
 import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
+import { reserveSlug } from './slugs.js'
 import { eraseFiles } from './storage.js'
 import { writeEvent } from './trail.js'
 import { zipSync } from 'fflate'
@@ -255,6 +256,7 @@ export const ERASURE_PARTICIPANTS = {
       const id = ctx.db.normalizeId('organization', organizationId)
       const workspace = id ? await ctx.db.get('organization', id) : null
       if (workspace) {
+        await reserveSlug(ctx, workspace.slug)
         await ctx.db.delete('organization', workspace._id)
         budget.left--
       }

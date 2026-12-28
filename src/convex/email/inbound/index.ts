@@ -192,6 +192,7 @@ interface InboundRefs {
     replyTarget: FunctionReference<'query', 'internal', { kind: 'contact' | 'inbound', id: string }, { kind: 'contact' | 'support', threadId: string, inboxEmailId: string } | null>
     consoleRows: FunctionReference<'query', 'internal', Record<string, never>, Array<Omit<InboxRow, 'account'> & { userId: string | null, threadId: string | null }>>
   }
+  slugs: { resolve: FunctionReference<'query', 'internal', { slug: string }, { workspaceId: string, slug: string } | null> }
   adapter: { findOne: AdapterFindOne }
 }
 
@@ -510,11 +511,10 @@ export function createInbound(deps: InboundDeps) {
     return { kind: 'reply' as const, userId: owner.userId, thread: owner.thread }
   }
 
-  /** The workspace a slug leads to. */
+  /** The workspace a slug leads to: the one that has it, or had it last. */
   async function acceptWorkspace(ctx: HookCtx, slug: string) {
-    const workspace = refs.adapter ? await ctx.runQuery(refs.adapter.findOne, { model: 'organization', where: [{ field: 'slug', value: slug }] }) as { _id?: string, slug?: string } | null : null
-    if (!workspace?._id) return drop('unknown_recipient')
-    return { kind: 'workspace' as const, workspaceId: workspace._id, slug: workspace.slug ?? slug }
+    const workspace = refs.slugs ? await ctx.runQuery(refs.slugs.resolve, { slug }) : null
+    return workspace ? { kind: 'workspace' as const, ...workspace } : drop('unknown_recipient')
   }
 
   /** What a recipient's route leads to: a reply address's owner or a workspace; `null` for anything else. */

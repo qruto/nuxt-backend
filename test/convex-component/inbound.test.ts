@@ -467,6 +467,17 @@ describe('receiving', () => {
     expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'workspace', workspaceId, verified: false })])
   })
 
+  test('hands mail for a slug the workspace gave up to that workspace, and to no other', async () => {
+    const workspaceId = await seedWorkspace(t, { name: 'Studio' })
+    const rename = (id: string, slug: string) => t.mutation(components.backend.adapter.updateOne, { input: { model: 'organization', where: [{ field: '_id', value: id }], update: { slug } } })
+    await rename(workspaceId, 'studio')
+    await rename(workspaceId, 'atelier')
+    await expect(rename(await seedWorkspace(t, { name: 'Other' }), 'studio')).rejects.toMatchObject({ data: { code: 'invalid_input', field: 'slug' } })
+    readAs(PASS)
+    await post('email.received', mail(['studio@in.panels.example'], 'receipts@vendor.example'))
+    expect(hooks.onWorkspaceMail).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({ workspaceId, slug: 'atelier' }))
+  })
+
   test('tells onWorkspaceMail what the sender\'s checks answered, since mail that merely did not fail DMARC gets through', async () => {
     const workspaceId = await seedWorkspace(t, { name: 'Studio' })
     const slug = ((await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] })) as { slug: string }).slug

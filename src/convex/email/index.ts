@@ -120,6 +120,8 @@ export interface EmailComponents {
     lifecycle?: unknown
     /** The contact form and inbound mail, in a backend component that has them; `defineBackend({ email: { inbound, contact } })` needs it. */
     inbound?: Record<string, unknown>
+    /** Whose each workspace slug is, which inbound mail to a workspace is routed by. */
+    slugs?: unknown
     /**
      * The auth tables' reader, where the recipient's language and the
      * sender's are read (`user.locale`). The generated `components` object

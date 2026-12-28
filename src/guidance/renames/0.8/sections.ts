@@ -6,6 +6,8 @@
 
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'
 
+export const WORKSPACE_SLUGS = 'A workspace\'s slug has one form, and stays its own'
+
 export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'
 
 export const ENDED_SESSIONS = 'A session that was ended is refused at once'

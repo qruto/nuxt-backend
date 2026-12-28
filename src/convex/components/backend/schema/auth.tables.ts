@@ -255,6 +255,13 @@ export const vErasureTimer = v.object({ name: v.string(), setAt: v.number() })
  * until it is cancelled or the erasure removes it.
  */
 export const accountTables = {
+  /** The slugs kept from other workspaces: those given up, and the lower-case form of the ones 0.7 stored with capitals (slugs.ts). */
+  workspaceSlugs: defineTable({
+    /** Lower-cased. */
+    slug: v.string(),
+    /** The workspace it still leads to; absent once that is deleted, or when two lay claim to it. */
+    workspaceId: v.optional(v.id('organization')),
+  }).index('slug', ['slug']),
   /** The addresses an account moved away from: what was kept by one of them alone is still the account's (addresses.ts). */
   accountAddresses: defineTable({
     userId: v.string(),

@@ -7629,6 +7629,22 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    slugs: {
+      accept: FunctionReference<
+        "query",
+        "internal",
+        { slug: string; workspaceId?: string },
+        string | null,
+        Name
+      >;
+      resolve: FunctionReference<
+        "query",
+        "internal",
+        { slug: string },
+        { slug: string; workspaceId: string } | null,
+        Name
+      >;
+    };
     storage: {
       bytes: FunctionReference<
         "action",
