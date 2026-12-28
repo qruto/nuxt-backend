@@ -1861,6 +1861,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
     test.runIf(pauses)('keeps a paused plan\'s features until the period it paid for ends, then the free plan\'s until it resumes', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
+      // Mid-month: convex-test schedules with setTimeout, which fires at once past 24.8 days. Paid through a month's last days, the plan's
+      // next run would be 25 days or more from the first of a month, and would schedule itself again without end.
+      vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
       try {
         const { ada, subscription } = await subscribedAda()
         const id = String(subscription.id ?? subscription.subscription_id)
