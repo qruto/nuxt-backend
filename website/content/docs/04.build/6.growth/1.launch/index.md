@@ -1,6 +1,6 @@
 ---
 title: Launch in phases
-description: "Open your app step by step: a waitlist while you build, invitations while you test with real people, then open doors. You move between them in the admin console, without a deploy."
+description: "Open your app step by step: a waitlist while you build, invitations while you test with real people, then sign-up for everyone. You move between them in the admin console, without a deploy."
 kind: how-to
 capability: auth
 source: src/convex/access/index.ts
@@ -67,25 +67,27 @@ An administrator changes it in the **Access** tab of the admin console, after a 
 
 ## What admits a new address
 
-In a closed phase, a new person needs one of these, which we call a ticket:
+In a closed phase, a new person needs a ticket. Each of these is one:
 
 | Ticket | Where it comes from |
 |---|---|
 | An invite code or an access link | [An administrator](/docs/build/growth/launch/invites), or [a member who brings friends](/docs/build/growth/launch/invites#let-members-bring-friends) |
 | An invitation by address | [An administrator](/docs/build/growth/launch/invites#invite-people-by-address) |
 | An admitted place on the waitlist | [A wave](/docs/build/growth/launch/waitlist#admit-in-waves) |
-| An invitation to a workspace | [A member](/docs/build/auth/workspaces#invite-people). Each account can bring up to ten new people this way. Someone who came in like that can bring nobody. Change the number with `workspaceInvitations`, or set `false` |
+| An invitation to a workspace | [A member](/docs/build/auth/workspaces#invite-people), for up to ten new people |
 | A gift | [Someone who paid for it](/docs/build/growth/offers/gifts) |
 | An address on one of your domains | `domains` |
 
-If you closed your app with a `canSignIn` function of your own until now, delete that check. It also refuses invited people and gift recipients, and the phases don't. Keep [`canSignIn`](/docs/build/auth/setup#gate-who-signs-in) for rules the phases don't know: it still runs after them, and gets the kind of `ticket`.
+Each account can bring up to ten new people through workspace invitations. Someone who came in through one can bring nobody that way. To change the number, set `workspaceInvitations` under `access`. With `false`, these invitations let no new person in.
+
+If you closed your app with a `canSignIn` function of your own until now, delete that check. It also refuses invited people and gift recipients, and the phases don't. Keep [`canSignIn`](/docs/build/auth/setup#gate-who-signs-in) for rules the phases don't know. It still runs after them, and gets the kind of `ticket`.
 
 ## An example launch
 
 1. **Early access.** Your landing page collects the waitlist while you build.
 2. **Waves.** Each week you admit the next 50 people. Each gets one "You're in" email.
 3. **Invite only.** The waves go well, so you move on. Your first users share invite codes with friends.
-4. **Public.** You open the doors, and send one email to the people who asked for launch news.
+4. **Public.** You open sign-up to everyone, and send one email to the people who asked for launch news.
 
 Make a wave only as big as your email plan and your support can handle. The Waitlist tab shows how much email you have left.
 

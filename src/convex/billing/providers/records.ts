@@ -20,7 +20,12 @@ export interface ProviderEntity {
   id: string
   kind: 'user' | 'workspace'
   email: string
-  /** A workspace's name and who owns it, where the app knows them: Polar's customer of a workspace is made with them. The others know it by `email`. */
+  /**
+   * A workspace's name and who owns it, where the app knows them: Polar's
+   * customer is made with them, and the others know it by `email`. A person's
+   * `owner` is the person, at their account's own address: `email` may be
+   * one the client sent to prefill, which proves nothing.
+   */
   name?: string
   owner?: { email: string, name?: string }
 }
@@ -201,7 +206,8 @@ export type Invoice = { state: 'ready', kind: 'link', url: string } | { state: '
  *   abandoned at 0, which a code made free).
  * - `checkout.completed`: a checkout was paid, where its order does not
  *   name it (a Creem subscription's: its first charge comes as
- *   `subscription.paid`, with no checkout).
+ *   `subscription.paid`, with no checkout), and the subscription it
+ *   started, whose renewal consent it confirms.
  * - `ignored`: verified, and nothing the package keeps. `type` is the
  *   provider's own name, for the delivery log.
  * - `unreadable`: verified, an event the package keeps, and an object the
@@ -241,7 +247,7 @@ export type ProviderEvent = (
   | { type: 'order.disputed', refund: Refund, version: number | null }
   | { type: 'customer.deleted', customerId: string }
   | { type: 'checkout.expired', checkoutId: string, amount?: number | null }
-  | { type: 'checkout.completed', checkoutId: string, orderId: string | null }
+  | { type: 'checkout.completed', checkoutId: string, orderId: string | null, subscriptionId: string | null }
   | { type: 'ignored' }
   | { type: 'unreadable', objectId: string | null }
 ) & {

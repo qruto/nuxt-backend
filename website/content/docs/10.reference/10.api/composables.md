@@ -404,12 +404,15 @@ interface UseReauthenticationReturn {
   step: Ref<ReauthenticationStep>
   email: ComputedRef<string | null>
   otp: Ref<string>
+  twoFactorCode: Ref<string>
+  withBackupCode: Ref<boolean>
   isPending: ComputedRef<boolean>
   error: ComputedRef<BackendError | null>
   retryAfter: ComputedRef<number | null>
   withPasskey: () => Promise<void>
   sendCode: () => Promise<void>
   verifyCode: () => Promise<void>
+  verifyTwoFactor: () => Promise<void>
   back: () => void
   clearError: () => void
   cancel: () => void
@@ -417,8 +420,9 @@ interface UseReauthenticationReturn {
   withReauthentication: <T>(action: () => Promise<T>) => Promise<T>
 }
 
-// Where a re-authentication is: choosing a passkey or a code, then entering the code
-type ReauthenticationStep = 'choose' | 'verify-code'
+// Where a re-authentication is: choosing a passkey or a code, entering the code, then the
+// authenticator app's, for an account with one
+type ReauthenticationStep = 'choose' | 'verify-code' | 'two-factor'
 
 interface UseReauthenticationOptions {
   prompt?: boolean // This component asks the person itself
@@ -1045,7 +1049,7 @@ interface CheckoutOptions {
   digitalConsent?: boolean // For a credit pack whose use starts at once, sold to people in the EU
 }
 
-// Pre-filled customer details for a checkout session, all still editable
+// Pre-filled customer details for a checkout session
 interface CheckoutPrefill {
   name?: string
   email?: string
@@ -1185,10 +1189,11 @@ interface Withdrawal {
 
 type OrdersArgs = unknown // Args of the `listOrders` action
 
-// A page of provider records
+// A page of billing history
 interface BillingPage<Item> {
   items: Item[]
   pagination?: { totalCount: number, maxPage: number }
+  nextCursor?: string
 }
 
 // A past charge
@@ -2196,7 +2201,11 @@ interface ProviderPager<Item> {
 }
 
 // Fetches one page from a provider-history action
-type PageFetcher<Item> = (args: { page: number, limit?: number }) => Promise<BillingPage<Item> | Item[] | null>
+type PageFetcher<Item> = (args: {
+  page: number
+  limit?: number
+  cursor?: string
+}) => Promise<BillingPage<Item> | Item[] | null>
 
 // Options for createProviderPager
 interface ProviderPagerOptions {

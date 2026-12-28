@@ -1059,6 +1059,35 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
     expect(result.log.filter(entry => entry.action === 'warn')).toEqual([])
   })
 
+  it('keeps the id of an interval the catalog no longer prices for its subscribers, a sync later too', async () => {
+    const monthly: Catalog = { ...yearly, plans: { pro: { ...yearly.plans!.pro!, prices: { month: 2900 } } } }
+    vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month'), planProduct('prod_y', 'pro', 'year')]) as never)
+    const first = await syncBillingCatalog(monthly, options)
+    expect(first.ids.plans).toEqual({ pro: { month: 'prod_m' } })
+    expect(first.ids.superseded).toEqual({ prod_y: 'pro:year' })
+    // Archived in the dashboard since, and one an adopt replaced: both stay read as their plan.
+    vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month')]) as never)
+    const second = await syncBillingCatalog(monthly, { ...options, previous: first.ids, adopt: { pro: 'prod_mine' } })
+    expect(second.ids.superseded).toEqual({ prod_y: 'pro:year', prod_m: 'pro' })
+  })
+
+  // The next run made a second product, and those who paid for the first lost their plan.
+  it('keeps an adopted product and meter adopted on the next run, which names neither, whatever else carries the key', async () => {
+    const catalog: Catalog = { ...yearly, plans: { pro: { ...yearly.plans!.pro!, prices: { month: 2900 } } } }
+    const mine = { id: 'prod_mine', name: 'Pro', recurringInterval: 'month', prices: [], benefits: [], metadata: {} }
+    vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_mine', metadata: {} }]) as never)
+    vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month'), mine]) as never)
+    const first = await syncBillingCatalog(catalog, { ...options, adopt: { pro: 'prod_mine', credits: 'mtr_mine' } })
+    expect(first.ids).toMatchObject({ plans: { pro: { month: 'prod_mine' } }, meters: { credits: { meterId: 'mtr_mine' } } })
+    const next = await syncBillingCatalog(catalog, { ...options, dryRun: true, previous: first.ids })
+    expect(next.ids).toMatchObject({ plans: { pro: { month: 'prod_mine' } }, meters: { credits: { meterId: 'mtr_mine' } } })
+    expect(next.log).toContainEqual(expect.objectContaining({ action: 'adopted', kind: 'product', key: 'pro', id: 'prod_mine' }))
+    expect(next.log).toContainEqual(expect.objectContaining({ action: 'adopted', kind: 'meter', key: 'credits', id: 'mtr_mine' }))
+    // Gone from the provider, it can sell nothing: the one that carries the key does.
+    vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month')]) as never)
+    expect((await syncBillingCatalog(catalog, { ...options, dryRun: true, previous: first.ids })).ids.plans).toEqual({ pro: { month: 'prod_m' } })
+  })
+
   it('records a retired plan\'s adopted product and leaves it as it is', async () => {
     vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month')]) as never)
 

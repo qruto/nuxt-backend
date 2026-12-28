@@ -39,9 +39,9 @@ function bodyOf(ctx: { body?: unknown }): Record<string, unknown> {
   return ctx.body && typeof ctx.body === 'object' ? ctx.body as Record<string, unknown> : {}
 }
 
-/** The live sign-in code row of an address: the emailOTP plugin's `sign-in-otp-<address>`. */
+/** The live sign-in code row of an address, spelled as the emailOTP plugin spells it (`sign-in-otp-<lower-cased address>`): a padded one has none, here as on the route. */
 async function liveCode(ctx: AuthHookCtx, address: string): Promise<StoredCode | null> {
-  const row = await ctx.context.internalAdapter.findVerificationValue(`sign-in-otp-${address.trim().toLowerCase()}`)
+  const row = await ctx.context.internalAdapter.findVerificationValue(`sign-in-otp-${address.toLowerCase()}`)
   return row && new Date(row.expiresAt).getTime() > Date.now() ? row : null
 }
 

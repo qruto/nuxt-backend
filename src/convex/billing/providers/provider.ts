@@ -291,8 +291,8 @@ export interface BillingProvider {
    * it does not.
    */
   getCheckout: (checkoutId: string) => Promise<{ status: 'open' | 'completed' | 'expired', orderId: string | null, subscriptionId: string | null, amount?: number | null }>
-  /** A link into the provider's customer portal for one customer. Polar a customer session, Stripe a billing-portal session, Dodo and Creem a portal link. `kind` is whose customer it is: Polar opens a workspace's as its owner member. */
-  createPortal: (customerId: string, options?: { returnUrl?: string, kind?: ProviderEntity['kind'] }) => Promise<{ url: string }>
+  /** A link into the provider's customer portal for one customer. Polar a customer session, Stripe a billing-portal session, Dodo and Creem a portal link. */
+  createPortal: (customerId: string, options?: { returnUrl?: string }) => Promise<{ url: string }>
   /**
    * Whether the query on the success URL is the provider's own. Only where
    * `capabilities.redirect` is `signed` (Creem: SHA-256 over the pairs with

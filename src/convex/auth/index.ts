@@ -253,8 +253,8 @@ function assertSetupOptions(options: unknown): void {
 
 /** The cross-component options. */
 function integrationsOf<DM extends GenericDataModel>(options: SetupAuthOptions<DM>): AuthIntegrations<DM> {
-  const { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account } = options
-  return { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account }
+  const { email, rateLimiter, onUserCreated, canSignIn, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account } = options
+  return { email, rateLimiter, onUserCreated, canSignIn, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account }
 }
 
 /**
@@ -283,7 +283,7 @@ export function setupAuth<
   options: SetupAuthOptions<DM>,
 ): AuthInstance<DM> & ReturnType<typeof authApi<DM>> {
   assertSetupOptions(options)
-  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onUserDeleted: _onUserDeleted, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, access, ...buildOptions } = options
+  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, access, ...buildOptions } = options
   const authComponent = createAuthComponent<DM>(components.backend)
   const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), paths: resolveBackendPaths(options.paths) }
 

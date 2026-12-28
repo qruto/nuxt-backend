@@ -1,5 +1,6 @@
 import { inject, provide, type ComputedRef, type InjectionKey, type Ref } from 'vue'
 import type { UseLabelsReturn } from '../../core/composables/use-labels'
+import { refusedField } from '../../core/utils/refused-field'
 import type { UseReauthenticationReturn } from '../composables/use-reauthentication'
 
 /**
@@ -12,6 +13,8 @@ export interface ReauthenticateDialogSlots {
   'choose': (flow: UseReauthenticationReturn) => unknown
   /** The code form. */
   'verify-code': (flow: UseReauthenticationReturn) => unknown
+  /** The authenticator app's code, or a backup code, for an account with the app turned on. */
+  'two-factor': (flow: UseReauthenticationReturn) => unknown
   /** Why the last step failed; rendered only while `error` is set. */
   'error': (flow: UseReauthenticationReturn) => unknown
   /** Below the steps, beside "Cancel". */
@@ -30,6 +33,16 @@ export interface ReauthenticateDialogContext {
   /** Whether the dialog's own error element is on the page, to describe a refused code. */
   describesError: () => boolean
   errorText: ComputedRef<string | null>
+}
+
+/**
+ * The accessibility attributes of a step's code field: described by the
+ * line above it and, while the last step refused this code, by the failure.
+ *
+ * @internal
+ */
+export function codeState(flow: UseReauthenticationReturn, view: ReauthenticateDialogContext, field: 'otp' | 'twoFactorCode'): Record<string, string | undefined> {
+  return refusedField(flow.error.value, field, { noteId: view.sentId, errorId: view.describesError() ? view.errorId : undefined })
 }
 
 const REAUTHENTICATE_DIALOG_CONTEXT: InjectionKey<ReauthenticateDialogContext> = Symbol('nuxt-backend:reauthenticate')

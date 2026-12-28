@@ -206,6 +206,7 @@ async function polarApi(input: RequestInfo | URL, init?: RequestInit): Promise<R
   if (orderId && invoice && call.method === 'POST') return new Response(null, { status: 202 })
   if (orderId && call.method === 'GET') return json({ ...polarOrder, id: orderId })
   if (route === 'POST refunds') return json({ id: 'ref_1', order_id: call.body.order_id, status: 'succeeded', reason: call.body.reason, amount: call.body.amount, tax_amount: 0, currency: 'usd', created_at: new Date().toISOString() })
+  if (/^GET customers\/[^/]+\/members$/.test(route)) return json({ items: [{ id: 'mem_owner', role: 'owner' }], pagination: { total_count: 1, max_page: 1 } })
   if (route === 'POST customer-sessions') return json({ customer_portal_url: 'https://portal/1' })
   if (route === 'DELETE discounts/disc_1') return new Response(null, { status: 204 })
   return json({ detail: 'Not found' }, 404)
@@ -823,7 +824,7 @@ describe('checkout customization', () => {
     expect(getBackendError(refused)).toMatchObject({ code: 'invalid_input', data: { field: 'currency' } })
   })
 
-  it('opens the checkout for the entity\'s own customer, else by the entity\'s id, with the locale and the return URL', async () => {
+  it('opens the checkout for the entity\'s own customer, made first when there is none, with the locale and the return URL', async () => {
     const billing = make()
 
     const result = await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'a', ...landing, locale: 'fr' })
@@ -841,11 +842,12 @@ describe('checkout customization', () => {
     })
     expect(opened()[0]).not.toHaveProperty('external_customer_id')
 
-    // Before its first checkout the entity has no customer: Polar makes one keyed by the entity's id, never matched by email.
+    // Before its first checkout the entity has no customer: it is made at the account's own address, whatever one the client sends.
     records.customer = null
-    await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'a', ...landing })
-    expect(opened()[1]).toMatchObject({ external_customer_id: 'u1', customer_email: 'u1@example.com' })
-    expect(opened()[1]).not.toHaveProperty('customer_id')
+    await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'a', ...landing, prefill: { email: 'someone-else@example.com' } })
+    expect(called('POST', 'customers').map(call => call.body)).toEqual([{ external_id: 'u1', email: 'u1@example.com', metadata: { entity_id: 'u1', kind: 'user' } }])
+    expect(opened()[1]).toMatchObject({ customer_id: 'cus_team' })
+    for (const field of ['external_customer_id', 'customer_email']) expect(opened()[1]).not.toHaveProperty(field)
   })
 
   it('allows discount codes by default and can turn them off', async () => {
@@ -1122,7 +1124,7 @@ describe('server-authoritative checkout', () => {
 
     // The same call back to the site opens the portal.
     await expect(invoke(billing.api.createPortal)(makeCtx(), { returnUrl: 'https://app/settings' })).resolves.toEqual({ url: 'https://portal/1' })
-    expect(called('POST', 'customer-sessions').map(call => call.body)).toEqual([{ customer_id: 'cus_1', return_url: 'https://app/settings' }])
+    expect(called('POST', 'customer-sessions').map(call => call.body)).toEqual([{ customer_id: 'cus_1', member_id: 'mem_owner', return_url: 'https://app/settings' }])
   })
 
   it('refuses a signed-out caller as unauthenticated before what it sent', async () => {

@@ -197,7 +197,8 @@ export interface ApplyDiscountOptions {
 
 /**
  * Pre-filled customer details for a checkout session. Every field is only a
- * default the customer can still change — the provider owns the form.
+ * default: the provider owns the form, and on Polar the customer's address is
+ * the one it was made with.
  */
 export interface CheckoutPrefill {
   /** Sent where the provider's checkout takes a name (`capabilities.prefillName`). */

@@ -9,7 +9,7 @@ navigation:
   icon: i-lucide-mail-open
 ---
 
-People can write back to your app. A contact form is the quickest way to start, and needs no email setup. With a receiving domain, people can also answer your emails, and a comment sent from a mail app lands in the right place.
+People can write back to your app. Start with a contact form, which needs no email setup. With a receiving domain, people can also answer your emails, and your code gets each answer with the person and the thread it belongs to.
 
 ## A contact form
 
@@ -57,7 +57,7 @@ In development you can skip the DNS. Resend gives every account an address like 
 
 ## Let people answer an email
 
-Give the email a reply address that knows the person and the thread:
+Give the email a reply address made for the person and the thread:
 
 ```ts [backend/comments.ts]
 await backend.email.send(ctx, {
@@ -81,7 +81,7 @@ email: {
 },
 ```
 
-You can trust `userId` and `thread`. The package lets a reply through only if it really comes from that person's own address, and their account isn't banned. A forwarded reply address is of no use to anyone else. An address works for a year after its last use.
+You can trust `userId` and `thread`. The package lets a reply through only if it comes from that person's own address, and their account isn't banned. If they forward the reply address, nobody else can use it. An address works for a year after its last use.
 
 `message` has the sender, the subject, the text, the results of the sender checks (`authentication`), and the names and sizes of attachments. To read an attachment, ask Resend for it with the message's id.
 

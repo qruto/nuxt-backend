@@ -797,7 +797,7 @@ describe('doctor', () => {
 
 describe('botid, an optional peer', () => {
   it('is found from the app\'s root, as its build would find it', async () => {
-    const { botIdInstalled } = await import('../../src/nuxt/protection')
+    const { botIdInstalled } = await import('../../src/botid')
     expect(botIdInstalled(process.cwd())).toBe(true)
     expect(botIdInstalled(tmpdir())).toBe(false)
   })

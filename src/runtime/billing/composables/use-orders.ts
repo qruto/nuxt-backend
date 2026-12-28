@@ -107,7 +107,7 @@ export function useOrders(options: UseOrdersOptions = {}): UseOrdersReturn {
   const { isPending, run } = actions
   const reader = useReaderKey()
   const pager = createProviderPager<Order>(
-    runOrders && (args => runOrders({ page: args.page, limit: args.limit })),
+    runOrders && (args => runOrders(args)),
     // The server bills the active workspace: another one is another history.
     { limit: options.limit, immediate: options.immediate, enabled: () => !signedOut.value, reader: () => reader.value },
   )

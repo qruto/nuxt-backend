@@ -356,7 +356,7 @@ export const billingTables = {
     /**
      * @deprecated Read by nothing since 0.7; a 0.7.0 package migration clears it. It stays in the
      * schema because a row 0.6 wrote still has it when 0.7 is pushed, before any migration runs, and
-     * Convex refuses a push whose schema an existing row does not match. Removed in 0.8.
+     * Convex refuses a push whose schema an existing row does not match. Kept while an app can come from 0.6.
      */
     pendingCredits: v.optional(v.array(v.object({ meterId: v.string(), amount: v.number(), externalId: v.string(), at: v.number() }))),
     updatedAt: v.number(),
@@ -377,7 +377,7 @@ export const billingTables = {
     .index('address', ['address'])
     .index('entityId', ['entityId'])
     .index('at', ['at']),
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
   billingBenefitMetadata: defineTable({
     benefitId: v.string(),
     metadata: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
@@ -426,6 +426,12 @@ export const billingTables = {
     closed: v.optional(v.number()),
     /** What refunds of part of its order took of it: the grant stays open, less that. Absent on one taken back whole, whose `closed` says it all. */
     takenBack: v.optional(v.number()),
+    /**
+     * Of a grant that came back with what was left of an earlier one: the
+     * credits the order bought, whole. A refund in part takes its share of
+     * these, not of what was left.
+     */
+    basis: v.optional(v.number()),
     /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again, unless a lapse it would have met since (a later plan grant, its subscription's end) cleared this. */
     revoked: v.optional(v.boolean()),
     /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */
@@ -444,15 +450,15 @@ export const billingTables = {
   // 0.7.0 package migrations (`adapterCustomers`, `adapterOrders`,
   // `adapterReversals`) have moved or deleted their rows, so the
   // migration reads them and a push onto a deployment that holds them
-  // passes. Removed in 0.8.
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  // passes. Kept while an app can come from 0.6.
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
   billingCommerceCustomers: defineTable({
     entityId: v.string(),
     provider: v.string(),
     customerId: v.string(),
   })
     .index('entityId_provider', ['entityId', 'provider']),
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
   billingCommerceOrders: defineTable({
     orderId: v.string(),
     provider: v.string(),
@@ -470,7 +476,7 @@ export const billingTables = {
     createdAt: v.number(),
   })
     .index('entityId_createdAt', ['entityId', 'createdAt']),
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
   billingCommerceReversals: defineTable({
     orderId: v.string(),
     kind: v.union(v.literal('refund'), v.literal('dispute')),
@@ -535,7 +541,7 @@ export const billingTables = {
     /**
      * @deprecated Written by 0.6's adapters on Stripe, Dodo and Creem, read
      * by nothing since 0.7: declared only so a push onto rows that carry it
-     * passes. The `adapterSubscriptionStates` package migration strips it. Removed in 0.8.
+     * passes. The `adapterSubscriptionStates` package migration strips it. Kept while an app can come from 0.6.
      */
     state: v.optional(v.union(v.null(), v.object({ status: v.string(), ending: v.boolean(), ended: v.boolean() }))),
   })

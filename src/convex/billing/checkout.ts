@@ -333,12 +333,14 @@ export function createCheckoutFunctions(
   }
 
   /**
-   * A workspace's name and the owner its customer is made with: the address
+   * A workspace's name and the owner its customer is made with, or a person
+   * at their account's own address. A workspace's owner's is the address
    * the app names (a prefill's, or its own resolver's), else its owner's.
    * Not the buyer's: a manager may open the first checkout and leave it, and
    * the customer stays.
    */
-  const workspaceOf = (entity: BillingEntity, profile: EntityProfile | null, prefill: CheckoutOptions['prefill']): Pick<ProviderEntity, 'name' | 'owner'> => {
+  const payerOf = (entity: BillingEntity, profile: EntityProfile | null, prefill: CheckoutOptions['prefill']): Pick<ProviderEntity, 'name' | 'owner'> => {
+    if (entity.kind === 'user' && entity.email) return { owner: { email: entity.email, ...(prefill?.name ? { name: prefill.name } : {}) } }
     if (!profile) return {}
     const named = prefill?.email || (config.resolveEntity ? entity.email : '')
     const owner = named ? { email: named, name: prefill?.name } : profile.owner && { email: profile.owner.email, name: prefill?.name || profile.owner.name }
@@ -349,7 +351,7 @@ export function createCheckoutFunctions(
   const checkoutInputOf = (entity: BillingEntity, options: Asked, terms: { productId: string, product: NonNullable<CatalogProduct>, profile: EntityProfile | null, customerId: string | null, discountCode: string | undefined, trialDays: number | undefined, openedBy: string | undefined }): Omit<CheckoutInput, 'successUrl' | 'idempotencyKey'> => ({
     productId: terms.productId,
     kind: terms.product.kind === 'plan' ? 'subscription' : 'one_time',
-    entity: { id: entity.id, kind: entity.kind, email: options.prefill?.email || entity.email || '', ...workspaceOf(entity, terms.profile, options.prefill) },
+    entity: { id: entity.id, kind: entity.kind, email: options.prefill?.email || entity.email || '', ...payerOf(entity, terms.profile, options.prefill) },
     ...(terms.customerId ? { customerId: terms.customerId } : {}),
     ...(options.prefill?.name && capabilities.prefillName ? { name: options.prefill.name } : {}),
     ...(terms.discountCode ? { discountCode: terms.discountCode } : {}),

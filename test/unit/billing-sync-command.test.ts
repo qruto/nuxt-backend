@@ -95,7 +95,7 @@ describe('billing sync — credit balances 0.6 left on Polar\'s meters', () => {
   beforeEach(() => writeFileSync(join(rootDir, 'backend/billing.generated.ts'), 'export const products = { sandbox: { polar: { products: {}, meters: { credits: { meterId: \'meter_1\', eventName: \'credits\' } } } } }\n'))
 
   it('refuses before Polar hears anything while one is not carried over: detaching a credit benefit takes its credits back', async () => {
-    const steps = deps({ balancesLeft: vi.fn(async () => true) })
+    const steps = deps({ balancesLeft: vi.fn(async () => ({ left: true, own: [] })) })
     const { exitCode, errors } = await sync(rootDir, {}, steps)
     expect(exitCode).toBe(2)
     expect(errors).toEqual([expect.objectContaining({ code: 'credits-not-carried', fix: 'npx nuxt-backend billing resync' })])
@@ -104,26 +104,32 @@ describe('billing sync — credit balances 0.6 left on Polar\'s meters', () => {
   })
 
   it('refuses a dry run as it would the sync, and syncs once none is left', async () => {
-    const steps = deps({ balancesLeft: async () => true })
+    const steps = deps({ balancesLeft: async () => ({ left: true, own: [] }) })
     expect((await sync(rootDir, { dryRun: true }, steps)).errors).toEqual([expect.objectContaining({ code: 'credits-not-carried' })])
     expect(steps.sync).not.toHaveBeenCalled()
-    expect((await sync(rootDir, {}, deps({ balancesLeft: async () => false }))).exitCode).toBe(0)
+    expect((await sync(rootDir, {}, deps({ balancesLeft: async () => null }))).exitCode).toBe(0)
   })
 
   /** How `convex run` ended: its error, with the component paths it lists for one the deployment lacks. */
   const refused = (components: string[] | null) => new ConvexCliError('convex run exited with code 1: not logged in', { code: 1, signal: null, timedOut: false, stderrTail: 'not logged in', components })
-  const answers = (...pages: Array<{ left: boolean, next: string | null } | Error>) => vi.fn(async (_rootDir: string, _args: string[]) => {
+  const answers = (...pages: Array<{ left: boolean, own: string[], next: string | null } | Error>) => vi.fn(async (_rootDir: string, _args: string[]) => {
     const page = pages.shift()!
     if (page instanceof Error) throw page
     return { stdout: `${JSON.stringify(page)}\n`, stderr: '' }
   })
 
   it('reads every page of the balances, and stops at the first one left', async () => {
-    const all = answers({ left: false, next: 'c1' }, { left: false, next: null })
-    expect(await balancesLeft(rootDir, true, ['meter_1'], all)).toBe(false)
+    const all = answers({ left: false, own: [], next: 'c1' }, { left: false, own: [], next: null })
+    expect(await balancesLeft(rootDir, true, ['meter_1'], all)).toBeNull()
     expect(all.mock.calls.map(([, args]) => args.slice(0, 4))).toEqual(Array.from({ length: 2 }, () => ['run', '--prod', '--component', 'backend']))
     expect(all.mock.calls[1]![1].at(-1)).toContain('cursor: "c1"')
-    expect(await balancesLeft(rootDir, false, ['meter_1'], answers({ left: false, next: 'c1' }, { left: true, next: null }))).toBe(true)
+    expect(await balancesLeft(rootDir, false, ['meter_1'], answers({ left: false, own: [], next: 'c1' }, { left: true, own: [], next: null }))).toEqual({ left: true, own: [] })
+  })
+
+  it('names the app\'s own entities whose credits are not carried over, which the sweep of a resync does not visit', async () => {
+    const steps = deps({ balancesLeft: (...args) => balancesLeft(args[0], args[1], args[2], answers({ left: false, own: ['studio_1', 'studio_2'], next: null })) })
+    expect((await sync(rootDir, {}, steps)).errors).toEqual([expect.objectContaining({ code: 'credits-not-carried', fix: 'npx nuxt-backend billing resync --entity studio_1,studio_2' })])
+    expect(steps.sync).not.toHaveBeenCalled()
   })
 
   it('syncs nothing when the deployment cannot be read: a guess could empty a balance', async () => {
@@ -137,7 +143,7 @@ describe('billing sync — credit balances 0.6 left on Polar\'s meters', () => {
   })
 
   it('finds none on a deployment the backend was never pushed to', async () => {
-    expect(await balancesLeft(rootDir, false, ['meter_1'], answers(refused([])))).toBe(false)
+    expect(await balancesLeft(rootDir, false, ['meter_1'], answers(refused([])))).toBeNull()
   })
 })
 
@@ -355,6 +361,22 @@ describe('billing sync --prod', () => {
     expect(steps.sync).not.toHaveBeenCalled()
     expect(output()).toContain('the deployment could not be read')
     expect(output()).toContain('--webhook')
+  })
+
+  it('never takes the key in .env.local, which is development\'s: it stops before anything is written', async () => {
+    vi.stubEnv('BILLING_ACCESS_TOKEN', undefined)
+    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_PROVIDER=stripe\nBILLING_ACCESS_TOKEN=key_of_development\n')
+    const steps = production()
+    const { exitCode } = await sync(rootDir, { environment: 'production' }, steps)
+
+    expect(exitCode).toBe(3)
+    expect(steps.sync).not.toHaveBeenCalled()
+    expect(output()).toContain('BILLING_ACCESS_TOKEN is not set in this shell (the one in .env.local is development\'s')
+    expect(output()).not.toContain('key_of_development')
+    // The sandbox still reads it there.
+    const syncAdapter = providerSync()
+    expect((await sync(rootDir, { environment: 'sandbox' }, deps({ syncAdapter, deployment: { billingProvider: 'stripe' } }))).exitCode).toBe(0)
+    expect(syncAdapter).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accessToken: 'key_of_development', provider: 'stripe' }))
   })
 
   it('refuses a dev or preview deploy key, which would put the secret on that deployment', async () => {

@@ -170,6 +170,12 @@ agent files and skills.
 | `LegalDetailView` | `UseLegalDetailReturn` |
 | `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
+## [Confirming it's you asks for the authenticator app's code](https://nuxt-backend.dev/docs/operate/releases/upgrade#confirming-its-you-asks-for-the-authenticator-apps-code)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useReauthentication({ prompt: true })` | `useReauthentication({ prompt: true })` | reshaped | only in a dialog of your own: `step` can be `two-factor`, for an account with an authenticator app. Show a field for `twoFactorCode` there and call `verifyTwoFactor()` |
+
 ## [A chat's reply can take 4,000 tokens, and Vercel's gateway checks images](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-chats-reply-can-take-4000-tokens-and-vercels-gateway-checks-images)
 
 | Was | Now | Change | Note |

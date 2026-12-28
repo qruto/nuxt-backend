@@ -109,3 +109,31 @@ describe('keys:retire', () => {
     expect((await rows()).map(row => row.privateKey)).toEqual([key(NEW, 'signing').privateKey])
   })
 })
+
+describe('authenticator apps through a rotation', () => {
+  const sealedAs = (version: number, name: string) => (version === 0 ? name : `$ba$${version}$${name}`)
+  const app = (userId: string, version: number) => t.run(ctx => ctx.db.insert('twoFactor', { userId, secret: sealedAs(version, 'key'), backupCodes: sealedAs(version, 'codes') }))
+
+  test('lists the ones under an older secret, page by page, and replaces those alone', async () => {
+    const ids = [] as string[]
+    for (let n = 0; n < 25; n++) ids.push(await app(`u${n}`, 0))
+    const fresh = await app('fresh', NEW)
+    const first = await t.query(internal.keys.sealed, { keyVersion: NEW, cursor: null })
+    const second = await t.query(internal.keys.sealed, { keyVersion: NEW, cursor: first.cursor })
+    expect([...first.rows, ...second.rows].map(row => row.id)).toEqual(ids)
+    expect(second.cursor).toBeNull()
+
+    const [one, two] = first.rows
+    const moved = await t.mutation(internal.keys.reseal, { keyVersion: NEW, rows: [
+      { id: one!.id, secret: sealedAs(NEW, 'moved'), backupCodes: sealedAs(NEW, 'moved') },
+      // Under no newer secret, or replaced since: neither is written.
+      { id: two!.id, secret: 'bare' },
+      { id: fresh, secret: sealedAs(NEW, 'late') },
+    ] })
+    expect(moved).toBe(1)
+    const rows = await t.run(ctx => ctx.db.query('twoFactor').collect())
+    expect(rows.find(row => row._id === one!.id)).toMatchObject({ secret: sealedAs(NEW, 'moved'), backupCodes: sealedAs(NEW, 'moved') })
+    expect(rows.find(row => row._id === two!.id)!.secret).toBe('key')
+    expect(rows.find(row => row._id === fresh)!.secret).toBe(sealedAs(NEW, 'key'))
+  })
+})

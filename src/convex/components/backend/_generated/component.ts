@@ -4950,7 +4950,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       personalEntity: FunctionReference<
         "query",
         "internal",
-        { userId: string },
+        { orOwned?: boolean; userId: string },
         string | null,
         Name
       >;
@@ -6182,6 +6182,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 checkoutId: string;
                 orderId: null | string;
                 provider: "polar" | "stripe" | "dodo" | "creem";
+                subscriptionId?: null | string;
                 type: "checkout.completed";
               }
             | {
@@ -6751,6 +6752,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { entityId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
         null | string,
+        Name
+      >;
+      customersOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<{
+          customerId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        }>,
         Name
       >;
       dropCheckout: FunctionReference<

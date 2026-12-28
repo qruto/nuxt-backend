@@ -9,12 +9,12 @@ navigation:
   icon: i-lucide-shield-alert
 ---
 
-When people can type prompts and upload photos, some of it will break your rules. You can do three things about it: check content before it is used, let people report what slips through, and decide about the reports.
+When people can type prompts and upload photos, some of what they send will break your rules. You can do three things about it: check content before it is used, let people report what slips through, and decide about the reports.
 
 The check is made by a second model, called a classifier, that reads content and says what is wrong with it. It needs the [`ai` key](/docs/build/ai#turn-it-on).
 
 ::warning
-A classifier makes mistakes both ways: it misses some harmful content, and flags some that is fine. Keep the report button and a way to appeal. And it only checks what you hand it. **What a model answers or draws isn't checked by itself.** [Check that yourself](#check-what-a-model-made) if your app shows it to others.
+A classifier makes mistakes both ways: it misses some harmful content, and flags some that is fine. Keep the report button and a way to appeal. It also checks only what you give it. **What a model answers or draws isn't checked by itself.** [Check that yourself](#check-what-a-model-made) if your app shows it to others.
 ::
 
 ## Check prompts
@@ -44,7 +44,7 @@ A prompt that isn't allowed is refused with `invalid_input` and the reason `cont
 | On | `moderate` | When it runs |
 |---|---|---|
 | A metered action or a stream | A function that returns `text`, `images` or both | Before any credits are reserved |
-| A chat | `true` | Before the reply. A flagged message gets no reply, is marked as failed, and costs nothing |
+| A chat | `true` | Before the reply. A flagged message costs nothing and is hidden, and a failed reply takes its place |
 | A job | A function, like an action's | As the first step, before the charge. The job fails, and the credits go back |
 
 You pay for each check, not the person. It shows up in your [costs](/docs/build/ai/models#see-what-it-cost).
@@ -132,9 +132,9 @@ ai: {
 },
 ```
 
-- **`block`** lists what is refused. Anything else is let through, and recorded. Use Llama Guard's codes [`S1` to `S14`](https://www.llama.com/docs/model-cards-and-prompt-formats/llama-guard-4/), or the [shared names](/docs/build/ai/content-safety/providers#read-the-categories) such as `hate`. Anything flagged without a code we know is always refused.
+- **`block`** lists what is refused. Anything else is let through, and recorded. Use Llama Guard's codes [`S1` to `S14`](https://www.llama.com/docs/model-cards-and-prompt-formats/llama-guard-4/), or the [shared names](/docs/build/ai/content-safety/providers#read-the-categories) such as `hate`. Anything flagged without a code the package knows is always refused.
 - **`escalate`** lists what an administrator should look at. It stands out in the console's **Moderation** tab, and is logged as an error, so your [monitoring](/docs/operate/monitoring) can alert you. It must be in `block` too.
-- **`log`** says how long to keep a record of each flag, with `DAY` from `nuxt-backend/server`: 183 days if you leave it out, which is the six months the EU's Digital Services Act gives people to complain. `false` keeps none, and then `escalate` can't be used.
+- **`log`** says how long to keep a record of each flag, with `DAY` from `nuxt-backend/server`. Left out, it is 183 days, the six months the EU's Digital Services Act gives people to complain. `false` keeps none, and then `escalate` can't be used.
 
 A record says what kind of content it was, who it came from and what was decided. It never holds the content itself.
 
@@ -183,6 +183,8 @@ The [admin console](/docs/build/auth/admin) then has a **Reports** tab, at `/adm
 Each decision needs a recent sign-in and is recorded in the [activity](/docs/build/auth/admin/audit-log).
 
 ## Let people report content
+
+Put a button next to what people may report:
 
 ```vue [app/components/ReportButton.vue]
 <script setup lang="ts">

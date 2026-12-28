@@ -41,6 +41,12 @@ export function useStorageChoice(): Ref<string | undefined> {
   ))
 }
 
+/** How many choices made on this page the ledger has not answered yet: until then it still says the choice before. */
+const detachedSaving = ref(0)
+export function useStorageSaving(): Ref<number> {
+  return tryUseNuxtApp() ? useState<number>('backend:storage-saving', () => 0) : detachedSaving
+}
+
 /** The purposes a stored value allows, or `null` when nothing was chosen. */
 export function allowedBy(value: string | undefined): StoragePurpose[] | null {
   return parseStorage(value)

@@ -1,6 +1,6 @@
 ---
 title: Run the admin console
-description: "Make yourself an administrator, then use /admin: find accounts, change roles, ban spammers, visit an account to help someone, see activity, reports, billing and system health in one place, and add tabs of your own."
+description: "Make yourself an administrator, then use /admin to find accounts, change roles, ban spammers and visit an account to help someone. The console also shows activity, reports, billing and system health, and takes tabs of your own."
 kind: how-to
 capability: auth
 api: /docs/reference/api/auth
@@ -65,8 +65,9 @@ The last column names a key of `defineBackend`, or the file a tab needs. You can
 | Turn email codes back on for a passkey-only account | `/admin/disable-passkey-only` | yes |
 | Sign someone out everywhere | `/admin/revoke-user-sessions` | no, so you can protect an account quickly |
 
-- **A ban signs the person out everywhere** and stops them from signing in until it ends. An email tells them until when, quotes your reason, and says how to contest it. Tick "Don't tell them the reason" only when they must not learn it, as in a fraud investigation: the email then says that you withhold it. The reason stays on the account for administrators.
+- **A ban signs the person out everywhere** and stops them from signing in until it ends. An email tells them until when, quotes your reason, and says how to contest it.
 - **Write the reason for the person.** Say what they did and which of your terms or which law it breaks. The EU's Digital Services Act asks for this when you suspend someone over what they posted ([Moderation](/docs/ship/compliance/moderation)).
+- **Tick "Don't tell them the reason" only when they must not learn it,** as in a fraud investigation. The email then says that you withhold it. The reason stays on the account for administrators.
 - **You can't change your own role or ban yourself,** and you can't visit another administrator.
 - **You can't change a workspace directly.** Visit one of its members instead.
 - **Everything is rate limited and recorded,** so a stolen session can't ban a thousand accounts, and the trail shows who did what.
@@ -77,7 +78,7 @@ Before you turn email codes back on for someone who lost their passkey, check th
 
 ## Visit an account
 
-To help someone, you often need to see what they see. "Impersonate" in the Users tab turns your session into a visit to their account. You see the app exactly as they do, with a notice on top that says whose account it is and has a button to stop.
+To help someone, look at the app from their account. "Impersonate" in the Users tab turns your session into a visit to it. You see the app exactly as they do, with a notice on top that says whose account it is and has a button to stop.
 
 - **Thirty minutes at most.** Then the visit ends by itself.
 - **Never to another administrator.** The console refuses with reason `admin_target`.
@@ -151,7 +152,7 @@ They refuse anyone who isn't an administrator at that moment, so a demoted admin
 
 ## Add your own admin tabs
 
-Your team needs tools that nobody else should see: a list to approve, a number to watch. You don't need a second app for them. A page under `app/pages/admin/` becomes a tab of the console:
+Keep the tools that only your team should see, such as a list to approve, in the console. A page under `app/pages/admin/` becomes a tab:
 
 ```vue [app/pages/admin/pulse.vue]
 <script setup lang="ts">
@@ -226,7 +227,7 @@ test('only an administrator reads the pulse', async () => {
 
 ## Choose who is an administrator
 
-The `admin` role is the simplest choice. You can also name other roles in `adminRoles`, or single accounts by id in `adminUserIds`:
+By default, everyone with the `admin` role is an administrator. You can also name other roles in `adminRoles`, or single accounts by id in `adminUserIds`:
 
 ```ts [backend/backend.ts]
 export const backend = defineBackend({

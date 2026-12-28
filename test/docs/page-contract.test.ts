@@ -32,6 +32,20 @@ describe('house style', () => {
   })
 })
 
+describe('callouts', () => {
+  const CALLOUT = /^(:{2,})(?:note|tip|warning|caution)[^\n]*\n([\s\S]*?)^\1[ \t]*$/gm
+  /** A line of plain text: no list item, table row, quote, heading, fence or component. */
+  const isProse = (line = '') => line !== '' && !/^\s*(?:[-*] |[|>#]|\d+\.|```|:{2,}|---)/.test(line)
+
+  it.each(handWritten)('%s keeps each callout\'s text in one paragraph, since the callout runs two together', (file) => {
+    const joined = [...read(file).matchAll(CALLOUT)].flatMap(([, , body]) => {
+      const lines = body!.replace(/^```[\s\S]+?^```/gm, '```').split('\n')
+      return lines.filter((line, index) => line === '' && isProse(lines[index - 1]) && isProse(lines[index + 1])).map((_, index) => `${index}: ${body!.slice(0, 60)}`)
+    })
+    expect(joined).toEqual([])
+  })
+})
+
 describe('kinds', () => {
   const KINDS = ['landing', 'tutorial', 'how-to', 'concept', 'recipe', 'reference']
 

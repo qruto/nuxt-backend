@@ -364,7 +364,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     await registerSweep(ctx)
     const referrer = await rewards.recipientOf(ctx, claimed.referrerId).catch(() => null)
     // The app records it: the referrer's activity never names who signed up.
-    if (referrer) await options.billing.recordEvent(ctx, referrer.entityId, { type: 'referral.claimed', actor: null, targetId: claimed.id })
+    if (referrer && referrer !== 'no_workspace') await options.billing.recordEvent(ctx, referrer.entityId, { type: 'referral.claimed', actor: null, targetId: claimed.id })
     return { claimed: true }
   }
 
@@ -480,6 +480,11 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     // The referrer's account is gone or banned: nobody to pay.
     if (!to) {
       await ctx.runMutation(refs.voidReferral, { id, reason: 'account_erased' })
+      return
+    }
+    // No workspace of theirs to pay into now: their next sign-in makes one, and the slot stays theirs until then.
+    if (to === 'no_workspace') {
+      await ctx.runMutation(refs.deferReward, { id, until: Date.now() + DAY_MS })
       return
     }
     if (!referral.grant?.done) {

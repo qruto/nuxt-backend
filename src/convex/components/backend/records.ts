@@ -59,6 +59,16 @@ export const customerOf = query({
   handler: (ctx, { entityId, provider }) => customerIdOf(ctx, entityId, provider),
 })
 
+/** Every customer the entity has not lost, at any provider: an erasure goes through them all. Several at one, where two first checkouts each made one. */
+export const customersOf = query({
+  args: { entityId: v.string() },
+  returns: v.array(v.object({ provider: vBillingProvider, customerId: v.string() })),
+  handler: async (ctx, { entityId }) => {
+    const links = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).collect()
+    return links.filter(link => link.deletedAt === undefined).map(({ provider, customerId }) => ({ provider, customerId }))
+  },
+})
+
 /** The entities a customer pays for: one, or several where the provider knows a customer by the address (Dodo, Creem). */
 export const customerEntities = query({
   args: { provider: vBillingProvider, customerId: v.string() },

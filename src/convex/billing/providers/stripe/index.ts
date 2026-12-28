@@ -334,7 +334,7 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     catalog: {
       // What the package calls a product is a Stripe price: the id a checkout is opened with.
       list: () => everyStripePage(call, { operation: 'price list', path: 'prices', query: { expand: ['data.product', 'data.currency_options'] }, read: stripeProductOf }),
-      // A product and its price, the catalog key as the price's lookup key. A price cannot change its amount: a new one takes the key over and the old one is archived.
+      // A product and its price, the catalog key as the price's lookup key. A price cannot change its amount: a new one takes the key over, and the old one still sells until `archive`.
       upsert: async (product) => {
         const price = solePrice('Stripe', product)
         const read = product.id ? await get('price read', `prices/${id(product.id)}`, { expand: ['product'] }) : undefined
@@ -355,7 +355,6 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
           transfer_lookup_key: true,
           metadata: { key: product.key },
         })
-        if (held) await post('price archive', `prices/${id(held.id)}`, { active: false })
         return readAs('price creation', stripeProductOf({ ...created, product: { name: product.name, active: true } }))
       },
       archive: async (priceId) => {

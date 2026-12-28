@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { busyAttributes } from '../../core/a11y'
 import type { ReauthenticateCodeProps } from '../../parts'
-import { injectReauthenticateDialogContext } from './reauthenticate'
+import { codeState, injectReauthenticateDialogContext } from './reauthenticate'
 
 /** `<ReauthenticateDialog>`'s code step: where the code went, the code field, and verify or back. */
 defineOptions({ name: 'ReauthenticateCode' })
-const props = defineProps<ReauthenticateCodeProps>()
+defineProps<ReauthenticateCodeProps>()
 const view = injectReauthenticateDialogContext('ReauthenticateCode')
 const { t } = view.labels
-
-const invalidCode = () => props.flow.error.value?.code === 'invalid_input' && (props.flow.error.value.data as { field?: unknown }).field === 'otp'
-const describedBy = () => [view.sentId, ...(invalidCode() && view.describesError() ? [view.errorId] : [])].join(' ')
 </script>
 
 <template>
@@ -35,9 +32,7 @@ const describedBy = () => [view.sentId, ...(invalidCode() && view.describesError
         inputmode="numeric"
         autocomplete="one-time-code"
         required
-        :aria-invalid="invalidCode() ? 'true' : undefined"
-        :data-invalid="invalidCode() ? '' : undefined"
-        :aria-describedby="describedBy()"
+        v-bind="codeState(flow, view, 'otp')"
       >
     </label>
     <button

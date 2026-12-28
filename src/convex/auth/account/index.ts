@@ -124,6 +124,8 @@ export interface SetupAccountOptions {
   audit?: EventTrail
   /** Your own tables, by a key of yours: what each holds, and how it is exported and erased. */
   sources?: Record<string, AccountDataSource>
+  /** The app's `'user:deleted'` hook: the last participant of an account's erasure. @internal */
+  onUserDeleted?: (ctx: GenericActionCtx<GenericDataModel>, user: { id: string, email: string, name: string }) => Promise<void>
   /**
    * The documents and opt-ins people agree to, by kind, each with its
    * version: `{ terms: { version: '2026-10-01', url: '/terms', required: true } }`.
@@ -250,6 +252,8 @@ export interface AccountErasureTarget {
   userId?: string
   email?: string
   workspaceId?: string
+  /** The name of an account that is gone already, for the `'user:deleted'` hook. @internal */
+  name?: string
 }
 
 /** The context an erasure starts from: a mutation's or an action's. */
@@ -268,6 +272,8 @@ const vErasureArgs = v.object({
   userId: v.optional(v.string()),
   email: v.optional(v.string()),
   workspaceId: v.optional(v.string()),
+  /** The account's name, for the app's hook: gone with the account by a late round. */
+  name: v.optional(v.string()),
   /** The workspaces that go with the account (or the one the erasure is for), and the ones it leaves: absent in the call scheduled for the end of a grace period. */
   deleted: v.optional(v.array(v.string())),
   left: v.optional(v.array(v.string())),
@@ -610,7 +616,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
   // The scaffold's `runErasure`, by the module name every account function goes by.
   const eraseByName = makeFunctionReference<'action', ErasureArgs>(ERASE_ACCOUNT_FUNCTION) as unknown as FunctionReference<'action', 'internal', ErasureArgs>
-  const appPart = Boolean(options.billing || options.email || sources.some(([, source]) => source.forget))
+  const { onUserDeleted } = options
+  const appPart = Boolean(options.billing || options.email || onUserDeleted || sources.some(([, source]) => source.forget))
 
   /** The app's participants of one erasure, by name, in the order they run. */
   const participantsOf = (args: ErasureArgs): Participant[] => {
@@ -634,6 +641,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
         throw new Error(`the ${key} source answered "not done" ${SOURCE_BATCHES_MAX} times in a row`)
       }])
     }
+    // Last: a hook that throws holds back nothing the package erases.
+    if (onUserDeleted && userId) participants.push(['user:deleted', ctx => onUserDeleted(ctx, { id: userId, email: email ?? '', name: args.name ?? '' })])
     return participants
   }
 
@@ -644,8 +653,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
 
   /** Schedule a kept plan's next round at `at`, noted like a deletion's end. */
-  const scheduleRound = async (ctx: AccountWriteCtx, plan: ErasureTarget & ErasurePlanState, round: number, at: number): Promise<void> => {
-    await ctx.scheduler.runAt(at, eraseByName, { ...targetOf(plan), deleted: plan.deleted, left: plan.left, done: plan.done, round })
+  const scheduleRound = async (ctx: AccountWriteCtx, plan: ErasureTarget & ErasurePlanState, round: number, at: number, name?: string): Promise<void> => {
+    await ctx.scheduler.runAt(at, eraseByName, { ...targetOf(plan), ...(name ? { name } : {}), deleted: plan.deleted, left: plan.left, done: plan.done, round })
     await ctx.runMutation(refs.erasures.timePlan, { ...targetOf(plan), timer: ERASE_ACCOUNT_FUNCTION })
   }
 
@@ -671,8 +680,16 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     }
   }
 
+  /** The account's name, read for the app's hook before the erasure takes it. */
+  const nameOf = async (ctx: Pick<AccountWriteCtx, 'runQuery'>, userId: string | undefined): Promise<string | undefined> => {
+    if (!onUserDeleted || !userId) return undefined
+    const user = await ctx.runQuery(refs.adapter.findOne, { model: 'user', where: [{ field: '_id', value: userId }] }) as { name?: string | null } | null
+    return user?.name ?? undefined
+  }
+
   /** The end of a grace period: erase the account unless its deletion was cancelled meanwhile. */
   const finishDue = async (ctx: AccountWriteCtx, userId: string): Promise<null> => {
+    const name = await nameOf(ctx, userId)
     const plan = await ctx.runMutation(refs.account.forgetDue, { userId, ...await fromApp() })
     if (plan && 'postponed' in plan) {
       // It became the only owner of a workspace others belong to: erasing it now would leave them without one.
@@ -680,7 +697,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
       logBackend('warn', 'account.deletion_postponed', `An account's deletion waits a day: it is the only owner of ${plan.postponed.length} workspace(s) others belong to.`)
       return null
     }
-    if (plan) await startAppPart(ctx, { userId, ...(plan.email ? { email: plan.email } : {}), deleted: plan.deleted, left: plan.left })
+    if (plan) await startAppPart(ctx, { userId, ...(plan.email ? { email: plan.email } : {}), ...(name ? { name } : {}), deleted: plan.deleted, left: plan.left })
     return null
   }
 
@@ -737,7 +754,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const round = args.round ?? 1
     const plan = { ...target, deleted: args.deleted ?? [], left: args.left ?? [], done, failed, rounds: round }
     await ctx.runMutation(refs.erasures.keepFailure, plan)
-    if (round <= ERASURE_LATE_ROUNDS) await scheduleRound(ctx, plan, round + 1, Date.now() + lateRetryMs(round))
+    if (round <= ERASURE_LATE_ROUNDS) await scheduleRound(ctx, plan, round + 1, Date.now() + lateRetryMs(round), args.name)
     else logBackend('error', 'account.erasure_failed', `An account's erasure still fails at ${failed.join(', ')} after ${round} rounds; its plan is kept: run \`npx convex run backend:runErasure '{"retryFailed":true}'\` once the cause is fixed.`)
   }
 
@@ -761,12 +778,14 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
 
   const forget: Account['forget'] = async (ctx, target) => {
+    const name = target.name ?? await nameOf(ctx, target.userId)
     const plan = await ctx.runMutation(refs.account.forget, { ...targetOf(target), ...await fromApp() })
     // Run again after its app part gave up: what that part was meant to erase, not what is left to work out.
     const kept = appPart ? await ctx.runQuery(refs.erasures.failure, targetOf(target)) : null
     await startAppPart(ctx, {
       ...targetOf(target),
       ...(plan.email ? { email: plan.email } : {}),
+      ...(name ? { name } : {}),
       deleted: [...new Set([...plan.deleted, ...kept?.deleted ?? []])],
       left: [...new Set([...plan.left, ...kept?.left ?? []])],
       ...(kept ? { done: kept.done, round: 1 } : {}),

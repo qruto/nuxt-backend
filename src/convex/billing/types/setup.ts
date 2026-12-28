@@ -153,7 +153,7 @@ export interface BillingComponents {
       countBought: FunctionReference<'query', 'internal', { purchaserUserId: string, since: number, pendingSince: number, excludeGiftId?: string }, { count: number, oldest: number | null }>
       get: FunctionReference<'query', 'internal', { giftId: string }, Gift | null>
       getByOrder: FunctionReference<'query', 'internal', { billingOrderId: string }, Gift | null>
-      personalEntity: FunctionReference<'query', 'internal', { userId: string }, string | null>
+      personalEntity: FunctionReference<'query', 'internal', { userId: string, orOwned?: boolean }, string | null>
       listByPurchaser: FunctionReference<'query', 'internal', { purchaserUserId: string }, Gift[]>
       countToAddress: FunctionReference<'query', 'internal', { email: string, since: number, pendingSince: number, excludeGiftId?: string }, number>
       markDelivered: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>

@@ -1,6 +1,6 @@
 ---
 title: "Ship to production"
-description: "Take your app live with one command, check it with doctor --prod and the launch checklist, know what protects it, and find out which laws reach it."
+description: "Take your app live with one command, check production with doctor and a launch checklist, and see what protects your app and which laws apply to it."
 kind: how-to
 capability: hosting
 source: src/cli/posture.ts
@@ -13,7 +13,7 @@ navigation:
   icon: i-lucide-compass
 ---
 
-Your app works on your machine. This tab takes it to real people. In most cases it is two commands:
+This tab takes your app from your machine to real people. Two commands do most of the work:
 
 ```bash
 npx nuxt-backend deploy         # sets up production
@@ -22,7 +22,7 @@ npx nuxt-backend doctor --prod  # says what is still missing
 
 ## The way to launch
 
-1. **Open the accounts** you need: [Convex](/docs/build/data/convex) for the backend, a host such as [Vercel](/docs/ship/deploy/vercel), [Resend](/docs/build/email/resend) for email, and a [billing provider](/docs/build/billing/providers) if you sell something. Start two weeks early, because a billing provider looks at your business first.
+1. **Open the accounts** you need: [Convex](/docs/build/data/convex) for the backend, a host such as [Vercel](/docs/ship/deploy/vercel), [Resend](/docs/build/email/resend) for email, and a [billing provider](/docs/build/billing/providers) if you sell something. Start two weeks early, because a billing provider reviews your business first.
 2. **Deploy.** [One command](/docs/ship/deploy) sets up production. You can run it again whenever you have the next key.
 3. **Check the law.** Put your [privacy notice and terms](/docs/ship/compliance/privacy) online, and look up [what else](/docs/ship/compliance) your app needs.
 4. **Go through the [checklist](#prepare-for-launch).** The command finds most problems. The list has the rest.
@@ -32,13 +32,15 @@ Afterwards, [Operate](/docs/operate) helps you run it: errors, backups, switches
 
 ## Prepare for launch
 
-Before real people, real money and real email, do two things. Run one command, which checks production for you:
+Before you open to real people, run the command that checks production for you:
 
 ```bash
 npx nuxt-backend doctor --prod
 ```
 
-Then go through [the list](#the-list) of what no command can see. Each thing the command checks is a **finding** with a name, such as `site-https`. A `fail` means: don't launch yet. A `warn` asks you to look. [Diagnostics](/docs/reference/cli/diagnostics) says how to fix each one.
+Then go through [the list](#the-list) of what no command can see.
+
+Each thing the command checks is a **finding** with a name, such as `site-https`. A `fail` means you shouldn't launch yet. A `warn` asks you to look. [Diagnostics](/docs/reference/cli/diagnostics) says how to fix each one.
 
 ### What `--prod` fails on
 
@@ -79,7 +81,7 @@ The command also reads some of production's values, and opens your site as a vis
 | `email-reputation` | In the last 7 days, more than 4% of emails bounced or more than 0.08% were marked as spam, on 100 sends or more | Either is past half its limit |
 | `email-quota` | | Your email plan has a daily limit |
 | `billing-catalog-production` | Something in your catalog has no live id | The same on a `sandbox` |
-| `site-https` | The site redirects to plain HTTP | There is no HSTS, or it redirects to another address |
+| `site-https` | The site redirects to plain HTTP | There is no HSTS header, or the site redirects to another address |
 | `site-csp` | The security headers block the backend | There are none |
 | `site-backend-url` | The site talks to another deployment, such as development's | The page doesn't say which |
 | `site-gated-page` | A stranger gets a private page from a cache | The page answers, instead of sending them to sign in |
@@ -209,7 +211,7 @@ Run `npx nuxt-backend doctor --prod` again after every change of a value. [Monit
   :::
 
   :::card{icon="i-lucide-rotate-ccw-key" title="Secrets" to="/docs/ship/security/secrets"}
-  Where each one lives, and how to change it without an outage.
+  Where each one is kept, and how to change it without an outage.
   :::
 ::
 

@@ -610,7 +610,7 @@ export const FINDING_DOCS = {
     checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions (`export * from \'nuxt-backend/api\'`, or a list of them), read from the source without running it; and no file of the 0.6 layout (`auth.ts`, `billing.ts`, `functions.ts`, the three `*.generated.ts` and the rest) is left beside it. No finding before there is a functions directory, or in Convex Auth mode. An app still laid out as 0.6 laid it out has no `backend.ts`, and the finding names `npx nuxt-backend upgrade`.',
     fails: 'the file is missing, calls no `defineBackend`, or exports no packaged function',
     why: 'Without the call every packaged function refuses with `unavailable`, and without the export the deployment has none of them. A 0.6 file left beside it deploys its functions a second time and builds its domain again.',
-    fix: 'Run `npx nuxt-backend init` for a missing file. Move each 0.6 file\'s options into `defineBackend`, then delete the file ([Project files](/docs/reference/configuration/project-files#from-06)).',
+    fix: 'Run `npx nuxt-backend init` for a missing file. Move each 0.6 file\'s options into `defineBackend`, then delete the file ([Where the 0.6 files went](/docs/operate/releases/upgrade#where-the-06-files-went)).',
   },
   'config-file': {
     checks: '`<functions dir>/config.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.pages`, `auth` included) and the brand and labels `app.config` sets (`backend.brand`, `backend.labels`), read as the module reads them. Missing or out of date warns. No finding before there is a functions directory, in Convex Auth mode, or when `nuxt.config` cannot be loaded.',

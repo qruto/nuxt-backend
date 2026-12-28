@@ -337,16 +337,15 @@ describe('nuxt-backend deploy, the command', () => {
     expect(added.map(call => call.args)).toEqual([
       ['env', 'add', 'NUXT_PUBLIC_BACKEND_URL', 'production'],
       ['env', 'add', 'CONVEX_DEPLOY_KEY', 'production'],
-      ['env', 'add', 'PROTECTION_PROOF_SECRET', 'production'],
     ])
-    expect(added.map(call => call.stdin).slice(0, 2)).toEqual([CLOUD, DEPLOY_KEY])
-    expect(added[2]!.stdin).toBe(production.env.get('PROTECTION_PROOF_SECRET'))
+    expect(added.map(call => call.stdin)).toEqual([CLOUD, DEPLOY_KEY])
+    // This app has no botid installed, so it signs no proof, and production is not told to ask for one.
+    expect(production.env.has('PROTECTION_PROOF_SECRET')).toBe(false)
     const { data: report } = JSON.parse(stdout.at(-1)!) as Envelope<DeployReport>
     expect(report.host).toBe('vercel')
     expect(report.doctor).not.toBeNull()
     // doctor --prod gates the exit code, and what it misses here is a key only a person has.
     expect(process.exitCode).toBe(report.doctor!.fail > 0 ? 3 : undefined)
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain('host-deploy-key-secret')
-    expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(production.env.get('PROTECTION_PROOF_SECRET')!)
   }, 60_000)
 })

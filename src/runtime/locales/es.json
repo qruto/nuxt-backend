@@ -211,6 +211,12 @@
       "code": "Código de verificación",
       "verify": "Confirmar",
       "verifying": "Confirmando…",
+      "twoFactorIntro": "Introduce el código de 6 dígitos de tu app de autenticación.",
+      "twoFactorBackupIntro": "Introduce uno de los códigos de respaldo que guardaste al activar la app de autenticación. Cada uno sirve una vez.",
+      "twoFactorCode": "Código de autenticación",
+      "twoFactorBackupCode": "Código de respaldo",
+      "twoFactorUseBackup": "Usar un código de respaldo",
+      "twoFactorUseApp": "Usar la app de autenticación",
       "back": "Atrás",
       "cancel": "Cancelar"
     },

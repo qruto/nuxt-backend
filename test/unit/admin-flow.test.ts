@@ -324,3 +324,55 @@ describe('Better Auth\'s admin routes on a sandbox deployment', () => {
     expect((await flow.post('/admin/ban-user', { userId: ada.userId }, { cookie: root.cookie })).status).toBe(200)
   })
 })
+
+describe('an account\'s sessions, as an administrator reads them', () => {
+  it('answers no token, and a handle that signs nobody in', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const other = await flow.signedIn('other@example.com', { role: 'admin' })
+    const response = await flow.post('/admin/list-user-sessions', { userId: other.userId }, { cookie: root.cookie })
+    expect(response.status).toBe(200)
+    const text = await response.text()
+    expect(text).not.toContain(other.token)
+    const [session] = (JSON.parse(text) as { sessions: Array<{ token: string, userId: string }> }).sessions
+    expect(session!.userId).toBe(other.userId)
+    expect(await (await flow.get('/get-session', { bearer: session!.token })).json()).toBeNull()
+  })
+
+  it('ends the session a handle names, and no other', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const laptop = await flow.signedIn('ada@example.com')
+    const { sessions } = await (await flow.post('/admin/list-user-sessions', { userId: laptop.userId }, { cookie: root.cookie })).json() as { sessions: Array<{ token: string }> }
+    expect((await flow.post('/admin/revoke-user-session', { sessionToken: sessions[0]!.token }, { cookie: root.cookie })).status).toBe(200)
+    expect(flow.db.session!.map(session => session.token)).toEqual([root.token])
+    // A handle whose session is gone ends nothing.
+    expect((await flow.post('/admin/revoke-user-session', { sessionToken: sessions[0]!.token }, { cookie: root.cookie })).status).toBe(200)
+    expect(flow.db.session!.map(session => session.token)).toEqual([root.token])
+  })
+})
+
+describe('the account fields an administrator may write', () => {
+  it.each([
+    ['passkeyOnly', { passkeyOnly: true }],
+    ['recoveryCodeHash', { recoveryCodeHash: 'chosen-by-the-caller' }],
+    ['recoveryCodeHash', { name: 'Ada', recoveryCodeHash: null }],
+    ['twoFactorEnabled', { twoFactorEnabled: false }],
+  ])('refuses %s, which only its plugin\'s routes write', async (field, data) => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const other = await flow.signedIn('other@example.com', { role: 'admin' })
+    const before = { ...flow.db.user!.find(user => user.id === other.userId) }
+    expect(await refusal(await flow.post('/admin/update-user', { userId: other.userId, data }, { cookie: root.cookie }))).toMatchObject({ code: 'invalid_input', data: { field } })
+    expect(flow.db.user!.find(user => user.id === other.userId)).toEqual(before)
+    expect(await refusal(await flow.post('/admin/create-user', { email: 'new@example.com', name: 'New', data }, { cookie: root.cookie }))).toMatchObject({ code: 'invalid_input', data: { field } })
+  })
+
+  it('still writes a name, a ban and a role', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@example.com')
+    expect((await flow.post('/admin/update-user', { userId: ada.userId, data: { name: 'Ada L.', role: 'admin', banned: false } }, { cookie: root.cookie })).status).toBe(200)
+    expect(flow.db.user!.find(user => user.id === ada.userId)).toMatchObject({ name: 'Ada L.', role: 'admin', banned: false })
+  })
+})

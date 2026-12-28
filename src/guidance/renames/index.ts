@@ -41,6 +41,7 @@ import { MCP_RENAMES } from './0.7/mcp'
 import * as SECTIONS from './0.7/sections'
 import { SAFETY_RENAMES } from './0.7/safety'
 import { AI_RENAMES } from './0.8/ai'
+import { REAUTHENTICATION_RENAMES } from './0.8/auth'
 import { DEVTOOLS_RENAMES } from './0.8/devtools'
 import { HEADLESS_RENAMES } from './0.8/headless'
 import { LIMITS_RENAMES } from './0.8/limits'
@@ -151,7 +152,7 @@ function inPageOrder(order: readonly string[], entries: readonly Rename[]): Rena
 }
 
 /** Every rename, newest release first, and a release's sections in the order of the Upgrade page. */
-export const RENAMES: readonly Rename[] = [...AI_RENAMES, ...HEADLESS_RENAMES, ...LIMITS_RENAMES, ...DEVTOOLS_RENAMES, ...inPageOrder(ORDER_0_7, [
+export const RENAMES: readonly Rename[] = [...REAUTHENTICATION_RENAMES, ...AI_RENAMES, ...HEADLESS_RENAMES, ...LIMITS_RENAMES, ...DEVTOOLS_RENAMES, ...inPageOrder(ORDER_0_7, [
   ...CONFIG_RENAMES,
   ...DATA_RENAMES,
   ...BILLING_RENAMES,

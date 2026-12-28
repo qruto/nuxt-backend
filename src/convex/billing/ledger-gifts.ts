@@ -87,7 +87,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
     const session = await adapterCall('gift checkout', () => adapter.client().createCheckout({
       productId: input.productId,
       kind: 'one_time',
-      entity: { id: input.entityId, kind: context.billTo === 'user' ? 'user' : 'workspace', email: input.email ?? '', ...(input.workspace ? { name: input.workspace } : {}) },
+      entity: { id: input.entityId, kind: context.billTo === 'user' ? 'user' : 'workspace', email: input.email ?? '', ...(input.workspace ? { name: input.workspace } : {}), ...(context.billTo === 'user' && input.email ? { owner: { email: input.email } } : {}) },
       ...(customerId ? { customerId } : {}),
       ...(input.currency && context.capabilities.currencies ? { currency: input.currency } : {}),
       // The return carries the key the checkout is recorded under, so the buyer's return settles it.

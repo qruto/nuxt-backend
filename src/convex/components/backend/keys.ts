@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
-import { internalMutation, type MutationCtx } from './_generated/server.js'
+import { internalMutation, internalQuery, type MutationCtx } from './_generated/server.js'
 import { keySecretVersion } from '../../core/secrets.js'
 
 /**
@@ -17,7 +17,8 @@ import { keySecretVersion } from '../../core/secrets.js'
  * --component backend keys:rotate`), with the deployment's admin key. Both
  * take the version of the secret that signs now and leave its key alone: a
  * second key for the same version is what Convex would refuse, so keys never
- * rotate without the secret.
+ * rotate without the secret. `sealed` and `reseal` are the same command's:
+ * they move people's authenticator apps to the new secret.
  */
 
 /** The most keys a deployment holds: one signing, a few rotated out. A bound for the reads below. */
@@ -68,5 +69,55 @@ export const retire = internalMutation({
     const older = keys.filter(key => keySecretVersion(key.privateKey) < keyVersion)
     for (const key of older) await ctx.db.delete('jwks', key._id)
     return { removed: older.length, signing: keys.length - older.length }
+  },
+})
+
+/** The accounts one page of {@link sealed} reads: few enough that their replacements fit one command's arguments. */
+const SEALED_PAGE = 20
+
+/**
+ * A page of the authenticator keys and backup codes still encrypted with a
+ * secret before `keyVersion`, as they are stored. `env rotate` encrypts them
+ * with the current secret ({@link reseal}) before the older one retires.
+ */
+export const sealed = internalQuery({
+  args: { keyVersion: v.number(), cursor: v.union(v.string(), v.null()) },
+  returns: v.object({
+    rows: v.array(v.object({ id: v.id('twoFactor'), secret: v.optional(v.string()), backupCodes: v.optional(v.string()) })),
+    cursor: v.union(v.string(), v.null()),
+  }),
+  handler: async (ctx, { keyVersion, cursor }) => {
+    const { page, isDone, continueCursor } = await ctx.db.query('twoFactor').paginate({ cursor, numItems: SEALED_PAGE })
+    const isOlder = (value: string) => keySecretVersion(value) < keyVersion
+    const rows = page.filter(row => isOlder(row.secret) || isOlder(row.backupCodes)).map(({ _id, secret, backupCodes }) => ({
+      id: _id,
+      ...(isOlder(secret) ? { secret } : {}),
+      ...(isOlder(backupCodes) ? { backupCodes } : {}),
+    }))
+    return { rows, cursor: isDone ? null : continueCursor }
+  },
+})
+
+/**
+ * Replace authenticator keys and backup codes with the same ones encrypted
+ * with the secret of `keyVersion`. One written since it was read, which is
+ * under that secret already, stays as it is, and so does a replacement that
+ * is not. Answers how many accounts changed.
+ */
+export const reseal = internalMutation({
+  args: { keyVersion: v.number(), rows: v.array(v.object({ id: v.id('twoFactor'), secret: v.optional(v.string()), backupCodes: v.optional(v.string()) })) },
+  returns: v.number(),
+  handler: async (ctx, { keyVersion, rows }) => {
+    const replaces = (next: string | undefined, held: string): next is string => next !== undefined && keySecretVersion(next) === keyVersion && keySecretVersion(held) < keyVersion
+    let changed = 0
+    for (const { id, secret, backupCodes } of rows) {
+      const held = await ctx.db.get('twoFactor', id)
+      if (!held) continue
+      const patch = { ...(replaces(secret, held.secret) ? { secret } : {}), ...(replaces(backupCodes, held.backupCodes) ? { backupCodes } : {}) }
+      if (Object.keys(patch).length === 0) continue
+      await ctx.db.patch('twoFactor', id, patch)
+      changed++
+    }
+    return changed
   },
 })

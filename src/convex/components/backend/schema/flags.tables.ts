@@ -15,11 +15,11 @@ export const vFlagOverride = v.object({
  * An override as the table holds it. `winner` is 0.6's experiment winner,
  * which nothing reads since 0.7: declared only until the 0.7.0 package
  * migration `flagWinners` has removed it from every row, so a push onto a
- * deployment that holds one passes. Removed in 0.8.
+ * deployment that holds one passes. Kept while an app can come from 0.6.
  */
 const vStoredFlagOverride = v.object({
   ...vFlagOverride.fields,
-  /** @deprecated Read by nothing since 0.7; removed by a 0.7.0 package migration. Removed in 0.8. */
+  /** @deprecated Read by nothing since 0.7; removed by a 0.7.0 package migration. Kept while an app can come from 0.6. */
   winner: v.optional(v.string()),
 })
 

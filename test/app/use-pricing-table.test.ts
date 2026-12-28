@@ -254,6 +254,15 @@ describe('usePricingTable: what a plan\'s button does', () => {
     expect(onPlanChanged).toHaveBeenCalledExactlyOnceWith('team')
   })
 
+  it('switches to the price the confirmation named, whatever interval the table shows by then', async () => {
+    const backend = buyer(PRICING, subscriptionRead('starter', { interval: 'month' }))
+    const table = await read()
+    table.change.open({ plan: 'pro', interval: 'month', price: '$9' } as never)
+    table.setInterval('year')
+    await table.change.options.confirm(table.change.target.value!)
+    expect(backend.callsTo('backend:changePlan')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month' })])
+  })
+
   it('checks a gifted plan\'s holder out, since the provider switches no pass, its own plan\'s card an offer too', async () => {
     const backend = buyer(PRICING, passOn('pro'))
     const table = await read()

@@ -70,7 +70,7 @@ It is one of the [app notices](/docs/build/ui/app-shell#notices), and only peopl
 
 ## Spend credits in your functions
 
-For a quick piece of work, take the credits and go:
+For short work that rarely fails, take the credits before you start:
 
 ```ts [backend/strips.ts]
 import { v } from 'convex/values'
@@ -170,7 +170,7 @@ Never pass a `userId` that came from the browser. Anyone could spend someone els
 
 | Refused as | Because |
 |---|---|
-| `insufficient_credits` | Too few are left. It carries `need` and `balance` |
+| `insufficient_credits` | Too few are left. The error includes `need` and `balance` |
 | `not_ready` (`not_synced`) | The balance isn't known yet. Try again |
 | `forbidden` | Not a member any more, or an administrator visiting the account |
 
@@ -196,7 +196,7 @@ test('an admin visiting an account can\'t spend its credits', async () => {
 
 ## Out of credits
 
-When a function needs more than is left, it refuses with `insufficient_credits`, and says how much was needed:
+When a function needs more than is left, it refuses with `insufficient_credits`, and says how much was needed. Offer the pack that covers it:
 
 ```vue [app/components/OutOfCredits.vue]
 <script setup lang="ts">
@@ -234,9 +234,11 @@ const pack = computed(() => packFor(props.need - props.balance, 'credits'))
 
 With `rollover: true` in a plan's `credits`, what is left stays. While a payment is failing, a plan gives no new credits.
 
+A plan gives its credits once per paid period. Someone who switches away and back within the period gets back what they had left, not a new allowance.
+
 ### Grant credits every month on a yearly plan
 
-A whole year of credits at once is a lot to hand out, and easy to use up in a week. `meterCycle: 'month'` spreads them:
+A yearly plan grants a whole year of credits at once, and someone can use them all in the first week. `meterCycle: 'month'` spreads them:
 
 ```ts [backend/billing.catalog.ts]
 creator: {
@@ -268,7 +270,7 @@ plans: {
 features: { overage: { description: 'Go on past your credits' } },
 ```
 
-Then allow it when you spend:
+Then allow it when you spend, with `allowOverage`:
 
 ```ts [backend/chapters.ts]
 import { v } from 'convex/values'
@@ -300,7 +302,7 @@ export const generateChapter = member.action({
 Someone who used 520 of 500 credits pays for 20. Show them where they stand with `useCredits().overage`, so the bill is no surprise.
 
 ::warning
-Allow it only for plans with a `usage` price. Without one the balance goes below zero and nobody pays. And `cap` limits the bill, not the use: past it your customer goes on for free. To stop them, refuse in your own function.
+Allow it only for plans with a `usage` price. Without one the balance goes below zero and nobody pays. `cap` limits the bill, not the use: past it your customer goes on for free. To stop them, refuse in your own function.
 ::
 
 ## Good to know
@@ -309,11 +311,10 @@ Allow it only for plans with a `usage` price. Without one the balance goes below
 - **Credits stay where they are.** They can't be moved to another workspace or paid out. To give some to someone else, sell them as a [gift](/docs/build/growth/offers/gifts).
 - **A refund takes the order's credits back**, in the same share as the money and as far as they are still there ([Credits after a refund](/docs/build/billing/subscriptions/orders#credits-after-a-refund)).
 - **A balance that doesn't move after paying** means the webhook didn't arrive. `refresh()` reads it from the provider.
-- **Pages rather than credits?** [Name the unit](/docs/build/billing/catalog#name-the-unit-a-meter-counts) once, and every component says it.
+- **To sell pages rather than credits**, [name the unit](/docs/build/billing/catalog#name-the-unit-a-meter-counts) once, and every component says it.
 - **Amounts you spend are above zero.** A negative amount is refused, so it can't be used to add credits.
 - **To spend in a mutation**, pass `allowRefresh: false`. An action may look up a balance it doesn't know yet, and a mutation can't.
 - **The provider can be down.** The balance is in your own deployment, so spending goes on.
-- **Spending below zero** needs `allowOverage` and a plan that pays for it ([Usage past the balance](#usage-past-the-balance)).
 
 ## Test the page
 
