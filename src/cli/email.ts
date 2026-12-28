@@ -89,13 +89,14 @@ export async function runEmailSync(rootDir: string, { prod = false, dryRun = fal
 /**
  * Run the deployment's inbound sync (the support inbox, its domain, the
  * webhook's inbound events): `null` when it has no `backend:syncInbound`. A
- * dry run (`doctor --fix`'s plan) changes nothing; the sync itself passes
- * no argument, which a backend from before the dry run takes too.
+ * dry run (`doctor --fix`'s plan) changes nothing. The sync itself passes
+ * the webhook's URL only when `--webhook` named one, so a backend that
+ * takes no argument still runs it.
  */
-export async function runInboundSync(rootDir: string, { prod = false, dryRun = false }: { prod?: boolean, dryRun?: boolean } = {}, run: typeof runConvex = runConvex): Promise<InboundSyncReport | null> {
+export async function runInboundSync(rootDir: string, { prod = false, dryRun = false, webhook }: { prod?: boolean, dryRun?: boolean, webhook?: string } = {}, run: typeof runConvex = runConvex): Promise<InboundSyncReport | null> {
   let stdout: string
   try {
-    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:syncInbound', JSON.stringify(dryRun ? { dryRun } : {})]))
+    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:syncInbound', JSON.stringify({ ...(dryRun ? { dryRun } : {}), ...(webhook && webhook !== 'off' ? { webhook } : {}) })]))
   }
   catch (error) {
     if (namesNoFunction(error)) return null
@@ -121,14 +122,14 @@ export function inboundSyncLines(report: InboundSyncReport): string[] {
  * a full-access key, said in one line when the deployment has no
  * `backend:syncInbound`. Answers its report, and whether it failed.
  */
-async function syncInbound(rootDir: string, report: EmailSyncReport, prod: boolean, print: (line: string) => void): Promise<{ inbound: InboundSyncReport | null, failed: boolean }> {
+async function syncInbound(rootDir: string, report: EmailSyncReport, { prod, webhook }: { prod: boolean, webhook: string | undefined }, print: (line: string) => void): Promise<{ inbound: InboundSyncReport | null, failed: boolean }> {
   if (report.key !== 'full') return { inbound: null, failed: false }
   if (report.dryRun) {
     print('  skipped       inbound   a dry run leaves the support inbox and its webhook events unchecked')
     return { inbound: null, failed: false }
   }
   try {
-    const inbound = await runInboundSync(rootDir, { prod })
+    const inbound = await runInboundSync(rootDir, { prod, ...(webhook ? { webhook } : {}) })
     if (!inbound) print(`  skipped       inbound   the deployment has no backend:syncInbound: push the backend to sync the support inbox`)
     else for (const line of inboundSyncLines(inbound)) print(line)
     return { inbound, failed: false }
@@ -275,7 +276,7 @@ export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCom
   for (const line of emailSyncLines(report)) print(line)
   const secret = report.webhook.secret ? await storeSecret(rootDir, report.webhook.secret, prod, print) : 'none'
   // After the webhook exists, so the inbound sync finds it and adds its events.
-  const { inbound, failed } = await syncInbound(rootDir, report, prod, print)
+  const { inbound, failed } = await syncInbound(rootDir, report, { prod, webhook: options.webhook }, print)
   const { webhook, log, senders, region } = report
   return {
     data: { log, webhook: { url: webhook.url, action: webhook.action, secret }, senders, region, inbound },

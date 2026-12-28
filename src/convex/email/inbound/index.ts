@@ -32,6 +32,7 @@ import { callerId, type PackagedBuilders } from '../../core/packaged.js'
 import { vInboundSyncReport, vInboxConsole } from './validators.js'
 import { verifyHuman } from '../../core/functions.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
+import { findWebhook, webhookUrl } from '../sync.js'
 
 // The contact form and inbound mail, behind the email domain: the form's write
 // and its protections, the receiving webhook's routing (reply addresses,
@@ -164,7 +165,7 @@ export interface InboundSyncReport {
   inbox: 'found' | 'created' | 'would-create' | null
   /** The receiving domain's state at the provider, or `null` when the address names a domain the account does not hold. */
   domain: { name: string, status: string, receiving: boolean } | null
-  /** The webhook that carries the events: found, its events completed (`would-update` on a dry run, with the events it would add), or missing (it needs the route's URL and secret, which only you can set). */
+  /** This deployment's webhook, which carries the events: found, its events completed (`would-update` on a dry run, with the events it would add), or missing (it needs the route's URL and secret, which only you can set). */
   webhook: { state: 'ok' | 'updated' | 'would-update' | 'missing', id: string | null, added: string[] }
   /** What is left to do by hand, in words. */
   todo: string[]
@@ -698,12 +699,16 @@ export function createInbound(deps: InboundDeps) {
     else report.inbox = 'created'
   }
 
-  /** The webhook behind `/email/events`: its events completed with the two inbound ones (on a dry run, the ones it would add). */
-  async function syncWebhook(client: Resend, report: InboundSyncReport, dryRun: boolean): Promise<void> {
-    const route = ((await client.webhooks.list()).data?.data ?? []).find(item => item.endpoint.endsWith('/email/events'))
+  /**
+   * The webhook at `url`, this deployment's own: its events completed with
+   * the two inbound ones (on a dry run, the ones it would add). Another
+   * deployment's webhook in the same account is never touched.
+   */
+  async function syncWebhook(client: Resend, report: InboundSyncReport, { url, dryRun }: { url: string | null, dryRun: boolean }): Promise<void> {
+    const route = url ? await findWebhook(client, url) : null
     if (!route) {
       report.webhook.state = 'missing'
-      report.todo.push('Create the webhook for your `/email/events` route at the email provider with the events `email.received` and `inbox.email.received`, and set its signing secret as EMAIL_WEBHOOK_SECRET.')
+      report.todo.push(`Create the webhook for ${url ?? 'your `/email/events` route'} at the email provider with the events \`email.received\` and \`inbox.email.received\`, and set its signing secret as EMAIL_WEBHOOK_SECRET.`)
       return
     }
     report.webhook.id = route.id
@@ -719,9 +724,10 @@ export function createInbound(deps: InboundDeps) {
   const syncInbound = fn.action('syncInbound', {
     policy: { access: 'internal' },
     // A dry run reads what is there and changes nothing: `doctor --fix` asks with it first.
-    args: { dryRun: v.optional(v.boolean()) },
+    // `webhook` is the URL `email sync --webhook` named; without it, the route on the deployment's own site.
+    args: { dryRun: v.optional(v.boolean()), webhook: v.optional(v.string()) },
     returns: vInboundSyncReport,
-    handler: async (_ctx, { dryRun = false }): Promise<InboundSyncReport> => {
+    handler: async (_ctx, { dryRun = false, webhook = 'auto' }): Promise<InboundSyncReport> => {
       const report: InboundSyncReport = { support: support ?? null, inbox: null, domain: null, webhook: { state: 'ok', id: null, added: [] }, todo: [] }
       if (!support) {
         report.todo.push('Set `email.inbound.support` in defineBackend to name the support inbox.')
@@ -730,7 +736,7 @@ export function createInbound(deps: InboundDeps) {
       const client = providerClient()
       const domainHeld = await syncDomain(client, report, support.slice(support.lastIndexOf('@') + 1))
       await syncInbox(client, report, support, { domainHeld, dryRun })
-      await syncWebhook(client, report, dryRun)
+      await syncWebhook(client, report, { url: webhookUrl(webhook), dryRun })
       return report
     },
   })

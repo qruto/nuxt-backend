@@ -72,7 +72,7 @@ const deliver = actionGeneric({
     return { status: response.status }
   },
 })
-const syncRef = makeFunctionReference<'action', { dryRun?: boolean }, any>('email:syncInbound')
+const syncRef = makeFunctionReference<'action', { dryRun?: boolean, webhook?: string }, any>('email:syncInbound')
 
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
@@ -644,6 +644,41 @@ describe('email sync', () => {
     expect(report).toMatchObject({ inbox: 'found', webhook: { state: 'ok', added: [] }, todo: [] })
     expect(sdk.inboxCreate).not.toHaveBeenCalled()
     expect(sdk.webhookUpdate).not.toHaveBeenCalled()
+  })
+
+  // Dev and production share one account at the provider, each with a webhook of its own.
+  describe('with another deployment\'s webhook in the account', () => {
+    const other = { id: 'wh_other', endpoint: 'https://panels-production.convex.site/email/events', events: ['email.sent'] }
+    const own = { id: 'wh_1', endpoint: 'https://panels.convex.site/email/events', events: ['email.sent'] }
+    beforeEach(() => {
+      sdk.domains.mockResolvedValue({ data: { data: [{ name: 'panels.example', status: 'verified', capabilities: { sending: 'enabled', receiving: 'enabled' } }] }, error: null })
+      sdk.inboxGet.mockResolvedValue({ data: { id: 'inbox_1' }, error: null })
+      sdk.webhookUpdate.mockResolvedValue({ data: { id: 'wh_1' }, error: null })
+    })
+
+    test('completes its own webhook, on whichever page it is listed', async () => {
+      sdk.webhooks.mockImplementation(async ({ after }: { after?: string } = {}) => ({ data: { data: after ? [own] : [other], has_more: !after }, error: null }))
+      expect(await t.action(syncRef, {})).toMatchObject({ webhook: { state: 'updated', id: 'wh_1' }, todo: [] })
+      expect(sdk.webhookUpdate.mock.calls.map(call => call[0])).toEqual(['wh_1'])
+    })
+
+    test('says its own is missing, and leaves the other alone', async () => {
+      sdk.webhooks.mockResolvedValue({ data: { data: [other] }, error: null })
+      const report = await t.action(syncRef, {})
+      expect(report).toMatchObject({ webhook: { state: 'missing', id: null } })
+      expect(report.todo).toEqual([expect.stringContaining('https://panels.convex.site/email/events')])
+      expect(sdk.webhookUpdate).not.toHaveBeenCalled()
+    })
+
+    test('takes the URL that `email sync --webhook` named', async () => {
+      sdk.webhooks.mockResolvedValue({ data: { data: [other, own, { ...own, id: 'wh_custom', endpoint: 'https://api.panels.example/email/events' }] }, error: null })
+      expect(await t.action(syncRef, { webhook: 'https://api.panels.example/email/events' })).toMatchObject({ webhook: { state: 'updated', id: 'wh_custom' } })
+    })
+
+    test('fails when the provider refuses the list, rather than call the webhook missing', async () => {
+      sdk.webhooks.mockResolvedValue({ data: null, error: { name: 'rate_limit_exceeded', message: 'slow down', statusCode: 429 } })
+      await expect(t.action(syncRef, {})).rejects.toThrow('list the webhooks')
+    })
   })
 
   test('says the webhook is missing, and the domain is not held', async () => {

@@ -51,7 +51,7 @@ For everything below, your app needs a domain that receives mail:
 
 1. In Resend, add a subdomain such as `in.panels.app`, turn on receiving, and add the MX record it shows you. If the subdomain has other MX records, give this one the lowest number.
 2. Name it in your backend, as `inbound.domain`.
-3. Run `npx nuxt-backend email sync`. It connects the events and tells you what is still missing.
+3. Run `npx nuxt-backend email sync`. It connects the events and tells you what is still missing. Each deployment has a webhook of its own at Resend, and the command never changes another one's.
 
 In development you can skip the DNS. Resend gives every account an address like `<id>.resend.app`: use that as the domain.
 
