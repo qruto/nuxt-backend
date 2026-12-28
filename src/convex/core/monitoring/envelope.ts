@@ -8,7 +8,7 @@
 
 import type { Crons } from 'convex/server'
 import { parseBackendEnvironment } from '../environment.js'
-import { getBackendError } from '../errors.js'
+import { getReportedRefusal } from '../errors.js'
 import { isLoopbackUrl } from '../loopback.js'
 
 /** How often an interval check-in runs: exactly one of `seconds`, `minutes` or `hours`. */
@@ -113,10 +113,10 @@ export function backendCallOf(error: unknown): BackendCall | null {
  * catalog code), or a service that cannot serve the call (`unavailable`).
  * Every other catalog code is a refusal, the app working as designed:
  * nobody signed in, a role it lacks, an argument it refuses, credits that
- * ran out.
+ * ran out. Another service's 401, 403 or 429 is no refusal of the app's.
  */
 export function isReportable(error: unknown): boolean {
-  const refusal = getBackendError(error)
+  const refusal = getReportedRefusal(error)
   return !refusal || refusal.code === 'unavailable'
 }
 
@@ -126,7 +126,7 @@ export function isReportable(error: unknown): boolean {
  * `unavailable`, which service failed and why.
  */
 export function monitoringTags(error: unknown, context: { function?: string, source?: 'browser' | 'server' | 'backend' } = {}): Record<string, string> {
-  const refusal = getBackendError(error)
+  const refusal = getReportedRefusal(error)
   const fn = context.function ?? backendCallOf(error)?.function
   const tags: Record<string, string> = { [MONITORING_TAGS.code]: refusal?.code ?? 'none' }
   if (fn) tags[MONITORING_TAGS.function] = fn

@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, matchesGlob, relative } from 'node:path'
-import { createApp, eventHandler, toWebHandler } from 'h3'
+import { createApp, createError, eventHandler, toWebHandler } from 'h3'
 import { makeFunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { backendError } from '#hub/errors'
+import { refusalResponse } from '../../src/convex/core/errors'
 import { appMonitoringDsn, type DeploymentUsageLimit, monitoringDsnFinding, monitoringFindings, sdkServesTunnel, usageAlertsFinding } from '../../src/monitoring'
 import { monitoringDependency, monitoringWiring, ownSdkConfig, reportPath, resolveMonitoring, staticBuild } from '../../src/nuxt/monitoring'
 import { localEntry, tagBackendEvent } from '../../src/runtime/monitoring/report'
@@ -181,6 +182,35 @@ describe('what a report says about a failed call', () => {
     expect(tagBackendEvent({ tags: {} }, refusal, 'browser')).toBeNull()
     expect(tagBackendEvent({ tags: {} }, backendError('insufficient_credits', { need: 2, balance: 1 }), 'server')).toBeNull()
     expect(tagBackendEvent({ tags: {} }, failure, 'browser')).not.toBeNull()
+  })
+
+  // ofetch's error, as `$fetch` rejects with it: a status, its text, and the answer's body.
+  const fetchError = (status: number, data?: unknown) =>
+    Object.assign(new Error(`[GET] "https://api.vendor.test/v1": ${status} Refused`), { name: 'FetchError', status, statusCode: status, statusText: 'Refused', statusMessage: 'Refused', data })
+
+  it.each([401, 403, 429])('keeps an event about another service\'s %s, alone and as the cause of an error of the app\'s', (status) => {
+    const vendor = fetchError(status, { error: { code: 'invalid_api_key' } })
+    // A vendor SDK's own error: a status and a code.
+    const sdk = Object.assign(new Error('Incorrect API key provided'), { status, code: 'invalid_api_key' })
+    for (const error of [vendor, sdk]) {
+      const wrapped = [error, createError(error), createError({ statusCode: 502, cause: error })]
+      for (const link of wrapped) {
+        const event = { tags: { a: 'b' } }
+        expect(tagBackendEvent(event, link, 'server')).toBe(event)
+        expect(event).toEqual({ tags: { a: 'b' } })
+      }
+    }
+  })
+
+  it('drops one about a refusal the app\'s own route relayed, and the page guard\'s', async () => {
+    const refusal = backendError('forbidden', { reason: 'role' })
+    const relayed = [
+      fetchError(403, await refusalResponse(refusal).json()),
+      fetchError(403, { statusCode: 403, message: 'No', data: refusal.data }),
+      createError({ status: 403, statusText: 'Forbidden', fatal: true, data: { reason: 'role', path: '/team' } }),
+    ]
+    for (const error of relayed) expect(tagBackendEvent({ tags: {} }, error, 'server')).toBeNull()
+    expect(tagBackendEvent({ tags: {} }, fetchError(503, { code: 'unavailable', service: 'billing', reason: 'provider_refused' }), 'server')?.tags).toMatchObject({ 'backend.code': 'unavailable', 'backend.reason': 'billing/provider_refused' })
   })
 
   it('keeps a local log entry of it', () => {
