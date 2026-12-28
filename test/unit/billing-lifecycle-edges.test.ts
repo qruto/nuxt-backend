@@ -29,7 +29,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },

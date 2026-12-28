@@ -29,7 +29,7 @@ const components = {
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
     gifts: Object.fromEntries(['create', 'activePass', 'get'].map(name => [name, `ref:gifts.${name}`])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'customerEntities', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
-    subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
+    subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'isMarked', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
     ledger: { setPlanState: 'ref:ledger.setPlanState' },
     consents: { latest: 'ref:consents.latest' },
   },

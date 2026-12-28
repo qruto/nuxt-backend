@@ -7846,6 +7846,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      isMarked: FunctionReference<
+        "query",
+        "internal",
+        { every?: number; key: string },
+        boolean,
+        Name
+      >;
       markOnce: FunctionReference<
         "mutation",
         "internal",

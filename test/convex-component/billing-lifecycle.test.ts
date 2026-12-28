@@ -110,8 +110,12 @@ describe('the lifecycle records', () => {
     const t = component()
     expect(await t.mutation(m('markOnce'), { key: 'checkout:co_1' })).toBe(true)
     expect(await t.mutation(m('markOnce'), { key: 'checkout:co_1' })).toBe(false)
+    const renewal = { key: 'renewal:sub_1', every: 330 * DAY }
+    expect(await t.query(q('isMarked'), renewal)).toBe(false)
     expect(await t.mutation(m('markOnce'), { key: 'renewal:sub_1', every: 330 * DAY })).toBe(true)
+    expect(await t.query(q('isMarked'), renewal)).toBe(true)
     vi.setSystemTime(Date.now() + 331 * DAY)
+    expect(await t.query(q('isMarked'), renewal)).toBe(false)
     expect(await t.mutation(m('markOnce'), { key: 'renewal:sub_1', every: 330 * DAY })).toBe(true)
     const withdrawal = { entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', productId: 'prod_pro', at: Date.now() }
     expect(await t.mutation(m('recordWithdrawal'), withdrawal)).toBe(true)

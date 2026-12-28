@@ -185,6 +185,7 @@ export interface BillingComponents {
       recordConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, entityId: string, userId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string }, null>
       confirmConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, subscriptionId: string, at: number, provider?: BillingProviderName }, boolean>
       purchasedAt: FunctionReference<'query', 'internal', { subscriptionId: string }, number | null>
+      isMarked: FunctionReference<'query', 'internal', { key: string, every?: number }, boolean>
       markOnce: FunctionReference<'mutation', 'internal', { key: string, every?: number }, boolean>
       recordWithdrawal: FunctionReference<'mutation', 'internal', { entityId: string, subscriptionId: string, userId: string, productId: string, at: number }, boolean>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>

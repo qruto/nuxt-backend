@@ -32,7 +32,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
@@ -441,7 +441,7 @@ describe('the lifecycle\'s pipeline steps', () => {
   it('links the renewal reminder to the settings page where nuxt.config moved it', async () => {
     vi.stubEnv('SITE_URL', 'https://app.example.com')
     make({ renewalReminders: true }, { paths: { settings: '/account/billing' } })
-    await made.lifecycle!.remindRenewal(makeCtx({ 'lifecycle.markOnce': true }) as never, 'u1', yearOld)
+    await made.lifecycle!.remindRenewal(makeCtx() as never, 'u1', yearOld)
     expect(sent).toEqual([expect.objectContaining({ name: 'renewalReminder', data: expect.objectContaining({ manageUrl: 'https://app.example.com/account/billing' }) })])
   })
 
@@ -449,15 +449,33 @@ describe('the lifecycle\'s pipeline steps', () => {
     vi.stubEnv('SITE_URL', 'https://app.example.com')
     make({ renewalReminders: true })
     const remind = (subscription: typeof yearOld, answers: Record<string, unknown>) => made.lifecycle!.remindRenewal(makeCtx(answers) as never, 'u1', subscription)
-    await remind(yearOld, { 'lifecycle.markOnce': true })
+    await remind(yearOld, {})
     expect(sent).toEqual([{ name: 'renewalReminder', data: { email: 'u1@example.com', plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, renewsAt: periodEnd, manageUrl: 'https://app.example.com/settings' } }])
     sent.length = 0
     // Marked this year already, too young, bought a month ago on an older subscription, or a cycle the provider reminds about itself.
-    await remind(yearOld, { 'lifecycle.markOnce': false })
-    await remind({ ...yearOld, createdAt: Date.now() - 30 * DAY }, { 'lifecycle.markOnce': true })
-    await remind(yearOld, { 'lifecycle.markOnce': true, 'lifecycle.purchasedAt': Date.now() - 30 * DAY })
-    await remind({ ...yearOld, product: { interval: 'year' } as never }, { 'lifecycle.markOnce': true })
+    await remind(yearOld, { 'lifecycle.isMarked': true })
+    await remind({ ...yearOld, createdAt: Date.now() - 30 * DAY }, {})
+    await remind(yearOld, { 'lifecycle.purchasedAt': Date.now() - 30 * DAY })
+    await remind({ ...yearOld, product: { interval: 'year' } as never }, {})
     expect(sent).toEqual([])
+  })
+
+  it('leaves the renewal reminder due when an email could not be sent, and sends it on the next run under the same key', async () => {
+    vi.stubEnv('SITE_URL', 'https://app.example.com')
+    make({ renewalReminders: true })
+    const marked = (ctx: { calls: unknown[][] }) => ctx.calls.filter(([name]) => name === 'ref:lifecycle.markOnce')
+    email.sendTemplate.mockRejectedValueOnce(new Error('the email could not be sent'))
+    const failed = makeCtx()
+    await expect(made.lifecycle!.remindRenewal(failed as never, 'u1', yearOld)).rejects.toThrow('could not be sent')
+    expect(marked(failed)).toEqual([])
+    const retried = makeCtx()
+    await made.lifecycle!.remindRenewal(retried as never, 'u1', yearOld)
+    expect(sent).toHaveLength(1)
+    expect(marked(retried)).toEqual([['ref:lifecycle.markOnce', { key: 'renewal:sub_1', every: 330 * DAY }]])
+    // A manager the first run did reach gets no second email: both runs name it by one key.
+    const keys = email.sendTemplate.mock.calls.slice(-2).map(call => (call as unknown[])[3])
+    expect(keys[0]).toMatchObject({ idempotencyKey: `nuxt-backend:renewal-reminder:sub_1:${yearOld.currentPeriodStart}:u1` })
+    expect(keys[1]).toEqual(keys[0])
   })
 
   it.each([
@@ -466,7 +484,7 @@ describe('the lifecycle\'s pipeline steps', () => {
   ])('sends no renewal reminder for a subscription that %s, and marks none as sent', async (_case, now) => {
     vi.stubEnv('SITE_URL', 'https://app.example.com')
     make({ renewalReminders: true })
-    const ctx = makeCtx({ 'lifecycle.markOnce': true })
+    const ctx = makeCtx()
     await made.lifecycle!.remindRenewal(ctx as never, 'u1', { ...yearOld, ...now } as never)
     expect(sent).toEqual([])
     expect(ctx.calls).toEqual([])
