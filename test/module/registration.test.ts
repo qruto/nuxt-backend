@@ -888,6 +888,39 @@ describe('the admin console and the app\'s own tabs', () => {
     expect(appAdmin.children).toHaveLength(1)
   })
 
+  // Nuxt applies `definePageMeta({ path })` between the two hooks; a router module mounts the console again before the second.
+  it('nests a page whose path is only then under the console, and one under a localized console', async () => {
+    const nuxt = getNuxt()
+    const tools: NuxtPage = { name: 'tools', path: '/tools', file: 'tools.vue', meta: { adminTab: { label: 'Tools' } } }
+    const pages = await extendPages(nuxt, [tools])
+    tools.path = '/admin/tools'
+    const admin = pages.find(page => page.name === 'backend-admin')!
+    pages.push({ ...admin, name: 'backend-admin___fr', path: '/fr/admin', children: undefined }, { name: 'outils', path: '/fr/admin/outils', file: 'tools.vue' })
+    written.length = 0
+    await nuxt.callHook('pages:resolved', pages)
+    expect(admin.children?.map(page => page.path)).toEqual(['tools'])
+    expect(pages.find(page => page.path === '/fr/admin')?.children?.map(page => page.path)).toEqual(['outils'])
+    expect(pages.map(page => page.name)).not.toContain('tools')
+    expect(nitroRouteRules(nuxt)['/admin/tools']).toMatchObject({ cache: false, robots: false, headers: { 'cache-control': 'private, no-store' } })
+    expect(written.join('')).not.toContain('Anyone can open')
+  })
+
+  it('names the pages under the console\'s path that nothing guards, once', async () => {
+    const nuxt = getNuxt()
+    const own = (): NuxtPage[] => [
+      { name: 'admin', path: '/admin', file: 'admin/index.vue', meta: { auth: { admin: true } } },
+      { name: 'admin-pulse', path: '/admin/pulse', file: 'admin/pulse.vue' },
+      { name: 'report', path: '/report', alias: '/Admin/report', file: 'report.vue' },
+      { name: 'admin-help', path: '/admin/help', file: 'admin/help.vue', meta: { auth: false } },
+      { name: 'admin-safe', path: '/admin/safe', file: 'admin/safe.vue', meta: { auth: true }, children: [{ name: 'admin-safe-one', path: 'one', file: 'admin/safe/one.vue' }] },
+      { name: 'administrators', path: '/administrators', file: 'administrators.vue' },
+    ]
+    written.length = 0
+    for (let pass = 0; pass < 2; pass++) await nuxt.callHook('pages:resolved', await extendPages(nuxt, own()))
+    const warnings = written.join('').match(/Anyone can open [^:]*/g)
+    expect(warnings).toEqual(['Anyone can open `/admin/pulse`, `/Admin/report`'])
+  })
+
   it('has Nuxt extract `adminTab` from page meta, and keeps the tab pages out of caches and indexes', async () => {
     const nuxt = getNuxt()
     expect((nuxt.options.experimental as { extraPageMetaExtractionKeys?: string[] }).extraPageMetaExtractionKeys).toEqual(expect.arrayContaining(['auth', 'adminTab']))

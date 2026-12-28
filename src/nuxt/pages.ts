@@ -193,6 +193,38 @@ function watchAdminTabs(nuxt: Nuxt, adminPath: string): void {
   })
 }
 
+/** Where the docs say what guards a page under the admin console's path. */
+const ADMIN_PAGES_DOCS_URL = 'https://nuxt-backend.dev/docs/build/auth/admin#add-your-own-admin-tabs'
+
+/**
+ * The console's guard holds for the pages nested under it. A page takes its
+ * place there once its path is final: Nuxt applies `definePageMeta({ path })`
+ * after the pages are extended, and a router module may have mounted the
+ * console again under a locale. A page below the console's path that is
+ * still outside it (the app replaced the console or turned it off, or the
+ * page is nested elsewhere or comes there by an alias) and has no `auth` of
+ * its own or a parent's is open to anyone, so it is named in a warning, in a
+ * build too. `auth: false` says that is meant.
+ */
+function guardAdminPages(nuxt: Nuxt, files: Map<string, BackendPageDef>, adminPath: string): void {
+  if (adminPath === '/') return
+  const below = `${adminPath}/`.toLowerCase()
+  const warned = new Set<string>()
+  nuxt.hook('pages:resolved', async (pages) => {
+    for (const page of [...pages]) {
+      if (readyMadePage(files, page)?.key === 'admin') adoptChildPages(pages, page, page.path)
+    }
+    const open = (await appRoutes(pages))
+      .filter(({ page, guarded }) => !guarded && page.meta?.auth !== false)
+      .flatMap(route => route.addresses)
+      .filter(path => path.toLowerCase().startsWith(below) && path.length > below.length && !warned.has(path))
+    if (open.length === 0) return
+    for (const path of open) warned.add(path)
+    logger.warn(`Anyone can open ${open.map(path => `\`${path}\``).join(', ')}: under the admin console's path, but outside its guard, and with no \`auth\` rules.`
+      + `\n  ↳ Add \`definePageMeta({ auth: { admin: true, hidden: true } })\`, or \`auth: false\` to a page meant for everyone: ${ADMIN_PAGES_DOCS_URL}`)
+  })
+}
+
 /** Every route of the tree whose page meta names an `adminTab`, with its absolute path and that value. */
 function tabbedRoutes(pages: NuxtPage[], parent = ''): Array<{ path: string, meta: unknown }> {
   return pages.flatMap((page) => {
@@ -435,6 +467,7 @@ export function registerModulePages(options: ModuleOptions, resolver: Resolver, 
   warnOnCachedPrivatePages(nuxt, privatePagePaths(options.pages))
   watchAdminTabs(nuxt, resolved.admin)
   const files = new Map(mounting.map(def => [resolver.resolve(`./runtime/pages/${def.file}`), def as BackendPageDef]))
+  guardAdminPages(nuxt, files, resolved.admin)
   // The same rules wherever a router module mounts the pages again.
   followLocalizedPages(nuxt, files, new Set(mounting.map(def => resolved[def.key])))
   // A private page's path follows the app's page that replaces it.
@@ -459,7 +492,8 @@ export function registerModulePages(options: ModuleOptions, resolver: Resolver, 
       }
       pages.push(page)
       // The admin console is the frame of every page below its path: the
-      // app's own admin tabs are its children, so its guard holds for them.
+      // app's own admin tabs are its children, so its guard holds for them
+      // (guardAdminPages nests the ones whose path is final only later).
       if (def.key === 'admin') adoptChildPages(pages, page, path)
     }
   })
