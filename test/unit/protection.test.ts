@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { probeProof, protectionFindings, type ProtectionDoctorInput } from '../../src/cli/protection'
 import { getBackendError } from '#hub/errors'
 import { verifyHuman } from 'nuxt-backend/server'
-import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, PROOF_HEADER, readClientAddress, type ProofTarget, proofVisitor, signProof as signProofFor, signVisitor, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS, verifyProof as verifyProofFor, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
+import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, PROOF_HEADER, readClientAddress, signClientAddress, type ProofTarget, proofVisitor, signProof as signProofFor, signVisitor, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS, verifyProof as verifyProofFor, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
 import { provenVisitor, requestVisitor } from '../../src/convex/core/visitor'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
@@ -67,11 +67,11 @@ describe('on the deployment', () => {
   }
 
   /** A sign-in code request through the auth routes, with the headers a proxy or a browser would add. */
-  async function requestCode(flow: Awaited<ReturnType<typeof authFlow>>, headers: Record<string, string> = {}, path = SEND) {
+  async function requestCode(flow: Awaited<ReturnType<typeof authFlow>>, headers: Record<string, string> = {}, path = SEND, email = ADA) {
     return flow.auth.handler(new Request(`${ORIGIN}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'origin': ORIGIN, ...headers },
-      body: JSON.stringify({ email: ADA, type: 'sign-in' }),
+      body: JSON.stringify({ email, type: 'sign-in' }),
     }))
   }
 
@@ -136,6 +136,35 @@ describe('on the deployment', () => {
         expect(await refusal(response), name).toMatchObject({ status: 403, reason: 'bot_check' })
       }
       expect(flow.sent).toHaveLength(0)
+    })
+
+    it('limits the codes one visitor asks for, whatever address each goes to, before the deployment\'s budget', async () => {
+      const { flow, secret } = await proofFlow()
+      const ask = async (visitor: string, email: string) => requestCode(flow, {
+        [PROOF_HEADER]: await signProof(secret, { method: 'POST', path: SEND, subject: email }),
+        [CLIENT_ADDRESS_HEADER]: await signClientAddress(secret, visitor, new URL(SITE).host),
+        // The app's server, which every visitor's request comes from.
+        'x-forwarded-for': '198.51.100.7',
+      }, SEND, email)
+
+      for (let send = 0; send < 30; send++) expect((await ask('203.0.113.9', `a${send}@example.com`)).status).toBe(200)
+      for (let send = 0; send < 5; send++) {
+        expect(await refusal(await ask('203.0.113.9', `b${send}@example.com`))).toMatchObject({ status: 429, code: 'rate_limited', limit: 'emailOtpClient' })
+      }
+      expect(flow.limiter.total('emailOtpGlobal')).toBe(30)
+      expect((await ask('203.0.113.10', ADA)).status).toBe(200)
+
+      const keys = flow.limiter.limit.mock.calls.filter(call => call[1] === 'emailOtpClient').map(call => call[2]?.key)
+      expect(new Set(keys).size).toBe(2)
+      expect(keys[0]).toMatch(/^[0-9a-f]{64}$/)
+    })
+
+    it('has no limit per visitor without the secret: every request comes from the app\'s server', async () => {
+      const flow = await authFlow()
+      for (let send = 0; send < 40; send++) {
+        expect((await requestCode(flow, { 'x-forwarded-for': '198.51.100.7' }, SEND, `a${send}@example.com`)).status).toBe(200)
+      }
+      expect(flow.limiter.total('emailOtpGlobal')).toBe(40)
     })
 
     it('leaves the routes that send no mail alone: checking a code takes no proof', async () => {

@@ -149,6 +149,8 @@ export interface RequestPolicy {
   administrators: Administrators
   /** How long an administrator's visit to an account lasts, in seconds, by the admin plugin in use. */
   visitSeconds: number
+  /** The app's server signs its visitors' addresses (`PROTECTION_PROOF_SECRET`), so an address stands for one visitor. */
+  visitors: boolean
   /**
    * The secret the bot check's proofs are signed with, when no package
    * challenge checks the protected routes (`PROTECTION_PROOF_SECRET`, and
@@ -158,7 +160,7 @@ export interface RequestPolicy {
   proof?: string
 }
 
-const DEFAULT_POLICY: RequestPolicy = { codes: true, invitations: true, passwords: false, disabled: [], administrators: { roles: [], userIds: [] }, visitSeconds: IMPERSONATION_TTL / 1000 }
+const DEFAULT_POLICY: RequestPolicy = { codes: true, invitations: true, passwords: false, disabled: [], administrators: { roles: [], userIds: [] }, visitSeconds: IMPERSONATION_TTL / 1000, visitors: false }
 
 /** A request the guards look at: the hook's context, and the function ctx they spend limits with. */
 interface Guarded<DM extends GenericDataModel> {
@@ -186,19 +188,22 @@ function routeLimit(path: string): SensitiveLimit {
 /**
  * Spend one token of a limit; a closed one is the 429 `rate_limited` the
  * client sees, with the wait (ms) and the limit in the body. A row that
- * names no such limit spends nothing.
+ * names no such limit spends nothing, and nor does `method: 'check'`, which
+ * only refuses.
  */
 async function spend<DM extends GenericDataModel>(
   { runtime, ctx }: Pick<Guarded<DM>, 'runtime' | 'ctx'>,
   row: SensitiveLimit['global'],
   key?: string,
+  method: 'limit' | 'check' = 'limit',
 ): Promise<void> {
-  if (!runtime.rateLimiter || !row) return
+  // A limiter of the app's own may have no `check`.
+  if (!runtime.rateLimiter?.[method] || !row) return
   // A route's row names auth limits: only a function's row names another (test/unit/sensitive-actions.test.ts).
   const limit = row as AuthRateLimitName
   // The client spreads the refusal's body into the result's `error`, so
   // `retryAfter` is how `useLoginFlow` can say when to retry.
-  const { ok, retryAfter } = key ? await runtime.rateLimiter.limit(ctx, limit, { key }) : await runtime.rateLimiter.limit(ctx, limit)
+  const { ok, retryAfter } = key ? await runtime.rateLimiter[method](ctx, limit, { key }) : await runtime.rateLimiter[method](ctx, limit)
   // A limiter of the app's own may answer a wait that is no number: the
   // refusal goes out without one rather than failing the catalog's check.
   if (!ok) throw authRefusal('rate_limited', { retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined, limit })
@@ -307,7 +312,13 @@ async function assertCodeSendAllowed<DM extends GenericDataModel>(
   if (!runtime || !ctx) return passkeyOnlyCode(request, policy, type, email)
   const guarded = { runtime, ctx }
   const limit = routeLimit(request.path)
-  // The deployment's ceiling first: a code that goes out costs everyone's
+  const addressKey = await hashKey(email)
+  // What the address's own limit would refuse, and what one visitor asks
+  // beyond their share, never reaches the deployment's ceiling: one script
+  // cannot spend everyone's codes. The address is only looked at here.
+  await spend(guarded, limit.address, addressKey, 'check')
+  await spendForClient({ ...guarded, request }, policy.visitors ? limit.client : undefined)
+  // The ceiling before any other check: a code that goes out costs everyone's
   // sending reputation, whichever check refuses it after. A code to a new
   // address spends the sign-up budget instead, while the launch gate is wired.
   const budget = await codeRequestBudget(runtime, ctx, type, email, limit.global)
@@ -324,7 +335,7 @@ async function assertCodeSendAllowed<DM extends GenericDataModel>(
   if (policy.codes) await assertNotSuppressed(runtime, ctx, email)
   // Per address last, after the gate: a refused address consumes no quota,
   // so an invitation that arrives later still works.
-  await spend(guarded, limit.address, await hashKey(email))
+  await spend(guarded, limit.address, addressKey)
   // A passkey-only account refuses codes: after every limit, so its answer
   // costs what any other does.
   return passkeyOnlyCode(request, policy, type, email)
@@ -632,9 +643,14 @@ function assertSessionMay(request: AuthHookCtx, session: RequestSession, row: Se
  */
 async function spendAnonymous<DM extends GenericDataModel>(guarded: Guarded<DM>, limit: SensitiveLimit): Promise<void> {
   if (limit.address) return
-  const address = limit.client ? clientAddress(guarded.request) : null
-  if (limit.client && address) await spend(guarded, limit.client, await clientAddressKey(guarded.request.context.secret, address))
+  await spendForClient(guarded, limit.client)
   await spend(guarded, limit.global)
+}
+
+/** Spend the bucket of the client's network address, keyed by an HMAC of it; nothing where the headers name none. */
+async function spendForClient<DM extends GenericDataModel>(guarded: Pick<Guarded<DM>, 'runtime' | 'ctx' | 'request'>, limit: SensitiveLimit['client']): Promise<void> {
+  const address = limit ? clientAddress(guarded.request) : null
+  if (address) await spend(guarded, limit, await clientAddressKey(guarded.request.context.secret, address))
 }
 
 /** The route's own checks around the caller's bucket, then the ceiling. */

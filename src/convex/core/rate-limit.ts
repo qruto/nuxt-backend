@@ -28,7 +28,8 @@ export interface RateLimiterComponents {
  * Deliberately small: `emailOtp` throttles code *sends* and
  * `emailOtpAttempt` code *checks*, per address (Better Auth's own
  * `allowedAttempts` bounds the guesses at one code, but a new code is one
- * request away), `emailOtpGlobal` caps sends deployment-wide,
+ * request away), `emailOtpClient` caps the sends one visitor asks for,
+ * `emailOtpGlobal` those of the whole deployment,
  * `billingSync` guards the live provider fan-out, `ai`/`aiBudget`
  * back the metered-action and credit-budget surfaces, `aiGlobal` caps what
  * the app pays for itself (guest jobs), and
@@ -51,8 +52,9 @@ export interface RateLimiterComponents {
  * so more than its rate. The queue then applies every queued spend, without
  * stopping at zero, so the window ends below zero and the overshoot is
  * taken from the next windows: a flood keeps the ceiling closed for longer
- * than one window. Nothing in front of it bounds a flood either: a sign-in
- * code is limited per address, and a flood rotates addresses.
+ * than one window. What bounds a flood of codes to ever new addresses in
+ * front of it is `emailOtpClient`, once `PROTECTION_PROOF_SECRET` tells
+ * the visitors apart.
  * An override of one of these three replaces its whole config: without
  * `applyUpdates` it is transactional again, and may be sharded; an
  * asynchronous limit can't be.
@@ -86,10 +88,20 @@ export const DEFAULT_LIMITS = {
   /** Email OTP / verification sends — 5 per minute per address, small burst allowance. */
   emailOtp: { kind: 'token bucket', rate: 5, period: MINUTE, capacity: 5 },
   /**
+   * Email OTP sends one visitor asks for — 60 per hour per client address,
+   * burst 30, whichever addresses the codes go to: one script cannot spend
+   * {@link DEFAULT_LIMITS.emailOtpGlobal} and keep everybody from signing in
+   * with a code. Keyed as {@link DEFAULT_LIMITS.passkeySignIn} is, and only
+   * on a deployment that has `PROTECTION_PROOF_SECRET`: without it, every
+   * visitor shares the address of the app's server. Raise it when many
+   * people sign in from one network, such as a school's.
+   */
+  emailOtpClient: { kind: 'token bucket', rate: 60, period: HOUR, capacity: 30 },
+  /**
    * Email OTP sends across the whole deployment — 300 per hour, a fixed
-   * window. The backstop the per-address limit cannot be: an attacker
-   * rotating addresses to probe an invite gate or run up the email bill hits
-   * this ceiling. Raise it when a launch legitimately signs in more than that.
+   * window. The backstop the limits per address and per visitor cannot be:
+   * an attacker rotating both to probe an invite gate or run up the email
+   * bill hits this ceiling. A request either of them refuses spends none of it. Raise it when a launch legitimately signs in more than that.
    */
   emailOtpGlobal: { kind: 'fixed window', rate: 300, period: HOUR, applyUpdates: 'asynchronously' },
   /**

@@ -221,6 +221,7 @@ What the package does for an app is in the [security guide](https://nuxt-backend
 | A `user` query can lag up to fifteen minutes behind a ban or a sign-out | It reads the short token. Every write, and every `member` and `admin` function, reads the account and the session again |
 | The page guard reads the token's claims without checking its signature | It decides what a page shows, on a token its own server fetched. The data behind the page is guarded by the functions |
 | An AI stream can be read by anyone who has its id | The id can't be guessed, and only the caller who started the stream receives it |
+| Without `PROTECTION_PROOF_SECRET`, one script can spend the deployment's limit on sign-in codes by asking for ever new addresses | The deployment can't tell visitors apart, since they all come from the app's server. With the secret, each visitor has a limit of their own. Passkeys keep working either way |
 | A bot-check proof works more than once | It lasts a minute, for one route and one address, whose own limits still apply |
 | With no bot check set up, nothing asks whether a caller is human | `doctor --prod` warns about it |
 | While sign-up is closed or paused, the answer tells whether an address has an account | People with an account must still get in. Each try counts against the deployment's limit on codes |

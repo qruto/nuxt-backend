@@ -104,6 +104,31 @@ describe('guessing a code', () => {
   })
 })
 
+describe('asking for codes in a loop', () => {
+  it('spends nothing of the deployment\'s budget on a request the address\'s own limit refuses', async () => {
+    const flow = await authFlow()
+    await flow.signedIn(ADA)
+    for (const address of [ADA, 'nobody@example.com']) {
+      const spent = flow.limiter.total('emailOtpGlobal')
+      for (let send = 0; send < 5; send++) expect((await flow.sendCode(address)).response.status).toBe(200)
+      // The same answer whether or not an account holds the address.
+      for (let send = 0; send < 20; send++) {
+        const { response } = await flow.sendCode(address)
+        expect(response.status).toBe(429)
+        expect(await response.json()).toMatchObject({ code: 'rate_limited', limit: 'emailOtp', retryAfter: 60_000 })
+      }
+      expect(flow.limiter.total('emailOtpGlobal') - spent).toBe(5)
+    }
+  })
+
+  it('takes nothing from an address the gate refuses, and one from the deployment for each answer', async () => {
+    const flow = await authFlow({ runtime: { canSignIn: async () => ({ allowed: false }) } })
+    for (let send = 0; send < 8; send++) expect((await flow.sendCode(ADA)).response.status).toBe(403)
+    expect(flow.limiter.total('emailOtp')).toBe(0)
+    expect(flow.limiter.total('emailOtpGlobal')).toBe(8)
+  })
+})
+
 describe('what the database keeps of a code', () => {
   it('a hash keyed by the auth secret: neither the code nor its unkeyed digest, and no other key reproduces it', async () => {
     const flow = await authFlow()

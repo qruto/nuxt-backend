@@ -53,7 +53,8 @@ export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<P
 
 /**
  * The named rate limits the auth flows consult (a subset of the defaults):
- * code sends — per email (`emailOtp`, keyed by a SHA-256 of the address) and
+ * code sends — per email (`emailOtp`, keyed by a SHA-256 of the address),
+ * per visitor (`emailOtpClient`, once the app's server signs their address) and
  * deployment-wide (`emailOtpGlobal`, the backstop against mass probing;
  * `signUpOtpGlobal` in its place for an address with no account, while
  * `access` is wired) —
@@ -67,7 +68,7 @@ export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<P
  * challenge, per client address (`passkeySignIn`) and deployment-wide
  * (`passkeySignInGlobal`).
  */
-export type AuthRateLimitName = 'emailOtp' | 'emailOtpGlobal' | 'signUpOtpGlobal' | 'emailOtpAttempt' | 'emailChange' | 'admin' | 'invitation' | 'invitationGlobal' | 'workspaceCreate' | 'accountDelete' | 'passkeySignIn' | 'passkeySignInGlobal'
+export type AuthRateLimitName = 'emailOtp' | 'emailOtpClient' | 'emailOtpGlobal' | 'signUpOtpGlobal' | 'emailOtpAttempt' | 'emailChange' | 'admin' | 'invitation' | 'invitationGlobal' | 'workspaceCreate' | 'accountDelete' | 'passkeySignIn' | 'passkeySignInGlobal'
 
 /**
  * Guards auth-sensitive flows. Satisfied by `backend.limits`, which seeds
@@ -82,6 +83,12 @@ export interface AuthRateLimiter {
     ctx: Pick<AuthMutationCtx, 'runQuery' | 'runMutation'>,
     name: AuthRateLimitName,
     options?: { key?: string, throws?: boolean },
+  ): Promise<{ ok: boolean, retryAfter?: number }>
+  /** What {@link AuthRateLimiter.limit} would answer, spending nothing. Without it, a request its address's limit refuses still spends `emailOtpGlobal`. */
+  check?(
+    ctx: Pick<AuthMutationCtx, 'runQuery' | 'runMutation'>,
+    name: AuthRateLimitName,
+    options?: { key?: string },
   ): Promise<{ ok: boolean, retryAfter?: number }>
 }
 

@@ -75,7 +75,7 @@ const CALLER_SYNC = { caller: ['write', 'billingSync'] } as const satisfies Sens
 const VISIT = { recentSignIn: null, impersonation: 'allowed', limit: null } as const satisfies SensitiveAction
 
 /** The limits of a route that sends a code to an address. */
-const SENDS_CODE = { address: 'emailOtp', global: 'emailOtpGlobal' } as const satisfies SensitiveLimit
+const SENDS_CODE = { address: 'emailOtp', client: 'emailOtpClient', global: 'emailOtpGlobal' } as const satisfies SensitiveLimit
 /** The limit of a route that checks a code sent to an address. */
 const CHECKS_CODE = { address: 'emailOtpAttempt' } as const satisfies SensitiveLimit
 /** The limits of a route anyone may try a secret on: per client, then the deployment, never per address, so nobody can lock a person out. */

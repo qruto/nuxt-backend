@@ -423,6 +423,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     disabled,
     administrators,
     visitSeconds: visitSeconds(adminPlugin, options.admin),
+    visitors: protection.proofSecret !== undefined,
     ...(protection.proofSecret && !challenge ? { proof: protection.proofSecret } : {}),
   })
 
