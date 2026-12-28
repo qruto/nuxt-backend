@@ -123,9 +123,6 @@ export function createLifecycle(
     return (await reads.product(ctx, productId))?.name ?? ''
   }
 
-  /** When a subscription started, epoch ms. */
-  const startOf = (subscription: BillingSubscription): number => subscription.createdAt
-
   /**
    * When a subscription's plan was bought, epoch ms: its renewing checkout's
    * confirmed consent proof, else its start. A plan bought from the free
@@ -134,7 +131,7 @@ export function createLifecycle(
    * run from the purchase.
    */
   const purchaseOf = async (ctx: RunQueryCtx, subscription: BillingSubscription): Promise<number | null> =>
-    await ctx.runQuery(records.purchasedAt, { subscriptionId: subscription.id }) ?? startOf(subscription)
+    await ctx.runQuery(records.purchasedAt, { subscriptionId: subscription.id }) ?? subscription.createdAt
 
   /** Whether a subscription is inside its withdrawal period at `now`, while the withdrawal button is on. */
   const inWithdrawalPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number): Promise<boolean> => {

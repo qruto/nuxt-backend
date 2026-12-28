@@ -275,6 +275,8 @@ export const billingSubscriptionFields = {
   productId: v.string(),
   status: vSubscriptionStatus,
   cancelAtPeriodEnd: v.boolean(),
+  /** When it started, as the provider says. Absent until a state that names it is applied. */
+  startedAt: v.optional(v.number()),
   currentPeriodStart: v.number(),
   currentPeriodEnd: v.union(v.null(), v.number()),
   trialEnd: v.union(v.null(), v.number()),
@@ -696,7 +698,8 @@ export const billingTables = {
     .index('entityId_provider', ['entityId', 'provider'])
     .index('provider_customerId', ['provider', 'customerId']),
   // Each subscription, on every provider: its plan, state, period, pending
-  // change and resume date. `createdAt` is when the app first saw it;
+  // change and resume date. `createdAt` is when it started: the provider's own
+  // date, or when the app first saw it where the provider names none;
   // `wakeAt` the next time its state changes with no delivery to say so (a
   // trial's end, a pause's end), for which one write is scheduled.
   billingSubscriptions: defineTable({

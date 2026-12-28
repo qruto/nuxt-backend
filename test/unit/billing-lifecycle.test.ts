@@ -335,7 +335,7 @@ describe('the withdrawal period', () => {
 describe('the withdrawal button', () => {
   it('reads the latest purchase with the end of its period, without reading the clock, and nothing with the button off', async () => {
     const started = Date.now() - 2 * DAY
-    withSubscriptions([{ ...pro, createdAt: started }])
+    withSubscriptions([{ ...pro, createdAt: started, currentPeriodStart: started }])
     const on = make({ withdrawal: true })
     expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: started, endsAt: withdrawalEnds(started) } })
     expect(await invoke(make({}).api.getWithdrawal)(makeCtx(), {})).toEqual({ period: null })
@@ -343,6 +343,9 @@ describe('the withdrawal button', () => {
     const old = Date.now() - 20 * DAY
     withSubscriptions([{ ...pro, createdAt: old }])
     expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: expect.objectContaining({ startedAt: old, endsAt: withdrawalEnds(old) }) })
+    // Stored later than the period it is in: bought by that period's start at the latest.
+    withSubscriptions([{ ...pro, createdAt: started, currentPeriodStart: old }])
+    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toMatchObject({ period: { startedAt: old } })
   })
 
   it('runs the 14 days from the purchase: a plan bought later than its subscription started counts from its checkout', async () => {

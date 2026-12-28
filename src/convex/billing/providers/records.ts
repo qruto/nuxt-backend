@@ -85,6 +85,8 @@ export interface ProviderSubscription {
   status: SubscriptionStatus
   /** Whether it ends at the period's end instead of renewing. */
   cancelAtPeriodEnd: boolean
+  /** When it started: Polar `started_at`, Stripe `start_date`, Dodo and Creem `created_at`. Absent where the provider's object does not say. */
+  startedAt?: number
   /**
    * When the current period started. A grant of plan credits is keyed by it
    * (`(subscriptionId, periodStart)`), so every adapter must report it:

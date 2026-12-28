@@ -220,7 +220,7 @@ describe('save offers', () => {
 })
 
 describe('the withdrawal', () => {
-  const recent = { ...pro, createdAt: Date.now() - DAY }
+  const recent = { ...pro, createdAt: Date.now() - DAY, currentPeriodStart: Date.now() - DAY }
 
   it('stands when its receipt can\'t be sent: the subscription ends, the withdrawal is kept, and the failure is logged', async () => {
     withSubscriptions([recent])
@@ -251,8 +251,8 @@ describe('the withdrawal', () => {
   })
 
   it('reads the latest open purchase when the entity holds two, in whichever order they are listed', async () => {
-    const older = { ...pro, subscriptionId: 'sub_old', createdAt: Date.now() - 5 * DAY }
-    const newer = { ...pro, subscriptionId: 'sub_new', productId: 'prod_starter', createdAt: Date.now() - DAY }
+    const older = { ...pro, subscriptionId: 'sub_old', createdAt: Date.now() - 5 * DAY, currentPeriodStart: Date.now() - 5 * DAY }
+    const newer = { ...pro, subscriptionId: 'sub_new', productId: 'prod_starter', createdAt: Date.now() - DAY, currentPeriodStart: Date.now() - DAY }
     for (const order of [[older, newer], [newer, older]]) {
       withSubscriptions(order)
       expect(await invoke(make({ withdrawal: true }).api.getWithdrawal)(makeCtx(), {})).toMatchObject({ period: { subscriptionId: 'sub_new', plan: 'starter' } })

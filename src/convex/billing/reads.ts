@@ -30,6 +30,7 @@ export interface BillingSubscription {
   endedAt: number | null
   amount: number | null
   currency: string | null
+  /** When it started. */
   createdAt: number
   /** When the provider last changed it. */
   updatedAt: number
@@ -85,7 +86,8 @@ export function subscriptionRead(row: SubscriptionRecord, product: ProductView |
     endedAt: row.endedAt,
     amount: row.amount,
     currency: row.currency,
-    createdAt: row.createdAt,
+    // A row that names no start of the provider's holds when the app first saw it: never later than the period it is in.
+    createdAt: Math.min(row.createdAt, row.currentPeriodStart),
     updatedAt: row.providerUpdatedAt,
     pendingChange: row.pendingChange,
     resumesAt: row.resumesAt,

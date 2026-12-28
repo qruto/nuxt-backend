@@ -413,6 +413,7 @@ describe('dodo, as the test host recorded it', () => {
       productId: STUDIO,
       status: 'active',
       cancelAtPeriodEnd: false,
+      startedAt: time(sub.monthly.created_at),
       currentPeriodStart: time('2026-12-01T10:46:32.197Z'),
       currentPeriodEnd: time('2027-01-01T10:46:56.402Z'),
       trialEnd: null,

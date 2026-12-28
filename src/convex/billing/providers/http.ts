@@ -318,6 +318,12 @@ export function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+/** A subscription's `startedAt`: the first of these times the provider names, left out when it names none. */
+export function startOf(...times: Array<number | null>): { startedAt?: number } {
+  const startedAt = times.find(time => time !== null)
+  return typeof startedAt === 'number' ? { startedAt } : {}
+}
+
 /** An ISO date or Unix seconds read as Unix milliseconds, or `null`. */
 export function millis(value: unknown, unit: 'seconds' | 'iso' = 'iso'): number | null {
   if (unit === 'seconds') return typeof value === 'number' ? value * 1000 : null

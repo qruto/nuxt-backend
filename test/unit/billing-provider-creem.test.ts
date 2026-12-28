@@ -163,7 +163,7 @@ const TRIAL = { start: 1796748772575, end: 1796835172575 }
 
 /** What the recorded subscriptions read as. */
 const READ = {
-  plain: { id: 'sub_1ybqpxUh508PU05rBBEbLC', customerId: 'cust_6dq6NT7sQAAkhxNpQjcPXy', entityId: 'kn71s5q20y5gbwf8zayxqgqc098kqfa0', productId: STUDIO, status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: at('2026-12-08T16:42:23.871Z'), currentPeriodEnd: at('2027-01-08T16:42:23.871Z'), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, updatedAt: at('2026-12-08T16:42:25.361Z') },
+  plain: { id: 'sub_1ybqpxUh508PU05rBBEbLC', customerId: 'cust_6dq6NT7sQAAkhxNpQjcPXy', entityId: 'kn71s5q20y5gbwf8zayxqgqc098kqfa0', productId: STUDIO, status: 'active', cancelAtPeriodEnd: false, startedAt: at('2026-12-08T16:42:25.248Z'), currentPeriodStart: at('2026-12-08T16:42:23.871Z'), currentPeriodEnd: at('2027-01-08T16:42:23.871Z'), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, updatedAt: at('2026-12-08T16:42:25.361Z') },
   trial: { id: 'sub_4ccfcOvYXmfgoUnGD7Qfsp', customerId: 'cust_2rL8HSEisf07pGhBkAAEkU', entityId: 'kn7edxqn3e49090g0r00f0mdjn8kpr03', productId: STUDIO, status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: at('2026-12-08T16:53:31.789Z'), currentPeriodEnd: at('2027-01-08T16:53:31.375Z'), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, updatedAt: at('2026-12-08T16:53:33.873Z') },
 } satisfies Record<string, ProviderSubscription>
 

@@ -299,6 +299,31 @@ describe('what a person must look at', () => {
   })
 })
 
+describe('when a subscription started', () => {
+  const bought = T0 - 400 * DAY
+  const stored = () => t.run(async ctx => ctx.db.query('billingSubscriptions').first())
+  const read = (state: ProviderSubscription, version: number): Event => ({ ...updated(state, version), source: 'read' } as Event)
+
+  test('is the provider\'s own date, however late the app first saw it', async () => {
+    await link('polar', entity)
+    await apply('resync', [read(subscription({ startedAt: bought }), T0)], { quiet: true })
+    expect(await stored()).toMatchObject({ startedAt: bought, createdAt: bought })
+  })
+
+  test('a row stored without it takes it from the next state that names it, with nothing said to anyone', async () => {
+    await link('polar', entity)
+    await apply('resync', [read(subscription(), T0)], { quiet: true })
+    expect((await stored())?.createdAt).toBeGreaterThan(T0)
+    const before = await t.run(async ctx => (await ctx.db.query('billingEffects').collect()).length)
+    expect((await apply('again', [read(subscription({ startedAt: bought }), T0)])).outcomes).toEqual(['applied'])
+    expect(await stored()).toMatchObject({ startedAt: bought, createdAt: bought })
+    expect(await t.run(async ctx => (await ctx.db.query('billingEffects').collect()).length)).toBe(before)
+    // A state that leaves it out keeps it.
+    await apply('later', [read(subscription({ amount: 900 }), T0 + 1)])
+    expect(await stored()).toMatchObject({ amount: 900, startedAt: bought, createdAt: bought })
+  })
+})
+
 describe('applyDelivery: what could not be read (rule 18)', () => {
   test('an unreadable event is logged with its object, never claimed, and the doctor lists it', async () => {
     const result = await apply('wh_1', [], { unreadable: [{ providerType: 'subscription.updated', objectId: 'sub_9' }] })

@@ -34,6 +34,7 @@ const vSubscription = v.object({
   productId: v.string(),
   status: v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended')),
   cancelAtPeriodEnd: v.boolean(),
+  startedAt: v.optional(v.number()),
   currentPeriodStart: v.number(),
   currentPeriodEnd: vNullableNumber,
   trialEnd: vNullableNumber,
@@ -229,12 +230,13 @@ async function completeCheckout(ctx: MutationCtx, provider: BillingProviderName,
   if (checkout && checkout.status !== 'completed') await ctx.db.patch('billingCheckouts', checkout._id, { status: 'completed', completedAt: now, ...(orderId === null ? {} : { orderId }) })
 }
 
-/** A subscription's row, with the time it next changes on its own (`wakeAt`) and, on first sight, `createdAt`. Answers that time. */
+/** A subscription's row, with the time it next changes on its own (`wakeAt`) and `createdAt`: when it started, or first sight where the provider names no start. Answers that time. */
 async function writeSubscription(ctx: MutationCtx, provider: BillingProviderName, row: SubscriptionRow, now: number): Promise<number | undefined> {
   const stored = await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', row.subscriptionId)).unique()
   const wakeAt = wakeAtOf(row, now) ?? undefined
-  if (stored) await ctx.db.patch('billingSubscriptions', stored._id, { ...row, wakeAt })
-  else await ctx.db.insert('billingSubscriptions', { ...row, createdAt: now, ...(wakeAt === undefined ? {} : { wakeAt }) })
+  const createdAt = Math.min(stored?.createdAt ?? now, row.startedAt ?? now)
+  if (stored) await ctx.db.patch('billingSubscriptions', stored._id, { ...row, createdAt, wakeAt })
+  else await ctx.db.insert('billingSubscriptions', { ...row, createdAt, ...(wakeAt === undefined ? {} : { wakeAt }) })
   return wakeAt
 }
 

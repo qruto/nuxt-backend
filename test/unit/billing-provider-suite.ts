@@ -377,7 +377,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
     /** Whether every delivery is a read of what it names (Stripe, Dodo): a late payload is never applied, the provider's state now is. */
     const refetching = fixtures.ordering === 'refetch'
     /** An object as the adapter reads it back: one of a record the API gives no time of its own carries none. */
-    const asRead = <T extends { updatedAt: number | null }>(kind: 'subscription' | 'order' | 'refund', state: T): T => fixtures.timeless.includes(kind) ? { ...state, updatedAt: null } : state
+    const asRead = <T extends { updatedAt: number | null }>(kind: 'subscription' | 'order' | 'refund', state: T): T => ({ ...state, ...(kind === 'subscription' ? { startedAt: expect.any(Number) } : {}), ...(fixtures.timeless.includes(kind) ? { updatedAt: null } : {}) })
     /** The version a row holds once the object's state at `at` was applied: when its read started, for a record with no time of its own. */
     const versionOf = (rows: { readAt: (kind: Refetch['kind']) => number | undefined }, kind: Refetch['kind'], at: number): unknown => fixtures.timeless.includes(kind) ? rows.readAt(kind) : at
     /** A state older than the row's, delivered late: `stale`, or for a refetch provider a read of the state the row already holds. */

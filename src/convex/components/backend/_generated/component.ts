@@ -6106,6 +6106,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   };
                   productId: string;
                   resumesAt: null | number;
+                  startedAt?: number;
                   status:
                     | "incomplete"
                     | "trialing"
@@ -6170,6 +6171,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                     };
                     productId: string;
                     resumesAt: null | number;
+                    startedAt?: number;
                     status:
                       | "incomplete"
                       | "trialing"
@@ -6254,6 +6256,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   };
                   productId: string;
                   resumesAt: null | number;
+                  startedAt?: number;
                   status:
                     | "incomplete"
                     | "trialing"
@@ -6318,6 +6321,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                     };
                     productId: string;
                     resumesAt: null | number;
+                    startedAt?: number;
                     status:
                       | "incomplete"
                       | "trialing"
@@ -6876,6 +6880,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             provider: "polar" | "stripe" | "dodo" | "creem";
             providerUpdatedAt: number;
             resumesAt: null | number;
+            startedAt?: number;
             status:
               | "incomplete"
               | "trialing"
@@ -7131,6 +7136,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           provider: "polar" | "stripe" | "dodo" | "creem";
           providerUpdatedAt: number;
           resumesAt: null | number;
+          startedAt?: number;
           status:
             | "incomplete"
             | "trialing"
