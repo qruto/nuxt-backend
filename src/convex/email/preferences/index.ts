@@ -134,7 +134,8 @@ export interface EmailPreferencesDeps {
 /** Log why a send was skipped: the rule, never the address. */
 function logSkipped(reason: 'unsubscribed' | 'capped' | 'sunset', topic: string | undefined): void {
   const under = topic ? ` under the ${topic} topic` : ''
-  if (reason === 'unsubscribed') logBackend('info', 'email.skipped_unsubscribed', `An email${under} was not sent: its recipient ${topic ? 'is not in the topic' : 'unsubscribed from all email'}.`)
+  const left = topic ? 'is not in the topic' : 'unsubscribed from all email'
+  if (reason === 'unsubscribed') logBackend('info', 'email.skipped_unsubscribed', `An email${under} was not sent: its recipient ${left}.`)
   else if (reason === 'capped') logBackend('info', 'email.skipped_capped', `An email${under} was not sent: its recipient reached the weekly cap.`)
   else logBackend('info', 'email.skipped_sunset', `An email${under} was not sent: its recipient has not engaged for the sunset period.`)
 }
