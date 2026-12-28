@@ -39,3 +39,11 @@ test.each([
   await expect.poll(() => page.text()).toContain(text)
   expect(page.text().includes('A cat learns to surf')).toBe(role === 'admin')
 })
+
+test('an administrator the backend refuses reads why, not an empty page', async () => {
+  const backend = mockBackend({ user: { id: 'user_ada', name: 'Ada', role: 'admin' }, queries: { 'strips:get': null, 'demo:status': { demo: true, sharing: false } } })
+  backend.fail('strips:review', { code: 'forbidden' })
+  const page = await mountSuspended(StripPage)
+  await expect.poll(() => page.find('[role="alert"]').exists()).toBe(true)
+  expect(page.find('[role="alert"]').text()).not.toBe('')
+})

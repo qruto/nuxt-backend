@@ -9,8 +9,9 @@ const { data: strip, error } = await useAsyncQuery(api.strips.get, () => ({ id: 
 useSeoMeta({ title: () => strip.value?.idea ?? 'Strip' })
 const { errorMessage } = useLabels('errors')
 // Only the author shares a strip (backend/backend.ts), and nobody reports one of
-// their own: they can leave it undrawn or unshared.
-const { user } = useAuth()
+// their own: they can leave it undrawn or unshared. An administrator reads a
+// strip of any workspace.
+const { user, isAdmin } = useAuth()
 // On the demo a canned idea is a copy of panels drawn once (backend/demo.ts).
 const demo = useQuery(api.demo.status, {})
 </script>
@@ -48,9 +49,10 @@ const demo = useQuery(api.demo.status, {})
       </p>
     </template>
     <ReviewStrip
-      v-else
+      v-else-if="isAdmin"
       :strip-id="String(route.params.id)"
-    >
+    />
+    <template v-else>
       <h1>No strip here</h1>
       <p>This strip is not in your workspace. It may be in another one of yours, or the link is wrong.</p>
       <p>
@@ -58,6 +60,6 @@ const demo = useQuery(api.demo.status, {})
           Back to your strips
         </NuxtLink>
       </p>
-    </ReviewStrip>
+    </template>
   </div>
 </template>

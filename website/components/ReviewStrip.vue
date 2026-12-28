@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { api } from '#backend/api'
 
-// A strip that is not in the reader's workspace. An administrator still reads
-// it, because the Reports tab links here; anyone else gets the slot.
+// A strip of any workspace, hidden or not, as an administrator reads it: the
+// Reports tab links to the strip's own page, which shows this one to them.
 const props = defineProps<{ stripId: string }>()
-const { isAdmin } = useAuth()
-const strip = useQuery(api.strips.review, () => (isAdmin.value ? { id: props.stripId } : 'skip'))
+const { data: strip, error } = useAsyncQuery(api.strips.review, () => ({ id: props.stripId }))
+const { errorMessage } = useLabels('errors')
 </script>
 
 <template>
@@ -25,5 +25,13 @@ const strip = useQuery(api.strips.review, () => (isAdmin.value ? { id: props.str
     >
     <StripPanels :panels="strip.panels" />
   </template>
-  <slot v-else-if="!isAdmin || strip === null" />
+  <template v-else-if="error">
+    <h1>Strip</h1>
+    <p role="alert">
+      {{ errorMessage(error) }}
+    </p>
+  </template>
+  <h1 v-else-if="strip === null">
+    No strip here
+  </h1>
 </template>
