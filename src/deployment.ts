@@ -52,17 +52,20 @@ export interface DerivedDeploymentUrls {
  * Minimal dotenv parse — KEY=VALUE lines, surrounding quotes stripped, and an
  * unquoted value ends at the first ` #`: the Convex CLI writes
  * `CONVEX_DEPLOYMENT=dev:<slug> # team: …, project: …`, and the comment is
- * not part of the slug. Exported for tests.
+ * not part of the slug. Line endings of any system, a byte order mark,
+ * `export KEY=value` and `KEY: value` read as the Convex CLI reads them: the
+ * guards against writing to production look for the deploy key here.
+ * Exported for tests.
  *
  * @internal
  */
 export function parseEnvFile(content: string): Record<string, string> {
   const env: Record<string, string> = {}
-  for (const line of content.split('\n')) {
-    const match = line.match(/^[ \t]*([A-Z_]\w*)[ \t]*=(.*)$/i)
+  for (const line of content.replace(/^\uFEFF/, '').split(/\r\n?|\n/)) {
+    const match = line.match(/^[ \t]*(?:export[ \t]+)?([A-Z_]\w*)(?:[ \t]*=|:[ \t])(.*)$/i)
     if (!match) continue
     const raw = match[2]!.trim()
-    const quoted = raw.match(/^(["'])(.*)\1/)
+    const quoted = raw.match(/^(["'])(.*?)\1/)
     env[match[1]!] = quoted ? quoted[2]! : raw.replace(/\s+#.*$/, '')
   }
   return env

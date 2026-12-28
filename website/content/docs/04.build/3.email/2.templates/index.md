@@ -36,7 +36,7 @@ export default defineAppConfig({
 The module copies these into `backend/config.generated.ts`. Commit that file, because your backend is deployed with it.
 
 ::warning
-Marketing email must carry the sender's postal address in most countries. Set `address` before you send any. `npx nuxt-backend doctor --prod` fails without it once you have [topics](/docs/build/email/preferences).
+Marketing email must include the sender's postal address in most countries. Set `address` before you send any. `npx nuxt-backend doctor --prod` fails without it once you have [topics](/docs/build/email/preferences).
 ::
 
 ### Colors and fonts
@@ -53,7 +53,7 @@ export const backend = defineBackend({
 })
 ```
 
-`accent` is the color of buttons and codes, and `accentText` the text on them. Colors are hex values. The dark version is worked out from the light one; set `dark`, with the same keys, to choose it yourself. Most mail apps load no web fonts, so end `heading` and `body` with a font that every device has.
+`accent` is the color of buttons and codes, and `accentText` the text on them. Colors are hex values. The dark version is worked out from the light one. To choose it yourself, set `dark`, with the same keys. Most mail apps load no web fonts, so end `heading` and `body` with a font that every device has.
 
 ## Change one email
 
@@ -96,7 +96,7 @@ Return `blocks` to keep the layout, or `html` and `text` to write the whole emai
 | `waitlistConfirmation`, `waitlistFriendJoined`, `waitlistAdmitted` | The [waitlist](/docs/build/growth/launch/waitlist). |
 | `noticeReceived`, `noticeDecided`, `contentRestricted`, `appealDecided` | [Reports](/docs/ship/compliance/moderation) about content. |
 
-The [reference](/docs/reference/api/email#emailtemplates) has the data of each one. Some of these emails carry information the law asks for, such as the appeal link in `contentRestricted`. If you rewrite one, keep it.
+The [reference](/docs/reference/api/email#emailtemplates) has the data of each one. Some of these emails include information the law asks for, such as the appeal link in `contentRestricted`. If you rewrite one, keep that information.
 
 The second argument also has `t` (the words, in the reader's language), `locale`, `brand`, `theme` and `link(url)`, which points a link at the page in the reader's language.
 
@@ -201,7 +201,7 @@ Words you set in `app.config.ts` are the same in every language. If you write in
 
 An account has a `locale`. It is set when the person signs up, and changes when they switch language with `@nuxtjs/i18n` or on their profile page. `ctx.user.locale` reads it.
 
-Someone without an account gets the first language that is known:
+Each email the package sends uses the first of these languages that is known:
 
 1. The `locale` you pass with the email.
 2. The language of the account with that address.
@@ -211,7 +211,7 @@ Someone without an account gets the first language that is known:
 
 ### Localized links
 
-If your pages carry the language in their address, as in `/pt/invite`, say how, and the links in emails follow:
+If your pages have the language in their address, as in `/pt/invite`, set `localePaths`, and the links in emails follow:
 
 ```ts
 email: { messages: { pt }, localePaths: 'prefix_except_default' }
@@ -289,11 +289,13 @@ export function invite({ email, url, inviterName, inviterEmail, workspaceName, r
 }
 ```
 
-The command also adds it to `email: { templates }` in `backend/backend.ts`. If it can't read your `defineBackend` call, it prints the line to add. From then on the file is yours. After an upgrade, `npx nuxt-backend upgrade` shows what changed in the original, so you can carry a fix over ([Copy the source](/docs/build/ui/customize#eject)).
+The command also adds the template to `email: { templates }` in `backend/backend.ts`. If it can't read your `defineBackend` call, it prints the line to add.
+
+From then on the file is yours. After an upgrade, `npx nuxt-backend upgrade` shows what changed in the original, so you can copy a fix into your file ([Copy the source](/docs/build/ui/customize#eject)).
 
 ## See every email
 
-The **Email** tab in [DevTools](/docs/start/dev-loop#see-your-backend-in-devtools) shows every email with example data, in each language, light and dark, at phone width. Its send button sends the one you look at to a test address.
+The **Email** tab in [DevTools](/docs/start/dev-loop#see-your-backend-in-devtools) shows every email with example data, in each language, light and dark, at phone width. Its send button sends the email you are looking at to a test address.
 
 `backend.email.previews()` gives you the same list in code, for a page of your own.
 

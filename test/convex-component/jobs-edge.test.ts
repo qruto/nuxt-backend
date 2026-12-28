@@ -535,6 +535,21 @@ describe('a running job', () => {
     expect(logged('warn')).toContain('ai.job_cancel_failed')
   })
 
+  test('whose workflow a deploy removed fails alone when its turn comes, and the line moves on', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    await pause(t, true)
+    const policy = { concurrency: 2, perOwner: 1, stallAfter: 5 * MINUTE, tiers: [] }
+    const gone = await t.mutation((backend.jobs as Record<string, unknown>).join as FunctionReference<'mutation'>, { kind: 'strips:removed', args: {}, owner: 'workspace-a', cost: 0, budgetCounted: 0, policy }) as string
+    const { jobId } = await ada.mutation(ref.create, { idea: 'A fox who wants to fly', panels: 1 })
+    await pause(t, false)
+    await t.mutation(ref.runQueue, { op: 'pick' })
+    expect(await row(t, gone)).toMatchObject({ status: 'failed', deadLetter: true, error: { reason: 'job_failed' } })
+    expect(await row(t, jobId)).toMatchObject({ status: 'running', workflowId: expect.any(String) })
+    expect(logged('error')).toContain('ai.job_unstarted')
+  })
+
   test('canceled by who started it stops its workflow, gives its hold back and charges nothing', async () => {
     const t = testApp()
     const ada = await asUser(t)

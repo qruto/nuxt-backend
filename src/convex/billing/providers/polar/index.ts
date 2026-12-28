@@ -26,9 +26,10 @@ export { POLAR_READ_EVENTS } from './read.js'
 //   modified: `created_at` then). Events sent for one change carry the same
 //   one, so they read as one state and its repeats.
 // - The entity is the customer's `external_id`, carried by every
-//   subscription and order: set by the checkout for a user
-//   (`external_customer_id`), and for a workspace by the customer made
-//   before its first one.
+//   subscription and order: set by the customer made before its first
+//   checkout. A checkout that names no customer (`external_customer_id`)
+//   is only for a buyer no address is known for: Polar then looks for the
+//   customer by the address typed there, and may find another person's.
 // - A workspace's customer is a `team`, with its owner as a member and no
 //   email of its own. An individual customer is known by the address too,
 //   and one customer holds one subscription by default: the second workspace
@@ -68,9 +69,11 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     return endpoints.find(endpoint => sameUrl(endpoint.url, url))
   }
 
-  /** What an entity's customer is made with: a person's address, or a workspace's name and the owner who answers for it. Polar takes 256 characters of a name. */
-  const customerOf = ({ kind, email, name, owner = { email } }: ProviderEntity): Raw =>
-    kind === 'workspace' ? { type: 'team', name: name?.slice(0, 256) || undefined, owner: { email: owner.email, name: owner.name?.slice(0, 256) || undefined } } : { email }
+  /** What an entity's customer is made with: a person's address, or, for a `team`, its name and the owner who answers for it. Polar takes 256 characters of a name. */
+  const customerOf = ({ email, name, owner = { email } }: ProviderEntity, team: boolean): Raw => {
+    const person = { email: owner.email, name: owner.name?.slice(0, 256) || undefined }
+    return team ? { type: 'team', name: name?.slice(0, 256) || undefined, owner: person } : person
+  }
 
   const patchEndpoint = (endpointId: string, body: Raw) => call<Raw>('webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(endpointId)}`, body })
 
@@ -87,13 +90,19 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     },
     // No idempotency key: Polar refuses a second customer with the same external id, and the first one is the answer.
     create: async (entity) => {
-      try {
-        const created = await call<Raw>('customer creation', { method: 'POST', path: 'customers/', body: { external_id: entity.id, ...customerOf(entity), metadata: { [ENTITY_METADATA_KEY]: entity.id, kind: entity.kind } } })
+      const make = async (team: boolean) => {
+        const created = await call<Raw>('customer creation', { method: 'POST', path: 'customers/', body: { external_id: entity.id, ...customerOf(entity, team), metadata: { [ENTITY_METADATA_KEY]: entity.id, kind: entity.kind } } })
         return { id: readAs('customer creation', str(created?.id)) }
       }
+      try {
+        return await make(entity.kind === 'workspace')
+      }
       catch (error) {
-        const existing = error instanceof BillingHttpError && !error.retryable ? await customers.find(entity) : null
+        if (!(error instanceof BillingHttpError) || error.retryable) throw error
+        const existing = await customers.find(entity)
         if (existing) return existing
+        // Another customer holds the person's address (one who paid through a payment link, an earlier account's): never theirs to share. A team has no address of its own.
+        if (entity.kind === 'user') return await make(true)
         throw error
       }
     },
@@ -132,9 +141,10 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     environment,
     capabilities: BILLING_CAPABILITIES.polar,
     createCheckout: async (input) => {
-      // A workspace no address is known for stays Polar's to make, from what the buyer types.
-      const makesTeam = input.entity.kind === 'workspace' && Boolean(input.entity.owner?.email || input.entity.email)
-      const customerId = input.customerId ?? (makesTeam ? (await customers.create(input.entity, `customer:${input.entity.id}`)).id : undefined)
+      // One no address is known for stays Polar's to make, from what the buyer types. A person's is their account's own (`owner`), never one a client sent to prefill.
+      const { entity } = input
+      const known = Boolean(entity.owner?.email || (entity.kind === 'workspace' && entity.email))
+      const customerId = input.customerId ?? (known ? (await customers.create(entity, `customer:${entity.id}`)).id : undefined)
       const created = await call<Raw>('checkout', {
         method: 'POST',
         path: 'checkouts/',
@@ -169,8 +179,8 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       return { status: 'completed', orderId: str(order?.id), subscriptionId: str(order?.subscription_id) ?? str(checkout?.subscription_id) }
     },
     createPortal: async (customerId, options) => {
-      // A team's session names one of its members: the owner's, which an individual customer has too.
-      const owners = options?.kind === 'workspace' ? await call<Page>('customer owner', { method: 'GET', path: `customers/${id(customerId)}/members`, query: { role: 'owner', limit: 1 } }) : undefined
+      // A team's session names one of its members: the owner's, which an individual customer has too. A person's customer may be either (customers.create).
+      const owners = await call<Page>('customer owner', { method: 'GET', path: `customers/${id(customerId)}/members`, query: { role: 'owner', limit: 1 } })
       const owner = (Array.isArray(owners?.items) ? owners.items[0] : undefined) as Raw | undefined
       const session = await call<Raw>('portal session', { method: 'POST', path: 'customer-sessions/', body: { customer_id: customerId, member_id: str(owner?.id) ?? undefined, return_url: options?.returnUrl } })
       return { url: providerUrl('polar', 'portal session', session?.customer_portal_url) }

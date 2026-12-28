@@ -36,7 +36,7 @@ describe('deleting an account', () => {
     expect(await response.json()).toMatchObject({ success: true, message: 'User deleted' })
     expect(flow.db.user).toHaveLength(0)
     expect(flow.db.session).toHaveLength(0)
-    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com' })
+    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com', name: expect.any(String) })
     // No confirmation email any more: the welcome is all that went out.
     expect(flow.sent.map(entry => entry.name)).toEqual(['welcome'])
   })
@@ -103,7 +103,7 @@ describe('deleting an account', () => {
     flow.soleOwnerships.mockResolvedValue([])
     expect((await flow.get('/delete-user/callback?token=old-link', { cookie: ada.cookie })).status).toBe(200)
     expect(flow.db.user).toHaveLength(0)
-    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com' })
+    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com', name: expect.any(String) })
   })
 
   it('holds an administrator\'s removal to the same refusal, and erases what it removes', async () => {
@@ -114,7 +114,7 @@ describe('deleting an account', () => {
     expect(await refusal(await flow.post('/admin/remove-user', { userId: ada.userId }, { cookie: root.cookie }))).toMatchObject({ status: 403, code: 'forbidden', reason: 'sole_owner' })
     expect((await flow.post('/admin/remove-user', { userId: ada.userId }, { cookie: root.cookie })).status).toBe(200)
     expect(flow.db.user!.map(row => row.email)).toEqual(['root@example.com'])
-    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com' })
+    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com', name: expect.any(String) })
   })
 })
 
@@ -171,7 +171,7 @@ describe('deleting an account with a grace period', () => {
     const ada = await flow.signedIn('ada@example.com')
     expect((await flow.post('/admin/remove-user', { userId: ada.userId }, { cookie: root.cookie })).status).toBe(200)
     expect(flow.db.user!.map(row => row.email)).toEqual(['root@example.com'])
-    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com' })
+    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com', name: expect.any(String) })
     expect(flow.scheduleDeletion).not.toHaveBeenCalled()
   })
 })

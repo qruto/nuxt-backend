@@ -54,7 +54,7 @@ Decide this before you write the catalog. You can mix them.
 | Use past the allowance, paid after | A plan with `usage` | Work that can't stop at zero ([Usage past the balance](/docs/build/billing/credits#usage-past-the-balance)) |
 | Nothing yet | A plan with `prices: { month: 0 }` | Letting people try before they pay ([The free plan](/docs/build/billing/catalog#the-free-plan)) |
 
-Not sure? Start like the example above: a free plan with a few credits, one paid plan with more, and a pack. A yearly price beside the monthly one needs no extra work, because the pricing page shows the switch and what the year saves.
+If you can't decide, start like the example above: a free plan with a few credits, one paid plan with more, and a pack. A yearly price beside the monthly one needs no extra work, because the pricing page shows the switch and what the year saves.
 
 ## Who pays
 

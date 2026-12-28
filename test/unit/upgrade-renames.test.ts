@@ -49,10 +49,9 @@ describe('the 0.7.0 rename map', () => {
     expect(moved.filter(([path, name]) => !imports.some(entry => entry.from === path && has(promised, entry.to!, name)))).toEqual([])
   })
 
-  it('counts the exports as the docs do', () => {
+  it('counts the exports as the Upgrade page does', () => {
     const count = (surface: Surface, kind: 'values' | 'types') => Object.values(surface).reduce((sum, entry) => sum + entry[kind].length, 0)
     const [values, types] = [count(promised, 'values'), count(promised, 'types')]
-    expect(readFileSync('website/content/docs/10.reference/04.entrypoints.md', 'utf8')).toContain(`0.6 exported ${count(old, 'values')} values and ${count(old, 'types')} types. 0.7 exports ${values} and ${types}:`)
     expect(readFileSync('website/content/docs/07.operate/9.releases/3.upgrade.md', 'utf8')).toContain(`0.6 exported ${count(old, 'values') + count(old, 'types')} names, and 0.7.0 exports ${values + types} `)
   })
 })

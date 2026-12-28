@@ -406,26 +406,28 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     if (!redirect() && url) options.onCheckoutOpened?.(url)
   }
 
-  const subscribe = (key: string) => run(key, () => t('checkingOut'), async () => {
+  const subscribeAt = (key: string, at?: PricingInterval) => run(key, () => t('checkingOut'), async () => {
     const plan = planByKey(key)
     if (!plan) return
-    opened(await withCampaign(Boolean(plan.promotion), campaignOptions => billing.checkout({ plan: plan.key, interval: plan.interval }, { redirect: redirect(), ...payIn(plan.priceAt.currency), ...optOut(), ...returnTo('plan', key), ...campaignOptions })))
+    opened(await withCampaign(Boolean(plan.promotion), campaignOptions => billing.checkout({ plan: plan.key, interval: at ?? plan.interval }, { redirect: redirect(), ...payIn(plan.priceAt.currency), ...optOut(), ...returnTo('plan', key), ...campaignOptions })))
   })
-  const switchTo = (key: string) => run(key, () => t('changing'), async () => {
+  const subscribe = (key: string) => subscribeAt(key)
+  const switchAt = (key: string, at?: PricingInterval) => run(key, () => t('changing'), async () => {
     const plan = planByKey(key)
     if (!plan) return
-    await planSwitch.switchTo(plan.key, plan.interval)
+    await planSwitch.switchTo(plan.key, at ?? plan.interval)
     change.settle()
     options.onPlanChanged?.(key)
   })
+  const switchTo = (key: string) => switchAt(key)
   /** A gifted plan's holder moves to another plan by checking it out: the checkout replaces the pass in place. */
-  async function checkOutFromPass(key: string): Promise<void> {
-    await subscribe(key)
+  async function checkOutFromPass(key: string, at?: PricingInterval): Promise<void> {
+    await subscribeAt(key, at)
     if (failure.value === null) change.settle()
   }
 
-  /** Move to a plan's price at once: a subscriber's switch, or a gifted plan's holder's checkout. */
-  const move = (key: string) => (billing.pass.value === null ? switchTo(key) : checkOutFromPass(key))
+  /** Move to a plan's price at once, at the interval `at` or else the one shown: a subscriber's switch, or a gifted plan's holder's checkout. */
+  const move = (key: string, at?: PricingInterval) => (billing.pass.value === null ? switchAt(key, at) : checkOutFromPass(key, at))
 
   const confirm = createCancelConfirm({
     family: 'pricing',
@@ -442,7 +444,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     partId: part => `${uid}-change-${part}`,
     isBusy: () => pending.value !== null && pending.value === change.target.value?.plan,
     change: planSwitch,
-    confirm: target => move(target.plan),
+    // The price the group named, whatever interval the table shows by now.
+    confirm: target => move(target.plan, target.interval),
     t,
     date: value => formatDate(value, { dateStyle: 'medium' }, locale.value) || null,
     gifted: target => t('changeGifted', { price: target.price }),

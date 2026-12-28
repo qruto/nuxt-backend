@@ -1,6 +1,6 @@
 ---
 title: Customize
-description: "Seven ways to change the packaged UI, from three lines of CSS to owning the source, how to pick one, and how to copy a file into your app."
+description: "Pick the lightest of seven ways to change the packaged UI, from three lines of CSS to owning the source. When you need the source, copy a file into your app with eject."
 kind: concept
 capability: ui
 source: src/cli/eject.ts
@@ -68,11 +68,13 @@ Ejected files
                        npx nuxt-backend upgrade --diff PricingPlanCard
 ```
 
-The second command shows the changes. Copy over the ones you want, then write the new version in the first line of your file. Your copy imports what it needs from `#backend/runtime`, which [may change in any release](/docs/reference/nuxt#files-of-the-package). Nothing edits your copy for you, so fixes, also for security and accessibility, reach it only this way. The old version is downloaded from jsDelivr, so this needs the network.
+The second command shows the changes. It downloads the old version from jsDelivr, so it needs the network. Copy over the changes you want, then write the new version in the first line of your file.
+
+Nothing edits your copy for you, so fixes reach it only this way, including those for security and accessibility. Your copy imports what it needs from `#backend/runtime`, which [may change in any release](/docs/reference/nuxt#files-of-the-package).
 
 ## Why it works this way
 
-A component does more than look good. It decides who may press a button, says what went wrong, and tells a screen reader what changed. Each step down the table hands you one more of these jobs. That is why the lightest one is usually the best one.
+A component decides who may press a button, says what went wrong, and tells a screen reader what changed. Each step down the table makes one more of these jobs yours, so take the first one that is enough.
 
 There is no separate set of unstyled components. They would still fix the markup for you, so they rarely fit a design system better than `css: false` or the composables.
 
@@ -80,7 +82,7 @@ The package doesn't depend on a UI library. Use the one you like in slots, parts
 
 ## What this means for you
 
-- Mount the packaged pages first, and change them later.
+- Use the packaged pages first, and change them later.
 - Before you fill a slot, check whether a token or a label is enough.
 - From slots on, [accessibility](/docs/build/ui/accessibility#what-a-replacement-must-keep) is yours for the region you replace.
 - A page of your own needs its own [sign-in rule](/docs/build/auth/access/pages).

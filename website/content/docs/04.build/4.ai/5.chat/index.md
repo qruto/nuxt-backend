@@ -59,6 +59,8 @@ Export all five under these names. `reply` runs in the background, and no browse
 
 ## Show it in a page
 
+`useChat` reads the conversation and sends messages:
+
 ```vue [app/pages/helper.vue]
 <script setup lang="ts">
 import { api } from '#backend/api'
@@ -105,7 +107,7 @@ If a message is refused, for example because the credits ran out, it isn't saved
 | `loadMore()`, `hasMore`, `isLoadingMore` | Load older messages, 20 at a time. |
 | `status`, `error` | `idle`, `sending`, `streaming` or `error`, and what went wrong. |
 
-`useChat` also reads the reply while the model writes it, a piece at a time. If you call `api.chat.messages` yourself, a reply's text stays empty until it is done. Ask again with `streamArgs: { cursors: [] }` for what is written so far, and send back each stream's `streamId` with its `end` as the `cursor` to get only what is new.
+`useChat` also reads the reply while the model writes it, a piece at a time. If you call `api.chat.messages` yourself, a reply's text stays empty until it is done. To get what is written so far, ask again with `streamArgs: { cursors: [] }`. After that, send back each stream's `streamId`, with its `end` as the `cursor`, to get only what is new.
 
 To link to a conversation, pass its id: `useChat(api.chat, { threadId: () => route.query.thread as string })`.
 
@@ -113,16 +115,18 @@ To link to a conversation, pass its id: `useChat(api.chat, { threadId: () => rou
 
 1. `send` makes the same checks as a [metered action](/docs/build/ai/metered-actions#what-happens-on-each-call).
 2. It reserves the estimate and saves the message, both or neither.
-3. The model replies, with the last 20 messages to go on.
-4. The person pays what the reply really cost, and the rest of the estimate goes back. A failed reply costs nothing.
+3. The model reads the last 20 messages and replies.
+4. The person pays what the reply cost, and the rest of the estimate goes back. A failed reply costs nothing.
 
-Set the estimate for a long reply in a long conversation, because you pay whatever goes over it. In the example above, a full reply of 4,000 tokens from Claude Sonnet 5.6 costs 40 credits. The `50` leaves 10 for what the model reads, about 5,000 tokens. Raise it if people send long messages, or if the chat has a knowledge store.
+Set the estimate for a long reply in a long conversation, because you pay whatever goes over it. In the example above, a full reply of 4,000 tokens from Claude Sonnet 5.6 costs 40 credits. That leaves 10 of the `50` for what the model reads, about 5,000 tokens. Raise the estimate if people send long messages, or if the chat has a knowledge store.
 
 A message can be up to 20,000 characters long.
 
 ## Check what people write
 
-With `moderate: true`, each message is [checked](/docs/build/ai/content-safety) before the model sees it. A message that isn't allowed gets no reply and costs nothing. It stays in the database, marked as failed. No reply reads a message until its check passes.
+With `moderate: true`, each message is [checked](/docs/build/ai/content-safety) before the model sees it. No reply reads a message until its check passes.
+
+A message that isn't allowed costs nothing. The page hides it and shows a failed reply in its place. It stays in the database, marked as failed.
 
 ::warning
 The check covers what people write, not what the model answers. A message can also tell the model to ignore your instructions, so don't put secrets in them ([Prompt injection](/docs/build/ai/content-safety#guard-against-prompt-injection)).

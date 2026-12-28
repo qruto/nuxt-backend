@@ -108,6 +108,16 @@ describe('parseEnvFile', () => {
     expect(deriveDeploymentUrls(rootDir, {})?.siteUrl).toBe('https://brave-otter-123.convex.site')
   })
 
+  it.each([
+    ['Windows line endings', 'A=1\r\nCONVEX_DEPLOY_KEY=prod:calm-heron-42|key\r\nB=2\r\n'],
+    ['a byte order mark', '\uFEFFCONVEX_DEPLOY_KEY=prod:calm-heron-42|key\n'],
+    ['export', 'export CONVEX_DEPLOY_KEY=prod:calm-heron-42|key\n'],
+    ['a colon', 'CONVEX_DEPLOY_KEY: prod:calm-heron-42|key\n'],
+    ['a quote closed before a comment', 'CONVEX_DEPLOY_KEY="prod:calm-heron-42|key" # the "live" one\n'],
+  ])('reads a deploy key written with %s, as the Convex CLI does', (_, text) => {
+    expect(parseEnvFile(text).CONVEX_DEPLOY_KEY).toBe('prod:calm-heron-42|key')
+  })
+
   it('parses KEY=VALUE lines and strips quotes', () => {
     expect(parseEnvFile('A=1\nB="two"\nC=\'three\'\n# comment\nnot a line\n')).toEqual({
       A: '1',

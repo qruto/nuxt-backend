@@ -10,7 +10,7 @@ navigation:
 
 Your agent can install the package and build on it. Open your project in Claude Code, Codex, Cursor or Copilot, and paste the prompt from [Installation](/docs/start/installation#install). The agent adds the package, starts the app without an account and checks that you can sign in. It asks before it uses an account of yours, and it never prints a secret.
 
-Is the package installed already? Then there is nothing to do: `npx nuxt-backend init` wrote what an agent needs into your project.
+If the package is installed already, there is nothing to do: `npx nuxt-backend init` wrote what an agent needs into your project.
 
 | Your agent gets | What it is for |
 |---|---|
@@ -101,7 +101,7 @@ Claude Code reads `CLAUDE.md`. Add this line to it, and it reads `AGENTS.md` too
 
 ## The developer MCP server
 
-`npx nuxt-backend mcp` gives your coding agent tools that know your project. `npx nuxt-backend init` adds it to `.mcp.json`, so Claude Code and most agents start it themselves.
+[MCP](https://modelcontextprotocol.io), the Model Context Protocol, is how a coding agent calls tools outside itself. `npx nuxt-backend mcp` starts a server with tools that check, repair and upgrade your project. Claude Code and most agents start it themselves, from the `.mcp.json` that `npx nuxt-backend init` writes.
 
 Ask your agent "is my app ready to deploy?", and it calls `doctor` instead of guessing.
 

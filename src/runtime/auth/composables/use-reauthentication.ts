@@ -4,10 +4,10 @@ import { REAUTHENTICATE_HEADER, type SignInMethod } from '../../../convex/core/c
 import { backendError } from '../../../convex/core/errors.js'
 import { unwrapAuth } from '../utils/auth-result'
 import { stepState } from '../utils/auth-steps'
-import { canAsk, coordinator, type ReauthenticationStep, registerPrompt, settle } from '../utils/reauthentication'
+import { canAsk, coordinator, type ReauthenticationStep, registerPrompt, settle, startOver } from '../utils/reauthentication'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLastSignInState } from '../utils/last-sign-in'
-import { useAuthSession } from '../utils/auth-session'
+import { needsTwoFactor, useAuthSession } from '../utils/auth-session'
 
 export type { ReauthenticationStep } from '../utils/reauthentication'
 
@@ -31,12 +31,20 @@ export interface UseReauthenticationReturn {
    * the composable reads the same one.
    */
   isRequired: ComputedRef<boolean>
-  /** Where the person is: `choose` (a passkey, or a code), then `verify-code`. */
+  /**
+   * Where the person is: `choose` (a passkey, or a code), then
+   * `verify-code`, then `two-factor` for an account with an authenticator
+   * app. A passkey needs neither of the last two.
+   */
   step: Ref<ReauthenticationStep>
   /** The address the code goes to: the signed-in account's own, never one typed in. */
   email: ComputedRef<string | null>
   /** The code the person typed, for `verifyCode`. */
   otp: Ref<string>
+  /** On `two-factor`: the code from the authenticator app or, with `withBackupCode`, a backup code. */
+  twoFactorCode: Ref<string>
+  /** Whether `two-factor` takes a backup code instead of the app's code. Switching clears the field and `error`. */
+  withBackupCode: Ref<boolean>
   /** `true` while a step's call runs. */
   isPending: ComputedRef<boolean>
   /**
@@ -52,9 +60,16 @@ export interface UseReauthenticationReturn {
   withPasskey: () => Promise<void>
   /** Email a code to the account's own address → `verify-code`. Never rejects. */
   sendCode: () => Promise<void>
-  /** Sign in again with the code. Never rejects. */
+  /** Sign in again with the code → `two-factor` for an account with an authenticator app. Never rejects. */
   verifyCode: () => Promise<void>
-  /** Back to `choose`, the code cleared; a step on its way is dropped. */
+  /**
+   * Check `twoFactorCode` on `two-factor`, which confirms the sign-in. A
+   * wrong code is `invalid_input` on `twoFactorCode`; ten minutes after the
+   * emailed code its reason is `two_factor_expired`, and `back()` starts
+   * again. Never rejects.
+   */
+  verifyTwoFactor: () => Promise<void>
+  /** Back to `choose`, the codes cleared; a step on its way is dropped. */
   back: () => void
   /** Forget the last failure, where a form clears it as the person types. */
   clearError: () => void
@@ -105,11 +120,13 @@ const RETRY_DELAY_MS = 500
  * (`<AppShell>` brings it, and the packaged settings components carry their
  * own; in a layout without either, mount one yourself), waits for the
  * person to sign in again — passkey first, or a code to the account's own
- * address — and runs the action once more.
+ * address and then the authenticator app's, where the account has one — and
+ * runs the action once more.
  *
  * Signing in again opens a new session for the same account: the server
  * refuses another account's passkey (`forbidden`, reason `other_account`),
- * keeps the active workspace, and signs the old session out. The flow then
+ * keeps the active workspace, and signs the old session out once every code
+ * checked, so a person who cancels half way stays signed in. The flow then
  * refreshes the session and waits for the live connection to take up the
  * new token, so the retried action carries the new sign-in; while it still
  * carries the old one, the action is tried again a moment later, a few times.
@@ -186,7 +203,27 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
 
   const verifyCode = () => run(async (live) => {
     if (!email.value) throw backendError('unauthenticated')
-    unwrapAuth(await live(auth.client.signIn.emailOtp({ email: email.value, otp: state.otp.value.trim(), fetchOptions: MARKED })))
+    const answer = unwrapAuth<unknown>(await live(auth.client.signIn.emailOtp({ email: email.value, otp: state.otp.value.trim(), fetchOptions: MARKED })))
+    if (needsTwoFactor(answer)) state.step.value = 'two-factor'
+    else await confirmed(live, 'email-otp')
+  })
+
+  const withBackupCode = computed({
+    get: () => state.withBackupCode.value,
+    set: (backup) => {
+      state.withBackupCode.value = backup
+      state.twoFactorCode.value = ''
+      clearError()
+    },
+  })
+
+  const verifyTwoFactor = () => run(async (live) => {
+    const code = state.twoFactorCode.value.replace(/\s+/g, '')
+    if (!code) throw backendError('invalid_input', { field: 'twoFactorCode', reason: 'required' })
+    const { twoFactor } = auth.client
+    const args = { code, fetchOptions: MARKED }
+    const answer = await live(state.withBackupCode.value ? twoFactor.verifyBackupCode(args) : twoFactor.verifyTotp(args))
+    unwrapAuth(answer)
     await confirmed(live, 'email-otp')
   })
 
@@ -205,8 +242,7 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     state.waiting.push({ resolve, reject })
     if (!state.required.value) {
       clearError()
-      state.step.value = 'choose'
-      state.otp.value = ''
+      startOver(state)
       state.required.value = true
     }
   })
@@ -244,16 +280,18 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     step: state.step,
     email,
     otp: state.otp,
+    twoFactorCode: state.twoFactorCode,
+    withBackupCode,
     isPending: steps.isPending,
     error: steps.error,
     retryAfter: steps.retryAfter,
     withPasskey,
     sendCode,
     verifyCode,
+    verifyTwoFactor,
     back: () => {
       restart()
-      state.otp.value = ''
-      state.step.value = 'choose'
+      startOver(state)
     },
     clearError,
     cancel: () => settle(state, 'cancelled'),

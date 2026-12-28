@@ -89,13 +89,14 @@ export type OnboardingWorkspaceProps = OnboardingStepProps
 export type OnboardingTeammatesProps = OnboardingStepProps
 export type OnboardingPlanProps = OnboardingStepProps
 
-/** The parts of `<ReauthenticateDialog>`: `ReauthenticatePasskey`, `ReauthenticateCode`. */
+/** The parts of `<ReauthenticateDialog>`: `ReauthenticatePasskey`, `ReauthenticateCode`, `ReauthenticateTwoFactor`. */
 export interface ReauthenticatePartProps {
   /** The re-authentication the dialog runs: `useReauthentication()`. */
   flow: UseReauthenticationReturn
 }
 export type ReauthenticatePasskeyProps = ReauthenticatePartProps
 export type ReauthenticateCodeProps = ReauthenticatePartProps
+export type ReauthenticateTwoFactorProps = ReauthenticatePartProps
 
 /** The pricing parts that render the whole table's state. */
 export interface PricingPartProps {

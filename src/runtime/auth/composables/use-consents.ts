@@ -11,7 +11,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { useLastSignInState } from '../utils/last-sign-in'
-import { allowedBy, useStorageChoice, writeStorageChoice } from '../utils/storage-choice'
+import { allowedBy, useStorageChoice, useStorageSaving, writeStorageChoice } from '../utils/storage-choice'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
@@ -104,7 +104,8 @@ export interface UseConsentsReturn {
    * allowed, `false` until then. Empty while the app uses only strictly
    * necessary storage (`appConfig.backend.consent.purposes` is empty), when
    * the consent manager is off and nothing renders. A signed-in person's
-   * choice follows them from the ledger to another browser.
+   * choice follows them from the ledger to a browser that has none, and
+   * what they withdraw stops in every browser they are signed in to.
    */
   storage: ComputedRef<CookieChoice>
   /**
@@ -223,6 +224,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   })
 
   const cookie = useStorageChoice()
+  const saving = useStorageSaving()
   const lastSignIn = useLastSignInState()
   /** What this browser allows: the cookie, else (signed in) the ledger's choice from another browser. */
   const allowed = computed<StoragePurpose[] | null>(() => allowedBy(cookie.value) ?? (view.value?.storage as StoragePurpose[] | null | undefined) ?? null)
@@ -230,15 +232,22 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   const storage = computed<CookieChoice>(() => Object.fromEntries(asked.value.map(purpose => [purpose, allowed.value?.includes(purpose) ?? false])))
   const isAsking = computed(() => asked.value.length > 0 && allowed.value === null && !visiting.value)
 
-  // The value `allowStorage` wrote itself, which it saves to the ledger on its own.
-  let own: string | undefined
   // A choice made in another browser reaches this one, and a choice made
-  // signed out reaches the ledger once the person signs in.
-  watch([view, cookie], ([current, value]) => {
-    if (!current || asked.value.length === 0 || value === own) return
+  // signed out reaches the ledger once the person signs in. Where both
+  // exist, only what both allow stays: a purpose withdrawn elsewhere stops
+  // here too, and none this browser declined, or somebody else allowed on
+  // it, is turned on. Never an administrator's browser, visiting.
+  watch([view, cookie, saving, visiting], ([current, value, unsaved, isVisiting], [, , unsavedBefore]) => {
+    if (!current || asked.value.length === 0 || unsaved > 0 || isVisiting) return
     const fromLedger = current.storage as StoragePurpose[] | null
-    if (allowedBy(value) === null && fromLedger !== null) writeStorageChoice(cookie, encodeStorage(fromLedger), fromLedger, lastSignIn)
-    else if (allowedBy(value) !== null && fromLedger === null && chooseCall) void chooseCall({ purposes: allowedBy(value)!, source: 'prompt' }).catch(() => {})
+    const here = allowedBy(value)
+    if (fromLedger === null) {
+      // One made here, signed in, was sent as it was made.
+      if (here !== null && chooseCall && !unsavedBefore) void chooseCall({ purposes: here, source: 'prompt' }).catch(() => {})
+      return
+    }
+    const both = here === null ? fromLedger : here.filter(purpose => fromLedger.includes(purpose))
+    if (both.length !== here?.length) writeStorageChoice(cookie, encodeStorage(both), both, lastSignIn)
   }, { immediate: true })
 
   // Integrations hear the choice: the client only.
@@ -251,11 +260,14 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   const allowStorage = (choice: CookieChoice): Promise<void> => {
     const source = isAsking.value ? 'prompt' : 'settings'
     const next = STORAGE_PURPOSES.filter(purpose => asked.value.includes(purpose) && (purpose in choice ? choice[purpose] === true : storage.value[purpose] === true))
-    own = encodeStorage(next)
-    writeStorageChoice(cookie, own, next, lastSignIn)
-    if (signedOut.value || !chooseCall) return Promise.resolve()
+    const save = !signedOut.value && chooseCall
+    if (save) saving.value += 1
+    writeStorageChoice(cookie, encodeStorage(next), next, lastSignIn)
+    if (!save) return Promise.resolve()
     return run(async () => {
-      await chooseCall({ purposes: next, source })
+      await save({ purposes: next, source })
+    }).finally(() => {
+      saving.value -= 1
     })
   }
 

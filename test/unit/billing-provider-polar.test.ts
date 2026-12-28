@@ -322,7 +322,7 @@ function api(request: SentRequest, world: World): unknown {
     case 'GET checkouts/:id': return { id: 'chk_1', status: 'succeeded', subscription_id: null }
     case 'POST customer-sessions/': return { customer_portal_url: world.url ?? 'https://sandbox.polar.sh/portal/session' }
     case 'GET customers/external/:id': return world.customerExists ? { id: 'cus_1', external_id: 'entity_1' } : refused(404)
-    case 'POST customers/': return world.customerExists ? refused(422) : { id: 'cus_1', external_id: 'entity_1' }
+    case 'POST customers/': return world.customerExists || (world.addressTaken && bodyOf(request).type !== 'team') ? refused(422) : { id: 'cus_1', external_id: 'entity_1' }
     case 'DELETE customers/:id': return new Response(null, { status: 204 })
     case 'GET customers/:id/members': return { items: [{ id: 'mem_owner', role: 'owner', external_id: null, email: 'delivered+wire@resend.dev' }], pagination: { total_count: 1, max_page: 1 } }
     case 'GET subscriptions/': return page(subscriptionAnswer(world), world)
@@ -608,7 +608,37 @@ describe('polar on the wire', () => {
     world.customerExists = false
   })
 
-  it('asks for a user\'s checkout in one request, the customer still Polar\'s to make', async () => {
+  // Polar finds an individual customer by the address, whatever external id a checkout names: another person's customer would take the purchase.
+  it('makes a person\'s own customer first, at their account\'s address, whatever address the client asked to prefill', async () => {
+    const person = { ...entity, email: 'delivered+prefilled@resend.dev', owner: { email: entity.email, name: 'Ada Lovelace' } }
+    sent.length = 0
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity: person, successUrl: 'https://app.example/return', idempotencyKey: 'k' })
+    expect(routes()).toEqual(['POST customers/', 'POST checkouts/'])
+    expect(bodyOf(sent[0]!)).toEqual({ external_id: 'entity_1', email: entity.email, name: 'Ada Lovelace', metadata: { entity_id: 'entity_1', kind: 'user' } })
+    expect(last().json).toMatchObject({ customer_id: 'cus_1' })
+    for (const field of ['external_customer_id', 'customer_email', 'customer_name']) expect(last().json).not.toHaveProperty(field)
+    // One an earlier checkout made is found, and one known already needs no request.
+    world.customerExists = true
+    sent.length = 0
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity: person, successUrl: 'https://app.example/return', idempotencyKey: 'k' })
+    expect(routes()).toEqual(['POST customers/', 'GET customers/external/entity_1', 'POST checkouts/'])
+    world.customerExists = false
+    sent.length = 0
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity: person, customerId: 'cus_paid', successUrl: 'https://app.example/return', idempotencyKey: 'k' })
+    expect(routes()).toEqual(['POST checkouts/'])
+  })
+
+  it('gives a person whose address another customer holds a customer of their own, never that one', async () => {
+    world.addressTaken = true
+    sent.length = 0
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity: { ...entity, owner: { email: entity.email } }, successUrl: 'https://app.example/return', idempotencyKey: 'k' })
+    expect(routes()).toEqual(['POST customers/', 'GET customers/external/entity_1', 'POST customers/', 'POST checkouts/'])
+    expect(bodyOf(sent[2]!)).toEqual({ type: 'team', external_id: 'entity_1', owner: { email: entity.email }, metadata: { entity_id: 'entity_1', kind: 'user' } })
+    expect(last().json).toMatchObject({ customer_id: 'cus_1' })
+    world.addressTaken = false
+  })
+
+  it('leaves the customer of a buyer with no address of their own Polar\'s to make', async () => {
     sent.length = 0
     await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity, successUrl: 'https://app.example/return', idempotencyKey: 'k' })
     expect(routes()).toEqual(['POST checkouts/'])
@@ -634,7 +664,7 @@ describe('polar on the wire', () => {
 
   it('opens the portal with a customer session', async () => {
     expect(await adapter.createPortal('cus_1', { returnUrl: 'https://app.example/settings' })).toEqual({ url: 'https://sandbox.polar.sh/portal/session' })
-    expect(last().json).toEqual({ customer_id: 'cus_1', return_url: 'https://app.example/settings' })
+    expect(last().json).toMatchObject({ customer_id: 'cus_1', return_url: 'https://app.example/settings' })
   })
 
   it('totals a meter by the day, the last one ending before `until`: Polar counts whole the day a window ends in', async () => {
@@ -642,14 +672,11 @@ describe('polar on the wire', () => {
     expect(Object.fromEntries(last().url.searchParams)).toEqual({ start_timestamp: '2026-11-01T00:00:00.000Z', end_timestamp: '2026-11-30T23:59:59.999Z', interval: 'day' })
   })
 
-  it('opens a workspace\'s portal as its owner member, which Polar asks for: "member_id is required for team customers."', async () => {
+  it('opens a portal as the customer\'s owner member, which Polar asks for: "member_id is required for team customers."', async () => {
     sent.length = 0
-    await adapter.createPortal('cus_1', { returnUrl: 'https://app.example/settings', kind: 'workspace' })
+    await adapter.createPortal('cus_1', { returnUrl: 'https://app.example/settings' })
     expect(routes()).toEqual(['GET customers/cus_1/members?role=owner&limit=1', 'POST customer-sessions/'])
     expect(last().json).toEqual({ customer_id: 'cus_1', member_id: 'mem_owner', return_url: 'https://app.example/settings' })
-    sent.length = 0
-    await adapter.createPortal('cus_1', { kind: 'user' })
-    expect(routes()).toEqual(['POST customer-sessions/'])
   })
 
   it('creates a customer under the entity\'s id and anonymizes one it deletes', async () => {

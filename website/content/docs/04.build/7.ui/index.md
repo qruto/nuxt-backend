@@ -1,6 +1,6 @@
 ---
 title: "Pages and components"
-description: "Every page your app has from the first day, from sign-in to the admin console: its address, who can open it, and how to move it, turn it off or change how it looks."
+description: "See every page your app has from the first day, from sign-in to the admin console, with its address and who can open it. You can move a page, turn it off or change how it looks."
 kind: landing
 capability: ui
 playground: /playground/pricing
@@ -11,7 +11,7 @@ navigation:
 
 Install the module, and your app already has pages to sign in, buy a plan, manage a workspace and edit a profile. There is nothing to write. [Move one, or turn it off](#the-pages-you-have), with a line of config. See them in the demo: [pricing](/playground/pricing), [settings](/playground/settings), [profile](/playground/profile), [security](/playground/security) and [gifts](/playground/gifts).
 
-Each page is built from components that you can also place in pages of your own. And each component runs on a composable, so you can write all the markup yourself when you need to.
+Each page is built from components that you can also place in pages of your own. Each component runs on a composable, so you can write all the markup yourself when you need to.
 
 ## In this section
 
@@ -77,7 +77,7 @@ export default defineNuxtConfig({
 })
 ```
 
-This is the only place to change. Redirects, emails and the links between pages follow.
+This is the only place to change. Redirects and the links between pages follow. Emails follow once you deploy your backend, which writes their links.
 
 In your own links, read the address with `usePagePath`. It also follows the visitor's language with `@nuxtjs/i18n`, and is `null` for a page that is off:
 
@@ -92,6 +92,8 @@ const pricing = usePagePath('pricing')
 ```
 
 ### Turn a page off
+
+Set its key to `false`:
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({
@@ -122,10 +124,10 @@ Inside a layout with [`<AppShell>`](/docs/build/ui/app-shell), the shell already
 | Pages | Search engines |
 |---|---|
 | Pages that ask for a sign-in, yours included | Kept out |
-| `/login`, `/invite`, `/waitlist`, `/unsubscribe`, `/account/keep`, `/r/:code` | Kept out, because their links can carry a code or a token |
+| `/login`, `/invite`, `/waitlist`, `/unsubscribe`, `/account/keep`, `/r/:code` | Kept out, because their links can contain a code or a token |
 | `/pricing`, `/report` and the legal pages | Can list them |
 
-The pages that are kept out carry a `noindex` meta tag. `@nuxtjs/robots` and `@nuxtjs/sitemap` follow the same rules if you use them.
+The pages that are kept out have a `noindex` meta tag. `@nuxtjs/robots` and `@nuxtjs/sitemap` follow the same rules if you use them.
 
 When a page of yours [replaces a private one](/docs/build/ui/customize/parts#replace-a-page):
 
@@ -157,7 +159,6 @@ Never cache a page that reads [signed-in data](/docs/build/data/read-write#signe
 
 - **The pages never offer what your backend would refuse.** A member who can't manage billing sees no checkout button, and a signed-out visitor sees a sign-in link. Your functions still check every call.
 - **Prices come from your billing catalog.** The pricing page shows what checkout charges.
-- **Private pages stay private.** They are kept out of search engines and caches ([Caches](#caches)).
 - **No UI library is needed,** and any of them works beside these components.
 - **Only what you use is loaded.** Each component brings its own CSS, and `css: false` removes it.
 

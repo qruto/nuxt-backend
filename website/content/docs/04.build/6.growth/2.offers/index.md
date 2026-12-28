@@ -1,6 +1,6 @@
 ---
 title: Run a promotion
-description: "Write a discount in your catalog: 20% off for three months, or a price only your early users get. Show its real terms, apply it at checkout or to someone who already subscribes, and share a link that carries it and says which campaign brought the customer."
+description: "Write a discount in your catalog: 20% off for three months, or a price only your early users get. Show its real terms, apply it at checkout or to someone who already subscribes, and share a link that applies it and records which campaign brought the customer."
 kind: how-to
 capability: billing
 playground: /playground/pricing
@@ -62,14 +62,14 @@ Discounts from the catalog need [Polar](/docs/build/billing/providers/polar). On
 A yearly price is paid once a year, so `once` covers the whole first year. A number of months on a yearly price has to be a whole year, such as 12.
 
 ::warning
-A code without `perCustomer`, `maxRedemptions` or `endsAt` will end up on coupon sites. The sync warns you.
+A code without `perCustomer`, `maxRedemptions` or `endsAt` can end up on coupon sites. The sync warns you.
 ::
 
 ## Push it
 
 `npx nuxt-backend billing sync` creates the discount, and updates it when you change it. Once someone has used it, its amount and its duration can't change. The sync then reports `drift`: write the new terms under a new name, and end the old one.
 
-To end it early, add `retired: true` and sync. Nobody new can take it, and its code is free again. Don't just delete it from the file, as people could still use it.
+To end it early, add `retired: true` and sync. Nobody new can take it, and its code is free again. Don't delete it from the file instead: people could still use it.
 
 ## Apply it at checkout
 
@@ -99,7 +99,7 @@ Add the code and the campaign to the address of your pricing page:
 https://example.com/pricing?discount=LAUNCH20&utm_source=newsletter&utm_medium=email&utm_campaign=autumn
 ```
 
-That is all. Someone who follows it sees the offer, signs in, pays with the discount, and the order remembers the campaign.
+Someone who follows it sees the offer, signs in and pays with the discount. The order records the campaign.
 
 ### What the link carries
 
@@ -133,7 +133,7 @@ Here a code that no longer works refuses the checkout, as `invalid_input` on `di
 ### Read the results
 
 - **In your admin console**, [Measure growth](/docs/build/growth/measure#see-where-they-came-from) shows how many people each campaign brought, up to the first payment.
-- **At the provider**, each order carries the `utm_` values.
+- **At the provider**, each order has the `utm_` values.
 - **In your own code**, the [billing hook](/docs/build/billing/events#run-your-code-on-an-event) has them:
 
 ```ts [backend/backend.ts]
@@ -237,7 +237,7 @@ This is not legal advice ([Subscription law](/docs/ship/compliance/subscriptions
 - **Cancelling ends it.** Someone who comes back after the offer pays the normal price.
 - **Campaign links set no cookie.** The campaign stays in the address and is gone when the visitor leaves. Say in your privacy notice that the values go to your payment provider with an order.
 - **A `utm_` value is cut at 100 characters.**
-- **Guessing codes doesn't work.** After ten wrong ones in an hour, codes are refused for a while ([Rate limits](/docs/ship/security/rate-limits)).
+- **Guessing codes doesn't work.** After ten wrong ones from one account, codes are refused until an hour after the first ([Rate limits](/docs/ship/security/rate-limits)).
 - **Clicks on a campaign link aren't counted here.** Your newsletter tool does that.
 
 ## Test it

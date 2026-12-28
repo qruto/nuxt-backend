@@ -87,13 +87,14 @@ export function createCheckout(billing: BillingApi) {
 function normalizePage<Item>(result: BillingPage<Item> | Item[] | null | undefined): BillingPage<Item> {
   if (!result) return { items: [] }
   if (Array.isArray(result)) return { items: result }
-  return { items: result.items ?? [], pagination: result.pagination }
+  return { items: result.items ?? [], pagination: result.pagination, nextCursor: result.nextCursor }
 }
 
 /**
  * The reactive paging both provider-history composables need — `useOrders`
- * and `useUsage` differ only in what they fetch. Provider history lives behind
- * page numbers rather than a cursor, so this tracks a page and its totals.
+ * and `useUsage` differ only in what they fetch. The packaged functions page
+ * by cursor, so it keeps where each page read so far starts; a function that
+ * answers no cursor is asked by page number, and its totals are taken as said.
  *
  * Loads run in the browser only (they need a Convex client and the signed-in
  * identity), never reject — a failure lands in `error` as `failureOf` reads
@@ -110,6 +111,36 @@ export function createProviderPager<Item>(
   const total = ref<number | undefined>()
   const pageCount = ref<number | undefined>()
   const error = ref<BackendError | null>(null)
+  // Where each page read so far starts, and the one after them; one entry for a history that pages by number.
+  const starts = ref<Array<string | undefined>>([undefined])
+  // Whether the history pages by cursor: known once a page has answered one.
+  const byCursor = ref(false)
+  /** How many records each page read by cursor held: any may be shorter than the limit. */
+  let lengths: number[] = []
+
+  /** Take a page's place in the history: where the next one starts, or the totals where they are known. */
+  function place(target: number, { items: { length }, nextCursor, pagination }: BillingPage<Item>): void {
+    byCursor.value ||= nextCursor !== undefined
+    page.value = target
+    lengths = [...lengths.slice(0, target - 1), length]
+    if (!byCursor.value) {
+      total.value = pagination?.totalCount
+      pageCount.value = pagination?.maxPage
+      return
+    }
+    starts.value = [...starts.value.slice(0, target), ...nextCursor === undefined ? [] : [nextCursor]]
+    // A cursor says nothing of what follows it: the last page alone settles how many there are.
+    const last = nextCursor === undefined
+    pageCount.value = last ? target : undefined
+    total.value = last ? lengths.reduce((sum, each) => sum + each, 0) : undefined
+  }
+
+  /** Forget the pages read: a cursor is a place in one history. */
+  function restart(): Promise<void> {
+    starts.value = [undefined]
+    byCursor.value = false
+    return load(1)
+  }
 
   const instance = getCurrentInstance()
   const immediate = (options.immediate ?? true) && instance != null
@@ -127,8 +158,9 @@ export function createProviderPager<Item>(
   // loading state.
   let latest = 0
 
-  async function load(target: number): Promise<void> {
+  async function load(wanted: number): Promise<void> {
     const run = ++latest
+    const target = byCursor.value ? Math.min(wanted, starts.value.length) : wanted
     if (!fetchPage || !enabled()) {
       items.value = []
       total.value = undefined
@@ -139,12 +171,11 @@ export function createProviderPager<Item>(
     loading.value = true
     error.value = null
     try {
-      const result = normalizePage(await fetchPage({ page: target, limit: toValue(options.limit) }))
+      const cursor = starts.value[target - 1]
+      const result = normalizePage(await fetchPage({ page: target, limit: toValue(options.limit), ...(cursor === undefined ? {} : { cursor }) }))
       if (run !== latest) return
       items.value = result.items
-      total.value = result.pagination?.totalCount
-      pageCount.value = result.pagination?.maxPage
-      page.value = target
+      place(target, result)
     }
     catch (failure) {
       if (run !== latest) return
@@ -161,7 +192,7 @@ export function createProviderPager<Item>(
     // A page size or filter change invalidates the position, not just the data.
     watch(
       () => [toValue(options.limit), options.watchSources?.(), enabled()],
-      () => load(1),
+      restart,
       { flush: 'post' },
     )
     // Another reader's history is not theirs to see, nor to act on, while theirs loads.
@@ -170,7 +201,7 @@ export function createProviderPager<Item>(
         items.value = undefined
         total.value = undefined
         pageCount.value = undefined
-        void load(1)
+        void restart()
       }, { flush: 'post' })
     }
   }
@@ -180,9 +211,10 @@ export function createProviderPager<Item>(
     page,
     total: computed(() => total.value),
     pageCount: computed(() => pageCount.value),
-    // Without provider totals, a full page is the only "there may be more"
+    // Without a cursor or totals, a full page is the only "there may be more"
     // signal there is; a short page is certainly the last one.
     hasMore: computed(() => {
+      if (byCursor.value) return page.value < starts.value.length
       if (pageCount.value != null) return page.value < pageCount.value
       const limit = toValue(options.limit)
       return limit != null && (items.value?.length ?? 0) >= limit

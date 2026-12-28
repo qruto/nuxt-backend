@@ -1,6 +1,6 @@
 ---
 title: Deploy to production
-description: "Take your app live with npx nuxt-backend deploy: what the command does, what stays yours, the build command for your host, the same deploy by hand, which values live where, and what changes with your own domain or your own Convex server."
+description: "Take your app live with one command, or by hand one step at a time. Find the build command for your host, the values each side needs, and what your own domain or Convex server changes."
 kind: how-to
 capability: hosting
 source: src/cli/deploy.ts
@@ -26,7 +26,7 @@ Before you run it, you need:
 - **The address of your app**, such as `https://app.example.com`.
 - **The live keys** of your billing provider and of Resend. You can skip a key and run the command again when you have it.
 
-It asks for what it needs. A key is read without showing it, held in memory, and written only to your deployment. Then it does these steps:
+The command asks for what it needs. It doesn't show a key as you enter it, keeps it in memory, and writes it only to your deployment. Then it does these steps:
 
 1. **Deployment.** Finds your production deployment. If there is none, it asks before it creates one.
 2. **Values.** Sets `BACKEND_ENVIRONMENT=production`, your address as `SITE_URL`, and the keys you gave. It makes production's own secrets. It never copies them from `.env.local`.
@@ -49,7 +49,11 @@ npx nuxt-backend deploy --dry-run
 
 You can run it as often as you like. It looks before it writes, so it changes nothing that is already right, and continues where it stopped.
 
-In CI or with `--json` it asks nothing. Put `SITE_URL`, `BILLING_ACCESS_TOKEN` and `EMAIL_API_KEY` in the shell. A step whose key is missing is skipped, and the report says so. The command ends with `0` when `doctor --prod` passes, with `3` when it waits for something only you have, such as a key, and with `1` when something else failed.
+In CI or with `--json` it asks nothing. Put `SITE_URL`, `BILLING_ACCESS_TOKEN` and `EMAIL_API_KEY` in the shell. A step whose key is missing is skipped, and the report says so. The exit code says how it ended:
+
+- `0`: `doctor --prod` passes.
+- `3`: the command waits for something only you have, such as a key.
+- `1`: something else failed.
 
 With `--sandbox`, it deploys a [demo or a staging app](/docs/ship/deploy/previews#deploy-a-demo-or-staging-app) instead.
 
@@ -57,7 +61,7 @@ With `--sandbox`, it deploys a [demo or a staging app](/docs/ship/deploy/preview
 
 - **Accounts and domains.** The command never signs up for you. The pages for [Convex](/docs/build/data/convex), your [billing provider](/docs/build/billing/providers), [Resend](/docs/build/email/resend) and [Vercel](/docs/ship/deploy/vercel) show how.
 - **Your provider's settings.** You confirm them in its dashboard ([Polar's](/docs/build/billing/providers/polar#recommended-settings), for example).
-- **What no command can see.** Go through [Prepare for launch](/docs/ship#prepare-for-launch) before you open the doors.
+- **What no command can see.** Go through [Prepare for launch](/docs/ship#prepare-for-launch) before you open to everyone.
 
 ## The build command
 
@@ -85,9 +89,13 @@ npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKE
 ```
 ::
 
+::tip
+You can prerender your docs and marketing pages, but not pages that read live data. A page like that keeps a connection open, so `nuxt build` never ends. Turn prerendering off for those pages with `routeRules: { '/app/**': { prerender: false } }`.
+::
+
 ## The first deploy
 
-The same deploy by hand, one step at a time. `<slug>` is your deployment's name, as in its address.
+These steps do the same deploy by hand. `<slug>` is your deployment's name, as in its address.
 
 ::steps{level="3"}
 
@@ -151,7 +159,7 @@ It fails on anything a live app can't do without, and opens the live site to che
 
 ## The env split
 
-The host needs a few values. Everything else lives on the Convex deployment. [Environment variables](/docs/reference/configuration/environment-variables) lists every name.
+The host needs a few values. Everything else is set on the Convex deployment. [Environment variables](/docs/reference/configuration/environment-variables) lists every name.
 
 ### On the Nuxt host
 
@@ -184,13 +192,13 @@ The app works out the address of the HTTP routes, `https://<slug>.convex.site`, 
 
 ## Where it runs
 
-The app deploys like any Nuxt 4 app. These are the hosts we check:
+The app deploys like any Nuxt 4 app. Some hosts are checked with it:
 
 | Host | Checked | What to know |
 |---|---|---|
 | [Vercel](/docs/ship/deploy/vercel) | nuxt-backend.dev runs there | The bot check is invisible |
 | A Node server | CI builds the starter and serves it on every pull request | Your proxy must add the visitor to `x-forwarded-for`, and pass on the `Host` the browser asked for |
-| Netlify, Cloudflare and other hosts Nitro supports | Not by us | The build command and the values above are all it needs |
+| Netlify, Cloudflare and other hosts Nitro supports | No | The build command and the values above are all it needs |
 
 ::warning
 Put `PROTECTION_PROOF_SECRET` on both sides, and check that your host passes on [the visitor's address](/docs/ship/security/rate-limits#the-visitors-address). Without them, all your visitors share one rate limit per address. Links are built on the `Host` header, never on `x-forwarded-host`, because anyone can send that one.
@@ -228,10 +236,6 @@ Set `CONVEX_SELF_HOSTED_URL` where the Convex CLI and your app can read it, and 
 - **Backups.** Use the Convex CLI's export and import ([Back up and restore](/docs/operate/runbooks#back-up-restore-and-roll-back)).
 - **Error reports.** Actions still report to `MONITORING_DSN`. Queries and mutations don't, because that is a setting of Convex's dashboard ([Monitoring](/docs/operate/monitoring#what-gets-reported)).
 - **A proxy in front.** It must set `x-forwarded-for` to the address that connected to it, or all your visitors share one [rate limit per address](/docs/ship/security/rate-limits#the-visitors-address).
-
-::tip
-You can prerender your docs and marketing pages, but not pages that read live data. Their open connections keep `nuxt build` from ending. Turn it off for them with `routeRules: { '/app/**': { prerender: false } }`.
-::
 
 ## Related
 

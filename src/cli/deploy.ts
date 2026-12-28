@@ -1,3 +1,4 @@
+import { botIdInstalled } from '../botid'
 import { runConvex, spawnConvex } from '../convex-cli'
 import { runDoctorChecks } from '../diagnostics/engine'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec, setDeploymentEnv } from '../env-push'
@@ -90,6 +91,7 @@ export const deploy = withContract('deploy', {
       migrate: ({ dryRun }) => migrateDeployment(rootDir, { prod: true, dryRun, print, command: 'deploy' }),
       doctor: () => runDoctorChecks(rootDir, { prod: true }),
       buildAdvice: host.kind === 'vercel' ? buildCommandAdvice(rootDir) : null,
+      botCheck: botIdInstalled(rootDir),
       print,
     })
     return { ...run, deployment: { kind: 'production' } }

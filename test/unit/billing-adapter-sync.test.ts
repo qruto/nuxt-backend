@@ -4,6 +4,7 @@ import { adapterGiftProducts, adapterProducts, syncAdapterCatalog } from '../../
 import { adapterOf, catalogProductOf } from '../../src/convex/billing/adapter'
 import { deliveryCatalogOf } from '../../src/convex/billing/ledger-cycle'
 import type { BillingProvider, ProductWrite, ProviderProduct, WebhookEndpoint } from '../../src/convex/billing/providers/provider'
+import type { ProviderIds } from '../../src/cli/billing/provider'
 import { STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
 
 // `billing sync` on Stripe, Dodo and Creem, against a fake provider catalog:
@@ -46,7 +47,7 @@ function fakeProvider(held: ProviderProduct[] = [], webhooks = true, endpoint: W
   return { client, writes }
 }
 
-const options = (provider: 'stripe' | 'dodo' | 'creem', extra: { dryRun?: boolean, adopt?: Record<string, string>, webhookUrl?: string } = {}) =>
+const options = (provider: 'stripe' | 'dodo' | 'creem', extra: { dryRun?: boolean, adopt?: Record<string, string>, webhookUrl?: string, previous?: ProviderIds } = {}) =>
   ({ rootDir: '.', environment: 'sandbox' as const, accessToken: 'test_key', dryRun: false, adopt: {}, provider, ...extra })
 
 describe('what the catalog sells on a provider of one currency a product', () => {
@@ -235,6 +236,43 @@ describe('syncAdapterCatalog', () => {
     // Not for sale: only the new price is the key's.
     expect(adapter.ids.products?.pro).toBe('price_new')
     expect(Object.values(adapter.ids.products ?? {})).not.toContain('price_old')
+  })
+
+  it('keeps a yearly price the catalog dropped for its subscribers, with their credits, a sync later too', async () => {
+    const monthly: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, prices: { month: 1200 } } } }
+    const both = await syncAdapterCatalog(CATALOG, options('dodo'), fakeProvider().client)
+    const year = both.ids.products['pro:year']!
+    const made = adapterProducts(CATALOG).map(product => ({ ...product, prices: product.prices as ProviderProduct['prices'], trialDays: null, id: both.ids.products[product.key]!, archived: false }))
+    const first = await syncAdapterCatalog(monthly, options('dodo', { previous: both.ids }), fakeProvider(made).client)
+    expect(first.ids.products).not.toHaveProperty('pro:year')
+    // The provider lists what the first two made.
+    const listed = adapterProducts(monthly).map(product => ({ ...product, prices: product.prices as ProviderProduct['prices'], trialDays: null, id: first.ids.products[product.key]!, archived: false }))
+    const { ids } = await syncAdapterCatalog(monthly, options('dodo', { previous: first.ids }), fakeProvider(listed).client)
+    expect(ids.superseded).toMatchObject({ [year]: 'pro:year' })
+    const adapter = adapterOf({ catalog: monthly, products: { sandbox: { dodo: ids } } }, 'dodo', 'sandbox', 'k')!
+    expect(catalogProductOf(adapter.catalog, adapter.ids, year)).toMatchObject({ kind: 'plan', key: 'pro', interval: 'year' })
+    expect(deliveryCatalogOf(adapter, undefined).credits.some(grant => grant.productId === year && grant.units > 0)).toBe(true)
+    // A key sold again is no longer superseded.
+    const back = await syncAdapterCatalog(CATALOG, options('dodo', { previous: ids, adopt: { 'pro:year': year } }), fakeProvider([{ id: year, key: 'pro:year', name: 'Pro', archived: false, interval: 'year', prices: [{ currency: 'usd', amount: 12000 }], trialDays: null }]).client)
+    expect(back.ids.products['pro:year']).toBe(year)
+    expect(back.ids.superseded ?? {}).not.toHaveProperty(year)
+  })
+
+  it('leaves a Stripe price it replaced on sale, a second sync too: the deployed app sells it until the new map is deployed', async () => {
+    const price = (id: string, key: string | null, amount: number): ProviderProduct => ({ id, key, name: 'Pro', archived: false, interval: 'month', prices: [{ currency: 'usd', amount }], trialDays: null })
+    const replacing = fakeProvider([price('price_old', 'pro', 1000)])
+    const stripe = { ...replacing.client, catalog: { ...replacing.client.catalog, upsert: async (product: ProductWrite) => ({ ...product, id: `price_${product.key}`, archived: false }) } } as BillingProvider
+    const first = await syncAdapterCatalog(CATALOG, options('stripe'), stripe)
+    expect(first.ids.superseded).toEqual({ price_old: 'pro' })
+    expect(replacing.writes).toEqual([])
+    const listed = [price('price_old', null, 1000), price('price_pro', 'pro', 1200)]
+    const dry = await syncAdapterCatalog(CATALOG, options('stripe', { previous: first.ids, dryRun: true }), fakeProvider(listed).client)
+    expect(dry.log.filter(entry => entry.action === 'would-archive')).toEqual([])
+    const next = fakeProvider(listed)
+    const second = await syncAdapterCatalog(CATALOG, options('stripe', { previous: first.ids }), next.client)
+    expect(next.writes).not.toContain('archive price_old')
+    expect(second.ids.products.pro).toBe('price_pro')
+    expect(second.ids.superseded).toMatchObject({ price_old: 'pro' })
   })
 
   it('says on a dry run that a Stripe price change makes a new id and keeps existing subscribers on the old price (review of A3b1)', async () => {

@@ -38,7 +38,32 @@ export function createBillingErasure(
   }
 
   /**
-   * An entity's customer at the provider: deleted where the provider can
+   * Every customer of an entity at the provider ({@link deleteCustomer}): it
+   * has several where two first checkouts each made one, and each may hold
+   * a subscription that bills. One at a provider the app no longer sells
+   * through is out of reach, and the log names it for an operator.
+   *
+   * An entity no record links to a customer asks nothing, except where the
+   * provider keys customers by the entity's id (Polar): a customer made
+   * before the records kept it (0.6), or for a workspace's checkout nobody
+   * paid, is deleted by that id, and none there is fine. Without an access
+   * token that asks nothing either.
+   */
+  const deleteCustomers = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
+    const customers = await ctx.runQuery(components.backend.records.customersOf, { entityId })
+    const here = customers.filter(({ provider }) => provider === billing.name)
+    for (const { customerId } of here) await deleteCustomer(ctx, billing, entityId, customerId)
+    for (const { provider, customerId } of customers) {
+      if (provider === billing.name) continue
+      logBackend('warn', 'billing.customer_left', `An account's erasure left its customer at ${provider}, which this app no longer sells through: ${customerId}. Cancel its subscriptions and delete it in the ${provider} dashboard.`)
+    }
+    if (here.length > 0) return
+    const byEntity = accessToken && billing.capabilities.erasure ? billing.client().customers.deleteByEntity : undefined
+    if (byEntity) await adapterCall('customer erasure', () => byEntity(entityId))
+  }
+
+  /**
+   * One customer at the provider: deleted where the provider can
    * (Polar anonymizes it and keeps its orders for its books; Stripe's
    * deletion cancels its subscriptions; one already gone is fine). Dodo and Creem have no call for it, and keep the customer for
    * their books as merchants of record: each of its subscriptions not ended
@@ -55,19 +80,9 @@ export function createBillingErasure(
    * (`incomplete`, and no order of it recorded) leaves it, the log
    * counting them by the refusal's reason. Any other failure, a refusal of
    * one that has charged included, throws: the erasure stops before the app
-   * forgets anything, and is retried. An entity no record links to a
-   * customer asks nothing, except where the provider keys customers by the
-   * entity's id (Polar): a customer made before the records kept it (0.6),
-   * or for a workspace's checkout nobody paid, is deleted by that id, and
-   * none there is fine. Without an access token that asks nothing either.
+   * forgets anything, and is retried.
    */
-  const deleteCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
-    const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })
-    if (!customerId) {
-      const byEntity = accessToken && billing.capabilities.erasure ? billing.client().customers.deleteByEntity : undefined
-      if (byEntity) await adapterCall('customer erasure', () => byEntity(entityId))
-      return
-    }
+  const deleteCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string, customerId: string): Promise<void> => {
     if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
     const client = billing.client()
     const provider = billing.name
@@ -113,9 +128,9 @@ export function createBillingErasure(
   }
 
   /**
-   * The provider customer of every entity that goes with the account,
-   * deleted or its subscriptions cancelled at the provider
-   * ({@link deleteCustomer}), then its records and cache, and those kept
+   * The provider customers of every entity that goes with the account,
+   * deleted or their subscriptions cancelled at the provider
+   * ({@link deleteCustomers}), then its records and cache, and those kept
    * under an id that goes though the app bills by the other kind. A customer
    * already gone is fine, so it is safe to run again.
    */
@@ -123,7 +138,7 @@ export function createBillingErasure(
     const billed = entitiesOf(erasure)
     for (const entityId of new Set([...billed, ...erasure.deleted, ...(erasure.userId ? [erasure.userId] : [])])) {
       // Read before the records that hold its customer id go.
-      if (billed.includes(entityId)) await deleteCustomer(ctx, adapter, entityId)
+      if (billed.includes(entityId)) await deleteCustomers(ctx, adapter, entityId)
       await forgetEntity(ctx, entityId)
     }
   }

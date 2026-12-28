@@ -211,6 +211,12 @@
       "code": "Code de vérification",
       "verify": "Confirmer",
       "verifying": "Confirmation…",
+      "twoFactorIntro": "Saisissez le code à 6 chiffres de votre application d’authentification.",
+      "twoFactorBackupIntro": "Saisissez l’un des codes de secours enregistrés lors de l’activation de l’application d’authentification. Chacun ne sert qu’une fois.",
+      "twoFactorCode": "Code d’authentification",
+      "twoFactorBackupCode": "Code de secours",
+      "twoFactorUseBackup": "Utiliser plutôt un code de secours",
+      "twoFactorUseApp": "Utiliser plutôt l’application d’authentification",
       "back": "Retour",
       "cancel": "Annuler"
     },

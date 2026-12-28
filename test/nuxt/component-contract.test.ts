@@ -519,6 +519,8 @@ const reauthentication = {
   step: world.reauthStep,
   email: computed(() => 'ada@example.com'),
   otp: ref(''),
+  twoFactorCode: ref(''),
+  withBackupCode: ref(false),
   isPending: computed(() => world.reauthPending.value),
   error: world.reauthError,
   retryAfter: ref(null),
@@ -529,6 +531,7 @@ const reauthentication = {
     return never()
   }),
   verifyCode: vi.fn(never),
+  verifyTwoFactor: vi.fn(never),
   back: vi.fn(),
   cancel: vi.fn(),
   reauthenticate: vi.fn(never),
@@ -1670,6 +1673,13 @@ const STAGING: Record<ContractedComponent, Staging> = {
           world.reauthStep.value = 'verify-code'
         },
         shows: '[data-reauthenticate="step-verify-code"] [data-reauthenticate="sent-note"][role="status"]',
+      },
+      'two-factor': {
+        before: () => {
+          world.reauthRequired.value = true
+          world.reauthStep.value = 'two-factor'
+        },
+        shows: '[data-reauthenticate="step-two-factor"] label [data-reauthenticate="input-two-factor-code"][autocomplete="one-time-code"][aria-describedby]',
       },
       // A browser without WebAuthn (this one) is offered the code alone.
       'pending': { before: () => (world.reauthRequired.value = true), busy: '[data-reauthenticate="send-code"]', shows: '[data-reauthenticate="dialog"][aria-busy="true"]', absent: ['[data-reauthenticate="passkey"]'] },

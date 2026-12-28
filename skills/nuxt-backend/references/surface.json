@@ -773,6 +773,7 @@
       "ProfilePreferencesSection",
       "ReauthenticateCode",
       "ReauthenticatePasskey",
+      "ReauthenticateTwoFactor",
       "SecurityAlerts",
       "SecurityPasskeys",
       "SecuritySessions",

@@ -1,6 +1,6 @@
 ---
 title: Files
-description: "Let people upload photos and files, keep each one with the row it belongs to, show images in the right size, hand out links that end, and know what is cleaned up for you."
+description: "Let people upload photos and files, keep each one with the row it belongs to, show images in the right size, give out links that end, and know what is cleaned up for you."
 kind: how-to
 capability: data
 navigation:
@@ -8,7 +8,7 @@ navigation:
   icon: i-lucide-folder-up
 ---
 
-Your app can keep files that people upload, next to your data. Every file is checked on the server: its size, and what it really is. Photos lose their location data. Each file has an owner, so only the right people can open it.
+Your app can keep files that people upload, next to your data. Every file is checked on the server: its size, and its type, which is read from its content. Photos lose their location data. Each file has an owner, so only the right people can open it.
 
 There is nothing to switch on: `backend.storage` is ready in a new app, and accepts PNG, JPEG and WebP images of up to 10 MB. [Accept checked uploads](/docs/build/data/files/checked-uploads) changes those rules.
 
@@ -77,7 +77,7 @@ async function pick(event: Event) {
 
 The file and the row are saved together. If either is refused, neither is kept.
 
-A function call can carry up to 16 MiB. For larger files, a progress bar or a ready-made field, use an [upload URL](/docs/build/data/files/checked-uploads#upload-a-large-file).
+A function call can send up to 16 MiB. For larger files, a progress bar or a ready-made field, use an [upload URL](/docs/build/data/files/checked-uploads#upload-a-large-file).
 
 ## Who owns a file
 
@@ -183,8 +183,8 @@ export const downloadUrl = member.query({
 `ttl` is one hour unless you set it, and seven days at most. The link works for at least that long, and up to half as long again. After that, or once the file is deleted, it answers 404.
 
 - **An open page stays fresh.** A live query gets a new link before the old one ends, as long as `ttl` is at least an hour and less than a day. With a `ttl` of a day or more, the link isn't renewed while the page is open.
-- **Many images on one page?** Each gets a new link every half `ttl`, and is loaded again. Use a longer `ttl`, such as six hours.
-- **Only images are shown in the browser.** Every other type is downloaded.
+- **A page with many images** loads each of them again every half `ttl`, when it gets a new link. Use a longer `ttl`, such as six hours.
+- **Only images are shown in the browser.** Every other type is downloaded, and so is an SVG, because it can contain scripts.
 - **Don't use it with `<NuxtImg>` for secret images:** the resized copy can outlive the link.
 
 ### Check an image
@@ -193,7 +193,7 @@ Open a page with `<NuxtImg provider="backend" width="320">`, and find the image 
 
 ## Release and expire
 
-Convex keeps a file until something deletes it. When a row lets go of a file, release it in the same mutation:
+Convex keeps a file until something deletes it. When a row no longer uses a file, release it in the same mutation:
 
 ```ts [backend/strips.ts]
 export const remove = member.mutation({

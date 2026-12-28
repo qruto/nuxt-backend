@@ -84,6 +84,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   component({ name: 'ReauthenticateDialog', folder: 'auth/components', capability: 'auth' }),
   part({ name: 'ReauthenticatePasskey', parent: 'ReauthenticateDialog', folder: 'auth/components', capability: 'auth' }),
   part({ name: 'ReauthenticateCode', parent: 'ReauthenticateDialog', folder: 'auth/components', capability: 'auth' }),
+  part({ name: 'ReauthenticateTwoFactor', parent: 'ReauthenticateDialog', folder: 'auth/components', capability: 'auth' }),
 
   component({ name: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'ProfileIdentity', parent: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth' }),

@@ -52,19 +52,20 @@ async function send() {
 | Returns | What it is |
 |---|---|
 | `status` | `waiting`, `queued`, `sent`, `delivered`, `delivery_delayed`, `bounced`, `failed` or `cancelled`. |
-| `isDelivered`, `isFailed` | It arrived; or it bounced, failed or was marked as spam. |
+| `isDelivered` | It arrived. |
+| `isFailed` | It bounced, failed or was marked as spam. |
 | `data` | All of it, with `errorMessage`, `complained`, `opened` and `clicked`. `null` for an email you may not see. |
 | `error` | Why the status could not be read. |
 
-Only the person the email went to can read its status, and an administrator.
+Only the person the email went to and your app's administrators can read its status.
 
 ::note
-Don't trust `opened`. Some mail apps load every image by themselves, so an email counts as opened that nobody read. `clicked` is a better sign.
+Don't trust `opened`. Some mail apps load every image by themselves, so an email can count as opened when nobody read it. `clicked` is a better sign.
 ::
 
 ## Run your own code
 
-The `email:event` hook hears of every event Resend reports. Look at `type` to pick the ones you care about:
+The `email:event` hook runs for every event Resend reports. Look at `type` to pick the ones you care about:
 
 ```ts [backend/backend.ts]
 export const backend = defineBackend({
@@ -84,9 +85,9 @@ export const backend = defineBackend({
 - If your function throws, Resend sends the event again later, so it can run twice for one event. `event.id` is the same each time.
 - A type that Resend adds later arrives too, so ignore the ones you don't know.
 - Events can arrive in another order than they happened: `clicked` before `delivered`, for example.
-- The hook also hears of the emails of a [broadcast](/docs/build/growth/engage/announcements). Those have no status to read with `useEmailStatus`.
+- The hook also runs for the emails of a [broadcast](/docs/build/growth/engage/announcements). Those have no status to read with `useEmailStatus`.
 
-When an email to one of your accounts bounces, or Resend drops it because the address is on its list, the [activity trail](/docs/build/auth/admin/audit-log) gets a row. After a bounce, the person also sees a notice in their [inbox](/docs/build/email/notifications).
+Your app writes to the [activity trail](/docs/build/auth/admin/audit-log) when an email to one of your accounts bounces, or when Resend drops it because the address is on its list. After a bounce, the person also sees a notice in their [inbox](/docs/build/email/notifications).
 
 An administrator can see each report that arrived, and [run one again](/docs/ship/security/webhooks#replay-a-delivery).
 
@@ -110,7 +111,7 @@ Good to know:
 
 - The copy follows Resend by a few seconds, so one code can still get lost right after a bounce.
 - Only codes are stopped early. An invitation or an email of yours to such an address goes to Resend, which drops it and reports `email.suppressed`.
-- A suppressed address is personal data. It goes when the person's account is deleted.
+- A suppressed address is personal data. It is deleted with the person's account.
 
 ## Get email into inboxes
 
@@ -142,7 +143,9 @@ EMAIL_FROM="Panels <hello@auth.panels.app>"
 EMAIL_MARKETING_FROM="Panels <news@news.panels.app>"
 ```
 
-Verify both. Everything you send with a [topic](/docs/build/email/preferences) uses the second one. Mailboxes judge each subdomain by itself, so a newsletter that annoys people doesn't hurt your sign-in codes. Don't send marketing from your main domain either: your team's own mail would suffer with it.
+Verify both. Everything you send with a [topic](/docs/build/email/preferences) uses the second one.
+
+Mailboxes judge each subdomain by itself, so a newsletter that annoys people doesn't hurt your sign-in codes. Don't send marketing from your main domain either: your team's own mail would suffer with it.
 
 ### Keep marketing from stopping sign-in
 
@@ -173,7 +176,13 @@ A new domain that sends thousands of emails on its first day looks like spam. St
 
 ### Tighten DMARC
 
-DMARC tells mailboxes what to do with mail that pretends to come from you. Begin with `p=none`, which only sends you reports. After a few weeks in which all your own mail passes, change it to `p=quarantine`, so that fakes go to spam, and later to `p=reject`. `npx nuxt-backend email sync --prod --dry-run` prints where each sender stands ([Resend's guide](https://resend.com/docs/dashboard/domains/dmarc)).
+DMARC tells mailboxes what to do with mail that pretends to come from you. Tighten it step by step:
+
+1. Begin with `p=none`, which only sends you reports.
+2. After a few weeks in which all your own mail passes, change it to `p=quarantine`, so that fakes go to spam.
+3. Later, change it to `p=reject`.
+
+`npx nuxt-backend email sync --prod --dry-run` prints where each sender stands ([Resend's guide](https://resend.com/docs/dashboard/domains/dmarc)).
 
 ### The mailbox providers' rules
 

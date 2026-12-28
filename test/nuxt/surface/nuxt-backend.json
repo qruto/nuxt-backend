@@ -186,6 +186,7 @@
       "WaitlistShare",
       "ReauthenticatePasskey",
       "ReauthenticateCode",
+      "ReauthenticateTwoFactor",
       "ProfileIdentity",
       "ProfileNameSection",
       "ProfileEmailSection",

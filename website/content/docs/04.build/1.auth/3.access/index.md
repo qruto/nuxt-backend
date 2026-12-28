@@ -1,6 +1,6 @@
 ---
 title: Control access
-description: "Who may open a page or call a backend function: how page rules and the user, member and admin builders work together, every option a function can ask for, app-wide and workspace roles, and where to check each one."
+description: "Decide who may open a page and who may call a backend function. Covers the user, member and admin builders, every option a function can ask for, app-wide and workspace roles, and where to check each one."
 kind: how-to
 capability: auth
 source: src/convex/core/functions.ts
@@ -118,6 +118,7 @@ Your page reads each refusal with `getBackendError` ([Handle errors](/docs/build
 |---|---|
 | [`unauthenticated`](/docs/reference/backend/errors#unauthenticated) | Nobody is signed in. |
 | [`forbidden`](/docs/reference/backend/errors#forbidden) | Reason `banned`, `role` (not an administrator), `workspace_role` (not one of `roles`), or `impersonating` (an administrator's visit). |
+| `forbidden`, reason `passkey_only_admin` | An `admin` function on a [public demo](/docs/build/auth/admin#administrators-of-a-public-demo), called by an administrator who didn't sign in with a passkey to a passkey-only account. |
 | [`no_workspace`](/docs/reference/backend/errors#no_workspace) | A `member` function, and the caller has no active workspace. |
 | [`feature_required`](/docs/reference/backend/errors#feature_required) | The plan lacks the feature. `data.plans` lists the plans that have it. |
 | [`reauthentication_required`](/docs/reference/backend/errors#reauthentication_required) | The sign-in is too old for `recentSignIn`. |
@@ -207,7 +208,7 @@ Administrators have checks of their own: `auth: { admin: true }` on a page, `use
 
 A role change or a ban applies to the person's next write, and a workspace role to their next call of any kind. The `admin` builder always reads the account again, so someone you demote is refused at once.
 
-Only `user` queries can lag. They read the session token, which is up to fifteen minutes old, so for that long they can still see the old role or answer someone you just banned. Where that matters, check in a mutation or use `admin` or `member`.
+Only `user` queries can lag. They read the session token, which is up to fifteen minutes old. For that long, they can still see the old role, or answer someone you banned. Where that matters, check in a mutation or use `admin` or `member`.
 
 ## Related
 
