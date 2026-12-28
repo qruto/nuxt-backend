@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Nuxt } from '@nuxt/schema'
@@ -28,7 +28,7 @@ function surroundings(overrides: Partial<InstallSurroundings> & { answer?: unkno
   const lines: string[] = []
   const given: InstallSurroundings = {
     terminal: {
-      prompt: vi.fn(async () => overrides.answer ?? true),
+      prompt: vi.fn(async () => 'answer' in overrides ? overrides.answer : true),
       withTerminal: vi.fn(async work => work()),
     },
     interactive: true,
@@ -68,6 +68,19 @@ describe('the install step', () => {
     expect(existsSync(join(rootDir, 'AGENTS.md'))).toBe(false)
     expect(existsSync(join(rootDir, '.mcp.json'))).toBe(false)
     expect(existsSync(join(rootDir, 'backend/convex.config.ts'))).toBe(true)
+  })
+
+  // consola resolves a prompt cancelled with Ctrl+C or Esc to its `initial`, unless told what to answer.
+  it.each([null, undefined, Symbol.for('cancel')])('writes and installs nothing when the question is cancelled (%s), and names init', async (answer) => {
+    const before = read('package.json')
+    const { given, lines } = surroundings({ answer })
+    await installProject(nuxtAt(), given)
+
+    expect(given.terminal.prompt).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ cancel: 'null' }))
+    expect(readdirSync(rootDir)).toEqual(['package.json'])
+    expect(read('package.json')).toBe(before)
+    expect(given.install).not.toHaveBeenCalled()
+    expect(lines).toEqual([expect.stringContaining('cancelled: nothing was written. When you are ready, run `npx nuxt-backend init`')])
   })
 
   it('names the install still to run when the package manager failed', async () => {
