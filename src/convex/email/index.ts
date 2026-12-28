@@ -41,6 +41,7 @@ import { type AnnouncementsApi, createAnnouncements } from './announcements/inde
 import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { vEmailPreviews, vSandboxMessage } from './validators.js'
 import { vEmailStatus } from './status.js'
+import { createSequences, type SequencesApi } from './sequences.js'
 import { createSuppressions, followSuppressionEvent, type SuppressionRefs, type SuppressionsApi } from './suppressions.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { type AdapterFindOne, createAccessReads, isAdministrator, isAdministratorNow } from '../core/policy.js'
@@ -601,7 +602,7 @@ export interface Email extends EmailMarketing {
      * the webhook's events and reports what is left to do. Internal.
      */
     syncInbound: ReturnType<typeof internalActionGeneric>
-  } & EmailPreferencesApi & AnnouncementsApi & SuppressionsApi
+  } & EmailPreferencesApi & AnnouncementsApi & SuppressionsApi & SequencesApi
   /** The languages the emails are written in: the default locale first, then each one `messages` has, and English. */
   locales: readonly string[]
   /**
@@ -1135,6 +1136,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
       ...preferences.api,
       ...announcements,
       ...suppressions,
+      ...createSequences({ fn, send }),
       ...inboundMail.api,
     },
     topics,

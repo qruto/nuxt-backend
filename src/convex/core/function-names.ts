@@ -38,6 +38,8 @@ export let RUN_REFERRAL_SWEEP_FUNCTION = 'referrals:runReferralSweep'
  * an erasure: an erasure starts it by this name.
  */
 export let ERASE_ACCOUNT_FUNCTION = 'account:runErasure'
+/** The email function a sequence's workflow sends an email under a topic through. */
+export let SEND_SEQUENCE_EMAIL_FUNCTION = 'email:sendSequenceEmail'
 /** The access function "Email them" schedules. */
 export let ACCESS_INVITATION_FUNCTION = 'access:emailInvitations'
 /** The function the component schedules a notification's email and push through. */
@@ -70,6 +72,7 @@ export function nameFunctionsUnderBackend(): void {
   RUN_BILLING_EFFECTS_FUNCTION = underBackend(RUN_BILLING_EFFECTS_FUNCTION)
   RUN_REFERRAL_SWEEP_FUNCTION = underBackend(RUN_REFERRAL_SWEEP_FUNCTION)
   ERASE_ACCOUNT_FUNCTION = underBackend(ERASE_ACCOUNT_FUNCTION)
+  SEND_SEQUENCE_EMAIL_FUNCTION = underBackend(SEND_SEQUENCE_EMAIL_FUNCTION)
   ACCESS_INVITATION_FUNCTION = underBackend(ACCESS_INVITATION_FUNCTION)
   NOTIFICATION_DELIVERY_FUNCTION = underBackend(NOTIFICATION_DELIVERY_FUNCTION)
   RUN_HOOKS_FUNCTION = underBackend(RUN_HOOKS_FUNCTION)

@@ -19,7 +19,7 @@ import { type ApiLock, deployedFunctions, lockDifference, lockLocation, lockOf, 
 import { BACKEND_MODULE, type BackendFile, backendFileName, PACKAGED_API, readBackendFile, setsOption } from './backend-file'
 import { leftoverFiles } from './layout'
 import { runConvex } from './convex-cli'
-import { ACCESS_INVITATION_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, START_FREE_PLAN_FUNCTION } from './convex/core/function-names'
+import { ACCESS_INVITATION_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, SEND_SEQUENCE_EMAIL_FUNCTION, START_FREE_PLAN_FUNCTION } from './convex/core/function-names'
 import { deploymentFlags } from './env-push'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import type { MeterIngested } from './cli/billing/doctor'
@@ -35,6 +35,7 @@ const CALLED_BY_NAME: ReadonlyMap<string, string> = new Map([
   [RUN_HOOKS_FUNCTION, 'the trail schedules it to run the app\'s `event:recorded` hook'],
   [RUN_REFERRAL_SWEEP_FUNCTION, 'the component\'s hourly sweep wakes it to pay referral rewards'],
   [ERASE_ACCOUNT_FUNCTION, 'an account erasure starts it'],
+  [SEND_SEQUENCE_EMAIL_FUNCTION, 'a sequence sends its emails under a topic through it'],
   [ACCESS_INVITATION_FUNCTION, 'an admission schedules it to email the invitations'],
   [NOTIFICATION_DELIVERY_FUNCTION, 'the component schedules it for every email and push notification'],
 ].map(([path, does]) => [path!.slice(path!.indexOf(':') + 1), does!]))

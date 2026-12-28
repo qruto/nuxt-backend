@@ -1,6 +1,8 @@
 import { WorkflowManager } from '@convex-dev/workflow'
+import { makeFunctionReference } from 'convex/server'
 import type { ObjectType, PropertyValidators } from 'convex/values'
 import { readEnv } from '../core/delivery.js'
+import { SEND_SEQUENCE_EMAIL_FUNCTION } from '../core/function-names.js'
 import { createEmailRenderer, type EmailMessage, type EmailRenderContext } from '../email/templates.js'
 import type { Email } from '../email/index.js'
 
@@ -78,8 +80,14 @@ export interface EmailSequenceStep<Data> {
    * interpolates) goes into the layout every packaged email uses, and the
    * `text` gets the footer's words; an `html` that is a whole document
    * (`<html …>`) is sent as it is.
+   *
+   * A `topic` (one `defineBackend({ email: { topics } })` declares) marks
+   * the email as marketing, as in `email.send`: it goes only to someone in
+   * the topic, under the sending rules, with its unsubscribe link, and is
+   * left out for anyone else, whose sequence goes on. Without one it is
+   * transactional and always goes.
    */
-  email: (data: Data, context: EmailRenderContext) => EmailMessage | null
+  email: (data: Data, context: EmailRenderContext) => (EmailMessage & { topic?: string }) | null
 }
 
 /**
@@ -104,6 +112,9 @@ interface SequenceRecipient {
   name: string
   locale?: string | null
 }
+
+/** The journal's name for a step that sends: the one the workflow component gives a direct call of the component's `email.send`. */
+const SEND_STEP = 'backend/email/send'
 
 /**
  * What a step renders with: the data as started, or for a sequence that
@@ -140,7 +151,8 @@ async function currentRecipient<Data extends Record<string, unknown>>(
  * follow-ups): each step sleeps its `after` delay durably (survives restarts
  * and deploys via the workflow component), then sends through the backend
  * component's email module — delivery-tracked like every other transactional
- * email. Cancel a started sequence with the workflow manager's own
+ * email — or, for an email with a `topic`, through the app's `email.send`.
+ * Cancel a started sequence with the workflow manager's own
  * `workflow.cancel(ctx, id)`.
  *
  * A sequence started with a `userId` follows the account: before each email
@@ -206,7 +218,11 @@ export function defineEmailSequence<Args extends PropertyValidators>(
         // runs again, so the journal checks its name and kind, not its args:
         // a new translation, a copy edit or a package release leaves a
         // running sequence alone.
-        await step.runMutation(send as never, message as never, { unstableArgs: true })
+        // Both ways to send go by one name in it, so a step may gain or lose
+        // its `topic` while people are in the sequence.
+        const { topic, ...content } = message
+        if (topic === undefined) await step.runMutation(send as never, content as never, { unstableArgs: true })
+        else await step.runMutation(makeFunctionReference<'mutation'>(SEND_SEQUENCE_EMAIL_FUNCTION) as never, { ...content, topic } as never, { name: SEND_STEP, unstableArgs: true })
       }
     },
   })

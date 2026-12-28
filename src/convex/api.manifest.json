@@ -20,7 +20,7 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "cc04eba69b847d1c",
-      "returns": "523d2364de8f4272",
+      "returns": "13511f410c36ee07",
       "policy": {
         "access": "admin",
         "recentSignIn": true
@@ -532,7 +532,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "d6d83cfbe340180d",
+      "returns": "69370e266f82603c",
       "policy": {
         "access": "admin"
       }
@@ -1620,6 +1620,17 @@
       "needs": "admin.reports"
     },
     {
+      "name": "sendSequenceEmail",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "82210e16cd24c7fe",
+      "returns": "9eb9d9bb9dd67fb0",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
       "name": "setAccessPhase",
       "domain": "access",
       "kind": "mutation",
@@ -1756,7 +1767,7 @@
       "domain": "email",
       "kind": "action",
       "visibility": "internal",
-      "args": "1b331df74005bd80",
+      "args": "ee9ee45cf8a24cff",
       "returns": "349cdbc62ce54b51",
       "policy": {
         "access": "internal"

@@ -276,6 +276,8 @@ export const sendEmailPreview: PackagedApi['sendEmailPreview'] = /* @__PURE__ */
 export const sendHeartbeat: PackagedApi['sendHeartbeat'] = /* @__PURE__ */ forward('presence', 'sendHeartbeat', 'mutation', 'public', 'presence')
 /** `backend:sendNotice`: a public action of admin, with the `admin.reports` key. */
 export const sendNotice: PackagedApi['sendNotice'] = /* @__PURE__ */ forward('admin', 'sendNotice', 'action', 'public', 'admin.reports')
+/** `backend:sendSequenceEmail`: an internal mutation of email. */
+export const sendSequenceEmail: PackagedApi['sendSequenceEmail'] = /* @__PURE__ */ forward('email', 'sendSequenceEmail', 'mutation', 'internal')
 /** `backend:setAccessPhase`: a public mutation of access. */
 export const setAccessPhase: PackagedApi['setAccessPhase'] = /* @__PURE__ */ forward('access', 'setAccessPhase', 'mutation', 'public')
 /** `backend:setEmailTopic`: a public mutation of email. */

@@ -212,6 +212,7 @@ const EXPECTED: Record<string, string> = {
   runReferralSweep: 'internal',
   sendAnnouncement: 'admin+recentSignIn',
   sendEmailPreview: 'internal',
+  sendSequenceEmail: 'internal',
   sendNotice: 'public',
   setAccessPhase: 'admin+recentSignIn',
   setEmailTopic: 'user+sensitive',
