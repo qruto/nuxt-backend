@@ -119,8 +119,8 @@ export interface AdminAccess extends AccessPhaseState {
 export interface AdmitResult {
   /** The addresses that hold an invitation now. */
   admitted: string[]
-  /** The addresses it skipped, and why: `malformed`, `reserved` (a documentation or test domain), `account` (an account exists). */
-  skipped: Array<{ email: string, reason: 'malformed' | 'reserved' | 'account' }>
+  /** The addresses it skipped, and why: `malformed`, `reserved` (a documentation or test domain), `account` (an account exists), and with `email`, `unsubscribed` (left all email). */
+  skipped: Array<{ email: string, reason: 'malformed' | 'reserved' | 'account' | 'unsubscribed' }>
 }
 
 /** The public functions `backend/backend.ts` deploys. */
@@ -388,7 +388,7 @@ interface AccessRefs {
     memberTicket: FunctionReference<'query', 'internal', { holder: string }, { id: string, tokenHash: string, maxUses: number, uses: number, expiresAt: number, status: InviteStatus } | null>
     revoke: FunctionReference<'mutation', 'internal', { id: string }, 'invite' | 'admission' | 'used' | null>
     rekeyInvite: FunctionReference<'mutation', 'internal', { from: string, to: string, keyVersion?: number }, boolean>
-    admit: FunctionReference<'mutation', 'internal', { emails: string[], source: 'invitation' | 'waitlist', label?: string, expiresAt: number, createdBy?: string }, { admitted: string[], ids: string[], skipped: Array<{ email: string, reason: string }> }>
+    admit: FunctionReference<'mutation', 'internal', { emails: string[], source: 'invitation' | 'waitlist', label?: string, expiresAt: number, createdBy?: string, emailed?: boolean }, { admitted: string[], ids: string[], skipped: Array<{ email: string, reason: 'account' | 'unsubscribed' }> }>
     admissionEmails: FunctionReference<'query', 'internal', { ids: string[] }, Array<{ id: string, email: string }>>
     bookInvitationEmails: FunctionReference<'mutation', 'internal', { count: number }, { start: number, gapMs: number }>
     consoleRows: FunctionReference<'query', 'internal', Record<string, never>, { invites: AccessInvite[], memberTickets: AccessMemberTicket[], admissions: AccessAdmission[] }>
@@ -614,9 +614,9 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     const label = input.label?.trim() ? checkLabel(input.label, 'admit') : undefined
     const { clean, skipped } = cleanAddresses(input.emails)
     const stored = clean.length
-      ? await ctx.runMutation(refs.access.admit, { emails: clean, source: 'invitation', ...(label ? { label } : {}), expiresAt: Date.now() + ADMISSION_TTL_MS, ...(createdBy ? { createdBy } : {}) })
+      ? await ctx.runMutation(refs.access.admit, { emails: clean, source: 'invitation', ...(label ? { label } : {}), expiresAt: Date.now() + ADMISSION_TTL_MS, ...(createdBy ? { createdBy } : {}), emailed: input.email === true })
       : { admitted: [], ids: [], skipped: [] }
-    const result = { admitted: stored.admitted, skipped: [...skipped, ...stored.skipped.map(row => ({ email: row.email, reason: 'account' as const }))] }
+    const result = { admitted: stored.admitted, skipped: [...skipped, ...stored.skipped] }
     if (result.admitted.length) await audit.recordBackendEvent(ctx, { type: 'access.admitted', data: { count: result.admitted.length, ...(label ? { label } : {}) } })
     // The emails go by the invitations' ids alone, from an action of their own: no address waits in a scheduled call.
     if (input.email && stored.ids.length && ctx.scheduler) await ctx.scheduler.runAfter(0, emailInvitationsRef, { ids: stored.ids })

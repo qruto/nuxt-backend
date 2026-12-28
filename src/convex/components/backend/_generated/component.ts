@@ -56,6 +56,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           createdBy?: string;
+          emailed?: boolean;
           emails: Array<string>;
           expiresAt: number;
           label?: string;
@@ -64,7 +65,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           admitted: Array<string>;
           ids: Array<string>;
-          skipped: Array<{ email: string; reason: string }>;
+          skipped: Array<{ email: string; reason: "account" | "unsubscribed" }>;
         },
         Name
       >;
@@ -4257,7 +4258,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           headers?: Array<{ name: string; value: string }>;
           hold?: {
             contactId: string;
-            topic: { key: string; subscribedByDefault: boolean };
+            topic?: { key: string; subscribedByDefault: boolean };
           };
           html?: string;
           idempotencyKey?: string;
@@ -4286,7 +4287,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           headers?: Array<{ name: string; value: string }>;
           hold?: {
             contactId: string;
-            topic: { key: string; subscribedByDefault: boolean };
+            topic?: { key: string; subscribedByDefault: boolean };
           };
           html?: string;
           idempotencyKey?: string;
@@ -6565,6 +6566,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           email: string;
           sunset?: boolean;
           topic?: { key: string; subscribedByDefault: boolean };
+          unsubscribeAll?: boolean;
           userId?: string;
         },
         | { at: number | null; contactId: string; outcome: "send" }
@@ -6641,10 +6643,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           contactId: string;
           topics: Array<{ key: string; subscribedByDefault: boolean }>;
         },
-        null | Array<{
-          key: string;
-          state: "subscribed" | "unsubscribed" | "pending";
-        }>,
+        null | {
+          optedOut: boolean;
+          topics: Array<{
+            key: string;
+            state: "subscribed" | "unsubscribed" | "pending";
+          }>;
+        },
         Name
       >;
       saveProviderIds: FunctionReference<

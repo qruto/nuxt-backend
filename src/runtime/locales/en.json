@@ -1138,7 +1138,8 @@
         "skipReasons": {
           "malformed": "not an address",
           "reserved": "a reserved domain",
-          "account": "already has an account"
+          "account": "already has an account",
+          "unsubscribed": "unsubscribed from your email"
         },
         "admissionsTitle": "Invited addresses",
         "noAdmissions": "No addresses invited yet.",
@@ -2143,7 +2144,7 @@
           "kept": "7 days after a final status, 30 days without one."
         },
         "emailPreferences": {
-          "holds": "The address's choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.",
+          "holds": "The address's choice for each email topic and how it was made, when it left all email, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.",
           "kept": "Until the account is erased."
         },
         "emailContact": {

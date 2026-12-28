@@ -49,8 +49,8 @@ export const emailTables = {
     email: v.string(),
     /** When it goes. */
     deliverAt: v.number(),
-    /** A send under a topic: the contact and the topic asked again as it goes. */
-    hold: v.optional(v.object({ contactId: v.string(), topic: v.object({ key: v.string(), subscribedByDefault: v.boolean() }) })),
+    /** The contact asked again as it goes: about the topic, or, with none (an invitation), whether it left all email. */
+    hold: v.optional(v.object({ contactId: v.string(), topic: v.optional(v.object({ key: v.string(), subscribedByDefault: v.boolean() })) })),
   })
     .index('email', ['email']),
   /**
@@ -207,6 +207,8 @@ export const preferenceTables = {
     syncJob: v.optional(v.id('_scheduled_functions')),
     /** Whether the provider's contact is unsubscribed from everything, as its `contact.updated` webhook last said. */
     providerUnsubscribed: v.optional(v.boolean()),
+    /** When the person last left all email at once, epoch ms: no invitation goes to them, and a topic with no choice of theirs reads as left. */
+    optedOutAt: v.optional(v.number()),
   })
     .index('email', ['email'])
     .index('userId', ['userId']),

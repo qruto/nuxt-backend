@@ -260,7 +260,7 @@ export const sendEvent = internalAction({
 async function holdOrSkip(ctx: MutationCtx, run: Run, flow: Settings['flows'][number], caps: Settings['caps'], email: string): Promise<Partial<Run> | null> {
   if (flow.kind === 'transactional') return null
   if (run.state === 'held') {
-    if (!flow.topic || await inTopic(ctx, (await contactFor(ctx, email, run.userId))._id, flow.topic, flow.explicit)) return null
+    if (!flow.topic || await inTopic(ctx, await contactFor(ctx, email, run.userId), flow.topic, flow.explicit)) return null
     logSkipped('unsubscribed', flow.flow)
     return { state: 'skipped', reason: 'unsubscribed' }
   }

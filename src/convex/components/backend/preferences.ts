@@ -124,10 +124,12 @@ async function mergeInto(ctx: MutationCtx, owned: Contact, other: Contact): Prom
     await ctx.db.delete('emailTopicChoices', choice._id)
   }
   const engagedAt = Math.max(owned.engagedAt ?? 0, other.engagedAt ?? 0)
+  const optedOutAt = Math.max(owned.optedOutAt ?? (owned.providerUnsubscribed ? Date.now() : 0), other.optedOutAt ?? 0)
   await ctx.db.patch('emailContacts', other._id, {
     userId: owned.userId,
     timeZone: owned.timeZone ?? other.timeZone,
     ...(engagedAt > 0 ? { engagedAt } : {}),
+    ...(optedOutAt > 0 ? { optedOutAt } : {}),
     recentSends: [...(owned.recentSends ?? []), ...(other.recentSends ?? [])].sort((a, b) => a - b).slice(-RECENT_SENDS_MAX),
   })
   for (const alias of await ctx.db.query('emailContactAliases').withIndex('contactId', q => q.eq('contactId', owned._id)).take(100)) {
@@ -138,8 +140,8 @@ async function mergeInto(ctx: MutationCtx, owned: Contact, other: Contact): Prom
   return other._id
 }
 
-/** The contact a signed link names by id: its row, or the row an address change merged it onto. */
-async function contactById(ctx: QueryCtx, contactId: string): Promise<Contact | null> {
+/** The contact a signed link or a waiting send names by id: its row, or the row an address change merged it onto. */
+export async function contactById(ctx: QueryCtx, contactId: string): Promise<Contact | null> {
   const id = ctx.db.normalizeId('emailContacts', contactId)
   const row = id ? await ctx.db.get('emailContacts', id) : null
   if (row) return row
@@ -151,19 +153,29 @@ async function choiceOf(ctx: QueryCtx, contactId: Id<'emailContacts'>, topic: st
   return ctx.db.query('emailTopicChoices').withIndex('contactId_topic', q => q.eq('contactId', contactId).eq('topic', topic)).first()
 }
 
-/** A topic's state for a contact: its choice, a lapsed pending one as no choice, else the topic's default. */
-function stateOf(choice: Doc<'emailTopicChoices'> | null, subscribedByDefault: boolean, now: number): TopicState {
+/** Whether a contact left all email at once, here or at the provider. A topic it joined on purpose since is its own choice. */
+export function leftAllEmail(contact: Contact | null): boolean {
+  return contact?.optedOutAt !== undefined || contact?.providerUnsubscribed === true
+}
+
+/** The same, for whoever holds the address. */
+export async function leftAllEmailAt(ctx: QueryCtx, email: string): Promise<boolean> {
+  return leftAllEmail(await contactByEmail(ctx, email))
+}
+
+/** A topic's state for a contact: its choice, a lapsed pending one as no choice, else the topic's default, which counts for nobody who left all email. */
+function stateOf(contact: Contact | null, choice: Doc<'emailTopicChoices'> | null, subscribedByDefault: boolean, now: number): TopicState {
   if (choice && !(choice.state === 'pending' && (choice.pendingUntil ?? 0) <= now)) return choice.state
-  return subscribedByDefault ? 'subscribed' : 'unsubscribed'
+  return subscribedByDefault && !leftAllEmail(contact) ? 'subscribed' : 'unsubscribed'
 }
 
 /** Write a contact's choice about one topic (`askedAt`: a confirmation goes out now). Answers the state before and after. */
-async function writeChoice(ctx: MutationCtx, contactId: Id<'emailContacts'>, topic: { key: string, subscribedByDefault: boolean }, state: TopicState, source: string, now: number, askedAt?: number): Promise<{ before: TopicState, after: TopicState }> {
-  const choice = await choiceOf(ctx, contactId, topic.key)
-  const before = stateOf(choice, topic.subscribedByDefault, now)
+async function writeChoice(ctx: MutationCtx, contact: Contact, topic: { key: string, subscribedByDefault: boolean }, state: TopicState, source: string, now: number, askedAt?: number): Promise<{ before: TopicState, after: TopicState }> {
+  const choice = await choiceOf(ctx, contact._id, topic.key)
+  const before = stateOf(contact, choice, topic.subscribedByDefault, now)
   const fields = { state, source, at: now, pendingUntil: state === 'pending' ? now + CONFIRMATION_TTL_MS : undefined, ...(askedAt !== undefined ? { askedAt } : {}) }
   if (choice) await ctx.db.patch('emailTopicChoices', choice._id, fields)
-  else await ctx.db.insert('emailTopicChoices', { contactId, topic: topic.key, ...fields })
+  else await ctx.db.insert('emailTopicChoices', { contactId: contact._id, topic: topic.key, ...fields })
   return { before, after: state }
 }
 
@@ -220,21 +232,24 @@ export const read = query({
     const now = Date.now()
     const states = await Promise.all(topics.map(async topic => ({
       key: topic.key,
-      state: stateOf(contact ? await choiceOf(ctx, contact._id, topic.key) : null, topic.subscribedByDefault, now),
+      state: stateOf(contact, contact ? await choiceOf(ctx, contact._id, topic.key) : null, topic.subscribedByDefault, now),
     })))
     return { contactId: contact ? (contact._id as string) : null, topics: states }
   },
 })
 
-/** Whether the contact an unsubscribe link names exists, and its state for each topic named. */
+/** The contact an unsubscribe link names: whether it left all email, and its state for each topic named. `null` when it is gone. */
 export const readContact = query({
   args: { contactId: v.string(), topics: v.array(vTopicRef) },
-  returns: v.union(v.null(), v.array(v.object({ key: v.string(), state: vState }))),
+  returns: v.union(v.null(), v.object({ optedOut: v.boolean(), topics: v.array(v.object({ key: v.string(), state: vState })) })),
   handler: async (ctx, { contactId, topics }) => {
     const contact = await contactById(ctx, contactId)
     if (!contact) return null
     const now = Date.now()
-    return await Promise.all(topics.map(async topic => ({ key: topic.key, state: stateOf(await choiceOf(ctx, contact._id, topic.key), topic.subscribedByDefault, now) })))
+    return {
+      optedOut: leftAllEmail(contact),
+      topics: await Promise.all(topics.map(async topic => ({ key: topic.key, state: stateOf(contact, await choiceOf(ctx, contact._id, topic.key), topic.subscribedByDefault, now) }))),
+    }
   },
 })
 
@@ -269,15 +284,15 @@ export const choose = mutation({
     }
     const wanted = joinedState(topic.doubleOptIn, source)
     const choice = await choiceOf(ctx, contact._id, topic.key)
-    const current = stateOf(choice, topic.subscribedByDefault, now)
+    const current = stateOf(contact, choice, topic.subscribedByDefault, now)
     if (current === 'subscribed' && wanted === 'subscribed') return { contactId: contact._id as string, state: current, changed: false }
     if (wanted === 'pending') {
       // Asking again sends a fresh link with a new lapse, but not within minutes of the last one: leaving and joining again counts too.
       const asked = choice?.askedAt !== undefined && now - choice.askedAt < CONFIRMATION_RESEND_MS
-      if (!asked || current !== 'pending') await writeChoice(ctx, contact._id, topic, 'pending', source, now, asked ? undefined : now)
+      if (!asked || current !== 'pending') await writeChoice(ctx, contact, topic, 'pending', source, now, asked ? undefined : now)
       return { contactId: contact._id as string, state: 'pending' as const, changed: !asked }
     }
-    await writeChoice(ctx, contact._id, topic, wanted, source, now)
+    await writeChoice(ctx, contact, topic, wanted, source, now)
     await recordTopicConsent(ctx, contact, topic, topic.consent, true, source, reference)
     await queueProviderSync(ctx, contact._id)
     return { contactId: contact._id as string, state: wanted, changed: true }
@@ -303,7 +318,7 @@ export const confirm = mutation({
     const now = Date.now()
     const choice = await choiceOf(ctx, contact._id, topic.key)
     if (!choice || choice.state !== 'pending' || (choice.pendingUntil ?? 0) <= now) return 'nothing'
-    await writeChoice(ctx, contact._id, topic, 'subscribed', 'double-opt-in', now)
+    await writeChoice(ctx, contact, topic, 'subscribed', 'double-opt-in', now)
     await recordTopicConsent(ctx, contact, topic, topic.consent, true, 'double-opt-in')
     await queueProviderSync(ctx, contact._id)
     return 'confirmed'
@@ -315,9 +330,10 @@ export const confirm = mutation({
  * one-click route, the profile's "Unsubscribe from all". By the contact's
  * id (from a signed link), or by the account and its address, whose contact
  * is made when there is none. Each topic keeps the refusal, also one the
- * person was not in. `null` once nothing is left to leave: it left, it had
- * left before, or a link's contact is gone, which a caller answers the same
- * way. Past the per-contact limit of a link,
+ * person was not in, and leaving everything is kept on the contact itself,
+ * whatever topics there are: an invitation asks it. `null` once nothing is
+ * left to leave: it left, it had left before, or a link's contact is gone,
+ * which a caller answers the same way. Past the per-contact limit of a link,
  * nothing changes and the answer is how long to wait, in milliseconds.
  */
 export const unsubscribe = mutation({
@@ -336,12 +352,15 @@ export const unsubscribe = mutation({
     const now = Date.now()
     const named = topics.filter(entry => topic === ALL_TOPICS || entry.key === topic)
     const choices = await Promise.all(named.map(entry => choiceOf(ctx, contact._id, entry.key)))
+    const everything = topic === ALL_TOPICS
     // Every refusal is stored already: nothing to write, so nothing is counted either.
-    if (choices.every(choice => choice?.state === 'unsubscribed')) return null
+    if ((!everything || contact.optedOutAt !== undefined) && choices.every(choice => choice?.state === 'unsubscribed')) return null
     const retryAfter = contactId ? await countUnsubscribe(ctx, contact, now) : 0
     if (retryAfter > 0) return { retryAfter }
     for (const entry of named) await leave(ctx, contact, entry, source, now)
-    await queueProviderSync(ctx, contact._id)
+    if (everything) await ctx.db.patch('emailContacts', contact._id, { optedOutAt: now })
+    // The provider keeps topics: with none named, it has nothing to learn.
+    if (named.length > 0) await queueProviderSync(ctx, contact._id)
     return null
   },
 })
@@ -363,7 +382,7 @@ async function countUnsubscribe(ctx: MutationCtx, contact: Contact, now: number)
 /** Leave one topic: whether a refusal was written, which one stored already is not. A topic the contact was in withdraws its consent. */
 async function leave(ctx: MutationCtx, contact: Contact, topic: { key: string, subscribedByDefault: boolean, consent?: { version: string, text: string } }, source: string, now: number): Promise<boolean> {
   if ((await choiceOf(ctx, contact._id, topic.key))?.state === 'unsubscribed') return false
-  const { before } = await writeChoice(ctx, contact._id, topic, 'unsubscribed', source, now)
+  const { before } = await writeChoice(ctx, contact, topic, 'unsubscribed', source, now)
   if (before === 'subscribed') await recordTopicConsent(ctx, contact, topic, topic.consent, false, source)
   return true
 }
@@ -415,9 +434,10 @@ export const providerContact = mutation({
     const contact = await contactByEmail(ctx, email)
     // Every later change of the contact repeats the flag: only its change counts.
     if (!contact || unsubscribed === (contact.providerUnsubscribed === true)) return 0
-    await ctx.db.patch('emailContacts', contact._id, { providerUnsubscribed: unsubscribed })
-    if (!unsubscribed) return 0
     const now = Date.now()
+    // The refusal outlives the flag: `false` there later subscribes nobody.
+    await ctx.db.patch('emailContacts', contact._id, { providerUnsubscribed: unsubscribed, optedOutAt: unsubscribed ? at ?? now : contact.optedOutAt ?? now })
+    if (!unsubscribed) return 0
     let left = 0
     for (const topic of topics) {
       if (newerThan(await choiceOf(ctx, contact._id, topic.key), at)) continue
@@ -462,10 +482,11 @@ const vCaps = vResolvedCaps
  * hours. A send that goes out is counted for the cap here, so two sends in
  * one moment never both slip under it. Engagement counts clicks and app
  * activity, never opens; a contact with none is measured from when it was
- * made.
+ * made. `unsubscribeAll` is for a send under no topic whose link leaves all
+ * email: it goes to nobody who did.
  */
 export const gate = mutation({
-  args: { email: v.string(), userId: v.optional(v.string()), topic: v.optional(vTopicRef), caps: vCaps, sunset: v.optional(v.boolean()) },
+  args: { email: v.string(), userId: v.optional(v.string()), topic: v.optional(vTopicRef), caps: vCaps, sunset: v.optional(v.boolean()), unsubscribeAll: v.optional(v.boolean()) },
   returns: vGate,
   handler: async (ctx, args) => decideSend(ctx, args),
 })
@@ -475,11 +496,11 @@ export const gate = mutation({
  * step. `explicit` asks for a choice the person made on purpose: a topic
  * on by default does not count, as for every flow a billing event starts.
  */
-export async function decideSend(ctx: MutationCtx, { email, userId, topic, caps, explicit, sunset }: { email: string, userId?: string, topic?: { key: string, subscribedByDefault: boolean }, caps: typeof vCaps.type, explicit?: boolean, sunset?: boolean }): Promise<typeof vGate.type> {
+export async function decideSend(ctx: MutationCtx, { email, userId, topic, caps, explicit, sunset, unsubscribeAll }: { email: string, userId?: string, topic?: { key: string, subscribedByDefault: boolean }, caps: typeof vCaps.type, explicit?: boolean, sunset?: boolean, unsubscribeAll?: boolean }): Promise<typeof vGate.type> {
   const now = Date.now()
   const contact = await contactFor(ctx, email, userId)
   // A notification is news about the person's own account or work: the sunset rule, which stops mail nobody reads, leaves it be.
-  const reason = await skipReason(ctx, contact, topic, sunset === false ? { ...caps, sunsetAfterMs: Number.POSITIVE_INFINITY } : caps, now, explicit === true)
+  const reason = unsubscribeAll && !topic && leftAllEmail(contact) ? 'unsubscribed' as const : await skipReason(ctx, contact, topic, sunset === false ? { ...caps, sunsetAfterMs: Number.POSITIVE_INFINITY } : caps, now, explicit === true)
   if (reason) return { outcome: 'skipped' as const, reason }
   const at = quietHoursEnd(now, contact.timeZone, caps.quietHours)
   await ctx.db.patch('emailContacts', contact._id, { recentSends: [...recentSends(contact, now), at ?? now].slice(-RECENT_SENDS_MAX) })
@@ -491,8 +512,8 @@ export async function decideSend(ctx: MutationCtx, { email, userId, topic, caps,
  * `decideSend` reads it). A send the quiet hours held asks again as it
  * goes, so a person who left the topic meanwhile gets nothing.
  */
-export async function inTopic(ctx: QueryCtx, contactId: Id<'emailContacts'>, topic: { key: string, subscribedByDefault: boolean }, explicit = false): Promise<boolean> {
-  return stateOf(await choiceOf(ctx, contactId, topic.key), explicit ? false : topic.subscribedByDefault, Date.now()) === 'subscribed'
+export async function inTopic(ctx: QueryCtx, contact: Contact, topic: { key: string, subscribedByDefault: boolean }, explicit = false): Promise<boolean> {
+  return stateOf(contact, await choiceOf(ctx, contact._id, topic.key), explicit ? false : topic.subscribedByDefault, Date.now()) === 'subscribed'
 }
 
 /** The sends the weekly cap counts: those of the last 7 days. */
@@ -502,7 +523,7 @@ function recentSends(contact: Contact, now: number): number[] {
 
 /** Why a send is skipped: the topic's choice, the sunset (a contact with no engagement is measured from when it was made), the weekly cap; `null` when it goes. */
 async function skipReason(ctx: MutationCtx, contact: Contact, topic: { key: string, subscribedByDefault: boolean } | undefined, caps: typeof vCaps.type, now: number, explicit = false): Promise<'unsubscribed' | 'sunset' | 'capped' | null> {
-  if (topic && !await inTopic(ctx, contact._id, topic, explicit)) return 'unsubscribed'
+  if (topic && !await inTopic(ctx, contact, topic, explicit)) return 'unsubscribed'
   if (now - Math.max(contact.engagedAt ?? 0, contact._creationTime) > caps.sunsetAfterMs) return 'sunset'
   if (caps.perWeek !== null && recentSends(contact, now).length >= caps.perWeek) return 'capped'
   return null
@@ -744,5 +765,5 @@ export async function exportEmailPreferences(ctx: QueryCtx, userId: string) {
   const contact = await contactByUser(ctx, userId)
   if (!contact) return { emailTopics: [] }
   const choices = await ctx.db.query('emailTopicChoices').withIndex('contactId_topic', q => q.eq('contactId', contact._id)).take(200)
-  return { emailTopics: choices.map(({ topic, state, source, at }) => ({ topic, state, source, at })), ...(contact.timeZone ? { timeZone: contact.timeZone } : {}), emailActivity: { engagedAt: contact.engagedAt ?? null, marketingSentAt: contact.recentSends ?? [] } }
+  return { emailTopics: choices.map(({ topic, state, source, at }) => ({ topic, state, source, at })), ...(contact.optedOutAt !== undefined ? { emailOptedOutAt: contact.optedOutAt } : {}), ...(contact.timeZone ? { timeZone: contact.timeZone } : {}), emailActivity: { engagedAt: contact.engagedAt ?? null, marketingSentAt: contact.recentSends ?? [] } }
 }

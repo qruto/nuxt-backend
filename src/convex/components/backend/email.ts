@@ -9,7 +9,7 @@ import { backendError } from '../../core/errors.js'
 import { components, internal } from './_generated/api.js'
 import { action, type ActionCtx, env, internalAction, internalMutation, internalQuery, type MutationCtx, mutation, query } from './_generated/server.js'
 import { logBackend } from '../../core/log.js'
-import { inTopic } from './preferences.js'
+import { contactById, inTopic, leftAllEmail } from './preferences.js'
 import { createSandboxInboxCache, readSandboxMail, SandboxInboxError } from '../../email/sandbox-inbox.js'
 import { verifiedWebhookId } from '../../core/webhook-signatures.js'
 
@@ -39,8 +39,8 @@ export function resendClient(): Resend {
 
 const vSendArgs = v.object(sendArgs)
 
-/** What a send under a topic that the quiet hours hold carries, so its release asks the topic again: the contact and the topic. */
-const vHold = v.object({ contactId: v.string(), topic: v.object({ key: v.string(), subscribedByDefault: v.boolean() }) })
+/** What a send that waits carries, so its release asks the person's choice again: the contact, and the topic it goes under (none for an invitation, which asks whether they left all email). */
+const vHold = v.object({ contactId: v.string(), topic: v.optional(v.object({ key: v.string(), subscribedByDefault: v.boolean() })) })
 
 /** How long the email records are kept: see `defineBackend({ email: { retention } })`. */
 export const vEmailRetention = v.object({
@@ -167,8 +167,8 @@ function heldAddress(message: Infer<typeof vSendArgs>): string {
 
 /**
  * A send the quiet hours held, at their end: handed on as it was asked for,
- * unless its row is gone (its person was erased) or they left the topic
- * meanwhile. The row goes either way.
+ * unless its row is gone (its person was erased) or they left the topic, or
+ * for an invitation all email, meanwhile. The row goes either way.
  */
 export const sendHeld = internalMutation({
   args: { id: v.id('heldEmails') },
@@ -180,11 +180,11 @@ export const sendHeld = internalMutation({
     const { message: args, from, hold } = row
     if (!env.EMAIL_API_KEY) return null
     if (hold) {
-      const contactId = ctx.db.normalizeId('emailContacts', hold.contactId)
+      const contact = await contactById(ctx, hold.contactId)
       // An erased person's contact is gone: nothing goes.
-      if (!contactId || !await ctx.db.get('emailContacts', contactId)) return null
-      if (!await inTopic(ctx, contactId, hold.topic)) {
-        logBackend('info', 'email.skipped_unsubscribed', `An email under the ${hold.topic.key} topic, held by the quiet hours, was not sent: its recipient left the topic meanwhile.`)
+      if (!contact) return null
+      if (hold.topic ? !await inTopic(ctx, contact, hold.topic) : leftAllEmail(contact)) {
+        logBackend('info', 'email.skipped_unsubscribed', `An email${hold.topic ? ` under the ${hold.topic.key} topic` : ''} that waited for its time was not sent: its recipient unsubscribed meanwhile.`)
         return null
       }
     }

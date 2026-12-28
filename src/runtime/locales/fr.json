@@ -1138,7 +1138,8 @@
         "skipReasons": {
           "malformed": "ce n’est pas une adresse",
           "reserved": "domaine réservé",
-          "account": "a déjà un compte"
+          "account": "a déjà un compte",
+          "unsubscribed": "s’est désinscrite de vos e-mails"
         },
         "admissionsTitle": "Adresses invitées",
         "noAdmissions": "Aucune adresse invitée pour l’instant.",
@@ -2143,7 +2144,7 @@
           "kept": "7 jours après un statut définitif, 30 jours sans statut définitif."
         },
         "emailPreferences": {
-          "holds": "Le choix de l’adresse pour chaque thème d’e-mail et la manière dont il a été fait, son fuseau horaire, la dernière fois qu’elle a cliqué sur un e-mail ou utilisé l’application, et quand des e-mails marketing lui ont été envoyés au cours des 7 derniers jours.",
+          "holds": "Le choix de l’adresse pour chaque thème d’e-mail et la manière dont il a été fait, quand elle s’est désinscrite de tous les e-mails, son fuseau horaire, la dernière fois qu’elle a cliqué sur un e-mail ou utilisé l’application, et quand des e-mails marketing lui ont été envoyés au cours des 7 derniers jours.",
           "kept": "Jusqu’à l’effacement du compte."
         },
         "emailContact": {

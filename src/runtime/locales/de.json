@@ -1138,7 +1138,8 @@
         "skipReasons": {
           "malformed": "keine gültige Adresse",
           "reserved": "eine reservierte Domain",
-          "account": "hat bereits ein Konto"
+          "account": "hat bereits ein Konto",
+          "unsubscribed": "hat Ihre E-Mails abbestellt"
         },
         "admissionsTitle": "Eingeladene Adressen",
         "noAdmissions": "Noch keine Adressen eingeladen.",
@@ -2143,7 +2144,7 @@
           "kept": "7 Tage nach einem endgültigen Status, 30 Tage ohne einen."
         },
         "emailPreferences": {
-          "holds": "Die Auswahl der Adresse für jedes E-Mail-Thema und wie sie getroffen wurde, ihre Zeitzone, wann sie zuletzt in einer E-Mail geklickt oder die App genutzt hat und wann in den letzten 7 Tagen Marketing-E-Mails an sie gingen.",
+          "holds": "Die Auswahl der Adresse für jedes E-Mail-Thema und wie sie getroffen wurde, wann sie alle E-Mails abbestellt hat, ihre Zeitzone, wann sie zuletzt in einer E-Mail geklickt oder die App genutzt hat und wann in den letzten 7 Tagen Marketing-E-Mails an sie gingen.",
           "kept": "Bis das Konto gelöscht wird."
         },
         "emailContact": {

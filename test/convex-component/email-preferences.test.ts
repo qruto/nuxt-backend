@@ -4,7 +4,7 @@ import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, 
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
+import { ALL_TOPICS, confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { getBackendError } from '#hub/errors'
 import type { EmailLink, EmailTopicPreference } from 'nuxt-backend/email'
 import { setupEmail } from '#hub/email'
@@ -52,6 +52,10 @@ const saveIds = mutationGeneric({
   args: { topics: v.any() },
   handler: async (ctx, { topics }) => ctx.runMutation(components.backend.preferences.saveProviderIds, { ids: topics }),
 })
+const leaveAll = mutationGeneric({
+  args: { contactId: v.string() },
+  handler: async (ctx, { contactId }) => ctx.runMutation(components.backend.preferences.unsubscribe, { contactId, topic: ALL_TOPICS, topics: [], source: 'one-click' }),
+})
 const readAs = mutationGeneric({
   args: { email: v.string() },
   handler: async (ctx, args) => ctx.runQuery(components.backend.preferences.read, { email: args.email, topics: [{ key: 'productNews', subscribedByDefault: false }, { key: 'stripTips', subscribedByDefault: false }, { key: 'updates', subscribedByDefault: true }] }),
@@ -70,7 +74,7 @@ const consentsOf = mutationGeneric({
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
-  './test.js': () => Promise.resolve({ sendUnder, oneClick, providerChange, providerContact, saveIds, readAs, changeAddress, consentsOf }),
+  './test.js': () => Promise.resolve({ sendUnder, leaveAll, oneClick, providerChange, providerContact, saveIds, readAs, changeAddress, consentsOf }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -87,6 +91,7 @@ const oneClickRef = makeFunctionReference<'action', { method: string, token: str
 const providerRef = makeFunctionReference<'mutation', { data: unknown, at?: number }, null>('test:providerChange')
 const providerContactRef = makeFunctionReference<'mutation', { data: unknown, at?: number }, null>('test:providerContact')
 const saveIdsRef = makeFunctionReference<'mutation', { topics: unknown }, null>('test:saveIds')
+const leaveAllRef = makeFunctionReference<'mutation', { contactId: string }>('test:leaveAll')
 const readRef = makeFunctionReference<'mutation', { email: string }, { contactId: string | null, topics: Array<{ key: string, state: string }> }>('test:readAs')
 const changeAddressRef = makeFunctionReference<'mutation', { userId: string, email: string }, null>('test:changeAddress')
 const consentsRef = makeFunctionReference<'mutation', { userId: string }, Array<{ kind: string, granted: boolean, source: string, version: string, text?: string }>>('test:consentsOf')
@@ -198,6 +203,18 @@ describe('the profile', () => {
     vi.mocked(console.info).mockClear()
     expect(await t.mutation(sendRef, { to: 'ada@example.com', topic: 'updates' })).toBeNull()
     expect(vi.mocked(console.info).mock.calls.flat().map(String)).toContainEqual(expect.stringContaining('email.skipped_unsubscribed'))
+  })
+
+  test('counts for a topic declared later too, until the person joins it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.mutation(sendRef, { to: 'ada@example.com', topic: 'updates' })
+    const { contactId } = await t.mutation(readRef, { email: 'ada@example.com' })
+    // Before the app had any topic.
+    await t.mutation(leaveAllRef, { contactId: contactId! })
+    expect(await states('ada@example.com')).toMatchObject({ updates: 'unsubscribed' })
+    expect(await t.mutation(sendRef, { to: 'ada@example.com', topic: 'updates' })).toBeNull()
+    await ada.mutation(setTopic, { topic: 'updates', subscribed: true })
+    expect(await states('ada@example.com')).toMatchObject({ updates: 'subscribed', stripTips: 'unsubscribed' })
   })
 
   test('leaves a topic the address joined before it had an account', async () => {
@@ -426,7 +443,7 @@ describe('the quiet hours', () => {
       await ada.mutation(setTopic, { topic: 'stripTips', subscribed: false })
       vi.mocked(console.info).mockClear()
       await t.finishAllScheduledFunctions(() => vi.runAllTimers())
-      expect(console.info).toHaveBeenCalledWith(expect.stringContaining('held by the quiet hours, was not sent'))
+      expect(console.info).toHaveBeenCalledWith(expect.stringContaining('that waited for its time was not sent'))
     }
     finally {
       vi.unstubAllGlobals()

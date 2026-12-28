@@ -1138,7 +1138,8 @@
         "skipReasons": {
           "malformed": "no es una dirección",
           "reserved": "un dominio reservado",
-          "account": "ya tiene una cuenta"
+          "account": "ya tiene una cuenta",
+          "unsubscribed": "se dio de baja de tus correos"
         },
         "admissionsTitle": "Direcciones invitadas",
         "noAdmissions": "Aún no hay direcciones invitadas.",
@@ -2143,7 +2144,7 @@
           "kept": "7 días después de un estado final; 30 días si no lo hay."
         },
         "emailPreferences": {
-          "holds": "La elección de la dirección para cada tema de correo y cómo se hizo, su zona horaria, cuándo hizo clic por última vez en un correo o usó la aplicación, y cuándo se le envió correo de marketing en los últimos 7 días.",
+          "holds": "La elección de la dirección para cada tema de correo y cómo se hizo, cuándo se dio de baja de todos los correos, su zona horaria, cuándo hizo clic por última vez en un correo o usó la aplicación, y cuándo se le envió correo de marketing en los últimos 7 días.",
           "kept": "Hasta que se suprima la cuenta."
         },
         "emailContact": {

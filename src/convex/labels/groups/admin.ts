@@ -535,6 +535,7 @@ const ADMIN_LABELS = {
       malformed: 'not an address',
       reserved: 'a reserved domain',
       account: 'already has an account',
+      unsubscribed: 'unsubscribed from your email',
     },
     admissionsTitle: 'Invited addresses',
     noAdmissions: 'No addresses invited yet.',

@@ -410,7 +410,7 @@ export const ACCOUNT_DATA_SOURCES = {
     capability: 'email',
     where: 'component',
     tables: ['emailContacts', 'emailTopicChoices', 'emailContactAliases'],
-    holds: 'The address\'s choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.',
+    holds: 'The address\'s choice for each email topic and how it was made, when it left all email, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
     erasureNote: 'The contact and every choice of it are removed; the consents it gave stay on the consent ledger until the ledger\'s own erasure.',
