@@ -145,7 +145,7 @@ export function deploymentEnvFindings(rootDir: string, deployed: string[] | null
       return optionalDeploymentEnvFinding(name, degradation, deployed.includes(name), { prod })
     }),
     removedEnvFinding(deployed, { prod }),
-    moderationImagesFinding(rootDir, deployed, { cloud, linked, prod }),
+    moderationImagesFinding(rootDir),
     moderationProvidersFinding(rootDir),
   ]
 }

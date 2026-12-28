@@ -19,12 +19,12 @@ import type { Ai, AiComponents, SetupAiConfig } from './ai/config.js'
 import { defineJobQueue, type JobEnd, type JobQueue, type JobQueueOptions } from './ai/jobs/api.js'
 import type { QueueOptions } from './ai/jobs/queue.js'
 import { setupAi } from './ai/setup.js'
-import { type Account, type AccountComponents, setupAccount } from './auth/account/index.js'
+import { type Account, type AccountComponents, setupAccount, type SetupAccountOptions } from './auth/account/index.js'
 import { moderationProcessorsOf } from './auth/account/legal.js'
 import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index.js'
 import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
-import { setupAuth } from './auth/index.js'
+import { type AuthInstance, setupAuth } from './auth/index.js'
 import type { AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
 import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuthOptions, BillingOptions, EmailOptions, EventsOptions, NotificationsOptions, ReferralsOptions, StorageOptions } from './core/options.js'
 import { setupBilling } from './billing/index.js'
@@ -50,6 +50,7 @@ import { type Notifications, type NotificationsComponents, setupNotifications } 
 import { type Audit, type AuditComponents, type BackendEvent, setupAudit, type SetupAuditOptions } from './events/index.js'
 import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
 import { defineFlags, type FlagDefinitions } from './flags/rules.js'
+import { setupLimits } from './core/limits.js'
 import { type BackendRetention, createRetention } from './core/retention.js'
 import { registerBackendRoutes } from './core/routes.js'
 
@@ -107,14 +108,15 @@ export interface BackendHooks {
    */
   'user:created'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
   /**
-   * After an account is deleted. Make what it erases safe to run again.
+   * After an account is deleted, whoever deletes it: the person, once the
+   * grace period ends, an administrator, or your own server code.
    *
    * @guarantee
-   * - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete`
-   * - Delivery: once per deletion
-   * - Order: after the account is deleted
-   * - When it throws: the deletion request fails; the account is already deleted
-   * - Idempotency: make the erasure safe to run again, by `user.id`
+   * - Runs: in the account's erasure, in the background (an action ctx)
+   * - Delivery: once per deletion, and again when it throws
+   * - Order: after the providers' records and your own `account.sources` are erased
+   * - When it throws: retried five times with a growing wait, then logged as `account.erasure_failed` and tried again hours later, with no `name`; the deletion stands
+   * - Idempotency: make it safe to run again, by `user.id`
    */
   'user:deleted'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
   /**
@@ -333,7 +335,7 @@ interface BackendFunctions {
 }
 
 /** The auth instance and the factory of its Better Auth server, for an HTTP action of your own. */
-type BackendAuth = Pick<ReturnType<typeof setupAuth<RegisteredDataModel>>, 'authComponent' | 'createAuth'>
+type BackendAuth = AuthInstance<RegisteredDataModel>
 
 /** The email domain, with the sequences it sends. */
 interface BackendEmail extends Email {
@@ -490,10 +492,9 @@ function inWorkspaceRoom<Event extends { workspace: { id: string } }>(
 }
 
 /** The hooks auth calls in its own requests; one left out leaves auth its default. */
-function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onUserDeleted' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
+function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
   const named: Record<string, unknown> = {
     onUserCreated: heard(hooks['user:created']),
-    onUserDeleted: heard(hooks['user:deleted']),
     onWorkspaceCreated: heard(hooks['workspace:created']),
     onMemberAdded: heard(hooks['member:added']),
     onWorkspaceDeleted: inWorkspaceRoom(presence, hooks['workspace:deleted'], (ctx, room) => presence!.removeRoom(ctx, room)),
@@ -605,6 +606,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const administrators = administratorsOf(options.admin)
 
   const limits = setupRateLimiter(components, checkedLimits(options.limits))
+  const limitNames = Object.keys({ ...DEFAULT_LIMITS, ...options.limits })
   const limiter = limits as AnyLimiter
   const workflows = setupWorkflows(components)
   // Bound late: the events domain needs the inbox, which needs this one. Read when an event is recorded, long after this call.
@@ -618,7 +620,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(hooks) } as SetupBillingConfig) : undefined
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
-  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter })
+  const onUserDeleted = heard(hooks['user:deleted']) as SetupAccountOptions['onUserDeleted']
+  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...(onUserDeleted ? { onUserDeleted } : {}) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
   const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
@@ -637,10 +640,11 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     ...authHooks(hooks, presence),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
-  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }), forward: events.forward })
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
   const webhooks = setupWebhooks(components, { ...administrators, audit: events })
+  const limitReads = setupLimits(components, { limiter: limits, names: limitNames, ...ownBilling })
   const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
   // What `backend.search` checks a signed-in caller with.
@@ -653,7 +657,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collectApis(forwarded, { account, admin, webhooks, notifications, events, access, waitlist, flags, storage, billing, ai, referrals, presence })
+  collectApis(forwarded, { account, admin, webhooks, notifications, events, access, waitlist, flags, limits: limitReads, storage, billing, ai, referrals, presence })
 
   setBackend({
     forwarded,

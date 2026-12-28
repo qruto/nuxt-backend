@@ -1,6 +1,6 @@
 ---
 title: Query and update data
-description: "Read live data in Vue with useQuery, write with useMutation, show a change before the server answers, call actions, load long lists a page at a time, search, and ride out a dropped connection."
+description: "Read live data in Vue with useQuery, write with useMutation, and show a change before the server answers. Also call actions, load long lists a page at a time, search, and show when the connection drops."
 kind: how-to
 capability: data
 demo: true
@@ -17,7 +17,9 @@ Your backend functions come in three kinds, and each has a composable:
 |---|---|---|
 | Query | Reading. The page updates by itself when the data changes. | `useQuery` |
 | Mutation | Writing. All of its writes are saved, or none. | `useMutation` |
-| Action | Talking to the outside world, such as another API. | `useAction` |
+| Action | Calling other services, such as another API. | `useAction` |
+
+This page lists a workspace's strips, and has a button that adds one:
 
 ```vue [app/pages/strips/index.vue]
 <script setup lang="ts">
@@ -65,7 +67,7 @@ const strip = useQuery(api.strips.get, () => (selected.value ? { id: selected.va
 
 **Skip a `user`, `member` or `admin` query until `useAuth().isAuthenticated` is `true`,** as in the first example. When a page loads, the session is known a moment before the connection to the backend is signed in. A query sent in that moment is refused as `unauthenticated`. The package's own composables already wait.
 
-**`useAsyncQuery` on a server-rendered page needs no such guard:** the server reads as the signed-in person. Don't add one there, because `isAuthenticated` is `false` on the server, so the server would read nothing. Only where a page renders in the browser alone (`ssr: false`) does it need the same `'skip'`, or `unauthenticated` shows for a moment before the data.
+**`useAsyncQuery` on a server-rendered page needs no such guard:** the server reads as the signed-in person. Don't add one there, because `isAuthenticated` is `false` on the server, so the server would read nothing. A page that renders only in the browser (`ssr: false`) does need the same `'skip'`. Without it, `unauthenticated` shows for a moment before the data.
 
 ### When a query fails
 
@@ -245,7 +247,7 @@ const { results, isLoading, error } = useSearch(api.strips.find, term)
 </template>
 ```
 
-`useSearch` works with any query that takes `{ query: string }`. An empty field sends nothing and gives an empty list. It waits 200 milliseconds after the last key: change that with `debounce`, and pass other arguments of your query in `args`.
+`useSearch` works with any query that takes `{ query: string }`. An empty field sends nothing and gives an empty list. It waits 200 ms after the last key: change that with `debounce`, and pass other arguments of your query in `args`.
 
 Convex matches whole words, and the beginning of the last one. The best matches come first, and one search reads at most 1,024 rows ([limits](https://docs.convex.dev/search/text-search#limits)).
 
@@ -283,7 +285,12 @@ The packaged pages already tell people with `<ConnectionStatus>`. In a layout of
 </template>
 ```
 
-It shows nothing while the connection is up. After 1.5 seconds without one it says "Reconnecting…", and it says "You're offline." at once, with the number of changes waiting. `delay` sets the wait, the `connection` [labels](/docs/build/ui/customize/labels#the-groups) its words, and its slot gives you `status` and `pendingChanges` for your own design.
+It shows nothing while the connection is up. Otherwise it says one of these, with the number of changes waiting, if there are any:
+
+- "Reconnecting…", after 1.5 seconds without a connection. `delay` sets the wait.
+- "You're offline.", at once.
+
+The `connection` [labels](/docs/build/ui/customize/labels#the-groups) change its words. For your own design, its slot gives you `status` and `pendingChanges`.
 
 ::demo-connection
 ::
@@ -299,12 +306,12 @@ const backend = useBackendClient()
 const strips = await backend.query(api.strips.list, {})
 ```
 
-The [client reference](/docs/reference/nuxt/client) lists the rest. Server routes have no client: use the [server helpers](/docs/build/data/read-write/server-rendering#call-the-backend-from-a-nitro-route).
+The [client reference](/docs/reference/nuxt#backend-client) lists the rest. Server routes have no client: use the [server helpers](/docs/build/data/read-write/server-rendering#call-the-backend-from-a-nitro-route).
 
 ## Related
 
 - [Render data on the server](/docs/build/data/read-write/server-rendering): pages that arrive with their data.
 - [Handle errors](/docs/build/data/read-write/errors): why a call was refused.
-- [Protect backend functions](/docs/build/auth/access/functions): who may call what.
+- [Protect backend functions](/docs/build/auth/access#protect-backend-functions): who may call what.
 - [Keep counts and sums](/docs/build/data/read-write/aggregates): numbers without reading every row.
 - [Composables](/docs/reference/nuxt/composables): the full reference.

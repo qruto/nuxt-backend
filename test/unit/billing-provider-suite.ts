@@ -77,6 +77,8 @@ export interface World {
   customerExists: boolean
   /** Whether Polar refuses the checkout's discount: its customer redeemed it as often as it allows. */
   discountUsedUp?: boolean
+  /** Another customer holds the address a person's is made with (Polar). */
+  addressTaken?: boolean
   /** How many pages each list has, one item a page. */
   pages: number
   invoiceReady: boolean

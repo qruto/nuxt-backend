@@ -60,11 +60,12 @@ export function getBackendAliases(rootDir: string, runtimeDir?: string): Record<
     '#backend/server': join(generatedDir, 'server'),
     '#backend/dataModel': join(generatedDir, 'dataModel'),
     '#backend/_generated': generatedDir,
-    // The packaged UI's helpers and part types, and the runtime an ejected
+    // The packaged UI's logic, helpers and part types, and the runtime an ejected
     // file imports from (src/cli/eject.ts): the package's, not the app's.
     ...(runtimeDir
       ? {
           '#backend/a11y': join(runtimeDir, 'core/a11y'),
+          '#backend/headless': join(runtimeDir, 'headless'),
           '#backend/parts': join(runtimeDir, 'parts'),
           '#backend/runtime': runtimeDir,
         }

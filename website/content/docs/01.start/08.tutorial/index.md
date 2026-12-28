@@ -10,7 +10,7 @@ navigation:
 
 In six parts you build Panels, an app people pay to use. They sign in, buy credits, add a photo, and turn an idea into a comic strip that an AI model draws. The app tells them when the strip is ready, and they share it with a link.
 
-You need Node 24.11 or later, and to know a little Nuxt. For a first look that takes ten minutes, do the [Quickstart](/docs/start/quickstart) instead.
+You need Node 24.11 or later, and to know a little Nuxt. You don't need to know Convex, the database and server functions that the backend runs on: each part explains what it uses. For a first look in under 15 minutes, do the [Quickstart](/docs/start/quickstart) instead.
 
 ## The parts
 
@@ -39,14 +39,23 @@ You write one `backend` folder and a few pages. The package brings the rest: the
 
 ## See it finished
 
-The [demo](/docs/start/playground) on this site is the same app, and so is the [Panels template](/docs/start/templates#panels). The tutorial's code is the template's code.
+The [demo](/docs/start/templates#try-the-demo) on this site is the same app, and so is the [Panels template](/docs/start/templates#panels). The tutorial's code is the template's code.
+
+The finished app also has features that the tutorial leaves out. Each is a key or a component, with a guide of its own:
+
+- A [search](/docs/build/data/read-write) over your strips.
+- A [checklist](/docs/build/growth/engage) of first steps.
+- A [contact form](/docs/build/email/inbound).
+- A [launch offer](/docs/build/growth/offers).
+- An [offer to stay](/docs/build/growth/engage/cancel-flow) for someone who cancels.
+- [Invited friends](/docs/build/growth/offers/referrals).
 
 ::card-group
   :::card{icon="i-lucide-log-in" title="Start with part 1" to="/docs/start/tutorial/sign-in"}
   Create the app and sign in. No account needed.
   :::
 
-  :::card{icon="i-lucide-play" title="Try the demo" to="/docs/start/playground"}
+  :::card{icon="i-lucide-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
   Use the finished app in your browser.
   :::
 ::

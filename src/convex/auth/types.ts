@@ -3,10 +3,10 @@ import type { BetterAuthOptions } from 'better-auth/minimal'
 import type { admin } from 'better-auth/plugins'
 import type { AnyComponents, AuthConfig, GenericActionCtx, GenericDataModel, GenericMutationCtx } from 'convex/server'
 import type { Audit } from '../events/index.js'
-import type { Account } from './account/index.js'
-import type { AccessTicket } from '../access/tickets.js'
-import type { Access } from '../access/index.js'
+import type { Account, AccountGate } from './account/index.js'
+import type { AccessGate, AccessTicket } from '../access/tickets.js'
 import type { Email } from '../email/index.js'
+import type { EmailLifecycleRunner } from '../email/lifecycle/index.js'
 import type { User, Workspace } from '../core/authorization.js'
 import type { BackendPaths } from '../core/paths.js'
 
@@ -35,7 +35,7 @@ export interface AuthMutationCtx {
  * the sign-in code, welcome and invitation emails there,
  * with `defineBackend({ email: { templates } })`.
  */
-export type AuthEmail = Pick<Email, 'sendTemplate'> & Partial<Pick<Email, 'lifecycle'>>
+export type AuthEmail = Pick<Email, 'sendTemplate'> & { lifecycle?: EmailLifecycleRunner }
 
 /**
  * Where the auth layer records its events (sign-ins, passkeys, workspace
@@ -49,7 +49,7 @@ export type AuthAudit = Pick<Audit, 'recordBackendEvent'>
  * leave a workspace without an owner: the app's account domain,
  * from `nuxt-backend/auth`.
  */
-export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<Pick<Account, 'gate' | 'scheduleDeletion' | 'keepPath'>>
+export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<Pick<Account, 'scheduleDeletion'>> & { gate?: AccountGate, keepPath?: string }
 
 /**
  * The named rate limits the auth flows consult (a subset of the defaults):
@@ -92,17 +92,6 @@ export interface AuthRateLimiter {
  * runs an after-hook a second time when it throws, so make it safe to repeat.
  */
 export type OnUserCreated<DM extends GenericDataModel = GenericDataModel>
-  = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: Pick<User, 'id' | 'email' | 'name'>) => Promise<void>
-
-/**
- * Fired once after a user account is deleted (`/delete-user`, immediate
- * after a recent sign-in and the account's address typed to confirm) — a
- * side effect of yours: tell a team channel, stop a workflow. Erasing your
- * own tables belongs in `defineBackend({ account: { sources } })`, which retries and
- * also runs for a deletion from server code. Runs after a consumer-supplied
- * `user.deleteUser.afterDelete`.
- */
-export type OnUserDeleted<DM extends GenericDataModel = GenericDataModel>
   = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: Pick<User, 'id' | 'email' | 'name'>) => Promise<void>
 
 /**
@@ -167,7 +156,7 @@ export type CanSignIn<DM extends GenericDataModel = GenericDataModel>
  * The cross-component part of {@link SetupAuthOptions}: the `email`
  * instance every auth email goes out through (required), a `rateLimiter` to
  * throttle sending and checking codes and the privileged routes, `canSignIn`
- * to gate who may sign in or sign up, and `onUserCreated` / `onUserDeleted`
+ * to gate who may sign in or sign up, and `onUserCreated`
  * to run side effects (durable workflows, analytics, erasure) around the
  * account lifecycle. A code or an invitation the deployment cannot deliver —
  * no `EMAIL_API_KEY`, test mode, no `EMAIL_FROM` — is refused on the request,
@@ -191,8 +180,6 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
    * - Idempotency: a read only: it runs several times for one sign-in
    */
   canSignIn?: CanSignIn<DM>
-  /** The app's `'user:deleted'` hook: after an account is deleted, after any consumer `afterDelete`. See {@link OnUserDeleted}. @internal */
-  onUserDeleted?: OnUserDeleted<DM>
   /** The app's `'workspace:created'` hook. @internal */
   onWorkspaceCreated?: WorkspaceHook<WorkspaceEvent, DM>
   /** The app's `'workspace:deleted'` hook. @internal */
@@ -221,7 +208,9 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
 }
 
 /** What the auth domain reads of the access domain. */
-export type AuthAccess = Pick<Access, 'gate'>
+export interface AuthAccess {
+  gate: AccessGate
+}
 
 /** Options for the bundled admin plugin (roles, permissions, ban, impersonation). */
 export type AdminPluginOptions = Parameters<typeof admin>[0]
@@ -311,8 +300,6 @@ export interface SetupAuthOptions<
 /**
  * The options the auth domain builds the auth instance from, apart from the
  * cross-component wiring it resolves separately.
- *
- * @internal
  */
 export type AuthBuildOptions<DM extends GenericDataModel = GenericDataModel> = Omit<SetupAuthOptions<DM>, keyof AuthIntegrations | 'access'>
 

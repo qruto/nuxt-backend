@@ -54,7 +54,7 @@ Decide this before you write the catalog. You can mix them.
 | Use past the allowance, paid after | A plan with `usage` | Work that can't stop at zero ([Usage past the balance](/docs/build/billing/credits#usage-past-the-balance)) |
 | Nothing yet | A plan with `prices: { month: 0 }` | Letting people try before they pay ([The free plan](/docs/build/billing/catalog#the-free-plan)) |
 
-Not sure? Start like the example above: a free plan with a few credits, one paid plan with more, and a pack. A yearly price beside the monthly one needs no extra work, because the pricing page shows the switch and what the year saves.
+If you can't decide, start like the example above: a free plan with a few credits, one paid plan with more, and a pack. A yearly price beside the monthly one needs no extra work, because the pricing page shows the switch and what the year saves.
 
 ## Who pays
 
@@ -80,7 +80,7 @@ Your pages and functions read the records in your own deployment, never the prov
 When something is late or broken:
 
 - **The webhook is slow.** Someone coming back from checkout has their payment read at once. Everyone else sees the change when the webhook arrives.
-- **The webhook fails.** The provider sends it again, and a delivery that comes twice counts once. You can also [send one again](/docs/operate/replay).
+- **The webhook fails.** The provider sends it again, and a delivery that comes twice counts once. You can also [send one again](/docs/ship/security/webhooks#replay-a-delivery).
 - **The provider is down.** Buying and changing a plan are refused as `unavailable`. Features, limits and credits still work.
 - **The page can't read the plan.** Paid parts stay closed.
 

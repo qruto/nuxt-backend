@@ -130,7 +130,10 @@ async function dueTimes(ctx: MutationCtx, flow: FlowSettings, signal: LifecycleS
   }
   if (flow.flow === 'annualSwitch') {
     if (signal.data?.interval !== 'month' || !signal.entityId) return null
-    const paid = await ctx.db.query('auditEvents').withIndex('entityId_at', q => q.eq('entityId', signal.entityId!)).order('desc').take(200)
+    const { entityId } = signal
+    const isAccount = ctx.db.normalizeId('user', entityId) !== null
+    const trail = ctx.db.query('auditEvents')
+    const paid = await (isAccount ? trail.withIndex('subjectId_at', q => q.eq('subjectId', entityId)) : trail.withIndex('entityId_at', q => q.eq('entityId', entityId))).order('desc').take(200)
     const monthly = paid.filter(row => row.type === 'billing.order_paid' && row.data?.interval === 'month').length
     if (monthly !== ANNUAL_SWITCH_AFTER_PAYMENTS) return null
   }
@@ -145,7 +148,12 @@ async function dueTimes(ctx: MutationCtx, flow: FlowSettings, signal: LifecycleS
 async function eventData(ctx: MutationCtx, flow: FlowSettings, signal: LifecycleSignal): Promise<Record<string, string> | undefined> {
   const entityId = signal.entityId
   if (flow.flow !== 'winBack' || !entityId) return undefined
-  const latest = (type: string) => ctx.db.query('auditEvents').withIndex('type_entityId', q => q.eq('type', type).eq('entityId', entityId)).order('desc').first()
+  // The trail names a workspace as the event's entity, and an account billed on its own as its subject.
+  const latest = async (type: string) => {
+    const trail = ctx.db.query('auditEvents')
+    const entity = await trail.withIndex('type_entityId', q => q.eq('type', type).eq('entityId', entityId)).order('desc').first()
+    return entity ?? await ctx.db.query('auditEvents').withIndex('type_subjectId', q => q.eq('type', type).eq('subjectId', entityId)).order('desc').first()
+  }
   const canceled = await latest('billing.subscription_canceled')
   const created = await latest('billing.subscription_created')
   const reason = canceled && (!created || created.at <= canceled.at) ? canceled.data?.reason : undefined

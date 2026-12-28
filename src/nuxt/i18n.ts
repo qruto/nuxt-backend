@@ -13,7 +13,7 @@ import { logger } from './logger'
 // line of @nuxtjs/i18n; without it the hook never fires and the note has no
 // locales to read.
 
-const TRANSLATION_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui/customize/translation'
+const LABELS_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui/customize/labels'
 
 /** A locale as `i18n.locales` lists it: a code, or an object with its message files. */
 type LocaleEntry = string | { code: string, language?: string, file?: LocaleFile, files?: LocaleFile[] }
@@ -130,14 +130,14 @@ export function registerI18nMessages(resolver: Resolver, nuxt: Nuxt): void {
   if (appI18nOptions(nuxt).strategy === 'prefix') {
     logger.warn(
       'With @nuxtjs/i18n\'s `strategy: \'prefix\'`, the module\'s redirects (sign-in, a session that ended, invitation links) go to paths without a locale, which no page serves.'
-      + `\n  ↳ Use \`prefix_except_default\` or \`prefix_and_default\`, or redirect the unprefixed paths yourself: ${TRANSLATION_DOCS_URL}#routing-strategies`,
+      + `\n  ↳ Use \`prefix_except_default\` or \`prefix_and_default\`, or redirect the unprefixed paths yourself: ${LABELS_DOCS_URL}#routing-strategies`,
     )
   }
   const missing = untranslatedLocales(appLocales(nuxt))
   if (missing.length > 0) {
     logger.warn(
       `The packaged pages and components show English in ${missing.join(', ')}: those locales have no \`backend.*\` messages.`
-      + `\n  ↳ Translate them as \`backend.<group>.<key>\`: ${TRANSLATION_DOCS_URL}`,
+      + `\n  ↳ Translate them as \`backend.<group>.<key>\`: ${LABELS_DOCS_URL}#translate-the-ui`,
     )
   }
 }

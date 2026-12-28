@@ -130,7 +130,7 @@ export const HOME_AGENT_TOOLS: readonly HomeAgentTool[] = [
   {
     title: 'An MCP server for your project',
     body: 'One command, npx nuxt-backend mcp, answers with the doctor\'s findings, each capability\'s state, the upgrade plan, the billing check and the dev inbox. It writes only when a call confirms.',
-    link: { to: '/docs/start/agents/developer-mcp', label: 'Developer MCP server' },
+    link: { to: '/docs/start/agents#the-developer-mcp-server', label: 'Developer MCP server' },
   },
   {
     title: 'Docs an agent can read',

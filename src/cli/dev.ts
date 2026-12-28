@@ -25,13 +25,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { spawnConvex } from '../convex-cli'
-import { isDevDeploymentId } from '../deployment'
-import { configuredDeployment, devPushRefusal, isEnvProvisioned, markEnvProvisioned, runEnvPush, type EnvPushRunResult } from '../env-push'
+import { isDevDeploymentId, readEnvFiles } from '../deployment'
+import { configuredDeployment, deployKeyType, devPushRefusal, isEnvProvisioned, markEnvProvisioned, runEnvPush, type EnvPushRunResult } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
 import { resolveFunctionsDir } from '../functions-dir'
 import { canPrompt, withContract } from './contract'
-import { CommandFailure } from './failure'
+import { CommandFailure, refusal } from './failure'
 
 /** The side effects `runDev` performs, injectable for tests. */
 export interface DevSteps {
@@ -223,8 +223,20 @@ function needsLogin(rootDir: string): boolean {
   return !configuredDeployment(rootDir) && process.env.CONVEX_AGENT_MODE !== 'anonymous' && !process.env.CONVEX_DEPLOY_KEY && !process.env.CONVEX_SELF_HOSTED_URL
 }
 
+/**
+ * Whether the Convex CLI would run this loop on production: it takes a
+ * deploy key before any deployment the project names, `--anonymous`
+ * included, and `convex dev` pushes on every save without asking.
+ */
+function runsOnProduction(rootDir: string): boolean {
+  return deployKeyType({ ...readEnvFiles(rootDir), ...process.env }) === 'prod'
+}
+
 /** Run the four steps (see the file header); resolves with the exit code to pass on. */
 export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps: DevSteps, { anonymous = false } = {}): Promise<number> {
+  if (runsOnProduction(rootDir)) {
+    throw refusal('CONVEX_DEPLOY_KEY is a production deploy key, and the Convex CLI follows it whatever the project names: every file you save would go to production. Unset it in this shell, or take it out of the env file that holds it, and run this again.', { code: 'deploy-key' })
+  }
   // `nuxt` for the command Convex starts, whether this runs from a package
   // script (which already has it on PATH) or straight from a terminal.
   const env = {

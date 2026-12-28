@@ -78,7 +78,9 @@ export const record = mutation({
     if (!late?.overtaken) await beside(() => notifyEvent(ctx, { ...recorded, at: now }, notify as NotificationPlan | undefined, deliver ? { deliver } : {}), error => logBackend('warn', 'notifications.deliver_failed', `Notifications for ${event.type} ${id} were not delivered; the event is recorded.`, error))
     // A billing event starts and stops the lifecycle flows it names, unless it was overtaken.
     if (event.type.startsWith('billing.') && !late?.overtaken) {
-      await beside(() => onLifecycleSignal(ctx, { type: event.type, ...(event.entityId ? { entityId: event.entityId } : {}), ...(event.data ? { data: event.data } : {}) }), error => logBackend('warn', 'email.lifecycle_failed', `The lifecycle flows did not hear of ${event.type} ${id}; the event is recorded.`, error))
+      // Billed on its own, an account is the event's subject, and names no entity.
+      const entityId = event.entityId ?? event.subjectId
+      await beside(() => onLifecycleSignal(ctx, { type: event.type, ...(entityId ? { entityId } : {}), ...(event.data ? { data: event.data } : {}) }), error => logBackend('warn', 'email.lifecycle_failed', `The lifecycle flows did not hear of ${event.type} ${id}; the event is recorded.`, error))
     }
     // The growth funnel counts it.
     await beside(() => countEvent(ctx, recorded, { ...(activation ? { activation } : {}), ...(forward ? { forward } : {}) }), error => logBackend('warn', 'funnel.count_failed', `The growth funnel did not count ${event.type} ${id}; the event is recorded.`, error))
@@ -139,7 +141,7 @@ function rowsOf(ctx: QueryCtx, view: View, after: Cursor | null) {
   // A person's own view leaves out 0.6's `experiment.exposed` rows, which would tell them
   // which test cohort they were in, until the 0.7.0 migration `exposureEvents` has deleted
   // them. No index holds the type beside the subject and the time; they are rare (once per
-  // person and experiment), so few rows are skipped. Removed in 0.8.
+  // person and experiment), so few rows are skipped. Kept while an app can come from 0.6.
   const shown = (query: ReturnType<typeof scoped>) => view.kind === 'subject'
     // eslint-disable-next-line @convex-dev/no-filter-in-query
     ? query.order('desc').filter(q => q.neq(q.field('type'), 'experiment.exposed'))

@@ -743,11 +743,13 @@ describe('the app\'s half', () => {
   const billing = { forgetAccount: vi.fn(async (_ctx: { runQuery: (ref: never, args: never) => Promise<unknown> }, _erasure: unknown) => {}), exportAccount: vi.fn(async (_ctx: unknown, account: { userId: string }) => [{ entityId: account.userId, subscriptions: [], orders: [] }]) }
   const email = { forgetContact: vi.fn(async (_email: string) => {}), sendTemplate: vi.fn(async (_ctx: unknown, _name: string, _data: unknown, _options?: unknown) => null as string | null) }
   const notesFor = vi.fn((_userId: string) => [{ text: 'a note' }])
+  const onUserDeleted = vi.fn(async (_ctx: unknown, _user: unknown) => {})
   const account = setupAccount(components as never, {
     grace: 7 * 24 * 60 * 60 * 1000,
     audit,
     billing,
     email,
+    onUserDeleted,
     sources: {
       notes: {
         description: 'The notes the account wrote.',
@@ -804,6 +806,7 @@ describe('the app\'s half', () => {
     billing.forgetAccount.mockReset().mockResolvedValue(undefined)
     email.forgetContact.mockReset().mockResolvedValue(undefined)
     email.sendTemplate.mockReset().mockResolvedValue(null)
+    onUserDeleted.mockReset().mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -838,6 +841,39 @@ describe('the app\'s half', () => {
     vi.advanceTimersByTime(ACCOUNT_EXPORT_LINK_MS + 1)
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await ada.query(latestRef, {})).toMatchObject({ latest: null })
+  })
+
+  test('tells the app\'s user:deleted hook once, whoever deletes the account, and again when it throws', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.mutation(scheduleRef, { userId: ada.userId })
+    expect(onUserDeleted).not.toHaveBeenCalled()
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(onUserDeleted).toHaveBeenCalledExactlyOnceWith(expect.anything(), { id: ada.userId, email: 'ada@example.com', name: expect.any(String) })
+    // Server code, or an administrator: the hook that throws runs again, and holds back nothing else.
+    const bob = await asUser(t, { email: 'bob@example.com' })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    onUserDeleted.mockReset().mockRejectedValueOnce(new Error('a team channel that is down')).mockResolvedValue(undefined)
+    email.forgetContact.mockClear()
+    await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: bob.userId })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(onUserDeleted).toHaveBeenCalledTimes(2)
+    expect(onUserDeleted).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ id: bob.userId, email: 'bob@example.com' }))
+    expect(email.forgetContact).toHaveBeenCalledExactlyOnceWith('bob@example.com')
+    // A later round, hours on, still knows whose account it was.
+    const eva = await asUser(t, { email: 'eva@example.com' })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    onUserDeleted.mockReset().mockRejectedValue(new Error('a team channel that is down'))
+    await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: eva.userId })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(onUserDeleted).toHaveBeenCalledTimes(ERASURE_ATTEMPTS * (1 + LATE_ROUNDS))
+    const [first, ...later] = onUserDeleted.mock.calls.map(([, user]) => user as { name: string })
+    expect(first!.name).not.toBe('')
+    expect(new Set(later.map(user => user.name))).toEqual(new Set([first!.name]))
+    // An address without an account, and a workspace, are nobody's account.
+    onUserDeleted.mockReset().mockResolvedValue(undefined)
+    await t.mutation(makeFunctionReference<'mutation'>('account:forgetEmail'), { email: 'eve@example.com' })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(onUserDeleted).not.toHaveBeenCalled()
   })
 
   test('schedules a deletion, emails the keep link, and erases the account when the grace period ends', async () => {

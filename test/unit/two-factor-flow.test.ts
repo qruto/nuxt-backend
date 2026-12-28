@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
-import { authFlow } from '../helpers/auth-flow'
+import { authFlow, ORIGIN } from '../helpers/auth-flow'
 import { appCode, secretOf } from '../helpers/totp'
 
 // The authenticator app on a Better Auth app, through its routes: turned on
@@ -36,7 +36,43 @@ async function turnOn(flow: Awaited<ReturnType<typeof authFlow>>, cookie: string
   return { secret, backupCodes, cookie: cookiesOf(verified, cookie) }
 }
 
+/** What is told of a sign-in: the trail's events, and `device` for each check of its device. */
+function telling() {
+  const told: string[] = []
+  const runtime = {
+    audit: {
+      recordBackendEvent: async (_ctx: unknown, event: { type: string }) => {
+        told.push(event.type)
+        return { id: 'evt', deliveries: { inApp: false, email: false } }
+      },
+      forgetSubject: async () => {},
+    },
+    devices: async () => {
+      told.push('device')
+      return { alert: false, email: false }
+    },
+  } as unknown as NonNullable<Parameters<typeof authFlow>[0]>['runtime']
+  return { told, runtime }
+}
+
 describe('the authenticator app', () => {
+  it('is waited for before the trail and the new-device check tell of a sign-in, but not on a trusted browser', async () => {
+    const { told, runtime } = telling()
+    const flow = await authFlow({ runtime })
+    const { cookie } = await flow.signInWithCode(ADA)
+    const { secret } = await turnOn(flow, cookie)
+    told.length = 0
+    const first = await flow.post('/sign-in/email-otp', { email: ADA, otp: (await flow.sendCode(ADA)).code })
+    expect(told).toEqual([])
+    const trusted = await flow.post('/two-factor/verify-totp', { code: appCode(secret), trustDevice: true }, { cookie: cookiesOf(first) })
+    expect(told.sort()).toEqual(['auth.signed_in', 'device'])
+
+    told.length = 0
+    const browser = cookiesOf(trusted).split('; ').filter(pair => pair.includes('trust_device')).join('; ')
+    await flow.post('/sign-in/email-otp', { email: ADA, otp: (await flow.sendCode(ADA)).code }, { cookie: browser })
+    expect(told.sort()).toEqual(['auth.signed_in', 'device'])
+  })
+
   it('turns on without a password, then a sign-in code opens no session until the app\'s code', async () => {
     const flow = await authFlow()
     const { cookie, userId } = await flow.signInWithCode(ADA)
@@ -120,5 +156,100 @@ describe('the authenticator app', () => {
     const { code } = await flow.sendCode(ADA)
     const answer = await (await flow.post('/sign-in/email-otp', { email: ADA, otp: code })).json() as { token?: string }
     expect(typeof answer.token).toBe('string')
+  })
+})
+
+describe('confirming a session of an account with the authenticator app', () => {
+  type Flow = Awaited<ReturnType<typeof authFlow>>
+
+  /** A POST marked as a re-authentication, as `useReauthentication` sends it. */
+  const confirm = (flow: Flow, path: string, body: Record<string, unknown>, headers: Record<string, string>) => flow.auth.handler(new Request(`${ORIGIN}/api/auth${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'origin': ORIGIN, 'x-backend-reauthenticate': '1', ...headers },
+    body: JSON.stringify(body),
+  }))
+
+  /** Ada, signed in an hour ago with the app on, in a workspace she picked, and the emailed code just checked. */
+  async function halfway(runtime?: Parameters<typeof authFlow>[0]) {
+    const flow = await authFlow(runtime)
+    const { cookie, userId } = await flow.signInWithCode(ADA)
+    const on = await turnOn(flow, cookie)
+    const [old] = flow.db.session!.filter(row => row.userId === userId)
+    old!.createdAt = new Date(Date.now() - 60 * 60_000)
+    flow.db.organization!.push({ id: 'team-1', name: 'Team', slug: 'team', createdAt: new Date() })
+    flow.db.member!.push({ id: 'member-team-1', organizationId: 'team-1', userId, role: 'admin', createdAt: new Date() })
+    old!.activeOrganizationId = 'team-1'
+    await confirm(flow, '/email-otp/send-verification-otp', { email: ADA, type: 'sign-in' }, { cookie: on.cookie })
+    const first = await confirm(flow, '/sign-in/email-otp', { email: ADA, otp: flow.codeFor(ADA) }, { cookie: on.cookie })
+    expect(await first.json()).toMatchObject({ twoFactorRedirect: true })
+    return { flow, userId, on, old: old!, first, cookie: cookiesOf(first, on.cookie) }
+  }
+
+  const sessionOf = async (flow: Flow, cookie: string) => await (await flow.get('/get-session', { cookie })).json() as { user: { id: string } } | null
+
+  it('keeps the person signed in until the app\'s code, so closing the dialog signs nobody out', async () => {
+    const { flow, userId, old, first, cookie } = await halfway()
+    expect(first.headers.getSetCookie().filter(entry => /session_(?:token|data)/.test(entry))).toEqual([])
+    expect(flow.db.session!.map(row => row.token)).toEqual([old.token])
+    expect((await sessionOf(flow, cookie))?.user.id).toBe(userId)
+    // Still the old sign-in: the emailed code alone confirms nothing.
+    expect((await flow.post('/two-factor/disable', {}, { cookie })).status).toBe(403)
+  })
+
+  it.each(['the app\'s code', 'a backup code'])('opens a fresh session with %s, in the same workspace, and signs the old one out', async (kind) => {
+    const { flow, userId, on, old, cookie } = await halfway()
+    const answer = kind === 'a backup code'
+      ? await confirm(flow, '/two-factor/verify-backup-code', { code: on.backupCodes[0] }, { cookie })
+      : await confirm(flow, '/two-factor/verify-totp', { code: appCode(on.secret) }, { cookie })
+    expect(answer.status).toBe(200)
+    const sessions = flow.db.session!.filter(row => row.userId === userId)
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0]!.token).not.toBe(old.token)
+    expect(sessions[0]!.activeOrganizationId).toBe('team-1')
+    expect((await flow.post('/two-factor/disable', {}, { cookie: cookiesOf(answer, cookie) })).status).toBe(200)
+  })
+
+  it('does so for a client that sends its session as a Bearer token', async () => {
+    const { flow, userId, on, old, cookie } = await halfway()
+    const challenge = cookie.split('; ').filter(pair => !/session_(?:token|data)/.test(pair)).join('; ')
+    const answer = await confirm(flow, '/two-factor/verify-totp', { code: appCode(on.secret) }, { cookie: challenge, authorization: `Bearer ${old.token as string}` })
+    expect(answer.status).toBe(200)
+    expect(flow.db.session!.filter(row => row.userId === userId).map(row => row.token)).not.toContain(old.token)
+  })
+
+  it('keeps the old session after a wrong code, and takes the right one next', async () => {
+    const { flow, userId, on, old, cookie } = await halfway()
+    expect((await confirm(flow, '/two-factor/verify-totp', { code: '000000' }, { cookie })).status).toBe(401)
+    expect(flow.db.session!.map(row => row.token)).toEqual([old.token])
+    expect((await sessionOf(flow, cookie))?.user.id).toBe(userId)
+    expect((await confirm(flow, '/two-factor/verify-totp', { code: appCode(on.secret) }, { cookie })).status).toBe(200)
+  })
+
+  it('confirms nothing with the app\'s code alone, or with another account\'s emailed code', async () => {
+    const { flow, on, old, cookie } = await halfway()
+    const alone = await confirm(flow, '/two-factor/verify-totp', { code: appCode(on.secret) }, { cookie: on.cookie })
+    expect(getBackendError({ error: { ...await alone.json() as object, status: alone.status } })).toMatchObject({ code: 'invalid_input', data: { reason: 'two_factor_expired' } })
+
+    const bob = await flow.signInWithCode('bob@example.com', 'Bob')
+    const mixed = [bob.cookie, ...cookie.split('; ').filter(pair => pair.includes('two_factor'))].join('; ')
+    const crossed = await confirm(flow, '/two-factor/verify-totp', { code: appCode(on.secret) }, { cookie: mixed })
+    expect(crossed.status).toBe(403)
+    expect(await crossed.json()).toMatchObject({ reason: 'other_account' })
+    expect(flow.db.session!.map(row => row.token).sort()).toEqual([old.token, bob.token].sort())
+  })
+
+  it('leaves a sign-in without the mark as it was: the app\'s code on a live session opens no new one', async () => {
+    const { flow, on, old, cookie } = await halfway()
+    expect((await flow.post('/two-factor/verify-totp', { code: appCode(on.secret) }, { cookie })).status).toBe(200)
+    expect(flow.db.session!.map(row => row.token)).toEqual([old.token])
+  })
+
+  it('is told of once, by the trail and the new-device check, when the app\'s code checked', async () => {
+    const { told, runtime } = telling()
+    const { flow, on, cookie } = await halfway({ runtime })
+    expect(told).not.toContain('auth.reauthenticated')
+    const before = told.length
+    await confirm(flow, '/two-factor/verify-totp', { code: appCode(on.secret) }, { cookie })
+    expect(told.slice(before).sort()).toEqual(['auth.reauthenticated', 'device'])
   })
 })

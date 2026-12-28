@@ -19,7 +19,10 @@ export interface Entrypoint {
 
 /** What the module registers by name. */
 export interface ModuleRegistry {
+  /** The auto-imported composables and helpers. */
   composables: Array<{ name: string, file: string }>
+  /** The components' own composables, exported from `#backend/headless`. */
+  headless: Array<{ name: string, file: string }>
   components: Array<{ name: string, exported: string, file: string }>
   /** The parts of the packaged components, each registered under its own name. */
   parts: Array<{ name: string, parent: string, file: string }>

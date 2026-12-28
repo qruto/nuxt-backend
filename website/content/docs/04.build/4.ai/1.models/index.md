@@ -12,7 +12,7 @@ navigation:
   icon: i-lucide-boxes
 ---
 
-You name a model as `provider/model`, such as `openai/gpt-5-mini` or `anthropic/claude-sonnet-4.5`. The same code works for all of them, so you can switch by changing the name.
+You name a model as `provider/model`, such as `openai/gpt-5-mini` or `anthropic/claude-sonnet-5.6`. The same code works for all of them, so you can switch by changing the name.
 
 ## Name a model
 
@@ -34,7 +34,7 @@ import { backend } from './backend'
 export const summarize = backend.ai.meteredAction({
   meter: 'credits',
   cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 },
-  model: 'anthropic/claude-sonnet-4.5',
+  model: 'anthropic/claude-sonnet-5.6',
   args: { text: v.string() },
   returns: v.string(),
   handler: async (ctx, { text }) => {
@@ -54,7 +54,7 @@ A name that isn't `provider/model` stops your deploy. A model that can't be reac
 
 ## Charge what a call cost
 
-Prices per call differ, so you can charge what the model really cost, with your margin:
+The price of a call varies, so you can charge what the model cost, plus your margin:
 
 ```ts
 cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 }
@@ -67,7 +67,7 @@ cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 }
 | `round`, `minimum` | Whole credits, and the least a run costs. |
 | `prices` | [Token prices](/docs/build/ai/metered-actions#token-pricing) for models that don't report their cost. |
 
-If a call doesn't say what it cost and has no price, the whole estimate is charged, so a call is never free by accident. If every model call in a run fails, everything goes back to the person. You still pay the provider for the tokens it used.
+If a call doesn't say what it cost and has no price, the whole estimate is charged, so a call is never free by accident. If every model call in a run fails, all the credits go back. You still pay the provider for the tokens it used.
 
 This needs a meter that counts amounts, which is what `meters: { credits: {} }` in your catalog gives you.
 
@@ -93,7 +93,11 @@ limits: {
 },
 ```
 
+To show in the page what a workspace has left, use [`useRateLimit('ai')`](/docs/ship/security/rate-limits#show-the-limit-before-the-call).
+
 ### Cap spend per window
+
+Set the budget, the daily limit for the whole app and the low-balance threshold in the `ai` key:
 
 ```ts [backend/backend.ts]
 import { DAY, defineBackend } from 'nuxt-backend/server'
@@ -109,7 +113,9 @@ export const backend = defineBackend({
 })
 ```
 
-`budget` is the most credits one workspace can spend in a period, even if it has more. While a call runs, its whole estimate counts. What it didn't spend goes back to the budget. Make the budget larger than your largest estimate, or that call can never run. Jobs have [a budget of their own](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day).
+`budget` is the most credits one workspace can spend in a period, even if it has more. While a call runs, its whole estimate counts, and what it didn't spend goes back to the budget. Make the budget larger than your largest estimate, or that call can never run.
+
+Jobs have [a budget of their own](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day).
 
 ### Cap the daily spend
 
@@ -123,7 +129,7 @@ A public demo (`BACKEND_ENVIRONMENT=sandbox`) refuses all AI until you set a `sp
 
 ### React to a low balance
 
-With `lowBalanceThreshold`, the workspace's activity shows `billing.credits_low` when its balance falls below that number, and its owners and admins are [notified](/docs/build/email/notifications). To run code of your own, use the [hooks](/docs/reference/backend/hooks) `credits:low` and `credits:exhausted`. Each runs once, when the line is crossed. On the page, people see [a notice and a way to buy more](/docs/build/billing/credits).
+With `lowBalanceThreshold`, the workspace's activity shows `billing.credits_low` when its balance falls to that number or below it, and its owners and admins are [notified](/docs/build/email/notifications). To run code of your own, use the [hooks](/docs/reference/backend/hooks) `credits:low` and `credits:exhausted`. Each runs once, when the line is crossed. On the page, people see [a notice and a way to buy more](/docs/build/billing/credits).
 
 ### See what it cost
 
@@ -144,7 +150,7 @@ The switch also stops [content checks](/docs/build/ai/content-safety): what need
 If prompts must be processed in the EU, say so:
 
 ```ts [backend/backend.ts]
-ai: { model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' },
+ai: { model: 'anthropic/claude-sonnet-5.6', inferenceRegion: 'eu' },
 ```
 
 All calls then go through the Vercel AI Gateway with a fixed EU region, which needs its key. Convex's gateway offers no region (checked on 2026-11-08). A model that nobody serves in the EU is refused. If a call reports that it ran somewhere else, the log says `ai.region_mismatch`.

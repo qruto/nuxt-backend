@@ -85,7 +85,7 @@ const AUDIT_LABELS = {
       published: '{actor} published an announcement',
       ended: '{actor} ended an announcement',
       sent: '{actor} sent an announcement\'s email',
-      cancelled: '{actor} cancelled an announcement\'s email',
+      cancelled: '{actor} canceled an announcement\'s email',
     },
     access: {
       phase_changed: '{actor} changed the launch phase',
@@ -95,7 +95,7 @@ const AUDIT_LABELS = {
       admitted: '{actor} invited people by address',
     },
     consent: {
-      granted: '{actor} agreed to a consent',
+      granted: '{actor} gave consent',
       withdrawn: '{actor} withdrew a consent',
     },
     waitlist: {

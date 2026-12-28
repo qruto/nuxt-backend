@@ -1,13 +1,13 @@
 /**
  * The package surface an app imports or gets auto-imported: the exports map
  * (package.json, with each entry's value exports read from its source), the
- * composables the module registers (src/nuxt/registry/) and the ones the
- * base module passes through.
+ * composables the module registers (src/nuxt/registry/), the headless ones it
+ * exports (src/runtime/headless.ts) and the ones the base module passes through.
  */
 import { baseModuleSurface, bindingsOf, entrypoints, typeMembers } from '../lib/surface.mjs'
 import { COMPOSABLE_AREAS, tagOf } from './areas.mjs'
 import { code, codes, link, table } from './markdown.mjs'
-import { apiPageOf, composableApi, pathSlug, registeredComposables, summaryOf, areaTitle, tierOf } from './registry.mjs'
+import { allComposables, apiPageOf, areaTitle, composableApi, headlessComposables, pathSlug, registeredComposables, summaryOf, tierOf } from './registry.mjs'
 import { valueExports } from './source.mjs'
 
 // --- Entrypoints -------------------------------------------------------------
@@ -86,18 +86,25 @@ export function composableFacts({ name, file }) {
     tab: areaTitle(tagOf(COMPOSABLE_AREAS, name, 'the composable')),
     tier: tierOf(name),
     summary: ALIAS_SUMMARY[name] ?? summaryOf(file, name),
+    ...(headlessComposables().some(item => item.name === name) ? { import: '#backend/headless' } : {}),
     ...(api ? { api } : {}),
   }
 }
 
-/** One row per registered composable or helper: its name, linked to its API entry when it has one, its tab, tier and summary. */
-export function composablesTable() {
-  return table(['Name', 'Tab', 'Tier', 'What it is'], registeredComposables().map((composable) => {
+/** One row per composable or helper of a list: its name, linked to its API entry when it has one, its tab, tier and summary. */
+function factsTable(composables) {
+  return table(['Name', 'Tab', 'Tier', 'What it is'], composables.map((composable) => {
     const facts = composableFacts(composable)
     const name = code(composable.name)
     return [facts.api ? link(name, facts.api) : name, facts.tab, facts.tier, facts.summary]
   }))
 }
+
+/** The auto-imported composables and helpers. */
+export const composablesTable = () => factsTable(registeredComposables())
+
+/** The components' own composables, from `#backend/headless`. */
+export const headlessTable = () => factsTable(headlessComposables())
 
 /** The base module's composables, listed apart. */
 export function baseComposablesList() {
@@ -114,7 +121,7 @@ const CONVENTION_FIELDS = ['isLoading', 'isReady', 'isPending', 'error']
 
 /** One row per composable whose `Use<Name>Return` has any of the convention's fields: which ones it returns. */
 export function conventionsTable() {
-  const rows = registeredComposables().flatMap(({ name, file }) => {
+  const rows = allComposables().flatMap(({ name, file }) => {
     const shape = returnShape(name, file)
     return shape?.some(field => CONVENTION_FIELDS.includes(field)) ? [[code(name), ...CONVENTION_FIELDS.map(field => shape.includes(field) ? 'yes' : '')]] : []
   })
@@ -129,7 +136,7 @@ export function conventionsTable() {
  * `.value`, and the table refuses it.
  */
 export function bindingsTable() {
-  const rows = registeredComposables().flatMap(({ name, file }) => {
+  const rows = allComposables().flatMap(({ name, file }) => {
     const kinds = bindingsOf(file, `${name[0].toUpperCase()}${name.slice(1)}Return`)
     if (!kinds) return []
     if (kinds.ref.length) throw new Error(`${name}().bind holds refs (${kinds.ref.join(', ')}): build it with defineBindings, so each is spread as it is`)

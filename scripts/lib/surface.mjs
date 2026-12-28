@@ -504,7 +504,8 @@ function nonEmpty(kind, list) {
 
 /**
  * What the module registers by name: its composables and components (each
- * with the file that exports it), its neutral names for the base module's
+ * with the file that exports it), the components' own composables an app
+ * imports from `#backend/headless`, its neutral names for the base module's
  * components, every Nitro auto-import of src/nuxt/, its route middleware (the
  * global ones, which a page never names, listed again on their own), and the
  * `#backend/*` aliases.
@@ -520,8 +521,10 @@ export function moduleRegistry() {
     return { name, global: propertyOf(options, 'global')?.kind === ts.SyntaxKind.TrueKeyword }
   }))
   const middleware = registered.map(entry => entry.name)
+  const headless = exportsOf('src/runtime/headless.ts').filter(item => !item.type).map(({ name, origin }) => ({ name, file: origin }))
   return {
     composables: nonEmpty('composables', composablesOf(registry)),
+    headless: nonEmpty('headless composables', headless),
     components: nonEmpty('components', own),
     parts: REGISTERED_UI.filter(entry => entry.kind === 'part').map(entry => ({ name: entry.name, parent: entry.parent, file: `src/runtime/${uiPath(entry)}.vue` })),
     aliases: nonEmpty('component aliases', aliases),

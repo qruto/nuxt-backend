@@ -246,8 +246,9 @@ describe('the package migrations', () => {
 
   // Seen live: seven workspaces deleted on 0.6 kept their balances, and `billing sync` would have been refused for good.
   test('leave `billing sync` waiting for the balances of the entities that exist alone', async () => {
-    const read = new Function('ctx', `return (async () => { ${balancesLeftQuery(['mtr_credits'], null)} })()`) as (ctx: unknown) => Promise<{ left: boolean }>
-    const left = async () => (await t.run(ctx => read(ctx))).left
+    const read = new Function('ctx', `return (async () => { ${balancesLeftQuery(['mtr_credits'], null)} })()`) as (ctx: unknown) => Promise<{ left: boolean, own: string[] }>
+    const found = () => t.run(ctx => read(ctx))
+    const left = async () => (await found()).left
     const balance = (userId: string, meterId: string, units: number) => t.run(ctx => ctx.db.insert('billingEntitlements', { userId, activeProductIds: [], benefits: [], meters: [{ meterId, balance: units, creditedUnits: units, consumedUnits: 0 }], updatedAt: 0 }))
     const workspace = (slug: string) => t.run(ctx => ctx.db.insert('organization', { name: slug, slug, createdAt: 0 }))
     const gone = await workspace('gone')
@@ -260,6 +261,10 @@ describe('the package migrations', () => {
     const row = await balance(await workspace('waiting'), 'mtr_credits', 10)
     expect(await left()).toBe(true)
     await t.run(ctx => ctx.db.delete(row))
+    // An app that bills its own entities keys the balances by ids of its own tables.
+    const studio = await balance('studio_1', 'mtr_credits', 10)
+    expect(await found()).toMatchObject({ left: false, own: ['studio_1'] })
+    await t.run(ctx => ctx.db.delete(studio))
     await balance(await user('Ada'), 'mtr_credits', 10)
     expect(await left()).toBe(true)
   })

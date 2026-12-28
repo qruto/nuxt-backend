@@ -85,7 +85,7 @@ export function useUsage(options: UseUsageOptions = {}): UseUsageReturn {
   const reader = useReaderKey()
 
   const pager = createProviderPager<UsageEvent>(
-    runUsage && (args => runUsage({ meter: toValue(options.meter), page: args.page, limit: args.limit })),
+    runUsage && (args => runUsage({ meter: toValue(options.meter), ...args })),
     {
       limit: options.limit,
       immediate: options.immediate,

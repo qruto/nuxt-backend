@@ -2,9 +2,9 @@
 /**
  * `pnpm try:reset` — start the try kit over: every table of the website's
  * local deployment emptied (the scopes `pnpm db:reset` knows: the app's, the
- * backend component's and the email component's), and the personas
- * seeded again. Polar's sandbox keeps its customers and orders: archive them
- * in its dashboard for a clean slate.
+ * backend component's and the email component's) but the session signing
+ * keys, and the personas seeded again. Polar's sandbox keeps its customers
+ * and orders: archive them in its dashboard for a clean slate.
  *
  * It works beside a running `pnpm try`, on its deployment, or on its own:
  * then it runs `convex dev` for as long as it takes. Like `pnpm try`, it acts on the local deployment `website/.env.local`

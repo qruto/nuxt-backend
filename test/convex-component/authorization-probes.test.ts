@@ -277,6 +277,7 @@ function landing(input: InputRule | undefined) {
 
 /** The arguments each function is called with; `{}` when it takes none. */
 const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, unknown>> = {
+  'backend:getRateLimit': () => ({ name: 'write' }),
   'backend:listAdminUsers': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:listAdminModerationFlags': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:getModerationStatement': owned => ({ flagId: owned.optIn!.flagId }),

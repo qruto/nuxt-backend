@@ -49,6 +49,12 @@ const vBackendPaths = v.object({
 /** `createAuth`: the auth instance for one request ctx. */
 type AuthFactory<DM extends GenericDataModel> = (ctx: GenericCtx<DM>) => { api: { revokeSession: (input: { body: { token: string }, headers: Headers }) => Promise<unknown> } }
 
+/** The auth instance: the component's client, and the factory of its Better Auth server. Named, so the declarations do not spell out every Better Auth endpoint. */
+export interface AuthInstance<DM extends GenericDataModel> {
+  authComponent: ReturnType<typeof createAuthComponent<DM>>
+  createAuth: (ctx: GenericCtx<DM>) => ReturnType<typeof betterAuth<ReturnType<typeof buildAuthOptions>>>
+}
+
 /**
  * The app functions the auth domain returns for the scaffold to re-export,
  * following Convex's API remounting pattern for component client code.
@@ -247,8 +253,8 @@ function assertSetupOptions(options: unknown): void {
 
 /** The cross-component options. */
 function integrationsOf<DM extends GenericDataModel>(options: SetupAuthOptions<DM>): AuthIntegrations<DM> {
-  const { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account } = options
-  return { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account }
+  const { email, rateLimiter, onUserCreated, canSignIn, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account } = options
+  return { email, rateLimiter, onUserCreated, canSignIn, onWorkspaceCreated, onWorkspaceDeleted, onMemberAdded, onMemberRemoved, audit, account }
 }
 
 /**
@@ -275,9 +281,9 @@ export function setupAuth<
   // The packaged builders make the functions; the app's builder is no longer read.
   _queryBuilder: QueryBuilder<DM, 'public'>,
   options: SetupAuthOptions<DM>,
-) {
+): AuthInstance<DM> & ReturnType<typeof authApi<DM>> {
   assertSetupOptions(options)
-  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onUserDeleted: _onUserDeleted, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, access, ...buildOptions } = options
+  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, access, ...buildOptions } = options
   const authComponent = createAuthComponent<DM>(components.backend)
   const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), paths: resolveBackendPaths(options.paths) }
 

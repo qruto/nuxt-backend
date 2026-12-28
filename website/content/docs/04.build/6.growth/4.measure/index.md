@@ -10,7 +10,7 @@ navigation:
   icon: i-lucide-filter
 ---
 
-Where do people come from, and where do you lose them? Open **Analytics › Growth** in the admin console. There is nothing to set up: your deployment counts from the events it records anyway.
+To see where people come from and where you lose them, open **Analytics › Growth** in the admin console. There is nothing to set up: your deployment counts from the events it records anyway.
 
 ## The funnel
 
@@ -25,7 +25,7 @@ The view shows how many people reached each step:
 | Trial | A trial starts. |
 | Paid | The first order is paid. |
 
-Everything a person does counts in the week they signed up. So one row reads like this: of the people who came that week, this many got this far. Below it, you see how many of them still come back in the weeks after.
+Everything a person does counts in the week they signed up. So a week's numbers say how many of the people who signed up then reached each step. Below them, you see how many still come back in the weeks after.
 
 ## Name your activation event
 
@@ -47,7 +47,7 @@ It counts once per person, as `account.activated`. That also starts the [`review
 You can split each step by:
 
 - the **invite** that let the person in;
-- the **campaign** in their link: its [`utm_` tags](/docs/build/growth/offers/campaign-links);
+- the **campaign** in their link: its [`utm_` tags](/docs/build/growth/offers#share-campaign-links);
 - the **friend** who [referred](/docs/build/growth/offers/referrals) them;
 - the **promotion** they bought with;
 - their **answer** to the question below.
@@ -118,7 +118,7 @@ Only administrators can call it, and not while visiting someone's account. A per
 - **The numbers stay when an account is deleted.** Who it was is erased.
 - **A week** starts on Monday, 00:00 UTC. A person came back in a week if your app recorded an event of theirs.
 - **Each split shows 20 names,** the ones that brought the most people. The rest are "Everything else".
-- **Very busy periods are cut.** Past 8,000 records of one kind the revenue leaves out the rest, and says so with `capped: true`.
+- **Revenue counts up to 8,000 records of one kind in a period.** Past that it leaves out the rest, and says so with `capped: true`.
 - **People without a campaign or an answer** are "Direct or unknown".
 - If activation stays at zero, your code never records the event you named. [`doctor`](/docs/reference/cli/diagnostics#analytics-activation) tells you.
 
@@ -147,6 +147,6 @@ test('a published strip counts as activation', async () => {
 ## Related
 
 - [Show orders, invoices and usage](/docs/build/billing/subscriptions/orders): the same for one customer.
-- [Guide people to their first result](/docs/build/growth/engage/activation): get more people to activation.
-- [Share campaign links](/docs/build/growth/offers/campaign-links): links whose results you can see here.
+- [Guide people to their first result](/docs/build/growth/engage#guide-people-to-their-first-result): get more people to activation.
+- [Share campaign links](/docs/build/growth/offers#share-campaign-links): links whose results you can see here.
 - [Record and review activity](/docs/build/auth/admin/audit-log): the events behind the counts.

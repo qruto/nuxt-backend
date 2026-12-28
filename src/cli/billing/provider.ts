@@ -28,7 +28,7 @@ export interface ProviderIds {
   plans?: Record<string, Partial<Record<CatalogInterval, string>>>
   /** The keys of retired plans: archived at the provider, never sold again. */
   retired?: string[]
-  /** A provider id the catalog no longer sells → the product key it sold: a Stripe price a price change replaced, whose subscribers stay on it. */
+  /** A provider id the catalog no longer sells → the product key it sold: a Stripe price a price change replaced, or a plan's interval it stopped pricing, whose subscribers stay on it. */
   superseded?: Record<string, string>
   /** The keys of `products` that are credit packs: what a gift may buy. */
   packs?: string[]
@@ -61,6 +61,31 @@ function idsIn(ids: ProviderIds | undefined): Set<string> {
 export function ownFirst(products: readonly ProviderProduct[], previous: ProviderIds | undefined): { products: ProviderProduct[], own: ReadonlySet<string> } {
   const own = idsIn(previous)
   return { products: [...products.filter(product => own.has(product.id)), ...products.filter(product => !own.has(product.id))], own }
+}
+
+/**
+ * Keep, as `superseded` in the map being written, every id that sold a key
+ * before and sells nothing in it now: those the last sync wrote or kept,
+ * and any `more` the provider still holds. A subscriber may be on each of
+ * them: one the map forgets reads as no plan, with no credits at renewal.
+ */
+export function keepSoldIds(ids: ProviderIds, previous: ProviderIds | undefined, more: Readonly<Record<string, string>> = {}): void {
+  const selling = new Set(Object.values(ids.products))
+  const sold = Object.entries(previous?.products ?? {}).map(([key, id]) => [id, key] as const)
+  const kept = [...Object.entries(previous?.superseded ?? {}), ...sold, ...Object.entries(more)].filter(([id]) => !selling.has(id))
+  if (kept.length > 0) ids.superseded = Object.fromEntries(kept)
+}
+
+/**
+ * The objects of one kind an earlier run adopted (`--adopt`), by catalog
+ * key: an id the last sync wrote for a key, whose object the provider still
+ * lists without the package's tag. An adopted object is never tagged, so
+ * its id is all that says a key sells it: without this the next run would
+ * make a second one, and leave those who pay for the first behind.
+ */
+export function stillAdopted(previous: Readonly<Record<string, string>>, listed: ReadonlyArray<{ id: string, managed?: boolean }>): Record<string, string> {
+  const untagged = new Set(listed.filter(item => !item.managed).map(item => item.id))
+  return Object.fromEntries(Object.entries(previous).filter(([, id]) => untagged.has(id)))
 }
 
 export interface SyncLogEntry {

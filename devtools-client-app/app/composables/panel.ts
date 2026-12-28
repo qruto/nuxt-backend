@@ -1,88 +1,90 @@
-import { onDevtoolsClientConnected, useDevtoolsClient } from '@nuxt/devtools-kit/iframe-client'
 import type { NuxtDevtoolsHostClient } from '@nuxt/devtools-kit/types'
+import { CLIENT_CONTEXT_KEY, getDevToolsRpcClient, type DevToolsClientContext } from '@vitejs/devtools-kit/client'
 import { RPC_NAMESPACE } from '../../../src/devtools/rpc-types'
-import type { ClientFunctions, DevtoolsServerInfo, ServerFunctions } from '../../../src/devtools/rpc-types'
+import type { ClientFunctions, DevtoolsServerInfo } from '../../../src/devtools/rpc-types'
 import { createPanelStore, type PanelRpc, type PanelState } from './store'
 
-// How long to keep polling for the in-page bridge before declaring it absent —
-// the app plugin may attach it as late as `app:mounted`.
+// How long to keep polling for the inspected page before declaring its bridge
+// absent — the app plugin may attach it as late as `app:mounted`.
 const BRIDGE_RETRY_INTERVAL = 300
 const BRIDGE_RETRY_LIMIT = 10
 
-/** The base module's own DevTools tab: connection, live queries, auth state, logs. */
-const CONNECTION_TAB = '/modules/custom-nuxt-convex-module'
-
-// No colour-mode code here on purpose: DevTools toggles `dark` on this
-// same-origin page's <html> itself and follows changes both ways, so a sync
-// of the panel's own would fight it.
+/** The base module's own dock: connection, live queries, auth state, logs. */
+const CONNECTION_DOCK = 'nuxt-convex-module'
 
 const store = createPanelStore()
-let host: NuxtDevtoolsHostClient | null = null
 let initialized = false
 
-function lookupBridge(hostNuxt: unknown): { version?: number } | undefined {
-  const fromNuxt = (hostNuxt as { $backendDevtools?: { version?: number } } | undefined)?.$backendDevtools
-  if (fromNuxt) return fromNuxt
-  // Same-origin fallback: the inspected app's window is the iframe's parent.
+/** What the inspected page keeps on its window. */
+interface Inspected {
+  /** The app, as Nuxt DevTools sees it. */
+  host?: NuxtDevtoolsHostClient
+  /** This package's bridge. */
+  bridge?: { version?: number }
+  /** The viewer the docks are in. */
+  viewer?: DevToolsClientContext
+}
+
+/** The page that holds this iframe; empty when the panel is open somewhere else. */
+function inspected(): Inspected {
   try {
-    return (window.parent as unknown as { __NUXT_BACKEND_DEVTOOLS__?: { version?: number } }).__NUXT_BACKEND_DEVTOOLS__
+    const page = window.parent as unknown as Record<string, unknown>
+    return { host: page.__NUXT_DEVTOOLS_HOST__, bridge: page.__NUXT_BACKEND_DEVTOOLS__, viewer: page[CLIENT_CONTEXT_KEY] } as Inspected
   }
   catch {
-    return undefined
+    return {}
   }
 }
 
-/** Panel-wide reactive state, connecting to the host app on first use. */
-export function usePanelState(): PanelState {
-  if (initialized) return store.state
-  initialized = true
+/** The dev server's half of the RPC, once the developer has let this browser in: DevTools asks once per project. */
+async function connectServer() {
+  const client = await getDevToolsRpcClient()
+  const { rpc } = client.scope(RPC_NAMESPACE)
+  rpc.register({ name: 'onInfo' satisfies keyof ClientFunctions, type: 'event', handler: (info: DevtoolsServerInfo) => store.receiveInfo(info) })
+  await client.ensureTrusted(0)
+  return rpc
+}
 
-  // Initializes the kit's internal clientRef — without this, the
-  // `window.__NUXT_DEVTOOLS__` getter it installs throws on access.
-  useDevtoolsClient()
-
-  onDevtoolsClientConnected((client) => {
-    host = client.host
-    const rpc = client.devtools.extendClientRpc<ServerFunctions, ClientFunctions>(RPC_NAMESPACE, {
-      onInfo: (info: DevtoolsServerInfo) => store.receiveInfo(info),
-    })
-    store.connect(rpc as unknown as PanelRpc)
-
-    // The RPC rides the Vite HMR WebSocket, which can lag behind the iframe —
-    // keep trying until the server answers rather than showing stale defaults.
-    const fetchInfo = (attempt = 0) => {
-      Promise.race([
-        store.refresh(),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
-      ]).catch(() => {
-        if (attempt < 5) setTimeout(() => fetchInfo(attempt + 1), 2000)
-      })
-    }
-    fetchInfo()
-
-    const tryAttach = (): boolean => {
-      const bridge = lookupBridge(client.host.nuxt)
-      if (bridge) store.attachBridge(bridge)
-      return bridge !== undefined
-    }
-    let attempts = 0
-    const poll = () => {
-      if (tryAttach()) return
-      attempts += 1
-      if (attempts < BRIDGE_RETRY_LIMIT) {
-        setTimeout(poll, BRIDGE_RETRY_INTERVAL)
-        return
-      }
-      store.bridgeMissing()
-      // A cold dev server can mount the app after the panel gave up, and the
-      // plugin's last try is on `app:mounted` — look once more then.
-      client.host.nuxt.hook('app:mounted', () => {
-        tryAttach()
-      })
-    }
-    poll()
+/** Follow the inspected page: its colour scheme, and the bridge its plugin attaches. */
+function connectPage(attempt = 1): void {
+  const { host, bridge } = inspected()
+  if (host && bridge) {
+    followColorMode(host)
+    store.attachBridge(bridge)
+    return
+  }
+  if (attempt < BRIDGE_RETRY_LIMIT) {
+    setTimeout(connectPage, BRIDGE_RETRY_INTERVAL, attempt + 1)
+    return
+  }
+  store.bridgeMissing()
+  if (!host) return
+  followColorMode(host)
+  // A cold dev server can mount the app after the panel gave up, and the
+  // plugin's last try is on `app:mounted` — look once more then.
+  host.nuxt.hook('app:mounted', () => {
+    const { bridge: late } = inspected()
+    if (late) store.attachBridge(late)
   })
+}
 
+/** DevTools leaves a dock's own page alone, so the panel takes the app's scheme itself. */
+function followColorMode(host: NuxtDevtoolsHostClient): void {
+  const apply = () => document.documentElement.classList.toggle('dark', host.app.colorMode.value === 'dark')
+  apply()
+  host.hooks.hook('host:update:reactivity', apply)
+}
+
+/** Panel-wide reactive state, connecting to the dev server and the inspected page on first use. */
+export function usePanelState(): PanelState {
+  if (!initialized) {
+    initialized = true
+    const server = connectServer()
+    // The Overview asks as it mounts: a call made before the connection waits for it.
+    store.connect(new Proxy({} as PanelRpc, { get: (_, name: string) => async (...args: unknown[]) => (await server).call(name, ...args) }))
+    void store.refresh()
+    connectPage()
+  }
   return store.state
 }
 
@@ -104,7 +106,7 @@ export async function openBackendFile(file: string): Promise<void> {
 
 /** Switch DevTools to the base module's tab: connection, live queries, auth state, logs. */
 export function openConnectionTab(): void {
-  host?.devtools.navigate(CONNECTION_TAB)
+  void inspected().viewer?.docks.switchEntry(CONNECTION_DOCK)
 }
 
 /** Copy text (fix-hint commands, URLs) to the clipboard; quiet on denial. */

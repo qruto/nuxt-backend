@@ -24,6 +24,10 @@ const client = {
     passkey: vi.fn(async (_options?: unknown): Promise<Answer> => ok()),
     emailOtp: vi.fn(async (_options?: unknown): Promise<Answer> => ok()),
   },
+  twoFactor: {
+    verifyTotp: vi.fn(async (_options?: unknown): Promise<Answer> => ok()),
+    verifyBackupCode: vi.fn(async (_options?: unknown): Promise<Answer> => ok()),
+  },
   emailOtp: { sendVerificationOtp: vi.fn(async (_options?: unknown): Promise<Answer> => ok({ success: true })) },
   admin: { checkRolePermission: vi.fn(() => false) },
 }
@@ -113,6 +117,66 @@ describe('useReauthentication', () => {
     expect(action).toHaveBeenCalledTimes(2)
     expect(reauth.isRequired.value).toBe(false)
     expect(reauth.step.value).toBe('choose')
+  })
+
+  /** A refused action, and the emailed code answered as for an account with the authenticator app on. */
+  async function atTwoFactor() {
+    const { reauth, wrapper } = setup()
+    mounted.push(wrapper)
+    const action = vi.fn().mockRejectedValueOnce(refusal()).mockResolvedValueOnce('removed')
+    const result = reauth.withReauthentication(action)
+    await flushPromises()
+    await reauth.sendCode()
+    reauth.otp.value = '123456'
+    client.signIn.emailOtp.mockResolvedValueOnce(ok({ twoFactorRedirect: true, twoFactorMethods: ['totp'] }))
+    await reauth.verifyCode()
+    return { reauth, action, result }
+  }
+
+  it('asks an account with an authenticator app for the app\'s code too, before the action runs again', async () => {
+    const { reauth, action, result } = await atTwoFactor()
+    expect(reauth.step.value).toBe('two-factor')
+    expect(reauth.isRequired.value).toBe(true)
+    expect(action).toHaveBeenCalledOnce()
+    // The session has not changed: the server keeps the old one until this code.
+    expect(refetch).not.toHaveBeenCalled()
+
+    await reauth.verifyTwoFactor()
+    expect(client.twoFactor.verifyTotp).not.toHaveBeenCalled()
+    expect(reauth.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'twoFactorCode', reason: 'required' } })
+
+    reauth.twoFactorCode.value = '123 456'
+    await reauth.verifyTwoFactor()
+    expect(client.twoFactor.verifyTotp).toHaveBeenCalledWith({ code: '123456', ...MARKED })
+    expect(await result).toBe('removed')
+    expect(refetch).toHaveBeenCalledOnce()
+    expect(reauth.step.value).toBe('choose')
+    expect(reauth.twoFactorCode.value).toBe('')
+  })
+
+  it('takes a backup code in the app\'s place, and clears the field on a switch and on Back', async () => {
+    const { reauth, result } = await atTwoFactor()
+    client.twoFactor.verifyTotp.mockResolvedValueOnce({ data: null, error: { code: 'INVALID_CODE', status: 401, message: 'x' } })
+    reauth.twoFactorCode.value = '000000'
+    await reauth.verifyTwoFactor()
+    expect(reauth.step.value).toBe('two-factor')
+    expect(reauth.error.value).not.toBeNull()
+
+    reauth.withBackupCode.value = true
+    expect(reauth.twoFactorCode.value).toBe('')
+    expect(reauth.error.value).toBeNull()
+    reauth.back()
+    expect([reauth.step.value, reauth.withBackupCode.value]).toEqual(['choose', false])
+
+    client.signIn.emailOtp.mockResolvedValueOnce(ok({ twoFactorRedirect: true }))
+    await reauth.sendCode()
+    reauth.otp.value = '123456'
+    await reauth.verifyCode()
+    reauth.withBackupCode.value = true
+    reauth.twoFactorCode.value = 'ABCDE-12345'
+    await reauth.verifyTwoFactor()
+    expect(client.twoFactor.verifyBackupCode).toHaveBeenCalledWith({ code: 'ABCDE-12345', ...MARKED })
+    expect(await result).toBe('removed')
   })
 
   it('tries the action again while the connection still carries the old token after the sign-in', async () => {
@@ -283,6 +347,32 @@ describe('<ReauthenticateDialog>', () => {
     await wrapper.get('[data-reauthenticate="cancel"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('dialog').exists()).toBe(false)
+  })
+
+  it('asks for the authenticator app\'s code in the dialog, focused and labelled, and for a backup code on a switch', async () => {
+    const { wrapper, reauth } = page()
+    await wrapper.get('#opener').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-reauthenticate="send-code"]').trigger('click')
+    await flushPromises()
+    client.signIn.emailOtp.mockResolvedValueOnce(ok({ twoFactorRedirect: true }))
+    await wrapper.get('[data-reauthenticate="input-otp"]').setValue('123456')
+    await wrapper.get('[data-reauthenticate="step-verify-code"]').trigger('submit')
+    await flushPromises()
+    await nextTick()
+
+    const field = wrapper.get('[data-reauthenticate="input-two-factor-code"]')
+    expect(document.activeElement).toBe(field.element)
+    expect(field.attributes()).toMatchObject({ autocomplete: 'one-time-code', inputmode: 'numeric' })
+    expect(field.attributes('aria-describedby')).toBe(wrapper.get('[data-reauthenticate="two-factor-note"]').attributes('id'))
+
+    await wrapper.get('[data-reauthenticate="two-factor-switch"]').trigger('click')
+    expect(wrapper.get('[data-reauthenticate="input-two-factor-code"]').attributes()).toMatchObject({ autocomplete: 'off', inputmode: 'text' })
+    await wrapper.get('[data-reauthenticate="input-two-factor-code"]').setValue('ABCDE-12345')
+    await wrapper.get('[data-reauthenticate="step-two-factor"]').trigger('submit')
+    await flushPromises()
+    await vi.waitFor(() => expect(reauth.isRequired.value).toBe(false))
+    expect(client.twoFactor.verifyBackupCode).toHaveBeenCalledWith({ code: 'ABCDE-12345', ...MARKED })
   })
 
   it('opens one dialog however many are on the page', async () => {

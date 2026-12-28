@@ -243,8 +243,6 @@ function marked<F extends object>(fn: F, kind: Kind, definition: { policy: Polic
  * A policy of `access: 'internal'` registers an internal function; every
  * other one a public function that checks its caller first. `name` names
  * the function in a refusal's log line.
- *
- * @internal
  */
 export function packagedBuilders(deps: PackagedDeps) {
   const resolved = { ...deps, administrators: deps.administrators ?? { roles: ['admin'], userIds: [] } }
@@ -288,5 +286,5 @@ export function packagedBuilders(deps: PackagedDeps) {
   return { query, mutation, action }
 }
 
-/** The builders {@link packagedBuilders} makes. @internal */
+/** The builders {@link packagedBuilders} makes. */
 export type PackagedBuilders = ReturnType<typeof packagedBuilders>

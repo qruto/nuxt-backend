@@ -220,6 +220,11 @@ describe('gift lifecycle (component)', () => {
       await ctx.db.insert('member', { organizationId: personal, userId: 'someone-else', role: 'member', createdAt: now() })
     })
     expect(await t.query(api.gifts.personalEntity, { userId })).toBeNull()
+    // A reward is theirs still, and takes a workspace they own with others: the one made for them first.
+    expect(await t.query(api.gifts.personalEntity, { userId, orOwned: true })).toBe(personal)
+    // Owning none, only a member somewhere: nowhere to go.
+    await t.run(ctx => ctx.db.insert('member', { organizationId: personal, userId: 'only-a-member', role: 'member', createdAt: now() }))
+    expect(await t.query(api.gifts.personalEntity, { userId: 'only-a-member', orOwned: true })).toBeNull()
   })
 })
 

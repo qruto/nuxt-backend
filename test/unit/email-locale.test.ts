@@ -307,12 +307,15 @@ describe('the labels app config sets (labels.generated.ts)', () => {
     expect(t('en', { labels: { digest: { subject: 'x' } } as AppLabels })('digest.subject')).toBe('digest.subject')
   })
 
-  it('fill {unit} with the credits\' unit in the form the count or the balance takes, in the reader\'s language', () => {
+  it('fill {unit} with the credits\' unit in the form the number beside it takes, in the reader\'s language', () => {
     expect(t('en')('notifications.billing.credits_low.bodyYours', { balance: 1 })).toBe('You have 1 credit left.')
     expect(t('en')('notifications.billing.credits_low.bodyYours', { balance: 3 })).toBe('You have 3 credits left.')
     expect(t('en')('email.lifecycle.creditsLow.action')).toBe('Add credits')
     expect(t('ru')('notifications.billing.credits_low.bodyYours', { balance: 3 })).toBe('Остаток: 3 кредита.')
     expect(t('ru')('notifications.billing.credits_low.bodyYours', { balance: 5 })).toBe('Остаток: 5 кредитов.')
+    // Words that show no number name several, whatever the balance is.
+    expect(t('en')('notifications.billing.credits_low.title', { balance: 1 })).toBe('Running low on credits')
+    expect(t('de')('notifications.billing.credits_low.title', { balance: 1 })).toBe(t('de')('notifications.billing.credits_low.title', { balance: 5 }))
     // App config's unit says coins everywhere, and a caller's own unit wins.
     const coins = { credits: { unit: { one: 'coin', other: 'coins' } } }
     expect(t('en', { labels: coins })('notifications.billing.credits_low.title')).toBe('Running low on coins')

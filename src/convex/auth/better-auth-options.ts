@@ -17,11 +17,12 @@ import { normalizeLocale } from '../core/locale.js'
 import { auditDatabaseHooks, recordSignedUp } from './audit.js'
 import { checkNewDevice } from './devices.js'
 import { clientAddressPlugin } from './client-address.js'
-import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, reauthenticatedWorkspace, reauthenticating } from './guards.js'
+import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, reauthenticatedWorkspace, reauthenticating, reauthenticationPlugin, signInSettled } from './guards.js'
 import { authRefusal, withRefusals } from './refusals.js'
 import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
 import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod } from './plugins.js'
+import { afterSecondStep } from './second-step.js'
 import { defaultTwoFactor, twoFactorAfterCode } from './two-factor.js'
 import { type Administrators, isAdministrator } from '../core/policy.js'
 import { CLIENT_IP_HEADER, protectionEnv } from '../core/proof.js'
@@ -108,8 +109,6 @@ function openedSession(session: Record<string, unknown>, activeOrganizationId: s
  * The one place the auth options are assembled: the auth domain builds every
  * auth instance through it, per request ctx. Tests call it with a memory
  * adapter to run real flows.
- *
- * @internal
  */
 export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>(
   database: ReturnType<ReturnType<typeof createClient>['adapter']>,
@@ -227,7 +226,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     organization(organizationOptions(options.workspaces, runtime, sendInvitationEmail)),
     // An authenticator app as a second factor after a sign-in code, for an account that turns it on.
     twoFactorPlugin as DefaultAuthPlugin,
-    twoFactorAfterCode(twoFactorPlugin) as DefaultAuthPlugin,
+    // The session a re-authentication replaces is signed out right after it: not while the app's code is still to come.
+    twoFactorAfterCode(twoFactorPlugin, [signInSettled]) as DefaultAuthPlugin,
     ...(challenge ? [challenge as DefaultAuthPlugin] : []),
     // Sessions signed before an AUTH_SECRET rotation keep working until the previous secret retires.
     secretRotationPlugin(),
@@ -345,9 +345,9 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   // sources. Never the deletion's failure: the account is gone already.
   const account = runtime?.account
   const deleteAfterHook = account && emailCtx
-    ? async (user: { id: string, email?: string | null }) => {
+    ? async (user: { id: string, email?: string | null, name?: string | null }) => {
       try {
-        await account.forget(emailCtx as never, { userId: user.id, ...(user.email ? { email: user.email } : {}) })
+        await account.forget(emailCtx as never, { userId: user.id, ...(user.email ? { email: user.email } : {}), ...(user.name ? { name: user.name } : {}) })
       }
       catch (error) {
         logBackend('error', 'account.erasure_failed', 'A deleted account\'s erasure could not start; run backend.account.forget for its id.', error)
@@ -370,21 +370,9 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   // Account deletion: on, and immediate — the request guard asks for a
   // recent sign-in and for the account's address typed to confirm, and
   // refuses the only owner of a workspace others belong to — merged with
-  // the consumer's own `deleteUser` options (theirs win field by field),
-  // and the user:deleted hook chained after their `afterDelete`.
-  const consumerDeleteUser = resolvedAuthOptions.user?.deleteUser
-  const onUserDeleted = runtime?.onUserDeleted
-  const afterDelete = onUserDeleted && emailCtx
-    ? async (user: { id: string, email: string, name: string }, request?: Request) => {
-      await consumerDeleteUser?.afterDelete?.(user as never, request)
-      await onUserDeleted(emailCtx, { id: user.id, email: user.email, name: user.name })
-    }
-    : consumerDeleteUser?.afterDelete
-  const deleteUser = withRefusals({
-    enabled: true,
-    ...consumerDeleteUser,
-    ...(afterDelete ? { afterDelete } : {}),
-  })
+  // the consumer's own `deleteUser` options (theirs win field by field).
+  // The erasure calls the user:deleted hook, whoever deletes the account.
+  const deleteUser = withRefusals({ enabled: true, ...resolvedAuthOptions.user?.deleteUser })
 
   // Local development: trust the origins the Nuxt dev server actually runs
   // on (loopback on any port, or a `.localhost` name behind a local HTTPS
@@ -411,8 +399,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     ? { session: { create: { after: async (session, hookCtx) => checkNewDevice(runtime, session as never, hookCtx) } } }
     : undefined
   // The audit trail's hooks follow the package's own, then the new-device
-  // check, ahead of the app's.
-  const databaseHooks = withRefusals(mergeDatabaseHooks(mergeDatabaseHooks(mergeDatabaseHooks(packageHooks, auditDatabaseHooks(runtime, reauthenticating)), deviceHooks), resolvedAuthOptions.databaseHooks))
+  // check, ahead of the app's. Both wait for the authenticator app's step.
+  const databaseHooks = withRefusals(mergeDatabaseHooks(mergeDatabaseHooks(packageHooks, afterSecondStep(mergeDatabaseHooks(auditDatabaseHooks(runtime, reauthenticating), deviceHooks))), resolvedAuthOptions.databaseHooks))
   // The routes the package turns off, refused by the request guard as well.
   const disabled = disabledRoutes(resolvedAuthOptions)
   const hooks = makeRequestHooks(runtime, resolvedAuthOptions.hooks, {
@@ -492,6 +480,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       }),
       ...defaultPlugins,
       ...userPlugins,
+      // Last: it reads the credential every other plugin's hook has settled on.
+      reauthenticationPlugin(),
     ],
   } satisfies BetterAuthOptions
 }

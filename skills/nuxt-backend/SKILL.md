@@ -52,20 +52,20 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 `.agents/skills/<name>/` once `init` copies them. Read the one a task needs first.
 
 <!-- generated:router -->
-- `nuxt-backend-auth`: sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion. 19 tasks; reach for `nuxt-backend/auth`, `useLoginFlow()`, `useHumanCheck()`.
-- `nuxt-backend-billing`: the catalog, plans, checkout, the portal, feature gates, plan quotas and credits. 16 tasks; reach for `nuxt-backend/billing`, `usePricing()`, `useBilling()`.
-- `nuxt-backend-growth`: launch phases, offers, referrals, gifts, lifecycle email and the funnel. 10 tasks; reach for `useCampaign()`, `useGifts()`, `nuxt-backend/billing`.
-- `nuxt-backend-email`: transactional email, templates, delivery tracking, the dev inbox and notifications. 13 tasks; reach for `nuxt-backend/email`, `useEmailStatus()`, `useSandboxInbox()`.
+- `nuxt-backend-auth`: sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion. 16 tasks; reach for `nuxt-backend/auth`, `useLoginFlow()`, `useHumanCheck()`.
+- `nuxt-backend-billing`: the catalog, plans, checkout, the portal, feature gates, plan quotas and credits. 14 tasks; reach for `nuxt-backend/billing`, `usePricing()`, `useBilling()`.
+- `nuxt-backend-growth`: launch phases, offers, referrals, gifts, lifecycle email and the funnel. 9 tasks; reach for `useGifts()`, `nuxt-backend/billing`, `nuxt-backend/data`.
+- `nuxt-backend-email`: transactional email, templates, delivery tracking, the dev inbox and notifications. 8 tasks; reach for `nuxt-backend/email`, `useEmailStatus()`.
 - `nuxt-backend-ai`: metered AI actions, streams and the job queue. 13 tasks; reach for `nuxt-backend/ai`, `useAiStream()`.
-- `nuxt-backend-data`: the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations. 15 tasks; reach for `nuxt-backend/server`, `nuxt-backend/data`.
-- `nuxt-backend-ui`: the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject. 7 tasks; reach for `useLabels()`.
-- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 29 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/flags`.
+- `nuxt-backend-data`: the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations. 14 tasks; reach for `nuxt-backend/server`, `nuxt-backend/data`.
+- `nuxt-backend-ui`: the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject. 4 tasks; reach for `useLabels()`.
+- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 22 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/flags`.
 - `nuxt-backend-upgrade`: moving an app to a new version, and every name a release renamed or removed. 1 task.
 <!-- /generated:router -->
 
 This skill's own tasks:
 <!-- generated:tasks -->
-[Installation](https://nuxt-backend.dev/docs/start/installation), [Templates and examples](https://nuxt-backend.dev/docs/start/templates), [Run the dev loop](https://nuxt-backend.dev/docs/start/dev-loop), [DevTools](https://nuxt-backend.dev/docs/start/devtools), [Try the demo](https://nuxt-backend.dev/docs/start/playground), [Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes), [Diagnose your setup with doctor](https://nuxt-backend.dev/docs/test/doctor), [See what is inside your bundles](https://nuxt-backend.dev/docs/test/analyze).
+[Installation](https://nuxt-backend.dev/docs/start/installation), [Templates and the demo](https://nuxt-backend.dev/docs/start/templates), [Run the dev loop](https://nuxt-backend.dev/docs/start/dev-loop), [Build with a coding agent](https://nuxt-backend.dev/docs/start/agents), [Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes), [Check your setup and your bundles](https://nuxt-backend.dev/docs/test/doctor).
 <!-- /generated:tasks -->
 
 ## Names that don't exist

@@ -140,6 +140,6 @@ describe('registerI18nMessages', () => {
     registerI18nMessages(resolver, app({ locales }, { 'en.json': {}, 'it.json': {} }, { dev: true }).nuxt)
     expect(warn).toHaveBeenCalledOnce()
     expect(warn.mock.calls[0]![0]).toContain('show English in it:')
-    expect(warn.mock.calls[0]![0]).toContain('https://nuxt-backend.dev/docs/build/ui/customize/translation')
+    expect(warn.mock.calls[0]![0]).toContain('https://nuxt-backend.dev/docs/build/ui/customize/labels#translate-the-ui')
   })
 })

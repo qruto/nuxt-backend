@@ -263,7 +263,7 @@ const paid: Read = (object) => {
 const checkout: Read = (object) => {
   if (object.subscription) {
     const checkoutId = str(object.id)
-    return [checkoutId ? { type: 'checkout.completed', checkoutId, orderId: idOf(raw(object.order)?.transaction) } : { type: 'ignored' }]
+    return [checkoutId ? { type: 'checkout.completed', checkoutId, orderId: idOf(raw(object.order)?.transaction), subscriptionId: idOf(object.subscription) } : { type: 'ignored' }]
   }
   const order = checkoutOrder(object)
   return [order ? { type: 'order.paid', order, version: order.updatedAt } : unread(object.id)]

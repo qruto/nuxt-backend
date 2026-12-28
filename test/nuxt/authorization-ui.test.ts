@@ -35,9 +35,9 @@ const client = {
   admin: {
     checkRolePermission: vi.fn(({ role }: { role: string }) => role === 'admin'),
   },
-  useListOrganizations: () => organizationList,
-  useActiveOrganization: () => activeOrganization,
-  useActiveMember: () => activeMember,
+  useListOrganizations: () => computed(() => ({ refetch: async () => {}, ...organizationList.value })),
+  useActiveOrganization: () => computed(() => ({ refetch: async () => {}, ...activeOrganization.value })),
+  useActiveMember: () => computed(() => ({ refetch: async () => {}, ...activeMember.value })),
   organization: {
     create: vi.fn(async (): Promise<Answer> => ok({ id: 'org-2', name: 'Beta', slug: 'beta', createdAt: 1 })),
     setActive: vi.fn(async (): Promise<Answer> => ok({ id: 'org-2' })),
@@ -51,6 +51,9 @@ const client = {
   },
 }
 
+/** The client of the test that runs: its own, as whose data the workspace reads hold is remembered per client. */
+let appClient = { ...client }
+
 const setAuth = vi.fn()
 const sessionState = ref<{ data: unknown, isPending: boolean }>({ data: null, isPending: false })
 
@@ -59,7 +62,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     isLoading: computed(() => isLoading.value),
     isAuthenticated: computed(() => user.value !== null),
     fetchAccessToken,
-    client,
+    client: appClient,
     session: sessionState,
     user: computed(() => user.value),
     authVersion: computed(() => (user.value ? 'session-1' : null)),
@@ -116,6 +119,7 @@ function inSetup<T>(runner: () => T): T {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  appClient = { ...client }
   user.value = null
   isLoading.value = false
   organizationList.value = { data: [], isPending: false }

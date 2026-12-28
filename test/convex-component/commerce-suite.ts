@@ -560,6 +560,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       for (const event of fixture.checkoutPaid(subscription, 'order_plan_checkout')) await deliver(event)
       expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'month', status: 'active' })
       expect(await t.query(components.backend.records.checkoutOf, { key })).toMatchObject({ status: 'completed' })
+      // The proof of the renewal's consent is confirmed too: one that is not is deleted two days on.
+      await t.action(internalFn('backend:runBillingEffects'), {})
+      expect(await t.query(components.backend.subscriptions.consents, { entityId: ada.workspaceId! })).toEqual([expect.objectContaining({ subscriptionId: (await current(ada))!.id, amount: 1200 })])
       await dayLater()
       expect(await abandoned(ada)).toBe(0)
     })
@@ -1870,8 +1873,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect((await features(ada))?.plans).toEqual([fixture.ids.pro])
         // Past the paid period: the wake the pause scheduled writes the plan again: the free one.
         vi.advanceTimersByTime(31 * 24 * 3600_000)
+        // Only what is due by now: the free plan's monthly credits schedule the next month, without an end.
         await t.finishInProgressScheduledFunctions()
-        await t.finishAllScheduledFunctions(() => vi.runOnlyPendingTimers())
         expect((await features(ada))?.plans).toEqual(['local:plan:free'])
         // Its paid month lapsed with its features: the free plan's monthly credits run until it resumes.
         expect(await credits(ada)).toBe(30)
@@ -2415,11 +2418,14 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await credits(ada)).toBe(30)
         expect(await orders()).toMatchObject([{ id: 'pi_pack_1', status: 'refunded', refundedAmount: 500 }])
         // The customer's bank returned it: the credits come back, and the order counts paid again.
-        const failed = vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.refund_failed')).length
+        const failures = () => vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.refund_failed'))
+        const failed = failures().length
         await deliver({ type: 'refund.failed', object: { ...refund.object, status: 'failed' } })
         expect(await credits(ada)).toBe(130)
         expect(await orders()).toMatchObject([{ id: 'pi_pack_1', status: 'paid', refundedAmount: 0 }])
-        expect(vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.refund_failed')).length).toBe(failed + 1)
+        expect(failures()).toHaveLength(failed + 1)
+        // The log says how many, for whoever takes them back after a refund made another way.
+        expect(String(failures().at(-1))).toContain('Credits given back: 100.')
         // Its succeeded delivery coming late counts the refund no more.
         await deliver(refund, undefined, true)
         expect(await credits(ada)).toBe(130)

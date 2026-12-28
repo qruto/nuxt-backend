@@ -143,7 +143,7 @@ export const PASSKEY_ONLY_PLUGIN = {
  * and keep `authenticatorSelection: { userVerification: 'required' }` in it:
  * without it, a passkey that never checked the person signs in.
  */
-export function defaultPasskey() {
+export function defaultPasskey(): DefaultAuthPlugin {
   return passkey({ authenticatorSelection: { userVerification: 'required' } })
 }
 
@@ -216,7 +216,7 @@ export function impersonationSeconds(options: AdminPluginOptions | undefined): n
  * `adminRoles` and `adminUserIds`), and the duration is then yours to keep
  * short.
  */
-export function defaultAdmin(options: AdminPluginOptions | undefined) {
+export function defaultAdmin(options: AdminPluginOptions | undefined): DefaultAuthPlugin {
   return admin({ bannedUserMessage: bannedSentence, ...options, roles: administratorRoles(options), impersonationSessionDuration: impersonationSeconds(options) })
 }
 

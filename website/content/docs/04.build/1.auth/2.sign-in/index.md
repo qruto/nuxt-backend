@@ -1,6 +1,6 @@
 ---
 title: Sign users in
-description: "Sign people in with an email code or a passkey: the ready-made /login page, useLoginFlow for a page of your own, useAuth for the session, passkey autofill, passkey-only accounts and account recovery."
+description: "Sign people in with an email code or a passkey, on the ready-made /login page or one of your own. Read the session with useAuth, and set up passkey autofill, passkey-only accounts and account recovery."
 kind: how-to
 capability: auth
 playground: /login
@@ -52,7 +52,7 @@ async function leave() {
 | `impersonating` | `true` while an administrator [visits the account](/docs/build/auth/admin#visit-an-account). |
 | `signOut()` | Ends the session in this browser. Where the person goes next is up to you. |
 
-The last two checks differ for a moment on each page load: the page knows the session before the connection does, and a query sent in between is refused as `unauthenticated`. Pass `'skip'` until `isAuthenticated` is `true` ([Signed-in reads](/docs/build/data/read-write#signed-in-reads)).
+On each page load, `isSignedIn` turns `true` a moment before `isAuthenticated`. A query sent in between is refused as `unauthenticated`, so pass `'skip'` until `isAuthenticated` is `true` ([Signed-in reads](/docs/build/data/read-write#signed-in-reads)).
 
 ## Drive the flow from your own page
 
@@ -82,7 +82,7 @@ const { step, email, otp, isPending, error, passkeyRequired } = flow
 </template>
 ```
 
-This page covers the three everyday steps. A real one needs markup for every step your app can reach. Use `aria-disabled` on a busy button, as above: `disabled` would drop keyboard focus ([Accessibility](/docs/build/ui/accessibility)).
+This example covers `choose`, `request-code`, `verify-code` and `passkey-offer`. A real page needs markup for every step your app can reach. Use `aria-disabled` on a busy button, as above: `disabled` would drop keyboard focus ([Accessibility](/docs/build/ui/accessibility)).
 
 ### The steps
 
@@ -99,7 +99,7 @@ This page covers the three everyday steps. A real one needs markup for every ste
 | `waitlisted` | Reads their place, while the app has a [waitlist](/docs/build/growth/launch/waitlist). | | `invite-code`, if they have one |
 | `undeliverable` | Reads that their address [can't receive email](/docs/build/email/delivery#addresses-that-stopped). | `goTo('request-code')` | `request-code` |
 
-`two-factor` appears for an account that added an [authenticator app](/docs/build/auth/accounts/security#an-authenticator-app). The person has ten minutes to finish it.
+`two-factor` appears for an account that added an [authenticator app](/docs/build/auth/accounts#an-authenticator-app). The person has ten minutes to finish it. After that, `verifyTwoFactor()` fails with reason `two_factor_expired`, and `goTo('request-code')` starts again.
 
 ### Options and fields
 
@@ -122,7 +122,7 @@ This page covers the three everyday steps. A real one needs markup for every ste
 | `waitlist` | The person's place on the waitlist. |
 | `lastMethod` | How this browser last signed in: `'passkey'`, `'email-otp'` or `null`. |
 | `goTo(step)`, `reset()` | Moves to a step, or starts over with empty fields. |
-| `bind` | Attributes for your own inputs and buttons, labels and accessibility included ([Build on the composables](/docs/build/ui/customize/headless)). |
+| `bind` | Attributes for your own inputs and buttons, labels and accessibility included ([Build on the composables](/docs/build/ui/customize/parts#build-on-the-composables)). |
 
 ## Passkeys
 
@@ -130,7 +130,7 @@ This page covers the three everyday steps. A real one needs markup for every ste
 
 After a code sign-in, the flow asks once whether to save a passkey. "Not now" signs the person in, and the next code sign-in asks again. The flow skips the offer in a browser that can't save one.
 
-Every passkey checks the person, not just the device: a fingerprint, a face or the device's PIN, both when it is saved and at each sign-in. A security key without a PIN is refused until it has one.
+Every passkey checks the person as well as the device, with a fingerprint, a face or the device's PIN. It does so when the passkey is saved and at each sign-in. A security key without a PIN is refused until it has one.
 
 ### Passkey autofill
 
@@ -140,11 +140,11 @@ With `autofill: true`, the browser offers saved passkeys in the email field, the
 
 ### Keep the browser's passkey list in step
 
-When someone removes a passkey on `/security`, or changes their name or address, the package tells the browser, so the device stops offering a passkey that no longer works. Chrome, Edge and Safari 26 support this. Other browsers keep offering the old passkey until the person deletes it from the device.
+When someone removes a passkey on `/security`, or changes their name or address, the package tells the browser. The device then stops offering a passkey that no longer works. Chrome, Edge and Safari 26 support this. Other browsers keep offering the old passkey until the person deletes it from the device.
 
 ### Passkey-only accounts
 
-A person with a passkey can turn email codes off for their account, so someone who gets into their mailbox can't sign in. They do it on `/security`, and [Manage passkeys and sessions](/docs/build/auth/accounts/security#passkey-only) covers that side. At sign-in:
+A person with a passkey can turn email codes off for their account, so someone who gets into their mailbox can't sign in. They do it on `/security`, and [Manage passkeys and sessions](/docs/build/auth/accounts#passkey-only) covers that side. At sign-in:
 
 - **A code request looks normal but sends no code.** The email says that this account uses a passkey. The page shows strangers the same answer as always, so it never reveals how an account signs in.
 - **"Lost your passkey?" starts a recovery.** The person types their address and the recovery code they saved. They must then save a new passkey within fifteen minutes. Until they do, the session can save that passkey or sign out, and nothing else.
@@ -160,7 +160,7 @@ A person who loses every passkey and the recovery code can only get back in thro
 - **For five minutes and three guesses.** An address can also check at most ten codes an hour.
 - **With a note of who asked.** The email names the browser, the approximate place and the time, so people can ignore a request that wasn't theirs. The place comes from your host, and is left out when the host doesn't provide one.
 
-The package sends codes and never links, because mail scanners open every link in a message and would use up a sign-in link before the person sees it.
+The package sends codes and never links. Mail scanners open the links in a message, and would use up a sign-in link before the person sees it.
 
 ## What happens when…
 
@@ -184,7 +184,7 @@ An action never throws. The flow stays on its step with the reason in `error`, s
 
 ## Test it
 
-End to end, read the code from the [dev inbox](/docs/test/dev-inbox). The email takes a moment to arrive, so poll for it ([Run end-to-end tests](/docs/test/e2e)):
+End to end, read the code from the [dev inbox](/docs/test/sandboxes#read-test-mail-in-the-dev-inbox). The email takes a moment to arrive, so poll for it ([Run end-to-end tests](/docs/test/e2e)):
 
 ```ts [tests/sign-in.spec.ts]
 import { execFileSync } from 'node:child_process'

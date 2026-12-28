@@ -20,6 +20,7 @@ export declare function waitFor<T>(check: () => Promise<T>, options?: { timeoutM
 export declare function portHolder(env: Record<string, string | undefined>, adminKey?: string | null): Promise<'ours' | 'foreign' | 'down'>
 export declare function foreignPortsMessage(env: Record<string, string | undefined>): string
 export declare function deploymentAnswers(siteUrl: string): Promise<boolean>
+export declare function makeSigningKey(siteUrl: string): Promise<void>
 export declare function createSession(): {
   cleanup: Array<() => unknown>
   end: (code: number) => Promise<never>

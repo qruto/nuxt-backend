@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseSync } from 'oxc-parser'
+import { parse } from 'vue/compiler-sfc'
 import { describe, expect, it } from 'vitest'
 import manifest from '../../src/convex/api.manifest.json'
 
@@ -42,8 +43,9 @@ function oldNames(text: string): string[] {
 function saidIn(file: string, source: string): string[] {
   if (file.endsWith('.json')) return [source]
   if (file.endsWith('.vue')) {
-    const scripts = [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]!)
-    return [...scripts.flatMap(script => saidIn('script.ts', script)), source.replace(/<script[^>]*>[\s\S]*?<\/script>/g, '')]
+    const { script, scriptSetup, template, styles } = parse(source, { filename: file }).descriptor
+    // A style can say something too: `content: "…"`.
+    return [...[script, scriptSetup].flatMap(block => block ? saidIn('script.ts', block.content) : []), template?.content ?? '', ...styles.map(style => style.content)]
   }
   const { program, comments } = parseSync(file, source)
   const said = comments.filter(comment => comment.type === 'Block' && comment.value.startsWith('*')).map(comment => comment.value)

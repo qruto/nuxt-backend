@@ -12,9 +12,9 @@ const DELETION_LABELS = {
   keeping: 'Keeping your account…',
   kept: 'Your account is kept.',
   title: 'Keep your account',
-  intro: 'Your account is scheduled for deletion. Keep it, and the deletion is cancelled.',
-  done: 'Your account is kept, and the deletion is cancelled. We sent you a confirmation.',
-  nothing: 'There is nothing to cancel: the deletion was cancelled already, it already ran, or the link is not the latest one we sent.',
+  intro: 'Your account is scheduled for deletion. Keep it, and the deletion is canceled.',
+  done: 'Your account is kept, and the deletion is canceled. We sent you a confirmation.',
+  nothing: 'There is nothing to cancel: the deletion was canceled already, it already ran, or the link is not the latest one we sent.',
   noToken: 'This link has no code. Open the link in the email again.',
 } satisfies LabelTree
 

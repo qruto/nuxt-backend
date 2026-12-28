@@ -27,13 +27,13 @@ holds the rules every change follows; this one covers who the caller is and what
   (`user`, `member`, `admin`) is what protects the data.
 - The module mounts every page: `/login`, `/pricing`, `/settings`, `/profile`, `/security`,
   `/accept-invitation`, `/admin` (administrators only; anyone else, signed in or not, gets a
-  404) and the rest of https://nuxt-backend.dev/docs/build/ui/pages. Under `backend.pages` in
+  404) and the rest of https://nuxt-backend.dev/docs/build/ui#the-pages-you-have. Under `backend.pages` in
   `nuxt.config`, a path moves a page (`pages: { pricing: '/plans' }`) and `false` turns it off.
   An app page at a page's path replaces it. Private pages carry a `noindex` robots meta tag.
 - A tool of your own for the admin console is a page under `app/pages/admin/` with
   `definePageMeta({ auth: { admin: true, hidden: true }, adminTab: { label, icon, order } })`: it
   becomes a tab at its own address. Build every function it calls with `admin`
-  (https://nuxt-backend.dev/docs/build/auth/admin/custom-tabs).
+  (https://nuxt-backend.dev/docs/build/auth/admin#add-your-own-admin-tabs).
 - After sign-in, `/login` returns to `?redirect=` when it names a page of this site, else to
   `backend.redirects.afterSignIn` (`/`); on a page of your own, use
   `resolveAuthRedirect(route.query.redirect, fallback)`.
@@ -153,25 +153,22 @@ exact paths only.
 ## Tasks
 
 <!-- generated:tasks -->
-- [Set up auth](https://nuxt-backend.dev/docs/build/auth/setup): The auth key of defineBackend: decide who may sign in, run your code when an account is created or deleted, change session and invitation lengths, add Better Auth hooks, and move the auth route. Reach for `nuxt-backend/auth`.
-- [Build a custom sign-in page](https://nuxt-backend.dev/docs/build/auth/sign-in/custom-page): Replace /login with a page of your own: restyle `<AuthForm>` through its slots, swap one part, or write all the markup on useLoginFlow, and keep redirects, passkey autofill and every step working. Reach for `useLoginFlow()`.
-- [Stop bots](https://nuxt-backend.dev/docs/build/auth/sign-in/bots): Check that a person, not a script, asks for a sign-in code: Vercel BotID on Vercel, a Cloudflare Turnstile challenge on any other host, and the same check for your own public forms. Reach for `useHumanCheck()`.
-- [Sign users in](https://nuxt-backend.dev/docs/build/auth/sign-in): Sign people in with an email code or a passkey: the ready-made /login page, useLoginFlow for a page of your own, useAuth for the session, passkey autofill, passkey-only accounts and account recovery. Reach for `useLoginFlow()`.
-- [Protect pages and routes](https://nuxt-backend.dev/docs/build/auth/access/pages): Open a page only to the right people with definePageMeta({ auth }): signed in, an app-wide role, a workspace role or a plan feature. Also the 403 page, hidden pages, sessions that end while a page is open, and server routes.
-- [Protect backend functions](https://nuxt-backend.dev/docs/build/auth/access/functions): Build each Convex function with user, member or admin, so callers are checked before your code runs, and add workspace roles, a plan feature, a recent sign-in or a rate limit beside its args. Reach for `verifyHuman()` from `nuxt-backend/server`.
-- [Require a recent sign-in](https://nuxt-backend.dev/docs/build/auth/access/step-up): Ask the person to confirm it's them before a sensitive action: recentSignIn on your own functions, the dialog that asks, and the full list of actions that ask already. Reach for `useReauthentication()`.
-- [Control access](https://nuxt-backend.dev/docs/build/auth/access): Who may open a page or call a backend function: how page rules and function builders work together, app-wide roles, workspace roles, how to make an administrator, and where to check each role.
-- [Manage passkeys and sessions](https://nuxt-backend.dev/docs/build/auth/accounts/security): The /security page: passkeys, signed-in devices, alerts about new devices, an authenticator app, passkey-only accounts and recent activity, with a composable behind each section for a page of your own. Reach for `useSessions()`.
+- [Set up auth](https://nuxt-backend.dev/docs/build/auth/setup): Decide who may sign in, run your code when an account is created or deleted, and change how long sessions and invitations last. You can also add Better Auth hooks and move the auth route. Reach for `nuxt-backend/auth`.
+- [Build a custom sign-in page](https://nuxt-backend.dev/docs/build/auth/sign-in/custom-page): Replace /login with a page of your own, and keep redirects, passkey autofill and every step working. Restyle `<AuthForm>` through its slots, swap one part, or write all the markup on useLoginFlow. Reach for `useLoginFlow()`.
+- [Stop bots](https://nuxt-backend.dev/docs/build/auth/sign-in/bots): Check that a person, not a script, asks for a sign-in code. The check is BotID on Vercel and a Cloudflare Turnstile challenge on any other host, and your own public forms can use it too. Reach for `useHumanCheck()`.
+- [Sign users in](https://nuxt-backend.dev/docs/build/auth/sign-in): Sign people in with an email code or a passkey, on the ready-made /login page or one of your own. Read the session with useAuth, and set up passkey autofill, passkey-only accounts and account recovery. Reach for `useLoginFlow()`.
+- [Protect pages and routes](https://nuxt-backend.dev/docs/build/auth/access/pages): Open a page only to the right people with definePageMeta({ auth }). Ask for a sign-in, an app-wide role, a workspace role or a plan feature, hide a page behind a 404, and guard server routes.
+- [Require a recent sign-in](https://nuxt-backend.dev/docs/build/auth/access/step-up): Ask the person to confirm it's them before a sensitive action. Add recentSignIn to your own functions, show the dialog that asks, and look up every action that asks already. Reach for `useReauthentication()`.
+- [Control access](https://nuxt-backend.dev/docs/build/auth/access): Decide who may open a page and who may call a backend function. Covers the user, member and admin builders, every option a function can ask for, app-wide and workspace roles, and where to check each one. Reach for `verifyHuman()` from `nuxt-backend/server`.
 - [Export and delete an account](https://nuxt-backend.dev/docs/build/auth/accounts/data): Give people a file of their data, and let them delete their account after a grace period they can cancel. Add your own tables, so both cover them too. Reach for `nuxt-backend/auth`.
-- [Record consents](https://nuxt-backend.dev/docs/build/auth/accounts/consents): Keep a record of who agreed to which version of your terms, ask again when they change, add opt-ins of your own, ask before optional cookies and storage, and refuse sign-ups under a minimum age.
-- [Accounts](https://nuxt-backend.dev/docs/build/auth/accounts): What people manage about their own account: the /profile and /security pages, their name, avatar, language and email choices, and moving an account to a new email address with a code from each mailbox. Reach for `useEmailChange()`.
-- [Share work in workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Workspaces let people share an app: everyone starts with a personal one, can create more, switch between them, invite people by email, change members' roles, and pay for a plan together. Reach for `useWorkspace()`.
-- [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): The activity trail keeps a year of what happened in your app: sign-ins, passkeys, members, roles and administrators' visits. Show people their part of it, add events of your own, and react to any event in your code. Reach for `nuxt-backend/events`.
-- [Add your own admin tabs](https://nuxt-backend.dev/docs/build/auth/admin/custom-tabs): Put your team's own tools in the admin console: a page under app/pages/admin/ becomes a tab beside the built-in ones, hidden from everyone but administrators, with functions that check the role again.
-- [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make yourself an administrator, then use /admin: find accounts, change roles, ban spammers, visit an account to help someone, and see activity, reports, billing and system health in one place. Reach for `nuxt-backend/auth`.
+- [Record consents](https://nuxt-backend.dev/docs/build/auth/accounts/consents): Record who agreed to which version of your terms, ask again when they change, and add opt-ins of your own. Ask before optional cookies and storage, and refuse sign-ups under a minimum age, with what COPPA and GDPR Art. 8 ask about children.
+- [Accounts](https://nuxt-backend.dev/docs/build/auth/accounts): Let people manage their own account at /profile and /security. They change their name, language, email choices and address, and look after their passkeys, signed-in devices, sign-in alerts and authenticator app. Reach for `useEmailChange()`.
+- [Share work in workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Let people share your app in workspaces. Everyone starts with a personal one, can create more and switch between them, invite people by email, change members' roles, and pay for a plan together. Reach for `useWorkspace()`.
+- [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): Keep a year of what happened in your app, from sign-ins and passkeys to members, roles and administrators' visits. Show people their part of it, add events of your own, and react to any event in your code. Reach for `nuxt-backend/events`.
+- [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make yourself an administrator, then use /admin to find accounts, change roles, ban spammers and visit an account to help someone. The console also shows activity, reports, billing and system health, and takes tabs of your own. Reach for `nuxt-backend/auth`.
 - [Run a waitlist](https://nuxt-backend.dev/docs/build/growth/launch/waitlist): Collect people who want in before you open. Everyone proves their address with a code, sees their place, and moves up when friends join. You let them in wave by wave.
 - [Hand out invites](https://nuxt-backend.dev/docs/build/growth/launch/invites): Let people in before you open to everyone: a code to read out, a link to post, an invitation by address, or a link each member can share with a few friends.
-- [Launch in phases](https://nuxt-backend.dev/docs/build/growth/launch): Open your app step by step: a waitlist while you build, invitations while you test with real people, then open doors. You move between them in the admin console, without a deploy.
+- [Launch in phases](https://nuxt-backend.dev/docs/build/growth/launch): Open your app step by step: a waitlist while you build, invitations while you test with real people, then sign-up for everyone. You move between them in the admin console, without a deploy.
 <!-- /generated:tasks -->
 
 ## The API

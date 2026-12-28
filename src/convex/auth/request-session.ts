@@ -8,6 +8,18 @@ import { authRefusal } from './refusals.js'
 /** The context Better Auth hands a before-hook. */
 export type AuthHookCtx = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
 
+/** What a hook's context carries of its request. */
+export interface RequestCarrier {
+  request?: Request
+  headers?: Headers
+  path?: string
+}
+
+/** What stands for one request in a `WeakMap`: the raw request over HTTP, else the headers of an in-process call, the same objects every hook of it is handed. */
+export function requestKey(ctx: RequestCarrier): object | undefined {
+  return ctx.request ?? ctx.headers
+}
+
 /** The parts of the route's session the guards read. */
 export interface RequestSession {
   user: { id: string, email: string }
@@ -43,7 +55,7 @@ function credentialHooks(ctx: AuthHookCtx): BeforeHook[] {
  * the route will see: a token it verifies replaces the session cookie, one
  * it rejects changes nothing.
  */
-async function rewrittenHeaders(ctx: AuthHookCtx): Promise<Headers | undefined> {
+export async function rewrittenHeaders(ctx: AuthHookCtx): Promise<Headers | undefined> {
   for (const hook of credentialHooks(ctx)) {
     if (!hook.matcher(ctx as never)) continue
     const result = await hook.handler({ ...ctx, returnHeaders: false } as never) as { context?: { headers?: Headers } } | undefined

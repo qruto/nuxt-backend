@@ -6,6 +6,7 @@ import type { BillingProviderName } from '../providers/types.js'
 import type { CallerRule } from '../../core/policy.js'
 import type { Workpool } from '@convex-dev/workpool'
 import type { Email } from '../../email/index.js'
+import type { EmailPreferences } from '../../email/preferences/index.js'
 import type { BillingAudit } from '../activity.js'
 import type { WebhookLogRefs } from '../../core/webhook-guard.js'
 import type { BillingRateLimiter, RunQueryCtx, RunWriteCtx } from './base.js'
@@ -152,7 +153,7 @@ export interface BillingComponents {
       countBought: FunctionReference<'query', 'internal', { purchaserUserId: string, since: number, pendingSince: number, excludeGiftId?: string }, { count: number, oldest: number | null }>
       get: FunctionReference<'query', 'internal', { giftId: string }, Gift | null>
       getByOrder: FunctionReference<'query', 'internal', { billingOrderId: string }, Gift | null>
-      personalEntity: FunctionReference<'query', 'internal', { userId: string }, string | null>
+      personalEntity: FunctionReference<'query', 'internal', { userId: string, orOwned?: boolean }, string | null>
       listByPurchaser: FunctionReference<'query', 'internal', { purchaserUserId: string }, Gift[]>
       countToAddress: FunctionReference<'query', 'internal', { email: string, since: number, pendingSince: number, excludeGiftId?: string }, number>
       markDelivered: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
@@ -238,7 +239,7 @@ export interface EntityProfile {
 /** What billing sends its email through: the backend's own email. */
 export type BillingEmail = Pick<Email, 'sendTemplate'> & {
   /** The soft opt-in a paid checkout joins its customer to (`defineBackend({ email: { topics: { <key>: { softOptIn: true } } } })`). */
-  preferences?: Pick<Email['preferences'], 'softOptIn' | 'topics'>
+  preferences?: Pick<EmailPreferences, 'softOptIn' | 'topics'>
 }
 
 /**

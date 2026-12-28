@@ -59,6 +59,8 @@ A refusal is a `ConvexError` with a stable code (`unauthenticated`, `reauthentic
 
 - Read one with the auto-imported `getBackendError(error)`: branch on `code`, show `message`. It is
   `null` for a crash.
+- `useRateLimit('sendMessage')` says before the call whether it would be `rate_limited`, and for how many
+  seconds. The refusal still needs handling.
 - Refuse with `throw backendError(code, data)` from `nuxt-backend/server`. `data.message` is for the
   person; a third argument is for the log.
 - Codes: https://nuxt-backend.dev/docs/reference/backend/errors.
@@ -122,15 +124,14 @@ Several of these are Convex components the app mounts itself: install it, delete
 - [Handle errors](https://nuxt-backend.dev/docs/build/data/read-write/errors): Find out why a call was refused with getBackendError, show the right message or the way out, and refuse calls in your own functions with the same codes. Reach for `nuxt-backend/server`.
 - [Keep counts and sums](https://nuxt-backend.dev/docs/build/data/read-write/aggregates): Show how many rows there are, or what they add up to, without reading them all: an aggregate that your writes keep up to date, and a counter that many people can change at once.
 - [Show who is here](https://nuxt-backend.dev/docs/build/data/read-write/presence): Show the other people who have the same page open: useRoomPresence lists them live with their names and pictures, and your backend decides who may enter each room. Reach for `nuxt-backend/data`.
-- [Query and update data](https://nuxt-backend.dev/docs/build/data/read-write): Read live data in Vue with useQuery, write with useMutation, show a change before the server answers, call actions, load long lists a page at a time, search, and ride out a dropped connection. Reach for `nuxt-backend/data`.
+- [Query and update data](https://nuxt-backend.dev/docs/build/data/read-write): Read live data in Vue with useQuery, write with useMutation, and show a change before the server answers. Also call actions, load long lists a page at a time, search, and show when the connection drops. Reach for `nuxt-backend/data`.
 - [Accept checked uploads](https://nuxt-backend.dev/docs/build/data/files/checked-uploads): Set which files your app keeps and how many, take large files through an upload URL or the ready-made field, shrink phone photos in the browser, and check what a photo shows before you keep it.
-- [Show images](https://nuxt-backend.dev/docs/build/data/files/images): Show a stored image with StorageImage, resize it for each page with NuxtImg, or hand out a link to a private file that stops working after a while.
 - [Share by link](https://nuxt-backend.dev/docs/build/data/files/share-links): Let a person share one of their rows with anyone who has the link: turn the link on and off, show the row on a public page with a preview image, and credit the sharer when a reader signs up.
-- [Files](https://nuxt-backend.dev/docs/build/data/files): Let people upload photos and files, keep each one with the row it belongs to, give it an end, and know what is cleaned up for you: forgotten uploads, and everything a deleted account leaves behind.
-- [Delete old data on a schedule](https://nuxt-backend.dev/docs/build/data/retention): Keep rows only as long as you need them: a retention rule deletes a table's old rows every night, in small batches, with the files that belong to them. Also how to store a secret token safely.
+- [Files](https://nuxt-backend.dev/docs/build/data/files): Let people upload photos and files, keep each one with the row it belongs to, show images in the right size, give out links that end, and know what is cleaned up for you.
+- [Delete old data on a schedule](https://nuxt-backend.dev/docs/build/data/retention): Keep rows only as long as you need them: a retention rule deletes a table's old rows every night, in small batches, with the files that belong to them. This page also shows how to store a secret token safely.
 - [Run a durable workflow](https://nuxt-backend.dev/docs/build/data/jobs/workflows): Run work of several steps that must all happen, with waits of minutes or days between them. A workflow remembers what is done, survives restarts and deploys, and shows its progress live on a page. Reach for `nuxt-backend/data`.
 - [Migrate data](https://nuxt-backend.dev/docs/build/data/jobs/migrations): Change rows that already exist while the app keeps running: try the migration first, run it in batches, continue where it stopped, and then make a new field required without blocking the deploy.
-- [Background work](https://nuxt-backend.dev/docs/build/data/jobs): Run work after the request is over: once and later, on a schedule, many jobs a few at a time, or not at all because the answer is already cached. And see what the package runs by itself.
+- [Background work](https://nuxt-backend.dev/docs/build/data/jobs): Run work after the request is over: once and later, on a schedule, or many jobs a few at a time. Also cache a slow call, and see what the package runs by itself.
 - [Convex](https://nuxt-backend.dev/docs/build/data/convex): Set up Convex, the service that runs your database and functions: the account, the region, development and production, the keys, adding a component, and what it costs.
 <!-- /generated:tasks -->
 

@@ -1,6 +1,7 @@
 import type { Nuxt } from '@nuxt/schema'
-import type { ModuleCustomTab, NuxtDevtoolsServerContext } from '@nuxt/devtools-kit/types'
+import type { NUXT_DEVTOOLS_GROUP_ID } from '@nuxt/devtools-kit'
 import type { ClientFunctions, DevtoolsServerInfo, ServerFunctions } from './rpc-types'
+import { logger } from '../nuxt/logger'
 import { proxyDevtoolsPanel, serveDevtoolsPanel } from './serve'
 
 export interface DevtoolsRegistration {
@@ -14,55 +15,51 @@ export interface DevtoolsRegistration {
   rpc: { namespace: string, functions: ServerFunctions }
 }
 
-/** Server-to-panel calls. No-ops until DevTools is initialized. */
+/** Server-to-panel calls. No-ops until DevTools is ready. */
 export interface DevtoolsHandle {
   broadcast: {
     onInfo(info: DevtoolsServerInfo): void
   }
 }
 
+/** The dock group of Nuxt DevTools' own tabs. The kit's constant, by type: nothing here loads the kit. */
+const NUXT_GROUP: typeof NUXT_DEVTOOLS_GROUP_ID = 'nuxt'
+
 /**
- * Wire the panel into Nuxt DevTools: serve it, register its tab, extend the
- * server RPC.
+ * Wire the panel into Nuxt DevTools 4: serve it, register its dock, answer
+ * its calls.
  *
- * It talks to DevTools through the hooks `@nuxt/devtools` itself calls — the
- * same ones `@nuxt/devtools-kit`'s `addCustomTab` and `extendServerRpc`
- * register — so the kit is a type-only dependency and never ships to
- * production installs. DevTools 3 is what Nuxt 4 installs; DevTools 4 (beta)
- * still calls both hooks, as its compatibility layer for tabs registered this
- * way.
+ * All of it goes through the `devtools:ready` hook that DevTools calls with
+ * its context, so `@nuxt/devtools-kit` is a type-only dependency and never
+ * ships to production installs. DevTools 3 has no such hook: there the
+ * terminal says which version the tab needs.
  */
 export function registerDevtools(nuxt: Nuxt, registration: DevtoolsRegistration): DevtoolsHandle {
-  const { route, staticDir, proxyPort } = registration
+  const { tab, route, staticDir, proxyPort } = registration
   if (staticDir) serveDevtoolsPanel(nuxt, route, staticDir)
   else proxyDevtoolsPanel(nuxt, route, proxyPort)
 
-  // What `extendServerRpc` hands back that this module uses: the push to open panels.
-  let rpc: { broadcast: { onInfo: { asEvent(info: DevtoolsServerInfo): unknown } } } | null = null
-  // DevTools sets `nuxt.devtools` before it calls this hook.
-  nuxt.hook('devtools:initialized', () => {
-    const devtools = (nuxt as Nuxt & { devtools?: NuxtDevtoolsServerContext }).devtools
-    rpc = devtools?.extendServerRpc<ClientFunctions, ServerFunctions>(registration.rpc.namespace, registration.rpc.functions) ?? null
-  })
+  let push: ((info: DevtoolsServerInfo) => void) | undefined
+  nuxt.hook('devtools:ready', (devtools) => {
+    const { rpc } = devtools.scope(registration.rpc.namespace)
+    for (const [name, handler] of Object.entries(registration.rpc.functions)) rpc.register({ name, type: 'action', handler })
+    // Every open page hears a broadcast; only this panel has the function, and none answers.
+    push = info => void rpc.broadcast({ method: 'onInfo' satisfies keyof ClientFunctions, args: [info], event: true, optional: true })
 
-  nuxt.hook('devtools:customTabs', (tabs: ModuleCustomTab[]) => {
-    tabs.push({
-      name: registration.tab.name,
-      title: registration.tab.title,
-      icon: registration.tab.icon,
-      // Beside the server tabs (routes, tasks, storage) rather than in the
-      // Modules group, which DevTools folds behind its overflow menu.
+    devtools.docks.register({
+      id: tab.name,
+      title: tab.title,
+      icon: tab.icon,
+      type: 'iframe',
+      url: route,
+      groupId: NUXT_GROUP,
+      // Beside the server tabs (routes, tasks, storage) rather than among the modules'.
       category: 'server',
-      view: { type: 'iframe', src: route },
     })
   })
+  nuxt.hook('devtools:initialized', ({ version }) => {
+    if (Number.parseInt(version) < 4) logger.warn(`The Backend tab needs Nuxt DevTools 4, and this app has ${version}. Update \`@nuxt/devtools\` to see it.`)
+  })
 
-  return {
-    broadcast: {
-      onInfo(info) {
-        // The panel may not be open, and an event needs no answer.
-        void rpc?.broadcast.onInfo.asEvent(info)
-      },
-    },
-  }
+  return { broadcast: { onInfo: info => push?.(info) } }
 }

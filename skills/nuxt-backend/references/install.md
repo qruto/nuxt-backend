@@ -186,7 +186,7 @@ findings in [CLI](https://nuxt-backend.dev/raw/docs/reference/cli.md).
   run `npx convex login` in their own terminal; it offers to link the existing deployment.
 - What turns on the rest: an email provider key (`EMAIL_API_KEY`, then `EMAIL_FROM`) and a
   billing token (`BILLING_ACCESS_TOKEN`), each put into `.env.local` by the user and pushed with
-  `npx nuxt-backend env push`. [Configuration](https://nuxt-backend.dev/docs/reference/configuration)
+  `npx nuxt-backend env push`. [Configuration](https://nuxt-backend.dev/docs/reference/configuration/module-options#where-each-setting-lives)
   lists every value and what its absence does.
 - For production: `npx nuxt-backend doctor --prod` checks the production deployment, and
   [Deployment](https://nuxt-backend.dev/docs/ship/deploy) covers the build.

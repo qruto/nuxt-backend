@@ -118,10 +118,12 @@ await cancelPlanChange() // take back a change that waits for the period's end
 
 Creem can't keep a change for later. There, a change from yearly to monthly is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
 
-Say what will happen before you call it. `useWorkspaceBilling()` is the ready-made section without its markup, confirmation included:
+Say what will happen before you call it. `useWorkspaceBilling()`, from `#backend/headless`, is the ready-made section without its markup, confirmation included:
 
 ```vue [app/components/ChangePlan.vue]
 <script setup lang="ts">
+import { useWorkspaceBilling } from '#backend/headless'
+
 const { change } = useWorkspaceBilling()
 </script>
 
@@ -141,7 +143,7 @@ const { change } = useWorkspaceBilling()
 </template>
 ```
 
-`change.targets` has every price this person can switch to. `change.when` says what the switch does, in their language. Prefer your own words? `changeOf({ plan, interval })` returns the facts: whether it applies now, and what is paid.
+`change.targets` has every price this person can switch to. `change.when` says what the switch does, in their language. To write your own words, call `changeOf({ plan, interval })`. It returns the facts: whether it applies now, and what is paid.
 
 ## Cancel and keep
 
@@ -183,7 +185,7 @@ If every try fails, the plan ends and the workspace goes back to the free plan.
 
 ## Trials
 
-A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provider takes the card at checkout and charges it when the trial ends. Each person gets one, however many workspaces they own. It counts once it has started, also when they cancel before the first payment. A declined card doesn't use it up.
+A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provider takes the card at checkout and charges it when the trial ends. Each person gets one, however many workspaces they own. It counts once it has started, even when they cancel before the first payment. A declined card doesn't use it up.
 
 The pricing page offers the trial only to visitors and to people who can still have one. On a page of yours, show it while `useBilling().canTrial` is `true`. For a longer trial for a partner, see [a different trial or discount](/docs/build/billing/subscriptions/checkout#a-different-trial-or-discount-from-the-server).
 
@@ -193,9 +195,12 @@ The pricing page offers the trial only to visitors and to people who can still h
 
 ## Good to know
 
-- **Each action can be refused.** It throws, and the reason is also in `error`. The [codes](/docs/reference/backend/errors#invalid_input) are `invalid_input` for a change that makes no sense, such as cancelling twice or moving to a retired plan, `forbidden` for someone who may not, and `unavailable` while [purchases are paused](/docs/operate/flags#kill-switches) or the provider can't do it.
+- **Each action can be refused.** It throws, and the reason is also in `error`. The [codes](/docs/reference/backend/errors#invalid_input) are:
+  - `invalid_input` for a change that makes no sense, such as cancelling twice or moving to a retired plan.
+  - `forbidden` for someone who may not change the plan.
+  - `unavailable` while [purchases are paused](/docs/operate/flags#kill-switches), or when the provider can't do it.
 - **Moving to the free plan** is a cancellation, not a change of plan.
-- **Several plans at once?** With `multipleSubscriptions: true`, pass `subscriptionId` to each action. The ids are on `subscriptions`.
+- **With several plans at once** (`multipleSubscriptions: true`), pass `subscriptionId` to each action. The ids are on `subscriptions`.
 - **Every change is recorded** on the [activity trail](/docs/build/billing/events#on-the-activity-trail).
 
 ## Test it

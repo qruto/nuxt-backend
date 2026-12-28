@@ -153,6 +153,17 @@ overrides:
   # 14.0.6. js-beautify loads glob only in its CLI, which the test utils never
   # run, and glob 14 keeps `globSync`. Remove when js-beautify allows ^14.
   'js-beautify>glob': ^14.0.7
+  # @mapbox/node-pre-gyp@2.0.3 (latest; via @vercel/nft, Nitro's file tracer)
+  # asks for tar ^7.4.0, and the advisories against tar 7 are fixed only in 8.
+  # nft loads node-pre-gyp for `find()` alone; only its install and package
+  # commands load tar, and nothing here runs them. Remove when node-pre-gyp
+  # allows ^8.
+  '@mapbox/node-pre-gyp>tar': ^8.0.2
+  # svgo@4.1.0 (latest; via cssnano and webpack's minimizer) asks for css-select
+  # ^6 and css-what ^7, whose fixes are in css-select 7 (domutils 4) and
+  # css-what 8. Remove when svgo allows both.
+  'svgo>css-select': ^7.0.0
+  'svgo>css-what': ^8.1.0
 
 # better-auth declares an optional vitest ^4 peer (for its test utils, which this
 # repository never imports). Unmatched, pnpm auto-installed a second vitest 4.1.11

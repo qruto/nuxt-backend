@@ -362,19 +362,19 @@ describe('the capabilities in the docs', () => {
   // the registry's of today: these pins skip it until the unit lands.
   const pinned = (route: string) => !aheadOfCode(contentFile(route))
 
-  it('names every capability on the concept page', () => {
-    if (!pinned('/docs/start/concepts/capabilities')) return
-    const page = read(contentFile('/docs/start/concepts/capabilities'))
+  it('names every capability on its page', () => {
+    if (!pinned('/docs/reference/capabilities')) return
+    const page = read(contentFile('/docs/reference/capabilities'))
     for (const name of CAPABILITY_NAMES) expect(page, name).toContain(`\`${name}\``)
   })
 
   it('says what each state means, and its light, in the registry\'s words wherever the docs list them', () => {
     const rows = CAPABILITY_STATES.map(state => `| \`${state}\` | ${CAPABILITY_STATE_MEANING[state].light} | ${CAPABILITY_STATE_MEANING[state].means} |`)
-    for (const page of ['/docs/start/concepts/capabilities', '/docs/reference/capabilities'].filter(pinned)) {
-      for (const row of rows) expect(read(contentFile(page)), page).toContain(row)
+    if (pinned('/docs/reference/capabilities')) {
+      for (const row of rows) expect(read(contentFile('/docs/reference/capabilities'))).toContain(row)
     }
     const lights = CAPABILITY_STATES.map(state => CAPABILITY_STATE_MEANING[state].light)
     if (pinned('/docs/reference/cli')) expect(read(contentFile('/docs/reference/cli'))).toContain(`in ${lights.slice(0, -1).join(', ')} and ${lights.at(-1)} on a terminal`)
-    if (pinned('/docs/start/devtools')) expect(read(contentFile('/docs/start/devtools'))).toContain(CAPABILITY_STATES.map(state => `${CAPABILITY_STATE_MEANING[state].light} ${state}`).join(', '))
+    if (pinned('/docs/start/dev-loop')) expect(read(contentFile('/docs/start/dev-loop'))).toContain(CAPABILITY_STATES.map(state => `${CAPABILITY_STATE_MEANING[state].light} ${state}`).join(', '))
   })
 })

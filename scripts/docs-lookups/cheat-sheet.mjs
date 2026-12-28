@@ -12,11 +12,11 @@ import { errorSummary } from './errors.mjs'
 import { blocks, code, codes, link, table } from './markdown.mjs'
 import { returnShape } from './nuxt.mjs'
 import { PAGES } from './paths.mjs'
-import { registeredComposables } from './registry.mjs'
+import { headlessComposables, registeredComposables } from './registry.mjs'
 
-/** Every composable with the names it returns. */
-function composables() {
-  return table(['Composable', 'Returns'], registeredComposables()
+/** Every composable of a list with the names it returns. */
+function returns(composables) {
+  return table(['Composable', 'Returns'], composables
     .filter(({ name }) => name.startsWith('use'))
     .map(({ name, file }) => {
       const shape = returnShape(name, file)
@@ -45,7 +45,10 @@ function commands() {
 export function cheatSheet() {
   return blocks(
     '## Composables',
-    composables(),
+    returns(registeredComposables()),
+    '## Headless composables',
+    'Import them from `#backend/headless`.',
+    returns(headlessComposables()),
     '## Backend helpers',
     table(['Helper', 'Import'], setupHelpers().map(({ name, path }) => [code(name), code(path)])),
     '## CLI',

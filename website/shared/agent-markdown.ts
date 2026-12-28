@@ -86,7 +86,7 @@ const HOME_FILLERS: Fillers = {
   ],
   'home-capabilities': () => [
     ['h2', {}, 'Everything behind a client app'],
-    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/start/concepts/capabilities', 'capabilities'), ', each a part of the backend a product needs before its first user signs in:'],
+    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/reference/capabilities', 'capabilities'), ', each a part of the backend a product needs before its first user signs in:'],
     ['ul', {}, ...HOME_CAPABILITIES.map(entry => item(link(entry.docs, entry.title), `: ${entry.gives}${entry.status === 'available' ? '' : ` (${entry.status})`}.`))],
     ['p', {}, 'Under the hood, one API over all of these services; your code calls the package, and the package calls them:'],
     ['ul', {}, ...HOME_SERVICES.map(service => item(service.name, `: ${service.gives}.`))],

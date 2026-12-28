@@ -173,7 +173,7 @@ describe('the account', () => {
     const ada = await flow.signedIn('ada@example.com')
     const admin = await flow.signedIn('root@example.com', { role: 'admin' })
     await json(await flow.post('/admin/remove-user', { userId: ada.userId }, { cookie: admin.cookie }))
-    expect(forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com' })
+    expect(forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com', name: expect.any(String) })
     expect(trail.audit.forgetSubject).not.toHaveBeenCalled()
   })
 })

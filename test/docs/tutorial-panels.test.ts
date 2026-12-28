@@ -72,6 +72,12 @@ function firstMiss(file: string[], parts: string[][]): string[] | null {
   return null
 }
 
+/** The backend files the tutorial copies whole from the finished app: `cp ../panels-finished/backend/{a,b}.ts`. */
+function copiedBackendFiles(): string[] {
+  return walk(TUTORIAL, ['.md']).flatMap(file => [...read(file).matchAll(/panels-finished\/backend\/(?:\{([\w.,]+)\}|([\w.]+))\.ts\b/g)]
+    .flatMap(([, many, one]) => (many ?? one!).split(',').map(name => `${name}.ts`)))
+}
+
 const blocks = labelledBlocks()
 const checked = blocks.filter(block => !UNCOMMITTED.has(block.path))
 
@@ -88,6 +94,18 @@ describe('the tutorial\'s file listings', () => {
     expect(parts.length, 'a listing with no code').toBeGreaterThan(0)
     const miss = firstMiss(code(read(file).split('\n')), parts)
     expect(miss?.join('\n') ?? null, `not a run of ${file}, in order`).toBeNull()
+  })
+
+  it('copy no backend file without the files it imports', () => {
+    const copied = copiedBackendFiles()
+    expect(copied.length).toBeGreaterThan(4)
+    const written = new Set([...copied, ...checked.map(block => block.path.replace('backend/', ''))])
+    const missing = copied.flatMap(file => [...read(`${TEMPLATE}/backend/${file}`).matchAll(/from '\.\/([\w.]+)'/g)]
+      .map(([, name]) => `${name}.ts`)
+      // What the CLI writes into every app.
+      .filter(name => !name.endsWith('.generated.ts') && !written.has(name))
+      .map(name => `${file} imports ${name}`))
+    expect(missing).toEqual([])
   })
 
   it('label no file but .env.local that the template does not commit', () => {

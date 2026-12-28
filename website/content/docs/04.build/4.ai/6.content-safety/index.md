@@ -9,12 +9,12 @@ navigation:
   icon: i-lucide-shield-alert
 ---
 
-When people can type prompts and upload photos, some of it will break your rules. You can do three things about it: check content before it is used, let people report what slips through, and decide about the reports.
+When people can type prompts and upload photos, some of what they send will break your rules. You can do three things about it: check content before it is used, let people report what slips through, and decide about the reports.
 
 The check is made by a second model, called a classifier, that reads content and says what is wrong with it. It needs the [`ai` key](/docs/build/ai#turn-it-on).
 
 ::warning
-A classifier makes mistakes both ways: it misses some harmful content, and flags some that is fine. Keep the report button and a way to appeal. And it only checks what you hand it. **What a model answers or draws isn't checked by itself.** [Check that yourself](#check-what-a-model-made) if your app shows it to others.
+A classifier makes mistakes both ways: it misses some harmful content, and flags some that is fine. Keep the report button and a way to appeal. It also checks only what you give it. **What a model answers or draws isn't checked by itself.** [Check that yourself](#check-what-a-model-made) if your app shows it to others.
 ::
 
 ## Check prompts
@@ -44,39 +44,44 @@ A prompt that isn't allowed is refused with `invalid_input` and the reason `cont
 | On | `moderate` | When it runs |
 |---|---|---|
 | A metered action or a stream | A function that returns `text`, `images` or both | Before any credits are reserved |
-| A chat | `true` | Before the reply. A flagged message gets no reply, is marked as failed, and costs nothing |
+| A chat | `true` | Before the reply. A flagged message costs nothing and is hidden, and a failed reply takes its place |
 | A job | A function, like an action's | As the first step, before the charge. The job fails, and the credits go back |
 
 You pay for each check, not the person. It shows up in your [costs](/docs/build/ai/models#see-what-it-cost).
 
 ### Which classifier reads images
 
-| Your gateway | Classifier | Reads |
+| Your gateway | Text alone | Images, with or without text |
 |---|---|---|
-| Convex | Llama Guard 4 | Text and images |
-| Vercel | `openai/gpt-oss-safeguard-20b` | Text only |
+| Convex | Llama Guard 4 | Llama Guard 4 |
+| Vercel | `openai/gpt-oss-safeguard-20b` | Llama Guard 4 |
+| Vercel, [pinned to the EU](/docs/build/ai/models#pin-inference-to-the-eu) | `openai/gpt-oss-safeguard-20b` | None |
 
-With the second one, a check with images is refused as `unavailable`. It never counts as safe. To check images there, name Llama Guard 4 yourself, `moderation: { model: 'meta-llama/llama-guard-4-12b' }`, or an [image provider](/docs/build/ai/content-safety/providers).
+Nobody serves Llama Guard 4 in the EU. So with `inferenceRegion: 'eu'`, a check with images is refused as `unavailable`. It never counts as safe. Name an [image provider](/docs/build/ai/content-safety/providers) to check images there.
+
+To use another classifier, set `moderation: { model }`.
 
 ## Check uploads
 
-`requireSafe` refuses content that isn't allowed. Call it in an action, before you keep the upload:
+For a file, use `backend.storage.acceptUpload`. It runs your own check first, so nobody can have you pay to check a file that isn't theirs. Then it checks what the image shows, and deletes an upload that is refused ([Check what a photo shows](/docs/build/data/files/checked-uploads#check-what-a-photo-shows)).
 
-```ts [backend/photos.ts]
+For anything else, call `requireSafe` in an action. It refuses content that isn't allowed:
+
+```ts [backend/comics.ts]
 import { v } from 'convex/values'
 import { backend, user } from './backend'
 
-export const check = user.action({
-  args: { storageId: v.string() },
+export const checkTitle = user.action({
+  args: { title: v.string() },
   returns: v.null(),
-  handler: async (ctx, { storageId }) => {
-    await backend.ai.requireSafe(ctx, { images: [storageId] })
+  handler: async (ctx, { title }) => {
+    await backend.ai.requireSafe(ctx, { text: title })
     return null
   },
 })
 ```
 
-`backend.storage.acceptUpload` does this for you, and deletes an upload that is refused ([Check what a photo shows](/docs/build/data/files/checked-uploads#check-what-a-photo-shows)).
+It takes `images` too, by file id. Make sure first that the caller may use the file.
 
 To decide yourself, use `backend.ai.moderate()`. It returns the result instead of refusing:
 
@@ -127,9 +132,9 @@ ai: {
 },
 ```
 
-- **`block`** lists what is refused. Anything else is let through, and recorded. Use Llama Guard's codes [`S1` to `S14`](https://www.llama.com/docs/model-cards-and-prompt-formats/llama-guard-4/), or the [shared names](/docs/build/ai/content-safety/providers#read-the-categories) such as `hate`. Anything flagged without a code we know is always refused.
+- **`block`** lists what is refused. Anything else is let through, and recorded. Use Llama Guard's codes [`S1` to `S14`](https://www.llama.com/docs/model-cards-and-prompt-formats/llama-guard-4/), or the [shared names](/docs/build/ai/content-safety/providers#read-the-categories) such as `hate`. Anything flagged without a code the package knows is always refused.
 - **`escalate`** lists what an administrator should look at. It stands out in the console's **Moderation** tab, and is logged as an error, so your [monitoring](/docs/operate/monitoring) can alert you. It must be in `block` too.
-- **`log`** says how long to keep a record of each flag, with `DAY` from `nuxt-backend/server`: 183 days if you leave it out, which is the six months the EU's Digital Services Act gives people to complain. `false` keeps none, and then `escalate` can't be used.
+- **`log`** says how long to keep a record of each flag, with `DAY` from `nuxt-backend/server`. Left out, it is 183 days, the six months the EU's Digital Services Act gives people to complain. `false` keeps none, and then `escalate` can't be used.
 
 A record says what kind of content it was, who it came from and what was decided. It never holds the content itself.
 
@@ -178,6 +183,8 @@ The [admin console](/docs/build/auth/admin) then has a **Reports** tab, at `/adm
 Each decision needs a recent sign-in and is recorded in the [activity](/docs/build/auth/admin/audit-log).
 
 ## Let people report content
+
+Put a button next to what people may report:
 
 ```vue [app/components/ReportButton.vue]
 <script setup lang="ts">

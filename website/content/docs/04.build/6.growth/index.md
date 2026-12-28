@@ -30,15 +30,11 @@ You need none of this on the first day. Take each part when its moment comes: a 
 
 ::card-group
   :::card{icon="i-lucide-badge-percent" title="Run a promotion" to="/docs/build/growth/offers"}
-  A discount with its real end date, by code or by your server.
-  :::
-
-  :::card{icon="i-lucide-link" title="Share campaign links" to="/docs/build/growth/offers/campaign-links"}
-  A pricing link that carries a discount and says where people came from.
+  A discount with its real end date, by code, by [a campaign link](/docs/build/growth/offers#share-campaign-links) or by your server.
   :::
 
   :::card{icon="i-lucide-gift" title="Send, receive and manage gifts" to="/docs/build/growth/offers/gifts"}
-  Credits that one person buys for another.
+  Credits or a plan that one person buys for another.
   :::
 
   :::card{icon="i-lucide-calendar-heart" title="Gift a plan as a pass" to="/docs/build/growth/offers/plan-passes"}
@@ -53,7 +49,7 @@ You need none of this on the first day. Take each part when its moment comes: a 
 ## Engage
 
 ::card-group
-  :::card{icon="i-lucide-sparkles" title="Guide people to their first result" to="/docs/build/growth/engage/activation"}
+  :::card{icon="i-lucide-sparkles" title="Guide people to their first result" to="/docs/build/growth/engage#guide-people-to-their-first-result"}
   A short welcome and a checklist that ticks itself off.
   :::
 
@@ -66,7 +62,7 @@ You need none of this on the first day. Take each part when its moment comes: a 
   :::
 
   :::card{icon="i-lucide-door-closed" title="Handle cancellations" to="/docs/build/growth/engage/cancel-flow"}
-  One question, one offer, and a clean way out.
+  One question, one offer to stay, and the cancellation.
   :::
 ::
 
@@ -74,20 +70,11 @@ You need none of this on the first day. Take each part when its moment comes: a 
 
 ::card-group
   :::card{icon="i-lucide-filter" title="Measure growth" to="/docs/build/growth/measure"}
-  From the waitlist to the first payment, and where people came from.
+  From the waitlist to the first payment, where people came from, and [what you earn](/docs/build/growth/measure#revenue).
   :::
 
-  :::card{icon="i-lucide-chart-line" title="See what you earn" to="/docs/build/growth/measure#revenue"}
-  Recurring revenue, subscriptions that start and end, and what people use.
-  :::
 ::
 
 ## The rules they keep
 
-- **Offers** show their real end date and the regular price.
-- **Sharing** says openly that the sharer gains from it. Your app never emails a stranger for a user.
-- **Marketing email** goes only to people who opted in, has a way out, and stops after six months of silence.
-- **Cancelling** takes one step. An offer to stay is one extra step that people can skip.
-- **Gifts and rewards** are credits or time, never money.
-
-[Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features) says why. [Subscription law](/docs/ship/compliance/subscriptions) and [email law](/docs/ship/compliance/email-law) name the laws behind them. This is not legal advice: check what applies where you sell.
+Offers show their real end date, marketing goes only to people who asked for it, and cancelling takes one step. [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features) has the whole list. [Subscription law](/docs/ship/compliance/subscriptions) and [email law](/docs/ship/compliance/email-law) name the laws behind them. This is not legal advice: check what applies where you sell.

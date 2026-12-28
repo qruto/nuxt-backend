@@ -11,8 +11,8 @@ import type { BackendError } from '../../core/utils/backend-error'
 /**
  * "Confirm it's you": the dialog a sensitive action opens when the server
  * refuses it as `reauthentication_required`. The person signs in again
- * with a passkey, or with a code emailed to the account's own address, and
- * the action runs once more (`useReauthentication().withReauthentication`).
+ * with a passkey, or with a code emailed to the account's own address (then
+ * the authenticator app's code, for an account with one), and the action runs once more (`useReauthentication().withReauthentication`).
  * The code request passes the bot check as the sign-in form's does: when
  * the challenge asks for a click, its widget shows inside this dialog,
  * where the person can reach it.
@@ -144,11 +144,18 @@ const cancel = () => reauth.cancel()
       <ReauthenticatePasskey :flow="reauth" />
     </slot>
     <slot
-      v-else
+      v-else-if="reauth.step.value === 'verify-code'"
       name="verify-code"
       v-bind="reauth"
     >
       <ReauthenticateCode :flow="reauth" />
+    </slot>
+    <slot
+      v-else
+      name="two-factor"
+      v-bind="reauth"
+    >
+      <ReauthenticateTwoFactor :flow="reauth" />
     </slot>
     <slot
       v-if="errorText"

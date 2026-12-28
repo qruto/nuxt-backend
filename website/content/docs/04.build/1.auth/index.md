@@ -1,6 +1,6 @@
 ---
 title: "Auth, accounts and workspaces"
-description: "Who a person is and what they may do: sign-in with email codes and passkeys, protected pages and functions, roles, accounts people export and delete themselves, shared workspaces, and an admin console."
+description: "Sign people in with email codes and passkeys, and protect your pages and backend functions. Accounts, shared workspaces and an admin console come with it."
 kind: landing
 playground: /login
 api: /docs/reference/api/auth
@@ -47,10 +47,10 @@ A signed-out caller is refused before the handler runs. While you develop, sign-
 
 ## How it fits together
 
-Auth runs inside your own Convex deployment, on [Better Auth](https://www.better-auth.com). Accounts, sessions and workspaces live in the package's own tables next to your data, and no other auth service is involved.
+Auth runs inside your own Convex deployment, on [Better Auth](https://www.better-auth.com). It stores accounts, sessions and workspaces in the package's own tables next to your data, and no other auth service is involved.
 
 1. **Sign in.** `/login` asks for an address, emails a code, then offers to save a passkey. The first sign-in creates the account and its personal workspace.
-2. **Work in a workspace.** Every account has at least one. The one a person is working in now is the **active workspace**, and their session carries it.
+2. **Work in a workspace.** Every account has at least one. The one a person is working in now is the **active workspace**, and their session records which one that is.
 3. **Protect.** `definePageMeta({ auth })` guards a page, and the three builders guard a function.
 4. **Let people manage themselves.** They edit their profile, remove devices, export their data and delete their account without asking you.
 5. **Run it.** Administrators find accounts, review activity and open the app to new people at `/admin`.
@@ -71,11 +71,11 @@ Auth runs inside your own Convex deployment, on [Better Auth](https://www.better
   :::
 
   :::card{icon="i-lucide-lock-keyhole" title="Control access" to="/docs/build/auth/access"}
-  Roles, [page rules](/docs/build/auth/access/pages), [function builders](/docs/build/auth/access/functions) and [a recent sign-in](/docs/build/auth/access/step-up) for sensitive actions.
+  Roles, [page rules](/docs/build/auth/access/pages), [function builders](/docs/build/auth/access#protect-backend-functions) and [a recent sign-in](/docs/build/auth/access/step-up) for sensitive actions.
   :::
 
   :::card{icon="i-lucide-circle-user" title="Accounts" to="/docs/build/auth/accounts"}
-  Profiles, [passkeys and devices](/docs/build/auth/accounts/security), [export and deletion](/docs/build/auth/accounts/data), and [consents](/docs/build/auth/accounts/consents).
+  Profiles, [passkeys and devices](/docs/build/auth/accounts#manage-passkeys-and-sessions), [export and deletion](/docs/build/auth/accounts/data), and [consents](/docs/build/auth/accounts/consents).
   :::
 
   :::card{icon="i-lucide-users" title="Workspaces" to="/docs/build/auth/workspaces"}
@@ -83,7 +83,7 @@ Auth runs inside your own Convex deployment, on [Better Auth](https://www.better
   :::
 
   :::card{icon="i-lucide-user-cog" title="Admin console" to="/docs/build/auth/admin"}
-  Every account and workspace at `/admin`, the [activity trail](/docs/build/auth/admin/audit-log), and [tabs of your own](/docs/build/auth/admin/custom-tabs).
+  Every account and workspace at `/admin`, the [activity trail](/docs/build/auth/admin/audit-log), and [tabs of your own](/docs/build/auth/admin#add-your-own-admin-tabs).
   :::
 
   :::card{icon="i-lucide-settings-2" title="Set up and hooks" to="/docs/build/auth/setup"}

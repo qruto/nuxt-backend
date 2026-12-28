@@ -4,7 +4,7 @@ import { deploymentEnvId, finding, type FindingId, type PreflightFinding } from 
 import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from '../../convex/core/capabilities/gateway-route'
 import { backendFileName } from '../../backend-file'
 import { aiFeatures, checksImages, chosenGateways, chosenRoutes, moderationProviders, mountsComponent, type NamedModerationProvider, namesModerationModel, type NamedGateway, namedModels, pinnedRegion } from '../../named-models'
-import { DEFAULT_MODERATION_MODEL, routeKeyFor } from '../../convex/ai/model-id'
+import { routeKeyFor } from '../../convex/ai/model-id'
 import type { ProductionPosture } from '../../cli/posture'
 
 /** `a`, `a and b`, `a, b and c`. */
@@ -354,33 +354,23 @@ function answeringGateway(order: readonly NamedGateway[], { keyed, convex }: { k
 }
 
 /**
- * Whether the backend's image checks can run: the default classifier
- * follows the gateway that answers, and the Vercel AI Gateway's
- * (gpt-oss-safeguard) reads text only, so a check with images there is
- * refused as unchecked. A classifier the app names is its
- * own call; a backend that checks no images needs nothing.
+ * Whether the backend's image checks can run. The default classifier reads
+ * images through either gateway, but has no host in a pinned region, where a
+ * check with images is refused as unchecked. A classifier or an image
+ * provider the app names is its own call; a backend that checks no images
+ * needs nothing.
  */
-export function moderationImagesFinding(rootDir: string, deployed: readonly string[], { cloud, linked, prod }: { cloud: boolean, linked: boolean, prod: boolean }): PreflightFinding {
+export function moderationImagesFinding(rootDir: string): PreflightFinding {
   const id = 'ai-moderation-images'
   if (!checksImages(rootDir)) return finding(id, 'pass', 'No backend file checks images with the safety classifier.')
   if (namesModerationModel(rootDir)) return finding(id, 'pass', 'The backend checks images with the classifier it names in defineBackend({ ai: { moderation: { model } } }).')
-  const order = chosenGateways(rootDir)
-  const routes = chosenRoutes(rootDir)
-  if (order === 'unread' || routes === 'unread') return finding(id, 'pass', `${GATEWAY_ORDER_UNREAD}, so which classifier checks the backend's images is not known.`)
-  const pinned = pinnedRegion(rootDir) !== undefined
-  const convex = (cloud || linked || prod) && convexGatewayProviderInstalled(rootDir)
-  // A route for the default classifier's id goes before defineBackend({ ai: { gateway } })'s order.
-  const routed = routes ? routeKeyFor(DEFAULT_MODERATION_MODEL, routes) : undefined
-  const classifierOrder = routed === undefined ? order ?? ['convex', 'vercel'] : routes![routed]!
-  const answers = pinned ? 'vercel' : answeringGateway(classifierOrder, { keyed: deployed.includes('AI_GATEWAY_API_KEY'), convex })
-  if (answers !== 'vercel') return finding(id, 'pass', 'The backend checks images with Llama Guard 4, through the Convex AI Gateway, which reads them.')
+  if (moderationProviders(rootDir).some(provider => provider.id === 'azure-content-safety')) return finding(id, 'pass', 'The backend checks images with the provider it names in defineBackend({ ai: { moderation: { contentSafety } } }).')
+  if (pinnedRegion(rootDir) === undefined) return finding(id, 'pass', 'The backend checks images with Llama Guard 4, which either gateway serves.')
   return finding(
     id,
     'warn',
-    `The backend checks images, but its default safety classifier goes through the Vercel AI Gateway here${pinned ? ' (inference is pinned to a region)' : ''}, where it is openai/gpt-oss-safeguard-20b, which reads text only, so every check with images is refused as unchecked.`,
-    pinned
-      ? `Name a classifier that reads images and that a host in the region serves, in defineBackend({ ai: { moderation: { model } } }), or an image provider in moderation.contentSafety.`
-      : `Name a classifier that reads images: defineBackend({ ai: { moderation: { model: '${DEFAULT_MODERATION_MODEL}' } } }), which either gateway serves.`,
+    'The backend checks images, but it pins inference to a region, where the default safety classifier is openai/gpt-oss-safeguard-20b, which reads text only: every check with images is refused as unchecked.',
+    'Name an image provider in defineBackend({ ai: { moderation: { contentSafety } } }), or a classifier that reads images and that a host in the region serves, in defineBackend({ ai: { moderation: { model } } }).',
   )
 }
 

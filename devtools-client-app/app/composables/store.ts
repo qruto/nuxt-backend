@@ -20,8 +20,6 @@ import type {
 export type BridgeStatus = 'looking' | 'attached' | 'missing' | 'outdated'
 
 export interface PanelState {
-  /** The DevTools iframe handshake completed. */
-  connected: boolean
   bridge: BridgeStatus
   info: DevtoolsServerInfo | null
   snapshot: BackendDevtoolsSnapshot | null
@@ -63,12 +61,11 @@ export interface PanelRpc {
 
 /**
  * The panel's state and actions, apart from the DevTools kit so they can be
- * tested. `connect` hands it the RPC once the iframe handshake completes;
+ * tested. `connect` hands it the dev server's RPC;
  * `attachBridge` hands it the inspected app's bridge once it is found.
  */
 export function createPanelStore() {
   const state = reactive<PanelState>({
-    connected: false,
     bridge: 'looking',
     info: null,
     snapshot: null,
@@ -94,7 +91,6 @@ export function createPanelStore() {
     state,
     connect(connection: PanelRpc) {
       rpc = connection
-      state.connected = true
     },
     /** The dev server pushed fresh facts. */
     receiveInfo(info: DevtoolsServerInfo) {

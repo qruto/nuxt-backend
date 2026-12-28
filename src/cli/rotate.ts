@@ -7,8 +7,12 @@
  *
  * - `AUTH_SECRET` is versioned (src/convex/core/secrets.ts): the new value
  *   signs from now on, the old one verifies for 30 days, and the session
- *   signing keys rotate with it (`keys:rotate`). A later run retires the
- *   old one once the window passed; `--retire` retires it at once.
+ *   signing keys rotate with it (`keys:rotate`). Convex reads the key set
+ *   afresh at each write of the secret, whose versions its URL names
+ *   (src/convex/auth.config.ts), so it knows a new key before it meets it.
+ *   A later run retires the old one once the window passed; `--retire`
+ *   retires it at once. Authenticator apps move to the new one first
+ *   (./reseal.ts).
  * - `EMAIL_WEBHOOK_SECRET` rotates at the email provider, which signs with
  *   the new and the old secret for 24 hours; the deployment takes the new.
  * - `BILLING_WEBHOOK_SECRET` is reset at the billing provider, through the
@@ -18,7 +22,7 @@
  *   secret in its dashboard only (Stripe, Dodo, Creem), the command says
  *   how and exits 3: it needs a person.
  */
-import { runConvex } from '../convex-cli'
+import { ConvexCliError, runConvex } from '../convex-cli'
 import { AUTH_SECRET_WINDOW_MS, formatAuthSecret, parseAuthSecret, retirementDue, type AuthSecretEntry, type AuthSecrets } from '../convex/core/secrets'
 import { parseSecretList } from '../convex/core/webhook-guard'
 import { deploymentEnvNames, deploymentFlags, generateAuthSecret, setDeploymentEnv } from '../env-push'
@@ -31,6 +35,7 @@ import { billingProviderTarget, keyOwner, readDeployedProvider } from './billing
 import { type Outcome, withContract } from './contract'
 import { noEmailSync, runEmailSync } from './email'
 import { type Failure, refusal } from './failure'
+import { type AuthenticatorStore, authenticatorStore, resealAuthenticators } from './reseal'
 import { targetKeyRefusal } from './target'
 
 /** The secrets `env rotate` rotates. */
@@ -69,9 +74,12 @@ export interface RotateReport {
 export interface RotateDeps {
   getEnv?: (rootDir: string, name: string, prod: boolean) => Promise<string | null>
   setEnv?: (rootDir: string, name: string, value: string, prod: boolean) => Promise<void>
-  runKeys?: (rootDir: string, fn: 'rotate' | 'retire', prod: boolean) => Promise<{ expired?: number, removed?: number }>
+  /** Expire or remove the session signing keys of the secrets before `keyVersion`. */
+  runKeys?: (rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean) => Promise<{ expired?: number, removed?: number }>
   /** The open invite codes and links still hashed under an `AUTH_SECRET` older than `keyVersion` (`access:staleInvites`). */
   staleInvites?: (rootDir: string, keyVersion: number, now: number, prod: boolean) => Promise<{ count: number, more: boolean }>
+  /** Where people's authenticator keys and backup codes are kept, encrypted (`keys:sealed`, `keys:reseal`). */
+  authenticators?: (rootDir: string, prod: boolean) => AuthenticatorStore
   emailSync?: typeof runEmailSync
   /** The provider the deployment sells through: `BILLING_PROVIDER` in the local env for dev and the process env under `--prod`, else the deployment's own. */
   billingProvider?: (rootDir: string, prod: boolean) => Promise<BillingProviderName>
@@ -91,9 +99,19 @@ async function deploymentValue(rootDir: string, name: string, prod: boolean): Pr
   return stdout.trim() || null
 }
 
-async function runKeys(rootDir: string, fn: 'rotate' | 'retire', prod: boolean): Promise<{ expired?: number, removed?: number }> {
-  const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, '{}'])
-  return JSON.parse(stdout) as { expired?: number, removed?: number }
+async function runKeys(rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean): Promise<{ expired?: number, removed?: number }> {
+  const run = async (args: Record<string, unknown>) => {
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, JSON.stringify(args)])
+    return JSON.parse(stdout) as { expired?: number, removed?: number }
+  }
+  try {
+    return await run({ keyVersion })
+  }
+  catch (error) {
+    // A deployment not pushed since 0.7.1 takes no version, and rotates every key: a leaked secret must not wait for a deploy.
+    if (error instanceof Error && error.message.includes('extra field `keyVersion`')) return run({})
+    throw error
+  }
 }
 
 async function staleInvites(rootDir: string, keyVersion: number, now: number, prod: boolean): Promise<{ count: number, more: boolean }> {
@@ -150,9 +168,9 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
     output.steps.push(entry)
     print(`  ${entry.outcome.padEnd(8)} ${entry.step}${entry.note ? ` — ${entry.note}` : ''}`)
   }
-  const keys = async (fn: 'rotate' | 'retire', description: string) => {
+  const keys = async (fn: 'rotate' | 'retire', keyVersion: number, description: string) => {
     if (dryRun) return step({ step: description, outcome: 'planned' })
-    const { expired = 0, removed = 0 } = await deps.runKeys(rootDir, fn, prod)
+    const { expired = 0, removed = 0 } = await deps.runKeys(rootDir, fn, keyVersion, prod)
     step({ step: description, outcome: 'done', note: fn === 'rotate' ? `${expired} expired` : `${removed} removed` })
   }
   return {
@@ -179,8 +197,28 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
         print('  Warning: the open invite codes under the old AUTH_SECRET could not be counted. Any not used since the rotation stop working when it retires.')
       }
     },
-    rotateKeys: () => keys('rotate', 'expire the session signing keys (keys:rotate): the next token is signed with a new key, the old keys stay published'),
-    retireKeys: () => keys('retire', 'remove the session signing keys the rotation expired (keys:retire)'),
+    /**
+     * Before a retirement: authenticator apps and their backup codes move to
+     * the current secret. Without it their accounts could never sign in
+     * again, so a failure stops the retirement; after a leak (`leaked`) it
+     * warns instead, since that secret must not wait.
+     */
+    moveAuthenticators: async (entries: readonly AuthSecretEntry[], leaked: boolean) => {
+      const description = 'encrypt authenticator apps and backup codes with the current AUTH_SECRET (keys:reseal)'
+      if (dryRun) return step({ step: description, outcome: 'planned' })
+      try {
+        const { moved, unreadable } = await resealAuthenticators(deps.authenticators(rootDir, prod), entries)
+        step({ step: description, outcome: 'done', note: `${moved} moved${unreadable > 0 ? `, ${unreadable} no live secret opens` : ''}` })
+      }
+      catch (error) {
+        const why = error instanceof ConvexCliError && error.missingFunction ? 'the deployment runs an older nuxt-backend: push your backend, then run this again' : error instanceof Error ? error.message : String(error)
+        if (!leaked) throw refusal(`The old AUTH_SECRET was not retired, since accounts with an authenticator app would be locked out: ${why}.`)
+        step({ step: description, outcome: 'skipped', note: why })
+        print('  Warning: people who set up an authenticator app before this rotation can\'t sign in with it any more. A passkey still works.')
+      }
+    },
+    rotateKeys: (keyVersion: number) => keys('rotate', keyVersion, 'expire the session signing keys (keys:rotate): the next token is signed with a new key, the old keys stay published'),
+    retireKeys: (keyVersion: number) => keys('retire', keyVersion, 'remove the session signing keys the rotation expired (keys:retire)'),
   }
 }
 
@@ -191,8 +229,10 @@ async function retirePrevious(current: AuthSecrets, steps: ReturnType<typeof aut
     throw refusal(`A rotation is under way: the previous AUTH_SECRET verifies until ${new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()}. Run \`env rotate AUTH_SECRET\` again then to retire it, or now with --retire.`)
   }
   await steps.countStaleInvites(signing.version)
-  // The keys first: none is left encrypted with the secret about to go.
-  await steps.retireKeys()
+  await steps.moveAuthenticators(current.entries!, retire)
+  // The keys first: none is left encrypted with the secret about to go, and
+  // the set Convex reads after the write holds the current one alone.
+  await steps.retireKeys(signing.version)
   await steps.write('retire the previous AUTH_SECRET: the current one alone signs and verifies', formatAuthSecret([signing]))
 }
 
@@ -209,15 +249,17 @@ async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>,
     await retirePrevious(current, steps, { retire, now })
     return { ...output, state: finished }
   }
-  const signing: AuthSecretEntry = { version: versionAt(now), value: deps.newSecret() }
   const kept: AuthSecretEntry = current.entries ? current.entries[0]! : { version: 0, value: current.current }
+  // Always above the one it replaces, whatever clock wrote that: the keys go by the version.
+  const signing: AuthSecretEntry = { version: Math.max(versionAt(now), kept.version + 1), value: deps.newSecret() }
   // The new secret first, so the key made next is encrypted with it; then the keys rotate.
   await steps.write('set a new AUTH_SECRET beside the old one: the new one signs, the old one still verifies', formatAuthSecret([signing, kept]))
-  await steps.rotateKeys()
+  await steps.rotateKeys(signing.version)
   if (retire) {
     // After a leak: the old value stops now. Sessions and links it signed stop with it.
     await steps.countStaleInvites(signing.version)
-    await steps.retireKeys()
+    await steps.moveAuthenticators([signing, kept], true)
+    await steps.retireKeys(signing.version)
     await steps.write('retire the old AUTH_SECRET at once (--retire): sessions and links it signed stop working', formatAuthSecret([signing]))
     return { ...output, state: finished }
   }
@@ -307,6 +349,7 @@ function resolveDeps(deps: RotateDeps): Required<RotateDeps> {
     setEnv: deps.setEnv ?? ((dir, envName, value, isProd) => setDeploymentEnv(dir, envName, value, { prod: isProd })),
     runKeys: deps.runKeys ?? runKeys,
     staleInvites: deps.staleInvites ?? staleInvites,
+    authenticators: deps.authenticators ?? authenticatorStore,
     emailSync: deps.emailSync ?? runEmailSync,
     billingProvider: deps.billingProvider ?? billingProvider,
     resetBillingSecret: deps.resetBillingSecret ?? resetBillingSecret,

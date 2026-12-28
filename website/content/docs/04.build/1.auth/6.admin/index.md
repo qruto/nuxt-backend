@@ -1,6 +1,6 @@
 ---
 title: Run the admin console
-description: "Make yourself an administrator, then use /admin: find accounts, change roles, ban spammers, visit an account to help someone, and see activity, reports, billing and system health in one place."
+description: "Make yourself an administrator, then use /admin to find accounts, change roles, ban spammers and visit an account to help someone. The console also shows activity, reports, billing and system health, and takes tabs of your own."
 kind: how-to
 capability: auth
 api: /docs/reference/api/auth
@@ -49,11 +49,11 @@ No browser can call that function. If your app isn't open to everyone yet, run `
 | Costs | See [what AI costs](/docs/operate/monitoring#ai-cost-per-person), and who spends it. | With `ai` |
 | Analytics | Follow the [growth funnel](/docs/build/growth/measure), and [revenue](/docs/build/growth/measure#revenue) once you bill. | Always |
 | Moderation | See what the [safety check](/docs/build/ai/content-safety#set-a-moderation-policy) flagged. | With `ai` |
-| Webhooks | Check deliveries from your providers and [replay one](/docs/operate/replay). | Always |
+| Webhooks | Check deliveries from your providers and [replay one](/docs/ship/security/webhooks#replay-a-delivery). | Always |
 | Suppressions | Lift a block on an [address that stopped getting email](/docs/build/email/delivery#let-an-address-get-mail-again). | Always |
 | System | See what is connected, and what is missing. | Always |
 
-The last column names a key of `defineBackend`, or the file a tab needs. You can [add tabs of your own](/docs/build/auth/admin/custom-tabs).
+The last column names a key of `defineBackend`, or the file a tab needs. You can [add tabs of your own](#add-your-own-admin-tabs).
 
 ## What an administrator may do
 
@@ -65,8 +65,9 @@ The last column names a key of `defineBackend`, or the file a tab needs. You can
 | Turn email codes back on for a passkey-only account | `/admin/disable-passkey-only` | yes |
 | Sign someone out everywhere | `/admin/revoke-user-sessions` | no, so you can protect an account quickly |
 
-- **A ban signs the person out everywhere** and stops them from signing in until it ends. An email tells them until when, quotes your reason, and says how to contest it. Tick "Don't tell them the reason" only when they must not learn it, as in a fraud investigation: the email then says that you withhold it. The reason stays on the account for administrators.
+- **A ban signs the person out everywhere** and stops them from signing in until it ends. An email tells them until when, quotes your reason, and says how to contest it.
 - **Write the reason for the person.** Say what they did and which of your terms or which law it breaks. The EU's Digital Services Act asks for this when you suspend someone over what they posted ([Moderation](/docs/ship/compliance/moderation)).
+- **Tick "Don't tell them the reason" only when they must not learn it,** as in a fraud investigation. The email then says that you withhold it. The reason stays on the account for administrators.
 - **You can't change your own role or ban yourself,** and you can't visit another administrator.
 - **You can't change a workspace directly.** Visit one of its members instead.
 - **Everything is rate limited and recorded,** so a stolen session can't ban a thousand accounts, and the trail shows who did what.
@@ -77,7 +78,7 @@ Before you turn email codes back on for someone who lost their passkey, check th
 
 ## Visit an account
 
-To help someone, you often need to see what they see. "Impersonate" in the Users tab turns your session into a visit to their account. You see the app exactly as they do, with a notice on top that says whose account it is and has a button to stop.
+To help someone, look at the app from their account. "Impersonate" in the Users tab turns your session into a visit to it. You see the app exactly as they do, with a notice on top that says whose account it is and has a button to stop.
 
 - **Thirty minutes at most.** Then the visit ends by itself.
 - **Never to another administrator.** The console refuses with reason `admin_target`.
@@ -87,7 +88,7 @@ During a visit you can look at everything the person can, and do some harmless t
 
 You can't do anything that touches their security, money or membership. That includes changing passkeys or the email address, deleting or exporting the account, inviting or removing people, buying something and spending credits. Everything that isn't explicitly allowed is refused as `forbidden`, reason `impersonating`.
 
-**Your own functions are different: a visit can call them** unless you say no. Add `sensitive: true` where money or access is at stake ([Protect backend functions](/docs/build/auth/access/functions#ask-more-of-one-function)). Functions built with `admin`, or with `recentSignIn`, refuse a visit already.
+**Your own functions are different: a visit can call them** unless you say no. Add `sensitive: true` where money or access is at stake ([Protect backend functions](/docs/build/auth/access#ask-more-of-one-function)). Functions built with `admin`, or with `recentSignIn`, refuse a visit already.
 
 `<AppShell>` and the packaged pages show the visit notice. In a layout of your own, add `<BackendNotices />`, so nobody forgets whose account they're in. `useAuth().impersonating` is `true` during a visit.
 
@@ -147,11 +148,86 @@ Behind it are four functions, which you can also call as `api.backend.<name>`:
   :::
 ::
 
-They refuse anyone who isn't an administrator at that moment, so a demoted administrator is out on the next call. Build functions of your own with `admin` to get the same check ([Protect backend functions](/docs/build/auth/access/functions)).
+They refuse anyone who isn't an administrator at that moment, so a demoted administrator is out on the next call. Build functions of your own with `admin` to get the same check ([Protect backend functions](/docs/build/auth/access#protect-backend-functions)).
+
+## Add your own admin tabs
+
+Keep the tools that only your team should see, such as a list to approve, in the console. A page under `app/pages/admin/` becomes a tab:
+
+```vue [app/pages/admin/pulse.vue]
+<script setup lang="ts">
+import { api } from '#backend/api'
+
+definePageMeta({
+  auth: { admin: true, hidden: true },
+  adminTab: { label: 'Pulse', icon: 'i-lucide-activity' },
+})
+
+const pulse = useQuery(api.pulse.read, {})
+</script>
+
+<template>
+  <p v-if="pulse">Hello {{ pulse.name }}. The backend answers.</p>
+</template>
+```
+
+```ts [backend/pulse.ts]
+import { v } from 'convex/values'
+import { admin } from './backend'
+
+export const read = admin.query({
+  args: {},
+  returns: v.object({ name: v.string() }),
+  handler: async ctx => ({ name: ctx.user.name || ctx.user.email }),
+})
+```
+
+Open `/admin` and the tab is there, at its own address, `/admin/pulse`.
+
+::warning
+The page hides the screen, not the data. Build every function the tab calls with `admin`, which checks the role again on each call ([Protect backend functions](/docs/build/auth/access#protect-backend-functions)).
+::
+
+### What `adminTab` takes
+
+| `adminTab` | What it does |
+|---|---|
+| `label` | The tab's name. Without it, the page works but the tab bar leaves it out. |
+| `icon` | An icon class, if your app has an icon set. |
+| `order` | Where it sits. The built-in tabs run from 10 (Users) to 170 (System), mostly ten apart, so `25` goes after Workspaces. Without it, your tab comes last. |
+
+The console's own guard covers every page under `/admin`. Repeating `auth` on your page, as above, keeps the rule where you read it.
+
+### Write from a tab
+
+Mutations and actions built with `admin` ask for a [recent sign-in](/docs/build/auth/access/step-up). Wrap the call in `withReauthentication`, or turn the question off for harmless changes with `recentSignIn: false`.
+
+Record what your tools change with [`recordBackendEvent`](/docs/build/auth/admin/audit-log#record-your-own-events), so it shows in the Activity tab too.
+
+`<AdminUsers>`, `<AdminWorkspaces>` and `<AuditLog>` also work inside a tab.
+
+### Test a tab's function
+
+```ts [backend/pulse.test.ts]
+import { asUser, backendTest } from 'nuxt-backend/test'
+import { expect, test } from 'vitest'
+import { api } from './_generated/api'
+import schema from './schema'
+
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
+
+test('only an administrator reads the pulse', async () => {
+  const t = testApp()
+  const ada = await asUser(t)
+  const grace = await asUser(t, { role: 'admin', email: 'grace@example.com' })
+  await expect(ada.query(api.pulse.read, {})).rejects.toThrow()
+  await expect(grace.query(api.pulse.read, {})).resolves.toBeDefined()
+})
+```
 
 ## Choose who is an administrator
 
-The `admin` role is the simplest choice. You can also name other roles in `adminRoles`, or single accounts by id in `adminUserIds`:
+By default, everyone with the `admin` role is an administrator. You can also name other roles in `adminRoles`, or single accounts by id in `adminUserIds`:
 
 ```ts [backend/backend.ts]
 export const backend = defineBackend({
@@ -164,7 +240,7 @@ Everyone named there can open `/admin`, use the actions above and call your own 
 
 ## Administrators of a public demo
 
-On a `sandbox` deployment, anyone can read sign-in codes in the dev inbox. So an administrator there must use a passkey: save one, turn on passkey-only at `/security`, and sign in again with it. Until then, everything on this page is refused as `forbidden`, reason `passkey_only_admin` ([What a demo refuses](/docs/ship/deploy/staging#what-a-demo-refuses)).
+On a `sandbox` deployment, anyone can read sign-in codes in the dev inbox. So an administrator there must use a passkey: save one, turn on passkey-only at `/security`, and sign in again with it. Until then, everything on this page is refused as `forbidden`, reason `passkey_only_admin` ([What a demo refuses](/docs/ship/deploy/previews#what-a-demo-refuses)).
 
 ## Test it
 
@@ -186,9 +262,15 @@ test('only an administrator can list accounts', async () => {
 })
 ```
 
+## Good to know
+
+- **A page with a parameter**, such as `/admin/strips/[id]`, can't be a tab. Make the list page the tab and link to the detail. The list stays selected.
+- **Your own `app/pages/admin.vue` replaces the console,** tab bar included.
+- **The tab bar wraps** on small screens. If you have many small tools of your own, group them on one page.
+
 ## Related
 
 - [Record and review activity](/docs/build/auth/admin/audit-log): the trail behind the Activity tab.
-- [Add your own admin tabs](/docs/build/auth/admin/custom-tabs): your team's tools in the console.
 - [Require a recent sign-in](/docs/build/auth/access/step-up): why some actions ask again.
 - [Monitor errors and uptime](/docs/operate/monitoring): the checks behind the System tab.
+- [Protect pages and routes](/docs/build/auth/access/pages#hide-a-page-from-everyone-else): `hidden`, and rules on nested pages.

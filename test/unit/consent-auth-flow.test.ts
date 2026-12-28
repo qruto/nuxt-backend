@@ -72,6 +72,16 @@ describe('the minimum age', () => {
     expect(flow.signedUp.filter(entry => entry.agreed)).toEqual([])
   })
 
+  it('says nothing of a code checked under a padded address, which spends no attempt', async () => {
+    const flow = await flowWith(16)
+    const { code } = await flow.sendCode('new@resend.dev')
+    const guess = async (email: string, otp: string | undefined) => (await flow.post('/sign-in/email-otp', { email, otp })).json()
+    for (const email of ['new@resend.dev ', ' new@resend.dev', 'New@Resend.dev\t']) expect(await guess(email, code)).toEqual(await guess(email, wrong(code)))
+    expect(flow.limiter.total('emailOtpAttempt')).toBe(0)
+    // The address as it was typed for the code still learns what is missing, at the cost of an attempt.
+    expect(await guess('New@resend.dev', code)).toMatchObject({ reason: 'age_required' })
+  })
+
   it('refuses an age under the minimum for good in this browser, and creates no account', async () => {
     const flow = await flowWith(16)
     const { code } = await flow.sendCode('kid@resend.dev')

@@ -47,17 +47,17 @@ The module registers about thirty components of its own, auto-imported in every 
 | [`<AuditLog>`](/docs/reference/components/workspaces#auditlog) | Admin | Available | The activity trail, a page at a time |
 | [`<NotificationInbox>`](/docs/reference/components/shell#notificationinbox) | Notifications | Available | The in-app notifications, with the unread count |
 | [`<WaitlistForm>`](/docs/reference/components/account#waitlistform) | Sign-in and account | Available | Join the waitlist, confirm the address, see your place, built from the `WaitlistJoin`, `WaitlistCode`, `WaitlistPlace` and `WaitlistShare` parts |
-| [`<ContactForm>`](/docs/reference/components/forms#contactform) | Email | Available | A contact or feedback form delivered to your team |
-| [`<UploadField>`](/docs/reference/components/forms#uploadfield) | Files | Available | A checked upload with progress |
+| [`<ContactForm>`](/docs/reference/components/shell#contactform) | Email | Available | A contact or feedback form delivered to your team |
+| [`<UploadField>`](/docs/reference/components/shell#uploadfield) | Files | Available | A checked upload with progress |
 | [`<AppShell>`](/docs/reference/components/shell#appshell) | Shell | Available | The frame of a signed-in app, for your layout: the header with the workspace switcher and the account menu, the notices and the page, built from the `AccountMenu` and `WorkspaceSwitcher` parts ([Build the app shell](/docs/build/ui/app-shell)) |
-| [`<OnboardingFlow>`](/docs/reference/components/account#onboardingflow) | Sign-in and account | Available | The first run at `/welcome`, built from the `OnboardingProfile`, `OnboardingWorkspace`, `OnboardingTeammates` and `OnboardingPlan` parts ([Guide people to their first result](/docs/build/growth/engage/activation)) |
+| [`<OnboardingFlow>`](/docs/reference/components/account#onboardingflow) | Sign-in and account | Available | The first run at `/welcome`, built from the `OnboardingProfile`, `OnboardingWorkspace`, `OnboardingTeammates` and `OnboardingPlan` parts ([Guide people to their first result](/docs/build/growth/engage#guide-people-to-their-first-result)) |
 | [`<AiLabel>`](/docs/reference/components/shell#ailabel) | AI | Available | The visible "AI-generated" label on generated content, with what made it ([Label AI-generated content](/docs/build/ai/provenance)) |
-| [`<ActivationChecklist>`](/docs/reference/components/account#activationchecklist) | Sign-in and account | Available | Three to seven first tasks, with progress ([Guide people to their first result](/docs/build/growth/engage/activation)) |
+| [`<ActivationChecklist>`](/docs/reference/components/account#activationchecklist) | Sign-in and account | Available | Three to seven first tasks, with progress ([Guide people to their first result](/docs/build/growth/engage#guide-people-to-their-first-result)) |
 | [`<HowDidYouHear>`](/docs/reference/components/account#howdidyouhear) | Sign-in and account | Available | One optional question after sign-up, stored with the first-touch campaign ([Measure growth](/docs/build/growth/measure)) |
 | [`<ReferralCard>`](/docs/reference/components/billing#referralcard) | Billing | Available | A person's referral link with copy and share buttons, and the disclosure of the reward ([Referrals](/docs/build/growth/offers/referrals)) |
 | [`<StorageImage>`](#the-base-modules-components) | Base module | Available | An image from file storage |
 
-Apps add tabs of their own to the admin console ([Add your own admin tabs](/docs/build/auth/admin/custom-tabs)).
+Apps add tabs of their own to the admin console ([Add your own admin tabs](/docs/build/auth/admin#add-your-own-admin-tabs)).
 
 ## The component contract
 
@@ -106,7 +106,7 @@ Generated from the contract's rows, which the contract tests render every compon
 | `<Gate>` | `data-quota` | `quota` | `default`, `fallback`, `loading`, `error` | none | loading, ready, refused, error |
 | `<BackendNotices>` | none: only your slots | none | `impersonation`, `maintenance`, `past-due`, `deletion`, `low-credits`, `gift`, `announcement` | none | empty, ready |
 | `<AccessDenied>` | `data-access` | `access` | `header`, `default`, `footer` | `signed-out`, `error` | ready, pending, error |
-| `<ReauthenticateDialog>` | `data-reauthenticate` | `reauthenticate` | `choose`, `verify-code`, `error`, `footer` | `reauthenticated`, `canceled`, `error`, `step-changed` | empty, ready, verify-code, pending, error |
+| `<ReauthenticateDialog>` | `data-reauthenticate` | `reauthenticate` | `choose`, `verify-code`, `two-factor`, `error`, `footer` | `reauthenticated`, `canceled`, `error`, `step-changed` | empty, ready, verify-code, two-factor, pending, error |
 | `<ConnectionStatus>` | `data-connection` | `connection` | `default` | none | empty, ready |
 | `<UploadField>` | `data-upload` | `upload` | `default`, `file`, `error` | `update:modelValue`, `error` | ready, uploading, claiming, done, refused, error |
 | `<NotificationInbox>` | `data-notifications` | `notifications` | `notification`, `empty` | none | ready, loading, empty, error, pending, refused |
@@ -129,7 +129,7 @@ A notice shows nothing when it has nothing to say (empty): what stays is an empt
 
 ## By family
 
-Each component has a section on its family's page: the page that renders it, its props, its slots, events and states, and its accessibility guarantee. The table below is generated from the module's registry; the forms have a page of their own.
+Each component has a section on its family's page: the page that renders it, its props, its slots, events and states, and its accessibility guarantee. The table below is generated from the module's registry.
 
 <!-- generated:families (pnpm docs:lookups, from src/nuxt/registry/) -->
 
@@ -193,11 +193,7 @@ Each component has a section on its family's page: the page that renders it, its
   :::
 
   :::card{icon="i-lucide-shield" title="Shell, gates and notices" to="/docs/reference/components/shell"}
-  The gate, the notice region, the app shell, the notification inbox, the access-denied page and the connection status.
-  :::
-
-  :::card{icon="i-lucide-file-up" title="Upload and contact forms" to="/docs/reference/components/forms"}
-  The checked upload field and the contact and feedback form.
+  The gate, the notice region, the app shell, the notification inbox, the upload field, the contact form, the access-denied page and the connection status.
   :::
 
   :::card{icon="i-lucide-palette" title="Tokens and data hooks" to="/docs/reference/components/theme-tokens"}

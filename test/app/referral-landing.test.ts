@@ -246,7 +246,7 @@ describe('the referral link\'s page', () => {
     backendWith({ inviter: null, program: { ...PREVIEW.program, referred: { kind: 'trial', days: 14 } } })
     const trial = await landing()
     expect(part(trial, 'landing-from').text()).toBe('A friend invited you.')
-    expect(part(trial, 'landing-offer').text()).toBe('Sign up through this link and you get 14 days free on your first payment.')
+    expect(part(trial, 'landing-offer').text()).toBe('Sign up through this link and you get 14 days free before your first payment.')
     trial.unmount()
 
     backendWith({ inviter: 'Ada', program: { ...PREVIEW.program, referred: null } })

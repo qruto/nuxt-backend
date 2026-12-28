@@ -53,6 +53,8 @@ interface Entry {
 interface Registry {
   /** Auto-imports (src/nuxt/registry/). */
   composables: string[]
+  /** What `#backend/headless` exports (src/runtime/headless.ts), which an app imports by name. */
+  headless: string[]
   /**
    * Components. `StorageImage` aliases the base module's `ConvexImage`, and
    * `BillingCheckoutLink` and `BillingPortalLink` replace its `CheckoutLink`
@@ -634,7 +636,12 @@ describe('the registry', () => {
     const registered = [...readModuleSources().matchAll(/\bname: '(\w[\w-]*)'(?:, as: '(\w+)')?/g)]
       .map(([, name, alias]) => alias ?? name!)
       .filter(name => name !== packageJson.name)
-    expect(ratchet(registered, Object.values(REGISTRY).flat(), NEXT_REGISTRY && Object.values(NEXT_REGISTRY).flat())).toEqual([])
+    const autoImported = ({ headless: _imported, ...kinds }: Registry) => Object.values(kinds).flat()
+    expect(ratchet(registered, autoImported(REGISTRY), NEXT_REGISTRY && autoImported(NEXT_REGISTRY))).toEqual([])
+  })
+
+  it('matches every composable `#backend/headless` exports', () => {
+    expect(ratchet(staticExportNames(join(root, 'src/runtime/headless.ts')), REGISTRY.headless, NEXT_REGISTRY?.headless)).toEqual([])
   })
 })
 
@@ -740,10 +747,10 @@ describe('the surface as documented', () => {
   it('lists every frozen name in the surface file STABILITY.md points at', () => {
     const file = 'skills/nuxt-backend/references/surface.json'
     expect(read('STABILITY.md')).toContain(`(./${file})`)
-    const surface = JSON.parse(read(file)) as { entrypoints: Record<string, unknown>, autoImports: Record<string, unknown>, functions: Record<string, string[]> }
+    const surface = JSON.parse(read(file)) as { entrypoints: Record<string, unknown>, autoImports: Record<string, unknown>, headless: string[], functions: Record<string, string[]> }
     expect(Object.keys(ENTRIES).map(key => key.replace('.', 'nuxt-backend')).filter(subpath => !(subpath in surface.entrypoints))).toEqual([])
     // The baseline counts two parts among the components: every name is there, whichever list holds it.
-    const registered = new Set(Object.values(surface.autoImports).filter(Array.isArray).flat())
+    const registered = new Set([...Object.values(surface.autoImports).filter(Array.isArray).flat(), ...surface.headless])
     expect(Object.values(REGISTRY).flat().filter(name => !registered.has(name))).toEqual([])
     expect(surface.functions).toEqual(REQUIRED_FUNCTION_EXPORTS)
   })

@@ -8,7 +8,7 @@ navigation:
   icon: i-lucide-database
 ---
 
-This is where your app's own features live. You describe a table, write a function that reads it, and show the result on a page. When the data changes, every open page changes with it.
+Here you build your app's own features. You describe a table, write a function that reads it, and show the result on a page. When the data changes, every open page changes with it.
 
 ```ts [backend/strips.ts]
 export const list = member.query({
@@ -60,15 +60,11 @@ Your database and your functions run on [Convex](/docs/build/data/convex). You d
 
 ::card-group
   :::card{icon="i-lucide-folder-up" title="Files" to="/docs/build/data/files"}
-  Keep a photo with its row, and delete it with its row.
+  Keep a photo with its row, delete it with its row, and [show it](/docs/build/data/files#show-images) at the right size.
   :::
 
   :::card{icon="i-lucide-file-check" title="Accept checked uploads" to="/docs/build/data/files/checked-uploads"}
   Sizes, types and quotas, large files, and a ready-made field.
-  :::
-
-  :::card{icon="i-lucide-image" title="Show images" to="/docs/build/data/files/images"}
-  The right size for each page, and private links that end.
   :::
 
   :::card{icon="i-lucide-link" title="Share by link" to="/docs/build/data/files/share-links"}
@@ -105,5 +101,5 @@ This list is made from the code. Each name links to its reference.
 
 ## Not included
 
-- **Another database.** Your data lives in Convex, and that is what makes every page live. There is no adapter for SQL.
+- **Another database.** Convex stores your data, and that is what makes every page live. There is no adapter for SQL.
 - **Video processing.** You can store a video and offer it as a download. To stream it, use a video service.
