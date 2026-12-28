@@ -821,7 +821,9 @@ export async function asUser<Schema extends AnySchema>(
 /**
  * The inputs a test hands its functions: markers that the stand-ins for the
  * content checks answer to, in a text or anywhere in an image's bytes, a
- * small image, and the origin of a stored file's URL.
+ * small image, and the origin of a stored file's URL. `storage.store` keeps
+ * only what shows an image, so a marker in one it stores belongs in its
+ * colour profile (a PNG's `iCCP` chunk).
  *
  * @experimental
  *

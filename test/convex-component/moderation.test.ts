@@ -170,11 +170,11 @@ const uploadMarked = mutationGeneric({
     const view = new DataView(png.buffer)
     view.setUint32(16, wide ? 8000 : 100)
     view.setUint32(20, 100)
-    // The marker in a private ancillary chunk before IEND, which storage keeps as it strips metadata.
+    // The marker in a colour profile before IEND: storage keeps what shows the picture, and no other chunk.
     const data = new TextEncoder().encode(marker)
     const chunk = new Uint8Array(12 + data.length)
     new DataView(chunk.buffer).setUint32(0, data.length)
-    chunk.set(new TextEncoder().encode('prVt'), 4)
+    chunk.set(new TextEncoder().encode('iCCP'), 4)
     chunk.set(data, 8)
     const bytes = new Uint8Array([...png.subarray(0, png.length - 12), ...chunk, ...png.subarray(png.length - 12)])
     const stored = await storage.store(ctx, bytes.buffer as ArrayBuffer, { userId: identity.subject })

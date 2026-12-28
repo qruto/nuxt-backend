@@ -101,7 +101,7 @@
     "listOrders": "action aec95d7e75640c37 a46ed7221b50fda9 user+entity=manage",
     "listRoomMembers": "query 68031d2439304375 e6cef1f54662b698 user+sensitive",
     "listSessions": "query 5151b7eb8536aa97 cfccb38dfd5897b6 user",
-    "listSignInAlerts": "query 5151b7eb8536aa97 8bbecd4f030efdf0 user",
+    "listSignInAlerts": "query 5151b7eb8536aa97 76a066e7661aeb82 user",
     "listUsageEvents": "action ee3f2b62a9910048 6a35606e4d7a16df user+entity=read",
     "listWorkspaceActivity": "query aba4a69d6728db62 43186292e83898d2 member+roles=admin,owner",
     "markNotificationsRead": "mutation 62f6cca53f179468 5600062a76558a25 user+sensitive",

@@ -405,7 +405,7 @@ describe('<AdminUsers>', () => {
     const drawer = wrapper.find('[data-admin="drawer"]')
     expect(drawer.exists()).toBe(true)
     expect(drawer.find('[data-admin="message"]').attributes('data-tone')).toBe('error')
-    expect(drawer.find('[data-admin="message"]').text()).toBe('An administrator\'s account can\'t be impersonated.')
+    expect(drawer.find('[data-admin="message"]').text()).toBe('You can\'t do this to an administrator\'s account.')
     expect(reload).not.toHaveBeenCalled()
   })
 
