@@ -7,11 +7,13 @@
  *
  * @internal
  */
+import { useTemplateRef } from 'vue'
 import type { AnnouncementRow } from '../../../email/composables/use-announcements'
 import type { AnnouncementsTab } from './admin-announcements-tab'
 
 const props = defineProps<{ tab: AnnouncementsTab, row: AnnouncementRow }>()
 const { t, data, sendAt, running, busy, id } = props.tab
+const time = useTemplateRef<HTMLInputElement>('time')
 </script>
 
 <template>
@@ -56,6 +58,7 @@ const { t, data, sendAt, running, busy, id } = props.tab
         <label v-if="data?.canBroadcast">
           {{ t('announcements.sendAt') }}
           <input
+            ref="time"
             v-model="sendAt[row.id]"
             type="datetime-local"
             :aria-describedby="`${id}-${row.id}-send-hint`"
@@ -70,7 +73,7 @@ const { t, data, sendAt, running, busy, id } = props.tab
           type="button"
           data-admin="announcement-send"
           :aria-disabled="busy(`send:${row.id}`) ?? (data?.postalAddress ? undefined : 'true')"
-          @click="tab.send(row)"
+          @click="tab.send(row, time)"
         >
           {{ running === `send:${row.id}` ? t('announcements.sending') : t('announcements.send') }}
         </button>

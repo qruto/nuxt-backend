@@ -2143,6 +2143,7 @@
   "admin.announcements.send": [],
   "admin.announcements.sending": [],
   "admin.announcements.sendConfirm": [],
+  "admin.announcements.scheduleConfirm": ["date"],
   "admin.announcements.sent": [],
   "admin.announcements.scheduled": [],
   "admin.announcements.cancel": [],
