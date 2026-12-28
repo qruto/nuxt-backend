@@ -106,6 +106,26 @@ describe('reading what a failure says', () => {
   })
 })
 
+describe('a long text', () => {
+  it('is scrubbed in a time its length bounds, whatever is in it', () => {
+    // What a visitor can put in a URL or a header, each near a server's 16 KB limit, and a body an app logs whole.
+    const hostile = ['a', '%40', '-a%40', 'a.', 'a@', 'token="', 'token=', 'Bearer ', '%2F', '/', '\\', 'a:', '%26a']
+      .flatMap(part => [part.repeat(16_000 / part.length), part.repeat(50_000 / part.length)])
+    const started = performance.now()
+    for (const text of hostile) scrubText(`/?x=${text}`)
+    // Tens of milliseconds; the square of the length takes over ten seconds.
+    expect(performance.now() - started).toBeLessThan(3000)
+  })
+
+  it('is cut before the word its end falls in, so half an address or a token never leaves', () => {
+    const filler = 'word '.repeat(1637)
+    expect(scrubText(`${filler}ada@example.com and more`)).toBe(`${filler}…`)
+    expect(errorEvent({ error: new Error(`${filler}token=abcdefghijklmnop`) })).toMatchObject({ exception: { values: [{ value: `${filler}…` }] } })
+    // One that fits is sent whole.
+    expect(scrubText(filler)).toBe(filler)
+  })
+})
+
 describe('an envelope', () => {
   it('carries an error event with its stack, oldest frame first, and its tags', () => {
     const error = new Error('Payment provider down')

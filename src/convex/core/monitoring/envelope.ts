@@ -191,14 +191,20 @@ export function stackFrames(stack: string | undefined): StackFrame[] {
   return frames.reverse()
 }
 
-/** The longest message an event carries; the rest is cut. */
-const MESSAGE_LIMIT = 8192
+/** The longest text a report carries; the rest is cut. */
+const TEXT_LIMIT = 8192
+/** The word a cut went through: half an address or a token no longer reads as one. */
+const CUT_WORD = /\S{1,256}$/
 
 /** What stands in for a value the scrubbing removed. */
 export const FILTERED = '[Filtered]'
 
-/** An address, also percent-encoded once or twice (`a%40b.com`, `a%2540b.com`) in a URL. */
-const EMAIL = /[\w.%+-]+(?:@|%40|%2540)[\w-]+(?:\.[\w-]+)+/g
+/**
+ * An address, also percent-encoded once or twice (`a%40b.com`,
+ * `a%2540b.com`) in a URL. Every part has a longest length (a real one is
+ * shorter), so a long run without an `@` costs its length, not its square.
+ */
+const EMAIL = /[\w.%+-]{1,128}(?:@|%40|%2540)[\w-]{1,63}(?:\.[\w-]{1,63}){1,10}/g
 const BEARER = /\b(Bearer|Basic)\s+[\w.~+/=-]+/gi
 /** A credential's scheme alone, as a header's value starts. */
 const AUTH_SCHEME = /^(?:Bearer|Basic)$/i
@@ -261,11 +267,13 @@ function scrubParams(text: string): string {
  * the value of every parameter, field or header whose name says it is a
  * secret (`token`, `invite_token`, `accessToken`, `code`, `api_key`,
  * `signature`, …), written `name=value`, `name="value"`, `"name":"value"`
- * or `name: value`, also in a URL carried percent-encoded in another. The monitoring preset
- * runs it on every message, URL and breadcrumb it sends, from every side.
+ * or `name: value`, also in a URL carried percent-encoded in another. A text
+ * past 8,192 characters is cut there first. The monitoring preset runs it on
+ * every message, URL and breadcrumb it sends, from every side.
  */
 export function scrubText(text: string): string {
-  return scrubParams(text
+  const read = text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT).replace(CUT_WORD, '')}…` : text
+  return scrubParams(read
     .replace(EMAIL, '[email]')
     .replace(BEARER, (_match, scheme: string) => `${scheme} ${FILTERED}`))
 }
@@ -360,7 +368,7 @@ export function errorEvent(input: ErrorEventInput): Record<string, unknown> {
     exception: {
       values: [{
         type: error.name || 'Error',
-        value: scrubText(error.message.slice(0, MESSAGE_LIMIT)),
+        value: scrubText(error.message),
         ...(frames.length > 0 ? { stacktrace: { frames } } : {}),
         mechanism: { type: 'nuxt-backend', handled: false },
       }],
