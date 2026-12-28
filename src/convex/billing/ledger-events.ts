@@ -272,11 +272,16 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * A refund that failed after it went through (Stripe's card refund the
    * customer's bank returned): the pipeline counted the order paid again and
    * gave back what the refund took; the gift it voided, if any, stays void.
-   * Said once, for an administrator to refund outside the provider.
+   * Said once, for an administrator to refund outside the provider. One
+   * that failed while it was pending (it moved nothing) can be made again.
    */
   const noteRefundFailed = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     if (!effect.orderId) return
     await kit.gifts.ledgerRefundFailed(ctx, { orderId: effect.orderId })
+    if (effect.data.amount === 0) {
+      logBackend('error', 'billing.refund_failed', `A refund of order ${effect.orderId} failed at ${effect.provider} before it went through, so the customer got nothing back and the order stands as it was. If they are still owed it, refund it again.`)
+      return
+    }
     const { order } = await recordsOf(ctx, effect)
     const status = order?.status === 'paid' ? 'paid' : 'partly refunded'
     logBackend('error', 'billing.refund_failed', `A refund of order ${effect.orderId} failed at ${effect.provider} after it went through (the customer's bank returned it): the order counts as ${status} again. Credits given back: ${effect.data.credits ?? 'those the ledger still had'}. If you still mean to refund the customer, do it outside ${effect.provider}, then take the credits back.`)

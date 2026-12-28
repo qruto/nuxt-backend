@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
+import { h, reactive } from 'vue'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { mockBackend } from 'nuxt-backend/test-utils'
@@ -14,6 +14,7 @@ const { appConfig } = vi.hoisted(() => ({ appConfig: { backend: {} as Record<str
 mockNuxtImport('useAppConfig', () => () => appConfig)
 
 await registerComponents('PricingTable', 'WorkspaceSettings', 'BackendNotices', 'BillingCheckoutLink', 'PricingDigitalConsent')
+const { useDigitalConsent } = await import('../../src/runtime/billing/utils/digital-consent')
 const { default: PricingTable } = await import('../../src/runtime/billing/components/PricingTable.vue')
 const { default: WorkspaceSettings } = await import('../../src/runtime/auth/components/workspaces/WorkspaceSettings.vue')
 const { default: BackendNotices } = await import('../../src/runtime/shell/components/BackendNotices.vue')
@@ -123,5 +124,20 @@ describe('the consent box of a pack', () => {
     await link.find('a').trigger('click')
     await flushPromises()
     expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ digitalConsent: true })])
+  })
+
+  it('takes the tick back when the words change under it', async () => {
+    const billing = reactive<{ digitalConsent: true | 'content' }>({ digitalConsent: true })
+    appConfig.backend = { billing }
+    let box!: ReturnType<typeof useDigitalConsent>
+    await mountSuspended({ setup: () => {
+      box = useDigitalConsent(() => true)
+      return () => h('div')
+    } })
+    box.agreed.value = true
+    expect(box.option()).toEqual({ digitalConsent: true })
+    billing.digitalConsent = 'content'
+    expect(box.agreed.value).toBe(false)
+    expect(() => box.option()).toThrow()
   })
 })

@@ -71,14 +71,14 @@ export function setupBilling(
   const subscriptions = createSubscriptions(context, freePlan, catalogDiscounts)
   const { discounts, applyDiscount, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription } = subscriptions
   const history = createHistory(context)
-  const { getOrders, getInvoiceUrl, getUsageHistory, refundOrder, refund } = history
+  const { getOrders, getInvoiceUrl, getUsageHistory, refundOrder, refund, settleAsk, mayArrive } = history
   const revenue = createRevenue(context)
   const pricing = createPricing(context, catalogDiscounts)
   const { getPricing } = pricing
   const quotas = createQuotas(context, pricing)
   const { getQuota, requireQuota, releaseQuota, plansAllowing } = quotas
   const gifts = createGifts(context, customers, rules, freePlan)
-  const lifecycle = createLifecycle(context, subscriptions, catalogDiscounts, gifts.passes, freePlan, refund)
+  const lifecycle = createLifecycle(context, subscriptions, catalogDiscounts, gifts.passes, freePlan, { refund, settleAsk, mayArrive })
   const rewards = createRewards(context, customers, rules, catalogDiscounts, gifts.passes)
   const welcome = createWelcomeCredits(context, credits, freePlan)
   freePlan.hooks.queueWelcome = welcome.queue

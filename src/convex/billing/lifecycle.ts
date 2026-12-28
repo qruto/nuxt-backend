@@ -108,7 +108,7 @@ export function createLifecycle(
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'managersOf' | 'planName'>,
   freePlan: Pick<BillingFreePlan, 'isFreeProduct'>,
-  refund: ReturnType<typeof createRefunds>['refund'],
+  { refund, settleAsk, mayArrive }: Pick<ReturnType<typeof createRefunds>, 'refund' | 'settleAsk' | 'mayArrive'>,
 ) {
   const lifecycle = config.lifecycle ?? {}
   refuseInvalidLifecycle(lifecycle)
@@ -341,6 +341,19 @@ export function createLifecycle(
   }
 
   /**
+   * Log a withdrawal's refund that did not go through. One whose outcome
+   * nobody knows, or that waits behind another, may still arrive: paid by
+   * hand too, the buyer would have it twice.
+   */
+  const logRefundFailed = async (ctx: RunWriteCtx, { orderId, due, currency }: { orderId: string, due: number, currency: string }, error: unknown): Promise<void> => {
+    const amount = `${due} (${currency}, in its smallest unit)`
+    const outcome = await mayArrive(ctx, orderId, error).catch(() => true)
+      ? `nobody knows yet whether its refund of ${amount} did: look at the order's refunds at ${adapter.name} first, and refund only what is missing`
+      : `its refund did not go out: refund ${amount} by hand`
+    logBackend('error', 'billing.withdrawal_refund_failed', `A withdrawal from order ${orderId} went through, but ${outcome}, within 14 days.`, error)
+  }
+
+  /**
    * Withdraw from a credit pack: what is left of it leaves the balance, in
    * the transaction that records the withdrawal, then the provider refunds
    * its share of the price. The withdrawal stands whatever the refund does:
@@ -353,6 +366,8 @@ export function createLifecycle(
     const [open] = lifecycle.withdrawal ? await packPeriods(ctx, entityId, orderId) : []
     if (!open || Date.now() >= open.period.endsAt) throw withdrawalClosed('orderId')
     await throttleCaller(ctx, 'withdrawals')
+    // An earlier refund nobody heard of counts first, so what is owed is what is left. The withdrawal waits for no provider.
+    await settleAsk(ctx, orderId).catch(error => logBackend('warn', 'billing.provider_failed', `The earlier refund of order ${orderId} could not be read back before a withdrawal from it.`, error))
     const caller = await callerOf(ctx, entityId)
     const made = await ctx.runMutation(records.withdrawPack, { entityId, provider: adapter.name, orderId, userId: caller.userId, askedAtOnce: open.askedAtOnce })
     if (!made) throw withdrawalClosed('orderId')
@@ -363,7 +378,7 @@ export function createLifecycle(
         if (sent.status === 'failed') throw new Error(`${adapter.name} took the refund and failed it at once.`)
       }
       catch (error) {
-        logBackend('error', 'billing.withdrawal_refund_failed', `A withdrawal from order ${orderId} went through, but its refund did not go out: refund ${due} (${currency}, in its smallest unit) by hand within 14 days.`, error)
+        await logRefundFailed(ctx, { orderId, due, currency }, error)
       }
     }
     await sendReceipt(ctx, caller, { id: orderId, productId, withdrawnAt, pack: { refund: due, currency } })

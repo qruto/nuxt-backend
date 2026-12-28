@@ -2103,6 +2103,44 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await console_()).toMatchObject([{ refund: { sent: true } }])
       })
 
+      test('sends the operator to the provider first when nobody knows whether the refund went out', async () => {
+        const { withdraw } = await boughtPack(true)
+        const said = () => vi.mocked(console.error).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.withdrawal_refund_failed')).at(-1)
+        api.objects.refundAnswer = { lost: 'made' }
+        await withdraw()
+        delete api.objects.refundAnswer
+        expect(said()).toMatch(/look at the order's refunds at \w+ first/)
+        expect(await console_()).toMatchObject([{ refund: { due: 500, sent: false } }])
+      })
+
+      test('says to refund by hand when the provider refused', async () => {
+        const { withdraw } = await boughtPack(true)
+        api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
+        await withdraw()
+        delete api.objects.refundAnswer
+        expect(vi.mocked(console.error).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.withdrawal_refund_failed')).at(-1)).toMatch(/did not go out: refund 500 .+ by hand/)
+      })
+
+      if (fixture.name !== 'creem') {
+        test('counts an earlier refund nobody heard of before it works out what is owed', async () => {
+          const { ada, withdraw } = await boughtPack(true)
+          const admin = await signUp({ email: 'first@example.com', role: 'admin' })
+          api.objects.refundAnswer = { lost: 'made' }
+          expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', amount: 100, reason: 'customer_request' }))).toMatchObject({ code: 'unavailable' })
+          delete api.objects.refundAnswer
+          expect(refunds()).toHaveLength(1)
+          // The provider made it, and neither its answer nor its delivery came.
+          for (const held of Object.values(api.objects).flatMap(object => [object, ...(Array.isArray(object.refunds) ? object.refunds as Array<Record<string, unknown>> : [])])) {
+            if (/^(?:re|rfd)_1$/.test(String(held.id ?? held.refund_id))) Object.assign(held, { status: 'succeeded', amount: 100 })
+          }
+          await withdraw()
+          expect(await credits(ada)).toBe(30)
+          // A refund of its own for the rest: the earlier one is not taken for it.
+          expect(refunds()).toHaveLength(2)
+          expect(await console_()).toMatchObject([{ refund: { due: 400, sent: false } }])
+        })
+      }
+
       test('has nothing to withdraw from once every credit is used', async () => {
         const used = await boughtPack(true)
         await spend(used.ada, 130)

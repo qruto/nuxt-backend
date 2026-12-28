@@ -10,7 +10,8 @@ import type { BackendError } from '../../core/utils/backend-error'
  * withdrawal", where a person with several of them chooses one. The server
  * emails a receipt with the date and time. It ends a plan at once, and the
  * refund is an administrator's; it takes a pack's unused credits back and
- * refunds them itself. Nothing renders outside the period, for a member who
+ * refunds them itself, and what it can't refund waits in the admin console's
+ * Billing tab. Nothing renders outside the period, for a member who
  * manages no billing, or while `billing.lifecycle.withdrawal`
  * is off. Its words are the `withdrawal` labels.
  * The logic is `useWithdrawalButton`, so markup of your own can do the same.

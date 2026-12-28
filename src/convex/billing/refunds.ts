@@ -33,7 +33,7 @@ const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) <= 1
 export interface Ask { orderId: string, amount?: number, reason?: string, requestedBy: string }
 
 /** The refunds of one billing setup: `refundOrder` for an administrator, `refund` for one the package itself owes. */
-export function createRefunds(context: BillingContext, adapter: BillingAdapter): { refundOrder: BillingDomain['refundOrder'], refund: (ctx: RunWriteCtx, ask: Ask) => Promise<Refund> } {
+export function createRefunds(context: BillingContext, adapter: BillingAdapter): { refundOrder: BillingDomain['refundOrder'], refund: (ctx: RunWriteCtx, ask: Ask) => Promise<Refund>, settleAsk: (ctx: RunWriteCtx, orderId: string) => Promise<void>, mayArrive: (ctx: RunWriteCtx, orderId: string, error: unknown) => Promise<boolean> } {
   const { components, freePlan, requireAdministrator, requireProviderAccess, requireCapability, recordEvent } = context
   const { pipeline, records } = components.backend
   const provider = adapter.name
@@ -105,6 +105,20 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
     throw backendError('not_ready', { reason: 'refund_pending', ...(until === undefined ? {} : { until }) }, `[nuxt-backend] refundOrder: a refund of order ${ask.orderId} is on its way, and its delivery settles it. Ask again ${until === undefined ? 'once it is settled' : `after ${new Date(until).toISOString()}`}.`)
   }
 
+  /**
+   * Count an earlier ask of the order that went through unanswered, before
+   * what is left of the order is worked out. One the provider doesn't show
+   * stays, for the next ask to settle.
+   */
+  const settleAsk = async (ctx: RunWriteCtx, orderId: string): Promise<void> => {
+    const amount = await ctx.runQuery(records.askedRefund, { provider, orderId })
+    if (amount !== null) await readRefunds(ctx, orderId, amount)
+  }
+
+  /** Whether money of the order may still be on its way back although `refund` threw `error`: another refund waits, or the ask got no answer and stands. */
+  const mayArrive = async (ctx: RunWriteCtx, orderId: string, error: unknown): Promise<boolean> =>
+    getBackendError(error)?.code === 'not_ready' || await ctx.runQuery(records.askedRefund, { provider, orderId }) !== null
+
   const refund = async (ctx: RunWriteCtx, options: Ask): Promise<Refund> => {
     const { requestedBy } = options
     requireCapability('refunds', 'refund an order')
@@ -139,6 +153,8 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
 
   return {
     refund,
+    settleAsk,
+    mayArrive,
     refundOrder: async (ctx, options) => {
       const requestedBy = await requireAdministrator(ctx, 'refundOrder', { recentSignIn: true })
       return await refund(ctx, { orderId: options.orderId, amount: options.amount, reason: options.reason, requestedBy })

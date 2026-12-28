@@ -1,4 +1,4 @@
-import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { backendError } from '../../../convex/core/errors.js'
 
@@ -23,6 +23,10 @@ export interface DigitalConsentBox {
 export function useDigitalConsent(sells: () => boolean): DigitalConsentBox {
   const config = useBackendConfig()
   const agreed = ref(false)
+  // Other words, another consent: a tick given to the old ones doesn't count.
+  watch(() => config.billing.digitalConsent, () => {
+    agreed.value = false
+  }, { flush: 'sync' })
   const shows = computed(() => !!config.billing.digitalConsent && sells())
   return {
     agreed,

@@ -6718,6 +6718,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         | { amount: number; key: string; state: "unknown" },
         Name
       >;
+      askedRefund: FunctionReference<
+        "query",
+        "internal",
+        { orderId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        null | number,
+        Name
+      >;
       carriedCustomer: FunctionReference<
         "query",
         "internal",

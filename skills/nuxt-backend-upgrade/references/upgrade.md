@@ -175,6 +175,7 @@ agent files and skills.
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `DIGITAL_CONSENT` | `DIGITAL_CONSENT` | reshaped | its text, which `digitalConsent: true` records, now keeps the right to withdraw for unused credits: show that text beside a checkout of your own. For digital content, such as an e-book, use `DIGITAL_CONTENT_CONSENT` with `digitalConsent: 'content'` |
+| `api.backend.getWithdrawal` | `api.backend.getWithdrawal` | reshaped | it answers `periods`, a list of plans and packs (`kind`), in place of `period` |
 
 ## [Confirming it's you asks for the authenticator app's code](https://nuxt-backend.dev/docs/operate/releases/upgrade#confirming-its-you-asks-for-the-authenticator-apps-code)
 
