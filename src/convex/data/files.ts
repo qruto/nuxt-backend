@@ -485,22 +485,17 @@ const HOUR_MS = 60 * 60 * 1000
  * expires, on a grid, so the same query run again answers the same URL and
  * the browser's cache of the file holds.
  *
- * A URL shorter than {@link SIGNED_URL_CLOCK_MAX_MS} counts from the URL
- * clock's last tick (`tickedAt`), not from now: between two ticks every
- * run answers the same URL. Its expiry is rounded up to a step of half its
- * life (at least one tick), so it works for `ttl` at least and half as long
- * again at most, and changes once a step: every tick for an hour, every
- * sixth tick for six hours. With no tick yet, or one older than two
- * intervals (no cron), it counts from the current half hour.
+ * A URL shorter than {@link SIGNED_URL_CLOCK_MAX_MS} has its expiry rounded
+ * up to a step of half its life, so it works for `ttl` at least and half as
+ * long again at most, and changes once a step: every half hour for an hour,
+ * every three hours for six.
  *
- * A longer URL counts from now, rounded down to the hour: it works for
- * `ttl` at most and an hour less at least.
+ * A longer URL has it rounded down to the hour: it works for `ttl` at most
+ * and an hour less at least.
  */
-export function signedUrlExpiry(now: number, ttl?: number, tickedAt?: number | null): number {
+export function signedUrlExpiry(now: number, ttl?: number): number {
   const span = signedUrlSpan(ttl)
   if (span >= SIGNED_URL_CLOCK_MAX_MS) return Math.floor((now + span) / HOUR_MS) * HOUR_MS
-  const fresh = tickedAt != null && tickedAt <= now && now - tickedAt < 2 * SIGNED_URL_REFRESH_MS
-  const base = fresh ? tickedAt : Math.floor(now / SIGNED_URL_REFRESH_MS) * SIGNED_URL_REFRESH_MS
-  const step = Math.max(SIGNED_URL_REFRESH_MS, Math.floor(span / 2 / SIGNED_URL_REFRESH_MS) * SIGNED_URL_REFRESH_MS)
-  return Math.ceil((base + span) / step) * step
+  const step = Math.max(1, Math.floor(span / 2))
+  return Math.ceil((now + span) / step) * step
 }

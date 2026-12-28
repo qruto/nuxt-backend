@@ -777,28 +777,42 @@ describe('signed URLs', () => {
   const tick = (t: App) => t.mutation(backend.storage!.tickUrlClock as unknown as FunctionReference<'mutation', 'internal'>, {})
   const expiresOf = (url: string | null) => Number(new URL(url!).searchParams.get('expires'))
 
-  test('answer the same URL between two ticks of the URL clock, and a later one after the next', async () => {
+  test('answer 404 for a path that decodes to nothing', async () => {
+    expect((await appUnderTest().fetch('/storage/%?expires=1&signature=x')).status).toBe(404)
+  })
+
+  test('answer the same URL within a step of half its life, and a later one after the next tick', async () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const photoId = await author.mutation(ref.addOwnPhoto, { photo: png() })
-    // A quarter past: the twenty minutes below cross a half hour with no tick.
+    // Five past: the twenty minutes below stay within the half hour, and the tick falls in the next.
     const half = 30 * 60 * 1000
-    vi.advanceTimersByTime((half / 2 - (Date.now() % half) + half) % half)
+    vi.advanceTimersByTime((half / 6 - (Date.now() % half) + half) % half)
     await tick(t)
-    const tickedAt = Date.now()
+    const madeAt = Date.now()
     const first = await t.query(ref.downloadUrl, { storageId: photoId })
     // Twenty minutes on, no tick: the same URL, so the browser's cache holds.
     vi.advanceTimersByTime(20 * 60 * 1000)
     expect(await t.query(ref.downloadUrl, { storageId: photoId })).toBe(first)
-    // It counts from the tick, not from now: at least the hour, half as long again at most.
-    expect(expiresOf(first) - tickedAt).toBeGreaterThanOrEqual(HOUR)
-    expect(expiresOf(first) - tickedAt).toBeLessThanOrEqual(1.5 * HOUR)
+    // At least the hour, half as long again at most.
+    expect(expiresOf(first) - madeAt).toBeGreaterThanOrEqual(HOUR)
+    expect(expiresOf(first) - madeAt).toBeLessThanOrEqual(1.5 * HOUR)
     vi.advanceTimersByTime(10 * 60 * 1000)
     await tick(t)
     const second = await t.query(ref.downloadUrl, { storageId: photoId })
     expect(expiresOf(second) - expiresOf(first)).toBe(30 * 60 * 1000)
     // Still good past the next tick: never expired on a live page.
     expect(expiresOf(second) - Date.now()).toBeGreaterThan(30 * 60 * 1000)
+  })
+
+  test('a short URL works for its whole life, long after the last tick', async () => {
+    const t = appUnderTest()
+    const photoId = await (await asUser(t)).mutation(ref.addOwnPhoto, { photo: png() })
+    await tick(t)
+    vi.advanceTimersByTime(25 * 60 * 1000)
+    const url = await t.query(ref.downloadUrl, { storageId: photoId, ttl: 5 * 60 * 1000 })
+    expect(expiresOf(url) - Date.now()).toBeGreaterThanOrEqual(5 * 60 * 1000)
+    expect(expiresOf(url) - Date.now()).toBeLessThanOrEqual(7.5 * 60 * 1000)
   })
 
   test('a longer URL changes once a step of half its life, not on every tick', async () => {
@@ -842,6 +856,25 @@ describe('share links', () => {
     await author.mutation(ref.revokeShareLink, { table: 'strips', id })
     expect(await t.query(ref.shared, { token: rotated.token })).toBeNull()
     expect(await author.query(ref.getShareLink, { table: 'strips', id })).toBeNull()
+  })
+
+  test('a link turned on by another spelling of the row\'s id is the row\'s link: shown, replaced and revoked by its id', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const id = await author.mutation(ref.create, { title: 'Monday' })
+    // Convex reads an id's older spelling too; convex-test does not, so the spelling is taught here.
+    const { Convex } = globalThis as unknown as { Convex: { syscall: (op: string, args: string) => string } }
+    const syscall = Object.getOwnPropertyDescriptor(Convex, 'syscall')!.get! as () => typeof Convex.syscall
+    vi.spyOn(Convex, 'syscall', 'get').mockImplementation(() => (op, args) => syscall()(op, op === '1.0/db/normalizeId' ? args.replace('older:', '') : args))
+    const older = `older:${id}`
+
+    const { token } = await author.mutation(ref.enableShareLink, { table: 'strips', id: older })
+    expect(await t.query(ref.shared, { token })).toMatchObject({ title: 'Monday' })
+    expect(await author.query(ref.getShareLink, { table: 'strips', id })).not.toBeNull()
+    const next = await author.mutation(ref.enableShareLink, { table: 'strips', id })
+    expect(await t.query(ref.shared, { token })).toBeNull()
+    await author.mutation(ref.revokeShareLink, { table: 'strips', id: older })
+    expect(await t.query(ref.shared, { token: next.token })).toBeNull()
   })
 
   test('onEnable runs in the same mutation, with the caller, the row and the link, and a throw rolls the link back', async () => {
