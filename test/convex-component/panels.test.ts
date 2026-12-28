@@ -792,6 +792,22 @@ describe('templates/panels/backend as the public demo', () => {
     expect(await refusal(ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'nope' }))).toMatchObject({ code: 'invalid_input', data: { field: 'ideaId' } })
   })
 
+  test('announces an author\'s first free copy alone, however many they make', async () => {
+    await seedCache()
+    const ada = await asUser(t, { email: 'delivered+copies@resend.dev' })
+    const grace = await asUser(t, { email: 'delivered+other@resend.dev' })
+    holdTheClock()
+    for (const author of [ada, ada, ada, grace]) {
+      const id = await author.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
+      await author.mutation(fn<'mutation'>('strips:generate'), { id })
+      expect(await strip(author, id)).toMatchObject({ status: 'ready' })
+    }
+    await drain()
+    const ready = mail.filter(message => message.subject === 'Your strip is ready').map(message => JSON.stringify(message.to))
+    expect(ready).toHaveLength(2)
+    expect(ready.filter(to => to.includes('delivered+copies@resend.dev'))).toHaveLength(1)
+  })
+
   test('refuses to draw a canned idea the cache does not hold yet: no job, no model call', async () => {
     const ada = await withCredits('delivered+unready@resend.dev')
     const before = await balance(ada)

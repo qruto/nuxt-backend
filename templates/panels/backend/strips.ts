@@ -321,7 +321,9 @@ export const savePanel = internalMutation({
 // mutation back. On the demo a canned idea is copied from the cache
 // instead: no job, no model call and no credits, and until the seed job
 // drew it, nothing at all (`not_ready`, reason `idea_not_drawn`). The copy
-// is the cache's panels, so a photo on the strip plays no part in it.
+// is the cache's panels, so a photo on the strip plays no part in it. It is
+// ready as the button is pressed and costs nothing, so only an author's
+// first is announced: a free button never sends email after email.
 export const generate = member.mutation({
   args: { id: v.id('strips') },
   returns: v.null(),
@@ -331,7 +333,11 @@ export const generate = member.mutation({
       const canned = await cannedPanels(ctx, strip.ideaId)
       if (!canned) throw backendError('not_ready', { reason: 'idea_not_drawn' })
       await ctx.db.patch('strips', id, { panels: canned, cached: true, status: 'ready' })
-      await announceReady(ctx, strip)
+      const other = await ctx.db.query('strips')
+        .withIndex('by_author', q => q.eq('authorId', strip.authorId))
+        .filter(q => q.and(q.eq(q.field('cached'), true), q.neq(q.field('_id'), id)))
+        .first()
+      if (!other) await announceReady(ctx, strip)
       return
     }
     const { jobId } = await jobs.enqueue(ctx, internal.strips.draw, { stripId: id })
