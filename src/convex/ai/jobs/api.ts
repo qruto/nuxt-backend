@@ -6,7 +6,7 @@ import { logBackend } from '../../core/log.js'
 import { callerId } from '../../core/packaged.js'
 import { isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
 import { vAdminJobPage, vJobView, vQueueOverview } from '../validators.js'
-import { APP_OWNER, type JobQueueComponents, type Job, type AdminJob, type QueueChange, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine, type QueueOptions } from './queue.js'
+import { APP_OWNER, released, reservationOf, type JobQueueComponents, type Job, type AdminJob, type QueueChange, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine, type QueueOptions } from './queue.js'
 import { createBilling } from './billing.js'
 import { createRun, type QueueRun } from './run.js'
 
@@ -230,6 +230,9 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
       const budget = job.visitor === undefined ? await countBudget(ctx, job.owner, job.cost, true) : { budgetCounted: 0 }
       // A charge at start that was never refunded carries over: the new run neither holds nor charges again.
       const carry = job.charged && !job.refunded && job.price === undefined
+      // A charge that died on its way kept the last run's hold: it goes back before the new one is taken.
+      const left = job.charged || job.charging === undefined ? undefined : reservationOf(job)
+      if (left) await billing.releaseSpend(ctx as never, released(left))
       const hold = carry ? undefined : await holdCredits(ctx, job.owner, job.meter ?? false, job.cost)
       await ctx.runMutation(queue.requeue, defined({ jobId, hold, carry: carry || undefined, ...budget, policy }))
       await billing.recordEvent(ctx as never, job.owner, { type: 'job.retried', actor, data: { kind: job.kind } } as never)

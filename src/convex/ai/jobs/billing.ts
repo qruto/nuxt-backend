@@ -110,13 +110,15 @@ export function createBilling(core: QueueCore) {
    * credits are taken again, or the job fails short of them, so the
    * provider never bills what the cached balance still shows. Billing not
    * synced yet is waited out with the hold still taken, so the try after
-   * the wait never finds its credits spent elsewhere.
+   * the wait never finds its credits spent elsewhere. A job that ended
+   * after an earlier try claimed its charge left the hold to it: it goes back.
    */
   const charge = async (ctx: ActionCtx, job: JobRow, amount?: number, metadata?: Record<string, string>, attempt = 0): Promise<BillOutcome | undefined> => {
     const hold = reservationOf(job)
     if (job.charged || !hold) return
     const claim = await ctx.runMutation(queue.claimCharge, { jobId: job._id })
     if (claim === 'charged') return
+    if (claim === 'ended' && job.charging !== undefined) await billing.releaseSpend(ctx as never, released(hold))
     if (claim === 'ended') throw new Error(`[nuxt-backend] Job ${job._id} ended before its charge: nothing was billed.`)
     // Charged by output: what it made, never above what it held; the rest goes back with the settle.
     const price = amount === undefined ? undefined : settledAmount(job.cost, amount)
@@ -190,7 +192,6 @@ export function createBilling(core: QueueCore) {
     catch (error) {
       return await billingRefused(ctx, job, error, attempt)
     }
-    if (hold.reserved) return
     const live = await ctx.runMutation(queue.holdTaken, { jobId: job._id, hold: holdData(held) })
     if (!live) await billing.releaseSpend(ctx as never, held)
   }
