@@ -84,7 +84,8 @@ export const deploy = withContract('deploy', {
       env: process.env,
       billingSync: options => runBillingSync(rootDir, options, { print }),
       emailWebhook: (apiKey, url, options) => ensureEmailWebhook(apiKey, url, options),
-      emailSync: ({ dryRun }) => runEmailSync(rootDir, { prod: true, dryRun }),
+      // The webhook is `emailWebhook`'s, which stores its secret: one made here would lose it.
+      emailSync: ({ dryRun }) => runEmailSync(rootDir, { prod: true, dryRun, webhook: 'off' }),
       migrate: ({ dryRun }) => migrateDeployment(rootDir, { prod: true, dryRun, print, command: 'deploy' }),
       doctor: () => runDoctorChecks(rootDir, { prod: true }),
       buildAdvice: host.kind === 'vercel' ? buildCommandAdvice(rootDir) : null,

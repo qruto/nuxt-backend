@@ -31,6 +31,8 @@ const production = vi.hoisted(() => ({
   migrations: [] as unknown[],
   /** Answers to those calls ahead of `migrations`, the first first. */
   migrationAnswers: [] as unknown[][],
+  /** The email account behind production's `syncEmail`; null while its backend has none. */
+  email: null as { webhooks: string[] } | null,
 }))
 vi.mock('#hub/convex-cli', async (importOriginal) => {
   const original = await importOriginal<typeof import('#hub/convex-cli')>()
@@ -57,6 +59,13 @@ vi.mock('#hub/convex-cli', async (importOriginal) => {
       if (words.includes('migrations:status') || words.includes('migrations:run')) return { stdout: JSON.stringify(production.migrationAnswers.shift() ?? production.migrations), stderr: '' }
       if (words.includes('__nuxt_backend_component_listing__')) throw new original.ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '', components: ['workpool'] })
       if (words.includes('migrations:backfillPendingStartIds')) return { stdout: 'null', stderr: '' }
+      if (words.includes('backend:syncEmail') && production.email) {
+        // As the deployment does: a webhook it makes comes back with its signing secret, this once.
+        const { webhook = 'auto', dryRun } = JSON.parse(words.at(-1)!) as { webhook?: string, dryRun: boolean }
+        const missing = webhook !== 'off' && !dryRun
+        if (missing) production.email.webhooks.push(`${CLOUD}/email/events`)
+        return { stdout: JSON.stringify({ key: 'full', log: [{ action: 'created', kind: 'topic', key: 'news' }], topics: 1, flows: { declared: [], unsynced: [] }, webhook: missing ? { url: `${CLOUD}/email/events`, action: 'created', missingEvents: [], secret: 'whsec_only_once' } : { url: null, action: 'skipped', missingEvents: [] } }), stderr: '' }
+      }
       if (words.includes('erasures:lost')) return { stdout: '{"deletions":0,"due":0,"retries":0}', stderr: '' }
       throw Object.assign(new Error(`convex ${words[0]} exited with code 1: Could not find function`), { missingFunction: true })
     }),
@@ -83,6 +92,7 @@ beforeEach(() => {
   production.spawned.length = 0
   production.migrations = PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state: 'done', processed: 0 }))
   production.migrationAnswers = []
+  production.email = null
   stdout = []
   stderr = []
   vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => void stdout.push(args.join(' ')))
@@ -219,6 +229,18 @@ describe('nuxt-backend deploy, the command', () => {
     expect(process.exitCode).toBe(1)
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(key)
   }, 60_000)
+
+  it('makes no email webhook whose signing secret it would not store: without the key here, it names the command that does', async () => {
+    production.env.set('EMAIL_API_KEY', 're_on_production')
+    production.email = { webhooks: [] }
+    vi.stubEnv('SITE_URL', 'https://panels.example.com')
+    await run('--json')
+    const { data } = JSON.parse(stdout.at(-1)!) as Envelope<DeployReport>
+    const step = (id: string) => data!.steps.find(entry => entry.id === id)
+    expect(step('email-sync')).toMatchObject({ outcome: 'done', detail: 'made topic news' })
+    expect(production.email.webhooks).toEqual([])
+    expect(step('email-webhook')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('npx nuxt-backend email sync --prod --yes') })
+  })
 
   it('at a terminal, creates the production deployment only after a person says yes, and asks for each key it lacks', async () => {
     production.exists = false
