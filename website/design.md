@@ -519,8 +519,9 @@ Where a slot is not enough, the site shadows the Docus component
   lettering with an arrow, and an amber LED stands before it until it is on npm.
   What **holds something of the reader's** is a well: the search, and the package
   manager (`<PmMenu>`), a field with a select's pair of arrows, as wide as its
-  list. It changes every command on the site, so no command has tabs of its own;
-  below `lg` the drawer has it. The menus open as lit
+  list. It changes every command on the site, so no command has tabs of its own.
+  The switch of the key sounds (`<SoundSwitch>`, §11) is a square one beside it;
+  below `lg` the drawer has both. The menus open as lit
   screens, from the control that opened them. The six tabs below are lit
   underneath as the places are. GitHub is its mark. There is no light/dark toggle. Below `lg` a
   drawer carries all of it above the six tabs; the menu toggle folds its three
@@ -606,6 +607,31 @@ key.
   (app.css).
 - Animate `transform` and `opacity`; swap shadow tokens for state rather than
   animating blur.
+
+### Sound
+
+**What goes down under a finger makes a sound**, as it goes down and as it
+comes back up. `shared/key-sounds.ts` says which part makes which, and
+`plugins/key-sounds.client.ts` listens for the whole site, so a component does
+nothing for it:
+
+| Part | Sound |
+| --- | --- |
+| `k` | the middle key of a shortwave radio |
+| `k-xs`, a tab, a choice of a few, a copy key | its small key, the highest |
+| `k-go` | its big key, the lowest |
+| a switch | the pickup switch of a guitar, brighter on than off |
+| a `fader` | a small key, quieter, at every twentieth of its way |
+
+- Lettering, a link in a text and a field are silent, and so is a demo that
+  plays by itself: only a reader's own press sounds.
+- It is quiet, and never the same recording twice in a row.
+- The header has the switch (`<SoundSwitch>`), on until the reader turns it
+  off. The choice is kept, and while it is off nothing is loaded.
+- The file loads when a reader reaches for a key, never with the page.
+- The recordings are Josh W. Comeau's
+  [Button Sounds](https://buttons.joshwcomeau.com) (MIT).
+  `scripts/key-sounds.mjs` cuts them into `public/sounds/keys.mp3`.
 
 ---
 

@@ -3,7 +3,8 @@ import type { ContentNavigationItem } from '@nuxt/content'
 
 // Docus 5.15.0's AppHeaderBody (test/docs/docus-copies.test.ts pins the
 // source), changed: the drawer below lg carries what the header holds above
-// it: the places, the release and GitHub, then the package-manager picker
+// it: the places, the release and GitHub, then what the reader sets, the
+// sounds of the keys (components/SoundSwitch.vue) and the package manager
 // (components/PmChoice.vue), above the six tabs, and lists the tabs on
 // every page, each linking to its first page, with the badge of a tab
 // whose every page carries it (Experimental or Planned, utils/nav-badges.ts).
@@ -28,12 +29,15 @@ const tabs = computed<ContentNavigationItem[]>(() => hoistBadges(navigation?.val
     </div>
 
     <div>
-      <p
-        id="drawer-pm"
-        class="stamp mb-3"
-      >
-        Commands
-      </p>
+      <div class="mb-3 flex items-center justify-between">
+        <p
+          id="drawer-pm"
+          class="stamp"
+        >
+          Commands
+        </p>
+        <SoundSwitch />
+      </div>
       <PmChoice labelledby="drawer-pm" />
     </div>
 
