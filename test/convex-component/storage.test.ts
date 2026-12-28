@@ -356,6 +356,21 @@ describe('upload URLs and claims', () => {
     expect(record!.servedId).toBeDefined()
   })
 
+  test('a claimed upload\'s bytes are read by its id once it is checked, in an action and in an export\'s zip', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const id = await author.mutation(ref.create, { title: 'Monday' })
+    const fileId = await upload(t, exifJpeg())
+    await author.mutation(ref.attachFile, { id, fileId })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    const [record] = await records(t)
+    const bytes = await t.action(backend.storage!.bytes as unknown as FunctionReference<'action', 'internal'>, { storageId: fileId }) as ArrayBuffer | null
+    expect(bytes?.byteLength).toBe(record!.size)
+    const { exportId } = await t.mutation(backend.account!.startExport as unknown as FunctionReference<'mutation', 'internal'>, { userId: author.userId }) as { exportId: string }
+    const parts = await t.action(backend.account!.bundleFiles as unknown as FunctionReference<'action', 'internal'>, { exportId, files: [{ storageId: fileId, name: 'files/photo.jpg', size: record!.size }] }) as Array<{ files: string[] }>
+    expect(parts.map(part => part.files)).toEqual([['files/photo.jpg']])
+  })
+
   test('a kept file is served from a copy under its sniffed type, never under the type its uploader declared', async () => {
     const t = appUnderTest()
     const polyglot = new Uint8Array([...new TextEncoder().encode('GIF89a'), 1, 0, 1, 0, ...new TextEncoder().encode('<script>alert(1)</script>')])

@@ -470,12 +470,12 @@ export async function pruneExpired(ctx: MutationCtx, cutoff: number, batch: numb
   return { pruned: now.length, done: due.length <= batch }
 }
 
-/** The id of a file a check may read: any in the component's storage but the ones it keeps for itself (an account's export). */
+/** Where a file's bytes are: the copy a checked upload is served from, whose original is gone, else the id itself; `null` for the ones the component keeps for itself (an account's export). */
 export const readable = internalQuery({
   args: { storageId: v.string() },
   returns: v.union(v.id('_storage'), v.null()),
   handler: async (ctx, { storageId: id }) => {
-    const storageId = storageIdOf(ctx, id)
+    const storageId = (await recordById(ctx, id))?.servedId ?? storageIdOf(ctx, id)
     if (!storageId || !await ctx.db.system.get('_storage', storageId)) return null
     const own = await ctx.db.query('accountExports').withIndex('storageId', q => q.eq('storageId', storageId)).first()
       ?? await ctx.db.query('accountExportParts').withIndex('storageId', q => q.eq('storageId', storageId)).first()

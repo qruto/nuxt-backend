@@ -1,7 +1,7 @@
 import type { FunctionHandle } from 'convex/server'
 import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
-import type { Doc, Id, TableNames } from './_generated/dataModel.js'
+import type { Doc, TableNames } from './_generated/dataModel.js'
 import { action, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { ACCOUNT_DATA_SOURCES, type AccountDataSourceKey } from '../../auth/account/data.js'
 import { backendError } from '../../core/errors.js'
@@ -1103,7 +1103,8 @@ export const bundleFiles = action({
       if (file.size > BUNDLE_FILE_MAX) continue
       // Before the next file is read: the memory never holds a full part and a file besides.
       if (bytes > 0 && bytes + file.size > PART_BYTES) await flush()
-      const blob = await ctx.storage.get(file.storageId as Id<'_storage'>)
+      const storageId = await ctx.runQuery(internal.storage.readable, { storageId: file.storageId })
+      const blob = storageId ? await ctx.storage.get(storageId) : null
       if (!blob) continue
       const data = new Uint8Array(await blob.arrayBuffer())
       entries[file.name] = data
