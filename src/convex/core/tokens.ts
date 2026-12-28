@@ -3,6 +3,8 @@
 // who can read the table, so the pattern is one random token handed out once
 // and its SHA-256 stored and compared. Nothing here touches Convex.
 
+import { clientOf } from './ip.js'
+
 /** The fewest random bytes a token may have: 128 bits, out of reach of guessing. */
 export const MIN_TOKEN_BYTES = 16
 
@@ -42,7 +44,8 @@ export function toHex(bytes: ArrayBuffer | Uint8Array): string {
 }
 
 /**
- * HMAC-SHA-256 of a client's network address under the auth secret, hex. An
+ * HMAC-SHA-256 of a client's network address under the auth secret, hex: the
+ * same for every address of one IPv6 connection ({@link clientOf}). An
  * address has too few values for a plain digest to hide it (every IPv4
  * address hashes in minutes), so the limiter's rows hold a key only the
  * deployment can compute; the prefix keeps it apart from anything else the
@@ -51,7 +54,7 @@ export function toHex(bytes: ArrayBuffer | Uint8Array): string {
 export async function clientAddressKey(secret: string, address: string): Promise<string> {
   const encoder = new TextEncoder()
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  return toHex(await crypto.subtle.sign('HMAC', key, encoder.encode(`client-address:${address.trim().toLowerCase()}`)))
+  return toHex(await crypto.subtle.sign('HMAC', key, encoder.encode(`client-address:${clientOf(address)}`)))
 }
 
 /**

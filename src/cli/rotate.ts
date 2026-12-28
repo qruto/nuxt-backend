@@ -259,8 +259,14 @@ async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>,
   const kept: AuthSecretEntry[] = current.entries ?? [{ version: 0, value: current.current }]
   // Always above the ones it replaces, whatever clock wrote those: the keys go by the version.
   const signing: AuthSecretEntry = { version: Math.max(versionAt(now), ...kept.map(entry => entry.version + 1)), value: deps.newSecret() }
+  // A chosen secret with a comma can't stand in the list: the deployment would read the whole value as one new secret.
+  const both = formatAuthSecret([signing, ...kept])
+  const listed = parseAuthSecret(both)?.entries?.length === kept.length + 1
+  if (!listed && !retire) {
+    throw refusal('The current AUTH_SECRET holds a comma, so it can\'t verify beside a new one. Run `env rotate AUTH_SECRET --retire` to replace it at once: everyone signs in again, and links it signed stop working.')
+  }
   // The new secret first, so the key made next is encrypted with it; then the keys rotate.
-  await steps.write('set a new AUTH_SECRET beside the old one: the new one signs, the old one still verifies', formatAuthSecret([signing, ...kept]))
+  await steps.write('set a new AUTH_SECRET beside the old one: the new one signs, the old one still verifies', listed ? both : formatAuthSecret([signing]))
   await steps.rotateKeys(signing.version)
   if (retire) {
     // Sessions and links the old values signed stop with them.

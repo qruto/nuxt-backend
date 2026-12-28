@@ -159,6 +159,13 @@ describe('the sensitive-action table', () => {
     }
   }, 60_000)
 
+  it('names a limit per address on the routes that spend one, and on no other', () => {
+    // A route that checks a code spends it by the address its body names (or the new address); a second step's body names none.
+    expect(routeRows.filter(([, row]) => row.limit?.address === 'emailOtpAttempt').map(([path]) => path)).toEqual([
+      '/sign-in/email-otp', '/email-otp/verify-email', '/email-otp/reset-password', '/email-otp/request-email-change', '/email-otp/change-email',
+    ])
+  })
+
   it('spends each route\'s caller limit, keyed by the caller', async () => {
     for (const [path, row] of routeRows.filter(([, row]) => row.limit && 'caller' in row.limit && !row.limit.address)) {
       const limiter = memoryLimiter()
