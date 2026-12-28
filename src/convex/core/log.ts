@@ -115,6 +115,7 @@ export const LOG_CODES = {
   'ai.job_unstarted': 'A job\'s turn came and its workflow could not start, as when a deploy removed its kind: it was failed and refunded.',
   'ai.job_end_unannounced': 'A job ended, but the job:ended hook could not be scheduled for it: its hold\'s release and its refund went through, and the app\'s rows about the job were not told.',
   'ai.job_cancel_failed': 'A stalled job\'s workflow could not be canceled; the job is already failed and refunded.',
+  'ai.job_cancel_uncharged': 'A job was canceled after it made something, but the credits to pay for it were gone, so nothing was charged.',
   'ai.job_refund_retry': 'A failed job\'s refund did not reach the billing provider; it is tried again, later each time.',
   'ai.job_refund_failed': 'A failed job\'s refund failed every try: its credits are still owed, and an administrator\'s retry runs the job on the charge it paid.',
   'ai.job_billing_wait': 'A job\'s hold or charge found billing not synced for its owner yet (a balance never read, or no billing customer yet): it waits and is tried again, for about five minutes, then fails with that refusal.',
