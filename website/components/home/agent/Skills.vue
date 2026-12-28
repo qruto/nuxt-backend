@@ -86,7 +86,7 @@ const picked = computed(() => skills[at.value]!)
       </button>
       <span class="px absolute inset-x-0 bottom-2.5 mx-auto w-fit rounded-lg bg-linear-to-b from-(--go-hi) to-(--go-lo) px-3.5 py-1.5 text-lg leading-none shadow-[inset_0_1px_0_var(--go-rim),0_2px_0_var(--go-wall)] [--glyph:var(--go-ink)] [--px-glow:none]">nuxt-backend</span>
     </div>
-    <div class="grid content-start gap-1.5 px-4 pt-2">
+    <div class="grid content-start gap-1.5 px-1 pt-2">
       <p class="font-mono text-sm font-semibold wrap-anywhere">
         {{ picked.name }}
       </p>

@@ -26,91 +26,93 @@ const others = HOME_PROVIDERS.filter(provider => !provider.standard).map(provide
 </script>
 
 <template>
-  <section class="groove mx-auto grid w-full max-w-(--ui-container) gap-10 px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+  <section class="groove bay">
     <HomeSectionHead title="Pick your billing provider.">
       {{ inWordsCapitalized(HOME_PROVIDERS.length) }} merchants of record: each sells in its own name and remits the
       sales tax. Set <code>BILLING_PROVIDER</code>, and your code stays the same.
     </HomeSectionHead>
 
-    <table
-      role="table"
-      class="rise lcd grid gap-4 p-5 sm:gap-8 sm:p-10"
-    >
-      <caption class="sr-only">
-        What each billing provider's adapter supports
-      </caption>
-      <thead
-        role="rowgroup"
-        class="block"
+    <div class="grid gap-(--space-part)">
+      <table
+        role="table"
+        class="rise lcd grid gap-4 p-5 sm:gap-8 sm:p-10"
       >
-        <tr
-          role="row"
-          :class="COLUMNS"
+        <caption class="sr-only">
+          What each billing provider's adapter supports
+        </caption>
+        <thead
+          role="rowgroup"
+          class="block"
         >
-          <td
-            role="cell"
-            class="max-sm:hidden"
-          />
-          <th
-            v-for="provider in HOME_PROVIDERS"
-            :key="provider.id"
-            role="columnheader"
-            scope="col"
-            class="grid content-start justify-items-center gap-4 text-center sm:gap-5"
+          <tr
+            role="row"
+            :class="COLUMNS"
           >
-            <span
-              class="cap mt-1 size-12 [--cap-r:var(--r)] sm:size-18 sm:[--cap-r:18px]"
-              :class="BRAND[provider.id]"
-            ><UIcon
-              :name="provider.icon"
-              class="size-7 sm:size-10"
-            /></span>
-            <span class="font-display text-xs leading-tight font-bold text-(--lcd-ink) sm:text-base lg:text-xl [font-stretch:104%]">{{ provider.name }}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody
-        role="rowgroup"
-        class="grid"
-      >
-        <tr
-          v-for="row in HOME_PROVIDER_ROWS"
-          :key="row.name"
-          role="row"
-          class="bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--ok-lit)_26%,transparent)_18%_82%,transparent)] bg-[length:100%_1px] bg-no-repeat last:*:pb-0"
-          :class="COLUMNS"
+            <td
+              role="cell"
+              class="max-sm:hidden"
+            />
+            <th
+              v-for="provider in HOME_PROVIDERS"
+              :key="provider.id"
+              role="columnheader"
+              scope="col"
+              class="grid content-start justify-items-center gap-4 text-center sm:gap-5"
+            >
+              <span
+                class="cap mt-1 size-12 [--cap-r:var(--r)] sm:size-18 sm:[--cap-r:18px]"
+                :class="BRAND[provider.id]"
+              ><UIcon
+                :name="provider.icon"
+                class="size-7 sm:size-10"
+              /></span>
+              <span class="font-display text-xs leading-tight font-bold text-(--lcd-ink) sm:text-base lg:text-xl [font-stretch:104%]">{{ provider.name }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody
+          role="rowgroup"
+          class="grid"
         >
-          <th
-            role="rowheader"
-            scope="row"
-            class="self-center font-sans text-sm leading-snug font-medium text-(--lcd-ink) text-start text-pretty max-sm:col-span-4 max-sm:pt-3 max-sm:text-center lg:text-base"
+          <tr
+            v-for="row in HOME_PROVIDER_ROWS"
+            :key="row.name"
+            role="row"
+            class="bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--ok-lit)_26%,transparent)_18%_82%,transparent)] bg-[length:100%_1px] bg-no-repeat last:*:pb-0"
+            :class="COLUMNS"
           >
-            {{ row.name }}
-          </th>
-          <td
-            v-for="cell in row.cells"
-            :key="cell.provider"
-            role="cell"
-            class="grid min-h-12 content-center px-1 py-2.5 text-center sm:min-h-16"
-          >
-            <span
-              class="px text-lg leading-[0.95] sm:text-xl lg:text-2xl"
-              :class="{ 'opacity-85 [--px-glow:none]': !cell.supported }"
-            >{{ cell.text }}</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+            <th
+              role="rowheader"
+              scope="row"
+              class="self-center font-sans text-sm leading-snug font-medium text-(--lcd-ink) text-start text-pretty max-sm:col-span-4 max-sm:pt-3 max-sm:text-center lg:text-base"
+            >
+              {{ row.name }}
+            </th>
+            <td
+              v-for="cell in row.cells"
+              :key="cell.provider"
+              role="cell"
+              class="grid min-h-12 content-center px-1 py-2.5 text-center sm:min-h-16"
+            >
+              <span
+                class="px text-lg leading-[0.95] sm:text-xl lg:text-2xl"
+                :class="{ 'opacity-85 [--px-glow:none]': !cell.supported }"
+              >{{ cell.text }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
 
-    <div class="grid items-center gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-      <p class="max-w-[80ch] text-sm text-(--ink-dim) text-pretty">
-        This is what each adapter supports in code. {{ standard }} is the default.
-        {{ others.slice(0, -1).join(', ') }} and {{ others.at(-1) }} are experimental.
-      </p>
-      <DocsLink
-        to="/docs/build/billing/providers"
-        about="billing providers"
-      />
+      <div class="grid items-center gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <p class="max-w-[80ch] text-sm text-(--ink-dim) text-pretty">
+          This is what each adapter supports in code. {{ standard }} is the default.
+          {{ others.slice(0, -1).join(', ') }} and {{ others.at(-1) }} are experimental.
+        </p>
+        <DocsLink
+          to="/docs/build/billing/providers"
+          about="billing providers"
+        />
+      </div>
     </div>
   </section>
 </template>

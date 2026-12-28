@@ -316,7 +316,7 @@ function pageGoKeys(page: string): string[] {
 
 // The site's own playground pages (the offline page; the rest is Panels,
 // synced from templates/panels in the template's own look) are built from
-// the parts (design.md §9): no CSS of their own, labels from the `stamp`
+// the parts (design.md §10): no CSS of their own, labels from the `stamp`
 // part, and one lit GO key at most, on the page's main action.
 describe('the site\'s playground pages', () => {
   const pages = walk('website/pages/playground', ['.vue']).filter(file => !synced.has(file.slice(file.indexOf('website/') + 'website/'.length))).map(file => [file.slice(file.indexOf('website/')), file] as const)

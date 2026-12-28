@@ -40,7 +40,7 @@ const turned = ref(false)
         :class="{ '[transform:rotateY(180deg)]': turned }"
       >
         <div
-          class="grid content-start gap-3 rounded-[18px] bg-(--surface-hi) p-5 shadow-(--elev-1)"
+          class="grid grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-[18px] bg-(--surface-hi) p-5 shadow-(--elev-1)"
           :class="{ invisible: turned }"
           :aria-hidden="turned"
         >
@@ -51,6 +51,11 @@ const turned = ref(false)
             {{ LEAD }}
           </p>
           <code class="slot block px-3 py-2 text-xs [--slot-r:var(--r-sm)]">{{ CODE }}</code>
+          <!-- The rest of the page, too small to read, down to the sheet's foot. -->
+          <span
+            class="mt-1 block bg-[repeating-linear-gradient(180deg,var(--ink-dim)_0_5px,transparent_5px_17px)] opacity-20 [mask:linear-gradient(#000,transparent_82%)]"
+            aria-hidden="true"
+          />
         </div>
         <div
           class="lcd grid content-start gap-3 p-4 font-mono text-xs leading-relaxed text-(--lcd-ink) [transform:rotateY(180deg)]"
@@ -68,7 +73,7 @@ const turned = ref(false)
         </div>
       </div>
     </div>
-    <p class="flex flex-wrap gap-x-4 gap-y-1.5 px-4 font-mono text-xs">
+    <p class="flex flex-wrap gap-x-4 gap-y-1.5 px-1 font-mono text-xs">
       <a
         v-for="list in LISTS"
         :key="list"

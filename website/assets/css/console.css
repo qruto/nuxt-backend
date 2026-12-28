@@ -135,7 +135,7 @@
   &:is(:hover, :focus-visible) { color: var(--ink); }
   &:active { translate: 0 1px; }
   &:is(:hover, :focus-visible)::after { opacity: 0.75; scale: 0.55 1; }
-  &:is([aria-current='page'], [aria-current='true'])::after { opacity: 1; scale: 1 1; }
+  &:is([aria-current='page'], [aria-current='true'], [data-state='open'])::after { opacity: 1; scale: 1 1; }
 }
 
 /* GO: the one primary key on a page, lit green in both themes. On its own
@@ -304,12 +304,17 @@
 
 /* ── The LCD ────────────────────────────────────────────────────── */
 
-/* A display in its socket, lit in both themes (tokens.css). The socket is
-   its border, a recess in whatever the screen is set in, whose walls take the
-   glass's light. The glass stands proud in it and is convex: a sheen along its
-   top edge, its own colour deeper toward its foot, and a line of light along
-   the lower edge where it turns back into the socket. What it gives off lies
-   round it in its own colour, close and clear, so it never greys the page.
+/* A display in its socket, lit in both themes (tokens.css), under the page's
+   one light, which comes from above.
+
+   The socket is its border: a recess in whatever the screen is set in, in
+   that face's own colour, never the glass's. Its upper wall is in shade, its
+   lower one faces the light, and the lip under it is lit: that order is all
+   that says "cut in", so nothing here may brighten the top or dim the foot.
+   The glass stands in it and is convex, the other way round: lit along its
+   top edge, and its own colour deeper where it curves away at the foot.
+   What it gives off is as wide on every side, with no offset: light that
+   gathers under a screen reads as a spill, and hides the recess.
    Its corner follows the face it is in (`--gap`, tokens.css).
 
    It gives what is on it the glass's own signals in place of the lamps', so
@@ -322,36 +327,28 @@
   --err-lit: var(--lcd-err);
   position: relative;
   overflow: hidden;
-  border: var(--lcd-rim, 4px) solid transparent;
+  border: var(--lcd-rim, 6px) solid transparent;
   border-radius: var(--lcd-r, max(10px, calc(var(--r-lg) - var(--gap, 0px))));
-  /* Every glass is two layers and the socket two more, so the clips pair up. */
+  /* Every glass is two layers, and the socket one. */
   background:
     var(--lcd-face, var(--lcd-glass)),
-    linear-gradient(180deg, light-dark(color-mix(in srgb, var(--lcd-spill, var(--bloom, var(--ok-bloom))) 24%, transparent), transparent) 40%, color-mix(in srgb, var(--lcd-spill, var(--bloom, var(--ok-bloom))) 30%, transparent)),
-    linear-gradient(180deg,
-      light-dark(color-mix(in srgb, var(--lcd-wall, var(--c, var(--ok-lit))) 30%, transparent), rgb(1 6 4 / 0.96)),
-      light-dark(color-mix(in srgb, var(--lcd-wall, var(--c, var(--ok-lit))) 8%, transparent), rgb(1 6 4 / 0.70)));
-  background-clip: padding-box, padding-box, border-box, border-box;
-  background-origin: padding-box, padding-box, border-box, border-box;
+    linear-gradient(180deg, var(--socket-near), var(--socket-wall) calc(var(--lcd-rim, 6px) * 2.4) calc(100% - var(--lcd-rim, 6px) * 2.4), var(--socket-far));
+  background-clip: padding-box, padding-box, border-box;
+  background-origin: padding-box, padding-box, border-box;
   color: var(--c, var(--ok-lit));
   box-shadow:
     var(--lcd-relief,
-      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, rgb(255 255 255 / 0.30))),
-      inset 0 2px 5px light-dark(rgb(255 255 255 / 0.60), rgb(255 255 255 / 0.05)),
-      inset 0 -1px 0 light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 72%, var(--c, var(--ok-lit))), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 62%, transparent)),
-      inset 0 -5px 12px -2px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, transparent)),
-      inset 0 -16px 20px -16px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 55%, transparent), transparent),
-      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 14%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 13%, transparent))),
-    var(--lcd-frame, 0 1px 0 var(--lcd-lip)),
-    var(--lcd-cast,
-      0 0 12px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 26%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)),
-      0 5px 34px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 20%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
+      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 34%, transparent), rgb(1 8 5 / 0.85)),
+      inset 0 2px 0 light-dark(rgb(255 255 255 / 0.90), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 22%, rgb(255 255 255 / 0.22))),
+      inset 0 5px 9px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.045)),
+      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 20%, transparent), rgb(1 8 5 / 0.55)),
+      inset 0 -14px 20px -10px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 13%, transparent), rgb(1 8 5 / 0.30))),
+    var(--lcd-frame, 0 1px 0 var(--lcd-lip), 0 -1px 0 var(--socket-edge)),
+    var(--lcd-cast, 0 0 26px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 17%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 9%, transparent)));
 
   /* A screen that is a link answers the pointer with more of its light. */
   &:is(a):hover {
-    --lcd-cast:
-      0 0 14px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 48%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, transparent)),
-      0 5px 40px color-mix(in srgb, var(--bloom, var(--ok-bloom)) 30%, transparent);
+    --lcd-cast: 0 0 32px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 40%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, transparent));
   }
 
   /* A well in the glass: its own light, deeper. */
@@ -472,10 +469,7 @@
 
 /* The screen a page opens on: it lights the room. */
 @utility lcd-cast {
-  --lcd-cast:
-    0 1px 16px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 38%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 13%, transparent)),
-    0 8px 48px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 26%, transparent), transparent),
-    0 14px 80px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 17%, transparent));
+  --lcd-cast: 0 0 56px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 15%, transparent));
 }
 
 /* A screen that is read line by line (code, a menu, the search): by day its
@@ -483,12 +477,10 @@
 @utility lcd-page {
   --lcd-face: var(--lcd-page), linear-gradient(transparent, transparent);
   --lcd-scan: light-dark(transparent, rgb(0 0 0 / 0.20));
-  --lcd-wall: rgb(13 38 32 / 0.62);
-  --lcd-spill: transparent;
   --lcd-relief:
     inset 0 1px 0 light-dark(#fff, rgb(190 255 214 / 0.12)),
     inset 0 0 0 1px light-dark(rgb(13 38 32 / 0.05), transparent);
-  --lcd-cast: 0 2px 20px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 12%, transparent), transparent);
+  --lcd-cast: 0 0 0 transparent;
 }
 
 /* A screen with no bezel, for one that runs from edge to edge. */
@@ -504,6 +496,12 @@
    the one under the pointer or the keyboard is a lit bar. Nuxt UI colours
    its rows in variants, after any slot class, so they are named here. */
 @utility menu {
+  --lcd-rim: 1px;
+  --socket-near: light-dark(#c3d2c8, #33443a);
+  --socket-wall: light-dark(#c3d2c8, #2b3a31);
+  --socket-far: light-dark(#a9bcb0, #202c25);
+  --lcd-frame: 0 0 #0000;
+
   [data-slot='item'] {
     color: var(--lcd-ink);
     animation: menu-row 0.24s var(--ease-out) backwards;
@@ -587,6 +585,34 @@
   background: var(--lcd-glass);
   color: var(--lcd-ok);
   font-family: var(--font-lcd);
+}
+
+/* A few names on one line, a lit pixel between two of them. Where the line
+   wraps, the pixel that would start the next one is cut off, so it only ever
+   stands between. */
+@utility series {
+  --series: 1.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  row-gap: 0.15rem;
+  margin-inline-start: calc(-1 * var(--series));
+  clip-path: inset(0 0 0 var(--series));
+
+  & > li {
+    position: relative;
+    padding-inline-start: var(--series);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: calc(50% - 2.5px) auto auto calc(var(--series) / 2 - 2.5px);
+      width: 5px;
+      height: 5px;
+      background: var(--c, var(--ok-lit));
+      opacity: 0.55;
+    }
+  }
 }
 
 /* A segment that is not lit, behind the one that is: never words. */
@@ -779,6 +805,21 @@
 }
 
 /* ── Between sections ───────────────────────────────────────────── */
+
+/* A section of the homepage: the site's column, a wide margin over and under
+   it, and its heading as far from the rest as two things in it are from each
+   other (tokens.css §Space). */
+@utility bay {
+  display: grid;
+  gap: var(--space-item);
+  width: 100%;
+  max-width: var(--ui-container);
+  margin-inline: auto;
+  padding: var(--space-bay) 1rem;
+
+  @variant sm { padding-inline: 1.5rem; }
+  @variant lg { padding-inline: 2rem; }
+}
 
 /* The light between two sections: a line across the column that runs out
    from its middle as the section scrolls in, and dies away at both ends. Its

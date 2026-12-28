@@ -68,7 +68,7 @@ function decide(yes: boolean) {
     </div>
     <div
       ref="keys"
-      class="flex content-start flex-wrap gap-2 px-4 pt-1"
+      class="flex content-start flex-wrap gap-2 px-1 pt-1"
       role="group"
       aria-label="Tools to call"
     >

@@ -29,10 +29,11 @@ follows from it:
   lip catches light; embossing flips the two.
 
 A screen is the one other light, and it spills on the face around it in both
-themes, in the colour of its own glass. By day the spill is two clean layers of
-the signal's bloom, close to the rim and never grey: a pale page turns a dim
-glow into dirt. By night it is fainter and wider, and it lights the far lip of
-the socket. The first screen has the most of it (`lcd-cast`).
+themes, in the colour of its own glass. The spill is one layer of the signal's
+bloom, faint and **as wide on every side**: it has no offset, and it never
+colours the socket. Light that gathers under a screen says the screen hangs over
+the page, and the recess is gone. The first screen has the most of it
+(`lcd-cast`).
 
 ## 2. Materials
 
@@ -283,7 +284,7 @@ of what it does:
 | --- | --- | --- |
 | **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
 | **0** the ground | the page, a place to go | nothing |
-| **1** a plate, a screen | `unit`, `plaque`, `ridge`, `lcd` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour, and its glass is convex: lit along the top, deeper in its own colour at the foot |
+| **1** a plate, a screen | `unit`, `plaque`, `ridge`, `lcd` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour: its upper wall in shade, its lower wall and the lip under it lit. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
 | **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 2px wall under its face, whatever its size |
 
 A part takes the material it stands on. A `slot` on the glass is cut in the
@@ -358,7 +359,7 @@ properties its part reads, so parts and modifiers compose in any order
 | --- | --- | --- |
 | `plaque` | the raised panel; a link or button plaque lifts on hover and rings green on focus | — |
 | `unit` | the console slab, with a bevelled rim | — |
-| `ridge` | a raised line that parts the ground into the panels of one device: each child is a panel, and a screen in one stands in a `--gap` of its own | — |
+| `ridge` | a raised line that parts the ground into the panels of one device, such as an editor's folder, file and readout: each child is a panel, and a screen in one stands in a `--gap` of its own. Things that only stand beside each other are parted by distance (§8) | — |
 | `bank` | the keys under a screen as one strip, a hairline between two, `--bank-h` high | — |
 | `slot` | a milled well: inputs, readouts, code; rings green on focus (a code block that scrolls takes focus) | `slot-pill` (fully round), `slot-xs` (shallow, small radius) |
 | `carved` | the slot's shadow alone, for a tinted well | — |
@@ -375,6 +376,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `dots` | the unlit dots of a matrix display, `--dot` apart | — |
 | `px` | Handjet glyphs in each signal's `--glyph`, which glow. Never code or a small figure: its zero reads as an eight | the LED signals (`px led-warn`), `px-big` (from 24px up, in the brighter green), `px-soft` (large too, a tone lighter: a command under a title), `px-ghost` (a segment that is not lit, never words) |
 | `pxled` | a square pixel LED | the LED signals |
+| `series` | a few names on one line, a lit pixel between two of them and never at the start of a wrapped line | — |
 | `caret` | a prompt's cursor: five blinks, then lit | — |
 | `power-on` | a screen's content coming on, once, `--on` after the load | — |
 | `flip` | a checkbox (`role="switch"`) as a metal switch, lit while on | the LED signals |
@@ -387,6 +389,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `swell` | a row of the sea under it, running back by `--run` in `--dots` steps every `--swell` | — |
 | `trace` | a signal that runs along an SVG wire once (`pathLength="1"`) | — |
 | `menu` | a list that opens as a screen: its rows come on one by one, and light under the pointer | — |
+| `bay` | a section of the homepage: the site's column, its margins and the distance between its parts (§8) | — |
 | `groove` | the light between two sections, which runs out from its middle as the next one scrolls in and dies away at both ends, glow and all | — |
 | `rise` | what comes into view: it comes up straight, from `--rise` below, with its row on one line. Nothing tilts, or flies in from a side | — |
 | `recede` | the first screen, which tilts back and dims as the page leaves it | — |
@@ -447,7 +450,31 @@ Tailwind's scan finds every part it must emit.
 
 ---
 
-## 8. Chrome map
+## 8. Space
+
+How far apart two things stand says how much they have to do with each other.
+There are four distances (tokens.css), each about twice the one before, and
+nothing in between:
+
+| Token | On a phone, on a desktop | Parts |
+| --- | --- | --- |
+| `--space-near` | 12px | a title and its line, a control and its label |
+| `--space-part` | 24px, 36px | the parts of one thing: a demo and the words about it, a table and its note |
+| `--space-item` | 52px, 88px | two things in one section, and its heading and the rest |
+| `--space-bay` | 80px, 136px | a section's own edge, over and under the line of light |
+
+- Inside a thing the gaps are always smaller than the gap to the next one.
+  When a block feels dense, move its neighbours away before shrinking it.
+- Distance comes before a frame. A border, a card or a `ridge` is for the
+  parts of one device, never for telling two features apart.
+- One large thing to a group. A title, a command and a list of names at one
+  size compete; the hero's title is about three times its command.
+- Glass needs margins too: 28px on a service's screen, 32px on a demo's, 72px on
+  the hero.
+
+---
+
+## 9. Chrome map
 
 How the docs chrome maps onto parts, through `app.config.ts` `ui.*` slot
 overrides where Nuxt UI has a slot:
@@ -473,16 +500,17 @@ overrides where Nuxt UI has a slot:
 Where a slot is not enough, the site shadows the Docus component
 (`test/docs/docus-copies.test.ts` pins each upstream source):
 
-- **The header** gives each kind of thing its own look. The places, Docs and
-  Playground, are lettering (`k-nav k-flat`), lit underneath while the reader is
-  anywhere in their section (`aria-current="true"`); Playground carries its LED
-  (`ok` when the playground's deployment answers, `err` when it does not,
-  `off` until it is known). The search is a well, since a reader writes
-  in it. What opens a list to choose from is a key, and the two of them are one
-  size: the package manager (`<PmMenu>`), which
-  changes every command on the site, so no command has tabs of its own; below
-  `lg` the drawer has it; and the release line, with an
-  LED, amber until it is on npm. The menus open as lit
+- **The header** has two kinds of control, and they never look alike. What
+  **leads somewhere** is lettering (`k-nav k-flat`), lit underneath while the
+  reader is there or its menu is open. Docs and Playground say so for their whole
+  section (`aria-current="true"`), and Playground carries its LED (`ok` when
+  the playground's deployment answers, `err` when it does not, `off` until it is
+  known). The release line opens a menu of pages and of links out, so it is
+  lettering with an arrow, and an amber LED stands before it until it is on npm.
+  What **holds something of the reader's** is a well: the search, and the package
+  manager (`<PmMenu>`), a field with a select's pair of arrows, as wide as its
+  list. It changes every command on the site, so no command has tabs of its own;
+  below `lg` the drawer has it. The menus open as lit
   screens, from the control that opened them. The six tabs below are lit
   underneath as the places are. GitHub is its mark. There is no light/dark toggle. Below `lg` a
   drawer carries all of it above the six tabs; the menu toggle folds its three
@@ -523,7 +551,7 @@ an `emb` title.
 
 ---
 
-## 9. The docs demos
+## 10. The docs demos
 
 The packaged components read `--bk-*` tokens (the customization ladder's second
 rung). Inside `.bk-depth` and the playground's shell, app.css maps them onto the site's tokens
@@ -541,7 +569,7 @@ key.
 
 ---
 
-## 10. Motion
+## 11. Motion
 
 - Everything a reader can press answers the pointer and the press. What has no
   press of its own sinks a pixel and dims (app.css); a switch's knob stretches,
@@ -571,7 +599,7 @@ key.
 
 ---
 
-## 11. QA hooks
+## 12. QA hooks
 
 - **`/__parts`** (dev only) shows every part in both themes; the design-parts
   test fails when a declared part is not written as a class there or in the
@@ -596,7 +624,7 @@ key.
 
 ---
 
-## 12. Do and don't
+## 13. Do and don't
 
 **Do**
 

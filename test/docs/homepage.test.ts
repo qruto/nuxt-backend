@@ -343,9 +343,8 @@ describe('the capabilities', () => {
     expect(names.length).toBeGreaterThan(0)
   })
 
-  it('and the billing providers are counted over the hero\'s title from the registries', () => {
+  it('and the billing providers are counted from the registries', () => {
     expect(HOME_TALLY).toBe(`One module · ${inWords(CAPABILITY_NAMES.length)} capabilities · ${inWords(BILLING_PROVIDER_NAMES.length)} billing providers`)
-    expect(read('website/components/home/Hero.vue')).toContain('<span class="stamp">{{ HOME_TALLY }}</span>')
   })
 })
 
@@ -563,9 +562,16 @@ describe('the homepage title', () => {
     expect(read('website/components/home/Hero.vue')).toContain('SITE.title.split(\', \')')
   })
 
-  // The hero's paragraph is the one the homepage's Markdown for agents opens with.
-  it('leads with the paragraph in shared/site.ts', () => {
-    expect(read('website/components/home/Hero.vue')).toContain('{{ SITE.lead }}')
+  // The hero sets the paragraph the homepage's Markdown for agents opens with
+  // as two lines of names, so the two say the same things in the same order.
+  it('is followed by the names in the paragraph of shared/site.ts', () => {
+    const hero = read('website/components/home/Hero.vue')
+    expect(hero).toContain('v-for="name in SITE.brings"')
+    expect(hero).toContain('v-for="name in SITE.is"')
+    const names = (sentence: string) => sentence.replace(/\.$/, '').split(/, | and an /).map(name => name.toLowerCase())
+    const [brings, is] = SITE.lead.split(' for your client app. ')
+    expect(names(brings!)).toEqual(SITE.brings.map(name => name.toLowerCase()))
+    expect(names(is!)).toEqual(SITE.is.map(name => name.toLowerCase()))
   })
 
   it('reads as one title: what it does, what it runs on, the name once', () => {

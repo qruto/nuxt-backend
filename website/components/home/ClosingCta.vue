@@ -13,10 +13,10 @@ const anchored = ref(false)
 </script>
 
 <template>
-  <section class="w-full pt-10 lg:pt-16">
+  <section class="w-full">
     <div class="lcd lcd-bare">
-      <div class="relative mx-auto grid max-w-(--ui-container) justify-items-center gap-9 px-4 pt-20 text-center sm:px-6 lg:px-8 lg:pt-28">
-        <h2 class="px-big text-[clamp(2.5rem,8.4vw,7rem)] leading-[0.86] text-balance">
+      <div class="relative mx-auto grid max-w-(--ui-container) justify-items-center gap-(--space-part) px-4 pt-(--space-bay) text-center sm:px-6 lg:px-8">
+        <h2 class="px-big text-[clamp(2.5rem,7vw,5.75rem)] leading-[0.86] text-balance">
           <span
             v-for="(line, index) in SITE.closing"
             :key="line"
@@ -30,11 +30,11 @@ const anchored = ref(false)
           <code>nuxt-backend dev</code> writes the backend's files and sets up the environment. Open the app, and sign
           in with the code from your terminal.
         </p>
-        <div class="grid max-w-full justify-items-center gap-6">
+        <div class="mt-4 grid max-w-full justify-items-center gap-(--space-part)">
           <HomeCommandLine
             :command="SITE.install"
             name="install command"
-            class="text-3xl sm:text-4xl"
+            class="text-2xl sm:text-3xl"
             large
           />
           <Key
@@ -46,7 +46,7 @@ const anchored = ref(false)
         </div>
       </div>
 
-      <div class="@container relative pt-14 [--dot:clamp(5px,0.72vw,10px)] lg:pt-20">
+      <div class="@container relative pt-(--space-item) [--dot:clamp(5px,0.72vw,10px)]">
         <!-- Over the whole strip, which stays where it is as the ship goes by. -->
         <button
           type="button"

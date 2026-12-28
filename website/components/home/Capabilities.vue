@@ -4,8 +4,10 @@ import { CAPABILITY_ICONS } from '~~/shared/pixels'
 import { promiseTimeout, useIntersectionObserver } from '@vueuse/core'
 
 /**
- * What an app gets, by what it is for: a column per group, and a screen of
- * its own for each service, in the colour of its group. A screen holds three
+ * What an app gets, by what it is for: a row per group, its name beside its
+ * three services, and the next group more than three times as far away as
+ * the next service. Each service is a screen of its own, in the colour of its
+ * group. A screen holds three
  * things, set well apart: what the service is, what an app gets from it, and
  * at its foot who can run it, each by its own mark. Each icon moves in its
  * own way (shared/pixel-motion.ts), once as its screen comes in and again
@@ -42,20 +44,20 @@ useIntersectionObserver(modules, (entries) => {
 </script>
 
 <template>
-  <section class="groove mx-auto grid w-full max-w-(--ui-container) gap-12 px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+  <section class="groove bay">
     <HomeSectionHead :title="`${inWordsCapitalized(HOME_CAPABILITIES.length)} services, one API.`">
       Your code calls the package, and the package calls the provider. The accounts, the dashboards and the
       prices stay yours.
     </HomeSectionHead>
 
-    <div class="grid gap-x-5 gap-y-12 sm:grid-cols-2 xl:grid-cols-4 xl:grid-rows-[auto_repeat(3,auto)] xl:gap-y-5">
+    <div class="grid gap-(--space-item)">
       <section
         v-for="group in groups"
         :key="group.name"
-        class="grid gap-5 xl:row-span-4 xl:grid-rows-subgrid"
+        class="grid gap-6 md:grid-cols-3 xl:grid-cols-[minmax(0,0.72fr)_repeat(3,minmax(0,1fr))]"
         :class="GROUP_HUES[group.name]"
       >
-        <h3 class="px px-1 text-4xl leading-none [--glyph:var(--c)]">
+        <h3 class="px px-1 text-4xl leading-none [--glyph:var(--c)] md:max-xl:col-span-3 xl:pt-7">
           {{ group.name }}
         </h3>
         <NuxtLink
@@ -64,21 +66,21 @@ useIntersectionObserver(modules, (entries) => {
           ref="modules"
           :to="entry.docs"
           :data-capability="entry.capability"
-          class="rise lcd lcd-hue grid grid-rows-[auto_1fr_auto] p-6 text-(--lcd-ink) focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--c)"
+          class="rise lcd lcd-hue grid grid-rows-[auto_1fr_auto] p-7 text-(--lcd-ink) md:min-h-66 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--c)"
           @pointerenter="play(entry.capability)"
           @focus="play(entry.capability)"
         >
           <span class="flex items-center gap-4">
             <HomePixels
               :icon="frames[entry.capability] ?? CAPABILITY_ICONS[entry.capability]!"
-              class="size-12"
+              class="size-10"
             />
             <span
-              class="px w-fit text-[1.7rem] leading-[0.9]"
+              class="px w-fit text-2xl leading-[0.95]"
               :style="{ viewTransitionName: flying === entry.docs ? 'page-title' : undefined }"
             >{{ entry.title }}</span>
           </span>
-          <span class="mt-5 text-sm leading-relaxed text-pretty">{{ entry.gives }}<template v-if="entry.status === 'experimental'">. Experimental</template></span>
+          <span class="mt-6 text-sm leading-relaxed text-pretty">{{ entry.gives }}<template v-if="entry.status === 'experimental'">. Experimental</template></span>
           <span class="mt-8 flex flex-wrap gap-x-5 gap-y-3 text-xs font-semibold">
             <span class="sr-only">Runs on </span>
             <span

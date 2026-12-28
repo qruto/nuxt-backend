@@ -78,7 +78,7 @@ const said = ref('')
         <label
           v-for="service in services"
           :key="service.name"
-          class="k flex-wrap gap-x-4! max-sm:h-auto! max-sm:flex-col max-sm:py-3"
+          class="k flex-wrap gap-x-4! max-sm:h-auto! max-sm:flex-col max-sm:py-3 lg:max-xl:h-auto! lg:max-xl:flex-col lg:max-xl:py-3"
         >
           <input
             v-model="service.on"

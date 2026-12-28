@@ -9,13 +9,13 @@ const props = defineProps<{ title: string }>()
 </script>
 
 <template>
-  <header class="rise @container grid w-full max-w-[46rem] gap-4">
-    <h2 class="emb font-display text-[clamp(2rem,min(4.6vw,8.8cqw),3.6rem)] leading-[1.06] font-bold text-balance [font-stretch:112%]">
+  <header class="rise @container grid w-full max-w-[44rem] gap-5">
+    <h2 class="emb font-display text-[clamp(1.9rem,min(4vw,8.4cqw),3.1rem)] leading-[1.1] font-bold text-balance [font-stretch:112%]">
       {{ props.title }}
     </h2>
     <p
       v-if="$slots.default"
-      class="max-w-[62ch] text-base text-(--ink-dim) text-pretty sm:text-lg"
+      class="text-base leading-relaxed text-(--ink-dim) text-pretty sm:text-lg sm:leading-relaxed"
     >
       <slot />
     </p>

@@ -289,6 +289,14 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             <p class="px px-soft text-2xl">
               A tone under the title
             </p>
+            <ul class="series text-(--lcd-ink)">
+              <li
+                v-for="name in ['A few names', 'on one line', 'a pixel between two']"
+                :key="name"
+              >
+                {{ name }}
+              </li>
+            </ul>
             <p class="power-on text-xl">
               <span class="px">$ npx nuxt-backend dev</span><span class="caret" />
             </p>
@@ -403,10 +411,11 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         </div>
       </section>
 
-      <section class="groove grid gap-4 pt-10">
+      <section class="groove bay">
         <h2 class="rise emb font-display text-4xl font-bold">
-          A section's groove and heading
+          A section's groove, margins and heading
         </h2>
+        <p>The rest of it, one item away.</p>
       </section>
     </div>
   </main>

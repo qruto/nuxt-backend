@@ -15,7 +15,10 @@ export const SITE = {
    * repeating the name the template adds.
    */
   seoTitle: 'Auth, billing, email and AI for Nuxt apps on Convex',
-  /** The hero's paragraph under the title, which the homepage's Markdown for agents opens with too. */
+  /** The hero's two lines: what the package brings, and what it is. */
+  brings: ['Sign-in', 'Workspaces', 'Plans and credits', 'Email', 'AI jobs', 'Files', 'Admin console'],
+  is: ['One Nuxt module', 'One Convex component', 'One API'],
+  /** The same as a paragraph, which the homepage's Markdown for agents opens with. */
   lead: 'Sign-in, workspaces, plans and credits, email, AI jobs, files and an admin console for your client app. One Nuxt module, one Convex component, one API.',
   /**
    * The closing plate's send-off, a line at a time (components/home/ClosingCta.vue),

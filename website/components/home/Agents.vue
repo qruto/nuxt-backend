@@ -11,9 +11,9 @@ import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/ho
 </script>
 
 <template>
-  <section class="groove mx-auto grid w-full max-w-(--ui-container) gap-12 px-4 py-16 sm:px-6 lg:gap-14 lg:px-8 lg:py-24">
-    <div class="grid items-center gap-12 lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-14">
-      <div class="grid gap-8">
+  <section class="groove bay">
+    <div class="grid items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div class="grid gap-(--space-part)">
         <HomeSectionHead title="Your agent knows the way.">
           Hand it the install. It learns the package's rules and names, and checks its own work.
         </HomeSectionHead>
@@ -47,11 +47,11 @@ import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/ho
       <LazyHomeAgentSession :hydrate-on-visible="{ rootMargin: '300px' }" />
     </div>
 
-    <ul class="ridge lg:grid-cols-3">
+    <ul class="grid gap-x-14 gap-y-(--space-item) lg:grid-cols-3">
       <li
         v-for="(tool, index) in HOME_AGENT_TOOLS"
         :key="tool.title"
-        class="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] p-(--gap) [--gap:8px]"
+        class="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] gap-(--space-part) [--gap:8px]"
       >
         <LazyHomeAgentSkills
           v-if="index === 0"
@@ -65,17 +65,17 @@ import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/ho
           v-else
           :hydrate-on-visible="{ rootMargin: '300px' }"
         />
-        <div class="grid content-start justify-items-start gap-3 px-4 pt-9 pb-6">
+        <div class="grid content-start justify-items-start gap-(--space-near) px-1">
           <h3 class="emb-sm font-display text-xl leading-tight font-bold [font-stretch:112%]">
             {{ tool.title }}
           </h3>
-          <p class="text-(--ink-dim) text-pretty">
+          <p class="leading-relaxed text-(--ink-dim) text-pretty">
             {{ tool.body }}
           </p>
           <DocsLink
             :to="tool.link.to"
             :about="tool.link.label"
-            class="mt-2"
+            class="mt-3"
           />
         </div>
       </li>

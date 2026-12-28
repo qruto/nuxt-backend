@@ -120,7 +120,14 @@
   /* The far lip of the socket a screen sits in (the `lcd` part), which catches
      the light, most of all at night, where it is what says "a recess" on a
      dark plate. */
-  --lcd-lip:    light-dark(rgb(255 255 255 / 1), rgb(190 255 214 / 0.30));
+  --lcd-lip:    light-dark(rgb(255 255 255 / 1), rgb(190 255 214 / 0.26));
+  /* The socket itself, a shade over whatever face it is cut in, so it is
+     always of that face's colour: its upper wall in shade, its sides, its
+     lower wall, which faces the light, and the edge over it. */
+  --socket-near: light-dark(rgb(13 38 32 / 0.27), #040906);
+  --socket-wall: light-dark(rgb(13 38 32 / 0.105), #080f0b);
+  --socket-far:  light-dark(rgb(13 38 32 / 0.03), #26352d);
+  --socket-edge: light-dark(rgb(13 38 32 / 0.14), rgb(0 4 2 / 0.70));
   --lcd-ok:     light-dark(#015e28, #4ade80);
   --lcd-warn:   light-dark(#a03c00, #facc15);
   --lcd-err:    light-dark(#ac0311, var(--color-red-300));
@@ -244,6 +251,20 @@
      is one width all the way round. */
   --r-xs: 6px;
   --r-sm: 10px;
+
+  /* ── Space ────────────────────────────────────────────────────
+     How far apart two things stand says how much they have to do with each
+     other, so there are four distances, each about twice the one before, and
+     nothing in between. Two neighbours are never as far apart as the group
+     they are in is from the next one.
+       --space-near  a title and its line, a control and its label
+       --space-part  the parts of one thing: a demo and the words about it
+       --space-item  two things in one section, and its heading and the rest
+       --space-bay   a section's own edge, over and under the line of light */
+  --space-near: 0.75rem;
+  --space-part: clamp(1.5rem, 1.25rem + 1vw, 2.25rem);
+  --space-item: clamp(3.25rem, 2.25rem + 3.6vw, 5.5rem);
+  --space-bay:  clamp(5rem, 3.25rem + 6vw, 8.5rem);
   --r:    14px;
   --r-lg: 26px;
 

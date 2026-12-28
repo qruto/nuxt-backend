@@ -41,15 +41,15 @@ watch(at, light, { flush: 'post' })
 </script>
 
 <template>
-  <section class="groove mx-auto grid w-full max-w-(--ui-container) gap-12 px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+  <section class="groove bay">
     <HomeSectionHead title="One file wires it all.">
       This is all of it. Pick a line to see what it brings, or open the files the package keeps for you.
     </HomeSectionHead>
 
-    <div class="ridge [--gap:8px] md:grid-cols-[13.5rem_minmax(0,1fr)] xl:h-[45rem] xl:grid-cols-[13.5rem_minmax(0,1fr)_28rem] xl:grid-rows-[minmax(0,1fr)]">
+    <div class="ridge [--gap:8px] md:grid-cols-[13rem_minmax(0,1fr)] xl:h-[41rem] xl:grid-cols-[13rem_minmax(0,1fr)_25rem] xl:grid-rows-[minmax(0,1fr)]">
       <!-- The folder, by who writes each file after init. -->
       <div
-        class="grid content-start gap-7 p-6"
+        class="grid content-start gap-8 p-7"
         role="group"
         aria-label="The backend folder"
       >
@@ -101,7 +101,7 @@ watch(at, light, { flush: 'post' })
 
       <div class="grid min-h-0 grid-cols-[minmax(0,1fr)] p-(--gap) md:max-xl:col-span-2">
         <div
-          class="lcd grid min-h-0 gap-6 p-5"
+          class="lcd grid min-h-0 gap-7 p-6"
           :class="own ? 'grid-rows-[auto_minmax(0,1fr)]' : 'content-start'"
           role="group"
           aria-label="What the open file does"
