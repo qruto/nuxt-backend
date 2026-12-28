@@ -20,6 +20,10 @@ export declare function mountRoutes(text: string): string
 export declare const SITE_MOUNT: { local: string, from: string }
 /** The site's backend/convex.config.ts from the template's: {@link SITE_MOUNT} imported and mounted too. */
 export declare function mountSiteComponents(text: string): string
+/** The line the site's backend/jobs.ts has beside the template's: the try kit's prepared models. */
+export declare const SITE_MODELS: string
+/** The site's backend/jobs.ts from the template's: {@link SITE_MODELS} after its last import. */
+export declare function addTryModels(text: string): string
 /** Every synced site path → the content it must have. */
 export declare function expected(): Map<string, string>
 /** How the site differs from the template: missing, changed and stale files. */

@@ -25,6 +25,15 @@ export default defineAppConfig({
       notifications: {
         strip_ready: { title: 'Your strip is ready', body: 'Open it to read and share it.' },
       },
+      // Panels' own events (backend/strips.ts) as the activity trail words them.
+      audit: {
+        events: {
+          app: {
+            strip_started: '{actor} started a strip',
+            strip_ready: 'A strip started by {subject} is ready',
+          },
+        },
+      },
       // Panels' own refusals (backend/strips.ts), each a code and a reason,
       // read as errors.<code>_<reason>.
       errors: {

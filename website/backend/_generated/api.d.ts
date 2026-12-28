@@ -19,6 +19,7 @@ import type * as personas from "../personas.js";
 import type * as presence from "../presence.js";
 import type * as routes from "../routes.js";
 import type * as strips from "../strips.js";
+import type * as tryModels from "../tryModels.js";
 
 import type {
   ApiFromModules,
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   presence: typeof presence;
   routes: typeof routes;
   strips: typeof strips;
+  tryModels: typeof tryModels;
 }>;
 
 /**

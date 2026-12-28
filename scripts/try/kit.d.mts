@@ -17,6 +17,7 @@ export declare function proxyDeployment(app: string, name: string, ports: { clou
 export declare function parseTryArgs(argv: string[]): { mode: 'localhost' | 'lan' | 'tailscale', name: string }
 export declare function siblingOrigin(origin: string, label: string): string
 export declare function waitFor<T>(check: () => Promise<T>, options?: { timeoutMs?: number, intervalMs?: number, what?: string }): Promise<T>
+export declare function signInEnv(served: string, env?: Record<string, string | undefined>, key?: string | null): { TRY_KIT_DEPLOYMENT_URL?: string, TRY_KIT_ADMIN_KEY?: string }
 export declare function portHolder(env: Record<string, string | undefined>, adminKey?: string | null): Promise<'ours' | 'foreign' | 'down'>
 export declare function foreignPortsMessage(env: Record<string, string | undefined>): string
 export declare function deploymentAnswers(siteUrl: string): Promise<boolean>

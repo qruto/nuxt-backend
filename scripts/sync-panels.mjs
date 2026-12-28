@@ -9,7 +9,7 @@
 // template is a Nuxt 4 app (`app/` + `backend/`); the site keeps the flat
 // layout (pages/, components/ … at its root), so `app/<x>` lands at
 // `website/<x>` and `backend/<x>` at `website/backend/<x>`, byte for byte,
-// with four exceptions:
+// with five exceptions:
 //
 // - `app/layouts/default.vue` becomes `layouts/panels.vue`: the site's
 //   default layout is the docs', and its nuxt.config gives every
@@ -20,7 +20,10 @@
 // - `backend/routes.ts` says `base = '/playground'`, where the site mounts
 //   the pages, so the links the backend writes open there;
 // - `backend/convex.config.ts` also mounts the sharded counter the docs
-//   demos' counter (`backend/counter.ts`, the site's own) counts with.
+//   demos' counter (`backend/counter.ts`, the site's own) counts with;
+// - `backend/jobs.ts` also imports the try kit's prepared models
+//   (`backend/tryModels.ts`, the site's own), which draw on its local
+//   deployment when that has no AI gateway key.
 //
 // What only the template has (its config, its root component, its
 // stylesheet, its tests) is never copied; what only the site has (its
@@ -77,7 +80,7 @@ export const TEMPLATE_ONLY = [
 /**
  * Site files the sync never writes nor removes. Its config and its own
  * pages, the docs demos' counter (`::demo-counter`), the try kit's seeding
- * functions, and what is generated for the site's own deployment and config
+ * functions and prepared models, and what is generated for the site's own deployment and config
  * (codegen, the billing ids, the config the module writes from its
  * nuxt.config and app.config). components/ is the docs' too: only the files Panels has
  * are written there.
@@ -93,6 +96,7 @@ export const OWNED = [
   /^backend\/tsconfig\.json$/,
   /^backend\/counter\.ts$/,
   /^backend\/personas\.ts$/,
+  /^backend\/tryModels\.ts$/,
   /^backend\/billing\.generated\.ts$/,
   /^backend\/config\.generated\.ts$/,
 ]
@@ -134,6 +138,18 @@ export function mountRoutes(text) {
   return lines.join('\n')
 }
 
+/** What the site's backend/jobs.ts imports beside the template's: the try kit's prepared models, for drawing without a key. */
+export const SITE_MODELS = 'import \'./tryModels\''
+
+/** The site's backend/jobs.ts: the template's, with {@link SITE_MODELS} after its last import. */
+export function addTryModels(text) {
+  const lines = text.split('\n')
+  const lastImport = lines.findLastIndex(line => line.startsWith('import '))
+  if (lastImport === -1) throw new Error('templates/panels/backend/jobs.ts must import something')
+  lines.splice(lastImport + 1, 0, SITE_MODELS)
+  return lines.join('\n')
+}
+
 /** The component the site mounts beside Panels' own: the sharded counter its docs demos' counter counts with. */
 export const SITE_MOUNT = { local: 'shardedCounter', from: '@convex-dev/sharded-counter/convex.config' }
 
@@ -149,6 +165,13 @@ export function mountSiteComponents(text) {
   return lines.join('\n')
 }
 
+/** The template files the site's copy changes, each with how. */
+const SITE_EDITS = {
+  'backend/routes.ts': mountRoutes,
+  'backend/convex.config.ts': mountSiteComponents,
+  'backend/jobs.ts': addTryModels,
+}
+
 /** Every synced site path → the content it must have. */
 export function expected() {
   const files = FOLDERS.flatMap(({ from }) => walkDir(join(SOURCE, from)).map(file => `${from}/${file}`)).sort()
@@ -159,7 +182,7 @@ export function expected() {
     if (isOwned(target)) throw new Error(`templates/panels/${file} would overwrite website/${target}, which the site owns`)
     if (want.has(target)) throw new Error(`two template files land on website/${target}`)
     const text = readFileSync(join(SOURCE, file), 'utf8')
-    want.set(target, file === 'backend/routes.ts' ? mountRoutes(text) : file === 'backend/convex.config.ts' ? mountSiteComponents(text) : text)
+    want.set(target, SITE_EDITS[file]?.(text) ?? text)
   }
   return want
 }

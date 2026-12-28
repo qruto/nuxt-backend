@@ -1,7 +1,7 @@
 /** One strip a persona starts with, in its workspace. */
 export interface TryStrip {
   idea: string
-  /** `ready`: drawn with the fixture panels and announced; `queued`: waiting in line. */
+  /** `ready`: drawn with the fixture panels and announced; `queued`: stopped before it was drawn, with no job. */
   status: 'ready' | 'queued'
   /** A ready strip's captions, one per panel. */
   captions?: string[]

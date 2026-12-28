@@ -11,22 +11,11 @@ useSeoMeta({ title: () => strip.value?.idea ?? 'Panels', robots: 'noindex', refe
 
 <template>
   <div class="page">
-    <article v-if="strip">
+    <template v-if="strip">
       <h1>{{ strip.idea }}</h1>
-      <figure
-        v-for="panel in strip.panels"
-        :key="panel.caption"
-      >
-        <img
-          v-if="panel.url"
-          :src="panel.url"
-          :alt="panel.caption"
-          width="480"
-        >
-        <figcaption>{{ panel.caption }}</figcaption>
-      </figure>
+      <StripPanels :panels="strip.panels" />
       <AiLabel />
-    </article>
+    </template>
     <p v-else>
       This link no longer works. Ask the author for a new one.
     </p>

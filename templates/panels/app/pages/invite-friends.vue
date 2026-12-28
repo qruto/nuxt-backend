@@ -4,6 +4,7 @@
 // page at /r/<code>. The card's own opening line promises both sides a reward,
 // which a provider without discounts gives the inviter alone.
 definePageMeta({ auth: true })
+useSeoMeta({ title: 'Invite friends' })
 const labels = { title: 'How it works', intro: 'Share your link with a friend who has no account here yet.' }
 </script>
 

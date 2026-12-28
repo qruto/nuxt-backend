@@ -5,8 +5,10 @@ import type { ProviderRequest } from './moderation-providers.js'
  * The doubles `nuxt-backend/test` installs, kept in one place: a model for
  * a `provider/model` id, an embedding model, an image model, and the
  * moderation providers' answers. The AI routes ask for one only once every
- * gateway and key has passed, and nothing but the test kit installs any,
- * so a deployment never reaches one.
+ * gateway and key has passed, and nothing the package ships but the test
+ * kit installs any, so an app's deployment never reaches one. (This
+ * repository's `pnpm try` installs a model of its own on its local
+ * deployment: website/backend/tryModels.ts.)
  *
  * They live on `globalThis` under one symbol, so the test kit and the
  * component's modules share them when a bundler loads the package twice:
@@ -26,7 +28,7 @@ export interface TestDoubles {
 
 const DOUBLES = Symbol.for('nuxt-backend.testDoubles')
 
-/** The doubles installed in this process: none on a deployment. */
+/** The doubles installed in this process: none on an app's deployment. */
 export function testDoubles(): Readonly<TestDoubles> {
   return ((globalThis as Record<symbol, unknown>)[DOUBLES] as TestDoubles | undefined) ?? {}
 }
