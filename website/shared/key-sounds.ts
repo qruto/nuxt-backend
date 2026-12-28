@@ -1,39 +1,54 @@
-// WHAT THE SITE'S KEYS SOUND LIKE. Recordings by Josh W. Comeau
+// WHAT THE SITE'S CONTROLS SOUND LIKE. Recordings by Josh W. Comeau
 // (https://buttons.joshwcomeau.com, MIT: public/sounds/LICENSE.txt), cut into
 // one small file by scripts/key-sounds.mjs and played by
-// plugins/key-sounds.client.ts. The keys are the three keys of one shortwave
-// radio, so a page of them sounds like one device, and the switches are the
-// pickup switch of a guitar, which rings brighter on than off.
+// plugins/key-sounds.client.ts. Each kind of control has the sound of a real
+// thing that does the same: the three keys of one shortwave radio, the pickup
+// switch of a guitar (brighter on than off), the selector between two
+// computers, the knob of a keyboard pushed in, the latch of a camera. A link
+// has no body to press, so it is a keyboard touched gently.
 //
-// The rule is the one of design.md §5: what goes down under a finger makes a
-// sound. Lettering leads somewhere, and a field holds something, so a link in
-// a text, a place in the header and a search field stay silent.
+// The rule is the one of design.md §11, Sound: what a reader can press makes
+// a sound. A field holds something, so it is silent.
 
 /** Each sound and the recording it is cut from, in the file's order. */
-export const KEY_SOUNDS = { key: 'raddy-medium', small: 'raddy-high', main: 'raddy-low', on: 'guitar-toggle-on', off: 'guitar-toggle-off' } as const
+export const KEY_SOUNDS = {
+  key: 'raddy-medium',
+  small: 'raddy-high',
+  main: 'raddy-low',
+  on: 'guitar-toggle-on',
+  off: 'guitar-toggle-off',
+  choice: 'kvm-switch',
+  pick: 'hi75-knob',
+  open: 'camera-latch',
+  link: 'uhk-soft',
+} as const
 
 export type KeySound = keyof typeof KEY_SOUNDS
 
-/** Which part makes which sound, the first that matches; a `switch` is `on` or `off` by where it goes. */
-const PARTS: [selector: string, sound: 'key' | 'small' | 'main' | 'switch'][] = [
+/** Everything a reader can press, the shade around an open panel included: a press on it closes the panel. */
+const PRESSED = '[data-slot="overlay"], a[href], button, summary, .k, [role="switch"], [role="tab"], [role="radio"], [role="option"], [role^="menuitem"], [type="radio"], label:has([type="radio"], [role="switch"])'
+
+/** Which of them makes which sound, the first that matches; a `switch` is `on` or `off` by where it goes. */
+const PARTS: [selector: string, sound: Exclude<KeySound, 'on' | 'off'> | 'switch'][] = [
   ['[role="switch"], label:has([role="switch"])', 'switch'],
-  ['.k-xs, [role="tab"], label:has([type="radio"]), button[aria-label^="Copy"]', 'small'],
+  ['[role="option"], [role^="menuitem"]', 'pick'],
+  ['[role="tab"], [role="radio"], [type="radio"], label:has([type="radio"]), [aria-pressed]', 'choice'],
+  ['[aria-expanded], [aria-haspopup], summary, [data-slot="overlay"]', 'open'],
+  ['.k-xs, [aria-label^="Copy"]', 'small'],
   ['.k-go', 'main'],
   ['.k:not(.k-flat)', 'key'],
+  ['*', 'link'],
 ]
 
-/** The part under `target` that goes down, and the sound it makes; nothing for one that cannot be pressed. */
+/** The part under `target` that is pressed, and the sound it makes; nothing for one that cannot be. */
 export function soundingPart(target: EventTarget | null): { part: Element, sound: KeySound } | undefined {
-  if (!(target instanceof Element)) return
-  for (const [selector, sound] of PARTS) {
-    const part = target.closest(selector)
-    if (!part) continue
-    if (part.matches(':disabled, [aria-disabled="true"], :has(:disabled)')) return
-    if (sound !== 'switch') return { part, sound }
-    const flip = part.matches('[role="switch"]') ? part : part.querySelector('[role="switch"]')!
-    const on = flip instanceof HTMLInputElement ? flip.checked : flip.getAttribute('aria-checked') === 'true'
-    return { part, sound: on ? 'off' : 'on' }
-  }
+  const part = target instanceof Element && target.closest(PRESSED)
+  if (!part || part.matches(':disabled, [aria-disabled="true"], :has(:disabled)')) return
+  const sound = PARTS.find(([selector]) => part.matches(selector))![1]
+  if (sound !== 'switch') return { part, sound }
+  const flip = part.matches('[role="switch"]') ? part : part.querySelector('[role="switch"]')!
+  const on = flip instanceof HTMLInputElement ? flip.checked : flip.getAttribute('aria-checked') === 'true'
+  return { part, sound: on ? 'off' : 'on' }
 }
 
 // ── The file ──

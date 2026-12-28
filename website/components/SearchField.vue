@@ -17,6 +17,7 @@ const LABEL = 'Search the docs'
     variant="ghost"
     icon="i-lucide-search"
     :aria-label="LABEL"
+    aria-haspopup="dialog"
     class="search-field slot"
     @click="open = true"
   />
@@ -26,6 +27,7 @@ const LABEL = 'Search the docs'
     variant="outline"
     icon="i-lucide-search"
     :label="LABEL"
+    aria-haspopup="dialog"
     class="search-field slot h-[34px] w-full cursor-pointer gap-2.5 px-3 text-(--ink-dim) [--slot-r:10px] hover:text-(--ink)"
     :ui="{ leadingIcon: 'size-4 text-current', label: 'text-sm' }"
     @click="open = true"

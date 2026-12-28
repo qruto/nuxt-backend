@@ -23,8 +23,22 @@ describe('the sound of a part', () => {
     ['a small key that is the main one', '<button id="pressed" class="k k-xs k-go">Allow</button>', 'small'],
     ['a copy key', '<button id="pressed" class="k" aria-label="Copy the install command"></button>', 'small'],
     ['the copy button of a code block', '<button id="pressed" aria-label="Copy code to clipboard"></button>', 'small'],
-    ['a tab', '<button id="pressed" role="tab">New app</button>', 'small'],
-    ['one choice of a few', '<label id="pressed"><input type="radio">Setup</label>', 'small'],
+    ['a tab', '<button id="pressed" role="tab">New app</button>', 'choice'],
+    ['one choice of a few', '<label id="pressed"><input type="radio">Setup</label>', 'choice'],
+    ['one choice of a few, by its input', '<label><input id="pressed" type="radio">Setup</label>', 'choice'],
+    ['one key of a few, held down', '<button id="pressed" class="k k-xs" aria-pressed="true">Yes</button>', 'choice'],
+    ['a package manager of the drawer', '<button id="pressed" class="k k-xs" role="radio">pnpm</button>', 'choice'],
+    ['a key that opens a menu', '<button id="pressed" class="k k-xs" aria-haspopup="menu" aria-expanded="false">More</button>', 'open'],
+    ['the header\'s release, which opens a menu', '<button id="pressed" class="k k-nav k-flat" aria-haspopup="menu">v1</button>', 'open'],
+    ['a group of the sidebar', '<button aria-expanded="true"><span id="pressed">Reference</span></button>', 'open'],
+    ['the shade around an open menu, which closes it', '<div id="pressed" data-slot="overlay"></div>', 'open'],
+    ['an item of a menu', '<div role="menu"><div id="pressed" role="menuitem">Copy link</div></div>', 'pick'],
+    ['an item of a menu that is a link', '<a id="pressed" role="menuitem" href="/x">Changelog</a>', 'pick'],
+    ['one of the items of a menu', '<div id="pressed" role="menuitemradio">pnpm</div>', 'pick'],
+    ['a result of the search', '<a role="option" href="/x"><span id="pressed">Quickstart</span></a>', 'pick'],
+    ['a link in a text', '<p><a id="pressed" href="/docs">the docs</a></p>', 'link'],
+    ['a place in the header, which is lettering', '<a id="pressed" class="k k-nav k-flat" href="/docs">Docs</a>', 'link'],
+    ['a button with no body', '<button id="pressed">Close</button>', 'link'],
     ['a switch going on, by its label', '<label id="pressed" class="k"><input type="checkbox" role="switch">Sign-ups</label>', 'on'],
     ['a switch going off, by its label', '<label id="pressed" class="k"><input type="checkbox" role="switch" checked>Sign-ups</label>', 'off'],
     ['a switch that is a button', '<button id="pressed" role="switch" aria-checked="true"></button>', 'off'],
@@ -33,9 +47,9 @@ describe('the sound of a part', () => {
   })
 
   it.each([
-    ['a link in a text', '<p><a id="pressed" href="/docs">the docs</a></p>'],
-    ['a place in the header, which is lettering', '<a id="pressed" class="k k-nav k-flat" href="/docs">Docs</a>'],
+    ['a text', '<p id="pressed">The docs</p>'],
     ['a field', '<input id="pressed" type="search">'],
+    ['a disabled item of a menu', '<div id="pressed" role="menuitem" aria-disabled="true">Copy link</div>'],
     ['a disabled key', '<button id="pressed" class="k" disabled>Send</button>'],
     ['a busy key', '<button id="pressed" class="k" aria-disabled="true">Send</button>'],
     ['a disabled switch', '<label id="pressed" class="k"><input type="checkbox" role="switch" disabled>AI</label>'],
@@ -59,7 +73,7 @@ describe('the file of the sounds', () => {
   })
 
   it('is small, and carries the license of its recordings', () => {
-    expect(statSync(file).size).toBeLessThan(60_000)
+    expect(statSync(file).size).toBeLessThan(100_000)
     const license = readFileSync(join(file, '../LICENSE.txt'), 'utf8')
     expect(license).toContain('MIT License')
     expect(license).toContain('Josh Comeau')

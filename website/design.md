@@ -610,25 +610,30 @@ key.
 
 ### Sound
 
-**What goes down under a finger makes a sound**, as it goes down and as it
-comes back up. `shared/key-sounds.ts` says which part makes which, and
-`plugins/key-sounds.client.ts` listens for the whole site, so a component does
-nothing for it:
+**What a reader can press makes a sound**, as it goes down and as it comes back
+up, and each kind of control has its own. `shared/key-sounds.ts` says which
+makes which, and `plugins/key-sounds.client.ts` listens for the whole site, so
+a component does nothing for it but say what it is: its role,
+`aria-pressed`, `aria-expanded` or `aria-haspopup`:
 
-| Part | Sound |
+| Control | Sound |
 | --- | --- |
 | `k` | the middle key of a shortwave radio |
-| `k-xs`, a tab, a choice of a few, a copy key | its small key, the highest |
+| `k-xs`, a copy key | its small key, the highest |
 | `k-go` | its big key, the lowest |
 | a switch | the pickup switch of a guitar, brighter on than off |
-| a `fader` | a small key, quieter, at every twentieth of its way |
+| a tab, one of a few | the selector between two computers |
+| what opens or closes something: a menu, the search, a group of the sidebar, the shade around an open panel | the latch of a camera |
+| an item of a menu, a result of the search | a knob pushed in |
+| a link, and a button with no body | a keyboard touched gently, softer than the rest |
+| a `fader`, an arrow key passing the items of a menu | a small key, quieter |
 
-- Lettering, a link in a text and a field are silent, and so is a demo that
-  plays by itself: only a reader's own press sounds.
+- A field is silent, and so is a demo that plays by itself: only a reader's own
+  press sounds. Passing over a control never does.
 - It is quiet, and never the same recording twice in a row.
 - The header has the switch (`<SoundSwitch>`), on until the reader turns it
   off. The choice is kept, and while it is off nothing is loaded.
-- The file loads when a reader reaches for a key, never with the page.
+- The file loads when a reader reaches for a control, never with the page.
 - The recordings are Josh W. Comeau's
   [Button Sounds](https://buttons.joshwcomeau.com) (MIT).
   `scripts/key-sounds.mjs` cuts them into `public/sounds/keys.mp3`.

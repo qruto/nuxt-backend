@@ -9,8 +9,8 @@
 // A recording there is 48 kHz and holds its takes a second apart from the
 // first second on: 200 ms of the key going down, then 800 ms of it coming up.
 // Here every take opens on its attack, a tenth of a second long, and the
-// takes of one sound come out as loud as those of any other, a key coming up
-// a little quieter than one going down.
+// takes of one sound come out as loud as those of any other but a link's, a key
+// coming up a little quieter than one going down.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,6 +19,8 @@ import { KEY_SOUNDS, SLOT, TAKES, takeAt } from '../website/shared/key-sounds.ts
 
 const RATE = 48_000
 const PEAK = { down: 0.5, up: 0.35 }
+/** A link is softer than a key: it has no body, and there are many of them. */
+const SOFTER = { link: 0.6 }
 const FROM = { down: [0, 0.19], up: [0.2, 0.6] }
 
 const source = process.argv[2]
@@ -47,11 +49,11 @@ for (const [sound, name] of Object.entries(KEY_SOUNDS)) {
   for (const way of ['down', 'up']) {
     const [from, to] = FROM[way]
     const takes = Array.from({ length: TAKES }, (_, take) => cut(samples.subarray((take + 1 + from) * RATE, (take + 1 + to) * RATE)))
-    const gain = PEAK[way] / (takes.reduce((sum, take) => sum + loudest(take), 0) / TAKES)
+    const gain = PEAK[way] * (SOFTER[sound] ?? 1) / (takes.reduce((sum, take) => sum + loudest(take), 0) / TAKES)
     takes.forEach((take, i) => sprite.set(take.map(sample => Math.max(-1, Math.min(1, sample * gain))), Math.round(takeAt(sound, i, way) * RATE)))
   }
 }
 
 mkdirSync(join(out, '..'), { recursive: true })
-execFileSync('ffmpeg', ['-v', 'error', '-y', ...RAW, '-i', '-', '-codec:a', 'libmp3lame', '-q:a', '3', '-map_metadata', '-1', out], { input: Buffer.from(sprite.buffer) })
+execFileSync('ffmpeg', ['-v', 'error', '-y', ...RAW, '-i', '-', '-codec:a', 'libmp3lame', '-q:a', '5', '-map_metadata', '-1', out], { input: Buffer.from(sprite.buffer) })
 copyFileSync(join(source, 'LICENSE'), join(out, '..', 'LICENSE.txt'))
