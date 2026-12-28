@@ -65,7 +65,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     isAuthenticated: computed(() => user.value !== null),
     fetchAccessToken,
     client: appClient,
-    session: sessionState,
+    session: computed(() => ({ refetch: async () => {}, ...sessionState.value })),
     user: computed(() => user.value),
     authVersion: computed(() => (user.value ? 'session-1' : null)),
   }),

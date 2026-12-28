@@ -1,4 +1,4 @@
-import { computed, type ComputedRef } from 'vue'
+import { computed, type ComputedRef, watch } from 'vue'
 import { useBetterAuth as useBaseAuth, type BetterAuthUser, type UseBetterAuthReturn } from 'nuxt-convex-module/better-auth/client'
 import { AUTOFILL_FIELD, canAutofillPasskeys } from '../client/passkey-ceremony'
 import { unwrapAuth } from './auth-result'
@@ -87,7 +87,8 @@ export interface AuthSession extends UseBetterAuthReturn {
   error: ComputedRef<BackendError | null>
   // ── Passwordless flows (OTP + passkeys) ────────────────────────────────
   /**
-   * Sign the current user out. Rejects on failure. The app navigates after
+   * Sign the current user out. Resolves once the session reads as signed out,
+   * and rejects on failure. The app navigates after
    * it on its own: a sign-out made here never sends the person to the
    * sign-in page with `?redirect=`, as a session that ends elsewhere does.
    */
@@ -287,6 +288,24 @@ async function autofillSignIn(client: UseBetterAuthReturn['client']): Promise<Be
 }
 
 /**
+ * Read the session again after a sign-out, until it has answered. The auth
+ * client does so too, but on its own time: until then its store still holds
+ * the account, and a sign-in page would send the person straight back. Its
+ * refetch replaces this one when it starts later, so that one is waited for.
+ */
+async function rereadSession(session: UseBetterAuthReturn['session']): Promise<void> {
+  await session.value.refetch()
+  if (!session.value.isRefetching) return
+  await new Promise<void>((resolve) => {
+    const stop = watch(session, ({ isRefetching }) => {
+      if (isRefetching) return
+      stop()
+      resolve()
+    }, { flush: 'sync' })
+  })
+}
+
+/**
  * The session with the package's passwordless actions, for the packaged
  * composables and components. Every action resolves with its data, or
  * rejects and keeps the failure in `error`: the auth client answers a
@@ -341,6 +360,7 @@ export function useAuthSession(): AuthSession {
         markLocalSignOut(null)
         throw cause
       }
+      await rereadSession(base.session)
     }),
     sendOtp: (email, type = 'sign-in', { locale } = {}) => run(async () => {
       unwrapAuth(await client.emailOtp.sendVerificationOtp({ email, type }, ...inLanguage(locale)))
