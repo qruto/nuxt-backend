@@ -1,10 +1,14 @@
-import { configuredDeployment, deploymentEnvNames, isDevDeployment } from '../env-push'
+import { deploymentEnvNames } from '../env-push'
 import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabilities'
 import type { Diagnosis } from '../diagnostics/engine'
 import type { PreflightFinding } from '../diagnostics/preflight'
 import { envTier, resolveBackendSource, type DevtoolsLastDoctorRun } from './info'
 import type { AnalyzeReport } from '../analyze/types'
 import type { DevtoolsBackendHealth, DevtoolsBundles, DevtoolsCatalogSummary, DevtoolsDeploymentEnv, DevtoolsDoctorRun, DevtoolsEmailPreviews, DevtoolsEmailPreviewSend, DevtoolsServerInfo, ServerFunctions } from './rpc-types'
+import { panelRefusal } from './target'
+
+/** What to run for production, which the panel never asks. */
+const DOCTOR_PROD = 'For production, run npx nuxt-backend doctor --prod.'
 
 /** How long one read of the deployment's env names is reused. */
 export const DEPLOYMENT_ENV_TTL_MS = 60_000
@@ -36,7 +40,7 @@ export interface DevtoolsRpcContext {
 
 export interface DevtoolsRpc {
   functions: ServerFunctions
-  /** Drop the cached deployment env read and the doctor runs' findings (an env file changed). */
+  /** Drop the cached deployment env read and the doctor runs' findings, and what a read or run under way is about to add (an env file changed). */
   invalidate(): void
 }
 
@@ -52,6 +56,8 @@ export function createDevtoolsRpc(context: DevtoolsRpcContext): DevtoolsRpc {
   let cached: DevtoolsDeploymentEnv | null = null
   let inflight: Promise<DevtoolsDeploymentEnv> | null = null
   const doctorRuns = new Map<string, Promise<DevtoolsDoctorRun>>()
+  // Raised by every env change: what started under another number is answered, and not kept.
+  let generation = 0
   // The doctor runs' findings, by id: a run replaces every finding of the
   // capabilities it covered (all of them without `only`), so a check it no longer
   // reports goes too. An env change drops them all.
@@ -83,11 +89,9 @@ export function createDevtoolsRpc(context: DevtoolsRpcContext): DevtoolsRpc {
   const unavailable = (reason: string): DevtoolsDeploymentEnv => ({ status: 'unavailable', reason, readAt: now() })
 
   async function read(): Promise<DevtoolsDeploymentEnv> {
-    if (!configuredDeployment(context.rootDir)) return unavailable('No deployment is configured yet (CONVEX_DEPLOYMENT).')
-    if (!isDevDeployment(context.rootDir)) {
-      return unavailable('The panel reads only a dev deployment. For production, run npx nuxt-backend doctor --prod.')
-    }
     try {
+      const refused = await panelRefusal(context.rootDir)
+      if (refused) return unavailable(refused.unconfigured ? refused.reason : `${refused.reason} ${DOCTOR_PROD}`)
       const names = await listNames(context.rootDir)
       if (!names) return unavailable('The Convex CLI could not list the deployment env.')
       const set = new Set(names)
@@ -102,56 +106,67 @@ export function createDevtoolsRpc(context: DevtoolsRpcContext): DevtoolsRpc {
     getInfo: () => context.buildInfo(cached, doctorRanAt === null ? null : { ranAt: doctorRanAt, findings: [...doctorFindings.values()] }),
     getDeploymentEnv({ refresh = false } = {}) {
       if (!refresh && cached && now() - cached.readAt < DEPLOYMENT_ENV_TTL_MS) return Promise.resolve(cached)
-      inflight ??= read()
+      if (inflight) return inflight
+      const started = generation
+      const reading = read()
         .then((result) => {
+          if (started !== generation) return result
           cached = result
           context.onDeploymentEnvRead?.()
           return result
         })
         .finally(() => {
-          inflight = null
+          if (inflight === reading) inflight = null
         })
-      return inflight
+      inflight = reading
+      return reading
     },
     runDoctor({ only } = {}) {
-      // Doctor's reads are read-only, but the panel still never points them
-      // at a deployment that is not a dev one.
-      if (configuredDeployment(context.rootDir) && !isDevDeployment(context.rootDir)) {
-        return Promise.resolve({ ranAt: now(), findings: [], error: 'The panel runs doctor against a dev deployment only. For production, run npx nuxt-backend doctor --prod.' })
-      }
       const key = only?.join(',') ?? ''
       const running = doctorRuns.get(key)
       if (running) return running
-      const run = runDiagnosis(context.rootDir, only)
-        .then(async (diagnosis) => {
-          const { findings } = diagnosis
+      const started = generation
+      const diagnosed = async (): Promise<DevtoolsDoctorRun> => {
+        // Doctor's reads are read-only, but the panel still never points them
+        // at a deployment that is not a dev one.
+        const refused = await panelRefusal(context.rootDir)
+        if (refused && !refused.unconfigured) return { ranAt: now(), findings: [], error: `${refused.reason} ${DOCTOR_PROD}` }
+        const diagnosis = await runDiagnosis(context.rootDir, only)
+        const { findings } = diagnosis
+        const ranAt = now()
+        if (started === generation) {
           const covered = new Set<string>(only?.length ? only : CAPABILITY_NAMES)
           for (const [id, finding] of doctorFindings) if (covered.has(finding.capability)) doctorFindings.delete(id)
           for (const finding of findings) doctorFindings.set(finding.id, finding)
-          doctorRanAt = now()
+          doctorRanAt = ranAt
           context.onDoctorRun?.()
-          // The copy is what `doctor --json` prints, and the MCP server's `doctor` tool answers.
-          const report = (await import('../diagnostics/engine')).doctorEnvelope(diagnosis, { prod: false, dryRun: false })
-          return { ranAt: doctorRanAt, findings, report: JSON.stringify(report, null, 2) }
-        })
+        }
+        // The copy is what `doctor --json` prints, and the MCP server's `doctor` tool answers.
+        const report = (await import('../diagnostics/engine')).doctorEnvelope(diagnosis, { prod: false, dryRun: false })
+        return { ranAt, findings, report: JSON.stringify(report, null, 2) }
+      }
+      const run = diagnosed()
         .catch((error: unknown) => ({ ranAt: now(), findings: [], error: error instanceof Error ? error.message : String(error) }))
         .finally(() => {
-          doctorRuns.delete(key)
+          if (doctorRuns.get(key) === run) doctorRuns.delete(key)
         })
       doctorRuns.set(key, run)
       return run
     },
     getHealth({ refresh = false } = {}) {
       if (!refresh && health && now() - health.readAt < DEPLOYMENT_ENV_TTL_MS) return Promise.resolve(health)
-      healthInflight ??= readHealth(context.rootDir)
+      if (healthInflight) return healthInflight
+      const started = generation
+      const reading = readHealth(context.rootDir)
         .then((result) => {
-          health = result
+          if (started === generation) health = result
           return result
         })
         .finally(() => {
-          healthInflight = null
+          if (healthInflight === reading) healthInflight = null
         })
-      return healthInflight
+      healthInflight = reading
+      return reading
     },
     getCatalog: () => readCatalog(context.rootDir),
     async getBundles() {
@@ -179,8 +194,12 @@ export function createDevtoolsRpc(context: DevtoolsRpcContext): DevtoolsRpc {
   return {
     functions,
     invalidate() {
+      generation += 1
       cached = null
+      inflight = null
       health = null
+      healthInflight = null
+      doctorRuns.clear()
       doctorFindings.clear()
       doctorRanAt = null
     },

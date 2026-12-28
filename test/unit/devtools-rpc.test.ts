@@ -169,6 +169,7 @@ describe('runDoctor', () => {
 
     const first = rpc.functions.runDoctor()
     const second = rpc.functions.runDoctor()
+    await vi.waitFor(() => expect(checks).toHaveBeenCalled())
     finish([])
     // The panel's copy button copies what `doctor --json` prints: the envelope, as the MCP server's `doctor` tool answers it.
     expect(await first).toEqual({ ranAt: 1_000, findings: [], report: JSON.stringify(doctorEnvelope(diagnosisOf([]), { prod: false, dryRun: false }), null, 2) })
@@ -198,6 +199,55 @@ describe('runDoctor', () => {
     const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, diagnose: engineOf(checks) })
     expect(await rpc.functions.runDoctor()).toMatchObject({ error: expect.stringContaining('doctor --prod') })
     expect(checks).not.toHaveBeenCalled()
+  })
+})
+
+describe('a deploy key of another deployment', () => {
+  it.each(['CONVEX_DEPLOYMENT=dev:brave-fox-123\n', ''])('stops every read and send, with .env.local as %j', async (env) => {
+    // The Convex CLI follows the key, whatever .env.local names.
+    vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:steady-owl-456|made-up')
+    writeFileSync(join(rootDir, '.env.local'), env)
+    const checks = vi.fn(async () => [])
+    const lister = vi.fn(async () => ['AUTH_SECRET'])
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, diagnose: engineOf(checks), listDeploymentEnvNames: lister })
+    const reason = expect.stringContaining('CONVEX_DEPLOY_KEY is a production deploy key')
+    expect(await rpc.functions.getDeploymentEnv()).toMatchObject({ status: 'unavailable', reason })
+    expect(await rpc.functions.runDoctor()).toMatchObject({ findings: [], error: reason })
+    expect((await rpc.functions.getHealth()).maintenance).toMatchObject({ status: 'unavailable', reason })
+    expect(await rpc.functions.getEmailPreviews()).toMatchObject({ status: 'unavailable', reason })
+    expect(await rpc.functions.sendEmailPreview({ key: 'welcome' })).toMatchObject({ status: 'unavailable', reason })
+    expect(checks).not.toHaveBeenCalled()
+    expect(lister).not.toHaveBeenCalled()
+    expect(cli.runConvex).not.toHaveBeenCalled()
+  })
+})
+
+describe('an env change during a read', () => {
+  it('drops what the read and the doctor run found, and starts new ones', async () => {
+    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
+    const held: Array<() => void> = []
+    const answers = <T>(first: T, then: T) => vi.fn(async () => then).mockImplementationOnce(() => new Promise<T>(resolve => held.push(() => resolve(first))))
+    const names = answers<string[]>(['EMAIL_API_KEY'], ['AUTH_SECRET'])
+    const checks = answers<PreflightFinding[]>([finding('email-webhook-route', 'warn', 'old')], [])
+    const health = answers({ readAt: 1, old: true }, { readAt: 1, old: false })
+    const onDeploymentEnvRead = vi.fn()
+    const buildInfo = vi.fn(() => ({}) as DevtoolsServerInfo)
+    const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo, onDeploymentEnvRead, listDeploymentEnvNames: names, diagnose: engineOf(checks), readBackendHealth: health as unknown as (root: string) => Promise<DevtoolsBackendHealth>, now: () => clock })
+
+    const old = [rpc.functions.getDeploymentEnv(), rpc.functions.runDoctor(), rpc.functions.getHealth()]
+    await vi.waitFor(() => expect(held).toHaveLength(3))
+    rpc.invalidate()
+    const env = await rpc.functions.getDeploymentEnv()
+    expect(env.names!.required.AUTH_SECRET).toBe(true)
+    expect(await rpc.functions.getHealth()).toMatchObject({ old: false })
+    for (const finish of held) finish()
+    await Promise.all(old)
+
+    expect(onDeploymentEnvRead).toHaveBeenCalledOnce()
+    expect(await rpc.functions.getDeploymentEnv()).toBe(env)
+    expect(await rpc.functions.getHealth()).toMatchObject({ old: false })
+    rpc.functions.getInfo()
+    expect(buildInfo).toHaveBeenLastCalledWith(env, null)
   })
 })
 

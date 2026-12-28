@@ -1,12 +1,12 @@
 import { readConvexConfigDrift } from '../convex-config'
 import { runConvex } from '../convex-cli'
-import { configuredDeployment, isDevDeployment } from '../env-push'
 import type { DevtoolsBackendHealth, DevtoolsMaintenanceTask } from './rpc-types'
+import { panelRefusal } from './target'
 
 /** The backend component's maintenance health from a dev deployment: `convex run --component backend maintenance:status`. */
 async function readMaintenance(rootDir: string): Promise<DevtoolsBackendHealth['maintenance']> {
-  if (!configuredDeployment(rootDir)) return { status: 'unavailable', reason: 'No deployment is configured yet (CONVEX_DEPLOYMENT).' }
-  if (!isDevDeployment(rootDir)) return { status: 'unavailable', reason: 'The panel reads only a dev deployment.' }
+  const refused = await panelRefusal(rootDir)
+  if (refused) return { status: 'unavailable', reason: refused.reason }
   try {
     const { stdout } = await runConvex(rootDir, ['run', '--component', 'backend', 'maintenance:status'])
     const tasks = JSON.parse(stdout) as unknown

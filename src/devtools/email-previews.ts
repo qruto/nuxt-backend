@@ -1,8 +1,8 @@
 import { runConvex } from '../convex-cli'
 import { forceColorScheme } from '../convex/email/scheme'
 import { normalizeLocale } from '../convex/core/locale'
-import { selectedDeployment } from '../env-push'
 import type { DevtoolsEmailPreview, DevtoolsEmailPreviews, DevtoolsEmailPreviewSend } from './rpc-types'
+import { panelRefusal } from './target'
 import { keepTheStar } from '../backend-file'
 
 // The DevTools Email tab's previews: the packaged `previewEmails` and
@@ -15,13 +15,6 @@ interface PreviewAnswer {
   locales?: unknown
   locale?: unknown
   previews?: Array<Record<string, unknown>>
-}
-
-/** Why the deployment cannot be asked, or `null` when it can: a configured dev deployment only. */
-async function refusal(rootDir: string): Promise<string | null> {
-  const { kind, why } = await selectedDeployment(rootDir)
-  if (kind === 'none') return 'No deployment is configured yet (CONVEX_DEPLOYMENT).'
-  return why ? `The panel previews email on a dev deployment only. ${why}` : null
 }
 
 /**
@@ -59,8 +52,8 @@ function toPreview(entry: Record<string, unknown>): DevtoolsEmailPreview | null 
  * `previewEmails`, run with the Convex CLI.
  */
 export async function readEmailPreviews(rootDir: string, locale?: string, now: () => number = Date.now): Promise<DevtoolsEmailPreviews> {
-  const refused = await refusal(rootDir)
-  if (refused) return { status: 'unavailable', reason: refused, readAt: now(), locales: [], previews: [] }
+  const refused = await panelRefusal(rootDir)
+  if (refused) return { status: 'unavailable', reason: refused.reason, readAt: now(), locales: [], previews: [] }
   const wanted = normalizeLocale(locale)
   try {
     const { stdout } = await runConvex(rootDir, ['run', 'backend:previewEmails', JSON.stringify(wanted ? { locale: wanted } : {})], { timeout: 60_000 })
@@ -85,8 +78,8 @@ export async function readEmailPreviews(rootDir: string, locale?: string, now: (
  * sandbox ones.
  */
 export async function sendEmailPreview(rootDir: string, options: { key: string, locale?: string }): Promise<DevtoolsEmailPreviewSend> {
-  const refused = await refusal(rootDir)
-  if (refused) return { status: 'unavailable', reason: refused }
+  const refused = await panelRefusal(rootDir)
+  if (refused) return { status: 'unavailable', reason: refused.reason }
   // The key names a preview; nothing else reaches the command line.
   if (!/^[\w-]{1,64}$/.test(options.key)) return { status: 'unavailable', reason: 'That is not a preview\'s key.' }
   const locale = normalizeLocale(options.locale)

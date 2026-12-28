@@ -513,15 +513,6 @@ export function configuredDeployment(rootDir: string): string | null {
     ?? null
 }
 
-/**
- * Whether the configured deployment is dev-class — cloud dev (`dev:`), a
- * CLI-managed local (`local:`) or an anonymous local (`anonymous:`)
- * deployment: all disposable, never prod.
- */
-export function isDevDeployment(rootDir: string): boolean {
-  return isDevDeploymentId(configuredDeployment(rootDir))
-}
-
 /** What a dev push provisions, as a number: raise it when `planEnvPush` provisions a new name (2: the stand-in marker; 3: the deployment's environment; 4: BACKEND_ENVIRONMENT in place of the mode variables; 5: EMAIL_DEV_INBOX; 6: the content-credentials signing key; 7: the web push key pair). */
 const PROVISION_VERSION = 7
 
