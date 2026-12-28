@@ -1,5 +1,7 @@
 import convexPlugin from '@convex-dev/eslint-plugin'
-import { Linter } from 'eslint'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { ESLint, Linter } from 'eslint'
 import { describe, expect, it } from 'vitest'
 import rootConfig from '../../eslint.config.js'
 import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
@@ -82,6 +84,17 @@ describe('this repository', () => {
     const convex = entries.find(entry => entry.name === 'nuxt-backend:convex')
     expect(convex?.files).toEqual(['src/convex/**/*.ts'])
     expect(convex?.rules).toEqual(BACKEND_ESLINT_RULES)
+  })
+
+  it('lints every file of src that is not generated, the components with the type-aware rules', async () => {
+    const eslint = new ESLint({ cwd: fileURLToPath(new URL('../..', import.meta.url)) })
+    // The two names the preset ignores in an app are sources in this repository.
+    for (const file of ['src/convex/http.ts', 'src/convex/auth.config.ts', 'src/convex/server.ts']) expect(await eslint.isPathIgnored(file), file).toBe(false)
+    for (const name of MANAGED_FILES) if (existsSync(new URL(`../../src/convex/${name}`, import.meta.url))) expect(await eslint.isPathIgnored(`src/convex/${name}`), name).toBe(false)
+    expect(await eslint.isPathIgnored('src/convex/components/backend/_generated/api.ts')).toBe(true)
+    for (const file of ['src/module.ts', 'src/convex/http.ts', 'src/runtime/auth/components/AuthForm.vue']) {
+      expect((await eslint.calculateConfigForFile(file) as Linter.Config).rules, file).toMatchObject({ '@typescript-eslint/no-floating-promises': [2] })
+    }
   })
 
   it('passes a freshly scaffolded app', async () => {
