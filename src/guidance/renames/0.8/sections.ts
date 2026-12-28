@@ -10,8 +10,12 @@ export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s
 
 export const ENDED_SESSIONS = 'A session that was ended is refused at once'
 
+export const JOB_ARGUMENTS = 'A job carries 64 KiB of arguments'
+
 export const DEVTOOLS_4 = 'The backend tab needs Nuxt DevTools 4'
 
 export const OWN_RATE_LIMIT = '`useRateLimit` is the package\'s own'
 
 export const HEADLESS_IMPORTS = 'A component\'s own composable is imported from `#backend/headless`'
+
+export const PRODUCTION_FLAG = 'A command writes production only with `--prod`'

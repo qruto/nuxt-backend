@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
+import { getDocumentSize } from 'convex/values'
 import resendComponent from '@convex-dev/resend/test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
@@ -65,6 +66,118 @@ describe('the line', () => {
     expect(await standing(late)).toEqual({ waitingOn: 'line', position: null })
     await t.mutation(api.jobs.pick, { policy: { ...POLICY, concurrency: 1 }, pausedAi: false })
     expect(await standing(late)).toEqual({ waitingOn: 'line', position: 3 })
+  })
+})
+
+// Jobs queued before their arguments had a limit: each up to a document's
+// whole size, in a transaction that reads and writes 16 MiB at most.
+describe('a line of large jobs', () => {
+  const KIB = 1024
+  /** The arguments of a large job, as an earlier version let it join. */
+  const LARGE = { document: 'x'.repeat(980 * KIB) }
+  /** The largest arguments a job joins with now. */
+  const FULL = { document: 'x'.repeat(64 * KIB - 20) }
+
+  beforeEach(() => {
+    t = convexTest({ schema, modules: component.modules, transactionLimits: true })
+    resendComponent.register(t, 'resend')
+  })
+
+  /** Rows of jobs, a few to a transaction, as they would have joined. */
+  async function seed(rows: Array<ReturnType<typeof job>>) {
+    const ids: string[] = []
+    for (let from = 0; from < rows.length; from += 8) {
+      ids.push(...await t.run(ctx => Promise.all(rows.slice(from, from + 8).map(row => ctx.db.insert('jobs', row)))))
+    }
+    return ids
+  }
+
+  /** A pick, and the ones it asks for after it, as the app's queue runs them: every job they started. */
+  async function pickAll(policy: typeof POLICY) {
+    const all: Array<{ jobId: string, args: unknown }> = []
+    for (let picks = 0; picks < 50; picks++) {
+      const { started, more } = await t.mutation(api.jobs.pick, { policy, pausedAi: false })
+      all.push(...started)
+      if (!more) return all
+    }
+    throw new Error('The picks never came to an end.')
+  }
+
+  test('one owner\'s large jobs never keep another owner\'s job from starting', async () => {
+    const mine = await seed(Array.from({ length: 24 }, (_, index) => job('workspace-busy', NOW + index, { args: LARGE })))
+    const [other] = await seed([job('workspace-quiet', NOW + 100)])
+    const started = await pickAll(POLICY)
+    expect(started.map(entry => entry.jobId)).toEqual([mine[0], other])
+    // What runs still gets every byte it was queued with.
+    expect(started[0]!.args).toEqual(LARGE)
+  })
+
+  test('large jobs of many owners who may start no more hide nobody behind them', async () => {
+    const owners = Array.from({ length: 16 }, (_, index) => `workspace-${String(index).padStart(2, '0')}`)
+    await seed(owners.map(owner => job(owner, NOW, { status: 'running', startedAt: NOW, leaseUntil: NOW + 10 * MINUTE })))
+    await seed(owners.flatMap(owner => [job(owner, NOW + 1, { args: LARGE }), job(owner, NOW + 2, { args: LARGE })]))
+    const [other] = await seed([job('workspace-99', NOW + 100)])
+    expect((await pickAll({ ...POLICY, concurrency: 18 })).map(entry => entry.jobId)).toEqual([other])
+  })
+
+  test('jobs as large as may join take nothing from the pick: every free slot is filled, past owners who may start no more', async () => {
+    const busy = Array.from({ length: 10 }, (_, index) => `workspace-0${index}`)
+    await seed(busy.map(owner => job(owner, NOW, { args: FULL, status: 'running', startedAt: NOW, leaseUntil: NOW + 10 * MINUTE })))
+    await seed(busy.flatMap(owner => Array.from({ length: 10 }, (_, index) => job(owner, NOW + index, { args: FULL }))))
+    const others = await seed(Array.from({ length: 10 }, (_, index) => job(`workspace-1${index}`, NOW + 100 + index, { args: FULL })))
+    const started = await pickAll({ ...POLICY, concurrency: 20 })
+    expect(started.map(entry => entry.jobId).toSorted()).toEqual(others.toSorted())
+  })
+
+  test('large jobs run one at a time, and take no slot from the jobs behind them', async () => {
+    const ids = await seed(Array.from({ length: 6 }, (_, index) => job(`workspace-${index}`, NOW + index, { args: LARGE })))
+    const policy = { ...POLICY, concurrency: 2 }
+    const small = await seed([job('workspace-8', NOW + 100), job('workspace-9', NOW + 101)])
+    const pick = async () => (await pickAll(policy)).map(entry => entry.jobId)
+    // One slot for a large job, one for the first small one.
+    expect(await pick()).toEqual([ids[0], small[0]])
+    await t.mutation(api.jobs.finish, { jobId: small[0]!, outcome: 'done' })
+    expect(await pick()).toEqual([small[1]])
+    await t.mutation(api.jobs.finish, { jobId: ids[0]!, outcome: 'done' })
+    expect(await pick()).toEqual([ids[1]])
+  })
+
+  test('a job whose row has no room left to be marked running still leaves the line, with its arguments handed on', async () => {
+    const bare = getDocumentSize(job('workspace-1', NOW, { args: { document: '' } }))
+    const args = { document: 'x'.repeat(1024 * KIB - bare) }
+    const [full] = await seed([job('workspace-1', NOW, { args })])
+    const [other] = await seed([job('workspace-2', NOW + 1)])
+    const { started } = await t.mutation(api.jobs.pick, { policy: POLICY, pausedAi: false })
+    expect(started.map(entry => entry.jobId)).toEqual([full, other])
+    expect(started[0]!.args).toEqual(args)
+    expect(await t.mutation(api.jobs.finish, { jobId: full!, outcome: 'failed', error: { code: 'job_failed' } })).toMatchObject({ status: 'failed', deadLetter: true })
+  })
+
+  test('a plan that changes, the admin\'s Queue tab and a claim at sign-up read past them', async () => {
+    const TIERED = { ...POLICY, tiers: [{ name: 'priority', feature: 'priority_queue', headStart: 10 * MINUTE }, { name: 'standard' }], plans: [{ productId: 'pro', features: ['priority_queue'] }] }
+    const ids = await seed(Array.from({ length: 20 }, (_, index) => job('user-1', NOW + index, { args: LARGE, rank: 1, tier: 'standard', userId: 'user-1' })))
+    await seed(Array.from({ length: 20 }, (_, index) => job('guest:visitor-1', NOW + index, { args: LARGE, rank: 2, visitor: 'visitor-1' })))
+    // The pick keeps the tiers a plan change reads.
+    await t.mutation(api.jobs.pick, { policy: { ...TIERED, concurrency: 0 }, pausedAi: true })
+    await t.mutation(api.ledger.setPlanState, { userId: 'user-1', activeProductIds: ['pro'], benefits: [{ id: 'b1', benefitId: 'b1', type: 'feature_flag', metadata: { key: 'priority_queue' } }] })
+    expect(await t.run(async ctx => (await ctx.db.get('jobs', ids[0] as never))?.tier)).toBe('priority')
+    expect((await t.query(api.jobs.overview, { policy: TIERED, models: [] })).waiting).toBeGreaterThan(0)
+    expect((await t.query(api.jobs.list, { paginationOpts: { numItems: 50, cursor: null } })).page.length).toBeGreaterThan(0)
+    expect(await t.query(api.jobs.visitorJobs, { visitor: 'visitor-1' })).toBeGreaterThan(0)
+    expect(await t.mutation(api.jobs.claimVisitor, { visitor: 'visitor-1', userId: 'user-2' })).toBeGreaterThan(0)
+    expect((await t.mutation(api.jobs.moveClaimed, { userId: 'user-2', owner: 'user-2' })).length).toBeGreaterThan(0)
+  })
+
+  test('an erasure takes every one of them with the account, and its name off those of a workspace that stays', async () => {
+    const gone = await seed(Array.from({ length: 20 }, (_, index) => job('user-1', NOW + index, { args: LARGE, userId: 'user-1' })))
+    const kept = await seed(Array.from({ length: 20 }, (_, index) => job('workspace-stays', NOW + index, { args: LARGE, userId: 'user-1' })))
+    await t.mutation(api.account.forget, { userId: 'user-1' })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    // A few at a time: one read of them all is past what a transaction reads.
+    const left: Array<{ _id: string, userId?: string }> = []
+    for (const id of kept) left.push((await t.run(async ctx => await ctx.db.get('jobs', id as never)))!)
+    expect(left.filter(row => row.userId === 'user-1')).toEqual([])
+    for (const id of gone) expect(await t.run(async ctx => await ctx.db.get('jobs', id as never))).toBeNull()
   })
 })
 

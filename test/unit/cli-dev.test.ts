@@ -139,13 +139,17 @@ describe('runDev', () => {
     expect(existsSync(join(rootDir, 'backend'))).toBe(false)
   })
 
-  it('never provisions a deployment that is not dev-class', async () => {
-    mkdirSync(join(rootDir, 'backend'))
-    configureDeployment('prod:steady-owl-456')
-    const { steps } = recordingSteps()
+  it.each([
+    ['a production deployment', 'prod:steady-owl-456', 'would go to production. CONVEX_DEPLOYMENT is prod:steady-owl-456'],
+    ['a deployment that does not say what it is', 'steady-owl-456', 'would go to a deployment that may be production. CONVEX_DEPLOYMENT is steady-owl-456'],
+  ])('starts nothing on %s', async (_label, deployment, message) => {
+    configureDeployment(deployment)
+    const { steps, convexCalls } = recordingSteps()
 
-    await runDev(rootDir, [], steps)
+    await expect(runDev(rootDir, [], steps)).rejects.toThrow(message)
+    expect(convexCalls).toEqual([])
     expect(steps.envPush).not.toHaveBeenCalled()
+    expect(existsSync(join(rootDir, 'backend'))).toBe(false)
   })
 
   it('scaffolds backend/ before Convex runs, so Convex never creates convex/', async () => {

@@ -520,7 +520,7 @@ async function storeEmailSecret(state: DeployState, base: Omit<DeployStep, 'outc
  */
 async function emailWebhookStep(state: DeployState): Promise<void> {
   const base = { id: 'email-webhook', capability: 'email', title: 'The email webhook' } as const
-  if (!state.emailKey) return record(state, { ...base, outcome: 'skipped', detail: 'needs the email API key here: give it at a terminal, or as EMAIL_API_KEY in the shell' })
+  if (!state.emailKey) return record(state, { ...base, outcome: 'skipped', detail: 'needs the email API key here: give it at a terminal, or as EMAIL_API_KEY in the shell. With the key on production, npx nuxt-backend email sync --prod --yes registers the webhook too' })
   const endpoint = await emailEndpoint(state)
   if (!endpoint) return record(state, { ...base, outcome: 'skipped', detail: 'production\'s HTTP origin is not known yet: run deploy again once the backend is pushed, or set NUXT_PUBLIC_BACKEND_SITE_URL for a custom domain' })
   let result: EmailWebhookResult

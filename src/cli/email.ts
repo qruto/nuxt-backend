@@ -27,8 +27,7 @@ import { deploymentFlags, executeEnvPush } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { type Outcome, withContract } from './contract'
 import { DEPLOY_COMMAND } from './deploy/host'
-import { CommandFailure, type Failure, failureOf, refusal } from './failure'
-import { targetKeyRefusal } from './target'
+import { CommandFailure, type Failure, failureOf } from './failure'
 import { BACKEND_MODULE, keepTheStar } from '../backend-file'
 
 export type { EmailSyncReport } from '../convex/email/sync'
@@ -267,8 +266,6 @@ function syncErrors(report: EmailSyncReport, { secret, inboundFailed, prod }: { 
 /** Run `email sync` end to end: the deployment's sync, then the new webhook's secret stored. */
 export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCommandOptions, print: (line: string) => void): Promise<{ data: EmailSyncData, errors: Failure[] }> {
   const prod = options.prod === true
-  const refused = targetKeyRefusal(rootDir, prod)
-  if (refused) throw refusal(refused)
   const report = await runEmailSync(rootDir, options).catch((error: unknown) => {
     throw new CommandFailure(failureOf(error))
   })

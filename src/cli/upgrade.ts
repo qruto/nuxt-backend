@@ -1,11 +1,9 @@
 import { agentsMdVersion } from '../agents'
 import { type LockDifference, packagedFunctions } from '../api-lock'
-import { deployKeyType, nonProductionDeployKey } from '../env-push'
-import { readEnvFiles } from '../deployment'
 import { packageVersion } from '../dirs'
 import { deploymentOf, envelope, type Envelope, type Outcome, withContract } from './contract'
 import { DEPLOY_COMMAND } from './deploy/host'
-import { type Failure, refusal } from './failure'
+import type { Failure } from './failure'
 import { type ProjectRepairs, repairProjectFiles } from './repair'
 import { type DataReport, migrateDeployment } from './upgrade/data'
 import { unifiedDiff } from './upgrade/diff'
@@ -94,18 +92,6 @@ export async function runUpgrade(rootDir: string, options: UpgradeOptions): Prom
   return { ...report, next: nextCommands(rootDir, report, options.prod) }
 }
 
-/**
- * Why the flags may not run: a deploy key the Convex CLI would follow to
- * another deployment than the one they name. Undefined when they may.
- */
-export function upgradeRefusal(rootDir: string, prod: boolean): string | undefined {
-  const env = { ...readEnvFiles(rootDir), ...process.env }
-  const foreign = prod ? nonProductionDeployKey(env) : deployKeyType(env)
-  if (prod && foreign) return `CONVEX_DEPLOY_KEY is a ${foreign} deploy key, and the Convex CLI would migrate that deployment instead of production. Use the production deploy key.`
-  if (!prod && foreign !== null && foreign !== 'dev') return `CONVEX_DEPLOY_KEY is a ${foreign} deploy key, and the Convex CLI follows it whatever the flags say, so the dev data migrations would run on that deployment. Unset it to migrate the dev deployment, or run with --prod --yes for production.`
-  return undefined
-}
-
 /** Why account deletions are still without a call: refused, or production runs the older backend and the migrations did not say so already. */
 function erasureErrors({ erasures }: UpgradeReport, prod: boolean, unmigrated: boolean): Failure[] {
   if (erasures.state === 'failed') return [{ code: 'erasures-failed', message: erasures.reason ?? 'the account deletions were not scheduled again', fix: `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}` }]
@@ -164,8 +150,6 @@ export const upgrade = withContract('upgrade', {
       const ejected = await ejectedChanges(rootDir, { diff: true, only: args.name || undefined })
       return { dryRun: true, deployment: null, data: { ejected }, lines: ejected.length ? formatEjected(ejected) : ['No ejected file names an older version.'] }
     }
-    const refused = upgradeRefusal(rootDir, args.prod)
-    if (refused) throw refusal(refused)
     const report = await runUpgrade(rootDir, { dryRun, prod: args.prod, print })
     return { ...upgradeOutcome(report, args.prod), lines: formatUpgrade(report) }
   },

@@ -232,6 +232,7 @@ Deploy again. The [security headers](/docs/ship/security#content-security-policy
 
 Set `CONVEX_SELF_HOSTED_URL` where the Convex CLI and your app can read it, and `NUXT_PUBLIC_BACKEND_SITE_URL` as above. Point the webhooks at your server. Your functions and the package run the same. What Convex's cloud gives you is now yours to do:
 
+- **Say which backend is for development.** Run `npx convex env set BACKEND_ENVIRONMENT development` on it. Without that, a command that writes needs `--prod --yes`, as on production.
 - **AI.** Convex's own gateway isn't there. Set `AI_GATEWAY_API_KEY` to a key of Vercel's ([AI gateway](/docs/build/ai/models/gateway)).
 - **Backups.** Use the Convex CLI's export and import ([Back up and restore](/docs/operate/runbooks#back-up-restore-and-roll-back)).
 - **Error reports.** Actions still report to `MONITORING_DSN`. Queries and mutations don't, because that is a setting of Convex's dashboard ([Monitoring](/docs/operate/monitoring#what-gets-reported)).

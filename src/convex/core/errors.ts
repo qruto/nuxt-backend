@@ -53,7 +53,8 @@ const personMessage = v.optional(v.string())
  *   `reason` says why when the field alone does not (`otp_expired`,
  *   `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job
  *   bigger than any budget of the queue is `over_budget` on `cost`, with
- *   its `need` and the owner's `units`; a step's model refusing the
+ *   its `need` and the owner's `units`; one whose arguments are too large
+ *   is `oversized` on `args`, both in bytes; a step's model refusing the
  *   content is `content_blocked` on `prompt`.
  * - `not_ready` — there is nothing to act on yet, and retrying will not
  *   change that: `reason` says what has to happen first (`no_customer`,

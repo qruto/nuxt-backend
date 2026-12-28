@@ -1,4 +1,4 @@
-import { deployKeyType } from '../../env-push'
+import { deployKeyType } from '../../deployment'
 import { CommandFailure, refusal } from '../failure'
 import { execBinary, type PackageManager, runScript } from './package-manager'
 import type { DeploymentMigrations } from '../upgrade/data'

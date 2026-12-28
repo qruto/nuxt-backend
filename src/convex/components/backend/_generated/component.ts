@@ -5427,6 +5427,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           wake?: string;
         },
         {
+          more: boolean;
           running: number;
           started: Array<{ args: any; jobId: string; kind: string }>;
           waiting: number;

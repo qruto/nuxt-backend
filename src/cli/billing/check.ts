@@ -7,9 +7,8 @@
  * answers it.
  */
 import { diagnose, reportedFinding, type Finding } from '../../diagnostics/engine'
-import { type Outcome, withContract } from '../contract'
-import { type Failure, failureOf, refusal } from '../failure'
-import { targetKeyRefusal } from '../target'
+import { holdTarget, type Outcome, withContract } from '../contract'
+import { type Failure, failureOf } from '../failure'
 import { runBillingSync, type BillingSyncReport } from '../billing'
 import type { SyncLogEntry } from './provider'
 
@@ -94,8 +93,7 @@ export const billingCheckCommand = withContract('billing check', {
     prod: { type: 'boolean', description: 'Check production: its provider environment, deployment and webhook endpoint', default: false },
   },
   async run({ args, rootDir }): Promise<Outcome<BillingCheckData>> {
-    const refused = args.prod && targetKeyRefusal(rootDir, true)
-    if (refused) throw refusal(refused)
+    if (args.prod) await holdTarget(rootDir, true)
     const checked = await billingCheck(rootDir, { prod: args.prod })
     return { ...checked, lines: formatBillingCheck(checked) }
   },

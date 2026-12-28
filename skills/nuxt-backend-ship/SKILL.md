@@ -80,7 +80,7 @@ environment and the sender left at their unset defaults fail (set to test mode o
 purpose, they warn), and production reports its sending domain, bounces and quota itself. Then it
 probes the live site `SITE_URL` names: HTTPS and HSTS, the CSP, the deployment the page talks to,
 a gated page, the docs for agents and the health endpoint. It refuses a dev
-or preview deploy key. For an agent, `npx nuxt-backend mcp --prod`
+or preview deploy key. Without `--prod`, a command that writes is refused on anything but a dev deployment. For an agent, `npx nuxt-backend mcp --prod`
 serves the same reads as MCP tools, `doctor` among them, and lists no tool that writes
 (https://nuxt-backend.dev/docs/start/agents#the-developer-mcp-server). Fix each failure with its fix line, then walk
 the launch list: https://nuxt-backend.dev/docs/ship#prepare-for-launch. Every printed message has its fix in

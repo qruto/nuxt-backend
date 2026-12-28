@@ -2769,6 +2769,7 @@
       "invalid_input_has_account": "Cette adresse appartient à un compte. Supprimez plutôt le compte.",
       "invalid_input_file": "Ce fichier ne peut pas être conservé. Essayez-en un autre.",
       "invalid_input_over_budget": "C’est plus que ce qu’un forfait autorise en une journée. Réduisez la taille.",
+      "invalid_input_oversized": "C’est trop à la fois. Raccourcissez et réessayez.",
       "invalid_input_content_blocked": "Ce contenu n’est pas autorisé ici. Essayez autre chose.",
       "invalid_input_too_large": "Ce fichier est trop volumineux. Choisissez-en un plus petit.",
       "invalid_input_unsupported_type": "Ce type de fichier n’est pas accepté. Choisissez-en un autre.",

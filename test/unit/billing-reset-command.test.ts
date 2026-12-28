@@ -72,17 +72,6 @@ function deps({ environment = null, sync = { data: syncReport(), errors: [] } }:
 }
 
 describe('billing reset — what it refuses', () => {
-  it.each(['prod:happy-otter-123|key', 'preview:team:project|key', 'project:team:project|key', 'legacy-key-with-no-type'])('refuses a deploy key that is no dev one (%s), before it reads anything', async (key) => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', key)
-    const options = deps()
-    const { exitCode, errors } = await ended(runBillingReset(rootDir, options))
-    expect(exitCode).toBe(2)
-    expect(errors[0]!.message).toContain('clears a dev deployment only')
-    expect(options.readEnvironment).not.toHaveBeenCalled()
-    expect(options.sync).not.toHaveBeenCalled()
-    expect(deployment.calls).toEqual([])
-  })
-
   it('refuses a deployment that bills in production, before it syncs or clears', async () => {
     const options = deps({ environment: 'production' })
     const { exitCode, errors } = await ended(runBillingReset(rootDir, options))

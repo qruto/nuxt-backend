@@ -143,9 +143,9 @@ describe('the write tools', () => {
   it('refuse a dev write while CONVEX_DEPLOY_KEY selects another deployment', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:calm-fox-456|secret')
     const { call, close } = await connect()
-    expect(await call('fix', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('doctor --fix refused, and nothing changed') })
+    expect(await call('fix', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('fix refused, and nothing changed') })
     expect(await call('upgrade', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('upgrade refused, and nothing changed') })
-    expect(await call('env_push', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('env push refused, and nothing changed') })
+    expect(await call('env_push', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('env_push refused, and nothing changed') })
     expect(runs).toEqual({ repair: 0, upgrade: [], envPush: [] })
     await close()
   })

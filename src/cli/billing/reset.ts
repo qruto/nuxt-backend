@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { runConvex } from '../../convex-cli'
 import { freePlanOf } from '../../convex/billing/catalog'
 import type { Stage } from '../../convex/core/environment'
-import { deployKeyType, deploymentBackendEnvironment } from '../../env-push'
-import { readEnvFiles } from '../../deployment'
+import { deploymentBackendEnvironment } from '../../env-push'
 import type { BillingSyncCommandOptions, BillingSyncDeps, BillingSyncReport, BillingSyncRun } from '../billing'
 import { type Failure, refusal } from '../failure'
 import { loadCatalog } from './doctor'
@@ -44,21 +43,6 @@ export interface BillingResetDeps {
   /** Plan the sync, and clear and queue nothing. */
   dryRun?: boolean
   print?: (line: string) => void
-}
-
-/**
- * Why the reset must not run: a deploy key that selects any deployment but
- * a dev one (the Convex CLI follows it whatever the flags say), or a
- * deployment that bills in production. Null when it may.
- */
-function resetRefusal(keyType: string | null, environment: Stage | null): string | null {
-  if (keyType !== null && keyType !== 'dev') {
-    return `CONVEX_DEPLOY_KEY is a ${keyType} deploy key, and the Convex CLI follows it whatever the flags say, so the reset would clear the billing data of the deployment that key selects. It clears a dev deployment only: unset the key to reset the one CONVEX_DEPLOYMENT names in .env.local.`
-  }
-  if (environment === 'production') {
-    return 'the deployment bills in production (its BACKEND_ENVIRONMENT is production). It clears a dev deployment that bills in the sandbox only; on production, point BILLING_ACCESS_TOKEN back at the organization the billing data came from.'
-  }
-  return null
 }
 
 /** Empty one table: the entitlement cache through its own mutation, a record table through `convex import --replace` of an empty file. */
@@ -139,10 +123,10 @@ function resetErrors({ cleared, freePlan }: BillingResetReport): Failure[] {
 export async function runBillingReset(rootDir: string, deps: BillingResetDeps): Promise<{ data: BillingResetReport, errors: Failure[] }> {
   const print = deps.print ?? (line => console.log(line))
   const dryRun = deps.dryRun === true
-  // Where the Convex CLI looks for the key: the process env, then .env.local, then .env.
-  const keyType = deployKeyType({ ...readEnvFiles(rootDir), ...process.env })
-  const refused = resetRefusal(keyType, null) ?? resetRefusal(keyType, await (deps.readEnvironment ?? (dir => deploymentBackendEnvironment(dir)))(rootDir))
-  if (refused) throw refusal(refused)
+  // The runner holds the command to a dev deployment; one may still be set to bill in production.
+  if (await (deps.readEnvironment ?? (dir => deploymentBackendEnvironment(dir)))(rootDir) === 'production') {
+    throw refusal('the deployment bills in production (its BACKEND_ENVIRONMENT is production). It clears a dev deployment that bills in the sandbox only; on production, point BILLING_ACCESS_TOKEN back at the organization the billing data came from.')
+  }
 
   // The catalog first: a sync that is refused (no token, no catalog) throws, and clears nothing.
   // The balances are cleared next, so none is left to carry over.

@@ -1,9 +1,9 @@
 import { WorkflowManager, type WorkflowComponent } from '@convex-dev/workflow'
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, type GenericQueryCtx, getFunctionName, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
-import { type ObjectType, type PropertyValidators, v } from 'convex/values'
+import { getConvexSize, type ObjectType, type PropertyValidators, v, type Value } from 'convex/values'
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
 import { backendError, getBackendError } from '../../core/errors.js'
-import { budgetPeriod, checkQueuePolicy, DEFAULT_CONCURRENCY, DEFAULT_MODEL_LIMIT, DEFAULT_STALL_AFTER, type JobTier, type QueuePolicy, windowStartOf } from '../jobs-policy.js'
+import { budgetPeriod, checkQueuePolicy, DEFAULT_CONCURRENCY, DEFAULT_MODEL_LIMIT, DEFAULT_STALL_AFTER, JOB_ARGS_MAX, type JobTier, type QueuePolicy, windowStartOf } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
 import { createAccessReads } from '../../core/policy.js'
 import { type EventTrail, setupAudit } from '../../events/index.js'
@@ -701,11 +701,19 @@ export function joinLine(core: QueueCore) {
     return { budgetWindow: windowStart, budgetCounted: cost }
   }
 
-  /** A kind's price for these args, asked of the kind itself (its args checked by its validator). */
+  /**
+   * A kind's price for these args, asked of the kind itself (its args
+   * checked by its validator). Every job passes here first, so this is where
+   * arguments too large for the line to read are refused.
+   */
   const quoteOf = async (ctx: Ctx, kindRef: FunctionReference<'mutation', 'internal'>, args: Record<string, unknown>) => {
     const name = getFunctionName(kindRef)
     const quoted = await ctx.runMutation(kindRef, { quote: args } as never) as { quote?: { meter: string | false, cost: number, guest?: boolean } } | null
     if (!quoted?.quote) throw new TypeError(`[nuxt-backend] jobs.enqueue: ${name} is no jobs.define export.`)
+    const size = getConvexSize(args as Value)
+    if (size > JOB_ARGS_MAX) {
+      throw backendError('invalid_input', { field: 'args', reason: 'oversized', need: size, units: JOB_ARGS_MAX }, `[nuxt-backend] jobs.enqueue: ${name}'s arguments are ${size} bytes, over the ${JOB_ARGS_MAX} a job may carry. Keep a large input in a table or in file storage, and pass its id.`)
+    }
     const { meter, cost, guest: forGuests = false } = quoted.quote
     if (meter !== false) requireCreditAmount(cost, `jobs.enqueue: ${name}'s \`cost\``)
     else if (!(Number.isFinite(cost) && cost >= 0)) throw new Error(`[nuxt-backend] jobs.enqueue: ${name}'s \`cost\` is a number of 0 or more.`)

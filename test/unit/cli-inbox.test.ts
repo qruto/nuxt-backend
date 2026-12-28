@@ -132,7 +132,6 @@ describe('what it refuses, before the Convex CLI starts', () => {
     ['a production key kept in .env.local', () => writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nCONVEX_DEPLOY_KEY=prod:determined-horse-300|secret\n'), [], 'a production deploy key'],
     ['a deployment that is not dev-class', () => writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=prod:determined-horse-300\n'), [], 'CONVEX_DEPLOYMENT is prod:'],
     ['no deployment at all', () => writeFileSync(join(rootDir, '.env.local'), ''), [], 'No dev deployment is configured'],
-    ['a self-hosted deployment', () => vi.stubEnv('CONVEX_SELF_HOSTED_URL', 'https://convex.example.com'), [], 'self-hosted'],
     ['an address with no dev inbox', () => {}, ['someone@example.com'], 'has no dev inbox'],
   ])('%s', async (_label, setup, args, message) => {
     setup()
@@ -141,5 +140,13 @@ describe('what it refuses, before the Convex CLI starts', () => {
     expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
     expect(printed.join('\n')).toContain(message)
+  })
+
+  it('a self-hosted deployment that does not say it is a dev one, once asked', async () => {
+    vi.stubEnv('CONVEX_SELF_HOSTED_URL', 'https://convex.example.com')
+    await run([])
+    expect(process.exitCode).toBe(2)
+    expect(printed.join('\n')).toContain('a self-hosted deployment, whose BACKEND_ENVIRONMENT is not set')
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toEqual([['env', 'get', 'BACKEND_ENVIRONMENT']])
   })
 })

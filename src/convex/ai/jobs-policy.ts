@@ -52,6 +52,14 @@ export const DEFAULT_CONCURRENCY = 3
 export const MAX_CONCURRENCY = 20
 export const DEFAULT_STALL_AFTER = 5 * MINUTE
 
+/**
+ * The most bytes of arguments a job joins with, as Convex counts a value:
+ * 64 KiB, some ten thousand words of prompt beside its ids. Every pick reads
+ * the arguments of the jobs that run and wait, and one that fills all twenty
+ * slots hands on 1.25 MiB of them, well inside a transaction's 16 MiB.
+ */
+export const JOB_ARGS_MAX = 64 * 1024
+
 /** The largest number of starts the place in line works out. */
 export const POSITION_HORIZON = 100
 

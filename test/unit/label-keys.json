@@ -790,6 +790,7 @@
   "errors.invalid_input_has_account": [],
   "errors.invalid_input_file": [],
   "errors.invalid_input_over_budget": [],
+  "errors.invalid_input_oversized": [],
   "errors.invalid_input_content_blocked": [],
   "errors.invalid_input_too_large": [],
   "errors.invalid_input_unsupported_type": [],

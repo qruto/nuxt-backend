@@ -132,6 +132,21 @@ describe('runConvex', () => {
     expect(stderr).toBe('')
   })
 
+  // The Convex CLI crashes on a deployment flag for a self-hosted backend, the only deployment there is.
+  it.each([
+    ['drops it for a self-hosted backend', 'CONVEX_SELF_HOSTED_URL=https://convex.example.com\nCONVEX_SELF_HOSTED_ADMIN_KEY=admin|key\n', []],
+    ['keeps it for a cloud deployment', 'CONVEX_DEPLOYMENT=dev:happy-otter-123\n', ['--prod']],
+    ['keeps it where a deploy key wins', 'CONVEX_SELF_HOSTED_URL=https://convex.example.com\nCONVEX_SELF_HOSTED_ADMIN_KEY=admin|key\nCONVEX_DEPLOY_KEY=prod:calm-heron-42|key\n', ['--prod']],
+  ])('--prod: %s', async (_label, env, flags) => {
+    for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_SELF_HOSTED_URL', 'CONVEX_SELF_HOSTED_ADMIN_KEY']) vi.stubEnv(name, undefined)
+    const { runConvex } = await import('#hub/convex-cli')
+    installFakeConvex()
+    writeFileSync(join(rootDir, '.env.local'), env)
+    const { stdout } = await runConvex(rootDir, ['env', 'list', '--prod'])
+    vi.unstubAllEnvs()
+    expect(JSON.parse(stdout).args).toEqual(['env', 'list', ...flags])
+  })
+
   it('rejects with the command, its exit code and the tail of its stderr — never its arguments', async () => {
     const { ConvexCliError, runConvex } = await import('#hub/convex-cli')
     installFakeConvex()

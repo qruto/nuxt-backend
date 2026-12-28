@@ -2769,6 +2769,7 @@
       "invalid_input_has_account": "Esta dirección pertenece a una cuenta. Elimina la cuenta en su lugar.",
       "invalid_input_file": "Ese archivo no se puede guardar. Prueba con otro.",
       "invalid_input_over_budget": "Esto supera lo que cualquier plan permite en un día. Hazlo más pequeño.",
+      "invalid_input_oversized": "Es demasiado de una vez. Acórtalo e inténtalo de nuevo.",
       "invalid_input_content_blocked": "Este contenido no está permitido aquí. Prueba con otra cosa.",
       "invalid_input_too_large": "Ese archivo es demasiado grande. Elige uno más pequeño.",
       "invalid_input_unsupported_type": "Ese tipo de archivo no se admite. Elige otro.",

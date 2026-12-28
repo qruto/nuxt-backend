@@ -126,7 +126,7 @@ describe('a dev push with a deploy key for another deployment', () => {
 
     expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a prod deploy key')
+    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a production deploy key')
   })
 
   it('doctor without --fix only reads, so it still runs', async () => {

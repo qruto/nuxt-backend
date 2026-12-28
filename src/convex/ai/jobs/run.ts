@@ -14,6 +14,9 @@ import { imageStore } from '../provenance/index.js'
 import { RUN_QUEUE, CLAIM_ATTEMPTS, claimBackoff, DEFAULT_STEP_TIMEOUT, MAX_WAITS, APP_OWNER, CATALOG_MARK, type JobProgress, type JobContext, type StepJob, type ImageModelOf, type JobQueue, type Ctx, type ActionCtx, type StepOutcome, type JobRow, markedError, payloadOfMessage, failure, defined, errorText, chargedOf, released, reservationOf, type QueueCore, vJobEnd } from './queue.js'
 import { checkedMetadata, type QueueBilling } from './billing.js'
 
+/** What a run of the queue may read ahead of its pick, in bytes. */
+const PICK_READS = 4 * 1024 * 1024
+
 /** Running jobs: kinds and steps as durable workflows, and `runQueue` (the pick, the stall sweep, progress, each workflow's end and the claim at sign-up). */
 export function createRun(core: QueueCore, { billStep, requireRefundableMeter }: Pick<QueueBilling, 'billStep' | 'requireRefundableMeter'>) {
   const { spendLimit } = core.context
@@ -252,17 +255,26 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
     return true
   }
 
+  /** Whether this transaction has read so much that a pick after it needs one of its own: a stalled job's end reads its row several times, and a large one is up to 1 MiB. */
+  const readMuch = async (ctx: Ctx): Promise<boolean> => (await ctx.meta.getTransactionMetrics()).bytesRead.used > PICK_READS
+
   /** Fail the running jobs whose lease ran out, then fill the free slots. */
   const runPick = async (ctx: Ctx): Promise<void> => {
-    for (const stalled of await ctx.runQuery(queue.stalled, { now: Date.now() })) await failStalled(ctx, stalled)
+    for (const stalled of await ctx.runQuery(queue.stalled, { now: Date.now() })) {
+      await failStalled(ctx, stalled)
+      if (await readMuch(ctx)) {
+        await schedulePick(ctx)
+        return
+      }
+    }
     const pausedAi = await paused(ctx, 'ai')
     // The component's sweep wakes the queue by this handle (crons.ts): no timer of the app's own while jobs run.
     const wake = await createFunctionHandle(RUN_QUEUE)
-    const { started } = await ctx.runMutation(queue.pick, { policy, pausedAi, wake })
+    const { started, more } = await ctx.runMutation(queue.pick, { policy, pausedAi, wake })
     let unstarted = 0
     for (const job of started) if (!await startPicked(ctx, job)) unstarted++
-    // The slots they left are for the next in line.
-    if (unstarted > 0) await schedulePick(ctx)
+    // The slots they left are for the next in line, and a slot still free for whoever this pick did not reach.
+    if (unstarted > 0 || more) await schedulePick(ctx)
   }
 
   /** A workflow's end (the Workflow component's onComplete): the job ends as its workflow did. */
