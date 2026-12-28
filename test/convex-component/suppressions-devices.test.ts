@@ -218,7 +218,7 @@ describe('known devices', () => {
 
   test('name every session an alerted device opened since, so all of them can be signed out', async () => {
     const owner = t.withIdentity({ subject: 'u1', sessionId: 'sx' })
-    const sessionIds = async () => (await owner.query(listSignInAlerts, {}))?.map(alert => alert.sessionIds)
+    const sessionIds = async () => (await owner.query(listSignInAlerts, {}) as Array<{ sessionIds?: string[] }>).map(alert => alert.sessionIds)
     await sees({ fingerprint: 'home', sessionId: 's1' })
     await sees({ fingerprint: 'cafe', sessionId: 's2' })
     await sees({ fingerprint: 'cafe', sessionId: 's3' })
@@ -229,7 +229,7 @@ describe('known devices', () => {
     const { sessionId } = await signedInSession('u1')
     await sees({ fingerprint: 'cafe', sessionId })
     for (let i = 0; i < 30; i++) await sees({ fingerprint: 'cafe', sessionId: `ended${i}` })
-    const [kept] = (await sessionIds())!
+    const [kept] = await sessionIds()
     expect(kept!.length).toBeLessThanOrEqual(20)
     expect(kept).toContain(sessionId)
     expect(kept).toContain('ended29')

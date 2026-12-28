@@ -1,4 +1,5 @@
 import { getGlobalBroadcastChannel, useAuthQuery } from 'better-auth/client'
+import type { ClientAtomListener } from 'better-auth/client'
 import type { organizationClient as betterAuthOrganizationClient, OrganizationClientOptions } from 'better-auth/client/plugins'
 import { adminAc, memberAc, ownerAc } from 'better-auth/plugins/organization/access'
 import { atom } from 'nanostores'
@@ -29,7 +30,7 @@ export function organizationClient(): OrganizationClientPlugin {
   const $activeOrgSignal = atom(false)
   const $activeMemberSignal = atom(false)
   const $activeMemberRoleSignal = atom(false)
-  const plugin: Omit<OrganizationClientPlugin, 'version' | '$ERROR_CODES'> = {
+  const plugin: Omit<OrganizationClientPlugin, 'version' | '$ERROR_CODES' | 'atomListeners'> & { atomListeners: ClientAtomListener[] } = {
     id: 'organization',
     // Type-level only, as in Better Auth's plugin: the server plugin it pairs with.
     $InferServerPlugin: {} as OrganizationClientPlugin['$InferServerPlugin'],
