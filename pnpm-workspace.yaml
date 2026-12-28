@@ -143,10 +143,11 @@ overrides:
   # forge advisories: those fixed in 1.4.1 (GHSA-8hrf-8g6f-7xwp,
   # GHSA-jc66-7q78-782g, GHSA-5x38-2vff-x55p and the rest), then those fixed in
   # 1.4.3 (GHSA-j8rw-jp99-435v, GHSA-w4xr-hqv8-ch44, GHSA-6889-vf6x-f3g5), then
-  # GHSA-w73w-hhm4-q25p, fixed in 1.4.4. A patch on the line listhen already
+  # GHSA-w73w-hhm4-q25p, fixed in 1.4.4, then GHSA-4f24-j528-49r3 and
+  # GHSA-8vcw-c7rf-mfwq, fixed in 1.5.0. A release in the range listhen already
   # takes, which pnpm does not move to under a targeted update. Remove when
-  # listhen requires ^1.4.4.
-  'listhen>node-forge': ^1.4.4
+  # listhen requires ^1.5.0.
+  'listhen>node-forge': ^1.5.0
   # js-beautify@2.0.3 (via @vue/test-utils, dev-only) asks for glob ^13.0.6. No
   # 13.x release fixes the `ignore` brace-expansion limit or the absolute
   # `ignore` bypass (GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g), both fixed in
