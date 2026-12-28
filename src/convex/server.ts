@@ -637,7 +637,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
-  const webhooks = setupWebhooks(components, { ...administrators, audit: events })
+  const webhooks = setupWebhooks(components, { ...administrators, ...routePaths(options.routes), audit: events })
   const limitReads = setupLimits(components, { limiter: limits, names: limitNames, ...ownBilling })
   const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })

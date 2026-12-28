@@ -136,9 +136,9 @@ describe('replayWebhook', () => {
     vi.unstubAllEnvs()
   })
 
-  function replay(claims: Record<string, unknown> | null, args: { service: 'billing' | 'email', deliveryId: string }, held: Record<string, unknown> | null = { type: 'order.paid', outcome: 'handler_error', receivedAt: 1 }) {
+  function replay(claims: Record<string, unknown> | null, args: { service: 'billing' | 'email', deliveryId: string }, held: Record<string, unknown> | null = { type: 'order.paid', outcome: 'handler_error', receivedAt: 1 }, options: { emailPath?: string } = {}) {
     const recordBackendEvent = vi.fn(async () => {})
-    const webhooks = setupWebhooks(components, { audit: { recordBackendEvent } as never })
+    const webhooks = setupWebhooks(components, { ...options, audit: { recordBackendEvent } as never })
     const ctx = {
       auth: { getUserIdentity: vi.fn(async () => claims) },
       runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === findOne ? authTables(args, { role: claims?.role }) : ref === entry ? held : null),
@@ -201,7 +201,7 @@ describe('replayWebhook', () => {
     const fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = input instanceof Request ? input.url : String(input)
       urls.push(url)
-      const body = url.endsWith('/webhooks')
+      const body = /\/webhooks(?:\?|$)/.test(url)
         ? { object: 'list', has_more: false, data: [
             { id: 'wh_other', endpoint: 'https://other-deployment.convex.site/email/events', events: [], status: 'enabled', created_at: '' },
             { id: 'wh_ours', endpoint: 'https://happy-otter-123.convex.site/email/events', events: [], status: 'enabled', created_at: '' },
@@ -214,6 +214,40 @@ describe('replayWebhook', () => {
 
     await expect(result).resolves.toEqual({ replayedAt: 42 })
     expect(urls.at(-1)).toBe('https://api.resend.com/webhooks/wh_ours/events/msg_1/replay')
+  })
+
+  /** Resend with `pages` of webhook endpoints, each id its endpoint; answers the paths asked for. */
+  function resendWith(...pages: string[][]): string[] {
+    vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+    vi.stubEnv('CONVEX_SITE_URL', 'https://happy-otter-123.convex.site')
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input))
+      urls.push(url.pathname)
+      const after = url.searchParams.get('after')
+      const page = after === null ? 0 : pages.findIndex(endpoints => endpoints.at(-1) === after) + 1
+      const body = url.pathname === '/webhooks'
+        ? { object: 'list', has_more: page < pages.length - 1, data: pages[page]!.map(endpoint => ({ id: endpoint, endpoint, events: [], status: 'enabled', created_at: '' })) }
+        : { object: 'webhook_event', id: 'msg_1' }
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    }))
+    return urls
+  }
+
+  it('finds the webhook at the path the app moved its email route to, on any page of the list', async () => {
+    const own = 'https://happy-otter-123.convex.site/hooks/email'
+    const urls = resendWith(['https://other.convex.site/email/events'], [own])
+    const { result } = replay(fresh(), { service: 'email', deliveryId: 'msg_1' }, undefined, { emailPath: '/hooks/email' })
+    await expect(result).resolves.toEqual({ replayedAt: 42 })
+    expect(decodeURIComponent(urls.at(-1)!)).toBe(`/webhooks/${own}/events/msg_1/replay`)
+  })
+
+  it('never asks another deployment\'s webhook, even the only one of the team', async () => {
+    const urls = resendWith(['https://other.convex.site/email/events'])
+    const { ctx, result } = replay(fresh(), { service: 'email', deliveryId: 'msg_1' })
+    await expect(result).rejects.toMatchObject({ data: { code: 'unavailable', service: 'email', reason: 'provider_refused' } })
+    expect(urls).toEqual(['/webhooks'])
+    expect(ctx.runMutation).not.toHaveBeenCalled()
   })
 
   it('reports a provider refusal as unavailable, stamping nothing', async () => {
