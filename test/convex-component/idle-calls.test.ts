@@ -68,7 +68,6 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'email.deliverSecret': { idle: 'never', ends: 'when the code is sent, or 15 minutes old' },
   'email.checkBatch': { idle: 'never', ends: 'when the email was sent or refused, or after its checks' },
   'email.watchSecret': { idle: 'never', ends: 'when the code is sent, or 15 minutes old' },
-  'lifecycle.deliver': { idle: 'never', ends: 'after its attempts' },
   'lifecycle.sendEvent': { idle: 'never', ends: 'after its attempts' },
   'preferences.removeContact': { idle: 'never', ends: 'after its attempts' },
   'preferences.writeContact': { idle: 'never', ends: 'after its attempts' },
@@ -207,11 +206,11 @@ function internalFunction(node: ts.Node): string | undefined {
   return /^internal\.(\w+\.\w+)$/.exec(node.getText())?.[1]
 }
 
-/** One `scheduler.runAfter` or `runAt`: the declaration it is in, and what it schedules, as written. */
+/** One `scheduler.runAfter` or `runAt`, or a workpool's `enqueueAction`: the declaration it is in, and what it schedules, as written. */
 interface Scheduled { file: string, from: string, target: string }
 
 /**
- * Every call of the scheduler in `src/convex`, and what each declaration
+ * Every call of the scheduler or a workpool in `src/convex`, and what each declaration
  * of the component refers to (its own file's, another's it imports, a
  * function by `internal`), as `module.name`.
  */
@@ -236,7 +235,7 @@ function readSources(): { scheduled: Scheduled[], refers: Map<string, Set<string
       const [from = ''] = declared(statement)
       const found = new Set<string>()
       const visit = (node: ts.Node) => {
-        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^run(?:After|At)$/.test(node.expression.name.text)) {
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(?:run(?:After|At)|enqueueAction)$/.test(node.expression.name.text)) {
           let target = node.arguments[1]!
           while (ts.isAsExpression(target)) target = target.expression
           scheduled.push({ file, from: `${module}.${from}`, target: target.getText() })

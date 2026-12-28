@@ -315,10 +315,12 @@ export const lifecycleTables = {
     step: v.number(),
     /** When the step is due, epoch ms; a step the quiet hours hold, when they end. */
     dueAt: v.number(),
-    /** `waiting` for its time; `held` by the quiet hours, counted already; then `sent`, `skipped` or `stopped`. */
-    state: v.union(v.literal('waiting'), v.literal('held'), v.literal('sent'), v.literal('skipped'), v.literal('stopped')),
-    /** Why it was skipped or stopped: a sending rule, the event that made it moot, `flow_off` or `no_account`. */
+    /** `waiting` for its time; `held` by the quiet hours or the provider's rate limit, counted already; `sending` while its event waits in the queue; then `sent` (the provider took it), `skipped` or `stopped`. */
+    state: v.union(v.literal('waiting'), v.literal('held'), v.literal('sending'), v.literal('sent'), v.literal('skipped'), v.literal('stopped')),
+    /** Why it was skipped or stopped: a sending rule, the event that made it moot, `flow_off` or `no_account`; `undeliverable`, or `unsent` for an event the provider did not take. */
     reason: v.optional(v.string()),
+    /** When the provider's rate limit first put the step back: a day later it is given up. */
+    limitedAt: v.optional(v.number()),
     /** What the flow's event carries to its automation: a win-back's cancellation `reason`. */
     data: v.optional(v.record(v.string(), v.string())),
     /** A flow sent at most once per person: its row stays, to say it was. */

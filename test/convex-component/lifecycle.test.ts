@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
+import workpool from '@convex-dev/workpool/test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
@@ -57,6 +58,7 @@ beforeEach(async () => {
   }))
   t = convexTest(schema, component.modules)
   resendComponent.register(t, 'resend')
+  workpool.register(t, 'waitlistMirror')
   await t.mutation(api.lifecycle.configure, { flows: FLOWS, caps: resolveCaps({ perWeek: 2 }) })
 })
 
@@ -314,9 +316,11 @@ describe('the event to the provider', () => {
 
   test('is not sent again after a failure that may have started its automation', async () => {
     const calls = answering(500)
-    await signUp(await account('ada'))
+    const ada = await account('ada')
+    await signUp(ada)
     expect(calls).toEqual(['lifecycle.welcome'])
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('email.event_unsent'), expect.objectContaining({ statusCode: 500 }))
+    expect(await runsOf(ada.userId)).toContain('welcome#0:skipped(unsent)')
   })
 
   test('waits out a rate limit, and goes once', async () => {
@@ -324,6 +328,75 @@ describe('the event to the provider', () => {
     await signUp(await account('ada'))
     expect(calls).toEqual(['lifecycle.welcome', 'lifecycle.welcome'])
     expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).not.toContain('email.event_unsent')
+  })
+
+  test('comes due again after a rate limit that outlasts its tries, and is sent only once the provider took it', async () => {
+    const calls = answering(...Array.from({ length: 8 }, () => 429))
+    const ada = await account('ada')
+    await signUp(ada)
+    expect(calls).toHaveLength(8)
+    expect(await runsOf(ada.userId)).toContain('welcome#0:held')
+    await after(15 * 60 * 1000)
+    expect(calls).toHaveLength(9)
+    expect(await runsOf(ada.userId)).toContain('welcome#0:sent')
+  })
+
+  test('is given up a day after the first rate limit', async () => {
+    const calls = answering(...Array.from({ length: 200 }, () => 429))
+    const ada = await account('ada')
+    await signUp(ada)
+    await after(DAY)
+    expect(calls.filter(event => event === 'lifecycle.welcome')).toHaveLength(16)
+    expect(await runsOf(ada.userId)).toContain('welcome#0:skipped(unsent)')
+  })
+
+  test('is counted once for the weekly cap, however often a rate limit puts it back', async () => {
+    await t.mutation(api.lifecycle.configure, { flows: FLOWS, caps: resolveCaps({ perWeek: 1 }) })
+    const keen = await account('keen')
+    await join(keen, 'offers')
+    await t.mutation(api.lifecycle.signal, { type: 'billing.checkout_abandoned', entityId: keen.userId, data: { productId: 'p' } })
+    // Their contact is written to the provider first, so the refusals below are the event's.
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    const calls = answering(...Array.from({ length: 8 }, () => 429))
+    await after(DAY)
+    expect(await runsOf(keen.userId)).toContain('checkoutAbandoned#0:held')
+    await after(15 * 60 * 1000)
+    expect(calls).toHaveLength(9)
+    expect(await runsOf(keen.userId)).toContain('checkoutAbandoned#0:sent')
+  })
+
+  test('goes two at a time, however many steps come due together', async () => {
+    const people = []
+    for (let index = 0; index < 12; index++) people.push(await account(`many${index}`))
+    let open = 0
+    let most = 0
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      most = Math.max(most, ++open)
+      await new Promise(resolve => setImmediate(resolve))
+      open--
+      calls.push((JSON.parse(String(init?.body)) as { email: string }).email)
+      return new Response(JSON.stringify({ object: 'event', id: 'x' }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }))
+    for (const who of people) await t.mutation(api.lifecycle.signal, { type: 'signed-up', userId: who.userId, email: who.email })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(calls.toSorted()).toEqual(people.map(who => who.email).toSorted())
+    expect(most).toBeLessThanOrEqual(2)
+  })
+
+  test('is not sent for a step stopped, or whose person left the topic, while it waited in the queue', async () => {
+    const ada = await account('ada')
+    const bob = await account('bob')
+    for (const who of [ada, bob]) await signUp(who)
+    vi.advanceTimersByTime(DAY + 1000)
+    await t.mutation(internal.lifecycle.sweep, {})
+    expect(await runsOf(ada.userId)).toContain('activationNudge#0:sending')
+    await t.mutation(api.lifecycle.track, { event: 'app.strip_ready', email: ada.email, userId: ada.userId })
+    await t.mutation(api.preferences.choose, { email: bob.email, userId: bob.userId, topic: { key: 'tips', subscribedByDefault: true, doubleOptIn: false }, subscribe: false, source: 'profile' })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(sent.filter(line => line.startsWith('lifecycle.activation_nudge'))).toEqual([])
+    expect(await runsOf(ada.userId)).toContain('activationNudge#0:stopped(app.strip_ready)')
+    expect(await runsOf(bob.userId)).toContain('activationNudge#0:skipped(unsubscribed)')
   })
 })
 
