@@ -1655,6 +1655,7 @@
       "signInToSend": "Inicia sesión para enviar un regalo",
       "payHint": "Pagas ahora. Hasta que lo reciban, puedes cambiar la fecha o la dirección, o cancelarlo con reembolso completo.",
       "sentBack": "Pagado. El regalo sale el día que elegiste; lo verás en Enviados.",
+      "paymentFailed": "Tu pago no se completó. No se te ha cobrado nada y puedes intentarlo de nuevo.",
       "nothingToGive": "Todavía no hay nada a la venta para regalar.",
       "sendFailed": "No se pudo enviar el regalo",
       "soon": "Los planes llegan pronto, y con ellos los regalos.",

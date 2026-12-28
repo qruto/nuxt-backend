@@ -63,7 +63,7 @@ function appendedTo(query: LocationQuery): string[] {
  * back only who paid. An app's own `status` comes before the package's
  * parameter, and says nothing here.
  */
-const paymentFailed = (query: LocationQuery): boolean => query.status === 'failed' && appendedTo(query).includes('status')
+export const paymentFailed = (query: LocationQuery): boolean => query.status === 'failed' && appendedTo(query).includes('status')
 
 /**
  * `query` without what a return from checkout adds to it: `checkout_return`,

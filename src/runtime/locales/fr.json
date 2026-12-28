@@ -1655,6 +1655,7 @@
       "signInToSend": "Connectez-vous pour envoyer un cadeau",
       "payHint": "Vous payez maintenant. Tant que le cadeau n’est pas reçu, vous pouvez changer la date ou l’adresse, ou l’annuler avec un remboursement complet.",
       "sentBack": "Payé. Le cadeau part le jour choisi ; vous le trouverez dans Envoyés.",
+      "paymentFailed": "Votre paiement n’a pas abouti. Rien n’a été débité, et vous pouvez réessayer.",
       "nothingToGive": "Aucun cadeau n’est encore en vente.",
       "sendFailed": "Le cadeau n’a pas pu être envoyé",
       "soon": "Les forfaits arrivent bientôt, et les cadeaux avec eux.",

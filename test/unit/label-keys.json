@@ -1184,6 +1184,7 @@
   "gift.sending": [],
   "gift.signInToSend": [],
   "gift.payHint": [],
+  "gift.paymentFailed": [],
   "gift.sentBack": [],
   "gift.nothingToGive": [],
   "gift.sendFailed": [],

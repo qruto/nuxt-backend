@@ -1655,6 +1655,7 @@
       "signInToSend": "Anmelden, um ein Geschenk zu senden",
       "payHint": "Sie bezahlen jetzt. Bis das Geschenk empfangen wird, können Sie Datum oder Adresse ändern oder es gegen volle Erstattung stornieren.",
       "sentBack": "Bezahlt. Das Geschenk wird am gewählten Tag verschickt; Sie finden es unter „Gesendet“.",
+      "paymentFailed": "Ihre Zahlung ist nicht durchgegangen. Ihnen wurde nichts berechnet, und Sie können es erneut versuchen.",
       "nothingToGive": "Noch gibt es nichts zu verschenken.",
       "sendFailed": "Das Geschenk konnte nicht gesendet werden",
       "soon": "Die Tarife starten in Kürze, und mit ihnen die Geschenke.",
