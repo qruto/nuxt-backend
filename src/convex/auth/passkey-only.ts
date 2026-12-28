@@ -397,19 +397,28 @@ export async function keepLastPasskey(ctx: AuthHookCtx): Promise<void> {
 /** What an after-hook reads of the route it ran for. */
 interface AfterRoute {
   path?: string
-  context: AuthHookCtx['context'] & { returned?: unknown, session?: { session?: { token?: string, passkeyRecovery?: boolean | null } } | null }
+  context: AuthHookCtx['context'] & { returned?: unknown }
 }
 
 /**
- * Once a recovery session saved its passkey, it becomes an ordinary
- * session: the mark goes, and it lasts as long as any other.
+ * Once a recovery session saved its passkey, an ordinary session takes its
+ * place: the person's rights grew, so the token changes with them, and the
+ * live connection, which authenticates again for a new session only, asks
+ * for the token the recovery session was refused. It keeps when the person
+ * signed in, and lasts as long as any other.
  */
 export async function releaseRecoverySession(ctx: AfterRoute): Promise<void> {
   if (ctx.path !== '/passkey/verify-registration') return
-  const { returned, session } = ctx.context
-  if (returned === undefined || returned instanceof Error || !session?.session?.passkeyRecovery || !session.session.token) return
-  const seconds = ctx.context.options.session?.expiresIn ?? 7 * 24 * 60 * 60
-  await ctx.context.internalAdapter.updateSession(session.session.token, { passkeyRecovery: false, expiresAt: new Date(Date.now() + seconds * 1000) })
+  const { returned, session, newSession, internalAdapter } = ctx.context
+  const recovery = session?.session as { token: string, passkeyRecovery?: boolean | null } | undefined
+  if (returned === undefined || returned instanceof Error || !session || !recovery?.passkeyRecovery) return
+  // A request that asked the route itself for a session has its new one.
+  if (!newSession || newSession.session.token === recovery.token) {
+    const opened = await internalAdapter.createSession(session.user.id, false, { ...recovery, passkeyRecovery: false })
+    if (!opened) throw authRefusal('forbidden', { reason: 'sign_in_refused' })
+    await setSessionCookie(ctx as never, { session: opened, user: session.user }, false)
+  }
+  await internalAdapter.deleteSession(recovery.token)
 }
 
 /** Base64url of text, as WebAuthn writes a user handle. */

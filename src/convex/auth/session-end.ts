@@ -55,8 +55,8 @@ const held = new WeakSet<object>()
  * Hold every visit and every recovery session to its end, on the store one
  * auth instance reads and renews its sessions through: a session read past
  * its end has expired, whatever its row says, and a renewal moves none.
- * Saving the passkey makes a recovery session an ordinary one, and lets it
- * go ({@link releaseRecoverySession}).
+ * Once the passkey is saved, an ordinary session takes a recovery's place
+ * ({@link releaseRecoverySession}).
  *
  * An administrator's visits end when their own sessions are all ended (a
  * ban, a deletion, a sign-out everywhere) and when they stop being one. The
@@ -76,7 +76,7 @@ export function holdSessionEnds(context: SessionContext | undefined, visitSecond
     return { ...found, session: { ...found.session, expiresAt: new Date(Math.min(new Date(found.session.expiresAt).getTime(), end)) } }
   }
   store.updateSession = async (token, data) => {
-    const end = data.passkeyRecovery === false ? undefined : ends.get(token)
+    const end = ends.get(token)
     return updateSession(token, end === undefined || !data.expiresAt ? data : { ...data, expiresAt: new Date(Math.min(new Date(data.expiresAt as Date).getTime(), end)) })
   }
   const endVisitsOf = async (administratorId: string) => {
