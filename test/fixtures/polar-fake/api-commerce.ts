@@ -37,10 +37,10 @@ function discountByCode(state: FakeState, code: string): DiscountRecord | undefi
 export function commerceRoutes(context: ApiContext): Route[] {
   const { state, models, flows, deliveries, now, baseUrl } = context
 
-  /** Refuse a discount that can't apply to this checkout. */
-  const checkDiscount = (discount: DiscountRecord, checkout: Pick<CheckoutRecord, 'productId' | 'customerId' | 'currency'>, field: string) => {
+  /** Refuse a discount that can't apply to this checkout; its limit per customer only where `perCustomer`. */
+  const checkDiscount = (discount: DiscountRecord, checkout: Pick<CheckoutRecord, 'productId' | 'customerId' | 'currency'>, field: string, perCustomer = true) => {
     const currency = checkout.currency ?? priceOf(find(state.products, checkout.productId, 'Product')).currency
-    const refusal = discountRefusal(discount, { productId: checkout.productId, customerId: checkout.customerId, currency, now: now() })
+    const refusal = discountRefusal(discount, { productId: checkout.productId, customerId: checkout.customerId, currency, now: now(), perCustomer })
     if (refusal) throw invalid(field, refusal)
   }
 
@@ -113,7 +113,8 @@ export function commerceRoutes(context: ApiContext): Route[] {
     }
     const discountId = text(body, 'discount_id')
     if (discountId) {
-      checkDiscount(find(state.discounts, discountId, 'Discount'), checkout, 'discount_id')
+      // As the provider does: a session opens with a discount its customer has used up, refused at its next update or its payment.
+      checkDiscount(find(state.discounts, discountId, 'Discount'), checkout, 'discount_id', false)
       checkout.discountId = discountId
     }
     state.checkouts[id] = checkout
@@ -139,6 +140,10 @@ export function commerceRoutes(context: ApiContext): Route[] {
       if (!discount) throw invalid('discount_code', 'Discount does not exist.')
       checkDiscount(discount, checkout, 'discount_code')
       checkout.discountId = discount.id
+    }
+    // Any update checks the discount the session has, its limit per customer included.
+    else if (checkout.discountId) {
+      checkDiscount(find(state.discounts, checkout.discountId, 'Discount'), checkout, 'discount_id')
     }
     for (const [field, key] of [['customer_email', 'customerEmail'], ['customer_name', 'customerName'], ['locale', 'locale']] as const) {
       if (field in body) checkout[key] = text(body, field)

@@ -164,6 +164,15 @@ async function pay(url: string): Promise<void> {
   await settle()
 }
 
+/** Make the caller a customer, by a pack paid, who has redeemed a discount as often as it allows. */
+async function usedUp(caller: Caller, key: string): Promise<void> {
+  const { url } = await caller.action(fn<'action'>('backend:createCheckout'), checkout('credits500'))
+  await pay(url)
+  const discount = fake.state.discounts[ids.discounts![key]!.id]!
+  discount.maxRedemptionsPerCustomer = 1
+  discount.redeemedBy.push(Object.values(fake.state.customers)[0]!.id)
+}
+
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
 
 describe('promotions at checkout, on the fake provider', () => {
@@ -201,6 +210,14 @@ describe('promotions at checkout, on the fake provider', () => {
     expect(checkoutAt(url).discountId).toBeNull()
   })
 
+  test('a promotion the customer has used up is refused when the checkout opens, not at the payment', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await usedUp(ada, 'launch')
+    expect(await refusal(ada.action(fn<'action'>('backend:createCheckout'), checkout('pro', { discount: 'launch' })))).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), checkout('pro'))
+    expect(checkoutAt(url).discountId).toBeNull()
+  })
+
   test('server code applies a discount only it may name, locked on: the customer can\'t swap it for a code', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const { url } = await ada.action(fn<'action'>('promotions:founderCheckout'), { plan: 'team' })
@@ -229,6 +246,13 @@ describe('the checkoutDiscount hook, on the fake provider', () => {
     const { url } = await ada.action(fn<'action'>('cohort:createCheckout'), checkout('pro'))
     expect(checkoutAt(url).discountId).toBeNull()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('billing.checkout_discount_dropped'))
+  })
+
+  test('drops a discount the customer has used up', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await usedUp(ada, 'founder')
+    const { url } = await ada.action(fn<'action'>('cohort:createCheckout'), checkout('pro'))
+    expect(checkoutAt(url).discountId).toBeNull()
   })
 
   test('throws on a key the catalog does not have: the app\'s mistake, named', async () => {

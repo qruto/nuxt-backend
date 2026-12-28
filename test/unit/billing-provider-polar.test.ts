@@ -318,7 +318,7 @@ function api(request: SentRequest, world: World): unknown {
   if (held !== undefined) return held
   switch (route) {
     case 'POST checkouts/': return { id: 'chk_1', url: world.url ?? 'https://sandbox.polar.sh/checkout/chk_1', client_secret: 'made-up-client-secret', expires_at: '2026-12-02T12:00:00Z', status: 'open' }
-    case 'PATCH checkouts/client/:id': return { id: 'chk_1' }
+    case 'PATCH checkouts/client/:id': return world.discountUsedUp ? refused(403) : { id: 'chk_1' }
     case 'GET checkouts/:id': return { id: 'chk_1', status: 'succeeded', subscription_id: null }
     case 'POST customer-sessions/': return { customer_portal_url: world.url ?? 'https://sandbox.polar.sh/portal/session' }
     case 'GET customers/external/:id': return world.customerExists ? { id: 'cus_1', external_id: 'entity_1' } : refused(404)
@@ -570,8 +570,8 @@ describe('polar on the wire', () => {
   it('opens a checkout for the entity as the customer\'s external id, or for the customer the app already knows', async () => {
     await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity, successUrl: 'https://app.example/return', trialDays: 7, currency: 'eur', customerIpAddress: '203.0.113.7', metadata: { openedBy: 'user_1', entity_id: 'forged' }, idempotencyKey: 'k' })
     expect(last().json).toMatchObject({ products: ['prod_a'], external_customer_id: 'entity_1', customer_email: entity.email, success_url: 'https://app.example/return', allow_trial: true, trial_interval: 'day', trial_interval_count: 7, currency: 'eur', customer_ip_address: '203.0.113.7', metadata: { openedBy: 'user_1', entity_id: 'entity_1' } })
-    await adapter.createCheckout({ productId: 'prod_a', kind: 'one_time', entity, customerId: 'cus_1', successUrl: 'https://app.example/return', discountId: 'disc_1', idempotencyKey: 'k' })
-    expect(last().json).toMatchObject({ customer_id: 'cus_1', discount_id: 'disc_1', allow_trial: false })
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'one_time', entity, customerId: 'cus_1', successUrl: 'https://app.example/return', idempotencyKey: 'k' })
+    expect(last().json).toMatchObject({ customer_id: 'cus_1', allow_trial: false })
     expect(last().json).not.toHaveProperty('external_customer_id')
   })
 
@@ -655,6 +655,19 @@ describe('polar on the wire', () => {
     await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity, successUrl: 'https://app.example/return', discountCode: 'LAUNCH', idempotencyKey: 'k' })
     expect(sent.map(request => `${request.method} ${request.url.pathname}`)).toEqual(['POST /v1/checkouts/', 'PATCH /v1/checkouts/client/made-up-client-secret'])
     expect(last().json).toEqual({ discount_code: 'LAUNCH' })
+  })
+
+  // Polar opens a session with a discount its customer has used up, and refuses it only at the payment, or at any update of the session.
+  it('has Polar check a discount by id when the checkout opens, and hears a refusal', async () => {
+    const ask = { productId: 'prod_a', kind: 'subscription' as const, entity, customerId: 'cus_1', successUrl: 'https://app.example/return', discountId: 'disc_1', idempotencyKey: 'k' }
+    sent.length = 0
+    await adapter.createCheckout(ask)
+    expect(routes()).toEqual(['POST checkouts/', 'PATCH checkouts/client/made-up-client-secret'])
+    expect(bodyOf(sent[0]!)).toMatchObject({ customer_id: 'cus_1', discount_id: 'disc_1' })
+    expect(last().json).toEqual({})
+    world.discountUsedUp = true
+    await expect(adapter.createCheckout(ask)).rejects.toMatchObject({ statusCode: 403, retryable: false })
+    world.discountUsedUp = false
   })
 
   it('reads a paid checkout\'s order from the orders that name it', async () => {
