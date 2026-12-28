@@ -3,13 +3,14 @@ import type { AppEventType, BackendEventInput } from '../events/index.js'
 import type { DatabaseHooks } from './hooks.js'
 import { type BackendEventType, eventRole } from '../events/catalog.js'
 import { logBackend } from '../core/log.js'
+import { targetOf } from './admin-routes.js'
 import { type AuthHookCtx, requestSession } from './request-session.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 
 // The auth layer's write points on the shared event path: what a sign-in,
 // a sign-out, a passkey, an email or a session change, a workspace's
 // invitations, memberships and roles, an administrator's impersonation,
-// role change and ban record on the audit trail. Sessions
+// role change, ban and edit of an account record on the audit trail. Sessions
 // are read where Better Auth writes them (the session table's database
 // hooks); every other event where its route answers (the package's
 // after-hook), only once it went through. Recording never fails what it
@@ -153,10 +154,28 @@ async function recordSessionDeleted<DM extends GenericDataModel>(runtime: AuthRu
   }
 }
 
-/** What the before-hook noted of a request, for its route's event: who calls it, the role it changes. */
+/** What the before-hook noted of a request, for its route's event: who calls it, the role it changes, what an edit of an account changes. */
 interface Noted {
   caller?: AuthEvent['actor']
   previousRole?: string | null
+  /** The account's fields an edit gives another value, by name. */
+  changed?: string[]
+  /** The account as it was before an edit. */
+  edited?: EditedAccount
+}
+
+/** The account an administrator's edit changes, as it was before. */
+export interface EditedAccount {
+  id: string
+  email: string
+  role?: unknown
+  locale?: string | null
+}
+
+/** The account the request's edit changes, as it was before the route ran. */
+export function editedBefore(ctx: AuthHookCtx): EditedAccount | undefined {
+  const key = requestKey(ctx as unknown as HookCarrier)
+  return key && noted.get(key)?.edited
 }
 
 const noted = new WeakMap<object, Noted>()
@@ -201,14 +220,24 @@ async function noteRoute(ctx: AuthHookCtx): Promise<void> {
     const member = await ctx.context.adapter.findOne<{ role?: unknown }>({ model: 'member', where: [{ field: 'id', value: body.memberId }] })
     note(carrier, { previousRole: eventRole(member?.role) })
   }
-  else if (ctx.path === '/admin/set-role' && typeof body.userId === 'string') {
-    const user = await ctx.context.adapter.findOne<{ role?: unknown }>({ model: 'user', where: [{ field: 'id', value: body.userId }] })
+  else if (ctx.path === '/admin/set-role') {
+    const user = await ctx.context.adapter.findOne<{ role?: unknown }>({ model: 'user', where: [{ field: 'id', value: targetOf(body) }] })
     note(carrier, { previousRole: eventRole(user?.role) ?? 'user' })
+  }
+  else if (ctx.path === '/admin/update-user') {
+    const edited = await ctx.context.adapter.findOne<EditedAccount & Record<string, unknown>>({ model: 'user', where: [{ field: 'id', value: targetOf(body) }] })
+    if (edited) note(carrier, { edited, previousRole: eventRole(edited.role) ?? 'user', changed: changedFields(recordOf(body.data), edited, Object.keys(ctx.context.tables.user?.fields ?? {})) })
   }
 }
 
+/** The account's fields `data` gives another value, by name: only a field the account has, so a key of the caller's own reaches no row. */
+function changedFields(data: Returned, account: Returned, fields: string[]): string[] {
+  const held = (value: unknown) => JSON.stringify(value ?? null)
+  return fields.filter(field => Object.hasOwn(data, field) && held(field === 'email' ? String(data.email).toLowerCase() : data[field]) !== held(account[field])).sort()
+}
+
 type Returned = Record<string, unknown>
-type RouteEvent = (returned: Returned, caller: NonNullable<AuthEvent['actor']>, request: { body: Record<string, unknown>, noted: Noted }) => AuthEvent | null
+type RouteEvent = (returned: Returned, caller: NonNullable<AuthEvent['actor']>, request: { body: Record<string, unknown>, noted: Noted }) => AuthEvent | AuthEvent[] | null
 
 /** A field of a route's answer, as a string. */
 function idOf(value: unknown): string | undefined {
@@ -232,6 +261,27 @@ function banLength(user: Returned): number | undefined {
   return secondsOf(Math.round((at - Date.now()) / 1000))
 }
 
+/** The fields of an edit that are a ban, which has events of its own. */
+const BAN_FIELDS = new Set(['banned', 'banReason', 'banExpires'])
+
+/**
+ * What an administrator's edit of an account records: a role and a ban as
+ * the routes of their own do, and every other field by its name, never
+ * what it held or holds.
+ */
+function editEvents(user: Returned, actor: NonNullable<AuthEvent['actor']>, subjectId: string, { changed = [], previousRole }: Noted): AuthEvent[] {
+  const role = changed.includes('role') ? eventRole(user.role) : null
+  const ban = changed.includes('banned')
+  const expiresIn = banLength(user)
+  const fields = changed.filter(field => field !== 'role' && !(ban && BAN_FIELDS.has(field)))
+  return [
+    ...(fields.length > 0 ? [{ type: 'admin.user_updated', actor, subjectId, data: { fields } } as const] : []),
+    ...(role && role !== previousRole ? [{ type: 'admin.role_changed', actor, subjectId, data: { role } } as const] : []),
+    ...(ban && user.banned ? [{ type: 'admin.user_banned', actor, subjectId, data: expiresIn ? { expiresIn } : {} } as const] : []),
+    ...(ban && !user.banned ? [{ type: 'admin.user_unbanned', actor, subjectId } as const] : []),
+  ]
+}
+
 /** The event each route records once it went through, from what it answered. */
 const ROUTE_EVENTS: Readonly<Record<string, RouteEvent>> = {
   '/passkey/verify-registration': (passkey, actor) => {
@@ -242,7 +292,7 @@ const ROUTE_EVENTS: Readonly<Record<string, RouteEvent>> = {
   '/passkey-only/set': (_, actor, { body }) => typeof body.enabled === 'boolean' ? { type: 'auth.passkey_only_changed', actor, data: { enabled: body.enabled } } : null,
   // An administrator's turn of another account's codes is about that account: its owner reads it, and gets the email.
   '/admin/disable-passkey-only': (_, actor, { body }) => {
-    const subjectId = idOf(body.userId)
+    const subjectId = targetOf(body)
     return subjectId ? { type: 'auth.passkey_only_changed', actor, subjectId, data: { enabled: false } } : null
   },
   '/email-otp/change-email': (_, actor) => ({ type: 'auth.email_changed', actor }),
@@ -281,7 +331,7 @@ const ROUTE_EVENTS: Readonly<Record<string, RouteEvent>> = {
     return { type: 'workspace.member_role_changed', actor, subjectId, entityId, ...(idOf(member.id) ? { targetId: idOf(member.id) } : {}), data: { role } }
   },
   '/admin/set-role': (_, actor, { body, noted }) => {
-    const subjectId = idOf(body.userId)
+    const subjectId = targetOf(body)
     const role = eventRole(body.role)
     if (!subjectId || !role || role === noted.previousRole) return null
     return { type: 'admin.role_changed', actor, subjectId, data: { role } }
@@ -290,18 +340,29 @@ const ROUTE_EVENTS: Readonly<Record<string, RouteEvent>> = {
   // A ban the request left open still ends when the app's defaultBanExpiresIn
   // says: its length is then read off the account the route answered.
   '/admin/ban-user': (answer, actor, { body }) => {
-    const subjectId = idOf(body.userId)
+    const subjectId = targetOf(body)
     const expiresIn = secondsOf(body.banExpiresIn) ?? banLength(recordOf(answer.user))
     return subjectId ? { type: 'admin.user_banned', actor, subjectId, data: expiresIn ? { expiresIn } : {} } : null
   },
   '/admin/unban-user': (_, actor, { body }) => {
-    const subjectId = idOf(body.userId)
+    const subjectId = targetOf(body)
     return subjectId ? { type: 'admin.user_unbanned', actor, subjectId } : null
   },
+  '/admin/create-user': (answer, actor) => {
+    const user = recordOf(answer.user)
+    const subjectId = idOf(user.id)
+    const role = eventRole(user.role) ?? 'user'
+    if (!subjectId) return null
+    return [{ type: 'admin.user_created', actor, subjectId }, ...(role === 'user' ? [] : [{ type: 'admin.role_changed', actor, subjectId, data: { role } } as const])]
+  },
+  '/admin/update-user': (user, actor, { body, noted }) => editEvents(user, actor, targetOf(body), noted),
+  '/admin/set-user-password': (_, actor, { body }) => ({ type: 'admin.password_set', actor, subjectId: targetOf(body) }),
+  // The account is erased by now, its id with it: the row names none.
+  '/admin/remove-user': (_, actor) => ({ type: 'admin.user_removed', actor, subjectId: null }),
 }
 
 /**
- * Record the event of a route that went through, once it answered. A route
+ * Record what a route that went through did, once it answered. A route
  * that refused records nothing, and neither does one with no signed-in
  * caller to name.
  */
@@ -315,7 +376,7 @@ export async function recordRouteEvent<DM extends GenericDataModel>(runtime: Aut
   if (!event || returned === undefined || returned instanceof Error) return
   const caller = request.noted.caller ?? callerOf(carrier)
   if (!caller) return
-  await record(runtime, event(recordOf(returned), caller, request))
+  for (const entry of [event(recordOf(returned), caller, request) ?? []].flat()) await record(runtime, entry)
 }
 
 /**

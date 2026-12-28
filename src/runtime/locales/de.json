@@ -530,7 +530,11 @@
           "impersonation_stopped": "{actor}: Handeln für {subject} beendet",
           "role_changed": "{actor}: {subject} zum {role} der App gemacht",
           "user_banned": "{actor}: {subject} gesperrt",
-          "user_unbanned": "{actor}: Sperre für {subject} aufgehoben"
+          "user_unbanned": "{actor}: Sperre für {subject} aufgehoben",
+          "user_created": "{actor}: Konto für {subject} angelegt",
+          "user_updated": "{actor}: Konto von {subject} bearbeitet",
+          "password_set": "{actor}: Passwort für {subject} festgelegt",
+          "user_removed": "{actor}: Konto gelöscht"
         },
         "flag": {
           "changed": "{actor}: Flag {flag} geändert"

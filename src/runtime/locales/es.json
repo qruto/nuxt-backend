@@ -530,7 +530,11 @@
           "impersonation_stopped": "{actor} dejó de actuar como {subject}",
           "role_changed": "{actor} asignó a {subject} el rol de {role} de la app",
           "user_banned": "{actor} bloqueó a {subject}",
-          "user_unbanned": "{actor} levantó el bloqueo de {subject}"
+          "user_unbanned": "{actor} levantó el bloqueo de {subject}",
+          "user_created": "{actor} creó una cuenta para {subject}",
+          "user_updated": "{actor} editó la cuenta de {subject}",
+          "password_set": "{actor} estableció una contraseña para {subject}",
+          "user_removed": "{actor} eliminó una cuenta"
         },
         "flag": {
           "changed": "{actor} cambió el indicador {flag}"

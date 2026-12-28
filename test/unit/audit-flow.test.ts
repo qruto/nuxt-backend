@@ -178,6 +178,59 @@ describe('the account', () => {
   })
 })
 
+describe('an administrator\'s work on accounts', () => {
+  it('records an edit by the names of the fields it changed, never what they held', async () => {
+    const { flow, trail } = await flowWithAudit()
+    const ada = await flow.signedIn('ada@old.example')
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
+    const edit = async (data: Record<string, unknown>) => json(await flow.post('/admin/update-user', { userId: ada.userId, data }, { cookie: admin.cookie }))
+    await edit({ name: 'Countess', email: 'ada@new.example', emailVerified: true })
+    // What the account already holds: nothing changed.
+    await edit({ name: 'Countess', email: 'Ada@New.example' })
+    expect(trail.of('admin.user_updated')).toEqual([{ type: 'admin.user_updated', actor: { userId: admin.userId }, subjectId: ada.userId, data: { fields: ['email', 'name'] } }])
+    expect(JSON.stringify(trail.events)).not.toMatch(/Countess|example/)
+  })
+
+  it('records a role and a ban an edit sets as the role and ban routes do', async () => {
+    const { flow, trail } = await flowWithAudit()
+    const ada = await flow.signedIn('ada@acme.dev')
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
+    const edit = async (data: Record<string, unknown>) => json(await flow.post('/admin/update-user', { userId: ada.userId, data }, { cookie: admin.cookie }))
+    const about = { actor: { userId: admin.userId }, subjectId: ada.userId }
+    await edit({ role: 'admin' })
+    await edit({ role: ['admin'], banned: false })
+    await edit({ banned: true, banReason: 'Spam' })
+    await edit({ banned: false })
+    expect(trail.events.filter(event => String(event.type).startsWith('admin.'))).toEqual([
+      { type: 'admin.role_changed', ...about, data: { role: 'admin' } },
+      { type: 'admin.user_banned', ...about, data: {} },
+      { type: 'admin.user_unbanned', ...about },
+    ])
+  })
+
+  it('records an account made, with the role it was given, and a password set', async () => {
+    const { flow, trail } = await flowWithAudit()
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
+    const { user } = await json<{ user: { id: string } }>(await flow.post('/admin/create-user', { email: 'grace@acme.dev', name: 'Grace', role: 'admin' }, { cookie: admin.cookie }))
+    const ada = await flow.signedIn('ada@acme.dev')
+    await json(await flow.post('/admin/set-user-password', { userId: ada.userId, newPassword: 'x'.repeat(16) }, { cookie: admin.cookie }))
+    const actor = { userId: admin.userId }
+    expect(trail.events.filter(event => String(event.type).startsWith('admin.'))).toEqual([
+      { type: 'admin.user_created', actor, subjectId: user.id },
+      { type: 'admin.role_changed', actor, subjectId: user.id, data: { role: 'admin' } },
+      { type: 'admin.password_set', actor, subjectId: ada.userId },
+    ])
+  })
+
+  it('records an account removed, without the id its erasure takes off the trail', async () => {
+    const { flow, trail } = await flowWithAudit()
+    const ada = await flow.signedIn('ada@acme.dev')
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
+    await json(await flow.post('/admin/remove-user', { userId: ada.userId }, { cookie: admin.cookie }))
+    expect(trail.of('admin.user_removed')).toEqual([{ type: 'admin.user_removed', actor: { userId: admin.userId }, subjectId: null }])
+  })
+})
+
 describe('workspaces', () => {
   it('records a workspace created, an invitation sent and accepted, a role changed and a member removed', async () => {
     const { flow, trail } = await flowWithAudit()

@@ -530,7 +530,11 @@
           "impersonation_stopped": "{actor} : fin d’une session en tant que {subject}",
           "role_changed": "{actor} : rôle {role} de l’application attribué à {subject}",
           "user_banned": "{actor} : bannissement de {subject}",
-          "user_unbanned": "{actor} : levée du bannissement de {subject}"
+          "user_unbanned": "{actor} : levée du bannissement de {subject}",
+          "user_created": "{actor} : création d’un compte pour {subject}",
+          "user_updated": "{actor} : modification du compte de {subject}",
+          "password_set": "{actor} : définition d’un mot de passe pour {subject}",
+          "user_removed": "{actor} : suppression d’un compte"
         },
         "flag": {
           "changed": "{actor} : modification du flag {flag}"

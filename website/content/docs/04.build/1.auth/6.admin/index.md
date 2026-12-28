@@ -69,6 +69,8 @@ The last column names a key of `defineBackend`, or the file a tab needs. You can
 - **Write the reason for the person.** Say what they did and which of your terms or which law it breaks. The EU's Digital Services Act asks for this when you suspend someone over what they posted ([Moderation](/docs/ship/compliance/moderation)).
 - **Tick "Don't tell them the reason" only when they must not learn it,** as in a fraud investigation. The email then says that you withhold it. The reason stays on the account for administrators.
 - **You can't change your own role or ban yourself,** and you can't visit another administrator.
+- **You can't change how another administrator signs in.** Their email address, phone number and password stay theirs, also for code of your own that calls `/admin/update-user` or `/admin/set-user-password`. The refusal is `forbidden`, reason `admin_target`.
+- **A person hears of a new email address.** When your code changes it with `/admin/update-user`, the old address gets an email. The trail names the fields that changed, never what they held.
 - **You can't change a workspace directly.** Visit one of its members instead.
 - **Everything is rate limited and recorded,** so a stolen session can't ban a thousand accounts, and the trail shows who did what.
 

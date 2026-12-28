@@ -530,7 +530,11 @@
           "impersonation_stopped": "{actor}: конец работы от имени {subject}",
           "role_changed": "{actor}: назначение {subject} на роль «{role}» в приложении",
           "user_banned": "{actor}: блокировка {subject}",
-          "user_unbanned": "{actor}: снятие блокировки с {subject}"
+          "user_unbanned": "{actor}: снятие блокировки с {subject}",
+          "user_created": "{actor}: создание аккаунта для {subject}",
+          "user_updated": "{actor}: изменение аккаунта {subject}",
+          "password_set": "{actor}: установка пароля для {subject}",
+          "user_removed": "{actor}: удаление аккаунта"
         },
         "flag": {
           "changed": "{actor}: изменён флаг {flag}"
