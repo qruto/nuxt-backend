@@ -192,6 +192,10 @@ type Accepted
   = { recipient: string, /** Stored by an earlier delivery of the event whose hook did not finish: the limits are spent already. */ stored: boolean }
     & ({ kind: 'reply', userId: string, thread: string } | { kind: 'workspace', workspaceId: string, slug: string })
 
+/** What a recipient's own limit counts under: the workspace, or the person and the thread of a reply address, so two spellings of one address share it. */
+const recipientKey = (target: { kind: 'reply', userId: string, thread: string } | { kind: 'workspace', workspaceId: string }): string =>
+  target.kind === 'reply' ? `reply:${target.userId}:${target.thread}` : `workspace:${target.workspaceId}`
+
 /** The events the webhook at the provider must carry for inbound mail. */
 const INBOUND_EVENTS = ['email.received', 'inbox.email.received'] as const
 
@@ -242,9 +246,14 @@ interface ReceivedData {
   attachments?: Array<{ id?: string, filename?: string | null, size?: number | null }>
 }
 
+/** An `inbox.email.received` event with the parts a stored message needs. */
+type SupportEvent = ReceivedData & { thread_id: string, email: NonNullable<ReceivedData['email']> & { id: string } }
+
 /** The rate limits the contact form, inbound mail and the Inbox tab's replies spend, as `backend.limits` holds them. */
 export interface InboundRateLimiter {
-  limit: (ctx: never, name: 'contact' | 'contactGlobal' | 'inboundMail' | 'inboundMailGlobal' | 'admin', options?: { key?: string, count?: number, throws?: boolean }) => Promise<{ ok: boolean, retryAfter?: number }>
+  limit: (ctx: never, name: 'contact' | 'contactGlobal' | 'inboundMail' | 'inboundMailRecipient' | 'inboundMailGlobal' | 'admin', options?: { key?: string, count?: number, throws?: boolean }) => Promise<{ ok: boolean, retryAfter?: number }>
+  /** What `limit` would answer, with nothing spent. */
+  check: (ctx: never, name: 'inboundMail', options?: { key?: string }) => Promise<{ ok: boolean, retryAfter?: number }>
 }
 
 export interface InboundDeps {
@@ -303,7 +312,7 @@ export function createInbound(deps: InboundDeps) {
   const refs = deps.components.backend as unknown as Partial<InboundRefs>
   const { fn } = deps
   const own = deps.components.rateLimiter
-    ? new RateLimiter(deps.components.rateLimiter as never, { contact: DEFAULT_LIMITS.contact, contactGlobal: DEFAULT_LIMITS.contactGlobal, inboundMail: DEFAULT_LIMITS.inboundMail, inboundMailGlobal: DEFAULT_LIMITS.inboundMailGlobal, admin: DEFAULT_LIMITS.admin })
+    ? new RateLimiter(deps.components.rateLimiter as never, { contact: DEFAULT_LIMITS.contact, contactGlobal: DEFAULT_LIMITS.contactGlobal, inboundMail: DEFAULT_LIMITS.inboundMail, inboundMailRecipient: DEFAULT_LIMITS.inboundMailRecipient, inboundMailGlobal: DEFAULT_LIMITS.inboundMailGlobal, admin: DEFAULT_LIMITS.admin })
     : undefined
   const limiter = (deps.rateLimiter ?? own) as InboundRateLimiter | undefined
   const domain = inbound?.domain?.trim().toLowerCase()
@@ -412,24 +421,44 @@ export function createInbound(deps: InboundDeps) {
   }
 
   /**
-   * Spend the deployment's inbound limit, one for each recipient a message
-   * claims (each runs a hook); `false` past it. Spent only once something
-   * claims the message, so mail to addresses nobody holds spends nothing.
+   * Spend one address's own inbound limit; `false` past it. Spent before the
+   * message is read at the provider, so a flood costs a bounded number of
+   * reads and closes the flooded address alone. Mail to addresses nobody
+   * holds spends nothing.
    */
-  async function withinDeployment(ctx: HookCtx, count: number): Promise<boolean> {
-    return !limiter || (await limiter.limit(ctx as never, 'inboundMailGlobal', { count })).ok
+  async function withinRecipient(ctx: HookCtx, key: string): Promise<boolean> {
+    return !limiter || (await limiter.limit(ctx as never, 'inboundMailRecipient', { key })).ok
   }
 
   /**
-   * Spend the sender's own inbound limit, once the provider's results are
-   * in; `false` past it. A sender that passed DMARC spends its own bucket and
-   * any other a bucket apart, so mail forged in a person's name never uses up
-   * theirs.
+   * Spend the sender's inbound limit and the deployment's, once the
+   * provider's results are in; `false` for a message to drop. A sender that
+   * passed DMARC spends its own bucket and any other a bucket apart, so mail
+   * forged in a person's name never uses up theirs, nor the room each kind of
+   * mail has on the deployment. A sender past its own limit spends none of
+   * that room.
    */
-  async function withinSender(ctx: HookCtx, sender: string, authentication: InboundAuthentication | null | undefined): Promise<boolean> {
+  async function withinLimits(ctx: HookCtx, kind: StoredInbound['route'], sender: string, authentication: InboundAuthentication | null | undefined): Promise<boolean> {
     if (!limiter) return true
-    const digest = await addressDigest(sender)
-    return (await limiter.limit(ctx as never, 'inboundMail', { key: authentication?.dmarc === 'pass' ? digest : `unverified:${digest}` })).ok
+    const proven = authentication?.dmarc === 'pass'
+    const own = (key: string) => ({ key: proven ? key : `unverified:${key}` })
+    const bySender = own(await addressDigest(sender))
+    if (!(await limiter.check(ctx as never, 'inboundMail', bySender)).ok) return false
+    const shared = await limiter.limit(ctx as never, 'inboundMailGlobal', own(kind))
+    if (!shared.ok) return proven ? putOff(ctx, shared.retryAfter) : false
+    return (await limiter.limit(ctx as never, 'inboundMail', bySender)).ok
+  }
+
+  /**
+   * Have the provider deliver a message later: the webhook answers its throw
+   * with a 500. As many an hour as one address takes (the same limit, under a
+   * key of its own), and `false` past that: the provider turns off a webhook
+   * that keeps failing, and every other event with it.
+   */
+  async function putOff(ctx: HookCtx, retryAfter: number | undefined): Promise<false> {
+    if (!await withinRecipient(ctx, 'put-off')) return false
+    logBackend('warn', 'email.inbound_deferred', 'Inbound mail came past the deployment\'s limit (inboundMailGlobal); the email provider delivers it again later.')
+    throw backendError('rate_limited', { limit: 'inboundMailGlobal', ...(retryAfter === undefined ? {} : { retryAfter }) })
   }
 
   /** Store a message once and run its hook unless the hook already finished with it. */
@@ -480,14 +509,6 @@ export function createInbound(deps: InboundDeps) {
     return null
   }
 
-  /** The accepted recipients the deployment's limit lets through: all of them, or past it those stored before. */
-  async function withinLimit(ctx: HookCtx, accepted: Accepted[]): Promise<Accepted[]> {
-    const fresh = accepted.filter(target => !target.stored)
-    if (!fresh.length || await withinDeployment(ctx, fresh.length)) return accepted
-    reject('rate_limited')
-    return accepted.filter(target => target.stored)
-  }
-
   /** Whether the event's recipients on the receiving domain are claimed by nothing: reported once, unless the support inbox has them. */
   function unclaimed(recipients: ParsedAddress[], routes: Array<{ route: InboundRoute | null }>): boolean {
     if (routes.some(entry => entry.route && entry.route.kind !== 'support')) return false
@@ -499,8 +520,8 @@ export function createInbound(deps: InboundDeps) {
   /**
    * What an `email.received` event asks for: the sender, and the recipients on
    * the receiving domain that a reply address or a workspace claims, checked
-   * as far as the event allows (what costs nothing goes first), with the
-   * deployment's limit spent for them. A recipient an earlier delivery
+   * as far as the event allows (what costs nothing goes first), with each
+   * one's own limit spent. A recipient an earlier delivery
    * finished with is left out, and one it stored spends no limit again.
    * `null` when there is nothing to do.
    */
@@ -515,10 +536,12 @@ export function createInbound(deps: InboundDeps) {
     for (const { recipient, route } of routes) {
       if (known.get(recipient)) continue
       const target = await accept(ctx, route, sender.address)
-      if (target) accepted.push({ recipient, stored: known.has(recipient), ...target })
+      if (!target) continue
+      const stored = known.has(recipient)
+      if (stored || await withinRecipient(ctx, recipientKey(target))) accepted.push({ recipient, stored, ...target })
+      else reject('rate_limited')
     }
-    const allowed = await withinLimit(ctx, accepted)
-    return allowed.length ? { sender, accepted: allowed } : null
+    return accepted.length ? { sender, accepted } : null
   }
 
   /** What the hooks receive and what is stored, for one recipient of a received email. */
@@ -548,7 +571,7 @@ export function createInbound(deps: InboundDeps) {
   async function receiveFor(ctx: HookCtx, emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): Promise<void> {
     const { authentication } = mail
     if (!authenticSender(authentication, { strict: target.kind === 'reply' })) return reject('dmarc')
-    if (!target.stored && !await withinSender(ctx, sender.address, authentication)) return reject('rate_limited')
+    if (!target.stored && !await withinLimits(ctx, target.kind, sender.address, authentication)) return reject('rate_limited')
     const { message, stored } = received(emailId, sender, target, mail)
     const hook = target.kind === 'reply'
       ? inbound?.onReply && (() => inbound.onReply!(ctx, { userId: target.userId, thread: target.thread, message }))
@@ -614,7 +637,8 @@ export function createInbound(deps: InboundDeps) {
   }
 
   /** A support inbox email as it is stored. */
-  function supportMessage(data: ReceivedData & { thread_id: string }, email: NonNullable<ReceivedData['email']> & { id: string }, sender: ParsedAddress, text: string | null, userId: string | undefined): StoredInbound {
+  function supportMessage(data: SupportEvent, sender: ParsedAddress, text: string | null, userId: string | undefined): StoredInbound {
+    const { email } = data
     return {
       emailId: email.id,
       route: 'support',
@@ -631,25 +655,33 @@ export function createInbound(deps: InboundDeps) {
 
   /** `inbox.email.received`: a message in the support inbox, or the thread a contact message became. */
   async function receiveInbox(ctx: HookCtx, data: ReceivedData): Promise<void> {
-    const email = data.email
-    const sender = parseAddress(email?.from)
-    if (!support || !email?.id || !data.thread_id || email.direction !== 'inbound') return
+    const { email, thread_id: threadId } = data
+    if (!support || !email?.id || !threadId || email.direction !== 'inbound') return
+    const sender = parseAddress(email.from)
     if (!sender) return reject('dmarc')
     const client = providerClient()
     if (!await isOurs(client, data)) return logBackend('info', 'email.inbox_other', 'Mail for another inbox of the email provider\'s account was left there: it is not the support inbox this deployment names.')
-    if ((await storedFor(ctx, email.id)).get(support)) return
-    // Every message spends the deployment's limit before it costs a read at the provider, the copies this deployment sent included.
-    if (!await withinDeployment(ctx, 1)) return reject('rate_limited')
-    const body = readOr(await client.inboxes.threads.emails.get({ emailAddress: support, threadId: data.thread_id, emailId: email.id }), 'A support inbox email')
+    const handled = (await storedFor(ctx, email.id)).get(support)
+    if (handled) return
+    // Every message spends the inbox's own limit before it costs a read at the provider, the copies this deployment sent included.
+    // One an earlier delivery stored without finishing spent its limits then.
+    if (handled === undefined && !await withinRecipient(ctx, 'support')) return reject('rate_limited')
+    await receiveSupport(ctx, client, { ...data, thread_id: threadId, email: { ...email, id: email.id } }, { sender, stored: handled !== undefined })
+  }
+
+  /** A message of the support inbox, read at the provider: its sender checked, then tied to the contact message it is the copy of, or stored. */
+  async function receiveSupport(ctx: HookCtx, client: Resend, data: SupportEvent, { sender, stored }: { sender: ParsedAddress, stored: boolean }): Promise<void> {
+    const { email, thread_id: threadId } = data
+    const body = readOr(await client.inboxes.threads.emails.get({ emailAddress: support!, threadId, emailId: email.id }), 'A support inbox email')
     if (!body) return
     const text = typeof body.text === 'string' ? body.text.slice(0, INBOUND_TEXT_MAX) : null
     const checked = await senderAccount(ctx, client, email.id, sender.address)
     if (checked.rejected) return reject('dmarc')
     // The copy of a contact message this deployment sent: its thread goes to its row in the Inbox tab, which the reference line at its foot finds. A row takes one thread, so a forged copy moves none.
     const ref = sender.address === parseAddress(readEnv('EMAIL_FROM'))?.address ? contactRefOf(text) : null
-    if (ref && await ctx.runMutation(component().linkContact, { ref, threadId: data.thread_id, inboxEmailId: email.id })) return
-    if (!await withinSender(ctx, sender.address, checked.authentication)) return reject('rate_limited')
-    await deliver(ctx, supportMessage({ ...data, thread_id: data.thread_id }, { ...email, id: email.id }, sender, text, checked.userId), undefined)
+    if (ref && await ctx.runMutation(component().linkContact, { ref, threadId, inboxEmailId: email.id })) return
+    if (!stored && !await withinLimits(ctx, 'support', sender.address, checked.authentication)) return reject('rate_limited')
+    await deliver(ctx, supportMessage(data, sender, text, checked.userId), undefined)
   }
 
   /**

@@ -512,8 +512,8 @@ export interface SetupEmailOptions {
   /**
    * The backend's one rate limiter, which `defineBackend` passes: the
    * contact form and inbound mail spend `contact`, `contactGlobal`,
-   * `inboundMail` and `inboundMailGlobal` of it, and a reply from the
-   * Inbox tab `admin`.
+   * `inboundMail`, `inboundMailRecipient` and `inboundMailGlobal` of it,
+   * and a reply from the Inbox tab `admin`.
    */
   rateLimiter?: InboundRateLimiter
   /**

@@ -60,15 +60,20 @@ const sandboxSupport = setupEmail(components as never, { inbound: { support: 'de
 const bare = setupEmail(components as never, {})
 /** The app's own limiter, with a stricter contact limit. */
 const strict = setupEmail(components as never, { rateLimiter: setupRateLimiter(components as never, { contact: { kind: 'token bucket', rate: 1, period: 3_600_000, capacity: 1 } }) })
+/** The full setup under limits a test can reach: three messages an hour to one address, four of each kind to the deployment. */
+const tight = setupEmail(components as never, {
+  inbound: { ...inbound, support: 'support@panels.example' },
+  rateLimiter: setupRateLimiter(components as never, { inboundMailRecipient: { kind: 'fixed window', rate: 3, period: 3_600_000 }, inboundMailGlobal: { kind: 'fixed window', rate: 4, period: 3_600_000 } }),
+})
 
 const makeAddress = mutationGeneric({
   args: { userId: v.string(), thread: v.string() },
   handler: async (ctx, args) => email.replyAddress(ctx, args),
 })
-const deliver = actionGeneric({
+const deliverTo = (domain: typeof email) => actionGeneric({
   args: { body: v.string(), headers: v.record(v.string(), v.string()) },
   handler: async (ctx, args) => {
-    const response = await email.webhookHandler(ctx, new Request('https://app.test/email/events', { method: 'POST', body: args.body, headers: args.headers }))
+    const response = await domain.webhookHandler(ctx, new Request('https://app.test/email/events', { method: 'POST', body: args.body, headers: args.headers }))
     return { status: response.status }
   },
 })
@@ -76,12 +81,13 @@ const syncRef = makeFunctionReference<'action', { dryRun?: boolean, webhook?: st
 
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
-  './email.js': () => Promise.resolve({ ...email.api, makeAddress, deliver }),
+  './email.js': () => Promise.resolve({ ...email.api, makeAddress, deliver: deliverTo(email) }),
   './copy.js': () => Promise.resolve({ ...copyOnly.api }),
   './testcopy.js': () => Promise.resolve({ ...testCopy.api }),
   './sandbox.js': () => Promise.resolve({ ...sandboxSupport.api }),
   './bare.js': () => Promise.resolve({ ...bare.api }),
   './strict.js': () => Promise.resolve({ ...strict.api }),
+  './tight.js': () => Promise.resolve({ deliver: deliverTo(tight as typeof email) }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -95,6 +101,7 @@ const inboxOf = makeFunctionReference<'query', Record<string, never>, AdminInbox
 const replyTo = makeFunctionReference<'action', { kind: 'contact' | 'inbound', id: string, text: string }, null>('email:replyToInbox')
 const addressOf = makeFunctionReference<'mutation', { userId: string, thread: string }, string>('email:makeAddress')
 const webhook = makeFunctionReference<'action', { body: string, headers: Record<string, string> }, { status: number }>('email:deliver')
+const tightWebhook = makeFunctionReference<'action', { body: string, headers: Record<string, string> }, { status: number }>('tight:deliver')
 
 const SECRET = `whsec_${btoa('i'.repeat(24))}`
 const NOW = Date.parse('2026-10-27T09:00:00.000Z')
@@ -298,11 +305,11 @@ describe('receiving', () => {
   const accepted = (answer: { status: number }) => expect([200, 202]).toContain(answer.status)
 
   /** A signed `email.received` or `inbox.email.received` delivery. */
-  async function post(type: string, data: Record<string, unknown>, options: { id?: string } = {}) {
+  async function post(type: string, data: Record<string, unknown>, options: { id?: string, to?: typeof webhook } = {}) {
     const body = JSON.stringify({ type, created_at: '2026-10-27T09:00:00.000Z', data })
     const id = options.id ?? `msg_${++delivery}`
     const headers = { 'svix-id': id, 'svix-timestamp': String(Math.floor(Date.now() / 1000)), 'svix-signature': new Webhook(SECRET).sign(id, new Date(), body) }
-    return t.action(webhook, { body, headers })
+    return t.action(options.to ?? webhook, { body, headers })
   }
 
   const mail = (to: string[], from: string, extra: Record<string, unknown> = {}) => ({
@@ -504,6 +511,68 @@ describe('receiving', () => {
     readAs(PASS)
     accepted(await post('email.received', mail([address], 'ana@example.com')))
     expect(hooks.onReply).toHaveBeenCalledTimes(1)
+  })
+
+  describe('under a flood', () => {
+    const tightly = { to: tightWebhook }
+    /** A workspace's address on the receiving domain. */
+    async function studio(name: string) {
+      const workspaceId = await seedWorkspace(t, { name })
+      const { slug } = await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] }) as { slug: string }
+      return `${slug}@in.panels.example`
+    }
+    const heard = () => hooks.onWorkspaceMail.mock.calls.map(call => (call[1] as { message: InboundMessage }).message.to)
+
+    test('one address takes its own share, and reads no more at the provider', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const [one, two] = [await studio('One'), await studio('Two')]
+      readAs({ dmarc: 'pass' })
+      for (let n = 0; n < 6; n++) accepted(await post('email.received', mail([one], `mo${n}@vendor.example`), tightly))
+      expect(sdk.received).toHaveBeenCalledTimes(3)
+      accepted(await post('email.received', mail([two], 'receipts@vendor.example'), tightly))
+      expect(heard()).toEqual([one, one, one, two])
+      expect(logged(warn, 'email.inbound_rejected')).toEqual([1, 2, 3].map(() => expect.stringContaining('rate_limited')))
+    })
+
+    test('mail nobody can vouch for never takes the place of a proven sender\'s, a reply or support mail', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const ana = await asUser(t, { email: 'ana@example.com' })
+      const address = await t.mutation(addressOf, { userId: ana.userId, thread: 'strip:1' })
+      const studios = [await studio('One'), await studio('Two'), await studio('Three')]
+      readAs({ dmarc: 'gray' })
+      // Six forged senders over two addresses: four are stored, the rest dropped with an answer the provider takes.
+      for (let n = 0; n < 6; n++) accepted(await post('email.received', mail([studios[n % 2]!], `mo${n}@vendor.example`), tightly))
+      expect(hooks.onWorkspaceMail).toHaveBeenCalledTimes(4)
+      readAs(PASS)
+      accepted(await post('email.received', mail([studios[2]!], 'receipts@vendor.example'), tightly))
+      accepted(await post('email.received', mail([address], 'ana@example.com'), tightly))
+      expect(hooks.onWorkspaceMail).toHaveBeenCalledTimes(5)
+      expect(hooks.onReply).toHaveBeenCalledTimes(1)
+    })
+
+    test('puts a proven sender\'s mail off past the deployment\'s limit, so the provider delivers it later', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const studios = [await studio('One'), await studio('Two'), await studio('Three'), await studio('Four')]
+      readAs(PASS)
+      for (let n = 0; n < 4; n++) accepted(await post('email.received', mail([studios[n % 2]!], `mo${n}@vendor.example`), tightly))
+      const late = mail([studios[2]!], 'receipts@vendor.example')
+      await expect(post('email.received', late, tightly)).rejects.toMatchObject({ data: { code: 'rate_limited', limit: 'inboundMailGlobal' } })
+      expect(logged(warn, 'email.inbound_deferred')).toHaveLength(1)
+      vi.setSystemTime(NOW + 2 * 3_600_000)
+      accepted(await post('email.received', late, tightly))
+      expect(heard().at(-1)).toBe(studios[2])
+    })
+
+    test('puts off no more than one address takes, so the webhook does not keep failing', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const studios = [await studio('One'), await studio('Two'), await studio('Three'), await studio('Four')]
+      readAs(PASS)
+      const statuses: string[] = []
+      for (let n = 0; n < 12; n++) statuses.push(await post('email.received', mail([studios[n % 4]!], `mo${n}@vendor.example`), tightly).then(() => 'taken', () => 'put off'))
+      expect(statuses).toEqual([...Array.from({ length: 4 }, () => 'taken'), ...Array.from({ length: 3 }, () => 'put off'), ...Array.from({ length: 5 }, () => 'taken')])
+      expect(hooks.onWorkspaceMail).toHaveBeenCalledTimes(4)
+      expect(logged(warn, 'email.inbound_rejected')).toHaveLength(5)
+    })
   })
 
   test('ignores inbound events when the app named no receiving domain', async () => {

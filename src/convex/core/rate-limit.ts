@@ -284,7 +284,22 @@ export const DEFAULT_LIMITS = {
    * logged (`email.inbound_rejected`, reason `rate_limited`), never answered.
    */
   inboundMail: { kind: 'token bucket', rate: 30, period: HOUR, capacity: 10 },
-  /** Inbound mail across the deployment — 3000 per hour, a fixed window, behind {@link DEFAULT_LIMITS.inboundMail}. */
+  /**
+   * Inbound mail to one address (a workspace's, a reply address, the support
+   * inbox) — 1000 per hour, a fixed window. Counted before the mail is read
+   * at the provider, so a flood of one address costs that address alone;
+   * mail past it is dropped and logged like the sender's.
+   */
+  inboundMailRecipient: { kind: 'fixed window', rate: 1000, period: HOUR },
+  /**
+   * Inbound mail across the deployment — 3000 per hour, a fixed window,
+   * behind {@link DEFAULT_LIMITS.inboundMail} and
+   * {@link DEFAULT_LIMITS.inboundMailRecipient}. Replies, workspace mail and
+   * support mail each have a window of their own, and in each the mail whose
+   * sender did not pass DMARC has another, so forged mail never uses up the
+   * room of real senders. Past it, mail from a proven sender is put off (the
+   * provider delivers it again later) and any other is dropped.
+   */
   inboundMailGlobal: { kind: 'fixed window', rate: 3000, period: HOUR },
   /**
    * Content reports (`reportContent`, and each mailbox that sends notices
