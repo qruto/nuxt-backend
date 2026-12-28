@@ -44,17 +44,29 @@ function scrubAttribute(value: unknown): unknown {
   return value
 }
 
+/** The attributes the SDK names after the app's own query and route parameters: `query.token`, `params.token`. */
+const OWN_PARAM = /^(query|params|url\.path\.parameter)\.(.+)$/
+
+/** An attribute scrubbed: by its parameter's name as well when it holds one, and a route's as the part of a path it is. */
+function scrubNamedAttribute(key: string, value: unknown): unknown {
+  const [, kind, name] = OWN_PARAM.exec(key) ?? []
+  if (!name) return scrubAttribute(value)
+  const named = scrubFields({ [name]: value })[name]
+  return kind !== 'query' && typeof named === 'string' ? scrubText(`/${named}`).slice(1) : scrubAttribute(named)
+}
+
 /**
  * A span as the SDK streams it, its name and its attributes' text scrubbed:
  * a page load's, a navigation's or a request's URL and query (`url.full`,
- * `http.query`). The attributes' names are the SDK's own conventions, and
- * stay. A request header that says where the visitor is goes.
+ * `http.query`). The attributes' names are the SDK's own conventions
+ * (`session.id`), and stay, but for a parameter of the app's
+ * (`query.token`), whose name says what it holds. A request header that says where the visitor is goes.
  */
 function scrubSpan<Span extends { name: string, attributes?: Record<string, unknown> }>(span: Span): Span {
   span.name = scrubText(span.name)
   if (span.attributes) span.attributes = Object.fromEntries(Object.entries(span.attributes)
     .filter(([key]) => !key.startsWith(REQUEST_HEADER) || !isVisitorHeader(key.slice(REQUEST_HEADER.length)))
-    .map(([key, value]) => [key, scrubAttribute(value)]))
+    .map(([key, value]) => [key, scrubNamedAttribute(key, value)]))
   return span
 }
 

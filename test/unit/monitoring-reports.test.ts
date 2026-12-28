@@ -109,7 +109,7 @@ describe('reading what a failure says', () => {
 describe('a long text', () => {
   it('is scrubbed in a time its length bounds, whatever is in it', () => {
     // What a visitor can put in a URL or a header, each near a server's 16 KB limit, and a body an app logs whole.
-    const hostile = ['a', '%40', '-a%40', 'a.', 'a@', 'token="', 'token=', 'Bearer ', '%2F', '/', '\\', 'a:', '%26a']
+    const hostile = ['a', '%40', '-a%40', 'a.', 'a@', 'token="', 'token=', 'token=\\"', 'Bearer ', '%2F', '/', '\\', 'a:', '%26a']
       .flatMap(part => [part.repeat(16_000 / part.length), part.repeat(50_000 / part.length)])
     const started = performance.now()
     for (const text of hostile) scrubText(`/?x=${text}`)
@@ -309,6 +309,56 @@ describe('scrubbing', () => {
     expect(scrubText('headers: x-api-key: re_live_123, cookie: theme=dark')).toBe('headers: x-api-key: [Filtered], cookie: [Filtered]')
     // A status or a time is no secret.
     expect(scrubText('error_code: E_TIMEOUT at 12:30 status: 502')).toBe('error_code: E_TIMEOUT at 12:30 status: 502')
+  })
+
+  // As `randomToken()` makes one: 32 bytes in base64url.
+  const TOKEN = 'q7Vb_2XwLr-9TzKe0MnYh4PdGs8JfAuC1iRo6EtBx3W'
+
+  it('replaces a random token in a path, and keeps names, ids, hashes and files', () => {
+    expect(scrubText(`https://app.test/s/${TOKEN}`)).toBe('https://app.test/s/[Filtered]')
+    expect(scrubText(`GET /s/${TOKEN}/_payload.json?x=1 failed`)).toBe('GET /s/[Filtered]/_payload.json?x=1 failed')
+    expect(scrubText(`Not found: /s/${TOKEN}.`)).toBe('Not found: /s/[Filtered].')
+    expect(scrubText(`/welcome?redirect=%2Fs%2F${TOKEN}%3Fa%3D1`)).toBe('/welcome?redirect=%2Fs%2F[Filtered]%3Fa%3D1')
+    // A short-lived link's token, as the auth library makes one.
+    expect(scrubText('/reset-password/fK2mZq81LxPv07RtYbNc3WdA')).toBe('/reset-password/[Filtered]')
+    for (const kept of [
+      '/docs/build/auth/accounts/consents-before-optional-storage',
+      '/w/acme/projects/k17d3x9mzq5v8w2n4c6b7h0j1f5g8a2s',
+      '/files/0b9f6c1e-8a3d-4f2b-9c7e-5d1a2b3c4d5e',
+      '/commit/5d1ffe69c27de919ab44bca97b183d88fd013ddb8d04b40a',
+      '/v1/checkout/sessions/cs_test_a1B2c3D4e5F6g7H8i9J0k1L2m3N4',
+      '/components/AdminAnnouncementsItemDrawer',
+      'at load (https://app.test/_nuxt/Dq7XbK2mZq81LxPv07RtYbNc3Wd.js:1:20)',
+    ]) expect(scrubText(kept)).toBe(kept)
+  })
+
+  it('reads an opt-in link, JSON inside a string, and a value whose quote never closes', () => {
+    expect(scrubText('/unsubscribe?confirm=abc123&lang=en')).toBe('/unsubscribe?confirm=[Filtered]&lang=en')
+    expect(scrubText(String.raw`body "{\"token\":\"a\\\"b\",\"page\":2}"`)).toBe(String.raw`body "{\"token\":\"[Filtered]\",\"page\":2}"`)
+    expect(scrubText(String.raw`{\"url\":\"/x?token=abc\",\"page\":2}`)).toBe(String.raw`{\"url\":\"/x?token=[Filtered]\",\"page\":2}`)
+    expect(scrubText('{"password":"two words, cut\nnext line')).toBe('{"password":"[Filtered]"\nnext line')
+    // Nothing to hide: an empty value, an object, a list.
+    expect(scrubText('{"token":"","session":{"id":1},"codes":[1]} token= next')).toBe('{"token":"","session":{"id":1},"codes":[1]} token= next')
+  })
+
+  it('reads the name of a parameter a span\'s attribute is about, and leaves the SDK\'s own', () => {
+    const attributes = {
+      'query.token': 'abc', 'query.confirm': 'abc', 'query.page': '2', 'query.email': 'a@b.com',
+      'params.token': 'abc', 'params.link': TOKEN, 'params.slug': 'acme',
+      'url.path.parameter.token': 'abc', 'url.path.parameter.link': TOKEN, 'url.path.parameter.id': 'k17d3x9mzq5v8w2n4c6b7h0j1f5g8a2s',
+      'session.id': 's1', 'code.function': 'load', 'http.route': '/s/:token()', 'url.path': `/s/${TOKEN}`,
+    }
+    expect(SCRUBBING.beforeSendSpan({ name: `GET /s/${TOKEN}`, attributes })).toEqual({
+      name: 'GET /s/[Filtered]',
+      attributes: {
+        ...attributes,
+        'query.token': '[Filtered]', 'query.confirm': '[Filtered]', 'query.email': '[email]',
+        'params.token': '[Filtered]', 'params.link': '[Filtered]',
+        'url.path.parameter.token': '[Filtered]', 'url.path.parameter.link': '[Filtered]',
+        'url.path': '/s/[Filtered]',
+      },
+    })
+    expect(SCRUBBING.beforeSend({ transaction: `/s/${TOKEN}` })).toEqual({ transaction: '/s/[Filtered]' })
   })
 
   it('reads the query of a page carried, percent-encoded, in a redirect', () => {

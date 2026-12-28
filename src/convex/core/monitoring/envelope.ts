@@ -212,34 +212,63 @@ const AUTH_SCHEME = /^(?:Bearer|Basic)$/i
  * A parameter's name and its `=`, after a separator or a percent-encoded
  * one: a URL carried in another's query (`?redirect=/share?ref=1%26token=…`)
  * is read too. Or a field's or a header's name and its `:`, quoted or not:
- * `{"token":"…"}`, `x-api-key: …`.
+ * `{"token":"…"}`, `x-api-key: …`, and JSON inside a string
+ * (`{\"token\":\"…\"}`).
  */
-const PARAM = /(?<=^|[^\w.%-]|%[\dA-F]{2})([\w.-]+)(?:=|%3D|["']?[ \t]*:[ \t]*)/gi
+const PARAM = /(?<=^|[^\w.%-]|%[\dA-F]{2})([\w.-]+)(?:=|%3D|(?:\\*["'])?[ \t]*:[ \t]*)/gi
 /**
  * A parameter's value: a quoted one to its closing quote (`code="…"`, a
- * JSON string), else up to the next separator, raw or percent-encoded
- * (`%26`, `%23`), or the end of a list or an object.
+ * JSON string, its quotes escaped or not), else up to the next separator,
+ * raw or percent-encoded (`%26`, `%23`), or the end of a list or an object.
  */
-const PARAM_VALUE = /(["'])(?:(?!\1)[^\\\n]|\\.)+\1|(?:(?!%2[36])[^&#\s"',;{}[\]])+/y
+const PARAM_VALUE = /(["'])(?:(?!\1)[^\\\n]|\\.)+\1|(\\+["'])(?:(?!\2)(?:[^\\\n]|\\+[^\\\n]))+\2|(?:(?!%2[36]|\\["'])[^&#\s"',;{}[\]])+/y
+/** A value's opening quote, one that does not close at once: where nothing closes it, the value runs to the end of the line. */
+const OPEN_QUOTE = /(\\*["'])(?!\1)[^\n]*/y
+
+/** A part of a path as long as a random token: `/s/<token>`, also percent-encoded in a query. A file's name has an extension. */
+const PATH_PART = /(?<=\/|%2F)[\w-]{22,}(?!\.?[\w-])/gi
+/** The ids payment providers give what an owner looks up there. */
+const PROVIDER_ID = /^(?:ch|cs|cus|evt|in|pay|pdt|pi|price|prod|req|sub)_/
+
+/**
+ * Whether a part of a path reads as a secret token: as long as one, with
+ * capitals, small letters and digits mixed, as `randomToken()` and the auth
+ * library make them. A page's name, a slug, a UUID, a hash and a Convex id
+ * hold one case.
+ */
+function isToken(part: string): boolean {
+  return /[a-z]/.test(part) && /[A-Z]/.test(part) && (/\d/.test(part) || part.length >= 40) && !PROVIDER_ID.test(part)
+}
 
 /** The words that make a name a secret's wherever they stand in it: `invite_token`, `sessionId`, `client_secret`. */
 const SECRET_WORDS = new Set(['token', 'secret', 'secrets', 'password', 'passwords', 'passwd', 'passcode', 'otp', 'signature', 'sig', 'session', 'sessionid', 'auth', 'authorization', 'ticket', 'credential', 'credentials', 'apikey', 'cookie', 'cookies', 'verifier'])
-/** The words that do as a name's last one: `api_key`, `x-api-key`, `otp_code`, but not `key_id` or `code.function`. */
-const SECRET_LAST_WORDS = new Set(['key', 'keys', 'code', 'codes'])
+/** The words that do as a name's last one: `api_key`, `x-api-key`, `otp_code`, an opt-in link's `confirm`, but not `key_id` or `code.function`. */
+const SECRET_LAST_WORDS = new Set(['key', 'keys', 'code', 'codes', 'confirm'])
 /** The words before a last `code` that make it a status: `status_code`, `errorCode`. */
 const STATUS_WORDS = new Set(['status', 'error', 'exit'])
 
 /**
  * Whether a parameter, field or header name says it carries a secret. Its
  * words split at `_`, `-`, `.` and a lower-to-upper case step
- * (`accessToken`); one of them is a secret's, or the last is `key` or a
- * `code` that is no status or error code.
+ * (`accessToken`); one of them is a secret's, or the last is `key`,
+ * `confirm` or a `code` that is no status or error code.
  */
 function isSecretName(name: string): boolean {
   const words = name.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z\d]+/).filter(Boolean)
   if (words.some(word => SECRET_WORDS.has(word))) return true
   const last = words[words.length - 1]
   return last !== undefined && SECRET_LAST_WORDS.has(last) && !STATUS_WORDS.has(words[words.length - 2] ?? '')
+}
+
+/** The quote around the value that starts at `start` (none around a bare one) and where the value ends; null for no value: nothing, an object, a list, a credential's scheme. */
+function secretAt(text: string, start: number): { quote: string, end: number } | null {
+  PARAM_VALUE.lastIndex = start
+  const value = PARAM_VALUE.exec(text)
+  // `Authorization: Bearer …`: the scheme stays, its credential is filtered already.
+  if (value) return AUTH_SCHEME.test(value[0]) ? null : { quote: value[1] ?? value[2] ?? '', end: PARAM_VALUE.lastIndex }
+  OPEN_QUOTE.lastIndex = start
+  const open = OPEN_QUOTE.exec(text)
+  return open && { quote: open[1]!, end: OPEN_QUOTE.lastIndex }
 }
 
 /** A text with the value of every secret-named parameter replaced; another's value is read on for one inside it. */
@@ -249,22 +278,19 @@ function scrubParams(text: string): string {
   for (const match of text.matchAll(PARAM)) {
     if (match.index < from || !isSecretName(match[1]!)) continue
     const start = match.index + match[0].length
-    PARAM_VALUE.lastIndex = start
-    const value = PARAM_VALUE.exec(text)
-    // `Authorization: Bearer …`: the scheme stays, its credential is filtered already.
-    if (!value || AUTH_SCHEME.test(value[0])) continue
+    const secret = secretAt(text, start)
+    if (!secret) continue
     // A quoted value keeps its quotes, so a JSON body stays JSON.
-    const quote = value[1] ?? ''
-    scrubbed += text.slice(from, start) + quote + FILTERED + quote
-    from = PARAM_VALUE.lastIndex
+    scrubbed += text.slice(from, start) + secret.quote + FILTERED + secret.quote
+    from = secret.end
   }
   return scrubbed + text.slice(from)
 }
 
 /**
  * A text with the personal data and secrets a report must not carry
- * replaced: email addresses (`[email]`), bearer and basic credentials, and
- * the value of every parameter, field or header whose name says it is a
+ * replaced: email addresses (`[email]`), bearer and basic credentials, a
+ * random token in a path (`/s/<token>`), and the value of every parameter, field or header whose name says it is a
  * secret (`token`, `invite_token`, `accessToken`, `code`, `api_key`,
  * `signature`, …), written `name=value`, `name="value"`, `"name":"value"`
  * or `name: value`, also in a URL carried percent-encoded in another. A text
@@ -275,7 +301,8 @@ export function scrubText(text: string): string {
   const read = text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT).replace(CUT_WORD, '')}…` : text
   return scrubParams(read
     .replace(EMAIL, '[email]')
-    .replace(BEARER, (_match, scheme: string) => `${scheme} ${FILTERED}`))
+    .replace(BEARER, (_match, scheme: string) => `${scheme} ${FILTERED}`)
+    .replace(PATH_PART, part => isToken(part) ? FILTERED : part))
 }
 
 /** A value scrubbed where it is text, objects and arrays walked, a field whose name says it is a secret replaced; anything else as it is. */
@@ -304,6 +331,7 @@ export function isVisitorHeader(name: string): boolean {
 /** The parts of an event the scrubbing reads: Sentry's event shape, loosely. */
 export interface ScrubbableEvent {
   message?: unknown
+  transaction?: unknown
   exception?: { values?: Array<{ value?: string }> }
   request?: Record<string, unknown>
   breadcrumbs?: Array<Record<string, unknown>>
@@ -321,7 +349,8 @@ function scrubRequest(request: Record<string, unknown>): Record<string, unknown>
 
 /**
  * An event with personal data and secrets removed before it leaves:
- * {@link scrubText} on its message, its exceptions' messages, its request,
+ * {@link scrubText} on its message, its transaction's name (a page's path
+ * until its route is known), its exceptions' messages, its request,
  * its breadcrumbs, its extra data and its contexts; a request's cookies, its
  * body and its headers that say where the visitor is dropped, and every
  * field whose name says it is a secret (a header, a parameter) replaced; and
@@ -329,7 +358,9 @@ function scrubRequest(request: Record<string, unknown>): Record<string, unknown>
  * event in place and returns it.
  */
 export function scrubEvent<Event extends ScrubbableEvent>(event: Event): Event {
-  if (typeof event.message === 'string') event.message = scrubText(event.message)
+  for (const field of ['message', 'transaction'] as const) {
+    if (typeof event[field] === 'string') event[field] = scrubText(event[field])
+  }
   for (const exception of event.exception?.values ?? []) {
     if (exception.value) exception.value = scrubText(exception.value)
   }
