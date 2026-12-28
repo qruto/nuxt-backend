@@ -1137,6 +1137,13 @@ describe('option forwarding through moduleDependencies', () => {
   const siteUrl = 'https://example.convex.site'
   // Any existing file: the base module validates a custom auth client path.
   const authClient = join(fixtureDir, 'backend/backend.ts')
+  // The deployment `convex dev` names is another one: both URLs follow `backend.url`.
+  beforeAll(() => {
+    vi.stubEnv('CONVEX_DEPLOYMENT', 'dev:brave-otter-123')
+  })
+  afterAll(() => {
+    vi.stubEnv('CONVEX_DEPLOYMENT', undefined)
+  })
   const getNuxt = useBoot({
     backend: { url, pages: { auth: '/api/session' } },
     convex: { betterAuth: { authClient } },

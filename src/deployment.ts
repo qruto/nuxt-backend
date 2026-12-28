@@ -88,22 +88,38 @@ export function parseEnvFile(content: string): Record<string, string> {
   return env
 }
 
-/**
- * The HTTP-actions origin, from every way it can be known, in precedence
- * order: `NUXT_PUBLIC_BACKEND_SITE_URL` (a custom domain or a self-hosted backend), the derived deployment URL, and finally the
- * client URL's cloud origin mapped to its `.site` twin — the platform-build
- * case, where `npx convex deploy --cmd-url-env-var-name` exposes only the
- * client URL and nothing else is derivable.
- */
-export function resolveSiteUrl(input: {
+/** What the two URLs are resolved from: `url` in nuxt.config, the env, and what the env derives. */
+interface UrlSources {
   url?: string
   env: Record<string, string | undefined>
   derived: DerivedDeploymentUrls | null
-}): string | undefined {
-  const explicit = input.env.NUXT_PUBLIC_BACKEND_SITE_URL ?? input.derived?.siteUrl
-  if (explicit) return explicit
-  const cloudUrl = input.url ?? input.env.NUXT_PUBLIC_BACKEND_URL ?? input.env.NUXT_PUBLIC_CONVEX_URL ?? input.derived?.url
-  return cloudUrl ? siteFromCloudUrl(cloudUrl) ?? undefined : undefined
+}
+
+/** The client URL someone wrote: nuxt.config's, then the env's by either name. */
+function writtenClientUrl({ url, env }: UrlSources): string | undefined {
+  return url || env.NUXT_PUBLIC_BACKEND_URL || env.NUXT_PUBLIC_CONVEX_URL || undefined
+}
+
+/** The deployment the app's client talks to: a URL someone wrote, else the derived one. */
+export function resolveClientUrl(input: UrlSources): string | undefined {
+  return writtenClientUrl(input) ?? input.derived?.url
+}
+
+/**
+ * The HTTP-actions origin of the deployment the client talks to
+ * ({@link resolveClientUrl}): sign-in goes there, and must reach the
+ * deployment that serves the data. `NUXT_PUBLIC_BACKEND_SITE_URL` (a custom
+ * domain, a self-hosted backend) comes first, then the `.site` twin of a
+ * client URL someone wrote. The derived origin counts only while the client
+ * URL is the derived one. Undefined for a written URL with no twin, such as
+ * a custom domain: another deployment's origin is never a stand-in for it.
+ */
+export function resolveSiteUrl(input: UrlSources): string | undefined {
+  if (input.env.NUXT_PUBLIC_BACKEND_SITE_URL) return input.env.NUXT_PUBLIC_BACKEND_SITE_URL
+  const url = resolveClientUrl(input)
+  if (!url) return undefined
+  const derived = input.derived?.url === url.replace(/\/+$/, '') ? input.derived.siteUrl : undefined
+  return derived ?? siteFromCloudUrl(url) ?? undefined
 }
 
 /**
@@ -169,7 +185,7 @@ export function deriveDeploymentUrls(
 export function computeDeployment(rootDir: string, env: Record<string, string | undefined>): DevtoolsDeployment {
   const derived = deriveDeploymentUrls(rootDir, env)
   const id = env.CONVEX_DEPLOYMENT ?? derived?.deployment
-  const url = env.NUXT_PUBLIC_BACKEND_URL ?? env.NUXT_PUBLIC_CONVEX_URL ?? derived?.url
+  const url = resolveClientUrl({ env, derived })
   const siteUrl = resolveSiteUrl({ env, derived })
   const urls = { ...(url ? { url } : {}), ...(siteUrl ? { siteUrl } : {}) }
   if (derived?.source === 'self-hosted') return { kind: 'self-hosted', ...urls }
