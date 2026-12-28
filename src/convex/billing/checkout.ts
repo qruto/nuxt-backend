@@ -41,7 +41,7 @@ const HELD_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'p
 const ALREADY_SUBSCRIBED = 'This account already has a plan. Switch plans instead of subscribing again.'
 
 /** A checkout's options with the provider's ids found: the product its catalog item sells, and the discount the server applies. */
-type Asked = CheckoutOptions & { productId: string, discountId?: string }
+type Asked = CheckoutOptions & { productId: string, discountId?: string, ownerEmail?: string }
 
 /** What a checkout reads when more than one discount is named: the provider takes one. */
 const ONE_DISCOUNT = '[nuxt-backend] Billing: a checkout takes one discount — name `discount` or `discountCode`.'
@@ -336,14 +336,14 @@ export function createCheckoutFunctions(
   /**
    * A workspace's name and the owner its customer is made with, or a person
    * at their account's own address. A workspace's owner's is the address
-   * the app names (a prefill's, or its own resolver's), else its owner's.
-   * Not the buyer's: a manager may open the first checkout and leave it, and
-   * the customer stays.
+   * the app names (its server code's `ownerEmail`, or its own resolver's),
+   * else its owner's. Not the buyer's, nor one a client sent: a manager may
+   * open the first checkout and leave it, and the customer stays.
    */
-  const payerOf = (entity: BillingEntity, profile: EntityProfile | null, prefill: CheckoutOptions['prefill']): Pick<ProviderEntity, 'name' | 'owner'> => {
+  const payerOf = (entity: BillingEntity, profile: EntityProfile | null, { prefill, ownerEmail }: Asked): Pick<ProviderEntity, 'name' | 'owner'> => {
     if (entity.kind === 'user' && entity.email) return { owner: { email: entity.email, ...(prefill?.name ? { name: prefill.name } : {}) } }
     if (!profile) return {}
-    const named = prefill?.email || (config.resolveEntity ? entity.email : '')
+    const named = ownerEmail || (config.resolveEntity ? entity.email : '')
     const owner = named ? { email: named, name: prefill?.name } : profile.owner && { email: profile.owner.email, name: prefill?.name || profile.owner.name }
     return { name: profile.name, ...(owner ? { owner } : {}) }
   }
@@ -352,7 +352,7 @@ export function createCheckoutFunctions(
   const checkoutInputOf = (entity: BillingEntity, options: Asked, terms: { productId: string, product: NonNullable<CatalogProduct>, profile: EntityProfile | null, buyer: { customerId: string | null, email: string }, discountCode: string | undefined, trialDays: number | undefined, openedBy: string | undefined }): Omit<CheckoutInput, 'successUrl' | 'idempotencyKey'> => ({
     productId: terms.productId,
     kind: terms.product.kind === 'plan' ? 'subscription' : 'one_time',
-    entity: { id: entity.id, kind: entity.kind, email: terms.buyer.email, ...payerOf(entity, terms.profile, options.prefill) },
+    entity: { id: entity.id, kind: entity.kind, email: terms.buyer.email, ...payerOf(entity, terms.profile, options) },
     ...(terms.buyer.customerId ? { customerId: terms.buyer.customerId } : {}),
     ...(options.prefill?.name && capabilities.prefillName ? { name: options.prefill.name } : {}),
     ...(terms.discountCode ? { discountCode: terms.discountCode } : {}),
@@ -435,10 +435,11 @@ export function createCheckoutFunctions(
    * before the provider is asked: one plan or pack of the catalog, the
    * site's own URLs, no reserved metadata, a trial of at most 30 days, one
    * discount at most (a catalog one for a product it applies to). With none
-   * named, `checkoutDiscount` may pick one. `billing.checkout` from server
-   * code, and the `createCheckout` action without the trial.
+   * named, `checkoutDiscount` may pick one. {@link checkout} from server
+   * code, which may name the address a workspace's customer is made with
+   * (`ownerEmail`), and the `createCheckout` action without that or the trial.
    */
-  const checkout = async (ctx: RunWriteCtx & { auth?: Auth }, options: CheckoutOptions): Promise<{ url: string }> => {
+  const startCheckout = async (ctx: RunWriteCtx & { auth?: Auth }, options: CheckoutOptions, ownerEmail?: string): Promise<{ url: string }> => {
     const entity = await requireEntity(ctx, BILLING_ACCESS.checkout)
     const { id: userId } = entity
     // Who is asking first, then whether checkout is paused, before anything is checked or asked of the provider.
@@ -458,7 +459,7 @@ export function createCheckoutFunctions(
     // Checked here, before anything reaches the provider.
     trialPayload(options.trial)
     await throttle(ctx, userId, 'checkouts')
-    const { discount: _key, ...checked } = { ...options, currency, productId }
+    const { discount: _key, ...checked } = { ...options, currency, productId, ownerEmail }
     // With none named, where the provider takes the catalog's discounts: the person's referral may have promised one, else `checkoutDiscount` picks one.
     const offers = capabilities.discounts === 'catalog' && !discountCode && !named
     const referral = offers ? await referralOffer(ctx, entity, checked) : undefined
@@ -470,12 +471,15 @@ export function createCheckoutFunctions(
     return opened
   }
 
+  /** `billing.checkout`: server code names a workspace's billing address with `prefill.email`. */
+  const checkout = (ctx: RunWriteCtx & { auth?: Auth }, options: CheckoutOptions): Promise<{ url: string }> => startCheckout(ctx, options, options.prefill?.email)
+
   /**
    * The client's checkout, of one catalog item: a plan by its key and
    * interval, or a credit pack by its key. The server finds the provider's
    * product. It takes the buyer's name and email to prefill, a discount
    * code, a public promotion of the catalog by key and campaign
-   * attribution, every one checked by {@link checkout}. The trial and a
+   * attribution, every one checked by {@link startCheckout}. The trial and a
    * promotion without a code are the server's: a client that sends one is
    * refused. A second call for the same item gets the open checkout back.
    */
@@ -518,7 +522,7 @@ export function createCheckoutFunctions(
         requireCatalogDiscounts()
         discounts.requireDiscount(options.discount, [productOfItem(catalogIds, options)], { client: true })
       }
-      return checkout(ctx, options)
+      return startCheckout(ctx, options)
     },
   })
 

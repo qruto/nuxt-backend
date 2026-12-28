@@ -941,6 +941,13 @@ describe('one trial per owner, across workspaces', () => {
     expect(called('POST', 'customers').map(call => call.body.owner)).toEqual([{ email: 'delivered+accounts@resend.dev' }, { email: 'u1@example.com', name: 'Accounts' }])
   })
 
+  // The customer outlives the checkout: whoever holds its owner's address reaches it at Polar.
+  it('leaves an address a client sent out of the workspace\'s customer', async () => {
+    const { billing, ctx } = workspaceBilling({})
+    await invoke(billing.api.createCheckout)(ctx, { ...sent, prefill: { email: 'someone-else@example.com' } })
+    expect(called('POST', 'customers').map(call => call.body.owner)).toEqual([{ email: 'u1@example.com', name: 'Ada' }])
+  })
+
   it('makes the workspace\'s customer with the billing address the app\'s own resolver names', async () => {
     const { billing, ctx } = workspaceBilling({}, { resolveEntity: async () => ({ id: 'org-1', kind: 'workspace', email: 'delivered+studio@resend.dev' }) })
     await billing.checkout(ctx as never, sent)
