@@ -7,6 +7,7 @@ import { internalMutation, internalQuery, type MutationCtx, query, type QueryCtx
 import { cannedIdea, cannedPanels, isDemo } from './demo'
 import { backend, member } from './backend'
 import { jobs } from './jobs'
+import { isMember } from './members'
 import schema from './schema'
 
 const { ai, events, notifications, storage } = backend
@@ -353,7 +354,9 @@ export const retry = member.mutation({
 })
 
 // The public page's read: a strip by its share link's token. It runs without
-// a signed-in user, and returns only what the page shows.
+// a signed-in user, and returns only what the page shows. A strip is its
+// workspace's, so the link reads nothing once its author is no longer a
+// member.
 export const shared = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
@@ -361,6 +364,7 @@ export const shared = query({
     const id = link && ctx.db.normalizeId('strips', link.id)
     const strip = id ? await ctx.db.get('strips', id) : null
     if (!strip || strip.status !== 'ready' || strip.hidden) return null
+    if (!await isMember(ctx, strip.workspaceId, strip.authorId)) return null
     const panels = await withUrls(ctx, strip.panels)
     return { idea: strip.idea, panels: panels.map(({ caption, url }) => ({ caption, url })) }
   },

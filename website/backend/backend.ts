@@ -1,12 +1,13 @@
 import { stage } from 'nuxt-backend/app'
 import { backendError, defineBackend } from 'nuxt-backend/server'
 import { v } from 'convex/values'
-import { components, internal } from './_generated/api'
+import { internal } from './_generated/api'
 import { internalAction } from './_generated/server'
 import { activation } from './activation'
 import catalog from './billing.catalog'
 import { products } from './billing.generated'
 import { config } from './config.generated'
+import { isMember } from './members'
 import { routes } from './routes'
 
 // Every function the package ships, deployed under this file's name: a page
@@ -85,18 +86,14 @@ export const backend = defineBackend({
   // Who else has a strip open, live (app/components/StripViewers.vue). A
   // strip's room is `strip:<id>`, and it lets in the members of the strip's
   // workspace only: the same people who may open the strip. Membership is read
-  // fresh from the member table, as `member` functions read it, because a
-  // removed member's sign-in can still name the workspace for a while.
+  // fresh, because a removed member's sign-in can still name the workspace
+  // for a while.
   presence: {
     canJoin: async ({ roomId, userId, claims }, ctx) => {
       const id = roomId.startsWith('strip:') ? ctx.db.normalizeId('strips', roomId.slice('strip:'.length)) : null
       const strip = id ? await ctx.db.get(id) : null
       if (strip === null || strip.hidden || strip.workspaceId !== claims.activeOrganizationId) return false
-      const member = await ctx.runQuery(components.backend.adapter.findOne, {
-        model: 'member',
-        where: [{ field: 'organizationId', value: String(strip.workspaceId) }, { field: 'userId', value: userId }],
-      })
-      return member !== null
+      return isMember(ctx, strip.workspaceId, userId)
     },
   },
   // The Reports tab: how to describe a reported strip, and how to hide one.
@@ -205,11 +202,12 @@ export const { user, member, admin } = backend.functions
 
 // A finished strip can be shared by a link: a long random token in a URL
 // under routes.share (/s). Anyone with it reads the strip, without an
-// account, until the author turns the link off. The public demo shares
-// nothing: a link there would publish whatever anyone drew.
+// account, until the author turns the link off or leaves the workspace the
+// strip belongs to (strips.shared). The public demo shares nothing: a link
+// there would publish whatever anyone drew.
 backend.storage.shareable('strips', {
   path: routes.share,
-  canShare: (ctx, strip) => !isDemo() && strip.authorId === ctx.user.id && strip.status === 'ready',
+  canShare: async (ctx, strip) => !isDemo() && strip.authorId === ctx.user.id && strip.status === 'ready' && !strip.hidden && await isMember(ctx, strip.workspaceId, ctx.user.id),
 })
 
 // Runs once on signup: a durable follow-up after the packaged welcome email.

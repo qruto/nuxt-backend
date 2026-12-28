@@ -397,6 +397,19 @@ describe('templates/panels/backend', () => {
     expect(await refusal(ada.mutation(fn<'mutation'>('strips:retry'), { id }))).toMatchObject({ code: 'invalid_input', data: { reason: 'not_stopped' } })
   })
 
+  test('a share link is a member\'s: once its author leaves the workspace it reads nothing, and they make no new one', async () => {
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready' } as never))
+    const enable = () => ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id })
+    const { url } = await enable() as { url: string }
+    const read = () => t.query(fn<'query'>('strips:shared'), { token: url.split('/').pop()! })
+    expect(await read()).toMatchObject({ idea: 'A cat learns to surf' })
+    await t.mutation(adapter().deleteOne, { input: { model: 'member', where: [{ field: 'userId', value: ada.userId }] } } as never)
+    expect(await read()).toBeNull()
+    expect(await refusal(enable())).toMatchObject({ code: 'forbidden', data: { reason: 'cannot_share' } })
+  })
+
   test('a queued strip with no job at all can be drawn again', async () => {
     const ada = await asUser(t)
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
