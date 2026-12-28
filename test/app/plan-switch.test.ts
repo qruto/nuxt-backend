@@ -269,6 +269,13 @@ describe('usePlanSwitch: the confirmation', () => {
     const ends = await planChange()
     ends.open(ends.targetFor('team', 'month')!)
     expect(ends.when.value).toBe('$29/mo from now on. The switch happens at once and ends your trial, so the first payment is charged now.')
+    expect(ends.paysNow.value).toBe(true)
+    // Creem ends no trial for a change: nothing is charged until it is over.
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), ...trial }) }), capabilities: BILLING_CAPABILITIES.creem }
+    const kept = await planChange()
+    kept.open(kept.targetFor('team', 'month')!)
+    expect(kept.when.value).toBe('$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.')
+    expect(kept.paysNow.value).toBe(false)
   })
 
   it('asks a gifted plan\'s holder too, saying the checkout ends the gift, then checks the plan out', async () => {

@@ -252,14 +252,17 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     // next period is scheduled at the next billing date, which takes `full_immediately` alone: the
     // new plan's whole price is charged there in place of the renewal. With `prevent_change` a
     // failed charge keeps the current plan. Either one replaces a change scheduled before it.
-    changePlan: async ({ subscriptionId, productId, proration }) => {
+    changePlan: async ({ subscriptionId, productId, proration, trial }) => {
+      // Free for the rest of a trial only while that trial runs: the provider's own state says so.
+      const running = proration === 'immediately' && trial !== undefined && (await getSubscription('plan change', subscriptionId)).status === 'trialing'
+      const now = !running ? 'prorated_immediately' : trial === 'keep' ? 'do_not_bill' : 'full_immediately'
       await call('plan change', {
         method: 'POST',
         path: `subscriptions/${id(subscriptionId)}/change-plan`,
         body: {
           product_id: productId,
           quantity: 1,
-          ...(proration === 'immediately' ? { proration_billing_mode: 'prorated_immediately', effective_at: 'immediately' } : { proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date' }),
+          ...(proration === 'immediately' ? { proration_billing_mode: now, effective_at: 'immediately' } : { proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date' }),
           on_payment_failure: 'prevent_change',
           cancel_scheduled_change_plan: true,
         },

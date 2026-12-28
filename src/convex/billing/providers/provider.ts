@@ -29,6 +29,8 @@ export interface BillingCapabilities {
   redirect: 'plain' | 'signed'
   /** Whether a plan change can wait for the period's end, and be taken back until then. Creem changes a subscription at once, with no change it holds for later. */
   scheduledChanges: boolean
+  /** Whether a plan change made in a trial can end it with the new plan's first payment. Creem ends one early only for the stores it turned that on for, so there every change keeps the trial. */
+  endsTrial: boolean
   /** Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. */
   trials: boolean
   /**
@@ -119,6 +121,16 @@ export interface ChangePlanInput {
    * the new price from the renewal.
    */
   proration: 'immediately' | 'next_period'
+  /**
+   * What an immediate change does to a trial that runs: `keep` leaves its
+   * end where it is and charges nothing (Stripe `trial_end`, Dodo
+   * `do_not_bill`, Creem `proration-none`), `end` charges the new plan's
+   * first period now (Stripe `trial_end: now`, Dodo `full_immediately`),
+   * where `capabilities.endsTrial`. The adapter reads the subscription first:
+   * one no longer in its trial is settled as `proration` says. Polar's
+   * products hold their trials, and it decides the same by itself.
+   */
+  trial?: 'keep' | 'end'
 }
 
 /** What `refundOrder` takes. */

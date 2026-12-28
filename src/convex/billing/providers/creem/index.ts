@@ -235,7 +235,11 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
     // Transactions, the paid ones: one request a page, so none is read with its subscription, and none names a product or an entity.
     listOrders: (customerId, cursor) => searched(call, 'order list', 'transactions/search', { customer_id: customerId }, cursor, item => creemTransactionKept(item) ? creemOrder(item) : undefined),
     // Creem switches the product at once either way: it charges the difference now, or bills the new price from the renewal. A change that has to wait is refused before it gets here (`scheduledChanges`).
-    changePlan: ({ subscriptionId, productId, proration }) => act('plan change', subscriptionId, 'upgrade', { product_id: productId, update_behavior: proration === 'immediately' ? 'proration-charge-immediately' : 'proration-none' }),
+    // In a trial it charges nothing, and the trial runs on: Creem's docs name no charge there, and end one early only for some stores.
+    changePlan: async ({ subscriptionId, productId, proration, trial }) => {
+      const free = proration === 'next_period' || (trial !== undefined && (await getSubscription(subscriptionId)).status === 'trialing')
+      return act('plan change', subscriptionId, 'upgrade', { product_id: productId, update_behavior: free ? 'proration-none' : 'proration-charge-immediately' })
+    },
     // Creem schedules no plan change: there is never one to take back.
     cancelPlanChange: getSubscription,
     cancelSubscription: (subscriptionId, options) => act('cancellation', subscriptionId, 'cancel', { mode: options?.immediately ? 'immediate' : 'scheduled' }),

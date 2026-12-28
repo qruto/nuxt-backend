@@ -160,7 +160,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   function previewOf(at: { plan: string, interval: PricingInterval }, price: Pick<Price, 'amount' | 'currency'> | undefined): PlanChangePreview | null {
     const listed = plans.value?.find(entry => entry.key === at.plan)?.prices[at.interval]
     // The price's own trial decides whether a running one carries over; a price not listed leaves it open.
-    return previewPlanChange(held.value, { ...at, amount: price?.amount, ...(listed ? { trial: listed.trial ?? null } : {}) }, price && amountIn(price.currency))
+    return previewPlanChange(held.value, { ...at, amount: price?.amount, ...(listed ? { trial: listed.trial ?? null } : {}) }, price && amountIn(price.currency), billing.capabilities.value?.endsTrial !== false)
   }
 
   const pending = computed(() => billing.pendingChange.value)

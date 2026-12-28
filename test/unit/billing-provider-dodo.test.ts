@@ -796,6 +796,10 @@ describe('dodo, on the wire', () => {
     expect(sentBody(sent[0]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'prorated_immediately', effective_at: 'immediately', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'next_period' })
     expect(sentBody(sent[2]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
+    // Free in a trial, but only while Dodo itself says one runs.
+    await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately', trial: 'keep' })
+    expect(calls().slice(4)).toEqual(['GET /subscriptions/sub_1', 'POST /subscriptions/sub_1/change-plan', 'GET /subscriptions/sub_1'])
+    expect(sentBody(sent[5]!)).toMatchObject({ proration_billing_mode: 'prorated_immediately' })
     // A change Dodo refuses is not followed by a read.
     const refusing = dodo(() => refused(422, 'INVALID_REQUEST'))
     expect(await rejection(refusing.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' }))).toMatchObject({ statusCode: 422, code: 'INVALID_REQUEST' })

@@ -416,6 +416,30 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         creem: () => events.subscription(entityId, { status: 'trialing', current_period_end_date: new Date(end).toISOString() }),
       }[fixture.name]()
     }
+    test('tells the provider what a switch does to a running trial: kept for a plan whose own trial would still run, ended with a first payment for one without', async () => {
+      const ada = await freeAda()
+      const trial = runningTrial(ada.workspaceId!)
+      api.subscriptions[String(trial.id ?? trial.subscription_id)] = trial
+      expect((await deliver(events.created(trial))).status).toBe(200)
+      const switched = async (price: { plan: string, interval: 'month' | 'year' }) => {
+        const held = structuredClone(trial)
+        const asked = api.calls.length
+        expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { ...price, proration: 'invoice' }))).toBeNull()
+        // The trial as it was, for the next switch.
+        Object.assign(trial, held)
+        return api.calls.slice(asked).find(call => call.method !== 'GET')!.body
+      }
+      const [kept, ended] = [await switched({ plan: 'basic', interval: 'year' }), await switched({ plan: 'pro', interval: 'year' })]
+      const said = {
+        // Polar's products hold their trials: it decides the same by itself.
+        polar: [{ proration_behavior: 'invoice' }, { proration_behavior: 'invoice' }],
+        stripe: [{ trial_end: String(trial.trial_end) }, { trial_end: 'now' }],
+        dodo: [{ proration_billing_mode: 'do_not_bill', effective_at: 'immediately' }, { proration_billing_mode: 'full_immediately', effective_at: 'immediately' }],
+        // Creem ends no trial for a change, so nothing is charged by either.
+        creem: [{ update_behavior: 'proration-none' }, { update_behavior: 'proration-none' }],
+      }[fixture.name]
+      expect([kept, ended]).toMatchObject(said)
+    })
     /** A second workspace of a person's own, with them in it. */
     const secondWorkspaceOf = async (person: Caller): Promise<Caller> => {
       const workspaceId = await seedWorkspace(t, { name: 'Second' })

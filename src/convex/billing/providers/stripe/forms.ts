@@ -1,5 +1,5 @@
 import { claimFor, idOf, num, str, stringMetadata } from '../http.js'
-import type { CheckoutInput } from '../provider.js'
+import type { ChangePlanInput, CheckoutInput } from '../provider.js'
 import { stripeListed, stripeObject } from './read.js'
 
 // What the adapter writes to Stripe as forms: a Checkout Session, and the
@@ -34,6 +34,12 @@ export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefin
     allow_promotion_codes: !discount && input.allowDiscountCodes !== false ? true : undefined,
     ...(subscription ? { subscription_data: { metadata, trial_period_days: input.trialDays || undefined } } : { payment_intent_data: { metadata } }),
   }
+}
+
+/** What a plan change made now says of a trial that runs: its end as it is, or now, with the new price's first invoice. Nothing for a subscription in none. */
+export function stripeTrialEnd(subscription: Raw | null | undefined, trial: ChangePlanInput['trial']): Raw {
+  if (!trial || subscription?.status !== 'trialing') return {}
+  return { trial_end: trial === 'end' ? 'now' : num(subscription.trial_end) ?? undefined }
 }
 
 /** What both phases of a scheduled change carry from the subscription: its currency, its metadata and its discounts. */

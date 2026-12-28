@@ -673,6 +673,14 @@ describe('creem, on the wire', () => {
     expect(sent).toEqual([])
   })
 
+  it('charges nothing for a change in a trial, but only while Creem itself says one runs', async () => {
+    for (const [held, behavior] of [[{ ...store.plain as Json, status: 'trialing' }, 'proration-none'], [store.plain, 'proration-charge-immediately']] as const) {
+      const { adapter, bodies } = wire(request => request.method === 'GET' ? held : {})
+      await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_y', proration: 'immediately', trial: 'keep' })
+      expect(bodies()).toContainEqual({ product_id: 'prod_y', update_behavior: behavior })
+    }
+  })
+
   it('drives the portal and each subscription action, and reads the subscription after each', async () => {
     const { adapter, calls, bodies, sent } = wire(request => request.url.pathname.endsWith('/customers/billing') ? { customer_portal_link: 'https://portal.example/1' } : request.method === 'GET' ? store.plain : {})
     expect(await adapter.createPortal('cust_1', { returnUrl: 'https://app.example/settings' })).toEqual({ url: 'https://portal.example/1' })

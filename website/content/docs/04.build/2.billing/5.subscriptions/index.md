@@ -76,7 +76,7 @@ Changing a plan costs money, so the section says what will happen and waits for 
 | To a dearer plan, or from monthly to yearly | Now | The difference for this period, now |
 | To a cheaper plan, or from yearly to monthly. Not on [Creem](/docs/build/billing/providers/creem#what-differs) | When the paid period ends | The new price from then on |
 | During a trial, to a plan with a trial | Now | Nothing until the trial ends |
-| During a trial, to a plan without one | Now | The first period, now |
+| During a trial, to a plan without one | Now | The first period, now. On [Creem](/docs/build/billing/providers/creem#what-differs), nothing until the trial ends |
 | From a gifted plan | At checkout | The new plan. The rest of the gift is lost |
 
 The price shown is always in the currency the person already pays in.

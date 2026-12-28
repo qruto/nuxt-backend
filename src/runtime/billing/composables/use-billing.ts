@@ -799,7 +799,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   // Who may buy and manage, as the server decides it on every billing call.
   const { canManage, saveOffers, softOptIn, capabilities, pause: canPause } = useBillingAccess(billing.getBilling)
 
-  const changeOf: UseBillingReturn['changeOf'] = price => previewPlanChange(held.value, price, held.value?.amount)
+  const changeOf: UseBillingReturn['changeOf'] = price => previewPlanChange(held.value, price, held.value?.amount, capabilities.value?.endsTrial !== false)
 
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

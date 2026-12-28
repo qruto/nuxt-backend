@@ -429,7 +429,8 @@ export function adapterOf(config: { catalog?: Catalog, products?: Partial<Record
  * is no change of the plan, is what `billing.plan_changed` records.
  */
 export type LifecycleChange
-  = | { kind: 'plan', productId?: string, atPeriodEnd: boolean }
+  /** `trial`: what an immediate one does to a trial that runs. */
+  = | { kind: 'plan', productId?: string, atPeriodEnd: boolean, trial?: 'keep' | 'end' }
     /** Now, or at the period's end; the reason and comment are the customer's own. */
     | { kind: 'cancel', atPeriodEnd: boolean, reason?: string, comment?: string }
     | { kind: 'uncancel' }
@@ -473,7 +474,7 @@ async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, ch
   switch (change.kind) {
     case 'plan':
       if (!change.productId) throw notOffered(adapter.name, operation)
-      return client.changePlan({ subscriptionId, productId: change.productId, proration: change.atPeriodEnd ? 'next_period' : 'immediately' })
+      return client.changePlan({ subscriptionId, productId: change.productId, proration: change.atPeriodEnd ? 'next_period' : 'immediately', trial: change.trial })
     case 'cancel':
       return client.cancelSubscription(subscriptionId, { ...(change.atPeriodEnd ? {} : { immediately: true }), ...(change.reason ? { reason: change.reason } : {}), ...(change.comment ? { comment: change.comment } : {}) })
     case 'uncancel':

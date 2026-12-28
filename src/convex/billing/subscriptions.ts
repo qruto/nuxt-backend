@@ -6,7 +6,7 @@ import { logBackend } from '../core/log.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import { productOfItem } from './catalog-keys.js'
-import { planChangeRule } from './plan-change.js'
+import { planChangeRule, trialRunsAt } from './plan-change.js'
 import type { UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
 import type { BillingDomain } from './types/surface.js'
@@ -206,6 +206,8 @@ export function createSubscriptions(
     return updated
   }
 
+  const inTrial = (subscription: BillingSubscription): boolean => subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > Date.now()
+
   /** Whether a change of the subscription to a product waits for the end of the period paid for ({@link planChangeRule}). */
   const waitsForPeriod = async (ctx: RunWriteCtx, subscription: BillingSubscription, to: Pick<ProductView, 'interval' | 'prices'>): Promise<boolean> => {
     const current = await reads.product(ctx, subscription.productId)
@@ -213,8 +215,7 @@ export function createSubscriptions(
     // Billed in a currency the catalog doesn't price (Dodo converts it): the catalog's own prices compare.
     const price = own ?? to.prices[0]
     const from = own ? subscription.amount : current?.prices.find(entry => entry.currency === price?.currency)?.amount
-    const trial = subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > Date.now()
-    return planChangeRule({ interval: current?.interval, amount: from }, { interval: to.interval, amount: price?.amount }, trial) !== null
+    return planChangeRule({ interval: current?.interval, amount: from }, { interval: to.interval, amount: price?.amount }, inTrial(subscription)) !== null
   }
 
   /**
@@ -235,7 +236,8 @@ export function createSubscriptions(
   const changePlan: BillingDomain['changePlan'] = (ctx, { plan, interval, proration, subscriptionId }) => {
     let productId: string | undefined
     let atPeriodEnd = proration === 'next_period'
-    return changeSubscription(ctx, 'plan change', { subscriptionId }, () => ({ kind: 'plan', productId, atPeriodEnd }), async (subscription) => {
+    let trial: 'keep' | 'end' | undefined
+    return changeSubscription(ctx, 'plan change', { subscriptionId }, () => ({ kind: 'plan', productId, atPeriodEnd, trial }), async (subscription) => {
       productId = productOfItem(catalogIds, { plan, interval })
       if (productId === subscription.productId) {
         throw backendError('invalid_input', { field: 'plan', reason: 'current_plan' }, `[nuxt-backend] changePlan: the subscription is on \`${plan}\` already.`)
@@ -248,6 +250,8 @@ export function createSubscriptions(
       // To a cheaper price, or from a yearly one to a monthly one: at the paid period's end, whatever proration was asked for.
       atPeriodEnd ||= await waitsForPeriod(ctx, subscription, target)
       if (atPeriodEnd) requireCapability('scheduledChanges', 'change a plan at the period\'s end')
+      // A trial carries over to a plan whose own would still run; else the change ends it, where the provider can.
+      if (!atPeriodEnd && inTrial(subscription)) trial = !adapter.capabilities.endsTrial || trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'
     }, true)
   }
 
