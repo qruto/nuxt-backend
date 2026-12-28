@@ -182,7 +182,7 @@ describe('the console on a phone', () => {
     expect(withoutComments(key![2]!).trim()).toBe(`Show all ${lcdRowCount('billing')} lines`)
     expect(key?.[0]).toContain('aria-pressed="false"')
     // The strip it is on goes with it, or a wide screen would keep an empty one.
-    expect(html).toMatch(/<div class="bank sm:hidden"><button[^>]*aria-controls="[^"]+"[^>]*>(?:<!--.*?-->)*\s*Show all/)
+    expect(html).toContain(`<div class="bank sm:hidden">${key![0]}`)
     const lcd = html.match(new RegExp(`<div[^>]*\\bid="${key![1]}"[^>]*>`))?.[0]
     expect(lcd).toContain('aria-label="Doctor output"')
   })
