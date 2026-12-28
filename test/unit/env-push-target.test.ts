@@ -135,9 +135,17 @@ describe('env push target', () => {
 
   it('pushes to the dev deployment with a dev deploy key, and to production with --prod and its key', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|secret')
-    expect((await runEnvPush(rootDir))?.dev).toBe(true)
+    expect(await runEnvPush(rootDir)).toMatchObject({ deployment: 'dev:happy-otter-123', dev: true })
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:determined-horse-300|secret')
     expect((await runEnvPush(rootDir, { prod: true }))?.deployment).toBe('production')
+  })
+
+  it('names a dev deployment only a deploy key selects, and gives it the environment of its kind', async () => {
+    vi.stubEnv('CONVEX_DEPLOYMENT', undefined)
+    vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:steady-owl-456|secret')
+    writeFileSync(join(rootDir, '.env.local'), '')
+    expect((await runEnvPush(rootDir))?.deployment).toBe('dev:steady-owl-456')
+    expect(vi.mocked(runConvex).mock.calls).toContainEqual([rootDir, ['env', 'set', 'BACKEND_ENVIRONMENT'], { input: 'development' }])
   })
 
   it('--prod reads and writes the production deployment', async () => {
