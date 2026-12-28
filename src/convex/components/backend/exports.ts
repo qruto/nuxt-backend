@@ -7,6 +7,7 @@ import { addressDigest } from '../../access/waitlist/rules.js'
 import { exportedConsent } from './consents.js'
 import { isDelivered } from './gifts.js'
 import { exportedNotification } from './notifications.js'
+import { administratorActs } from './parties.js'
 import { exportedReferral } from './referrals.js'
 import { exportedDecision, exportedReport } from './reports.js'
 import { exportedFile } from './storage.js'
@@ -70,6 +71,15 @@ function giftReceived(row: Doc<'billingGifts'>) {
 const contactMessage = ({ ref: _ref, repliedBy: _by, ...row }: Doc<'contactMessages'>) => exported(row)
 const inboundMessage = ({ repliedBy: _by, ...row }: Doc<'inboundMessages'>) => exported(row)
 
+/** A session of the person's, without its token. An administrator's visit is not one: its address and browser are the administrator's. */
+const ownSession = ({ token: _token, ...row }: Doc<'session'>) => (row.impersonatedBy ? null : exported(row))
+
+/** An event about the account, as its activity list tells it: that an administrator acted, never which one. */
+function ownActivity({ actorId, impersonatorId, ...row }: Doc<'auditEvents'>) {
+  const actor = administratorActs({ ...row, actorId }) ? { administrator: true } : { actorId }
+  return { ...exported(row), ...actor, impersonated: impersonatorId !== undefined }
+}
+
 /** A workspace the account belongs to, with its role. */
 async function membership(member: Doc<'member'>, ctx: QueryCtx) {
   const id = ctx.db.normalizeId('organization', member.organizationId)
@@ -87,7 +97,7 @@ async function membership(member: Doc<'member'>, ctx: QueryCtx) {
  * @internal
  */
 export const EXPORT_LISTS = {
-  sessions: { source: 'auth', reads: ({ userId }) => [read('session', rows => rows.withIndex('userId', q => q.eq('userId', userId)).order('desc'), ({ token: _token, ...row }) => exported(row))] },
+  sessions: { source: 'auth', reads: ({ userId }) => [read('session', rows => rows.withIndex('userId', q => q.eq('userId', userId)).order('desc'), ownSession)] },
   signInMethods: { source: 'auth', reads: ({ userId }) => [read('account', rows => rows.withIndex('userId', q => q.eq('userId', userId)), ({ accessToken: _a, refreshToken: _r, idToken: _i, password: _p, ...row }) => exported(row))] },
   passkeys: { source: 'auth', reads: ({ userId }) => [read('passkey', rows => rows.withIndex('userId', q => q.eq('userId', userId)), ({ publicKey: _key, credentialID: _credential, counter: _counter, ...row }) => exported(row))] },
   authenticatorApps: { source: 'auth', reads: ({ userId }) => [read('twoFactor', rows => rows.withIndex('userId', q => q.eq('userId', userId)), ({ secret: _secret, backupCodes: _codes, ...row }) => exported(row))] },
@@ -123,7 +133,7 @@ export const EXPORT_LISTS = {
   billingSaveOffers: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingSaveOffers', rows => rows.withIndex('entityId_madeAt', q => q.eq('entityId', entityId)).order('desc'))) },
   billingCheckouts: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingCheckouts', rows => rows.withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).order('desc'), ({ provider, productId, status, createdAt, completedAt, orderId }) => ({ provider, entityId, productId, status, createdAt, completedAt: completedAt ?? null, orderId: orderId ?? null }))) },
   billingOrders: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingOrders', rows => rows.withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).order('desc'))) },
-  billingReversals: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingReversals', rows => rows.withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).order('desc'))) },
+  billingReversals: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingReversals', rows => rows.withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).order('desc'), ({ requestedBy: _by, ...row }) => exported(row))) },
   billingCreditGrants: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingCreditGrants', rows => rows.withIndex('userId_meterId', q => q.eq('userId', entityId)).order('desc'))) },
   // The proofs of the account, and those of its entities that name no account.
   billingRenewalConsents: {
@@ -156,7 +166,7 @@ export const EXPORT_LISTS = {
       ...ownedAlone.map(workspaceId => read('files', rows => rows.withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)).order('desc'), exportedFile)),
     ],
   },
-  activity: { source: 'audit', reads: ({ userId }) => [read('auditEvents', rows => rows.withIndex('subjectId_at', q => q.eq('subjectId', userId)).order('desc'))] },
+  activity: { source: 'audit', reads: ({ userId }) => [read('auditEvents', rows => rows.withIndex('subjectId_at', q => q.eq('subjectId', userId)).order('desc'), ownActivity)] },
   notifications: { source: 'notifications', reads: ({ userId }) => [read('notifications', rows => rows.withIndex('userId_at', q => q.eq('userId', userId)).order('desc'), exportedNotification)] },
   billingUsage: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingUsage', rows => rows.withIndex('userId_at', q => q.eq('userId', entityId)).order('desc'))) },
   // The messages of the account, and those from its address that name no account.

@@ -76,6 +76,41 @@ describe('listAdminUsers', () => {
     expect(second?.page.map(user => user.email)).toEqual(['a@example.com', 'root@example.com'])
   })
 
+  /** Accounts and workspaces enough that one read of the newest does not reach the oldest. */
+  async function crowd() {
+    const now = Date.now()
+    for (let i = 0; i < 210; i++) {
+      await t.mutation(components.backend.adapter.create, { input: { model: 'user', data: { name: 'Crowd', email: `crowd${i}@example.com`, emailVerified: true, createdAt: now + i, updatedAt: now } } } as never)
+      await t.mutation(components.backend.adapter.create, { input: { model: 'organization', data: { name: `Crowd ${i}`, slug: `crowd-${i}`, createdAt: now + i } } } as never)
+    }
+  }
+
+  test('finds an account and a workspace older than the newest few hundred, by a word or the whole of it', async () => {
+    const root = await asUser(t, { role: 'admin', email: 'root@example.com', workspace: false })
+    await asUser(t, { email: 'ada.lovelace@example.org', workspace: false })
+    await seedWorkspace(t, { name: 'Analytical Engines' })
+    await crowd()
+    for (const search of ['ada.lovelace@example.org', 'ADA', 'ada.love']) {
+      expect((await root.query(listAdminUsers, { search, paginationOpts: page() }))?.page.map(user => user.email), search).toEqual(['ada.lovelace@example.org'])
+    }
+    for (const search of ['Analytical Engines', 'Engines', 'Eng']) {
+      expect((await root.query(listAdminWorkspaces, { search, paginationOpts: page() }))?.page.map(workspace => workspace.name), search).toEqual(['Analytical Engines'])
+    }
+    // Every match, newest first, once each and never more than a page holds.
+    const many = await root.query(listAdminUsers, { search: 'crowd', paginationOpts: page(5) })
+    expect(many?.page.map(user => user.email)).toEqual([209, 208, 207, 206, 205].map(i => `crowd${i}@example.com`))
+  })
+
+  test('says that older accounts are left to read when the middle of a word matches none of the newest', async () => {
+    const root = await asUser(t, { role: 'admin', email: 'root@example.com', workspace: false })
+    await asUser(t, { email: 'johnsmith@example.org', workspace: false })
+    await crowd()
+    const first = await root.query(listAdminUsers, { search: 'smith', paginationOpts: page() })
+    expect(first).toMatchObject({ page: [], isDone: false })
+    const second = await root.query(listAdminUsers, { search: 'smith', paginationOpts: page(20, first!.continueCursor) })
+    expect(second).toMatchObject({ page: [{ email: 'johnsmith@example.org' }], isDone: true })
+  })
+
   test('shows a ban with its reason and end', async () => {
     const root = await asUser(t, { role: 'admin', workspace: false })
     const ada = await asUser(t, { email: 'ada@example.com' })

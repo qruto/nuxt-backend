@@ -6,6 +6,7 @@ import type { BackendError } from '../../../core/utils/backend-error'
 import { useLiveQuery } from '../../../core/utils/live-query'
 import { combineState } from '../../../core/utils/state'
 import { useApiNamespace } from '../../../core/utils/namespace'
+import type { SessionInfo } from '../../composables/use-sessions'
 
 export type { SignInAlert } from '../../../../convex/auth/types.js'
 
@@ -30,6 +31,12 @@ export interface SignInAlertsApi {
 export function alertDevice(alert: Pick<SignInAlert, 'browser' | 'os'>, t: (key: 'device' | 'browser' | 'unknownDevice', params?: Record<string, string>) => string): string {
   if (alert.os) return t('device', { browser: alert.browser ?? t('browser'), os: alert.os })
   return alert.browser ?? t('unknownDevice')
+}
+
+/** The sessions of an alert's device that are still signed in, among the account's. */
+export function alertSessions(alert: SignInAlert, sessions: SessionInfo[] = []): SessionInfo[] {
+  const ids = alert.sessionIds ?? [alert.sessionId]
+  return sessions.filter(session => ids.includes(session.id))
 }
 
 /**

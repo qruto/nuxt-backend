@@ -327,6 +327,27 @@ describe('useSignInAlerts', () => {
     expect(revoke).toHaveBeenCalledTimes(1)
   })
 
+  it('signs out every session the device opened since, once its first one ended', async () => {
+    const back: SignInAlert = { ...laptop, sessionIds: ['session_2', 'session_3', 'session_4'] }
+    alerts.value = [back]
+    sessions.value = [{ id: 'session_1', current: true }, { id: 'session_3', current: false }, { id: 'session_4', current: false }]
+    let signIns = withComposable(() => useSignInAlerts())
+    expect(signIns.canSignOut(back)).toBe(true)
+    revoke.mockClear()
+    await signIns.signOut(back)
+    expect(revoke.mock.calls).toEqual([['session_3'], ['session_4']])
+    // This browser is one of them: only the others go.
+    sessions.value = [{ id: 'session_3', current: true }, { id: 'session_4', current: false }]
+    signIns = withComposable(() => useSignInAlerts())
+    revoke.mockClear()
+    await signIns.signOut(back)
+    expect(revoke.mock.calls).toEqual([['session_4']])
+    sessions.value = [{ id: 'session_3', current: true }]
+    signIns = withComposable(() => useSignInAlerts())
+    expect(signIns.canSignOut(back)).toBe(false)
+    expect(signIns.sessionOf(back)?.current).toBe(true)
+  })
+
   it('keeps a failed sign-out in error, and rejects with it', async () => {
     alerts.value = [laptop]
     sessions.value = [{ id: 'session_2', current: false }]

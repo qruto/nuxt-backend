@@ -275,7 +275,8 @@ export function createGifts(
         recipientEmail,
         purchaserUserId: purchaser.userId,
         purchaserEntityId: entityId,
-        purchaserName: purchaser.name,
+        // As the gift shows it: a name has no length limit of its own, and every read of the gift filters it again.
+        purchaserName: giftSenderName(purchaser.name),
         ...(args.plan === undefined ? { pack: args.pack } : { plan: args.plan, months: args.months }),
         productIds: [item.productId],
         giftProductId: item.giftProductId,

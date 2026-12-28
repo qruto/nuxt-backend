@@ -188,21 +188,50 @@ export const BACKEND_EVENTS = {
     data: { role: STRING },
     channels: ['in-app'],
     description: 'An administrator set the account\'s app-wide role to `role`. Setting the role it already held records nothing.',
-    recordedBy: '`/admin/set-role`, and the `setUserRole` bootstrap (as the app)',
+    recordedBy: '`/admin/set-role`, `/admin/update-user` and `/admin/create-user`, and the `setUserRole` bootstrap (as the app)',
   },
   'admin.user_banned': {
     scope: 'account',
     data: { expiresIn: 'number?' },
     channels: [],
     description: 'An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept here: the email to the person carries it.',
-    recordedBy: '`/admin/ban-user`',
+    recordedBy: '`/admin/ban-user`, and `/admin/update-user`',
   },
   'admin.user_unbanned': {
     scope: 'account',
     data: {},
     channels: [],
     description: 'An administrator lifted the account\'s ban: it can sign in again.',
-    recordedBy: '`/admin/unban-user`',
+    recordedBy: '`/admin/unban-user`, and `/admin/update-user`',
+  },
+
+  'admin.user_created': {
+    scope: 'account',
+    data: {},
+    channels: [],
+    description: 'An administrator made the account. A role above `user` that it was given records `admin.role_changed` beside it.',
+    recordedBy: '`/admin/create-user`',
+  },
+  'admin.user_updated': {
+    scope: 'account',
+    data: { fields: 'string[]' },
+    channels: [],
+    description: 'An administrator edited the account: `fields` names what changed (`email`, say), never what it held or holds. A role or a ban set the same way records `admin.role_changed`, `admin.user_banned` or `admin.user_unbanned`. A new address is also told to the old one by email.',
+    recordedBy: '`/admin/update-user`',
+  },
+  'admin.password_set': {
+    scope: 'account',
+    data: {},
+    channels: [],
+    description: 'An administrator set the account\'s password.',
+    recordedBy: '`/admin/set-user-password`',
+  },
+  'admin.user_removed': {
+    scope: 'account',
+    data: {},
+    channels: [],
+    description: 'An administrator deleted an account. The account is erased, so the row names none; administrators read it.',
+    recordedBy: '`/admin/remove-user`',
   },
 
   // ── Flags ─────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { adminClient as betterAuthAdminClient, organizationClient as betterAuthOrganizationClient, twoFactorClient as betterAuthTwoFactorClient } from 'better-auth/client/plugins'
-import type { BetterAuthClientPlugin } from 'better-auth/client'
+import { createAuthClient, getGlobalBroadcastChannel, type BetterAuthClientPlugin } from 'better-auth/client'
 import { adminClient } from '../../src/runtime/auth/client/admin-client'
 import { organizationClient } from '../../src/runtime/auth/client/organization-client'
 import { twoFactorClient } from '../../src/runtime/auth/client/two-factor-client'
@@ -89,6 +89,22 @@ describe('the organization client plugin', () => {
     for (const listener of ours.atomListeners ?? []) {
       if (listener.signal !== '$sessionSignal') expect(atoms).toHaveProperty(listener.signal)
     }
+  })
+
+  // Better Auth tells the other tabs of a sign-out and a changed profile only.
+  it('tells the other tabs that the session moved to another workspace', async () => {
+    const post = vi.spyOn(getGlobalBroadcastChannel(), 'post')
+    const client = createAuthClient({
+      baseURL: 'https://app.test/api/auth',
+      plugins: [organizationClient()],
+      fetchOptions: { customFetchImpl: async () => Response.json({ id: 'w2' }) },
+    })
+    await client.organization.checkSlug({ slug: 'acme' })
+    expect(post).not.toHaveBeenCalled()
+    await client.organization.setActive({ organizationId: 'w2' })
+    await client.organization.acceptInvitation({ invitationId: 'i1' })
+    expect(post.mock.calls.map(([message]) => message.event)).toEqual(['session', 'session'])
+    post.mockRestore()
   })
 
   it('checks a role\'s permissions as Better Auth\'s does', () => {

@@ -243,10 +243,10 @@ const passkeys = {
 
 const sessions = {
   sessions: ref([
-    { id: 's-current', userAgent: 'Chrome Mac OS X', createdAt: Date.parse('2026-01-01'), current: true },
-    { id: 's-other', userAgent: 'Firefox Windows', createdAt: Date.parse('2026-01-02'), current: false },
+    { id: 's-current', userAgent: 'Chrome/142.0 Mac OS X', createdAt: Date.parse('2026-01-01'), current: true },
+    { id: 's-other', userAgent: 'Firefox/142.0 Windows', createdAt: Date.parse('2026-01-02'), current: false },
   ]),
-  current: computed(() => ({ id: 's-current', userAgent: 'Chrome Mac OS X', createdAt: Date.parse('2026-01-01'), current: true })),
+  current: computed(() => ({ id: 's-current', userAgent: 'Chrome/142.0 Mac OS X', createdAt: Date.parse('2026-01-01'), current: true })),
   isLoading: ref(false),
   isPending: computed(() => false),
   error: ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null),
@@ -395,6 +395,7 @@ const { default: ProfileSettings } = await import('../../src/runtime/auth/compon
 type UseEmailChangeReturn = import('../../src/runtime/auth/composables/use-email-change').UseEmailChangeReturn
 const { default: SecuritySettings } = await import('../../src/runtime/auth/components/account/SecuritySettings.vue')
 const { default: AcceptInvitation } = await import('../../src/runtime/auth/components/workspaces/AcceptInvitation.vue')
+const { default: InvitationSlots } = await import('../fixtures/slots/InvitationSlots.vue')
 const { default: GiftClaimBanner } = await import('../../src/runtime/shell/components/NoticeGift.vue')
 const { default: PricingPage } = await import('../../src/runtime/pages/pricing.vue')
 const { default: GiftsPage } = await import('../../src/runtime/pages/gifts.vue')
@@ -2361,6 +2362,21 @@ describe('SecuritySettings', () => {
     wrapper.unmount()
   })
 
+  it('signs an alerted device out of every session it opened, not only its first', async () => {
+    signInAlerts.value = [{ at: Date.parse('2026-01-03'), browser: 'Firefox', os: 'Windows', recovery: false, sessionId: 's-gone', sessionIds: ['s-gone', 's-other', 's-again'] }]
+    const before = sessions.sessions.value
+    sessions.sessions.value = [...before, { id: 's-again', userAgent: 'Firefox/142.0 Windows', createdAt: Date.parse('2026-01-04'), current: false }]
+    sessions.revoke.mockClear()
+    const wrapper = mount(SecuritySettings, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('[data-security="alert-revoke"]').trigger('click')
+    await flushPromises()
+    expect(sessions.revoke.mock.calls).toEqual([['s-other'], ['s-again']])
+    wrapper.unmount()
+    signInAlerts.value = []
+    sessions.sessions.value = before
+  })
+
   it('turns passkey-only on and shows the recovery code once, then lets codes back in', async () => {
     const wrapper = mount(SecuritySettings, { attachTo: document.body })
     await flushPromises()
@@ -2454,7 +2470,7 @@ describe('SecuritySettings', () => {
 
   it('moves focus on to the next button of its section once a revoked session\'s row goes', async () => {
     const rows = sessions.sessions.value
-    const extra = { id: 's-third', userAgent: 'Safari iPhone OS', createdAt: Date.parse('2026-01-03'), current: false }
+    const extra = { id: 's-third', userAgent: 'iPhone Version/18.0 Safari/604.1', createdAt: Date.parse('2026-01-03'), current: false }
     sessions.sessions.value = [...rows, extra]
     sessions.revoke.mockImplementationOnce(async () => {
       sessions.sessions.value = [rows[0]!, extra]
@@ -2722,6 +2738,29 @@ describe('AcceptInvitation', () => {
     // The party popper is decoration, hidden from the accessible name.
     expect(done.find('[aria-hidden="true"]').text()).toBe('🎉')
     expect(wrapper.emitted('accepted')).toEqual([[invitation]])
+  })
+
+  it('swaps the app\'s own slot of one state for the next one\'s, its handler with it', async () => {
+    organization.getInvitation.mockResolvedValueOnce(invitation)
+    organization.acceptInvitation.mockClear()
+    organization.acceptInvitation.mockResolvedValueOnce(undefined)
+    const wrapper = mount(InvitationSlots)
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('button').text()).toBe('Continue to Acme')
+    expect(wrapper.find('button').classes()).toEqual(['continue'])
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('continue')).toHaveLength(1)
+    expect(organization.acceptInvitation).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps its own markup mounted from one state to the next', async () => {
+    organization.getInvitation.mockResolvedValueOnce(invitation)
+    const wrapper = mount(AcceptInvitation, { props: { invitationId: 'inv1' } })
+    const root = wrapper.find('[data-invitation="loading"]').element
+    await flushPromises()
+    expect(wrapper.find('[data-invitation="ready"]').element).toBe(root)
   })
 
   it('raises an alert for a dead link and for a failed load', async () => {

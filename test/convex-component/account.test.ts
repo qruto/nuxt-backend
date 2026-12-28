@@ -496,6 +496,28 @@ describe('the erasure sweep', () => {
     expect(JSON.stringify(await root.run(ctx => ctx.db.query('secretOutbox').collect()))).not.toContain(GONE)
   })
 
+  test('exports an administrator\'s visit and decisions without saying which administrator', async () => {
+    const seeded = await seed()
+    const now = Date.now()
+    const { gone, stays: administrator } = seeded
+    await root.run(async (ctx) => {
+      await ctx.db.insert('session', { userId: gone, token: 'token-visit', createdAt: now, updatedAt: now, expiresAt: now + 1_800_000, ipAddress: '198.51.100.9', userAgent: 'AdminBrowser', impersonatedBy: administrator })
+      for (const type of ['admin.impersonation_started', 'admin.user_banned', 'report.decided']) await ctx.db.insert('auditEvents', { type, actorId: administrator, subjectId: gone, at: now + 1 })
+      await ctx.db.insert('auditEvents', { type: 'workspace.created', actorId: gone, impersonatorId: administrator, subjectId: gone, at: now + 2 })
+      await ctx.db.insert('billingReversals', { provider: 'polar', refundId: 'ref-asked', kind: 'refund', orderId: 'ord-asked', status: 'succeeded', amount: 100, currency: 'usd', reason: null, createdAt: now, providerUpdatedAt: now, entityId: seeded.personal, counted: 100, requestedBy: administrator })
+    })
+
+    const data = await exportedAccount(root, api, gone) as Record<string, any>
+    expect(data.sessions).toEqual([expect.objectContaining({ ipAddress: '203.0.113.7' })])
+    expect(data.activity).toEqual([
+      expect.objectContaining({ type: 'workspace.created', actorId: gone, impersonated: true }),
+      ...['report.decided', 'admin.user_banned', 'admin.impersonation_started'].map(type => expect.objectContaining({ type, administrator: true })),
+      expect.objectContaining({ type: 'auth.signed_in', actorId: gone, impersonated: false }),
+    ])
+    expect(data.billingReversals).toHaveLength(2)
+    expect(JSON.stringify([data.sessions, data.activity, data.billingReversals])).not.toMatch(new RegExp(`${administrator}|198\\.51\\.100\\.9|AdminBrowser`))
+  })
+
   test('exports what the component keeps of an account, never a token, a code or a key', async () => {
     const seeded = await seed()
     // A gift the account bought that its friend claimed: the friend's account and workspace stay theirs.

@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { useNuxtApp } from '#imports'
 
 // The base package resolves `#convex/auth-client` (a Nuxt alias) at module
@@ -42,6 +42,8 @@ const client = {
     create: vi.fn(async (): Promise<Answer> => ok({ id: 'org-2', name: 'Beta', slug: 'beta', createdAt: 1 })),
     setActive: vi.fn(async (): Promise<Answer> => ok({ id: 'org-2' })),
     inviteMember: vi.fn(async (): Promise<Answer> => ok({ id: 'inv-1', email: 'new@example.com', role: 'member', status: 'pending', organizationId: 'org-1', inviterId: 'u1', expiresAt: 1 })),
+    updateMemberRole: vi.fn(async (): Promise<Answer> => ok()),
+    removeMember: vi.fn(async (): Promise<Answer> => ok()),
     leave: vi.fn(async (): Promise<Answer> => ok({ id: 'm1' })),
     acceptInvitation: vi.fn(async (): Promise<Answer> => ok({ invitation: { id: 'inv-1' }, member })),
     rejectInvitation: vi.fn(async (): Promise<Answer> => ok({ invitation: { id: 'inv-1' } })),
@@ -63,7 +65,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     isAuthenticated: computed(() => user.value !== null),
     fetchAccessToken,
     client: appClient,
-    session: sessionState,
+    session: computed(() => ({ refetch: async () => {}, ...sessionState.value })),
     user: computed(() => user.value),
     authVersion: computed(() => (user.value ? 'session-1' : null)),
   }),
@@ -116,6 +118,10 @@ function inSetup<T>(runner: () => T): T {
   }))
   return result!
 }
+
+const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+// A component left mounted would follow the next test's session.
+enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -381,10 +387,50 @@ describe('useWorkspace', () => {
     const organization = inSetup(() => useWorkspace())
 
     await organization.invite({ email: 'new@example.com' })
-    expect(client.organization.inviteMember).toHaveBeenCalledWith({ email: 'new@example.com', role: 'member', organizationId: undefined })
+    expect(client.organization.inviteMember).toHaveBeenCalledWith({ email: 'new@example.com', role: 'member', organizationId: 'org-1' })
 
     await organization.leave()
     expect(client.organization.leave).toHaveBeenCalledWith({ organizationId: 'org-1' })
+  })
+
+  // The session may be in another workspace by now, moved there in another tab.
+  it('acts on the members of the workspace it shows, by its id', async () => {
+    user.value = { id: 'u1' }
+    activeOrganization.value = { data: workspace, isPending: false }
+    const organization = inSetup(() => useWorkspace())
+
+    await organization.updateMemberRole('m2', 'admin')
+    expect(client.organization.updateMemberRole).toHaveBeenCalledWith({ memberId: 'm2', role: 'admin', organizationId: 'org-1' })
+    await organization.removeMember('m2')
+    expect(client.organization.removeMember).toHaveBeenCalledWith({ memberIdOrEmail: 'm2', organizationId: 'org-1' })
+  })
+
+  it('follows a switch made in another tab: reads the workspace again and refreshes the claim, once', async () => {
+    user.value = { id: 'u1' }
+    const inWorkspace = (id: string, session = 'session-1') => ({ data: { session: { id: session, activeOrganizationId: id }, user: { id: 'u1' } }, isPending: false })
+    sessionState.value = inWorkspace('org-1')
+    const refetch = vi.fn(async () => {})
+    activeOrganization.value = { data: workspace, isPending: false, refetch } as never
+    inSetup(() => useWorkspace())
+    const organization = inSetup(() => useWorkspace())
+    expect(refetch).not.toHaveBeenCalled()
+
+    sessionState.value = inWorkspace('org-2')
+    await flush()
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(fetchAccessToken.mock.calls).toEqual([[{ forceRefreshToken: true }]])
+    expect(setAuth).toHaveBeenCalledTimes(1)
+
+    // A switch of this tab's own is applied as it is made, not again once the session tells of it.
+    await organization.setActive('org-1')
+    sessionState.value = inWorkspace('org-1')
+    await flush()
+    expect(setAuth).toHaveBeenCalledTimes(2)
+    // Another session brings its own token, and its own workspace.
+    sessionState.value = inWorkspace('org-3', 'session-2')
+    await flush()
+    expect(setAuth).toHaveBeenCalledTimes(2)
+    sessionState.value = { data: null, isPending: false }
   })
 
   // The client resolves a refusal as `{ error }`: an action that resolved it

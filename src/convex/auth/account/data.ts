@@ -75,13 +75,13 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The account and everything of its sign-in are removed, codes waiting for its address included.',
     retention: 'As long as the account; a session a day past its expiry, a code an hour past its expiry.',
     exported: true,
-    leftOut: 'Every secret: the session tokens, the passkeys\' keys, the authenticator app\'s secret and backup codes, the recovery code\'s hash, and the codes waiting for its address.',
+    leftOut: 'Every secret: the session tokens, the passkeys\' keys, the authenticator app\'s secret and backup codes, the recovery code\'s hash, and the codes waiting for its address. An administrator\'s visit, whose browser and network address are the administrator\'s.',
   },
   knownDevices: {
     capability: 'auth',
     where: 'component',
     tables: ['knownDevices'],
-    holds: 'The devices the account signed in from, for new-device alerts: a keyed hash of each device\'s browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, and whether its first sign-in was alerted.',
+    holds: 'The devices the account signed in from, for new-device alerts: a keyed hash of each device\'s browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, whether its first sign-in was alerted, and the ids of the sessions an alerted device opened.',
     keyedBy: ['account'],
     erasure: 'deleted',
     erasureNote: 'Every device of the account is removed.',
@@ -134,7 +134,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'Every row and invoice file of each billing entity deleted with the account is removed, and so are the records of its trial and of its last free month. Of a workspace deleted alone, that record stays its owner\'s, without the workspace. Each entity is marked as deleting first, so no free plan starts for it again. In a workspace the account leaves, the billing records stay the workspace\'s, with a random id in place of the account\'s where it opened a checkout or asked for a refund; the provider\'s own records keep the id, never with an address or a name.',
     retention: 'As long as the entity; a deletion mark 30 days.',
     exported: true,
-    leftOut: 'The bookkeeping that holds nothing to read: a checkout\'s keys, the attempts at a discount, the queue of effects and the deletion marks.',
+    leftOut: 'The bookkeeping that holds nothing to read: a checkout\'s keys, the attempts at a discount, the queue of effects and the deletion marks. Which administrator asked for a refund.',
   },
   welcomeCredits: {
     capability: 'billing',
@@ -286,7 +286,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The account\'s own record is removed, its personal workspace\'s with it; in the rows that stay (a workspace\'s trail, what it did to someone else, what an administrator did) its id becomes one random pseudonym.',
     retention: '365 days.',
     exported: true,
-    leftOut: 'What it did to someone else or to a workspace, which is their activity.',
+    leftOut: 'What it did to someone else or to a workspace, which is their activity. Which administrator acted on the account: the export says only that one did.',
   },
   notifications: {
     capability: 'notifications',

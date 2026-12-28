@@ -146,7 +146,7 @@ const firstPage = (search?: string, numItems = 20) => ({ ...(search ? { search }
 const detail = (user: AdminUser, fields: Partial<AdminUserDetail> = {}): AdminUserDetail => ({
   user,
   workspaces: [{ workspaceId: 'w1', name: 'Acme', slug: 'acme', role: 'owner', joinedAt: AT }],
-  sessions: [{ id: 'ses1', userAgent: 'Firefox Windows', createdAt: AT, updatedAt: AT, expiresAt: Date.now() + 3_600_000, impersonated: false }],
+  sessions: [{ id: 'ses1', userAgent: 'Firefox/142.0 Windows', createdAt: AT, updatedAt: AT, expiresAt: Date.now() + 3_600_000, impersonated: false }],
   truncated: false,
   ticket: null,
   ...fields,
@@ -330,6 +330,16 @@ describe('<AdminUsers>', () => {
     finally {
       vi.useRealTimers()
     }
+  })
+
+  it('says to look further back when a search has found nothing yet, and that nothing matches once it has read them all', async () => {
+    answers.set(key('admin:listAdminUsers', firstPage()), page([], false, 'c1'))
+    answers.set(key('admin:listAdminUsers', { paginationOpts: { numItems: 20, cursor: 'c1' } }), page([]))
+    const wrapper = render(AdminUsers)
+    expect(wrapper.find('[data-admin="empty"]').text()).toBe('No match so far. "Older" looks further back.')
+    await wrapper.find('[data-admin="older"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-admin="empty"]').text()).toBe('No accounts match.')
   })
 
   it('opens an account in a drawer from the keyboard, and gives focus back on Escape', async () => {

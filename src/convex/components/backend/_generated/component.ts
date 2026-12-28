@@ -4118,6 +4118,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           os?: string;
           recovery: boolean;
           sessionId?: string;
+          sessionIds?: Array<string>;
         }>,
         Name
       >;
@@ -4135,6 +4136,15 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           userId: string;
         },
         { alert: boolean; email: boolean },
+        Name
+      >;
+    };
+    directory: {
+      search: FunctionReference<
+        "query",
+        "internal",
+        { model: "user" | "organization"; numItems: number; term: string },
+        Array<any>,
         Name
       >;
     };

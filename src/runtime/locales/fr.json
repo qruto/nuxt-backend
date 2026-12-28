@@ -530,7 +530,11 @@
           "impersonation_stopped": "{actor} : fin d’une session en tant que {subject}",
           "role_changed": "{actor} : rôle {role} de l’application attribué à {subject}",
           "user_banned": "{actor} : bannissement de {subject}",
-          "user_unbanned": "{actor} : levée du bannissement de {subject}"
+          "user_unbanned": "{actor} : levée du bannissement de {subject}",
+          "user_created": "{actor} : création d’un compte pour {subject}",
+          "user_updated": "{actor} : modification du compte de {subject}",
+          "password_set": "{actor} : définition d’un mot de passe pour {subject}",
+          "user_removed": "{actor} : suppression d’un compte"
         },
         "flag": {
           "changed": "{actor} : modification du flag {flag}"
@@ -914,6 +918,7 @@
       "pageLoading": "Chargement de la page…",
       "newer": "Plus récents",
       "older": "Plus anciens",
+      "noneSoFar": "Aucun résultat pour l’instant. « {older} » cherche plus loin.",
       "close": "Fermer",
       "confirmAccept": "Confirmer",
       "confirmCancel": "Annuler",
@@ -2017,7 +2022,7 @@
           "kept": "Aussi longtemps que le compte ; une session, un jour après son expiration ; un code, une heure après son expiration."
         },
         "knownDevices": {
-          "holds": "Les appareils depuis lesquels le compte s’est connecté, pour les alertes de nouvel appareil : un hachage à clé du navigateur, du système et de la plage réseau de chaque appareil (jamais l’empreinte elle-même), les noms du navigateur et du système, la date de première et de dernière détection, et si sa première connexion a fait l’objet d’une alerte.",
+          "holds": "Les appareils depuis lesquels le compte s’est connecté, pour les alertes de nouvel appareil : un hachage à clé du navigateur, du système et de la plage réseau de chaque appareil (jamais l’empreinte elle-même), les noms du navigateur et du système, la date de première et de dernière détection, si sa première connexion a fait l’objet d’une alerte, et les identifiants des sessions ouvertes par un appareil signalé.",
           "kept": "Un an après la dernière détection de l’appareil ; le fait que le compte s’est déjà connecté, aussi longtemps que le compte."
         },
         "access": {

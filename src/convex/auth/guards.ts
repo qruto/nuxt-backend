@@ -12,7 +12,7 @@ import { assertAgeBeforeCode } from './age-gate.js'
 import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
 import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
 import { markAdministrator } from './administrator.js'
-import { assertNoPluginFields, hideSessionTokens, readSessionHandle } from './admin-routes.js'
+import { assertNoPluginFields, assertOwnSignIn, hideSessionTokens, readSessionHandle, targetOf } from './admin-routes.js'
 import { type AuthHookCtx, type RequestCarrier, requestKey, requestSession, type RequestSession, rewrittenHeaders } from './request-session.js'
 import { authRefusal, withRefusals } from './refusals.js'
 import { settleSecondStep } from './second-step.js'
@@ -502,14 +502,20 @@ const ROUTE_CHECKS: Readonly<Record<string, {
   '/delete-user/callback': {
     then: async (guarded, session) => assertNotSoleOwner(guarded, session.user.id),
   },
-  // What `data` may name: never a field a plugin keeps to its own routes.
-  '/admin/update-user': { then: async ({ request }) => assertNoPluginFields(request.context.options, bodyOf(request)) },
+  // What `data` may name: never a field a plugin keeps to its own routes, nor how another administrator signs in.
+  '/admin/update-user': {
+    then: async ({ request, policy }, session) => {
+      assertNoPluginFields(request.context.options, bodyOf(request))
+      await assertOwnSignIn(request, session.user.id, bodyOf(request), policy.administrators)
+    },
+  },
+  '/admin/set-user-password': { then: async ({ request, policy }, session) => assertOwnSignIn(request, session.user.id, bodyOf(request), policy.administrators) },
   '/admin/create-user': { then: async ({ request }) => assertNoPluginFields(request.context.options, bodyOf(request)) },
   // An administrator deleting an account is held to the same: no workspace left without an owner.
   '/admin/remove-user': {
     then: async (guarded) => {
-      const { userId } = bodyOf(guarded.request)
-      if (typeof userId === 'string' && userId !== '') await assertNotSoleOwner(guarded, userId)
+      const userId = targetOf(bodyOf(guarded.request))
+      if (userId) await assertNotSoleOwner(guarded, userId)
     },
   },
 }

@@ -12,29 +12,7 @@ import type { RequestOrigin } from '../email/templates.js'
 import { preferredLocale } from '../core/locale.js'
 import { cityName } from '../core/place.js'
 import { CLIENT_IP_HEADER } from '../core/proof.js'
-
-/** Browsers by the token their user agent carries, most specific first: Edge and Opera also say Chrome. */
-const BROWSERS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\bEdg(?:e|A|iOS)?\//, 'Edge'],
-  [/\bOPR\//, 'Opera'],
-  [/\b(?:Firefox|FxiOS)\//, 'Firefox'],
-  [/\b(?:Chrome|CriOS)\//, 'Chrome'],
-  [/\bVersion\/\d[^ ]* .*Safari\//, 'Safari'],
-]
-
-/** Systems, most specific first: an iPhone's user agent also says `like Mac OS X`. */
-const SYSTEMS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\b(?:iPhone|iPad|iPod)\b/, 'iOS'],
-  [/\bAndroid\b/, 'Android'],
-  [/\bCrOS\b/, 'ChromeOS'],
-  [/\bMac OS X\b|\bMacintosh\b/, 'macOS'],
-  [/\bWindows\b/, 'Windows'],
-  [/\bLinux\b/, 'Linux'],
-]
-
-function firstMatch(table: ReadonlyArray<readonly [RegExp, string]>, value: string): string | undefined {
-  return table.find(([pattern]) => pattern.test(value))?.[1]
-}
+import { parseUserAgent } from '../core/user-agent.js'
 
 /** A city as a geolocation header names it (URL-encoded on Vercel), or nothing. */
 function cityOf(raw: string | null): string | undefined {
@@ -75,8 +53,7 @@ function headersOf(endpoint: unknown): Headers | undefined {
 
 /** The browser and the system a user agent names, each left out when unknown. */
 function deviceOf(agent: string): RequestOrigin['device'] {
-  const browser = firstMatch(BROWSERS, agent)
-  const os = firstMatch(SYSTEMS, agent)
+  const { browser, os } = parseUserAgent(agent)
   return browser || os ? { ...(browser ? { browser } : {}), ...(os ? { os } : {}) } : undefined
 }
 

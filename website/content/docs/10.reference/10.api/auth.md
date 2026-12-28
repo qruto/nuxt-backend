@@ -231,6 +231,7 @@ interface SignInAlert {
   os?: string
   recovery: boolean // It signed in with the account's recovery code
   sessionId?: string // The session it opened
+  sessionIds?: string[] // Every session the device opened from then on, that one first
 }
 ```
 

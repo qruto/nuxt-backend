@@ -465,6 +465,43 @@ describe('the account fields an administrator may write', () => {
     expect(await refusal(await flow.post('/admin/create-user', { email: 'new@example.com', name: 'New', data }, { cookie: root.cookie }))).toMatchObject({ code: 'invalid_input', data: { field } })
   })
 
+  it.each([
+    ['its email address', '/admin/update-user', { data: { email: 'mine@example.com' } }],
+    ['that its address is confirmed', '/admin/update-user', { data: { name: 'Other', emailVerified: true } }],
+    ['its phone number', '/admin/update-user', { data: { phoneNumber: '+15550100' } }],
+    ['its password', '/admin/set-user-password', { newPassword: 'x'.repeat(16) }],
+  ])('leaves how another administrator signs in theirs: %s', async (_, path, body) => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const other = await flow.signedIn('other@example.com', { role: 'admin' })
+    const before = structuredClone(flow.db)
+    for (const userId of [other.userId, [other.userId]]) {
+      expect(await refusal(await flow.post(path, { userId, ...body }, { cookie: root.cookie }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_target' } })
+    }
+    expect(flow.db.user).toEqual(before.user)
+    expect(flow.db.account).toEqual(before.account)
+  })
+
+  it('still writes another administrator\'s name, and an administrator\'s own address', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const other = await flow.signedIn('other@example.com', { role: 'admin' })
+    expect((await flow.post('/admin/update-user', { userId: other.userId, data: { name: 'Grace' } }, { cookie: root.cookie })).status).toBe(200)
+    expect((await flow.post('/admin/update-user', { userId: root.userId, data: { email: 'root@example.org' } }, { cookie: root.cookie })).status).toBe(200)
+    expect(flow.db.user!.map(user => [user.name, user.email])).toEqual([[expect.any(String), 'root@example.org'], ['Grace', 'other@example.com']])
+  })
+
+  it('tells the old address when an administrator changes it, and nobody when it stays', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@example.com')
+    const told = () => flow.sent.filter(entry => entry.name === 'emailChanged').map(entry => entry.data)
+    for (const data of [{ name: 'Ada L.' }, { email: 'Ada@example.com' }, { email: 'root@example.com' }]) await flow.post('/admin/update-user', { userId: ada.userId, data }, { cookie: root.cookie })
+    expect(told()).toEqual([])
+    expect((await flow.post('/admin/update-user', { userId: ada.userId, data: { email: 'Ada@example.org' } }, { cookie: root.cookie })).status).toBe(200)
+    expect(told()).toEqual([{ email: 'ada@example.com', newEmail: 'ada@example.org' }])
+  })
+
   it('still writes a name, a ban and a role', async () => {
     const flow = await authFlow()
     const root = await flow.signedIn('root@example.com', { role: 'admin' })
