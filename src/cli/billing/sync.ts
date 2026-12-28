@@ -448,8 +448,8 @@ export async function syncBillingCatalog(
       metadata: { interval },
     }), existing, id => recordPlanProduct(ids, key, interval, id))
     if (!found) return
-    // A plan priced per currency gains the currencies its product lacks.
-    if (amounts.length > 1) await addCurrencyPrices(provider, found, prices, productKey, { dryRun, log })
+    // The product gains each currency the catalog prices and it has no price in.
+    await addCurrencyPrices(provider, found, prices, productKey, { dryRun, log })
     await pushPlanTrial(provider, found, productKey, trial, { dryRun, log })
     await attachPlanQuotas(provider, found, productKey, quotasId, { dryRun, log })
   }
@@ -486,8 +486,7 @@ export async function syncBillingCatalog(
       prices,
       ...checkoutFields,
     }), managedProducts.find(item => isManaged(item, key)))
-    // A pack priced per currency gains the currencies its product lacks.
-    if (amounts.length > 1) await addCurrencyPrices(provider, found, prices, key, { dryRun, log })
+    await addCurrencyPrices(provider, found, prices, key, { dryRun, log })
   }
 
   await syncPassProducts(catalog, {

@@ -360,7 +360,7 @@ function catalogTerms(catalog: Catalog, currency: string | undefined): Array<{ k
   return [...plans, ...packs]
 }
 
-/** How one product drifted from the catalog: each price, in a currency both name. */
+/** How one product drifted from the catalog: each price that differs, and each currency the product, priced in others, has none in. */
 function termsDrift(terms: ReturnType<typeof catalogTerms>[number], live: BillingOrganizationState['productByKey'][string]): string[] {
   const prices = live.prices ?? {}
   const values = Object.values(prices)
@@ -369,6 +369,7 @@ function termsDrift(terms: ReturnType<typeof catalogTerms>[number], live: Billin
     const current = code === undefined ? (values.length === 1 ? values[0] : undefined) : prices[code]
     const unit = code ? ` ${code}` : ''
     return current === undefined || current === amount ? [] : [`${terms.key} is priced ${current}${unit}, the catalog ${amount}${unit}`]
+    if (current === undefined && code !== undefined && values.length > 0) return [`${terms.key} has no price in ${code}, the catalog ${amount}${unit}`]
   })
 }
 
@@ -402,7 +403,7 @@ function catalogDriftFinding(catalog: Catalog, state: BillingOrganizationState):
         'billing-catalog-drift',
         'warn',
         `${problems.join('; ')} (prices in the currency's smallest unit): customers pay what the provider has, not what billing.catalog.ts says.`,
-        'Put billing.catalog.ts back to what the provider sells, or rename the key to publish a new product at the catalog\'s price (the provider never rewrites a price that carries orders). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+        'Run `npx nuxt-backend billing sync` to add a missing currency. For a price that differs, put billing.catalog.ts back to what the provider sells, or rename the key to publish a new product at the catalog\'s price (the provider never rewrites a price that carries orders). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
       )]
 }
 
