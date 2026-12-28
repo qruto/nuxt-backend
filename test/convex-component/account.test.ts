@@ -169,6 +169,8 @@ describe('the erasure sweep', () => {
       // The guest tries of the browser it signed up in, another browser's, and the referral tally it kept as a referrer.
       await ctx.db.insert('guestTries', { visitor: 'visitor-of-gone', done: 1, lastAt: now, userId: gone })
       await ctx.db.insert('guestTries', { visitor: 'visitor-of-stays', done: 1, lastAt: now, userId: stays })
+      // Someone its workspace invitation let in while the app was closed.
+      await ctx.db.insert('accessRedemptions', { userId: stays, ticket: 'workspace-invitation', inviterId: gone, at: now })
       await ctx.db.insert('referralTallies', { referrerId: gone, referrals: 2, rewarded: 1 })
       return { gone, stays, personal, solo, shared, bought, received, storageId, partId, decided, onItsStrip }
     })
@@ -217,6 +219,7 @@ describe('the erasure sweep', () => {
     expect(tables.consents).toEqual([expect.objectContaining({ userId: seeded.stays, kind: 'terms' })])
     expect(tables.guestTries).toEqual([expect.objectContaining({ visitor: 'visitor-of-stays', userId: seeded.stays })])
     expect(tables.referralTallies).toEqual([])
+    expect(tables.accessRedemptions).toEqual([expect.objectContaining({ userId: seeded.stays, ticket: 'workspace-invitation' })])
     // The flags on legal hold stay until they expire, the account and its own workspace under the pseudonym.
     expect(tables.aiFlags).toEqual([
       expect.objectContaining({ userId: seeded.stays, owner: seeded.shared }),
@@ -1089,6 +1092,33 @@ describe('the app\'s half', () => {
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/^\[nuxt-backend\] account\.erasure_failed: .*emailContact/))
     expect(JSON.stringify(error.mock.calls)).not.toContain('ada@example.com')
     expect((await activity()).page).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'account.erasure_failed', actor: expect.objectContaining({ kind: 'app' }), subject: null, data: { source: 'emailContact', attempts: ERASURE_ATTEMPTS } })]))
+  })
+
+  test('gives each participant its own tries, whichever failed before it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    billing.forgetAccount.mockRejectedValue(new Error('provider 503'))
+    email.forgetContact.mockRejectedValue(new Error('provider down'))
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: ada.userId })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(billing.forgetAccount).toHaveBeenCalledTimes(ERASURE_ATTEMPTS * (1 + LATE_ROUNDS))
+    expect(email.forgetContact).toHaveBeenCalledTimes(ERASURE_ATTEMPTS * (1 + LATE_ROUNDS))
+  })
+
+  test('leaves an account\'s kept plan alone when its old address is erased', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    billing.forgetAccount.mockRejectedValue(new Error('provider 503'))
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: ada.userId })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    email.forgetContact.mockClear()
+    await t.mutation(makeFunctionReference<'mutation'>('account:forgetEmail'), { email: 'ada@example.com' })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    // The address's own erasure ran whole, and the account's plan still names what is left of it.
+    expect(email.forgetContact).toHaveBeenCalledExactlyOnceWith('ada@example.com')
+    expect(await t.query(components.backend.erasures.failure, { userId: ada.userId })).toMatchObject({ userId: ada.userId, failed: ['billingCustomer'] })
   })
 
   test('keeps the plan of a provider part that gave up, and erases what it named on a retry, the workspaces long gone', async () => {

@@ -18,10 +18,10 @@ const vFailure = accountTables.accountErasureFailures.validator.omit('timer')
 /** Whose erasure: an account's, an address's or a workspace's. */
 const vTarget = vFailure.pick('userId', 'email', 'workspaceId')
 
-/** The kept failure of one account's, address's or workspace's erasure, or `null`. */
+/** The kept failure of one account's, address's or workspace's erasure, or `null`. An address alone never finds an account's: that plan is the account's to finish. */
 async function failureOf(ctx: QueryCtx, { userId, email, workspaceId }: typeof vTarget.type): Promise<Doc<'accountErasureFailures'> | null> {
   if (userId) return ctx.db.query('accountErasureFailures').withIndex('userId', q => q.eq('userId', userId)).first()
-  if (email) return ctx.db.query('accountErasureFailures').withIndex('email', q => q.eq('email', email)).first()
+  if (email) return ctx.db.query('accountErasureFailures').withIndex('email', q => q.eq('email', email)).filter(q => q.eq(q.field('userId'), undefined)).first()
   if (workspaceId) return ctx.db.query('accountErasureFailures').withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)).first()
   return null
 }

@@ -715,7 +715,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
       }
       const done = new Set(args.done ?? [])
       const failed = new Set(args.failed ?? [])
-      const attempt = args.attempt ?? 1
+      let attempt = args.attempt ?? 1
       for (const [source, run] of participantsOf(args)) {
         if (done.has(source) || failed.has(source)) continue
         try {
@@ -732,6 +732,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
           logBackend('error', 'account.erasure_failed', `An account's erasure gave up on its ${source} participant after ${attempt} tries; its plan is kept and tried again later.`, error)
           await ctx.runMutation(refs.account.reportFailure, { source, attempts: attempt, ...await forwarding() })
           failed.add(source)
+          // The next participant has all its tries.
+          attempt = 1
         }
       }
       await settleRound(ctx, args, [...done], [...failed])
