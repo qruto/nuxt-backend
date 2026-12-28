@@ -495,6 +495,9 @@ export async function syncBillingCatalog(
     ensureProduct,
     price: fixedPricesOf,
     currency,
+    provider,
+    dryRun,
+    log,
   })
 
   // Which products are packs: the runtime lets a gift buy only these.
