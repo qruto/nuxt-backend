@@ -46,24 +46,37 @@ describe('component tokens', () => {
 
   it('speaks the three-signal vocabulary: the accent is the ok green', () => {
     expect(defaults['--bk-accent']).toBe(defaults['--bk-ok'])
-    expect(defaults['--bk-accent']).toBe('light-dark(#116632, #4ade80)')
+    expect(defaults['--bk-accent']).toBe('light-dark(#007132, #4ade80)')
     expect(defaults['--bk-on-accent']).toBe('light-dark(#ffffff, #052912)')
-    expect(defaults['--bk-warn']).toBe('light-dark(#6d5600, #facc15)')
-    expect(defaults['--bk-error']).toBe('light-dark(#a1302d, #f87171)')
+    expect(defaults['--bk-warn']).toBe('light-dark(#a73f00, #facc15)')
+    expect(defaults['--bk-error']).toBe('light-dark(#be0013, #f87171)')
   })
 
-  it('shares its lit signals with the website, and keeps the light ones readable on white', () => {
+  it('shares its lit signals and its light hues with the website', () => {
     // The site draws on its own light grounds, with inks of its own
     // (website/app.css maps every --bk-* token onto them).
-    const channel = (hex: string, at: number) => {
-      const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255
-      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-    }
-    for (const token of ['--bk-accent', '--bk-warn', '--bk-error']) {
+    const inks = [...site.matchAll(/--color-(?:green|amber|red)-500:\s*(#[0-9a-f]{6})/g)].map(([, hex]) => hexToOklch(hex!)[2]!)
+    expect(inks).toHaveLength(3)
+    for (const [index, token] of ['--bk-accent', '--bk-warn', '--bk-error'].entries()) {
       const [, light, dark] = defaults[token]!.match(LIGHT_DARK_PAIR)!
-      const luminance = 0.2126 * channel(light!, 1) + 0.7152 * channel(light!, 3) + 0.0722 * channel(light!, 5)
-      expect(1.05 / (luminance + 0.05), `${token} on white`).toBeGreaterThanOrEqual(4.5)
+      expect(Math.abs(hexToOklch(light!)[2]! - inks[index]!), `${token} light hue`).toBeLessThan(1.5)
       expect(site, `${token} dark`).toMatch(new RegExp(`--color-[a-z]+-400:\\s*${dark}\\b`))
+    }
+  })
+
+  it('keeps each light signal readable where the components put it: on the page, and on a tint of itself', () => {
+    const channels = (hex: string) => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
+    const luminance = (rgb: number[]) => {
+      const [red, green, blue] = rgb.map(value => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!
+    }
+    const page = channels('#f4f4f5')
+    for (const token of ['--bk-accent', '--bk-warn', '--bk-error']) {
+      const signal = channels(defaults[token]!.match(LIGHT_DARK_PAIR)![1]!)
+      const tint = signal.map((value, at) => value * 0.15 + page[at]! * 0.85)
+      expect((luminance(tint) + 0.05) / (luminance(signal) + 0.05), `${token} on its 15% tint over a light grey page`).toBeGreaterThanOrEqual(4.5)
+      // White text on the filled button.
+      expect(1.05 / (luminance(signal) + 0.05), `white on ${token}`).toBeGreaterThanOrEqual(4.5)
     }
   })
 

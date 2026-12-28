@@ -21,9 +21,12 @@
     /* Package default: the three-signal vocabulary, not a brand colour. Green
        is "go", so it is both the accent (primary actions, focus rings) and the
        ok tone; yellow warns; red is the error. Each fixed colour is a
-       `light-dark()` pair: a deep shade for light pages, and the lit signal
-       the website shows too for dark ones, so the same signal reads as text
-       on either background.
+       `light-dark()` pair, and dark pages get the lit signal the website
+       shows too. Light pages get the website's light hues: a clear green, a
+       clear red, and a burnt orange to warn, since a yellow dark enough to
+       read turns olive. Each is the most vivid shade that still reads as
+       text (4.5:1) on a 15% tint of itself over a light grey page, where a
+       banner or a badge puts it.
 
        The components never set `color-scheme`: the app owns it. Declare
        `color-scheme: light dark` (or `dark`) on the app root and every pair
@@ -37,7 +40,7 @@
        onto its own palette through the `.bk-depth` bridge in website/app.css
        (`--bk-accent: var(--ok)` …), the second rung of the customization
        ladder. Apps do the same: override, don't edit. */
-    --bk-accent: light-dark(#116632, #4ade80);
+    --bk-accent: light-dark(#007132, #4ade80);
     --bk-on-accent: light-dark(#ffffff, #052912);
     /* The page's own text colour: `currentColor`, not `inherit`, which a
        custom property cannot hand to a `color-mix()` or a background. */
@@ -45,9 +48,9 @@
     --bk-muted: color-mix(in srgb, currentColor 55%, transparent);
     --bk-edge: color-mix(in srgb, currentColor 18%, transparent);
     --bk-surface: color-mix(in srgb, currentColor 5%, transparent);
-    --bk-error: light-dark(#a1302d, #f87171);
-    --bk-ok: light-dark(#116632, #4ade80);
-    --bk-warn: light-dark(#6d5600, #facc15);
+    --bk-error: light-dark(#be0013, #f87171);
+    --bk-ok: light-dark(#007132, #4ade80);
+    --bk-warn: light-dark(#a73f00, #facc15);
     /* Cards, banners and messages. */
     --bk-radius: 8px;
     /* Buttons and inputs: pills. A multi-line field keeps the card corners. */
@@ -110,10 +113,10 @@
   @media (color-gamut: p3) {
     @supports (color: color(display-p3 0 0 0)) {
       :root {
-        --bk-accent: light-dark(color(display-p3 0.0431 0.4148 0.1546), color(display-p3 0.1468 0.9102 0.3985));
-        --bk-ok: light-dark(color(display-p3 0.0431 0.4148 0.1546), color(display-p3 0.1468 0.9102 0.3985));
-        --bk-warn: light-dark(color(display-p3 0.4201 0.3386 0.0346), color(display-p3 0.9683 0.8021 0.1389));
-        --bk-error: light-dark(color(display-p3 0.6572 0.0638 0.0969), color(display-p3 0.9873 0.3890 0.3935));
+        --bk-accent: light-dark(color(display-p3 0.0513 0.4551 0.1614), color(display-p3 0.1468 0.9102 0.3985));
+        --bk-ok: light-dark(color(display-p3 0.0513 0.4551 0.1614), color(display-p3 0.1468 0.9102 0.3985));
+        --bk-warn: light-dark(color(display-p3 0.6231 0.2566 0.0433), color(display-p3 0.9683 0.8021 0.1389));
+        --bk-error: light-dark(color(display-p3 0.7026 0.0715 0.0897), color(display-p3 0.9873 0.3890 0.3935));
       }
     }
   }
@@ -121,10 +124,10 @@
   @media (color-gamut: rec2020) {
     @supports (color: color(rec2020 0 0 0)) {
       :root {
-        --bk-accent: light-dark(color(rec2020 0.0472 0.3714 0.0115), color(rec2020 0.1584 0.9331 0.0651));
-        --bk-ok: light-dark(color(rec2020 0.0472 0.3714 0.0115), color(rec2020 0.1584 0.9331 0.0651));
-        --bk-warn: light-dark(color(rec2020 0.3406 0.2817 0.0119), color(rec2020 0.9099 0.7830 0.0764));
-        --bk-error: light-dark(color(rec2020 0.5544 0.0597 0.0131), color(rec2020 0.9849 0.2196 0.1954));
+        --bk-accent: light-dark(color(rec2020 0.0729 0.4117 0.0139), color(rec2020 0.1584 0.9331 0.0651));
+        --bk-ok: light-dark(color(rec2020 0.0729 0.4117 0.0139), color(rec2020 0.1584 0.9331 0.0651));
+        --bk-warn: light-dark(color(rec2020 0.5132 0.2241 0.0153), color(rec2020 0.9099 0.7830 0.0764));
+        --bk-error: light-dark(color(rec2020 0.5920 0.0877 0.0151), color(rec2020 0.9849 0.2196 0.1954));
       }
     }
   }
