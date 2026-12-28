@@ -181,6 +181,8 @@ const vGiftRow = v.object({
   recipientChanges: v.optional(v.number()),
   // When the purchaser last changed the address: what the limit per address counts an older gift by.
   addressedAt: v.optional(v.number()),
+  // When a person signed up with it as their ticket while the app was closed: it admits one.
+  admittedAt: v.optional(v.number()),
   // The one reminder, a week after delivery.
   remindedAt: v.optional(v.number()),
   // A pass once claimed: when it began and ends, the ending notice and the

@@ -22,7 +22,7 @@ export const ACCESS_PHASES = ['early-access', 'invite-only', 'public'] as const 
  * - `invitation`: an administrator invited the address (`access.admit`, the Access tab).
  * - `waitlist`: an administrator admitted the address's waitlist entry.
  * - `workspace-invitation`: a pending, unexpired invitation to a workspace.
- * - `gift`: a paid, unclaimed gift addressed to it.
+ * - `gift`: a paid, unclaimed gift addressed to it that admitted nobody yet.
  * - `domain`: its domain is one of the `access.domains` key.
  * - `administrator`: an administrator created the account.
  */

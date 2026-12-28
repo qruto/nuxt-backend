@@ -105,23 +105,23 @@ async function workspaceInviter(ctx: QueryCtx, email: string, now: number, { wor
   return null
 }
 
-/** Whether a paid gift waits for the address, unclaimed. */
-async function giftWaiting(ctx: QueryCtx, email: string): Promise<boolean> {
+/** A paid gift that waits for the address, unclaimed, and has admitted nobody yet: a gift is one ticket, however often its address changes. */
+async function giftWaiting(ctx: QueryCtx, email: string): Promise<Id<'billingGifts'> | null> {
   // Only a gift that has been delivered: one the purchaser dated for later admits nobody yet.
   for await (const gift of ctx.db.query('billingGifts').withIndex('recipientEmail_status', q => q.eq('recipientEmail', email).eq('status', 'paid'))) {
-    if (gift.deliveredAt !== undefined || gift.deliverAt === undefined) return true
+    if (gift.admittedAt === undefined && (gift.deliveredAt !== undefined || gift.deliverAt === undefined)) return gift._id
   }
-  return false
+  return null
 }
 
 /** A ticket the address holds without typing anything: the order a sign-up takes them in. */
-async function addressTicket(ctx: QueryCtx, email: string, now: number, rules: MemberRules): Promise<{ kind: AccessTicket, label?: string, admission?: Doc<'accessAdmissions'>, inviterId?: string } | null> {
+async function addressTicket(ctx: QueryCtx, email: string, now: number, rules: MemberRules): Promise<{ kind: AccessTicket, label?: string, admission?: Doc<'accessAdmissions'>, inviterId?: string, giftId?: Id<'billingGifts'> } | null> {
   const admission = await liveAdmission(ctx, email, now)
   if (admission) return { kind: admission.source, ...(admission.label ? { label: admission.label } : {}), admission }
   const inviterId = await workspaceInviter(ctx, email, now, rules)
   if (inviterId) return { kind: 'workspace-invitation', inviterId }
-  if (await giftWaiting(ctx, email)) return { kind: 'gift' }
-  return null
+  const giftId = await giftWaiting(ctx, email)
+  return giftId ? { kind: 'gift', giftId } : null
 }
 
 /** The phase an administrator stored, or `null` while the app's first phase holds. */
@@ -196,6 +196,7 @@ export const redeem = mutation({
     const held = await addressTicket(ctx, email, now, rules)
     if (held) {
       if (held.admission) await ctx.db.patch('accessAdmissions', held.admission._id, { usedAt: now })
+      if (held.giftId) await ctx.db.patch('billingGifts', held.giftId, { admittedAt: now })
       if (held.kind === 'waitlist') await markJoined(ctx, email)
       return await record(held.kind, held.label, held.inviterId ? { inviterId: held.inviterId } : {})
     }

@@ -273,6 +273,20 @@ describe('the gate', () => {
     expect(await t.query(admissionRef, { email: 'gifted@resend.dev' })).toMatchObject({ ticket: null })
   })
 
+  test('a gift admits one new person, however often its address changes', async () => {
+    const { gifts } = components.backend
+    const giftId = await t.mutation(gifts.create, { recipientEmail: 'first@resend.dev', purchaserUserId: 'u1', productIds: ['prod_pack'] } as never) as string
+    await t.mutation(gifts.markPaid, { giftId, billingOrderId: 'order_1' } as never)
+    await t.mutation(gifts.markDelivered, { giftId })
+    // A mistyped address, corrected before anyone signed up, costs nothing.
+    await t.mutation(gifts.setRecipient, { giftId, recipientEmail: 'second@resend.dev' } as never)
+    expect(await t.query(admissionRef, { email: 'first@resend.dev' })).toMatchObject({ ticket: null })
+    expect(await t.mutation(redeemRef, { email: 'second@resend.dev', ticket: 'gift' })).toEqual({ ticket: 'gift' })
+    await t.mutation(gifts.setRecipient, { giftId, recipientEmail: 'third@resend.dev' } as never)
+    expect(await t.query(admissionRef, { email: 'third@resend.dev' })).toMatchObject({ ticket: null })
+    expect(await t.mutation(redeemRef, { email: 'third@resend.dev', ticket: 'gift' })).toMatchObject({ refused: 'unknown' })
+  })
+
   test('one account\'s workspace invitations admit ten new addresses, and the people they admitted admit nobody', async () => {
     const invite = (email: string, inviterId: string) => t.mutation(components.backend.adapter.create, { input: { model: 'invitation', data: { organizationId: `w-${inviterId}`, email, role: 'member', status: 'pending', expiresAt: Date.now() + 60_000, createdAt: Date.now(), inviterId } } } as never)
     for (let index = 0; index < 11; index++) await invite(`friend-${index}@resend.dev`, 'alice')

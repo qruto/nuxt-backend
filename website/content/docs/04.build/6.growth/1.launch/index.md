@@ -75,7 +75,7 @@ In a closed phase, a new person needs a ticket. Each of these is one:
 | An invitation by address | [An administrator](/docs/build/growth/launch/invites#invite-people-by-address) |
 | An admitted place on the waitlist | [A wave](/docs/build/growth/launch/waitlist#admit-in-waves) |
 | An invitation to a workspace | [A member](/docs/build/auth/workspaces#invite-people), for up to ten new people |
-| A gift | [Someone who paid for it](/docs/build/growth/offers/gifts) |
+| A gift | [Someone who paid for it](/docs/build/growth/offers/gifts), for one new person |
 | An address on one of your domains | `domains` |
 
 Each account can bring up to ten new people through workspace invitations. Someone a member brought in, through one or through [a member's link](/docs/build/growth/launch/invites#let-members-bring-friends), can bring nobody. To change the number, set `workspaceInvitations` under `access`. With `false`, these invitations let no new person in.
