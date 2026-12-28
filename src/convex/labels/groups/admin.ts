@@ -663,6 +663,7 @@ const ADMIN_LABELS = {
       other: 'Other',
     },
     notices: 'Notices',
+    more: 'Not every report is shown here. Your decision closes them all.',
     notifier: 'From {name}, {email}',
     anonymous: 'Sent without a name',
     signedBy: 'Signed by {name}',

@@ -7442,6 +7442,24 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         } | null,
         Name
       >;
+      closeDecided: FunctionReference<
+        "mutation",
+        "internal",
+        { decision: string; hinted?: boolean; notices?: Array<string> },
+        {
+          action: "hidden" | "dismissed";
+          closed: number;
+          more: boolean;
+          notifiers: Array<{
+            email: string;
+            locale?: string;
+            name?: string;
+            url?: string;
+          }>;
+          reason: string;
+        } | null,
+        Name
+      >;
       decide: FunctionReference<
         "mutation",
         "internal",
@@ -7459,6 +7477,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         {
           decisionId: string;
+          more: boolean;
           notice: boolean;
           notifiers: Array<{
             email: string;
@@ -7590,6 +7609,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             crime: { at: number; by: string; note?: string } | null;
             id: string;
             intimateAt: number | null;
+            more: boolean;
             notices: Array<{
               createdAt: number;
               crime: { at: number; by: string; note?: string } | null;

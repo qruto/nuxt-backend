@@ -1264,6 +1264,7 @@
           "other": "Autre"
         },
         "notices": "Notifications",
+        "more": "Tous les signalements ne sont pas affichés ici. Votre décision les clôt tous.",
         "notifier": "De {name}, {email}",
         "anonymous": "Envoyé sans nom",
         "signedBy": "Signé par {name}",

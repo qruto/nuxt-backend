@@ -1465,6 +1465,7 @@
   "admin.reports.reasons.spam": [],
   "admin.reports.reasons.other": [],
   "admin.reports.notices": [],
+  "admin.reports.more": [],
   "admin.reports.notifier": ["email", "name"],
   "admin.reports.anonymous": [],
   "admin.reports.signedBy": ["name"],

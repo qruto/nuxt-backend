@@ -1,7 +1,8 @@
-import { v } from 'convex/values'
+import { getDocumentSize, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
+import { readWithin } from '../../core/read-within.js'
 import { vReportView } from '../../ai/reports/validators.js'
 import { ERASED_PREFIX } from './parties.js'
 import { vDecisionAction, vDecisionGround, vReportReason } from './schema.js'
@@ -23,8 +24,20 @@ export const REPORTS_CONSOLE_ROWS = 100
 /** The most reports of one subject the tab tallies. */
 const SUBJECT_REPORTS_READ = 200
 
-/** The most open reports one decision closes: the rate limits keep a subject far below it. */
-const SUBJECT_CLOSE_MAX = 1000
+const MIB = 1024 * 1024
+
+/**
+ * The most bytes of reports one read of the tab takes for its subjects, and
+ * of each list of the notices on their own. A notice may hold 16 KiB, so a
+ * flood of them would otherwise fail the whole read, and hide every request
+ * with a deadline.
+ */
+const SUBJECTS_BYTES = 6 * MIB
+const UNPLACED_BYTES = 2 * MIB
+
+/** The most open reports one transaction of a decision closes, and their bytes: the rest close in the next ones, each with its emails. */
+export const CLOSE_BATCH = 50
+const CLOSE_BYTES = 2 * MIB
 
 const vSubject = v.object({ table: v.string(), id: v.string() })
 const vNotifier = v.object({ name: v.optional(v.string()), email: v.optional(v.string()), locale: v.optional(v.string()) })
@@ -48,15 +61,19 @@ async function openSubject(ctx: MutationCtx, subject: { table: string, id: strin
     const id = await ctx.db.insert('reportSubjects', { table: subject.table, subjectId: subject.id, status: 'open', open: 0, updatedAt: now })
     return (await ctx.db.get('reportSubjects', id))!
   }
-  if (row.status !== 'open') await reopen(ctx, row, now)
+  // Its decision covers every report from before: the count and the 48-hour clock start again.
+  if (row.status !== 'open') await ctx.db.patch('reportSubjects', row._id, { status: 'open', open: 0, intimateAt: undefined, updatedAt: now })
   return (await ctx.db.get('reportSubjects', row._id))!
 }
 
-/** Reopen a decided subject, counting the reports still open on it and the clock of its oldest intimate-image request. */
-async function reopen(ctx: MutationCtx, row: Doc<'reportSubjects'>, now: number): Promise<void> {
-  const open = await ctx.db.query('reports').withIndex('subject_status', q => q.eq('subject', row._id).eq('status', 'open')).take(SUBJECT_CLOSE_MAX)
-  const intimate = open.filter(report => report.reason === 'intimate').map(report => report.createdAt)
-  await ctx.db.patch('reportSubjects', row._id, { status: 'open', open: open.length, intimateAt: intimate.length ? Math.min(...intimate) : undefined, updatedAt: now })
+/**
+ * When a subject was last decided, by its latest decision's creation time;
+ * 0 before any. Every report from before it is closed, or about to be: a
+ * decision over many closes them in batches.
+ */
+async function decidedAt(ctx: QueryCtx, subject: Doc<'reportSubjects'>): Promise<number> {
+  const decision = subject.decisionId ? await ctx.db.get('reportDecisions', subject.decisionId) : null
+  return decision?._creationTime ?? 0
 }
 
 /** Count one more open report on a subject, starting the 48-hour clock for an intimate-image request. */
@@ -78,7 +95,8 @@ export const fileReport = mutation({
   handler: async (ctx, { subject, reporterId, reason, details }) => {
     const row = await openSubject(ctx, subject)
     const now = Date.now()
-    const mine = await ctx.db.query('reports').withIndex('reporterId_subject_status', q => q.eq('reporterId', reporterId).eq('subject', row._id).eq('status', 'open')).first()
+    const since = await decidedAt(ctx, row)
+    const mine = await ctx.db.query('reports').withIndex('reporterId_subject_status', q => q.eq('reporterId', reporterId).eq('subject', row._id).eq('status', 'open').gt('_creationTime', since)).first()
     if (mine) {
       await ctx.db.patch('reports', mine._id, { reason, details })
       if (reason === 'intimate' && row.intimateAt === undefined) await ctx.db.patch('reportSubjects', row._id, { intimateAt: now })
@@ -89,11 +107,6 @@ export const fileReport = mutation({
     return null
   },
 })
-
-/** The open notices on their own that name a subject: the ones its decision closes. */
-function hintedNotices(ctx: QueryCtx, subject: { table: string, id: string }): Promise<Doc<'reports'>[]> {
-  return ctx.db.query('reports').withIndex('hint_status', q => q.eq('hint.table', subject.table).eq('hint.id', subject.id).eq('status', 'open')).take(SUBJECT_CLOSE_MAX)
-}
 
 /**
  * A notice from the public form. The subject it names comes from anyone, so
@@ -148,16 +161,26 @@ function reportView(row: Doc<'reports'>) {
 /** A notice on its own as the Reports tab shows it, with the subject it names for the app to check. */
 const vUnplacedView = vReportView.extend({ hint: v.union(vSubject, v.null()) })
 
+/** Two reads of the same rows as one list, the first one's first. */
+function merged(first: Doc<'reports'>[], second: Doc<'reports'>[]): Doc<'reports'>[] {
+  const seen = new Set(first.map(row => row._id))
+  return [...first, ...second.filter(row => !seen.has(row._id))]
+}
+
+/** The open intimate-image removal requests on a subject, or on none, oldest first, filed after `since`. */
+function removalRequests(ctx: QueryCtx, subject: Id<'reportSubjects'> | undefined, since = 0) {
+  return ctx.db.query('reports').withIndex('kind_status_subject_reason', q => q.eq('kind', 'notice').eq('status', 'open').eq('subject', subject).eq('reason', 'intimate').gt('_creationTime', since))
+}
+
 /**
  * The open notices nobody placed on a subject yet: intimate-image removal
  * requests oldest first, read on their own so no other notices crowd their
  * 48-hour clocks out, then the newest of the rest.
  */
 async function unplacedRows(ctx: QueryCtx): Promise<Doc<'reports'>[]> {
-  const intimate = await ctx.db.query('reports').withIndex('kind_status_subject_reason', q => q.eq('kind', 'notice').eq('status', 'open').eq('subject', undefined).eq('reason', 'intimate')).take(REPORTS_CONSOLE_ROWS)
-  const newest = await ctx.db.query('reports').withIndex('kind_status_subject', q => q.eq('kind', 'notice').eq('status', 'open').eq('subject', undefined)).order('desc').take(REPORTS_CONSOLE_ROWS)
-  const seen = new Set(intimate.map(row => row._id))
-  return [...intimate, ...newest.filter(row => !seen.has(row._id))]
+  const requests = await readWithin(removalRequests(ctx, undefined), REPORTS_CONSOLE_ROWS, UNPLACED_BYTES)
+  const newest = await readWithin(ctx.db.query('reports').withIndex('kind_status_subject', q => q.eq('kind', 'notice').eq('status', 'open').eq('subject', undefined)).order('desc'), REPORTS_CONSOLE_ROWS, UNPLACED_BYTES)
+  return merged(requests, newest)
 }
 
 /** The open notices on their own, with the link and the subject each names, for the app to place on the subject it decides. */
@@ -167,13 +190,27 @@ export const unplacedNotices = query({
   handler: async ctx => (await unplacedRows(ctx)).map(row => ({ id: row._id as string, url: row.url ?? null, hint: row.hint ?? null })),
 })
 
-/** A subject's open reports, newest first, and the reasons they give, tallied. */
-async function subjectReports(ctx: QueryCtx, subject: Id<'reportSubjects'>) {
-  const rows = await ctx.db.query('reports').withIndex('subject_status', q => q.eq('subject', subject).eq('status', 'open')).order('desc').take(SUBJECT_REPORTS_READ)
+/**
+ * A subject's open reports within `bytes`: the removal requests first, so
+ * nothing crowds them out, then the newest, with the reasons they give,
+ * tallied. `more` says that others are open which neither shows.
+ */
+async function subjectReports(ctx: QueryCtx, subject: Doc<'reportSubjects'>, bytes: number) {
+  const since = await decidedAt(ctx, subject)
+  const requests = await readWithin(removalRequests(ctx, subject._id, since), REPORTS_CONSOLE_ROWS, bytes / 2)
+  const newest = await readWithin(ctx.db.query('reports').withIndex('subject_status', q => q.eq('subject', subject._id).eq('status', 'open').gt('_creationTime', since)).order('desc'), SUBJECT_REPORTS_READ, bytes / 2)
+  const rows = merged(requests, newest)
   const reasons: Record<string, number> = {}
   for (const row of rows) reasons[row.reason] = (reasons[row.reason] ?? 0) + 1
-  return { reasons, notices: rows.filter(row => row.kind === 'notice').map(reportView) }
+  return {
+    view: { reasons, notices: rows.filter(row => row.kind === 'notice').map(reportView), more: rows.length < subject.open },
+    // A request among the newest was read twice.
+    read: bytesOf(requests) + bytesOf(newest),
+  }
 }
+
+/** How many bytes some reports hold. */
+const bytesOf = (rows: Doc<'reports'>[]): number => rows.reduce((sum, row) => sum + getDocumentSize(row), 0)
 
 /**
  * The Reports tab: the open subjects (intimate-image requests first, by
@@ -189,6 +226,7 @@ export const reportsConsole = query({
       open: v.number(),
       reasons: v.record(v.string(), v.number()),
       notices: v.array(vReportView),
+      more: v.boolean(),
       intimateAt: v.union(v.number(), v.null()),
       crime: v.union(vCrime, v.null()),
       updatedAt: v.number(),
@@ -205,13 +243,14 @@ export const reportsConsole = query({
   handler: async (ctx) => {
     const clocked = await ctx.db.query('reportSubjects').withIndex('status_intimateAt', q => q.eq('status', 'open').gt('intimateAt', 0)).take(REPORTS_CONSOLE_ROWS)
     const reported = await ctx.db.query('reportSubjects').withIndex('status_open', q => q.eq('status', 'open')).order('desc').take(REPORTS_CONSOLE_ROWS)
-    const seen = new Set<string>()
+    const rows = [...new Map([...clocked, ...reported].filter(row => row.open > 0).map(row => [row._id, row])).values()].slice(0, REPORTS_CONSOLE_ROWS)
     const subjects = []
-    for (const row of [...clocked, ...reported]) {
-      if (seen.has(row._id) || subjects.length >= REPORTS_CONSOLE_ROWS || row.open === 0) continue
-      seen.add(row._id)
-      const { reasons, notices } = await subjectReports(ctx, row._id)
-      subjects.push({ table: row.table, id: row.subjectId, open: row.open, reasons, notices, intimateAt: row.intimateAt ?? null, crime: row.crime ?? null, updatedAt: row.updatedAt })
+    let bytes = SUBJECTS_BYTES
+    for (const [index, row] of rows.entries()) {
+      // An even share of what is left, so one flooded subject leaves room for the others, and a small one leaves them its rest.
+      const { view, read } = await subjectReports(ctx, row, Math.max(bytes / (rows.length - index), 1))
+      bytes -= read
+      subjects.push({ table: row.table, id: row.subjectId, open: row.open, ...view, intimateAt: row.intimateAt ?? null, crime: row.crime ?? null, updatedAt: row.updatedAt })
     }
     const unplaced = await unplacedRows(ctx)
     const appeals = []
@@ -231,13 +270,17 @@ export const reportsConsole = query({
   },
 })
 
-/** What the app acts on after a decision: each notifier with an address, whether an intimate-image removal request was among them, and whether any notice was. */
+/** Who to tell the outcome of what one transaction closed: each notifier with an address. */
+const vNotifiers = v.array(v.object({ email: v.string(), name: v.optional(v.string()), locale: v.optional(v.string()), url: v.optional(v.string()) }))
+
+/** What the app acts on after a decision: whether an intimate-image removal request was among what it covers, whether any notice was, how many reports it closed or will, who to tell so far, and whether more wait for `closeDecided`. */
 const vDecided = v.object({
   decisionId: v.string(),
   reports: v.number(),
-  notifiers: v.array(v.object({ email: v.string(), name: v.optional(v.string()), locale: v.optional(v.string()), url: v.optional(v.string()) })),
+  notifiers: vNotifiers,
   removal: v.boolean(),
   notice: v.boolean(),
+  more: v.boolean(),
 })
 
 /** Whether it is an intimate-image removal request: the public form's notice, which it takes only signed. A one-click report asks for no removal. */
@@ -245,14 +288,9 @@ function isRemovalRequest(row: Doc<'reports'>): boolean {
   return row.kind === 'notice' && row.reason === 'intimate'
 }
 
-/** Close a list of open reports with an outcome; answers what their emails need. */
-async function closeReports(ctx: MutationCtx, rows: Doc<'reports'>[], outcome: 'hidden' | 'dismissed', at: number) {
-  for (const row of rows) await ctx.db.patch('reports', row._id, { status: 'closed', outcome, closedAt: at })
-  return {
-    notifiers: rows.flatMap(notifierOf),
-    removal: rows.some(isRemovalRequest),
-    notice: rows.some(row => row.kind === 'notice'),
-  }
+/** Close open reports with their decision's outcome, on its subject when it has one. */
+async function closeReports(ctx: MutationCtx, rows: Doc<'reports'>[], { subject, action, at }: Pick<Doc<'reportDecisions'>, 'subject' | 'action' | 'at'>): Promise<void> {
+  for (const row of rows) await ctx.db.patch('reports', row._id, { ...(subject ? { subject } : {}), status: 'closed', outcome: action, closedAt: at })
 }
 
 /** Who to tell a notice's outcome: its notifier, when they gave an address. */
@@ -272,28 +310,70 @@ async function unplacedNotice(ctx: QueryCtx, notice: string): Promise<Doc<'repor
 /** A decision as it is kept. */
 type DecisionFields = Pick<Doc<'reportDecisions'>, 'action' | 'reason' | 'ground' | 'by' | 'at' | 'authorId' | 'appealTokenHash'>
 
+/** What a decision covers beside the subject's own reports: the notices on their own that name it (`hinted`), and the ones the app placed on it. */
+interface Placed {
+  hinted: boolean
+  notices: string[]
+}
+
+/** The open notices on their own that name a subject, filed up to `until`, oldest first. */
+function hintedNotices(ctx: QueryCtx, subject: Doc<'reportSubjects'> | { table: string, subjectId: string }, until = Infinity) {
+  return ctx.db.query('reports').withIndex('hint_status', q => q.eq('hint.table', subject.table).eq('hint.id', subject.subjectId).eq('status', 'open').lte('_creationTime', until))
+}
+
 /**
- * Decide a subject: close its open reports, the notices on their own that
- * name it (`hinted`) and the ones the app placed on it, keep the decision,
- * and mark the subject decided.
+ * One batch of the open reports a decision covers, none filed after it: the
+ * notices the app placed first, intimate-image requests at their head, then
+ * the subject's own, then the ones that name it.
  */
-async function decideSubject(ctx: MutationCtx, subject: { table: string, id: string }, { hinted, notices }: { hinted: boolean, notices: string[] }, decision: DecisionFields) {
-  const placed = hinted ? (await hintedNotices(ctx, subject)).filter(row => !row.subject) : []
-  for (const id of notices.slice(0, 100)) {
-    const found = await unplacedNotice(ctx, id)
-    if (found && !placed.some(row => row._id === found._id)) placed.push(found)
+async function coveredReports(ctx: QueryCtx, subject: Doc<'reportSubjects'>, { hinted, notices }: Placed, until: number): Promise<{ rows: Doc<'reports'>[], more: boolean }> {
+  async function* covered(): AsyncGenerator<Doc<'reports'>> {
+    const seen = new Set<string>()
+    for (const id of notices) {
+      const row = await unplacedNotice(ctx, id)
+      if (!row || row._creationTime > until) continue
+      seen.add(row._id)
+      yield row
+    }
+    yield* ctx.db.query('reports').withIndex('subject_status', q => q.eq('subject', subject._id).eq('status', 'open').lte('_creationTime', until))
+    if (!hinted) return
+    for await (const row of hintedNotices(ctx, subject, until)) if (!seen.has(row._id)) yield row
   }
-  const row = await subjectOf(ctx, subject) ?? (placed.length ? await openSubject(ctx, subject) : null)
+  // One past the batch, unread by it, tells whether more wait.
+  const rows = await readWithin(covered(), CLOSE_BATCH + 1, CLOSE_BYTES)
+  const more = rows.length > CLOSE_BATCH || bytesOf(rows) >= CLOSE_BYTES
+  return { rows: rows.slice(0, CLOSE_BATCH), more }
+}
+
+/**
+ * Decide a subject: keep the decision, mark the subject decided, and close
+ * a first batch of the reports it covers. The decision stands at once,
+ * however many there are; `closeDecided` closes the rest.
+ */
+async function decideSubject(ctx: MutationCtx, subject: { table: string, id: string }, placed: Placed, decision: DecisionFields) {
+  const hint = placed.hinted ? await hintedNotices(ctx, { table: subject.table, subjectId: subject.id }).first() : null
+  const row = await subjectOf(ctx, subject) ?? (hint || placed.notices.length ? await openSubject(ctx, subject) : null)
   if (!row) return null
-  const open = await ctx.db.query('reports').withIndex('subject_status', q => q.eq('subject', row._id).eq('status', 'open')).take(SUBJECT_CLOSE_MAX)
-  for (const found of placed) {
-    await ctx.db.patch('reports', found._id, { subject: row._id })
-    open.push(found)
-  }
-  const closed = await closeReports(ctx, open, decision.action, decision.at)
+  const since = await decidedAt(ctx, row)
+  const { rows, more } = await coveredReports(ctx, row, placed, Infinity)
   const decisionId = await ctx.db.insert('reportDecisions', { subject: row._id, ...decision })
+  await closeReports(ctx, rows, { subject: row._id, ...decision })
   await ctx.db.patch('reportSubjects', row._id, { status: decision.action, open: 0, intimateAt: undefined, decisionId, updatedAt: decision.at })
-  return { decisionId: decisionId as string, reports: open.length, ...closed }
+  return {
+    decisionId: decisionId as string,
+    reports: Math.max(rows.length, row.open),
+    notifiers: rows.flatMap(notifierOf),
+    // Asked of what waits for a later batch too: a flood must not hide a signed request.
+    removal: rows.some(isRemovalRequest) || (more && await waitsForRemoval(ctx, row, placed, since)),
+    notice: rows.some(row => row.kind === 'notice'),
+    more,
+  }
+}
+
+/** Whether an intimate-image removal request is still open among what a decision covers. */
+async function waitsForRemoval(ctx: QueryCtx, subject: Doc<'reportSubjects'>, { hinted }: Placed, since: number): Promise<boolean> {
+  if (await removalRequests(ctx, subject._id, since).first()) return true
+  return hinted && await ctx.db.query('reports').withIndex('hint_status_reason', q => q.eq('hint.table', subject.table).eq('hint.id', subject.subjectId).eq('status', 'open').eq('reason', 'intimate')).first() !== null
 }
 
 /**
@@ -322,9 +402,29 @@ export const decide = mutation({
     if (subject) return decideSubject(ctx, subject, { hinted: hinted ?? false, notices: notices ?? [] }, { action, reason, ground, by, at, ...(authorId ? { authorId } : {}), ...(appealTokenHash ? { appealTokenHash } : {}) })
     const row = notice ? await unplacedNotice(ctx, notice) : null
     if (!row) return null
-    const closed = await closeReports(ctx, [row], action, at)
+    await closeReports(ctx, [row], { action, at })
     const decisionId = await ctx.db.insert('reportDecisions', { notice: row._id, action, reason, ground, by, at })
-    return { decisionId, reports: 1, ...closed }
+    return { decisionId, reports: 1, notifiers: notifierOf(row), removal: isRemovalRequest(row), notice: true, more: false }
+  },
+})
+
+/**
+ * Close the next batch of the reports a decision covers: only those filed
+ * before it, so what comes after it stays open for the next decision.
+ * Answers who to tell, with the outcome and its reason, and whether more
+ * wait; `null` once the decision is gone.
+ */
+export const closeDecided = mutation({
+  args: { decision: v.string(), hinted: v.optional(v.boolean()), notices: v.optional(v.array(v.string())) },
+  returns: v.union(v.object({ action: vDecisionAction, reason: v.string(), notifiers: vNotifiers, closed: v.number(), more: v.boolean() }), v.null()),
+  handler: async (ctx, { decision: decisionId, hinted, notices }) => {
+    const id = ctx.db.normalizeId('reportDecisions', decisionId)
+    const decision = id ? await ctx.db.get('reportDecisions', id) : null
+    const subject = decision?.subject ? await ctx.db.get('reportSubjects', decision.subject) : null
+    if (!decision || !subject) return null
+    const { rows, more } = await coveredReports(ctx, subject, { hinted: hinted ?? false, notices: notices ?? [] }, decision._creationTime)
+    await closeReports(ctx, rows, decision)
+    return { action: decision.action, reason: decision.reason, notifiers: rows.flatMap(notifierOf), closed: rows.length, more }
   },
 })
 
@@ -340,8 +440,8 @@ export const flagCrime = mutation({
         await ctx.db.patch('reportSubjects', row._id, { crime, updatedAt: crime.at })
         return true
       }
-      // A subject only notices on their own name: the flag goes on each of them.
-      const hinted = (await hintedNotices(ctx, subject)).filter(notice => !notice.subject)
+      // A subject only notices on their own name: the flag goes on them, the newest where there are more than the tab lists.
+      const hinted = await readWithin(hintedNotices(ctx, { table: subject.table, subjectId: subject.id }).order('desc'), REPORTS_CONSOLE_ROWS, UNPLACED_BYTES)
       for (const notice of hinted) await ctx.db.patch('reports', notice._id, { crime })
       return hinted.length > 0
     }

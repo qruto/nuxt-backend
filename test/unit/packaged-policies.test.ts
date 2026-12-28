@@ -97,6 +97,7 @@ const EXPECTED: Record<string, string> = {
   chooseStorage: 'user+sensitive',
   claimGift: 'user+sensitive',
   claimReferral: 'user+sensitive',
+  closeReports: 'internal',
   completeOnboarding: 'user+sensitive',
   confirmEmailTopic: 'public',
   createCheckout: 'user+entity=manage+sensitive',

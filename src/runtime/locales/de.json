@@ -1264,6 +1264,7 @@
           "other": "Sonstiges"
         },
         "notices": "Meldungen",
+        "more": "Hier werden nicht alle Meldungen angezeigt. Ihre Entscheidung schließt alle ab.",
         "notifier": "Von {name}, {email}",
         "anonymous": "Ohne Namen gesendet",
         "signedBy": "Unterzeichnet von {name}",

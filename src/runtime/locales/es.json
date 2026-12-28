@@ -1264,6 +1264,7 @@
           "other": "Otro"
         },
         "notices": "Notificaciones",
+        "more": "No se muestran todas las denuncias. Tu decisión las cierra todas.",
         "notifier": "De {name}, {email}",
         "anonymous": "Enviada sin nombre",
         "signedBy": "Firmada por {name}",

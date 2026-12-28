@@ -59,6 +59,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'lifecycle.sweep': { idle: 'never', ends: 'at once, while a full batch of steps is due' },
   'account.sweep': { idle: 'never', ends: 'when the erasure is done, or stopped after its attempts' },
   'audit.continueForgetting': { idle: 'never', ends: 'when the account has no trail left' },
+  'ai/reports/index.ts closeReportsRef': { idle: 'never', ends: 'when no report the decision covers is open' },
   'core/retention.ts next': { idle: 'never', ends: 'when no row is past the rule' },
   'billing/resync.ts reference': { idle: 'never', ends: 'when every entity was read again' },
   'billing/free-plan.ts reference': { idle: 'never', ends: 'the backfill: when every entity was queued' },

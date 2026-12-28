@@ -257,6 +257,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `chooseStorage` | `backend:chooseStorage`: a public mutation of account. |
 | `claimGift` | `backend:claimGift`: a public action of billing, with the `billing` key. |
 | `claimReferral` | `backend:claimReferral`: a public mutation of referrals, with the `referrals` key. |
+| `closeReports` | `backend:closeReports`: an internal mutation of admin, with the `admin.reports` key. |
 | `completeOnboarding` | `backend:completeOnboarding`: a public mutation of account. |
 | `confirmEmailTopic` | `backend:confirmEmailTopic`: a public mutation of email. |
 | `createCheckout` | `backend:createCheckout`: a public action of billing, with the `billing` key. |

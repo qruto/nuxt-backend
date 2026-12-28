@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 151 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 152 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -28,6 +28,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `chooseStorage`: a public mutation of account.
 - `claimGift`: a public action of billing, with the `billing` key.
 - `claimReferral`: a public mutation of referrals, with the `referrals` key.
+- `closeReports`: an internal mutation of admin, with the `admin.reports` key.
 - `completeOnboarding`: a public mutation of account.
 - `confirmEmailTopic`: a public mutation of email.
 - `createCheckout`: a public action of billing, with the `billing` key.

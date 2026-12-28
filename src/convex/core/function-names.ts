@@ -40,6 +40,8 @@ export let RUN_REFERRAL_SWEEP_FUNCTION = 'referrals:runReferralSweep'
 export let ERASE_ACCOUNT_FUNCTION = 'account:runErasure'
 /** The access function "Email them" schedules. */
 export let ACCESS_INVITATION_FUNCTION = 'access:emailInvitations'
+/** The function a decision over many reports schedules, to close the next batch of them. */
+export let CLOSE_REPORTS_FUNCTION = 'admin:closeReports'
 /** The function the component schedules a notification's email and push through. */
 export let NOTIFICATION_DELIVERY_FUNCTION = 'notifications:runDelivery'
 
@@ -71,6 +73,7 @@ export function nameFunctionsUnderBackend(): void {
   RUN_REFERRAL_SWEEP_FUNCTION = underBackend(RUN_REFERRAL_SWEEP_FUNCTION)
   ERASE_ACCOUNT_FUNCTION = underBackend(ERASE_ACCOUNT_FUNCTION)
   ACCESS_INVITATION_FUNCTION = underBackend(ACCESS_INVITATION_FUNCTION)
+  CLOSE_REPORTS_FUNCTION = underBackend(CLOSE_REPORTS_FUNCTION)
   NOTIFICATION_DELIVERY_FUNCTION = underBackend(NOTIFICATION_DELIVERY_FUNCTION)
   RUN_HOOKS_FUNCTION = underBackend(RUN_HOOKS_FUNCTION)
 }

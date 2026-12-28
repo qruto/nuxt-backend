@@ -296,6 +296,7 @@ export const reportTables = {
     .index('kind_status_subject', ['kind', 'status', 'subject'])
     .index('kind_status_subject_reason', ['kind', 'status', 'subject', 'reason'])
     .index('hint_status', ['hint.table', 'hint.id', 'status'])
+    .index('hint_status_reason', ['hint.table', 'hint.id', 'status', 'reason'])
     .index('notifierEmail', ['notifier.email'])
     .index('crimeBy', ['crime.by'])
     .index('status_closedAt', ['status', 'closedAt']),

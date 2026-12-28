@@ -26,6 +26,7 @@ import {
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from './_generated/server.js'
+import { readWithin } from '../../core/read-within.js'
 import { addAiCost } from './costs.js'
 import { vJobHold, vJobUsage } from './schema.js'
 import { fileOwnerOf, reown } from './storage.js'
@@ -207,17 +208,7 @@ async function firstWaiting(ctx: QueryCtx): Promise<Doc<'jobs'> | null> {
 }
 
 /** The jobs a read yields, up to `count`, stopping at the one that brings them to `bytes`: a job's arguments may be large. */
-export async function readJobs(rows: AsyncIterable<Doc<'jobs'>>, count: number, bytes: number): Promise<Doc<'jobs'>[]> {
-  const jobs: Doc<'jobs'>[] = []
-  if (count <= 0 || bytes <= 0) return jobs
-  let read = 0
-  for await (const job of rows) {
-    jobs.push(job)
-    read += getDocumentSize(job)
-    if (jobs.length >= count || read >= bytes) break
-  }
-  return jobs
-}
+export const readJobs: (rows: AsyncIterable<Doc<'jobs'>>, count: number, bytes: number) => Promise<Doc<'jobs'>[]> = readWithin
 
 /** How many bytes the rows of some jobs hold. */
 export const bytesOf = (jobs: Doc<'jobs'>[]): number => jobs.reduce((sum, job) => sum + getDocumentSize(job), 0)

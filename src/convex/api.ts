@@ -38,6 +38,8 @@ export const chooseStorage: PackagedApi['chooseStorage'] = /* @__PURE__ */ forwa
 export const claimGift: PackagedApi['claimGift'] = /* @__PURE__ */ forward('billing', 'claimGift', 'action', 'public', 'billing')
 /** `backend:claimReferral`: a public mutation of referrals, with the `referrals` key. */
 export const claimReferral: PackagedApi['claimReferral'] = /* @__PURE__ */ forward('referrals', 'claimReferral', 'mutation', 'public', 'referrals')
+/** `backend:closeReports`: an internal mutation of admin, with the `admin.reports` key. */
+export const closeReports: PackagedApi['closeReports'] = /* @__PURE__ */ forward('admin', 'closeReports', 'mutation', 'internal', 'admin.reports')
 /** `backend:completeOnboarding`: a public mutation of account. */
 export const completeOnboarding: PackagedApi['completeOnboarding'] = /* @__PURE__ */ forward('account', 'completeOnboarding', 'mutation', 'public')
 /** `backend:confirmEmailTopic`: a public mutation of email. */
