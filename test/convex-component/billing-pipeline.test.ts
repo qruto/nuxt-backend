@@ -480,6 +480,42 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
       expect(await change('ord_paid', 'prod_pro', T0 + 3 * DAY, { currentPeriodStart: T0 + 3 * DAY, currentPeriodEnd: T0 + 33 * DAY })).toBe(100)
     })
 
+    describe('a trial of a yearly plan', () => {
+      const yearly: Args['catalog'] = { ...plans, credits: [...plans.credits.filter(credit => credit.productId !== 'prod_pro_year'), { productId: 'prod_pro_year', meterId: 'credits', units: 1200, monthUnits: 100, source: 'plan', rollover: false }] }
+      const trialEnd = T0 + 14 * DAY
+      const trial = { productId: 'prod_pro_year', status: 'trialing' as const, trialEnd, currentPeriodEnd: trialEnd }
+      const start = () => apply('wh_1', [updated(subscription(trial), T0), paid(order({ productId: 'prod_pro_year', amount: 0, periodEnd: trialEnd }), T0)], { catalog: yearly, reads: [asRead(updated(subscription(trial), T0))] })
+      const change = async (id: string, productId: string, at: number, amount: number, patch: Partial<ProviderSubscription>) => {
+        vi.setSystemTime(at)
+        const state = subscription({ ...trial, productId, ...patch, updatedAt: at })
+        await apply(`wh_${id}`, [updated(state, at), paid(order({ id, productId, amount, reason: amount ? 'subscription_cycle' : 'subscription_update', periodStart: state.currentPeriodStart, periodEnd: state.currentPeriodEnd, paidAt: at, updatedAt: at }), at)], { catalog: yearly })
+        return balance()
+      }
+      const paidYear = (at: number) => ({ status: 'active' as const, currentPeriodStart: at, currentPeriodEnd: at + 365 * DAY })
+
+      test('gives one month of credits, and its first payment the year', async () => {
+        await start()
+        expect(await balance()).toBe(100)
+        await spend(100)
+        expect(await change('ord_paid', 'prod_pro_year', trialEnd, 12_000, paidYear(trialEnd))).toBe(1200)
+      })
+
+      test('gives the year with its first payment too when the plan was changed and taken back during the trial', async () => {
+        await start()
+        await spend(40)
+        expect(await change('ord_a', 'prod_basic', T0 + 2 * DAY, 0, {})).toBeLessThanOrEqual(100)
+        // Back in the trial, the month is as it was left.
+        expect(await change('ord_b', 'prod_pro_year', T0 + 3 * DAY, 0, {})).toBe(60)
+        expect(await change('ord_paid', 'prod_pro_year', T0 + 4 * DAY, 12_000, paidYear(T0 + 4 * DAY))).toBe(1200)
+      })
+
+      test('a year that a discount made free is no trial: it gives the year', async () => {
+        const year = subscription({ productId: 'prod_pro_year', currentPeriodEnd: T0 + 365 * DAY })
+        await apply('wh_1', [updated(year, T0), paid(order({ productId: 'prod_pro_year', amount: 0, periodEnd: T0 + 365 * DAY }), T0)], { catalog: yearly, reads: [asRead(updated(year, T0))] })
+        expect(await balance()).toBe(1200)
+      })
+    })
+
     // Creem refunds the old order whole with a change, charges the new plan whole, and starts a new period (sandbox, 2026-12-08). It calls the charge a renewal.
     describe('where a change refunds the old order in full and charges the new plan in full', () => {
       const provider = 'creem' as const

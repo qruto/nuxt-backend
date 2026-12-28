@@ -360,7 +360,7 @@ async function* paidGrants(ctx: MutationCtx, charge: Doc<'billingOrders'>, { use
 export async function planGrantLeft(ctx: MutationCtx, charge: Doc<'billingOrders'>, { periodStart, ...of }: PlanGrants & { periodStart: number }): Promise<PlanReturn | null> {
   for await (const { grant, paid } of paidGrants(ctx, charge, of)) {
     if (paid.productId === charge.productId) {
-      if (!stillRuns(paid.periodEnd ?? grant.at, periodStart)) return null
+      if (!stillRuns(paid.periodEnd ?? grant.at, periodStart) || (grant.trial && charge.amount > 0)) return null
       const anew = await isPaidAnew(ctx, paid, charge)
       return anew || returnsToPlan(paid, charge) || await otherPlanPaid(ctx, charge, paid.paidAt) ? { grant, anew } : null
     }
@@ -434,8 +434,8 @@ async function grantMade(ctx: MutationCtx, { userId, meterId, externalId, paidBy
   return 'adopted'
 }
 
-/** What {@link grantCreditsIn} takes: `grantCredits`'s arguments, and the subscription a plan's grant is for (the billing pipeline's), which its end lapses. `returnsTo`: the plan's earlier grant ({@link planGrantLeft}), of which only what was left is granted. */
-type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: string, returnsTo?: PlanReturn }
+/** What {@link grantCreditsIn} takes: `grantCredits`'s arguments, and the subscription a plan's grant is for (the billing pipeline's), which its end lapses. `returnsTo`: the plan's earlier grant ({@link planGrantLeft}), of which only what was left is granted. `trial`: nothing was paid for it yet. */
+type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: string, returnsTo?: PlanReturn, trial?: boolean }
 
 /** A grant as it lands: `takenBack` is what refunds had already taken of a month that reopens, which never reaches the balance; `basis`, the credits that one was made with. */
 type LandingGrant = GrantCreditsArgs & { takenBack: number, basis?: number }
@@ -498,11 +498,11 @@ async function takenAtLanding(ctx: MutationCtx, grant: Doc<'billingCreditGrants'
 }
 
 /** Insert a grant and move its meter by it, after lapsing the meter's earlier plan grants where it is a plan's. */
-async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'billingEntitlements'>, index: number, meter: Doc<'billingEntitlements'>['meters'][number] }, { userId, meterId, amount, takenBack, basis, externalId, source, rollover, cycleStart, cycleEnd, keep, paidBy, subscriptionId }: LandingGrant, orderId: string | undefined): Promise<{ grant: Doc<'billingCreditGrants'>, balance: number }> {
+async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'billingEntitlements'>, index: number, meter: Doc<'billingEntitlements'>['meters'][number] }, { userId, meterId, amount, takenBack, basis, externalId, source, rollover, cycleStart, cycleEnd, keep, paidBy, subscriptionId, trial }: LandingGrant, orderId: string | undefined): Promise<{ grant: Doc<'billingCreditGrants'>, balance: number }> {
   const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
   const now = Date.now()
   const forSubscription = paidBy?.subscriptionId ?? subscriptionId
-  const id = await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, ...(takenBack > 0 ? { takenBack } : {}), ...(basis !== undefined && basis !== amount ? { basis } : {}), source, rollover, consumedAtGrant: meter.consumedUnits, ...(orderId ? { orderId } : {}), ...(forSubscription ? { subscriptionId: forSubscription } : {}), at: now })
+  const id = await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, ...(takenBack > 0 ? { takenBack } : {}), ...(basis !== undefined && basis !== amount ? { basis } : {}), source, rollover, consumedAtGrant: meter.consumedUnits, ...(orderId ? { orderId } : {}), ...(forSubscription ? { subscriptionId: forSubscription } : {}), ...(trial ? { trial } : {}), at: now })
   const credited = amount - takenBack
   const balance = meter.balance - lapsed + credited
   // The meter rolls over when any of what it holds does: a pack on top of a

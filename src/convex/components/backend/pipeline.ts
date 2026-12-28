@@ -103,6 +103,8 @@ const vProductCredits = v.object({
   productId: v.string(),
   meterId: v.string(),
   units: v.number(),
+  /** A yearly plan's month, which is all its trial grants. */
+  monthUnits: v.optional(v.number()),
   /** A plan's period, which the next period's grant replaces, or a pack's, which stays. */
   source: v.union(v.literal('plan'), v.literal('pack')),
   rollover: v.boolean(),
@@ -314,8 +316,9 @@ async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catal
   // A gift's purchase grants its pack to nobody until the gift is claimed; one that bought no gift is granted by the gift's handler (billing/ledger-gifts.ts).
   const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
   const gift = order?.metadata.giftId !== undefined
-  for (const credit of catalog.credits.filter(entry => entry.productId === move.productId && entry.units > 0 && !(gift && entry.source === 'pack'))) {
-    const grant = { userId: entityId, meterId: credit.meterId, amount: credit.units, externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, provider, orderId: move.orderId, ...period }
+  const unitsOf = ({ units, monthUnits = units }: Catalog['credits'][number]) => move.trial ? Math.min(units, monthUnits) : units
+  for (const credit of catalog.credits.filter(entry => entry.productId === move.productId && unitsOf(entry) > 0 && !(gift && entry.source === 'pack'))) {
+    const grant = { userId: entityId, meterId: credit.meterId, amount: unitsOf(credit), externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, provider, orderId: move.orderId, ...(move.trial ? { trial: true } : {}), ...period }
     if (credit.source === 'plan' && move.subscriptionId) await grantPlan(ctx, order, { ...grant, subscriptionId: move.subscriptionId })
     else await grantCreditsIn(ctx, grant)
   }

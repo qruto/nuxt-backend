@@ -24,7 +24,8 @@ import { deliveredEvents, readOf } from './deliver.js'
 /** What a product's paid order grants, and which products are free: the catalog, as the mutation takes it. */
 export interface DeliveryCatalog {
   free: string[]
-  credits: Array<{ productId: string, meterId: string, units: number, source: 'plan' | 'pack', rollover: boolean }>
+  /** `monthUnits`: what one month of a yearly plan is worth, which is all its trial grants. */
+  credits: Array<{ productId: string, meterId: string, units: number, monthUnits?: number, source: 'plan' | 'pack', rollover: boolean }>
 }
 
 /** The outcomes the route logs itself: before any signature verified, or a signed delivery outside the provider's time window (`stale`). */

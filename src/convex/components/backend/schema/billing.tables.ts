@@ -456,6 +456,8 @@ export const billingTables = {
     orderId: v.optional(v.string()),
     /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */
     subscriptionId: v.optional(v.string()),
+    /** Granted for a trial, before anything was paid: the plan's first payment grants its credits whole, never what was left of these. */
+    trial: v.optional(v.boolean()),
     at: v.number(),
   })
     .index('externalId', ['externalId'])

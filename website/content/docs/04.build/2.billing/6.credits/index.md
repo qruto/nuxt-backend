@@ -230,7 +230,7 @@ const pack = computed(() => packFor(props.need - props.balance, 'credits'))
 |---|---|---|
 | The free plan | Each calendar month | When the next month's arrive |
 | A monthly plan | With each payment | When the next period's arrive |
-| A yearly plan | All twelve months at once, when the year is paid | When the year ends |
+| A yearly plan | All twelve months at once, when the year is paid. A free trial gives one month | When the year ends |
 | A pack | When it is paid | Never |
 | [Welcome credits](/docs/build/billing/catalog#welcome-credits) | Once, at the start | Never |
 

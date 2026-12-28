@@ -251,7 +251,8 @@ describe('syncAdapterCatalog', () => {
     expect(ids.superseded).toMatchObject({ [year]: 'pro:year' })
     const adapter = adapterOf({ catalog: monthly, products: { sandbox: { dodo: ids } } }, 'dodo', 'sandbox', 'k')!
     expect(catalogProductOf(adapter.catalog, adapter.ids, year)).toMatchObject({ kind: 'plan', key: 'pro', interval: 'year' })
-    expect(deliveryCatalogOf(adapter, undefined).credits.some(grant => grant.productId === year && grant.units > 0)).toBe(true)
+    // A year of credits with the order, and one month of them with a trial's.
+    expect(deliveryCatalogOf(adapter, undefined).credits.find(grant => grant.productId === year)).toMatchObject({ units: 4800, monthUnits: 400 })
     // A key sold again is no longer superseded.
     const back = await syncAdapterCatalog(CATALOG, options('dodo', { previous: ids, adopt: { 'pro:year': year } }), fakeProvider([{ id: year, key: 'pro:year', name: 'Pro', archived: false, interval: 'year', prices: [{ currency: 'usd', amount: 12000 }], trialDays: null }]).client)
     expect(back.ids.products['pro:year']).toBe(year)

@@ -173,9 +173,11 @@ export type LedgerMove
    * where `periodStart` is the subscription's current period start (never
    * a date of the order's own lines): a second grant under that key, or
    * the next period's, replaces the subscription's plan grant instead of
-   * adding to it. `periodEnd` is the date shown, not a cut.
+   * adding to it. `periodEnd` is the date shown, not a cut. `trial`:
+   * nothing was paid yet, so a yearly plan grants one month, and the year
+   * with its first payment.
    */
-  = | { kind: 'order.grant', orderId: string, productId: string | null, subscriptionId: string | null, periodStart: number | null, periodEnd: number | null }
+  = | { kind: 'order.grant', orderId: string, productId: string | null, subscriptionId: string | null, periodStart: number | null, periodEnd: number | null, trial?: true }
   /** Take back what the order granted, up to the share its refunds and disputes hold now: a refund, or a dispute opened. Key: the refund. */
     | { kind: 'order.revoke', orderId: string, refundId: string }
   /** Give back what a refund that failed, or a dispute that was won, had taken, down to that share. Key: the refund. */
@@ -577,6 +579,7 @@ function grantOf(order: OrderRow, subscription: SubscriptionRow | null): LedgerM
     subscriptionId: order.subscriptionId,
     periodStart: subscription?.currentPeriodStart ?? null,
     periodEnd: subscription ? subscription.currentPeriodEnd ?? order.periodEnd : null,
+    ...(subscription?.status === 'trialing' && order.amount === 0 ? { trial: true as const } : {}),
   }]
 }
 
