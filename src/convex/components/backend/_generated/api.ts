@@ -20,6 +20,7 @@ import type * as consents from "../consents.js";
 import type * as costs from "../costs.js";
 import type * as crons from "../crons.js";
 import type * as devices from "../devices.js";
+import type * as directory from "../directory.js";
 import type * as email from "../email.js";
 import type * as erasures from "../erasures.js";
 import type * as exports from "../exports.js";
@@ -76,6 +77,7 @@ const fullApi: ApiFromModules<{
   costs: typeof costs;
   crons: typeof crons;
   devices: typeof devices;
+  directory: typeof directory;
   email: typeof email;
   erasures: typeof erasures;
   exports: typeof exports;

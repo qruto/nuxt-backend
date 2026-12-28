@@ -914,6 +914,7 @@
       "pageLoading": "Loading the page…",
       "newer": "Newer",
       "older": "Older",
+      "noneSoFar": "No match so far. \"{older}\" looks further back.",
       "close": "Close",
       "confirmAccept": "Confirm",
       "confirmCancel": "Cancel",

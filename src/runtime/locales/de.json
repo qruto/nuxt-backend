@@ -914,6 +914,7 @@
       "pageLoading": "Seite wird geladen…",
       "newer": "Neuere",
       "older": "Ältere",
+      "noneSoFar": "Bisher kein Treffer. „{older}“ sucht weiter zurück.",
       "close": "Schließen",
       "confirmAccept": "Bestätigen",
       "confirmCancel": "Abbrechen",

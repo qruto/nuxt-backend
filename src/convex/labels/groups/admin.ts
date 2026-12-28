@@ -308,6 +308,8 @@ const ADMIN_LABELS = {
   pageLoading: 'Loading the page…',
   newer: 'Newer',
   older: 'Older',
+  // A search that found nothing on this page while older rows are left to look at.
+  noneSoFar: 'No match so far. "{older}" looks further back.',
   close: 'Close',
   // The confirmation a change asks in, when the app passes no `confirm` of its own.
   confirmAccept: 'Confirm',

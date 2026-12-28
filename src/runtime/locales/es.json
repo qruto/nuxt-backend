@@ -914,6 +914,7 @@
       "pageLoading": "Cargando la página…",
       "newer": "Más recientes",
       "older": "Más antiguas",
+      "noneSoFar": "Ninguna coincidencia por ahora. «{older}» busca más atrás.",
       "close": "Cerrar",
       "confirmAccept": "Confirmar",
       "confirmCancel": "Cancelar",

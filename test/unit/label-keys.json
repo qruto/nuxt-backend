@@ -493,6 +493,9 @@
   "admin.pageLoading": [],
   "admin.newer": [],
   "admin.older": [],
+  "admin.noneSoFar": [
+    "older"
+  ],
   "admin.close": [],
   "admin.confirmAccept": [],
   "admin.confirmCancel": [],

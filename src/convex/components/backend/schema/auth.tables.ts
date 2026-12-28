@@ -50,7 +50,9 @@ export const tables = {
     userId: v.optional(v.union(v.null(), v.string())),
   })
     .index('email_name', ['email', 'name'])
-    .index('name', ['name']),
+    .index('name', ['name'])
+    // The admin console's search (directory.ts).
+    .searchIndex('search_email', { searchField: 'email' }),
   session: defineTable({
     expiresAt: v.number(),
     token: v.string(),
@@ -160,7 +162,9 @@ export const tables = {
     metadata: v.optional(v.union(v.null(), v.string())),
   })
     .index('name', ['name'])
-    .index('slug', ['slug']),
+    .index('slug', ['slug'])
+    // The admin console's search (directory.ts).
+    .searchIndex('search_name', { searchField: 'name' }),
   member: defineTable({
     organizationId: v.string(),
     userId: v.string(),

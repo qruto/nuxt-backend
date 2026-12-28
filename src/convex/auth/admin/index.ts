@@ -157,15 +157,19 @@ type PaginationArgs = typeof paginationOptsValidator.type
 export interface AdminApi {
   /**
    * A page of accounts, newest first; `search` keeps those whose address
-   * contains it, in lower case. Refused (`forbidden`) to anyone who is
-   * not an administrator.
+   * contains it, in lower case. A word of the address finds an account of any
+   * age; a part from the middle of a word is looked for among the newest few
+   * hundred accounts, then further back with each page, so a page may be empty
+   * while `isDone` is `false`. Refused (`forbidden`) to anyone who is not an
+   * administrator.
    */
   listAdminUsers: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminUserPage>>
   /** One account with its workspaces and device sessions, `null` for an account that does not exist. Refused (`forbidden`) to anyone who is not an administrator. */
   getAdminUser: RegisteredQuery<'public', { userId: string }, Promise<AdminUserDetail | null>>
   /**
    * A page of workspaces, newest first; `search` keeps those whose name
-   * contains it, as typed. Refused (`forbidden`) to anyone who is not an administrator.
+   * contains it, as typed, and reaches as far as `listAdminUsers` does.
+   * Refused (`forbidden`) to anyone who is not an administrator.
    */
   listAdminWorkspaces: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminWorkspacePage>>
   /** One workspace with its members and open invitations, `null` for a workspace that does not exist. Refused (`forbidden`) to anyone who is not an administrator. */
@@ -293,6 +297,9 @@ const OF_MODEL: Record<'user' | 'organization', (row: Record<string, unknown>) =
   organization: row => typeof row.slug === 'string' && typeof row.name === 'string',
 }
 
+/** The models the console searches. */
+type SearchedModel = keyof typeof OF_MODEL
+
 /** A search term as the adapter takes it: trimmed, and nothing at all for an empty one. */
 function searchTerm(value: string | undefined, lowerCase: boolean): string | null {
   const term = value?.trim() ?? ''
@@ -358,7 +365,7 @@ export function setupAdmin<DM extends GenericDataModel = GenericDataModel>(compo
 /** The implementation of both. */
 export function setupAdmin(components: AdminComponents, typedOptions: object = {}): Admin {
   const options = typedOptions as SetupAdminOptions
-  const adapter = (components.backend as { adapter: { findOne: FindOne, findMany: FindMany } }).adapter
+  const { adapter, directory } = components.backend as { adapter: { findOne: FindOne, findMany: FindMany }, directory: { search: FunctionReference<'query', 'internal', { model: SearchedModel, term: string, numItems: number }, unknown[]> } }
   // The launch access's ledger, in a component that has it.
   const ticketOf = (components.backend as { access?: { ticketOf?: FunctionReference<'query', 'internal', { userId: string }, { kind: string, label?: string } | null> } }).access?.ticketOf
   const adminRoles: readonly string[] = options.adminRoles ?? DEFAULT_ADMIN_ROLES
@@ -406,19 +413,35 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     return { rows: result.page as T[], more: !result.isDone }
   }
 
+  /**
+   * A page of a model's rows, newest first; with a `term`, those whose
+   * `field` contains it. The adapter reads the newest few hundred rows a
+   * page and may find none of them, so a first page with room left also
+   * takes the older rows an index finds. A later page that reaches such a row
+   * lists it again.
+   */
+  async function searchPage<T extends { _id: string, createdAt: number }>(ctx: GenericQueryCtx<GenericDataModel>, model: SearchedModel, field: string, term: string | null, options: PaginationArgs): Promise<{ page: T[], isDone: boolean, continueCursor: string }> {
+    const paginationOpts = boundedPage(options)
+    const { page, isDone, continueCursor } = await ctx.runQuery(adapter.findMany, {
+      model,
+      ...(term ? { where: [{ field, operator: 'contains', value: term }] } : {}),
+      sortBy: { field: 'createdAt', direction: 'desc' },
+      paginationOpts,
+    })
+    const rows = page as T[]
+    if (!term || isDone || options.cursor !== null || rows.length >= paginationOpts.numItems) return { page: rows, isDone, continueCursor }
+    const read = new Set(rows.map(row => row._id))
+    const older = (await ctx.runQuery(directory.search, { model, term, numItems: paginationOpts.numItems }) as T[]).filter(row => !read.has(row._id))
+    return { page: [...rows, ...older].slice(0, paginationOpts.numItems), isDone, continueCursor }
+  }
+
   const listAdminUsers = fn.query('listAdminUsers', {
     policy: { access: 'admin' },
     args: { search: v.optional(v.string()), paginationOpts: paginationOptsValidator },
     returns: vAdminUserPage,
     handler: async (ctx, { search, paginationOpts }): Promise<AdminUserPage> => {
-      const term = searchTerm(search, true)
-      const result = await ctx.runQuery(adapter.findMany, {
-        model: 'user',
-        ...(term ? { where: [{ field: 'email', operator: 'contains', value: term }] } : {}),
-        sortBy: { field: 'createdAt', direction: 'desc' },
-        paginationOpts: boundedPage(paginationOpts),
-      })
-      return { page: (result.page as UserRow[]).map(userOf), isDone: result.isDone, continueCursor: result.continueCursor }
+      const result = await searchPage<UserRow>(ctx, 'user', 'email', searchTerm(search, true), paginationOpts)
+      return { ...result, page: result.page.map(userOf) }
     },
   })
 
@@ -457,14 +480,8 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     args: { search: v.optional(v.string()), paginationOpts: paginationOptsValidator },
     returns: vAdminWorkspacePage,
     handler: async (ctx, { search, paginationOpts }): Promise<AdminWorkspacePage> => {
-      const term = searchTerm(search, false)
-      const result = await ctx.runQuery(adapter.findMany, {
-        model: 'organization',
-        ...(term ? { where: [{ field: 'name', operator: 'contains', value: term }] } : {}),
-        sortBy: { field: 'createdAt', direction: 'desc' },
-        paginationOpts: boundedPage(paginationOpts),
-      })
-      return { page: (result.page as OrganizationRow[]).map(workspaceOf), isDone: result.isDone, continueCursor: result.continueCursor }
+      const result = await searchPage<OrganizationRow>(ctx, 'organization', 'name', searchTerm(search, false), paginationOpts)
+      return { ...result, page: result.page.map(workspaceOf) }
     },
   })
 

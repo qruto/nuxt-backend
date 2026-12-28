@@ -4138,6 +4138,15 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    directory: {
+      search: FunctionReference<
+        "query",
+        "internal",
+        { model: "user" | "organization"; numItems: number; term: string },
+        Array<any>,
+        Name
+      >;
+    };
     email: {
       cancel: FunctionReference<
         "mutation",

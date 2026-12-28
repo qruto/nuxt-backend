@@ -132,7 +132,7 @@ Behind it are four functions, which you can also call as `api.backend.<name>`:
 
 ::field-group
   :::field{name="listAdminUsers" type="query"}
-  A page of accounts, newest first. `search` matches part of the address.
+  A page of accounts, newest first. `search` matches part of the address. A word of it, or the whole, finds an account of any age. A part from the middle of a word is looked for a few hundred accounts at a time, so a page can be empty while `isDone` is `false`: ask for the next one.
   :::
 
   :::field{name="getAdminUser" type="query"}
@@ -140,7 +140,7 @@ Behind it are four functions, which you can also call as `api.backend.<name>`:
   :::
 
   :::field{name="listAdminWorkspaces" type="query"}
-  A page of workspaces, newest first. `search` matches part of the name.
+  A page of workspaces, newest first. `search` matches part of the name, the same way.
   :::
 
   :::field{name="getAdminWorkspace" type="query"}

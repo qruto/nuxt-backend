@@ -332,6 +332,16 @@ describe('<AdminUsers>', () => {
     }
   })
 
+  it('says to look further back when a search has found nothing yet, and that nothing matches once it has read them all', async () => {
+    answers.set(key('admin:listAdminUsers', firstPage()), page([], false, 'c1'))
+    answers.set(key('admin:listAdminUsers', { paginationOpts: { numItems: 20, cursor: 'c1' } }), page([]))
+    const wrapper = render(AdminUsers)
+    expect(wrapper.find('[data-admin="empty"]').text()).toBe('No match so far. "Older" looks further back.')
+    await wrapper.find('[data-admin="older"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-admin="empty"]').text()).toBe('No accounts match.')
+  })
+
   it('opens an account in a drawer from the keyboard, and gives focus back on Escape', async () => {
     answers.set(key('admin:getAdminUser', { userId: 'ada' }), detail(account('ada', { banned: true, banReason: 'Spam' })))
     const wrapper = render(AdminUsers)

@@ -8,7 +8,8 @@ import type { AdminListContext } from './admin'
 /**
  * What both admin lists put around their table: the search in a `search`
  * landmark, the loading and empty notes, and the pager, each replaced by
- * the list's slot when the app fills it.
+ * the list's slot when the app fills it. An empty page with older ones
+ * behind it is no empty list: it says to look further back.
  *
  * @internal
  */
@@ -62,8 +63,16 @@ const empty = computed(() => !firstLoad.value && props.rows !== undefined && pro
     </template>
     <slot v-else-if="rows && rows.length > 0" />
     <template v-else-if="empty">
+      <p
+        v-if="admin.hasMore.value"
+        data-admin="empty"
+        role="status"
+        aria-live="polite"
+      >
+        {{ t('noneSoFar', { older: t('older') }) }}
+      </p>
       <VNodes
-        v-if="slot('empty')"
+        v-else-if="slot('empty')"
         :nodes="slot('empty')!(view.context.value) as never"
       />
       <p
