@@ -288,10 +288,10 @@ export function createBillingFunctions(
   const startFreePlan = fn.action('startFreePlan', {
     policy: { access: 'internal' },
     returns: v.union(v.null(), ...(['started', 'subscribed', 'gone', 'not_billed', 'no_plan', 'granted', 'granted_before', 'none'] as const).map(outcome => v.literal(outcome))),
-    args: { entityId: v.optional(v.string()), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))), cursor: v.optional(v.string()), welcome: v.optional(v.literal(true)) },
-    handler: async (ctx, { entityId, kind, cursor, welcome }) => {
+    args: { entityId: v.optional(v.string()), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))), cursor: v.optional(v.string()), welcome: v.optional(v.literal(true)), personalOf: v.optional(v.string()) },
+    handler: async (ctx, { entityId, kind, cursor, welcome, personalOf }) => {
       // `welcome`: the entity's welcome credits alone, queued after its first start.
-      if (entityId !== undefined) return welcome ? await freePlan.welcome(ctx, entityId) : await freePlan.start(ctx, entityId, kind)
+      if (entityId !== undefined) return welcome ? await freePlan.welcome(ctx, entityId) : await freePlan.start(ctx, entityId, kind, personalOf)
       await freePlan.backfill(ctx as unknown as QueueCtx, cursor ?? null)
       return null
     },

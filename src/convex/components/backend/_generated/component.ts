@@ -3756,6 +3756,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      claimFreeMonth: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string; month: string; personalOf?: string },
+        boolean,
+        Name
+      >;
       claimTrial: FunctionReference<
         "mutation",
         "internal",

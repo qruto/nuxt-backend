@@ -194,7 +194,8 @@ export const DEFAULT_LIMITS = {
    * Workspaces made — 10 per hour per member, burst 5. Every new workspace
    * is a billing entity: with a free plan in the catalog it becomes a
    * provider customer and gets the plan's credits, so one account must not
-   * mint them in a loop. Per **member**, like `invitation`; the sign-in
+   * mint them in a loop. The personal workspaces the package makes spend
+   * none: they share one free month per person. Per **member**, like `invitation`; the sign-in
    * limits bound how many accounts one person holds.
    */
   workspaceCreate: { kind: 'token bucket', rate: 10, period: HOUR, capacity: 5 },

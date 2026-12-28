@@ -22,6 +22,8 @@ export interface CreatedEntity {
   /** A workspace (an organization), or a user account. */
   kind: 'workspace' | 'user'
   id: string
+  /** The account a personal workspace was made for. */
+  personalOf?: string
 }
 
 /** What hears of every entity one auth domain makes, in the request that made it. */
@@ -98,7 +100,7 @@ export async function deletionRefusal<DM extends GenericDataModel>(runtime: Auth
 async function queueByName(ctx: AuthMutationCtx, entity: CreatedEntity): Promise<void> {
   const scheduler = (ctx as { scheduler?: Scheduler }).scheduler
   if (!scheduler) return
-  await scheduler.runAfter(0, makeFunctionReference<'action'>(START_FREE_PLAN_FUNCTION), { entityId: entity.id, kind: entity.kind })
+  await scheduler.runAfter(0, makeFunctionReference<'action'>(START_FREE_PLAN_FUNCTION), { entityId: entity.id, kind: entity.kind, ...(entity.personalOf ? { personalOf: entity.personalOf } : {}) })
 }
 
 /** Tell billing that `entity` was made: its listeners, else its function by name; never failing the request. */

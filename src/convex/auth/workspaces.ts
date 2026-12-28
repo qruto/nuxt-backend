@@ -116,15 +116,16 @@ const workspaceOf = ({ id, name, slug }: PluginOrganization): Omit<Workspace, 'r
 /**
  * Tell the app's `'workspace:created'` hook, then billing: a workspace is a
  * billing entity, and its free plan starts after the hook ran. A hook that
- * throws fails the request, and billing still hears.
+ * throws fails the request, and billing still hears. `personal`: made for
+ * the user by the package, so its free months are theirs, not its own.
  */
-async function announceWorkspace<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, workspace: PluginOrganization, userId: string): Promise<void> {
+async function announceWorkspace<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, workspace: PluginOrganization, userId: string, personal = false): Promise<void> {
   const ctx = asMutationCtx(runtime?.ctx)
   try {
     if (ctx) await runtime?.onWorkspaceCreated?.(ctx, { workspace: workspaceOf(workspace), userId })
   }
   finally {
-    await announceEntity(runtime, { kind: 'workspace', id: workspace.id })
+    await announceEntity(runtime, { kind: 'workspace', id: workspace.id, ...(personal ? { personalOf: userId } : {}) })
   }
 }
 
@@ -139,7 +140,7 @@ export async function announcePersonalWorkspace<DM extends GenericDataModel>(run
     if (ctx) await runtime?.onMemberAdded?.(ctx, { workspace: workspaceOf(workspace), userId, role: 'owner' })
   }
   finally {
-    if (created) await announceWorkspace(runtime, workspace, userId)
+    if (created) await announceWorkspace(runtime, workspace, userId, true)
   }
 }
 

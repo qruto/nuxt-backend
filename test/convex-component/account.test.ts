@@ -95,6 +95,7 @@ describe('the erasure sweep', () => {
       await ctx.db.insert('billingDiscountAttempts', { userId: personal, refused: 1, windowStart: now })
       await ctx.db.insert('billingQuotaKeys', { userId: personal, key: 'projects' })
       await ctx.db.insert('billingTrials', { ownerUserId: gone, entityId: personal, used: true, at: now })
+      for (const [userId, entityId] of [[gone, personal], [stays, shared]] as const) await ctx.db.insert('billingFreeMonths', { userId, entityId, month: '2026-01' })
       // The welcome credits its personal workspace got, under the digest of its address, and the ones the shared workspace got.
       await ctx.db.insert('billingWelcomes', { address: 'digest-of-gone', entityId: personal, at: now })
       await ctx.db.insert('billingWelcomes', { address: 'digest-of-stays', entityId: shared, at: now })
@@ -229,6 +230,7 @@ describe('the erasure sweep', () => {
     for (const table of ['billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects']) {
       expect(tables[table]!.map(row => (row as { entityId: string }).entityId), table).toEqual([seeded.shared])
     }
+    expect(tables.billingFreeMonths).toEqual([expect.objectContaining({ userId: seeded.stays, entityId: seeded.shared })])
     // A welcome grant keeps its digest, so signing up again gets none, and no longer names the workspace it went to.
     expect(tables.billingWelcomes).toEqual([expect.objectContaining({ address: 'digest-of-gone', entityId: '' }), expect.objectContaining({ address: 'digest-of-stays', entityId: seeded.shared })])
     expect(tables.notifications).toEqual([expect.objectContaining({ userId: seeded.stays, type: 'workspace.member_removed', actorId: expect.stringMatching(/^erased:/) })])
@@ -297,6 +299,8 @@ describe('the erasure sweep', () => {
     for (const table of ['user', 'session', 'passkey', 'consents', 'contactMessages', 'accountExports', 'accountDeletions'] as const) expect(after[table], table).toEqual(before[table])
     expect(after.member!.map(row => (row as { userId: string }).userId)).toEqual([gone, gone])
     expect(after.flagOverrides!.map(row => (row as { override: unknown }).override)).toEqual([{ users: [gone, stays] }, { workspaces: [personal] }])
+    // The free month a personal workspace took stays its person's, so deleting it brings no other one.
+    expect(after.billingFreeMonths).toEqual([expect.objectContaining({ userId: gone, entityId: personal }), expect.objectContaining({ userId: stays, entityId: '', month: '2026-01' })])
     // The proof the law asks for stays under the pseudonym, with the person who gave it.
     expect(after.billingRenewalConsents!.at(-1)).toMatchObject({ checkoutId: 'co_3', entityId: expect.stringMatching(/^erased:/), userId: stays })
     await expect(root.mutation(api.account.forget, { workspaceId: shared, userId: gone })).rejects.toThrow('`workspaceId` alone')
@@ -510,6 +514,7 @@ describe('the erasure sweep', () => {
     expect(JSON.stringify(data.giftsBought)).not.toMatch(/claimedByUserId|claimedEntityId|claimingUserId|claimingEntityId|entity-stays/)
     expect(data.giftsReceived).toEqual([expect.objectContaining({ purchaserName: 'Stays', message: 'Enjoy' })])
     expect(data.giftsReceived[0]).not.toHaveProperty('purchaserEmail')
+    expect(data.billingFreeMonths).toEqual([expect.objectContaining({ entityId: seeded.personal, month: '2026-01' })])
     expect(data.billing.map((row: { userId: string }) => row.userId).sort()).toEqual([seeded.personal, seeded.solo, seeded.gone].sort())
     expect(data.activity).toEqual([expect.objectContaining({ type: 'auth.signed_in' })])
     // The ledger: the account's rows, then what its address agreed to before it had an account.

@@ -122,19 +122,27 @@ export function deliveryCatalogOf(adapter: BillingAdapter, freeProductId: string
 }
 
 export function createLedgerCycle(context: BillingContext, adapter: BillingAdapter, refreshEntitlements: (ctx: RunWriteCtx, entityId: string) => Promise<void>) {
-  const { reads, components, cache, freePlan } = context
+  const { billTo, reads, components, cache, freePlan } = context
   const ledger = components.backend.ledger
   const definition = adapter.catalog
-  const cycleReference = makeFunctionReference<'action', { entityId?: string }>(START_FREE_PLAN_FUNCTION)
+  const cycleReference = makeFunctionReference<'action', { entityId?: string, personalOf?: string }>(START_FREE_PLAN_FUNCTION)
   const productOf = (productId: string | null | undefined): CatalogProduct => catalogProductOf(definition, adapter.ids, productId)
 
-  /** An entity's month with no subscription that grants: its pass's month, else the free plan's (what is left of an ended pass lapsing first). */
-  const unsubscribedMonth = async (ctx: RunWriteCtx, entityId: string, now: number): Promise<CycleMonth[]> => {
+  /** What the next run for an entity is told: whose personal workspace it was made as, when a start said so. */
+  const nextRun = (entityId: string, personalOf: string | undefined) => ({ entityId, ...(personalOf ? { personalOf } : {}) })
+
+  /**
+   * An entity's month with no subscription that grants: its pass's month,
+   * else the free plan's (what is left of an ended pass lapsing first). A
+   * personal workspace gets none in a month another one of the same person
+   * had, and looks again when the next month starts.
+   */
+  const unsubscribedMonth = async (ctx: RunWriteCtx, entityId: string, now: number, personalOf?: string): Promise<CycleMonth[]> => {
     const pass = await heldPass(ctx, context, entityId)
     if (pass?.productId === null) {
       // Never lapsed for a product the catalog lost: the pass runs on, and the cycle looks again daily, to grant once the product is back.
       // Two chains that meet again there dedupe as any do: the one that grants nothing new takes its successor back.
-      await (ctx as QueueCtx).scheduler.runAt(Math.min(now + PRODUCT_RECHECK_MS, pass.endsAt), cycleReference, { entityId })
+      await (ctx as QueueCtx).scheduler.runAt(Math.min(now + PRODUCT_RECHECK_MS, pass.endsAt), cycleReference, nextRun(entityId, personalOf))
       logBackend('warn', 'billing.pass_product_missing', `A plan pass holds plan \`${pass.plan}\`, which the catalog has no product for: the pass runs on to its end date, with the free plan's features and no plan credits until \`npx nuxt-backend billing sync\` makes the product.`)
       return []
     }
@@ -148,7 +156,12 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
     // A pass that reached its end date: its credits lapse with it, before the gift sweep records the end.
     await ctx.runMutation(ledger.lapsePass, { entityId })
     const free = context.catalogIds?.free ? monthOfPlan(productOf(freePlan?.productId)) : null
-    return free ? [{ ...free, externalId: `cycle:${entityId}:${free.key}:${monthOf(now)}`, start: Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1), end: nextMonth(now) }] : []
+    if (!free) return []
+    if (billTo === 'workspace' && !await ctx.runMutation(cache.claimFreeMonth, { month: monthOf(now), ...nextRun(entityId, personalOf) })) {
+      await (ctx as QueueCtx).scheduler.runAt(nextMonth(now), cycleReference, nextRun(entityId, personalOf))
+      return []
+    }
+    return [{ ...free, externalId: `cycle:${entityId}:${free.key}:${monthOf(now)}`, start: Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1), end: nextMonth(now) }]
   }
 
   /**
@@ -161,14 +174,14 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
    * recovers it. A yearly plan's month is paid for by its subscription's
    * order of this period, which the grant reads as it lands.
    */
-  const monthlyCredits = async (ctx: RunWriteCtx, entityId: string, now: number): Promise<CycleMonth[]> => {
+  const monthlyCredits = async (ctx: RunWriteCtx, entityId: string, now: number, personalOf?: string): Promise<CycleMonth[]> => {
     const held = (await reads.subscriptions(ctx, entityId)).filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
     // A paused plan past the period it paid for: its own credits lapse now, whatever the free plan grants in their place.
     for (const paused of held.filter(subscription => !grantsAt(subscription, now))) {
       await ctx.runMutation(ledger.lapseSubscription, { provider: adapter.name, entityId, subscriptionId: paused.id })
     }
     const live = held.filter(subscription => grantsAt(subscription, now))
-    if (live.length === 0) return unsubscribedMonth(ctx, entityId, now)
+    if (live.length === 0) return unsubscribedMonth(ctx, entityId, now, personalOf)
     return live.filter(subscription => subscription.status !== 'past_due' && monthlyCycleOf(productOf(subscription.productId))).flatMap((subscription) => {
       const month = monthOfPlan(productOf(subscription.productId))
       const periodStart = subscription.currentPeriodStart
@@ -197,16 +210,16 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
    * `created`, whose row a grant or a balance read may have made already,
    * or that of one with no row at all.
    */
-  const cycle = async (ctx: RunWriteCtx, entityId: string, first: () => Promise<void>, created = false): Promise<FreePlanStart> => {
+  const cycle = async (ctx: RunWriteCtx, entityId: string, first: () => Promise<void>, created = false, personalOf?: string): Promise<FreePlanStart> => {
     const isNew = created || (await ctx.runQuery(cache.getByUser, { userId: entityId })) === null
     // First, so a reverse trial it starts is the plan the cache is written with.
     if (isNew) await first()
     await refreshEntitlements(ctx, entityId)
     const now = Date.now()
-    const months = await monthlyCredits(ctx, entityId, now)
+    const months = await monthlyCredits(ctx, entityId, now, personalOf)
     if (months.length > 0) {
       const { scheduler } = ctx as QueueCtx
-      const successor = await scheduler.runAt(Math.min(...months.map(month => month.end)), cycleReference, { entityId })
+      const successor = await scheduler.runAt(Math.min(...months.map(month => month.end)), cycleReference, nextRun(entityId, personalOf))
       let granted = false
       for (const month of months) {
         // Each plan's month lapses the months before it, never another live plan's of this one.

@@ -360,7 +360,7 @@ export interface BillingDomain {
    *
    * @internal
    */
-  entityCreated: (ctx: RunWriteCtx & { scheduler: Scheduler }, entity: { kind: 'workspace' | 'user', id: string }) => Promise<void>
+  entityCreated: (ctx: RunWriteCtx & { scheduler: Scheduler }, entity: { kind: 'workspace' | 'user', id: string, personalOf?: string }) => Promise<void>
   /**
    * Why the auth layer may not delete a workspace (or, with `billTo:
    * 'user'`, an account) now, or `null`: `paid_subscription` while it holds

@@ -439,6 +439,41 @@ export const claimWelcome = mutation({
 })
 
 /**
+ * Take a month of the free plan for a workspace. A person's personal
+ * workspaces share one: `false` when another of theirs had this month, so
+ * deleting one and getting the next grants nothing more, and for an entity
+ * an erasure is deleting, as {@link claimWelcome} answers it. `true` for the
+ * workspace that holds the month already (a retry), and for any other
+ * workspace: that one has a month of its own. `personalOf` is the account
+ * it was made for; without it, the slug says.
+ */
+export const claimFreeMonth = mutation({
+  args: { entityId: v.string(), month: v.string(), personalOf: v.optional(v.string()) },
+  returns: v.boolean(),
+  handler: async (ctx, { entityId, month, personalOf }) => {
+    if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entityId)).first()) return false
+    const userId = await personalOwner(ctx, entityId, personalOf)
+    if (!userId) return true
+    const last = await ctx.db.query('billingFreeMonths').withIndex('userId', q => q.eq('userId', userId)).first()
+    if (last?.month === month) return last.entityId === entityId
+    if (last) await ctx.db.patch('billingFreeMonths', last._id, { entityId, month })
+    else await ctx.db.insert('billingFreeMonths', { userId, entityId, month })
+    return true
+  },
+})
+
+/** The account a workspace is the personal one of, while it owns it: the one it was made for, else the one its slug names. */
+async function personalOwner(ctx: QueryCtx, entityId: string, personalOf: string | undefined): Promise<string | null> {
+  const id = ctx.db.normalizeId('organization', entityId)
+  const slug = id ? (await ctx.db.get('organization', id))?.slug : undefined
+  if (slug === undefined || !(personalOf || slug.startsWith('personal-'))) return null
+  for await (const { userId, role } of ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', entityId))) {
+    if (isOwnerRole(role) && (userId === personalOf || `${slug}-`.startsWith(`personal-${userId.toLowerCase()}-`))) return userId
+  }
+  return null
+}
+
+/**
  * Wipe the entitlement cache — derived data that resyncs from the billing
  * provider, so this is safe for test and dev resets and never loses source
  * truth. Reachable as `components.backend.billing.clear`.
@@ -476,6 +511,10 @@ export const deleteByUser = mutation({
     // A deleted account's trial record, kept by its user id.
     for await (const row of ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', userId))) {
       await ctx.db.delete('billingTrials', row._id)
+    }
+    // And the last free month of its personal workspace.
+    for await (const row of ctx.db.query('billingFreeMonths').withIndex('userId', q => q.eq('userId', userId))) {
+      await ctx.db.delete('billingFreeMonths', row._id)
     }
     for await (const row of ctx.db.query('billingSubscriptionChanges').withIndex('userId', q => q.eq('userId', userId))) {
       await ctx.db.delete('billingSubscriptionChanges', row._id)

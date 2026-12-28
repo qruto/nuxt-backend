@@ -408,6 +408,18 @@ export const billingTables = {
     at: v.number(),
   })
     .index('ownerUserId', ['ownerUserId']),
+  // The free plan's month of a person's personal workspace, one row per
+  // person: the last month granted and the workspace that got it. Another
+  // personal workspace made for them in that month gets none.
+  billingFreeMonths: defineTable({
+    userId: v.string(),
+    /** The workspace that got it; empty once that one was deleted. */
+    entityId: v.string(),
+    /** `YYYY-MM`, in UTC. */
+    month: v.string(),
+  })
+    .index('userId', ['userId'])
+    .index('entityId', ['entityId']),
   // Each credit grant on an adapter provider, where no provider meter keeps
   // the balance: once per `externalId` (an order, a free plan's month, a
   // welcome, a refund), so a redelivered event grants once. A plan's grant
