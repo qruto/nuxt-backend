@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
 import { type Stage, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
-import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
+import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, mintsDeployKey, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
 import { shellEnv } from './shell-env'
 import { usesProvenance } from './named-models'
@@ -298,7 +298,7 @@ function namedDeployment(name: string | undefined): SelectedDeployment {
  */
 export async function selectedDeployment(rootDir: string): Promise<SelectedDeployment> {
   const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...shellEnv() }
-  if (env.CONVEX_DEPLOY_CONFIG && env.VERCEL_OIDC_TOKEN && !env.CONVEX_SELF_HOSTED_URL && !env.CONVEX_OVERRIDE_ACCESS_TOKEN) {
+  if (mintsDeployKey(env)) {
     return { kind: 'unknown', why: 'The Convex CLI gets its deploy key from Vercel here (CONVEX_DEPLOY_CONFIG), and which deployment that key is for can\'t be told. Unset it to act on your dev deployment.' }
   }
   const type = deployKeyType(env)

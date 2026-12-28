@@ -41,17 +41,31 @@ export function isLocalDeploymentId(deployment: string | null | undefined): bool
  * The deployment type of the deploy key the Convex CLI would use, from `env`
  * (`CONVEX_DEPLOY_KEY`, else `CONVEX_DEPLOYMENT_TOKEN`): `prod`, `dev`,
  * `preview` or `project`. A legacy key with no type prefix is a production
- * key. Null when no key is set.
+ * key. Null when no key is set, or one of the Convex CLI's placeholders
+ * stands in for it.
  *
  * Only the prefix before the first `:` is read — the same parse as the
  * Convex CLI's `deploymentTypeFromAdminKey`; the secret after `|` is not.
  */
 export function deployKeyType(env: Record<string, string | undefined> = process.env): string | null {
   const key = env.CONVEX_DEPLOY_KEY || env.CONVEX_DEPLOYMENT_TOKEN
-  // The Convex CLI's own "no key here" placeholder.
-  if (!key || key === '<ignore_deploy_key>') return null
+  if (!key || key === '<ignore_deploy_key>' || missingDeployKey(env) !== null) return null
   const separator = key.indexOf(':')
   return separator === -1 ? 'prod' : key.slice(0, separator)
+}
+
+/** The message in the Convex CLI's `<missing_deploy_key:message>` placeholder, which it stops at; null for any other key, or none. */
+export function missingDeployKey(env: Record<string, string | undefined>): string | null {
+  return /^<missing_deploy_key:(.+)>$/s.exec(env.CONVEX_DEPLOY_KEY || env.CONVEX_DEPLOYMENT_TOKEN || '')?.[1] ?? null
+}
+
+/**
+ * Whether the Convex CLI gets a short-lived deploy key from Vercel for each
+ * run, in place of any `CONVEX_DEPLOY_KEY`: the Convex integration set
+ * `CONVEX_DEPLOY_CONFIG`, and Vercel gave this build or shell its token.
+ */
+export function mintsDeployKey(env: Record<string, string | undefined>): boolean {
+  return Boolean(env.CONVEX_DEPLOY_CONFIG && env.VERCEL_OIDC_TOKEN && !env.CONVEX_SELF_HOSTED_URL && !env.CONVEX_OVERRIDE_ACCESS_TOKEN)
 }
 
 export interface DerivedDeploymentUrls {

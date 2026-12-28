@@ -567,6 +567,34 @@ describe('deploy --build', () => {
     }
   })
 
+  it('goes by VERCEL_ENV where the Convex CLI gets its key from Vercel, whatever CONVEX_DEPLOY_KEY holds', async () => {
+    const minted = { CONVEX_DEPLOY_CONFIG: 'config', VERCEL_OIDC_TOKEN: 'token', VERCEL_PROJECT_PRODUCTION_URL: 'panels.vercel.app', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' }
+    for (const key of [{}, { CONVEX_DEPLOY_KEY: '<ignore_deploy_key>' }, { CONVEX_DEPLOY_KEY: '<missing_deploy_key:update the Convex CLI>' }] as Record<string, string>[]) {
+      const production = build({ ...minted, ...key, VERCEL_ENV: 'production' })
+      expect(await production.run()).toBe(0)
+      expect(production.production.calls.set).toEqual(['AUTH_SECRET', 'SITE_URL'])
+      expect(production.migrate).toHaveBeenCalledTimes(1)
+
+      const preview = build({ ...minted, ...key, VERCEL_ENV: 'preview' })
+      expect(await preview.run()).toBe(0)
+      expect(preview.production.calls.set).toEqual([])
+      expect(preview.convexDeploy).toHaveBeenCalledWith(expect.arrayContaining([expect.stringContaining('env push --preview --site-url')]))
+      expect(preview.migrate).not.toHaveBeenCalled()
+    }
+    for (const env of [minted, { ...minted, VERCEL_ENV: 'development' }] as Record<string, string>[]) {
+      const { convexDeploy, run } = build(env)
+      await expect(run()).rejects.toMatchObject({ failure: { kind: 'refused', message: expect.stringContaining('VERCEL_ENV is') } })
+      expect(convexDeploy).not.toHaveBeenCalled()
+    }
+  })
+
+  it('passes on what a placeholder key says is missing', async () => {
+    const { convexDeploy, production, run } = build({ CONVEX_DEPLOY_KEY: '<missing_deploy_key:Set a preview deploy key: see the docs>', VERCEL_ENV: 'preview' })
+    await expect(run()).rejects.toMatchObject({ failure: { kind: 'refused', message: 'This build has no deploy key: Set a preview deploy key: see the docs' } })
+    expect(production.calls.set).toEqual([])
+    expect(convexDeploy).not.toHaveBeenCalled()
+  })
+
   it('stops when no origin names the first SITE_URL', async () => {
     const { convexDeploy, run } = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET'])
     await expect(run()).rejects.toThrow('no SITE_URL')

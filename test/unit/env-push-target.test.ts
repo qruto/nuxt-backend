@@ -54,6 +54,7 @@ describe('deployKeyType', () => {
     ['a preview key', { CONVEX_DEPLOY_KEY: 'preview:team:app|secret' }, 'preview'],
     ['a deployment token, when no deploy key is set', { CONVEX_DEPLOYMENT_TOKEN: 'dev:happy-otter-123|secret' }, 'dev'],
     ['the Convex CLI\'s placeholder for none', { CONVEX_DEPLOY_KEY: '<ignore_deploy_key>' }, null],
+    ['the Convex CLI\'s placeholder for a missing one', { CONVEX_DEPLOY_KEY: '<missing_deploy_key:Set a preview deploy key: see https://docs.convex.dev>' }, null],
   ])('%s', (_label, env, expected) => {
     expect(deployKeyType(env)).toBe(expected)
   })
