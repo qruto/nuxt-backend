@@ -125,7 +125,8 @@ exact paths only.
   `api.backend.listAdminUsers`, `getAdminUser`, `listAdminWorkspaces` and `getAdminWorkspace`. They refuse
   (`forbidden`) anyone who is not an administrator now; the composable keeps that in `error`.
 - `defineBackend({ admin: { adminRoles, adminUserIds } })` names the administrators, the role
-  `admin` by default: everyone named opens `/admin` and passes the `admin` builder.
+  `admin` by default: everyone named opens `/admin` and passes the `admin` builder. An
+  `admin` role left out of `adminRoles` is an ordinary one.
 - Role, ban and impersonation take a recent sign-in: wrap them in
   `useReauthentication().withReauthentication`. After `impersonate()`, reload the app.
 - An administrator acts inside a workspace only by impersonating a member. A visit lasts thirty

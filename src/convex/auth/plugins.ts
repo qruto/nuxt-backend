@@ -1,7 +1,7 @@
 import { passkey } from '@better-auth/passkey'
 import type { BetterAuthOptions } from 'better-auth/minimal'
 import { admin, lastLoginMethod } from 'better-auth/plugins'
-import { adminAc, defaultRoles } from 'better-auth/plugins/admin/access'
+import { adminAc, defaultRoles, userAc } from 'better-auth/plugins/admin/access'
 import { storageAllows, storageFromCookieHeader } from './account/consent.js'
 import { bannedSentence } from '../core/errors.js'
 import { DEFAULT_ADMIN_ROLES, IMPERSONATION_TTL, LAST_SIGN_IN_COOKIE, type SignInMethod } from '../core/constants.js'
@@ -218,7 +218,10 @@ export function visitSeconds(own: { options?: AdminPluginOptions } | undefined, 
  * An administrator role the app's `roles` (default: Better Auth's `admin` and
  * `user`) leave undefined gets Better Auth's `admin` permissions: the plugin
  * accepts only defined roles, and its routes read permissions from them, so
- * one list of administrators means the same people may use those routes.
+ * one list of administrators means the same people may use those routes. For
+ * the same reason Better Auth's own `admin` role holds the `user` permissions
+ * once `adminRoles` leaves it out. The permissions of a role the app defines
+ * in `roles` are the app's.
  *
  * Override by passing your own `admin(...)` in `authOptions.plugins`: the
  * hook still refuses an administrator's account (by your plugin's
@@ -229,11 +232,20 @@ export function defaultAdmin(options: AdminPluginOptions | undefined): DefaultAu
   return admin({ bannedUserMessage: bannedSentence, ...options, roles: administratorRoles(options), impersonationSessionDuration: impersonationSeconds(options) })
 }
 
-/** The app's access-control roles, each administrator role they leave undefined holding Better Auth's `admin` permissions. */
+/**
+ * The app's access-control roles, each administrator role they leave undefined
+ * holding Better Auth's `admin` permissions. Without roles of the app's own,
+ * Better Auth's, where a role that is no administrator's holds only `user`'s.
+ */
 function administratorRoles(options: AdminPluginOptions | undefined): NonNullable<AdminPluginOptions>['roles'] {
+  const administrators = options?.adminRoles ? administratorsOf(options).roles : DEFAULT_ADMIN_ROLES
+  const named = new Set(administrators.map(role => role.toLowerCase()))
   const roles: Record<string, unknown> = { ...(options?.roles ?? defaultRoles) }
   const defined = new Set(Object.keys(roles).map(role => role.toLowerCase()))
-  for (const role of options?.adminRoles ? administratorsOf(options).roles : []) {
+  if (!options?.roles) {
+    for (const role of Object.keys(roles)) if (!named.has(role.toLowerCase())) roles[role] = userAc
+  }
+  for (const role of options?.adminRoles ? administrators : []) {
     if (!defined.has(role.toLowerCase())) roles[role] = adminAc
   }
   return roles as NonNullable<AdminPluginOptions>['roles']
