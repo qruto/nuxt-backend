@@ -27,8 +27,8 @@ export const vRefundRecord = v.object({ ...billingReversalFields, entityId: vNul
 /** The most subscriptions an entity's read returns: a live one and its history. */
 const SUBSCRIPTIONS_READ = 100
 
-/** The most rows of each table a revenue read sums: a window's orders, every subscription. */
-const REVENUE_ROWS = 8000
+/** The most rows of each table a revenue read sums, the usage of every meter together: Convex scans 32,000 in one read, of four tables, and returns arrays of at most 8,192. */
+const REVENUE_ROWS = 7500
 
 function subscriptionRecord({ _id, _creationTime, wakeAt: _wake, ...row }: Doc<'billingSubscriptions'>): typeof vSubscriptionRecord.type {
   return row
@@ -424,7 +424,7 @@ export const usageOf = query({
  * What the revenue view sums over `[since, until)`: the orders paid in it,
  * with what was refunded of them; every subscription started before it
  * ends, newest first, by when it started and ended; the checkouts opened in it and how many completed; and each
- * meter's settled spends. `truncated` names a table read past its cap.
+ * meter's settled spends. `truncated` names a table read past its cap, and a meter past its share.
  */
 export const revenueRows = query({
   args: { since: v.number(), until: v.number(), meterIds: v.array(v.string()) },
@@ -437,17 +437,19 @@ export const revenueRows = query({
   }),
   handler: async (ctx, { since, until, meterIds }) => {
     const truncated: string[] = []
-    const capped = <T>(table: string, rows: T[]): T[] => {
-      if (rows.length > REVENUE_ROWS) truncated.push(table)
-      return rows.slice(0, REVENUE_ROWS)
+    const capped = <T>(table: string, rows: T[], most = REVENUE_ROWS): T[] => {
+      if (rows.length > most) truncated.push(table)
+      return rows.slice(0, most)
     }
     const orders = capped('billingOrders', await ctx.db.query('billingOrders').withIndex('paidAt', q => q.gte('paidAt', since).lt('paidAt', until)).take(REVENUE_ROWS + 1))
     // Every subscription started before the window ends, newest first: past the cap, the oldest are the ones left out.
     const subscriptions = capped('billingSubscriptions', await ctx.db.query('billingSubscriptions').withIndex('createdAt', q => q.lt('createdAt', until)).order('desc').take(REVENUE_ROWS + 1))
     const checkouts = capped('billingCheckouts', await ctx.db.query('billingCheckouts').withIndex('createdAt', q => q.gte('createdAt', since).lt('createdAt', until)).take(REVENUE_ROWS + 1))
     const usage: Array<{ meterId: string, at: number, amount: number }> = []
-    for (const meterId of meterIds) {
-      const rows = capped(`billingUsage:${meterId}`, await ctx.db.query('billingUsage').withIndex('meterId_at', q => q.eq('meterId', meterId).gte('at', since).lt('at', until)).take(REVENUE_ROWS + 1))
+    for (const [index, meterId] of meterIds.entries()) {
+      // An even share of what is left, so a busy meter leaves the others theirs, and what one doesn't use goes to the next.
+      const share = Math.floor((REVENUE_ROWS - usage.length) / (meterIds.length - index))
+      const rows = capped(`billingUsage:${meterId}`, await ctx.db.query('billingUsage').withIndex('meterId_at', q => q.eq('meterId', meterId).gte('at', since).lt('at', until)).take(share + 1), share)
       usage.push(...rows.map(row => ({ meterId, at: row.at, amount: row.amount })))
     }
     return {
