@@ -169,6 +169,28 @@ describe('runConvex', () => {
     await expect(runConvex(rootDir, ['throw'])).rejects.toMatchObject({ message: 'convex throw exited with code 1: Uncaught ConvexError: BILLING_ACCESS_TOKEN is not set' })
   })
 
+  it('gives a local deployment the time its backend takes to start on top', async () => {
+    const { runConvex } = await import('#hub/convex-cli')
+    installFakeConvex()
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    const allowed = async (env: string) => {
+      writeFileSync(join(rootDir, '.env.local'), env)
+      timers.mockClear()
+      await runConvex(rootDir, ['echo-stdin'])
+      return Math.max(...timers.mock.calls.map(([, delay]) => delay ?? 0))
+    }
+    try {
+      expect(await allowed('CONVEX_DEPLOYMENT=dev:happy-otter-123\n')).toBe(30_000)
+      expect(await allowed('CONVEX_DEPLOYMENT=anonymous:anonymous-app\n')).toBe(60_000)
+      vi.stubEnv('CONVEX_LOCAL_BACKEND_STARTUP_TIMEOUT_SECS', '120')
+      expect(await allowed('CONVEX_DEPLOYMENT=local:me-app\n')).toBe(150_000)
+    }
+    finally {
+      timers.mockRestore()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('kills a hung CLI once the timeout passes, and says so', async () => {
     const { runConvex } = await import('#hub/convex-cli')
     installFakeConvex()

@@ -106,7 +106,13 @@ export function watchManagedFiles(rootDir: string, log: (message: string) => voi
   const watcher = watch(join(rootDir, resolveFunctionsDir(rootDir)), { recursive: true, persistent: false }, () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      if (definesStream(rootDir)) keepManagedFiles(rootDir, log)
+      try {
+        if (definesStream(rootDir)) keepManagedFiles(rootDir, log)
+      }
+      catch (error) {
+        // An uncaught one would end `dev` and leave Convex and Nuxt running.
+        log(`[nuxt-backend] Could not check the functions directory: ${error instanceof Error ? error.message : String(error)}. The next change checks it again.`)
+      }
     }, 100)
   })
   // A directory that is gone has nothing left to keep.
