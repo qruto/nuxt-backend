@@ -364,7 +364,9 @@ These jobs are there to catch things changing outside the repository:
 | `osv` | the committed lockfile, against the OSV database |
 | `rulesets` | the live branch and tag rules, against the files in `.github/rulesets/` |
 | `links` | dead links in the docs, README and policy files |
-| `report` | the other four — it opens or comments on a `ci: weekly drift` issue when one fails |
+| `agents` | what nuxt-backend.dev serves agents, against the commit it was deployed from |
+| `upstream` | the releases this package waits on (`.github/upstream.json`); `upstream-report` keeps the `ci: upstream watch` issue |
+| `report` | the checks above — it opens or comments on a `ci: weekly drift` issue when one fails |
 
 `report` exists because a failed scheduled run only emails whoever last edited the cron. That's
 the wrong person soon enough, and nobody at all once the mail gets filtered.

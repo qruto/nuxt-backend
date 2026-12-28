@@ -137,14 +137,42 @@ jobs:
   # answers. CI runs the same check against
   # every build; this catches what changes after one: the deploy, its edge
   # rules, Docus's modules.
+  #
+  # The site is deployed by hand, so `main` is usually ahead of it: a page moved
+  # since the last deploy would read as broken here while the site is fine. The
+  # check therefore runs from the commit the site was built from, which Vercel
+  # records as a GitHub deployment.
   agents:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+      deployments: read # find the commit in production
     steps:
+      - name: Find the deployed commit
+        id: deployed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deployments=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=Production&per_page=30" \
+            --jq '.[] | "\(.id) \(.sha)"')
+          # Newest first. A failed or cancelled deploy never reached the site.
+          while read -r id sha; do
+            [ -n "$id" ] || continue
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" \
+              --jq '.[0].state // empty')
+            if [ "$state" = success ]; then
+              echo "Production was built from $sha"
+              echo "sha=$sha" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done <<<"$deployments"
+          echo '::error::No successful Production deployment found, so there is no commit to check the site against.'
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.deployed.outputs.sha }}
           persist-credentials: false
 
       - uses: ./.github/actions/setup
