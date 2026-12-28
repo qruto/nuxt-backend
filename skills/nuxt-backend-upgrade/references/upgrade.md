@@ -235,6 +235,12 @@ agent files and skills.
 |---|---|---|---|
 | `@nuxt/devtools@3` | `@nuxt/devtools@4` | reshaped | DevTools 3 doesn't show the Backend tab: update the package in an app that lists it, or let Nuxt install version 4 |
 
+## [A command writes production only with `--prod`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with---prod)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `CONVEX_DEPLOYMENT=prod:…` | `--prod --yes` | reshaped | without `--prod` a command that writes is refused, with exit code `2`, on anything but a dev deployment: `CONVEX_DEPLOYMENT` has to say `dev:<name>`, and a self-hosted dev backend `BACKEND_ENVIRONMENT=development` |
+
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
 | Was | Now | Change | Note |

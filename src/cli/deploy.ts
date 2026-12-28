@@ -7,7 +7,6 @@ import { runBillingSync } from './billing'
 import { runEmailSync } from './email'
 import { canPrompt, type Outcome, progress, withContract } from './contract'
 import { refusal } from './failure'
-import { targetKeyRefusal } from './target'
 import { askOnTerminal } from './ask'
 import { runBuild } from './deploy/build'
 import { packageManagerOf } from './deploy/package-manager'
@@ -76,8 +75,6 @@ export const deploy = withContract('deploy', {
       if (code !== 0) process.exitCode = code
       return undefined
     }
-    const refused = targetKeyRefusal(rootDir, true)
-    if (refused) throw refusal(refused)
     const host = deployHost(rootDir)
     print(`[nuxt-backend] deploy → production${args.sandbox ? ' as a sandbox' : ''}, ${host.kind === 'vercel' ? 'the linked Vercel project' : 'a host you set by hand'}${dryRun ? ' — dry run' : ''}`)
     const run = await runDeploy({ dryRun, sandbox: args.sandbox }, {

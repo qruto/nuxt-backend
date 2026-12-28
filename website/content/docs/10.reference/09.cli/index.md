@@ -82,7 +82,7 @@ The shapes are stable ([Stability](/docs/operate/releases/stability)); the wordi
 |---|---|
 | `0` | Done. Warnings are allowed |
 | `1` | A check or a run failed |
-| `2` | Usage, or a refusal: an unknown flag, a missing input, `--prod` without `--yes`, a deploy key for another deployment |
+| `2` | Usage, or a refusal: an unknown flag, a missing input, `--prod` without `--yes`, a deployment the flags do not name |
 | `3` | It needs a person: a sign-in, or a step in a provider's dashboard. `errors[].fix` says what |
 | `4` | A provider or the deployment did not answer. Run it again |
 | `130` | Interrupted |
@@ -90,6 +90,8 @@ The shapes are stable ([Stability](/docs/operate/releases/stability)); the wordi
 ## Modes
 
 No command needs an answer: every input is a flag. At a terminal a command may ask before a change you did not spell out. Without a terminal, in CI or under a coding agent (`std-env`'s `detectAgent`) it never prompts, and `--yes` is implied. `--json` implies neither: at a terminal a command under it asks nothing, and without `--yes` it lists the changes it would have asked about and makes none. Production is the exception: writing it takes `--prod --yes`, and only a person at a terminal is asked in place of `--yes`. `deploy` needs neither: production is all it writes. Reading production (`doctor --prod`, any `--dry-run`) needs no `--yes`. `NO_COLOR` is honoured.
+
+Without `--prod`, a command that writes a deployment writes a dev one alone. The Convex CLI picks the deployment: from `CONVEX_DEPLOY_KEY`, else `CONVEX_SELF_HOSTED_URL`, else `CONVEX_DEPLOYMENT`, each read from the shell, `.env.local` or `.env`. When that is production, a preview, or one that doesn't say what it is, the command exits `2`, changes nothing and says how to point it at your dev deployment. A self-hosted backend counts as a dev one when its `BACKEND_ENVIRONMENT` is `development`.
 
 ## `init`
 
@@ -138,7 +140,7 @@ npx nuxt-backend add email --from "Acme <hello@example.com>"
 
 Run Convex and Nuxt together, on the dev deployment and the providers' sandboxes. Arguments after `dev` go to `nuxt dev`. It refreshes the managed files and runs the preflight. The first run hands the terminal to `convex dev` for the Convex login, then provisions the new deployment's env as `env push` does. Where nobody is at a terminal that run exits `3`: sign in, or pass `--anonymous`. It runs until stopped, and prints no envelope.
 
-It refuses to start when `CONVEX_DEPLOY_KEY` is a production key, because every file you save would go to production.
+It refuses to start when `CONVEX_DEPLOY_KEY` or `CONVEX_DEPLOYMENT` selects production, or a deployment that may be, because every file you save would go there.
 
 | Flag | Effect |
 |---|---|
@@ -164,7 +166,7 @@ Check the project, the deployment and the providers, and print each capability's
 
 <!-- generated:cli-doctor (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod --yes: writes project files, writes production, writes provider accounts. **`--json`:** `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made. **Exit codes:** `0` no capability fails: missing and test are allowed; `1` one fails, since one of its findings does, or a repair `--fix` made failed.
+**Side effects:** reads only; --fix --dry-run: reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod --yes: writes project files, writes production, writes provider accounts. **`--json`:** `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made. **Exit codes:** `0` no capability fails: missing and test are allowed; `1` one fails, since one of its findings does, or a repair `--fix` made failed.
 
 <!-- /generated:cli-doctor -->
 
@@ -369,7 +371,7 @@ Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to an
 
 <!-- generated:cli-billing-reset (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes provider accounts; writes project files; writes the dev deployment. **`--json`:** `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`. **Exit codes:** `1` a table could not be cleared, or the free plan could not be queued; `2` `--prod`, a deploy key for any deployment but a dev one, or a deployment that bills in production.
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment. **`--json`:** `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`. **Exit codes:** `1` a table could not be cleared, or the free plan could not be queued; `2` `--prod`, any deployment but a dev one, or one that bills in production.
 
 <!-- /generated:cli-billing-reset -->
 

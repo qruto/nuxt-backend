@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { endWithProcess, stopChild } from './child-processes'
+import { deployKeyType, readEnvFiles } from './deployment'
 
 /**
  * The project's `convex` CLI entry, resolved from the project root — then from
@@ -191,6 +192,18 @@ export function spawnConvex(rootDir: string, args: string[], options: { env?: No
 }
 
 /**
+ * The arguments as the deployment takes them. A self-hosted backend is one
+ * deployment, and the Convex CLI refuses `--prod` there: a command told
+ * `--prod` acts on that one.
+ */
+function argsFor(rootDir: string, args: string[]): string[] {
+  if (!args.includes('--prod')) return args
+  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...process.env }
+  const selfHosted = env.CONVEX_SELF_HOSTED_URL && env.CONVEX_SELF_HOSTED_ADMIN_KEY && deployKeyType(env) === null
+  return selfHosted ? args.filter(arg => arg !== '--prod') : args
+}
+
+/**
  * Run `convex <args>` in the project with the current Node — no shell, so the
  * arguments reach the CLI verbatim on every platform. `input`, when given, is
  * the child's stdin; otherwise stdin is closed at once. Rejects when the CLI
@@ -205,7 +218,7 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
   const timeout = options.timeout ?? 30_000
   return new Promise((resolve, reject) => {
     // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments are fixed subcommands and env names, and values travel on stdin; verified 2026-10-16
-    const child = endWithProcess(spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: 'pipe', windowsHide: true }))
+    const child = endWithProcess(spawn(process.execPath, [cli, ...argsFor(rootDir, args)], { cwd: rootDir, stdio: 'pipe', windowsHide: true }))
     let stdout = ''
     let stderr = ''
     let timedOut = false

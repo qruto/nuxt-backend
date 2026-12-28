@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isMissingMcpSdk, mcpStartRefusal } from '../../src/cli/mcp'
+import { isMissingMcpSdk } from '../../src/cli/mcp'
 import { docsClient, releaseLine, type DocsClient } from '../../src/mcp/docs'
 import { createDeveloperMcpServer, developerMcpInstructions } from '../../src/mcp/server'
 
@@ -109,13 +109,6 @@ describe('the docs client', () => {
 })
 
 describe('nuxt-backend mcp', () => {
-  it('refuses --prod with a deploy key for another deployment', () => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-cat-123|secret')
-    expect(mcpStartRefusal(dir, true)).toMatch(/^CONVEX_DEPLOY_KEY is a dev deployment key/)
-    expect(mcpStartRefusal(dir, false)).toBeNull()
-    expect(mcpStartRefusal(join(dir, 'missing'), false)).toMatch(/does not exist/)
-  })
-
   it('tells a missing SDK apart from a failure inside the server', () => {
     // The SDK is an optional peer: an app that never ran `init` may not have it.
     const missing = Object.assign(new Error('Cannot find package \'@modelcontextprotocol/sdk\' imported from /app/node_modules/nuxt-backend/dist/mcp.mjs'), { code: 'ERR_MODULE_NOT_FOUND' })

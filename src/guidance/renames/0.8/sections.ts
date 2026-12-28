@@ -13,3 +13,5 @@ export const DEVTOOLS_4 = 'The backend tab needs Nuxt DevTools 4'
 export const OWN_RATE_LIMIT = '`useRateLimit` is the package\'s own'
 
 export const HEADLESS_IMPORTS = 'A component\'s own composable is imported from `#backend/headless`'
+
+export const PRODUCTION_FLAG = 'A command writes production only with `--prod`'

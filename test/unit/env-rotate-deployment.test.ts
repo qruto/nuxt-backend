@@ -181,13 +181,6 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect(ran).toEqual(['keys:rotate', 'keys:retire'])
     expect(deployment.env.get('AUTH_SECRET')).toMatch(new RegExp(`^${VERSION}:[\\w+/=]{40,}$`))
   })
-
-  it('refuses to rotate the dev deployment with a production deploy key in the shell', async () => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:happy-otter-123|secret-deploy-key')
-    expect((await rotate(rootDir, 'AUTH_SECRET', {}, print, clock)).exitCode).toBe(2)
-    expect(lines.at(-1)).toContain('pass --prod for production')
-    expect(deployment.calls).toEqual([])
-  })
 })
 
 describe('env rotate EMAIL_WEBHOOK_SECRET, through the deployment\'s email sync', () => {

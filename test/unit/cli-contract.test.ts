@@ -74,7 +74,7 @@ describe('the command contracts', () => {
   })
 
   it('names what a flag changes instead', () => {
-    expect(describeSideEffects(COMMAND_CONTRACTS.get('doctor')!)).toBe('reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod --yes: writes project files, writes production, writes provider accounts')
+    expect(describeSideEffects(COMMAND_CONTRACTS.get('doctor')!)).toBe('reads only; --fix --dry-run: reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod --yes: writes project files, writes production, writes provider accounts')
     expect(describeSideEffects(COMMAND_CONTRACTS.get('env push')!)).toContain('--defaults: writes project env defaults')
     expect(describeSideEffects(COMMAND_CONTRACTS.get('email inbox')!)).toBe('reads only')
   })

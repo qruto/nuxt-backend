@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
 import { type Stage, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
-import { deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
+import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
 import { usesProvenance } from './named-models'
 import { envLine, generateProvenanceCredentials } from './provenance-keys'
@@ -240,23 +240,6 @@ export function deploymentFlags(options: DeploymentTarget = {}): string[] {
 }
 
 /**
- * The deployment type of the deploy key the Convex CLI would use, from `env`
- * (`CONVEX_DEPLOY_KEY`, else `CONVEX_DEPLOYMENT_TOKEN`): `prod`, `dev`,
- * `preview` or `project`. A legacy key with no type prefix is a production
- * key. Null when no key is set.
- *
- * Only the prefix before the first `:` is read — the same parse as the
- * Convex CLI's `deploymentTypeFromAdminKey`; the secret after `|` is not.
- */
-export function deployKeyType(env: Record<string, string | undefined> = process.env): string | null {
-  const key = env.CONVEX_DEPLOY_KEY || env.CONVEX_DEPLOYMENT_TOKEN
-  // The Convex CLI's own "no key here" placeholder.
-  if (!key || key === '<ignore_deploy_key>') return null
-  const separator = key.indexOf(':')
-  return separator === -1 ? 'prod' : key.slice(0, separator)
-}
-
-/**
  * The deployment type of the deploy key in `env`, when it is one a
  * production command must not act on. The Convex CLI follows
  * `CONVEX_DEPLOY_KEY` and ignores `--prod`, so with a dev or preview key a
@@ -271,20 +254,73 @@ export function nonProductionDeployKey(env: Record<string, string | undefined> =
 }
 
 /**
- * Why a push to the dev deployment (no `--prod`, no `--preview`) must not
- * run. The Convex CLI follows a deploy key whatever the flags say, so with
- * any key but a dev one the push lands on the deployment that key selects —
- * production, a preview, or the one a project key picks — and the dev
- * gap-filling would put a generated AUTH_SECRET, a localhost SITE_URL,
- * `development` BACKEND_ENVIRONMENT (echoed sign-in codes, the trusted
- * loopback origins) there. Null when no key is set, or for a dev key. The key is read
- * where the Convex CLI reads it: the process env, then `.env.local`, then
- * `.env`.
+ * What the Convex CLI acts on when no flag names a deployment. `project` is
+ * a project key's own pick, `unknown` one that can't be told from here, and
+ * `none` no deployment at all. `why` says how it was selected and how to
+ * select the dev one; empty for `dev` and `none`.
  */
-export function devPushRefusal(rootDir: string): string | null {
-  const type = deployKeyType({ ...readEnvFiles(rootDir), ...process.env })
-  if (type === null || type === 'dev') return null
-  return `CONVEX_DEPLOY_KEY is a ${type} deploy key, and the Convex CLI follows it whatever the flags say, so a push to the dev deployment would put dev values (a generated AUTH_SECRET, a localhost SITE_URL, echoed sign-in codes) on the deployment that key selects. Unset it to push to the dev deployment CONVEX_DEPLOYMENT names in .env.local, or run with --prod to push production.`
+export interface SelectedDeployment {
+  kind: 'dev' | 'preview' | 'project' | 'production' | 'unknown' | 'none'
+  why: string
+}
+
+/** What a deploy key's type is called, where it selects something other than a dev deployment. */
+const KEY_KINDS: Readonly<Record<string, SelectedDeployment['kind']>> = { dev: 'dev', preview: 'preview', project: 'project', prod: 'production' }
+
+/** The deployment a key of this type selects. */
+function keyDeployment(type: string): SelectedDeployment {
+  const kind = KEY_KINDS[type] ?? 'unknown'
+  return { kind, why: kind === 'dev' ? '' : `CONVEX_DEPLOY_KEY is a ${type === 'prod' ? 'production' : type} deploy key, and the Convex CLI follows it whatever .env.local names. Unset it to act on your dev deployment.` }
+}
+
+/**
+ * The deployment `CONVEX_DEPLOYMENT` names. The Convex CLI goes by the name
+ * alone: a value with no kind may be production's, and one that says
+ * `anonymous:` is a local backend only by an `anonymous-` name.
+ */
+function namedDeployment(name: string | undefined): SelectedDeployment {
+  if (!name) return { kind: 'none', why: '' }
+  if (isDevDeploymentId(name) && !/^anonymous:(?!anonymous-)/.test(name)) return { kind: 'dev', why: '' }
+  const kind = name.startsWith('prod:') ? 'production' : name.startsWith('preview:') ? 'preview' : 'unknown'
+  return { kind, why: `CONVEX_DEPLOYMENT is ${name}, which ${kind === 'unknown' ? 'does not say that it is a dev deployment' : `is a ${kind} deployment`}. Set it to your dev deployment, dev:<name>.` }
+}
+
+/**
+ * Which deployment a Convex CLI call without a flag acts on, decided in the
+ * CLI's own order: a key the host's build mints, a deploy key, a self-hosted
+ * backend, then `CONVEX_DEPLOYMENT`, each from the process env, then
+ * `.env.local`, then `.env`. A self-hosted backend says which kind it is
+ * only in its `BACKEND_ENVIRONMENT`, so that one is read.
+ */
+export async function selectedDeployment(rootDir: string): Promise<SelectedDeployment> {
+  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...process.env }
+  if (env.CONVEX_DEPLOY_CONFIG && env.VERCEL_OIDC_TOKEN && !env.CONVEX_SELF_HOSTED_URL && !env.CONVEX_OVERRIDE_ACCESS_TOKEN) {
+    return { kind: 'unknown', why: 'The Convex CLI gets its deploy key from Vercel here (CONVEX_DEPLOY_CONFIG), and which deployment that key is for can\'t be told. Unset it to act on your dev deployment.' }
+  }
+  const type = deployKeyType(env)
+  if (type !== null) return keyDeployment(type)
+  if (!env.CONVEX_SELF_HOSTED_URL) return namedDeployment(env.CONVEX_DEPLOYMENT)
+  const environment = await deploymentBackendEnvironment(rootDir)
+  if (environment === 'development') return { kind: 'dev', why: '' }
+  return {
+    kind: environment === 'production' ? 'production' : 'unknown',
+    why: `CONVEX_SELF_HOSTED_URL names a self-hosted deployment, whose BACKEND_ENVIRONMENT is ${environment ?? 'not set, or could not be read'}. If it is your dev deployment, run \`npx convex env set BACKEND_ENVIRONMENT development\`.`,
+  }
+}
+
+/**
+ * Why a command must not act on the deployment the Convex CLI would take,
+ * or null when it may: with `prod`, a deploy key that is not production's;
+ * without it, anything that is not known to be a dev deployment. The one
+ * check behind every command and MCP tool that writes. Without a deployment
+ * there is nothing to refuse, and the Convex CLI says so itself.
+ */
+export async function targetRefusal(rootDir: string, prod = false): Promise<string | null> {
+  if (prod) {
+    const foreign = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...process.env })
+    return foreign ? `CONVEX_DEPLOY_KEY is a ${foreign} deploy key, and the Convex CLI would act on that deployment instead of production. Use the production deploy key, or unset it to use your Convex login.` : null
+  }
+  return (await selectedDeployment(rootDir)).why || null
 }
 
 /**
@@ -526,27 +562,26 @@ export interface RunEnvPushOptions extends DeploymentTarget {
 }
 
 /**
- * The deployment a push lands on, and what kind it is. Dev-class deployments
- * get required-gap filling. Under --prod
- * the target is the project's production deployment, whatever .env.local
- * names; under --preview, that preview.
+ * The deployment a push lands on, and what kind it is. Under --prod the
+ * target is the project's production deployment, whatever .env.local names;
+ * under --preview, that preview; else a dev one ({@link targetRefusal}),
+ * which gets required-gap filling.
  */
 function pushTarget(rootDir: string, options: RunEnvPushOptions): { deployment: string | null, dev: boolean, preview: boolean } {
   const preview = !options.prod && options.preview !== undefined
   const deployment = options.prod ? 'production' : preview ? `preview:${options.preview}` : configuredDeployment(rootDir)
-  const dev = !options.prod && !preview && isDevDeployment(rootDir)
-  return { deployment, dev, preview }
+  return { deployment, dev: !options.prod && !preview, preview }
 }
 
 /**
- * The whole flow shared by the CLI and the module's dev auto-provision. A
- * push to the dev deployment with a deploy key that selects another one
- * throws ({@link devPushRefusal}) before the Convex CLI is asked anything:
- * the commands refuse it first, with their own words.
+ * The whole flow shared by the CLI and the MCP server. A push without a flag
+ * that would land on anything but a dev deployment throws
+ * ({@link targetRefusal}) before it reads or writes a name: the commands
+ * refuse it first, with their own words.
  */
 export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {}): Promise<EnvPushRunResult | null> {
   const target = { prod: options.prod, preview: options.preview }
-  const refusal = !options.prod && options.preview === undefined ? devPushRefusal(rootDir) : null
+  const refusal = !options.prod && options.preview === undefined ? await targetRefusal(rootDir) : null
   if (refusal) throw new Error(`[nuxt-backend] env push refused: ${refusal}`)
   const deployedNames = await deploymentEnvNames(rootDir, target)
   if (deployedNames === null) return null

@@ -37,6 +37,23 @@ export function isLocalDeploymentId(deployment: string | null | undefined): bool
   return /^(?:local|anonymous):/.test(deployment ?? '')
 }
 
+/**
+ * The deployment type of the deploy key the Convex CLI would use, from `env`
+ * (`CONVEX_DEPLOY_KEY`, else `CONVEX_DEPLOYMENT_TOKEN`): `prod`, `dev`,
+ * `preview` or `project`. A legacy key with no type prefix is a production
+ * key. Null when no key is set.
+ *
+ * Only the prefix before the first `:` is read — the same parse as the
+ * Convex CLI's `deploymentTypeFromAdminKey`; the secret after `|` is not.
+ */
+export function deployKeyType(env: Record<string, string | undefined> = process.env): string | null {
+  const key = env.CONVEX_DEPLOY_KEY || env.CONVEX_DEPLOYMENT_TOKEN
+  // The Convex CLI's own "no key here" placeholder.
+  if (!key || key === '<ignore_deploy_key>') return null
+  const separator = key.indexOf(':')
+  return separator === -1 ? 'prod' : key.slice(0, separator)
+}
+
 export interface DerivedDeploymentUrls {
   /** Client/websocket URL, e.g. `https://<slug>.convex.cloud`. */
   url?: string

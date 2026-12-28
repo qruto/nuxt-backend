@@ -36,7 +36,6 @@ import { type Outcome, withContract } from './contract'
 import { noEmailSync, runEmailSync } from './email'
 import { type Failure, refusal } from './failure'
 import { type AuthenticatorStore, authenticatorStore, resealAuthenticators } from './reseal'
-import { targetKeyRefusal } from './target'
 
 /** The secrets `env rotate` rotates. */
 export const ROTATED_SECRETS = ['AUTH_SECRET', 'EMAIL_WEBHOOK_SECRET', 'BILLING_WEBHOOK_SECRET'] as const
@@ -334,12 +333,10 @@ async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<R
 }
 
 /** Why `env rotate` will not run for `name`, or `null`. */
-function rotateRefusal(rootDir: string, name: string, prod: boolean): string | null {
-  if (!(ROTATED_SECRETS as readonly string[]).includes(name)) {
-    const elsewhere = GUIDED_ELSEWHERE[name]
-    return elsewhere ? `${name} keeps steps of its own: ${elsewhere}` : `${name} is no secret env rotate rotates. It takes ${ROTATED_SECRETS.join(', ')}.`
-  }
-  return targetKeyRefusal(rootDir, prod) ?? null
+function rotateRefusal(name: string): string | null {
+  if ((ROTATED_SECRETS as readonly string[]).includes(name)) return null
+  const elsewhere = GUIDED_ELSEWHERE[name]
+  return elsewhere ? `${name} keeps steps of its own: ${elsewhere}` : `${name} is no secret env rotate rotates. It takes ${ROTATED_SECRETS.join(', ')}.`
 }
 
 /** The seams, the real ones where a test gave none. */
@@ -368,7 +365,7 @@ const ROTATIONS: Readonly<Record<RotatedSecret, (...args: Parameters<typeof rota
 /** Run `env rotate` end to end: what it did, and the step it leaves to a person when the provider makes a secret in its dashboard only. */
 export async function runRotate(rootDir: string, name: string, options: RotateOptions, print: (line: string) => void, deps: RotateDeps = {}): Promise<{ data: RotateReport, errors: Failure[] }> {
   const prod = options.prod === true
-  const refused = rotateRefusal(rootDir, name, prod)
+  const refused = rotateRefusal(name)
   if (refused) throw refusal(refused)
   const flags = { prod, dryRun: options.dryRun === true, retire: options.retire === true }
   print(`[nuxt-backend] env rotate ${name} → ${prod ? 'production' : 'the dev deployment'}${flags.dryRun ? ' — dry run' : ''}`)

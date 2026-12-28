@@ -25,8 +25,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { spawnConvex } from '../convex-cli'
-import { isDevDeploymentId, readEnvFiles } from '../deployment'
-import { configuredDeployment, deployKeyType, devPushRefusal, isEnvProvisioned, markEnvProvisioned, runEnvPush, type EnvPushRunResult } from '../env-push'
+import { isDevDeploymentId } from '../deployment'
+import { configuredDeployment, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, targetRefusal, type EnvPushRunResult } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
 import { resolveFunctionsDir } from '../functions-dir'
@@ -196,12 +196,12 @@ async function attachDeployment(rootDir: string, env: NodeJS.ProcessEnv, steps: 
 
 /**
  * `env push` on a dev deployment, once: a clean run leaves the shared marker.
- * One refused because a deploy key selects another deployment says why and
- * leaves no marker.
+ * One refused because the env selects another deployment says why and leaves
+ * no marker.
  */
 async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps): Promise<void> {
   if (!isDevDeploymentId(deployment) || isEnvProvisioned(rootDir, deployment)) return
-  const refusal = devPushRefusal(rootDir)
+  const refusal = await targetRefusal(rootDir)
   if (refusal) {
     steps.log(`env push skipped: ${refusal}`)
     return
@@ -223,20 +223,11 @@ function needsLogin(rootDir: string): boolean {
   return !configuredDeployment(rootDir) && process.env.CONVEX_AGENT_MODE !== 'anonymous' && !process.env.CONVEX_DEPLOY_KEY && !process.env.CONVEX_SELF_HOSTED_URL
 }
 
-/**
- * Whether the Convex CLI would run this loop on production: it takes a
- * deploy key before any deployment the project names, `--anonymous`
- * included, and `convex dev` pushes on every save without asking.
- */
-function runsOnProduction(rootDir: string): boolean {
-  return deployKeyType({ ...readEnvFiles(rootDir), ...process.env }) === 'prod'
-}
-
 /** Run the four steps (see the file header); resolves with the exit code to pass on. */
 export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps: DevSteps, { anonymous = false } = {}): Promise<number> {
-  if (runsOnProduction(rootDir)) {
-    throw refusal('CONVEX_DEPLOY_KEY is a production deploy key, and the Convex CLI follows it whatever the project names: every file you save would go to production. Unset it in this shell, or take it out of the env file that holds it, and run this again.', { code: 'deploy-key' })
-  }
+  // `convex dev` pushes every save without asking, and takes the deployment the env selects, `--anonymous` or not.
+  const { kind, why } = await selectedDeployment(rootDir)
+  if (kind === 'production' || kind === 'unknown') throw refusal(`every file you save would go to ${kind === 'production' ? 'production' : 'a deployment that may be production'}. ${why}`)
   // `nuxt` for the command Convex starts, whether this runs from a package
   // script (which already has it on PATH) or straight from a terminal.
   const env = {

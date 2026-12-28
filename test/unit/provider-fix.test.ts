@@ -274,11 +274,4 @@ describe('syncEmailOnFix', () => {
     expect(await run({ plan: { ...pending, key: 'missing' } as EmailSyncReport }).outcome).toBe('skipped')
     expect(skipped.deps.apply).not.toHaveBeenCalled()
   })
-
-  it('is refused, as email sync is, with a deploy key for the other kind of deployment', async () => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|key')
-    const plan = vi.fn(async () => pending)
-    expect(await syncEmailOnFix('/nowhere', { prod: true, confirm: async () => true, print: () => {} }, { plan })).toBe('failed')
-    expect(plan).not.toHaveBeenCalled()
-  })
 })

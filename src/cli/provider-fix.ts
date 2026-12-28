@@ -13,7 +13,6 @@ import {
   type ProviderChange,
 } from './billing/settings'
 import type { InboundSyncReport } from '../convex/email/inbound/index'
-import { targetKeyRefusal } from './target'
 import { emailSyncLines, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
 
 /**
@@ -56,6 +55,10 @@ async function readBilling(rootDir: string, prod: boolean, print: (line: string)
   const target = await billingProviderTarget(env, prod, async () => deployment.billingProvider)
   if (target && 'unsettled' in target) print(`[nuxt-backend] doctor --fix: the billing provider's settings are left alone. ${target.unsettled}`)
   if (!isPolarTarget(target)) return null
+  if (!prod && target.environment === 'production') {
+    print('[nuxt-backend] doctor --fix: the billing provider\'s settings are left alone. BACKEND_ENVIRONMENT is production here, so they are production\'s: change them with `npx nuxt-backend doctor --fix --prod --yes`.')
+    return null
+  }
   const provider = polarProvider(target)
   const plan = planWebhook(undefined, { prod, deployment, env: prod ? process.env : env })
   const [account, endpoint] = await Promise.all([readProviderAccount(provider), 'url' in plan ? readProviderEndpoint(provider, plan.url) : null])
@@ -244,11 +247,6 @@ export async function syncEmailOnFix(rootDir: string, { prod, confirm, print }: 
 
 /** The dry run {@link syncEmailOnFix} asks about: its report and what it would change, or why there is nothing to ask. */
 async function planEmailSync(rootDir: string, prod: boolean, print: (line: string) => void, plan: typeof runEmailSync): Promise<EmailSyncFixOutcome | { report: EmailSyncReport, plans: string[] }> {
-  const refusal = targetKeyRefusal(rootDir, prod)
-  if (refusal) {
-    print(`[nuxt-backend] doctor --fix: email sync refused: ${refusal}`)
-    return 'failed'
-  }
   let report: EmailSyncReport | null
   try {
     report = await plan(rootDir, { prod, dryRun: true })
