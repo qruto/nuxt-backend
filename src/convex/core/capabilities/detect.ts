@@ -85,6 +85,11 @@ function environmentOf(context: CapabilityContext): Stage | null | undefined {
   return value === null ? null : parseBackendEnvironment(value)
 }
 
+/** Whether the deployment is known to be `production`, where no sign-in code prints to the logs. */
+export function onLive(context: CapabilityContext): boolean {
+  return isLive(environmentOf(context) ?? undefined)
+}
+
 /**
  * The email transport, failing findings aside: missing without a key; with
  * one, the provider's test mode (everywhere but `production`) or live. A
@@ -95,6 +100,8 @@ export function emailMode(context: CapabilityContext): CapabilityDetection {
   if (!isSet(context, 'EMAIL_API_KEY')) return { state: 'missing', reason: `${unsetReason(context, ['EMAIL_API_KEY'])}, so sends no-op` }
   const environment = environmentOf(context)
   if (environment === null) return { state: 'test', reason: 'BACKEND_ENVIRONMENT is set on the deployment and its value was not read: taken as test mode' }
+  // As `undeliverableReason` reads it: the fallback sender reaches the provider's test addresses alone.
+  if (isLive(environment) && !isSet(context, 'EMAIL_FROM')) return { state: 'missing', reason: `${unsetReason(context, ['EMAIL_FROM'])}, so mail reaches only the provider's test addresses` }
   if (isLive(environment)) return { state: 'live', reason: 'BACKEND_ENVIRONMENT is production: delivers to every address' }
   return { state: 'test', reason: environment ? `BACKEND_ENVIRONMENT is ${environment}: only the provider's test addresses receive mail` : 'test mode: only the provider\'s test addresses receive mail' }
 }
