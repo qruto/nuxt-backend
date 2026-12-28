@@ -2124,6 +2124,35 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
+    test.runIf(fixture.name === 'stripe')('ends a yearly plan\'s credits with its features once Stripe leaves it unpaid, and grants its months again when it is paid', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const subscription = events.yearly(ada.workspaceId!)
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+        // The retries are over: Stripe keeps the subscription, unpaid. January's free month was granted already, so nothing takes the plan's place yet.
+        expect((await deliver(events.updated({ ...subscription, status: 'unpaid' }))).status).toBe(200)
+        vi.setSystemTime(Date.UTC(2027, 0, 10, 12, 1))
+        await t.finishInProgressScheduledFunctions()
+        const cycle = () => t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+        await cycle()
+        expect((await features(ada))?.plans).toEqual(['local:plan:free'])
+        expect(await credits(ada)).toBe(0)
+        // Each month it stays unpaid grants the free plan's credits, never the plan's.
+        vi.setSystemTime(Date.UTC(2027, 1, 10, 12, 1))
+        await cycle()
+        expect(await credits(ada)).toBe(30)
+        expect((await deliver(events.updated(subscription))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
     test('grants a yearly plan started on the 31st its twelve months, each once by its own start, never by the calendar\'s', async () => {
       const start = Date.UTC(2027, 0, 31, 12)
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: start })

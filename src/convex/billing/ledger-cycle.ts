@@ -83,9 +83,9 @@ function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
   }
 }
 
-/** Whether a subscription grants its plan's credits at `now`: a paused one only until the period it paid for ends, when its features drop to the free plan's. */
+/** Whether a subscription grants its plan's credits at `now`: a paused one only until the period it paid for ends, when its features drop to the free plan's, and none with no paid period (an unpaid one on Stripe): the features' own rule (`keepsPlan`). */
 export function grantsAt(subscription: { status: string, currentPeriodEnd: number | null }, now: number): boolean {
-  return subscription.status !== 'paused' || subscription.currentPeriodEnd === null || subscription.currentPeriodEnd > now
+  return subscription.status !== 'paused' || (subscription.currentPeriodEnd !== null && subscription.currentPeriodEnd > now)
 }
 
 /** A yearly plan whose credits renew monthly: the cycle grants its months, its order grants none. */

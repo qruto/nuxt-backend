@@ -199,11 +199,10 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const followSubscription = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     await kit.entitlements.refreshEntitlements(ctx, effect.entityId)
     if (effect.kind === 'subscription.created' && effect.data.status === 'trialing') await kit.customers.recordTrial(ctx, effect.entityId)
-    // A paused plan keeps its features until the period it paid for ends: its plan is written again then.
+    // A paused plan keeps its features and credits until the period it paid for ends: both are written again then, now with no such period.
     if (effect.kind === 'subscription.paused') {
       const subscription = (await reads.subscriptions(ctx, effect.entityId)).find(row => row.id === effect.subscriptionId)
-      const periodEnd = subscription?.currentPeriodEnd ?? null
-      if (periodEnd !== null) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, periodEnd + 1000)
+      if (subscription) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, (subscription.currentPeriodEnd ?? Date.now()) + 1000)
     }
     if (effect.kind === 'subscription.ended') {
       await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, effect.subscriptionId ?? '')
