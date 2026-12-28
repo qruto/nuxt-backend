@@ -120,9 +120,23 @@ export default defineAppConfig({
       },
     },
     // A page and its list of sections: the list wide enough for a heading,
-    // the text narrow enough to read.
+    // the text narrow enough to read. The sidebar keeps one width, 16rem in
+    // all: a fifth of the page left its names no room on a laptop. Below
+    // `xl` the list is behind a key over the text (DocsAsideMobileBar.vue),
+    // which takes its column.
     page: {
-      compoundVariants: [{ left: false, right: true, class: { root: 'xl:grid-cols-[repeat(8,minmax(0,1fr))_repeat(2,7rem)]' } }],
+      compoundVariants: [
+        { left: true, right: false, class: { root: 'lg:grid-cols-[repeat(2,6.25rem)_repeat(8,minmax(0,1fr))]' } },
+        {
+          left: false,
+          right: true,
+          class: {
+            root: 'lg:max-xl:gap-0 xl:grid-cols-[repeat(8,minmax(0,1fr))_repeat(2,7rem)]',
+            center: 'lg:max-xl:col-span-10',
+            right: 'lg:max-xl:col-span-10 lg:max-xl:order-first',
+          },
+        },
+      ],
     },
     pageHeader: {
       slots: { title: 'emb font-display font-bold leading-[1.1] sm:text-4xl' },
@@ -149,6 +163,8 @@ export default defineAppConfig({
         // Docus hides the trailing slot; the sidebar's groups collapse, so
         // their chevrons show, and so does an Experimental badge.
         linkTrailing: 'ms-auto inline-flex gap-1.5 items-center',
+        // A name too long for its line takes a second one.
+        linkTitle: 'text-clip text-pretty',
       },
       // The page you are on sits in a milled pill.
       compoundVariants: [{ variant: 'link', active: true, class: { link: 'slot slot-pill' } }],

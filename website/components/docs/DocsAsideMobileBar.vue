@@ -6,7 +6,9 @@ import type { TocLink as ContentTocLink } from '@nuxt/content'
 // Docus 5.15.0's DocsAsideMobileBar (test/docs/docus-copies.test.ts pins the
 // source), changed: on a page without headings the "On this page" drawer
 // opened empty; it holds the aside's bottom block (related pages, "Was this
-// helpful?", the last-updated date) on every page.
+// helpful?", the last-updated date) on every page. From `lg` to `xl`, where
+// the sidebar shows and the right column does not yet, the bar stays with
+// this drawer alone.
 defineProps<{
   links?: ContentTocLink[]
 }>()
@@ -23,7 +25,7 @@ const tocDrawerOpen = ref(false)
 
 <template>
   <div
-    class="lg:hidden sticky top-(--ui-header-height) z-10 bg-default/75 backdrop-blur -mx-4 p-2 border-b border-dashed border-default flex justify-between"
+    class="xl:hidden sticky top-(--ui-header-height) z-10 bg-default/75 backdrop-blur -mx-4 lg:mx-0 p-2 border-b border-dashed border-default flex justify-between lg:justify-end"
   >
     <UDrawer
       v-model:open="menuDrawerOpen"
@@ -40,6 +42,7 @@ const tocDrawerOpen = ref(false)
         color="neutral"
         variant="ghost"
         square
+        class="lg:hidden"
         :aria-label="t('docs.menu')"
       />
 
@@ -64,7 +67,7 @@ const tocDrawerOpen = ref(false)
       inset
       side="right"
       no-body-styles
-      :ui="{ content: 'w-full max-w-2/3' }"
+      :ui="{ content: 'w-full max-w-2/3 lg:max-w-sm' }"
     >
       <UButton
         :label="t('docs.toc')"
