@@ -89,6 +89,9 @@ describe('the health route', () => {
     deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, BILLING_ACCESS_TOKEN: 't' })
     expect(await backendHealth(ctxOf(null), request(), undefined, undefined, facts)).toMatchObject(facts)
     deploymentEnv({ CONVEX_CLOUD_URL: CLOUD })
+    // What the app was built with is in use before any key is set: the state says how it is set up, not whether.
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, BACKEND_ENVIRONMENT: 'production' })
+    expect(await backendHealth(ctxOf(null), request(), undefined, undefined, { uses: ['billing', 'ai'] })).toMatchObject({ capabilities: { billing: 'missing', ai: 'missing' }, uses: ['billing', 'ai'] })
     const unsold = await backendHealth(ctxOf(null), request(), undefined, undefined, { withdrawal: true, moderation: [] })
     expect(unsold).not.toHaveProperty('withdrawal')
     expect(unsold).not.toHaveProperty('moderation')

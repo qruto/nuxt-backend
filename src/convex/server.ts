@@ -670,7 +670,12 @@ export function defineBackend(options: BackendOptions = {}): Backend {
         ai: ai ?? DORMANT_ROUTES.ai,
         storage,
         administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds },
-        facts: { withdrawal: Boolean(billing && options.billing?.lifecycle?.withdrawal), moderation: ai ? moderationProcessorsOf(options.ai?.moderation) : [] },
+        facts: {
+          withdrawal: Boolean(billing && options.billing?.lifecycle?.withdrawal),
+          moderation: ai ? moderationProcessorsOf(options.ai?.moderation) : [],
+          // The inbox and the growth counts are in every backend.
+          uses: ['notifications', 'analytics', ...(billing ? ['billing' as const] : []), ...(ai ? ['ai' as const] : [])],
+        },
         ...routePaths(options.routes),
       })
     },

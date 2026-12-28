@@ -171,7 +171,7 @@ export function protectionMode(context: CapabilityContext): CapabilityDetection 
     return { state: 'test', reason: `test mode: the dev server's bot check answers human, as BotID does in development${takes ? `; the deployment takes ${takes}` : ''}` }
   }
   if (!takes) {
-    return { state: 'missing', reason: context.prod && !context.deployed ? 'production\'s env names could not be read' : 'neither PROTECTION_PROOF_SECRET nor PROTECTION_CHALLENGE_SECRET_KEY is set, so nothing checks for bots' }
+    return { state: 'missing', reason: context.prod && !context.deployed ? 'production\'s env names could not be read' : 'neither PROTECTION_PROOF_SECRET nor PROTECTION_CHALLENGE_SECRET_KEY is set, so the deployment checks for no bots; only BotID on the app\'s own server may' }
   }
   if (!proof && onTestSiteKey(context)) {
     return { state: 'test', reason: 'the challenge runs on the provider\'s test keys, which answer the same for everyone' }
