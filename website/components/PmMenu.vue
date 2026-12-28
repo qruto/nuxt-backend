@@ -2,12 +2,14 @@
 import { PACKAGE_MANAGERS } from '~~/shared/pm'
 
 /**
- * The reader's package manager in the header, on a key like the release's
- * beside it: both open a list to choose from. It changes every command on the site, the
- * homepage's and the docs' (usePackageManager). The mark and the name are
- * picked by CSS off `html[data-pm]`, so they are right before hydration. It
- * is the one picker of the page, always in this place. Its menu is as wide
- * as its names, so the check stands beside the one it marks.
+ * The reader's package manager in the header: a value they set, so it is a
+ * field, the same well as the search, with the pair of arrows a select has.
+ * The release beside it (AppHeaderVersion.vue) leads to pages, and is
+ * lettering. It changes every command on the site, the homepage's and the
+ * docs' (usePackageManager). The mark and the name are picked by CSS off
+ * `html[data-pm]`, so they are right before hydration. It is the one picker
+ * of the page, always in this place, and one size whatever is picked; its
+ * list opens as wide as the field, with the pick checked.
  */
 const { pm, choose } = usePackageManager()
 const icons = useAppConfig().ui.prose.codeIcon as Record<string, string>
@@ -24,11 +26,11 @@ const items = computed(() => PACKAGE_MANAGERS.map(name => ({
   <UDropdownMenu
     :items="items"
     :content="{ align: 'end', sideOffset: 8 }"
-    :ui="{ content: 'min-w-0 w-36', item: 'py-2 gap-2.5 text-base leading-none', itemLeadingIcon: 'size-4.5', itemTrailingIcon: 'size-4' }"
+    :ui="{ content: 'min-w-0 w-(--reka-dropdown-menu-trigger-width)', item: 'py-2 gap-2.5 text-base leading-none', itemLeadingIcon: 'size-4.5', itemTrailingIcon: 'size-4' }"
   >
     <button
       type="button"
-      class="k k-nav gap-2! normal-case! tracking-normal! [--k-fs:12.5px] [--k-px:12px]"
+      class="slot flex h-[34px] w-36 cursor-pointer items-center justify-between gap-2 ps-3 pe-2.5 font-mono text-[13px] font-semibold text-(--ink) [--slot-r:10px] hover:text-(--ok) data-[state=open]:outline-2 data-[state=open]:outline-offset-2 data-[state=open]:outline-(--focus) pointer-coarse:h-11"
       :aria-label="`Show commands for: ${pm}`"
     >
       <span
@@ -41,8 +43,8 @@ const items = computed(() => PACKAGE_MANAGERS.map(name => ({
         class="size-4"
       />{{ name }}</span></span>
       <UIcon
-        name="i-lucide-chevron-down"
-        class="size-3 opacity-70"
+        name="i-lucide-chevrons-up-down"
+        class="size-3.5 text-(--ink-dim)"
         aria-hidden="true"
       />
     </button>

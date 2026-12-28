@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Docus 5.15.0's AppHeader (test/docs/docus-copies.test.ts pins the
 // source), changed: every control looks like what it does, and what does the
-// same looks the same. A place to go is lettering (Docs, Playground, GitHub),
-// what opens a list to choose from is a key (the package manager, the
-// release), and where a reader writes is a well (the search). From lg up the
-// places stand beside the logo, the search in the middle and the keys at the
+// same looks the same. What leads somewhere is lettering (Docs, Playground,
+// the release's menu, GitHub's mark), and what holds something of the
+// reader's is a well (the search, the package manager). From lg up the
+// places stand beside the logo, the search in the middle and the rest at the
 // right; below lg a drawer carries them. There is no
 // light/dark toggle: the scheme is the operating system's. The menu toggle
 // is the site's IconMenuToggle, which says whether the menu is open
