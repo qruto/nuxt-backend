@@ -70,6 +70,8 @@ const DOMAIN_LIKE = /(?:[^\s@]*@)?[\p{L}\p{N}\p{M}_-]+(?:\.[\p{L}\p{N}\p{M}_-]+)
 const LINKING_DOT = /\.(?=\p{L}[\p{L}\p{N}\p{M}_-])/gu
 /** The same dot before a small letter, or one of a script without capitals: a domain is written so, and "St.John" is not. */
 const DOMAIN_DOT = /\.(?!\p{Lu})\p{L}[\p{L}\p{N}\p{M}_-]/u
+/** How much of a typed name is read: far past what an email shows of one. */
+const NAME_READ_MAX = 1000
 /** The ideographic full stops a domain can hide behind. */
 const IDEOGRAPHIC_STOP = /[。｡]/g
 /** Format characters (zero-width joiners and the like) that split a domain to slip it past a check. */
@@ -96,6 +98,7 @@ export function readable(text: string): string {
  */
 export function plainName(name: string | undefined, max: number): string | undefined {
   if (name === undefined) return undefined
-  const plain = readable(name).replace(URL_LIKE, ' ').replace(DOMAIN_LIKE, match => DOMAIN_DOT.test(match) ? ' ' : match.replace(LINKING_DOT, '. ')).replace(/\s+/g, ' ').trim().slice(0, max).trim()
+  // The first cut bounds the work, which grows with the square of the length; what it cuts a domain down to is still taken out.
+  const plain = readable(name).slice(0, NAME_READ_MAX).replace(URL_LIKE, ' ').replace(DOMAIN_LIKE, match => DOMAIN_DOT.test(match) ? ' ' : match.replace(LINKING_DOT, '. ')).replace(/\s+/g, ' ').trim().slice(0, max).trim()
   return plain || undefined
 }

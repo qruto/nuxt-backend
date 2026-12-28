@@ -764,4 +764,10 @@ describe('giftSenderName', () => {
   it('keeps at most 40 characters', () => {
     expect(giftSenderName('a'.repeat(60))).toHaveLength(40)
   })
+
+  it('reads a name of any length without holding up the send', () => {
+    const started = performance.now()
+    expect(giftSenderName('a'.repeat(100_000))).toHaveLength(40)
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
 })
