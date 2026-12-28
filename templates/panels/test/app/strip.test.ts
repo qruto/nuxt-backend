@@ -22,3 +22,20 @@ test.each([
   expect(page.text().includes('Turn on a link')).toBe(share)
   expect(page.text().includes('Report this strip')).toBe(report)
 })
+
+test.each([
+  { reader: 'an administrator', role: 'admin', text: 'It is hidden from everyone else.' },
+  { reader: 'anyone else', role: 'user', text: 'No strip here' },
+])('a strip of another workspace shows $reader what is theirs to see', async ({ role, text }) => {
+  mockBackend({
+    user: { id: 'user_ada', name: 'Ada', role },
+    queries: {
+      'strips:get': null,
+      'strips:review': { idea: 'A cat learns to surf', hidden: true, photoUrl: null, panels: [] },
+      'demo:status': { demo: false, sharing: true },
+    },
+  })
+  const page = await mountSuspended(StripPage)
+  await expect.poll(() => page.text()).toContain(text)
+  expect(page.text().includes('A cat learns to surf')).toBe(role === 'admin')
+})

@@ -41,7 +41,7 @@ const PRICING = {
 }
 
 /** Canned `strips:shared`: a finished strip, its pictures left out. */
-const SHARED = { id: 'kd7strip', idea: 'A cat learns to surf', panels: [{ caption: 'The first wave', url: null }] }
+const SHARED = { id: 'kd7strip', idea: 'A cat learns to surf', mine: false, panels: [{ caption: 'The first wave', url: null }] }
 
 const stub = await startConvexStub({
   handlers: {

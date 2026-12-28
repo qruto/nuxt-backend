@@ -15,7 +15,10 @@ useSeoMeta({ title: () => strip.value?.idea ?? 'Panels', robots: 'noindex', refe
       <h1>{{ strip.idea }}</h1>
       <StripPanels :panels="strip.panels" />
       <AiLabel />
-      <ReportStrip :strip-id="strip.id" />
+      <ReportStrip
+        v-if="!strip.mine"
+        :strip-id="strip.id"
+      />
     </template>
     <p v-else>
       This link no longer works. Ask the author for a new one.

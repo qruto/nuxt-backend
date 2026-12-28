@@ -47,7 +47,10 @@ const demo = useQuery(api.demo.status, {})
         {{ errorMessage(error) }}
       </p>
     </template>
-    <template v-else>
+    <ReviewStrip
+      v-else
+      :strip-id="String(route.params.id)"
+    >
       <h1>No strip here</h1>
       <p>This strip is not in your workspace. It may be in another one of yours, or the link is wrong.</p>
       <p>
@@ -55,6 +58,6 @@ const demo = useQuery(api.demo.status, {})
           Back to your strips
         </NuxtLink>
       </p>
-    </template>
+    </ReviewStrip>
   </div>
 </template>
