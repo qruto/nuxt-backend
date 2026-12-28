@@ -222,6 +222,24 @@ const paidByOrder = (grant: Doc<'billingCreditGrants'>, userId: string, meterId:
 const returnsToPlan = (paid: Doc<'billingOrders'>, charge: Doc<'billingOrders'>, between: boolean): boolean =>
   between || (charge.reason === 'subscription_update' && !(paid.reason === 'subscription_create' && paid.amount === 0))
 
+/** Whose grants of a meter a subscription's plans made. */
+interface PlanGrants {
+  userId: string
+  meterId: string
+  subscriptionId: string
+}
+
+/** The grants a subscription's orders paid for, newest first, each with its order. */
+async function* paidGrants(ctx: MutationCtx, charge: Doc<'billingOrders'>, { userId, meterId, subscriptionId }: PlanGrants) {
+  let read = 0
+  const grants = ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc')
+  for await (const grant of grants) {
+    if (++read > PLAN_GRANTS_READ) break
+    const paid = paidByOrder(grant, userId, meterId) ? await payerOf(ctx, { provider: charge.provider, orderId: grant.orderId }) : null
+    if (paid) yield { grant, paid }
+  }
+}
+
 /**
  * The grant a plan's `charge` returns to: the plan's own latest, when the
  * subscription left it and came back while the time that grant was paid
@@ -232,31 +250,21 @@ const returnsToPlan = (paid: Doc<'billingOrders'>, charge: Doc<'billingOrders'>,
  * `null` grants the plan whole: its first charge, a renewal, a trial that
  * ended early, or a return once the time paid for is over.
  */
-export async function planGrantLeft(ctx: MutationCtx, charge: Doc<'billingOrders'>, { userId, meterId, subscriptionId, periodStart }: { userId: string, meterId: string, subscriptionId: string, periodStart: number }): Promise<Doc<'billingCreditGrants'> | null> {
+export async function planGrantLeft(ctx: MutationCtx, charge: Doc<'billingOrders'>, { periodStart, ...of }: PlanGrants & { periodStart: number }): Promise<Doc<'billingCreditGrants'> | null> {
   let between = false
-  let read = 0
-  const grants = ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc')
-  for await (const grant of grants) {
-    if (++read > PLAN_GRANTS_READ) break
-    const paid = paidByOrder(grant, userId, meterId) ? await payerOf(ctx, { provider: charge.provider, orderId: grant.orderId }) : null
-    if (paid?.productId === charge.productId) {
+  for await (const { grant, paid } of paidGrants(ctx, charge, of)) {
+    if (paid.productId === charge.productId) {
       const runs = (paid.periodEnd ?? grant.at) > periodStart + PERIOD_SLACK_MS
       return runs && returnsToPlan(paid, charge, between) ? grant : null
     }
-    between ||= paid !== null
+    between = true
   }
   return null
 }
 
 /** Whether a plan's `charge` lands late: the subscription moved on, and the charge of the plan it moved to was paid after it and is granted already. */
-export async function isOvertaken(ctx: MutationCtx, charge: Doc<'billingOrders'>, { userId, meterId, subscriptionId }: { userId: string, meterId: string, subscriptionId: string }): Promise<boolean> {
-  let read = 0
-  const grants = ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc')
-  for await (const grant of grants) {
-    if (++read > PLAN_GRANTS_READ) break
-    const paid = paidByOrder(grant, userId, meterId) ? await payerOf(ctx, { provider: charge.provider, orderId: grant.orderId }) : null
-    if (paid) return paid.productId !== charge.productId && paid.paidAt > charge.paidAt
-  }
+export async function isOvertaken(ctx: MutationCtx, charge: Doc<'billingOrders'>, of: PlanGrants): Promise<boolean> {
+  for await (const { paid } of paidGrants(ctx, charge, of)) return paid.productId !== charge.productId && paid.paidAt > charge.paidAt
   return false
 }
 
