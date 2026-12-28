@@ -5,12 +5,13 @@ import { formatCapabilities, terminalShowsColor } from '../diagnostics/status'
 import { canPrompt, holdTarget, type Outcome, withContract } from './contract'
 import { refusal } from './failure'
 
-/** `--only billing,email`: the capabilities to check, or `undefined` for all. A name that is none is refused. */
+/** `--only billing,email`: the capabilities to check, or `undefined` for all. A name that is none is refused, and so is no name at all, which would check and repair everything. */
 function parseOnly(raw: string | undefined): CapabilityName[] | undefined {
-  if (!raw?.trim()) return undefined
+  if (raw === undefined) return undefined
   const names = raw.split(',').map(name => name.trim().toLowerCase()).filter(Boolean)
   const unknown = names.filter(name => !(CAPABILITY_NAMES as string[]).includes(name))
   if (unknown.length > 0) throw refusal(`--only: ${unknown.join(', ')} is not a capability. Capabilities: ${CAPABILITY_NAMES.join(', ')}.`)
+  if (names.length === 0) throw refusal(`--only names no capability. Capabilities: ${CAPABILITY_NAMES.join(', ')}.`)
   return names as CapabilityName[]
 }
 

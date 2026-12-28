@@ -4,6 +4,7 @@ import { retryEffectsOnFix } from '../cli/billing/effects'
 import { rescheduleErasuresOnFix } from '../cli/erasures'
 import { fixProviderSettings, syncEmailOnFix } from '../cli/provider-fix'
 import { repairProjectFiles } from '../cli/repair'
+import { capabilityOfEnv } from '../convex/core/capabilities'
 import { envPushLines, runEnvPush } from '../env-push'
 import type { Repair } from './types'
 
@@ -19,11 +20,12 @@ export const REPAIR_FILES: Repair = {
   },
 }
 
-/** The env, as `env push` syncs it: what the checks after it read, so it hands them the names it set. */
+/** The env of the capabilities the run covers, as `env push` syncs it: what the checks after it read, so it hands them the names it set. */
 export const PUSH_DEPLOYMENT_ENV: Repair = {
   name: 'env push',
-  run: async ({ rootDir, prod, print }) => {
-    const run = await runEnvPush(rootDir, { prod })
+  run: async ({ rootDir, prod, print, wants }) => {
+    // A name no capability lists is the deployment's own, which `data` covers.
+    const run = await runEnvPush(rootDir, { prod, wants: name => wants(capabilityOfEnv(name) ?? 'data') })
     if (!run) {
       print('[nuxt-backend] doctor --fix: no deployment reachable — env not pushed.')
       return { deployedNames: null }

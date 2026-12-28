@@ -158,7 +158,7 @@ Check the project, the deployment and the providers, and print each capability's
 
 | Flag | Effect |
 |---|---|
-| `--only <capabilities>` | Run only these capabilities' checks, comma-separated |
+| `--only <capabilities>` | Run only these capabilities' checks, comma-separated. With `--fix`, make only their repairs, and push only their env |
 | `--prod` | Check production, and fail the degradations it cannot run with ([Under `--prod`](#under---prod)) |
 | `--fix` | Repair what a check's `fix` can: the managed files, env (never with `--force`), the first administrator at a terminal, the provider settings and `email sync`. On production it takes `--prod --yes` |
 

@@ -558,6 +558,8 @@ export interface RunEnvPushOptions extends DeploymentTarget {
   siteUrl?: string
   /** The dev server's origin, when `nuxt-backend dev` runs it on another port: SITE_URL's default on a dev deployment. */
   devSiteUrl?: string
+  /** The names this push covers (`doctor --fix --only`): every one by default. Another is neither set, generated nor reported. */
+  wants?: (name: string) => boolean
   setEnv?: ExecuteEnvPushOptions['setEnv']
 }
 
@@ -592,8 +594,10 @@ export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {
   if (preview) delete localEnv.SITE_URL
   if (options.siteUrl) localEnv.SITE_URL = options.siteUrl
   const force = options.siteUrl ? new Set([...options.force ?? [], 'SITE_URL']) : options.force
-  const generated = await generatedEnv(rootDir, deployedNames, localEnv, { dev, dryRun: options.dryRun === true })
-  const actions = planEnvPush({ deployedNames, localEnv, dev, preview, ...(force ? { force } : {}), ...(generated ? { generated } : {}), ...(options.devSiteUrl ? { devSiteUrl: options.devSiteUrl } : {}) })
+  const wants = options.wants ?? (() => true)
+  const generated = await generatedEnv(rootDir, deployedNames, localEnv, { dev, dryRun: options.dryRun === true, wants })
+  const plan = planEnvPush({ deployedNames, localEnv, dev, preview, ...(force ? { force } : {}), ...(generated ? { generated } : {}), ...(options.devSiteUrl ? { devSiteUrl: options.devSiteUrl } : {}) })
+  const actions = plan.filter(action => wants(action.name))
   const results = await executeEnvPush(rootDir, actions, { dryRun: options.dryRun, ...target, ...(options.setEnv ? { setEnv: options.setEnv } : {}) })
   return {
     deployment,
@@ -610,10 +614,10 @@ export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {
  * (outside a dry run): the provenance pair always, the push pair only for
  * the dev deployment, whose pair it is.
  */
-async function generatedEnv(rootDir: string, deployedNames: readonly string[], localEnv: Readonly<Record<string, string>>, { dev, dryRun }: { dev: boolean, dryRun: boolean }): Promise<Record<string, string> | null> {
-  const provenance = provenanceToGenerate(rootDir, deployedNames, localEnv)
+async function generatedEnv(rootDir: string, deployedNames: readonly string[], localEnv: Readonly<Record<string, string>>, { dev, dryRun, wants }: { dev: boolean, dryRun: boolean, wants: (name: string) => boolean }): Promise<Record<string, string> | null> {
+  const provenance = PROVENANCE_ENV.some(wants) ? provenanceToGenerate(rootDir, deployedNames, localEnv) : null
   if (provenance && !dryRun) writeLocalEnv(rootDir, provenance)
-  const push = await pushKeysToGenerate(deployedNames, localEnv, { dev })
+  const push = PUSH_ENV.some(wants) ? await pushKeysToGenerate(deployedNames, localEnv, { dev }) : null
   if (push && dev && !dryRun) writeLocalEnv(rootDir, push, PUSH_KEYS_COMMENT)
   return provenance || push ? { ...provenance, ...push } : null
 }
