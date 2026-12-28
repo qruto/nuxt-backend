@@ -31,11 +31,15 @@ const production = vi.hoisted(() => ({
   migrations: [] as unknown[],
   /** Answers to those calls ahead of `migrations`, the first first. */
   migrationAnswers: [] as unknown[][],
+  /** Why the push stops with `--yes` too: Convex's question about an index it would delete. */
+  stops: null as string | null,
   /** The email account behind production's `syncEmail`; null while its backend has none. */
   email: null as { webhooks: string[] } | null,
 }))
 vi.mock('#hub/convex-cli', async (importOriginal) => {
   const original = await importOriginal<typeof import('#hub/convex-cli')>()
+  // As the Convex CLI does with a login: it asks before a push to production, and stops where nobody can answer. A build has a deploy key, and is asked nothing.
+  const stopped = (args: string[], answers: boolean) => args[0] !== 'deploy' || args.includes('--cmd') || answers ? null : args.includes('--yes') ? production.stops : 'Cannot prompt for input in non-interactive terminals. (Do you want to push your code to your prod deployment happy-otter-123 now?)'
   return {
     ...original,
     runConvex: vi.fn(async (_rootDir: string, args: string[], options: { input?: string } = {}) => {
@@ -53,7 +57,11 @@ vi.mock('#hub/convex-cli', async (importOriginal) => {
         return { stdout: '', stderr: '' }
       }
       if (words[0] === 'function-spec') return { stdout: JSON.stringify({ url: CLOUD, functions: [] }), stderr: '' }
-      if (words[0] === 'deploy') return { stdout: 'Deployed', stderr: '' }
+      if (words[0] === 'deploy') {
+        const why = stopped(args, false)
+        if (why) throw new original.ConvexCliError(`convex deploy exited with code 1: ${why}`, { code: 1, signal: null, timedOut: false, stderrTail: why })
+        return { stdout: 'Deployed', stderr: '' }
+      }
       if (words[0] === 'deployment' && words[1] === 'token') return { stdout: `Created a deploy key.\n${'prod:happy-otter-123|host-deploy-key-secret'}\n`, stderr: '' }
       // The package's data migrations, each done, and a deployment that mounts one pool, whose backfill starts.
       if (words.includes('migrations:status') || words.includes('migrations:run')) return { stdout: JSON.stringify(production.migrationAnswers.shift() ?? production.migrations), stderr: '' }
@@ -69,9 +77,9 @@ vi.mock('#hub/convex-cli', async (importOriginal) => {
       if (words.includes('erasures:lost')) return { stdout: '{"deletions":0,"due":0,"retries":0}', stderr: '' }
       throw Object.assign(new Error(`convex ${words[0]} exited with code 1: Could not find function`), { missingFunction: true })
     }),
-    spawnConvex: vi.fn(async (_rootDir: string, args: string[]) => {
+    spawnConvex: vi.fn(async (_rootDir: string, args: string[], options: { stdin?: 'ignore' } = {}) => {
       production.spawned.push(args)
-      return 0
+      return stopped(args, process.stdin.isTTY && options.stdin !== 'ignore') ? 1 : 0
     }),
   }
 })
@@ -93,6 +101,7 @@ beforeEach(() => {
   production.migrations = PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state: 'done', processed: 0 }))
   production.migrationAnswers = []
   production.email = null
+  production.stops = null
   stdout = []
   stderr = []
   vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => void stdout.push(args.join(' ')))
@@ -204,13 +213,36 @@ describe('nuxt-backend deploy, the command', () => {
     expect(production.calls.some(call => call.args[0] === 'deploy')).toBe(false)
   })
 
-  it('at a terminal, pushes the backend with the CLI\'s own output, and names what to set on another host', async () => {
+  it.each([
+    ['without a terminal', false, {}],
+    ['in CI', true, { CI: '1' }],
+    ['under a coding agent', true, { CLAUDECODE: '1' }],
+  ])('%s, pushes the backend with the CLI\'s own output and nothing to answer, and names what to set on another host', async (_where, isTTY, env) => {
+    asPerson()
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+    vi.spyOn(process, 'stdin', 'get').mockReturnValue(Object.assign(new PassThrough(), { isTTY }) as unknown as typeof process.stdin)
     for (const name of ['AUTH_SECRET', 'SITE_URL']) production.env.set(name, 'kept')
     production.env.set('BACKEND_ENVIRONMENT', 'production')
     await run()
-    expect(production.spawned).toEqual([['deploy']])
+    expect(production.spawned).toEqual([['deploy', '--yes']])
+    expect(stdout.join('\n')).toContain(`The backend: pushed backend/ to ${CLOUD}`)
     expect(stdout[0]).toBe('[nuxt-backend] deploy → production, a host you set by hand')
     expect(stdout.join('\n')).toContain(`NUXT_PUBLIC_BACKEND_URL=${CLOUD}`)
+  }, 60_000)
+
+  it('under --json, pushes the backend, and says why when Convex still asks before it deletes an index', async () => {
+    for (const name of ['AUTH_SECRET', 'SITE_URL']) production.env.set(name, 'kept')
+    production.env.set('BACKEND_ENVIRONMENT', 'production')
+    const pushed = async () => {
+      stdout = []
+      await run('--json')
+      return (JSON.parse(stdout.at(-1)!) as Envelope<DeployReport>).data.steps.find(step => step.id === 'backend')
+    }
+    expect(await pushed()).toMatchObject({ outcome: 'done' })
+    production.stops = 'To confirm the push: run the deploy command in an interactive terminal'
+    expect(await pushed()).toMatchObject({ outcome: 'failed', detail: `convex deploy exited with code 1: ${production.stops}` })
+    // No flag of ours answers that question.
+    expect(production.calls.filter(call => call.args[0] === 'deploy').every(call => call.args.join(' ') === 'deploy --yes')).toBe(true)
   }, 60_000)
 
   it('fails the email webhook step when the provider cannot be reached, and goes on to the gate, the key never printed', async () => {
@@ -305,7 +337,7 @@ describe('nuxt-backend deploy, the command', () => {
       expect(production.env.get('BILLING_WEBHOOK_SECRET')).toBe(endpoint.secret)
       // The first push bundled the old id map: the new one goes up too.
       expect(steps['billing-ids']).toMatchObject({ outcome: 'done' })
-      expect(production.calls.filter(call => call.args.join(' ') === 'deploy')).toHaveLength(2)
+      expect(production.calls.filter(call => call.args.join(' ') === 'deploy --yes')).toHaveLength(2)
       expect(existsSync(join(rootDir, 'backend/billing.generated.ts'))).toBe(true)
       expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(endpoint.secret)
       expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(token)
@@ -352,7 +384,7 @@ describe('nuxt-backend deploy, the command', () => {
     production.env.set('BACKEND_ENVIRONMENT', 'production')
     await run('--json')
     // Under --json the push's output stays off stdout: the CLI runs piped.
-    expect(production.calls.some(call => call.args.join(' ') === 'deploy')).toBe(true)
+    expect(production.calls.some(call => call.args.join(' ') === 'deploy --yes')).toBe(true)
     expect(production.spawned).toEqual([])
     expect(production.calls.some(call => call.args.join(' ') === 'deployment token create nuxt-backend-host --prod')).toBe(true)
     const added = vercel().filter(call => call.args[1] === 'add')

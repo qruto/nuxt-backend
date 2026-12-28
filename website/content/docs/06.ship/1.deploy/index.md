@@ -49,7 +49,7 @@ npx nuxt-backend deploy --dry-run
 
 You can run it as often as you like. It looks before it writes, so it changes nothing that is already right, and continues where it stopped.
 
-In CI or with `--json` it asks nothing. Put `SITE_URL`, `BILLING_ACCESS_TOKEN` and `EMAIL_API_KEY` in the shell. A step whose key is missing is skipped, and the report says so. The exit code says how it ended:
+In CI or with `--json` it asks nothing. Put `SITE_URL`, `BILLING_ACCESS_TOKEN` and `EMAIL_API_KEY` in the shell. A step whose key is missing is skipped, and the report says so. Convex still wants a person before it deletes or fills a large index: the push fails and says so, and you run the command at a terminal. The exit code says how it ended:
 
 - `0`: `doctor --prod` passes.
 - `3`: the command waits for something only you have, such as a key.

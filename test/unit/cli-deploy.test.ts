@@ -73,7 +73,7 @@ function fakeProduction({ exists = true, names = [] as string[], environment = u
       },
       push: async () => {
         calls.push++
-        return 0
+        return null
       },
       url: async () => created ? PROD_URL : null,
       createDeployKey: async () => {

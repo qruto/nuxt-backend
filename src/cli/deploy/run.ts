@@ -55,8 +55,8 @@ export interface DeployBackend {
   create: () => Promise<void>
   /** Set one name on production, the value on stdin. */
   setEnv: (name: string, value: string) => Promise<void>
-  /** Push the backend to production (`convex deploy`); resolves with its exit code. */
-  push: () => Promise<number>
+  /** Push the backend to production (`convex deploy`); resolves with why it failed, or null. */
+  push: () => Promise<string | null>
   /** Production's client URL; null when unreadable. */
   url: () => Promise<string | null>
   /** A new production deploy key, held in memory only. */
@@ -333,11 +333,11 @@ async function backendStep(state: DeployState): Promise<void> {
   const lacking = ['AUTH_SECRET', 'SITE_URL'].filter(name => !state.names.has(name))
   if (state.options.dryRun) return record(state, { ...base, outcome: 'planned', detail: 'would push backend/ to production (npx convex deploy)' })
   if (lacking.length > 0) return record(state, { ...base, outcome: 'skipped', detail: `the push fails until production holds ${lacking.join(' and ')}` })
-  const code = await state.deps.backend.push()
+  const error = await state.deps.backend.push()
   state.url = await state.deps.backend.url()
-  record(state, code === 0
-    ? { ...base, outcome: 'done', detail: `pushed backend/ to ${state.url ?? 'production'}` }
-    : { ...base, outcome: 'failed', detail: `npx convex deploy exited with code ${code}: its output above says why` })
+  record(state, error
+    ? { ...base, outcome: 'failed', detail: error }
+    : { ...base, outcome: 'done', detail: `pushed backend/ to ${state.url ?? 'production'}` })
 }
 
 /**
@@ -395,10 +395,10 @@ async function catalogIdsStep(state: DeployState, generated: string | null): Pro
   if (!state.steps.some(step => step.id === 'backend' && step.outcome === 'done')) {
     return record(state, { ...base, outcome: 'skipped', detail: `billing sync wrote new ids, and the backend was not pushed: the next push carries them. ${commit}` })
   }
-  const code = await state.deps.backend.push()
-  record(state, code === 0
-    ? { ...base, outcome: 'done', detail: `billing sync wrote new ids: pushed the backend again, so production reads them. ${commit}` }
-    : { ...base, outcome: 'failed', detail: `billing sync wrote new ids, and npx convex deploy exited with code ${code}: run deploy again. ${commit}` })
+  const error = await state.deps.backend.push()
+  record(state, error
+    ? { ...base, outcome: 'failed', detail: `billing sync wrote new ids, and the backend was not pushed with them (${error}): run deploy again. ${commit}` }
+    : { ...base, outcome: 'done', detail: `billing sync wrote new ids: pushed the backend again, so production reads them. ${commit}` })
 }
 
 /** The command that runs production's migrations by hand. */

@@ -18,6 +18,14 @@ import { migrateDeployment } from './upgrade/data'
 /** The name of the deploy key `deploy` creates for the app's host. */
 const HOST_KEY_NAME = 'nuxt-backend-host'
 
+/**
+ * The push where nobody can answer a question. `--yes` answers one alone,
+ * whether to push to production, which running `deploy` has said already.
+ * What Convex asks before it deletes or fills a large index, or drops a
+ * staged validator, has flags of its own, never given here: it stops the push.
+ */
+const PUSH_UNASKED = ['deploy', '--yes']
+
 /** A deploy key in `deployment token create`'s output: the line that holds one (`<type>:<name>|<secret>`). */
 export function deployKeyOf(output: string): string {
   const key = output.split('\n').map(line => line.trim()).reverse().find(line => /^[\w-]+:[\w:-]+\|\S+$/.test(line))
@@ -35,13 +43,13 @@ function convexBackend(rootDir: string, { json }: { json: boolean }): DeployBack
       await runConvex(rootDir, ['deployment', 'create', '--type', 'prod', '--default'], { timeout: 120_000 })
     },
     setEnv: (name, value) => setDeploymentEnv(rootDir, name, value, prod),
-    // At a terminal the push prints as it goes; under --json its output stays off stdout.
-    push: () => {
+    // The push prints as it goes; under --json its output stays off stdout, and its error says why.
+    push: async () => {
       // A managed file an earlier version wrote takes this version's text before the push.
       keepManagedFiles(rootDir, progress(json))
-      return json
-        ? runConvex(rootDir, ['deploy'], { timeout: 600_000 }).then(() => 0, () => 1)
-        : spawnConvex(rootDir, ['deploy'])
+      if (json) return runConvex(rootDir, PUSH_UNASKED, { timeout: 600_000 }).then(() => null, (error: unknown) => error instanceof Error ? error.message : String(error))
+      const code = canPrompt() ? await spawnConvex(rootDir, ['deploy']) : await spawnConvex(rootDir, PUSH_UNASKED, { stdin: 'ignore' })
+      return code === 0 ? null : `npx convex deploy exited with code ${code}: its output above says why`
     },
     url: async () => (await deploymentFunctionSpec(rootDir, prod))?.url ?? null,
     createDeployKey: async () => deployKeyOf((await runConvex(rootDir, ['deployment', 'token', 'create', HOST_KEY_NAME, '--prod'])).stdout),

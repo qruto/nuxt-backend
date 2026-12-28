@@ -171,14 +171,15 @@ export function forwardStopSignals(child: Pick<ChildProcess, 'kill'>, target: Pi
  * commands: the login and project prompts, the `dev` watch. Resolves with the
  * exit code. No shell, like {@link runConvex}. While the child runs, this
  * process waits for it rather than stopping on SIGINT or SIGTERM, and passes
- * either on (see {@link forwardStopSignals}).
+ * either on (see {@link forwardStopSignals}). With `stdin: 'ignore'` a
+ * question ends the child, where nobody is there to answer one.
  */
-export function spawnConvex(rootDir: string, args: string[], options: { env?: NodeJS.ProcessEnv } = {}): Promise<number> {
+export function spawnConvex(rootDir: string, args: string[], options: { env?: NodeJS.ProcessEnv, stdin?: 'ignore' } = {}): Promise<number> {
   const cli = resolveConvexCli(rootDir)
   if (!cli) return Promise.reject(new Error('The `convex` package is not installed in this project.'))
   return new Promise((resolve, reject) => {
     // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments come from the developer's own nuxt-backend invocation on their machine; verified 2026-09-27
-    const child = spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: 'inherit', env: options.env ?? process.env })
+    const child = spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: [options.stdin ?? 'inherit', 'inherit', 'inherit'], env: options.env ?? process.env })
     const stopForwarding = forwardStopSignals(child)
     child.on('error', (error) => {
       stopForwarding()
