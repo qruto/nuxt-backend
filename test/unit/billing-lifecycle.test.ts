@@ -84,6 +84,7 @@ const periodEnd = Date.UTC(2027, 1, 1)
 
 /** A subscription as the records hold it: Pro by the month, bought 90 days ago. */
 const pro = {
+  provider: 'polar',
   subscriptionId: 'sub_1',
   entityId: 'u1',
   productId: 'prod_pro',
@@ -439,7 +440,7 @@ describe('the lifecycle\'s pipeline steps', () => {
 
   /** Pro as the reads show it, eleven months and more after its purchase. */
   /** A subscription as the billing reads answer it: Pro by the month, bought 340 days ago. */
-  const yearOld = { id: 'sub_1', entityId: 'u1', status: 'active' as const, productId: 'prod_pro', product: { interval: 'month' } as never, cancelAtPeriodEnd: false, amount: 2900, currency: 'usd', createdAt: Date.now() - 340 * DAY, updatedAt: Date.now() - 340 * DAY, currentPeriodStart: periodEnd - 30 * DAY, currentPeriodEnd: periodEnd, trialEnd: null, endedAt: null, pendingChange: null, resumesAt: null }
+  const yearOld = { id: 'sub_1', provider: 'polar' as const, entityId: 'u1', status: 'active' as const, productId: 'prod_pro', product: { interval: 'month' } as never, cancelAtPeriodEnd: false, amount: 2900, currency: 'usd', createdAt: Date.now() - 340 * DAY, updatedAt: Date.now() - 340 * DAY, currentPeriodStart: periodEnd - 30 * DAY, currentPeriodEnd: periodEnd, trialEnd: null, endedAt: null, pendingChange: null, resumesAt: null }
 
   it('links the renewal reminder to the settings page where nuxt.config moved it', async () => {
     vi.stubEnv('SITE_URL', 'https://app.example.com')

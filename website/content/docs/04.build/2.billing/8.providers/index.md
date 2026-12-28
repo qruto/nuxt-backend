@@ -91,6 +91,11 @@ Each provider looks at your business before it sends you money. Start one or two
 
 Your code doesn't change, but your customers do. People who already pay stay with the old provider until they subscribe again with the new one, because cards can't move. So choose before you launch if you can.
 
+After the change, your app works with the new provider only:
+
+- **A plan at the old provider** can't be changed, paused or cancelled in your app. The call is refused as [`invalid_input` with `former_provider`](/docs/reference/backend/errors#invalid_input), and the message sends the person to the old provider's receipt email. You can also cancel it for them in that provider's dashboard.
+- **People can subscribe again at once.** A plan at the old provider doesn't stand in the way of a new checkout. It isn't cancelled by it either, so ask them to cancel the old one, or do it for them.
+
 ## Good to know
 
 - **Ids are kept apart.** `billing.generated.ts` holds the ids of each provider, for test and for live. Commit it.

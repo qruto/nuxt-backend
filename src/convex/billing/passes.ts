@@ -91,7 +91,7 @@ export function createPasses(
 
   /** The entity's live paid subscription, if it holds one: a pass goes to an entity on the free plan. */
   const paidSubscription = async (ctx: RunQueryCtx, entityId: string) => {
-    for (const subscription of await reads.subscriptions(ctx, entityId)) {
+    for (const subscription of await reads.ownSubscriptions(ctx, entityId)) {
       if (subscription.endedAt == null && LIVE_STATUSES.has(subscription.status) && !await freePlan.isFreeProduct(ctx, subscription.productId)) return subscription
     }
     return null

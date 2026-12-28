@@ -792,6 +792,7 @@
   "errors.invalid_input_comment": [],
   "errors.invalid_input_cancel_scheduled": [],
   "errors.invalid_input_no_cancel_scheduled": [],
+  "errors.invalid_input_former_provider": [],
   "errors.invalid_input_retired": [],
   "errors.invalid_input_free_plan": [],
   "errors.invalid_input_currency": [],

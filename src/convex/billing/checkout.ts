@@ -166,12 +166,12 @@ export function createCheckoutFunctions(
    * holds one, so a stale or failed read in the browser can never bill a
    * subscriber twice. `changePlan` switches a plan. The free plan is no
    * plan held: it has no subscription at the provider, so a checkout starts
-   * one. Packs stay on sale, and `multipleSubscriptions` lifts the rule.
+   * one, and neither is one at a former provider, which this one can't
+   * switch. Packs stay on sale, and `multipleSubscriptions` lifts the rule.
    */
   const requireNoHeldSubscription = async (ctx: RunWriteCtx, userId: string, productId: string): Promise<void> => {
     if (config.multipleSubscriptions || !await sellsPlan(ctx, productId)) return
-    const all = await reads.subscriptions(ctx, userId)
-    const held = all.filter(subscription => subscription.endedAt == null && HELD_SUBSCRIPTION_STATUSES.has(subscription.status))
+    const held = (await reads.ownSubscriptions(ctx, userId)).filter(subscription => subscription.endedAt == null && HELD_SUBSCRIPTION_STATUSES.has(subscription.status))
     let paid = false
     for (const subscription of held) paid ||= !await isFreeProduct(ctx, subscription.productId)
     if (!paid) return

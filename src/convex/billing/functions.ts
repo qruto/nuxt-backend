@@ -124,7 +124,7 @@ export function createBillingFunctions(
       const now = Date.now()
       // The records lag the trial-end transition: a trial past its end is
       // not live here either, so both modes agree on what is subscribed.
-      const live = (await reads.subscriptions(ctx, userId)).filter(subscription =>
+      const live = (await reads.ownSubscriptions(ctx, userId)).filter(subscription =>
         subscription.endedAt == null
         && LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)
         && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))

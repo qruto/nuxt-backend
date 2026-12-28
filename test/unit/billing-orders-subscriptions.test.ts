@@ -128,6 +128,7 @@ const DAY = 24 * 60 * 60 * 1000
 
 /** One live subscription as the records hold it. */
 const liveSubscription = {
+  provider: 'polar',
   subscriptionId: 'sub_1',
   entityId: 'u1',
   productId: 'prod_a',
@@ -315,6 +316,28 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     await expect(billing.uncancelSubscription(makeCtx() as never))
       .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'subscriptionId', reason: 'no_cancel_scheduled' } })
     expect(api.calls).toEqual([])
+  })
+
+  it('refuses to change a subscription a former provider holds, and never asks the current one about it', async () => {
+    const billing = make({ lifecycle: { withdrawal: true } })
+    const former = { ...liveSubscription, provider: 'stripe', subscriptionId: 'sub_former', productId: 'price_a', createdAt: Date.now() - DAY, currentPeriodStart: Date.now() - DAY }
+    withSubscriptions([former])
+    const refused = { data: { code: 'invalid_input', field: 'subscriptionId', reason: 'former_provider' } }
+    for (const options of [{}, { subscriptionId: 'sub_former' }]) {
+      await expect(billing.cancelSubscription(makeCtx() as never, options)).rejects.toMatchObject(refused)
+      await expect(billing.changePlan(makeCtx() as never, { plan: 'b', interval: 'month', ...options })).rejects.toMatchObject(refused)
+      await expect(billing.pauseSubscription(makeCtx() as never, { ...options, resumesAt: new Date(Date.now() + 90 * DAY) })).rejects.toMatchObject(refused)
+      await expect(billing.applyDiscount(makeCtx() as never, { entityId: 'u1', discount: null, ...options })).rejects.toMatchObject(refused)
+    }
+    // The withdrawal button is not shown for one it could not end.
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: null })
+    expect(api.calls).toEqual([])
+
+    // Beside one of the provider's own, it is not the one meant, and hides nothing.
+    withSubscriptions([former, liveSubscription])
+    await billing.cancelSubscription(makeCtx() as never)
+    expect(patched().map(([id]) => id)).toEqual(['sub_1'])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: { id: 'sub_1' } })
   })
 
   it('uncancelSubscription flips the cancel flag back off', async () => {
@@ -780,6 +803,13 @@ describe('checkout customization', () => {
 
     // A pack is still on sale.
     await invoke(billing.api.createCheckout)(makeCtx(), { pack: 'pack', ...landing })
+    expect(opened()).toHaveLength(1)
+  })
+
+  it('sells a plan to an entity whose running one is at a former provider', async () => {
+    const billing = make()
+    withSubscriptions([{ ...liveSubscription, provider: 'stripe', subscriptionId: 'sub_former', productId: 'price_a' }])
+    await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'b', ...landing })
     expect(opened()).toHaveLength(1)
   })
 

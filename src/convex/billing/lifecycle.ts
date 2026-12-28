@@ -279,7 +279,7 @@ export function createLifecycle(
    */
   const openWithdrawal = async (ctx: RunQueryCtx, entityId: string, { subscriptionId, now }: { subscriptionId?: string, now?: number } = {}): Promise<{ period: Withdrawal, subscription: BillingSubscription } | null> => {
     if (!lifecycle.withdrawal) return null
-    const all = await reads.subscriptions(ctx, entityId)
+    const all = await reads.ownSubscriptions(ctx, entityId)
     let latest: { period: Withdrawal, subscription: BillingSubscription } | null = null
     for (const subscription of all) {
       if (subscriptionId !== undefined && subscription.id !== subscriptionId) continue

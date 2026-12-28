@@ -2770,6 +2770,7 @@
       "invalid_input_goodFaith": "Confirmez que votre signalement est exact et fait de bonne foi.",
       "invalid_input_cancel_scheduled": "La résiliation de ce forfait est déjà programmée pour la fin de sa période.",
       "invalid_input_no_cancel_scheduled": "Aucune résiliation de ce forfait n’est programmée : il n’y a rien à annuler.",
+      "invalid_input_former_provider": "Ce forfait est encore facturé par notre ancien prestataire de paiement. Pour le résilier ou en changer, utilisez le lien dans l’e-mail de reçu de ce prestataire.",
       "invalid_input_withdrawal_closed": "Aucun achat n’est plus dans son délai de rétractation : il n’y a rien dont vous rétracter.",
       "invalid_input_retired": "Ce forfait n’est plus proposé. Choisissez-en un autre.",
       "invalid_input_free_plan": "Le forfait gratuit reste actif jusqu’à ce qu’un forfait payant le remplace. Choisissez un forfait pour passer au niveau supérieur.",

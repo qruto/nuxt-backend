@@ -111,6 +111,7 @@ const invoke = (fn: unknown) => (ctx: unknown, args: unknown) => (fn as (ctx: un
 const periodEnd = Date.UTC(2027, 1, 1)
 /** A subscription as the records hold it: Pro by the month, bought 90 days ago. */
 const pro = {
+  provider: 'polar',
   subscriptionId: 'sub_1',
   entityId: 'u1',
   productId: 'prod_pro',

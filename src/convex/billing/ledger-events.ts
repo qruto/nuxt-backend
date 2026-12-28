@@ -668,7 +668,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       await logUnclaimed(ctx, entityId, orders)
     }
     await carryMeters(ctx, entityId)
-    const running = (await reads.subscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
+    const running = (await reads.ownSubscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
     if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
     else if (passes.length > 0) await cycle.cycle(ctx, entityId, async () => {})
     // Applied quietly, a revoke here starts nothing: the free plan, the app's own now, is started in its place.

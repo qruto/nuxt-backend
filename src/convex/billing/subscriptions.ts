@@ -107,11 +107,19 @@ export function createSubscriptions(
 
   // --- Subscription lifecycle ---
 
+  /** The subscription, unless a provider the app no longer bills with holds it. */
+  const refuseFormer = (subscription: BillingSubscription): BillingSubscription => {
+    if (subscription.provider === adapter.name) return subscription
+    throw backendError('invalid_input', { field: 'subscriptionId', reason: 'former_provider' }, `[nuxt-backend] Subscription ${subscription.id} is at ${subscription.provider}, and this app bills with ${adapter.name} now: cancel or change it in ${subscription.provider}'s customer portal or dashboard.`)
+  }
+
   /**
    * The subscription a lifecycle operation acts on, read from the component's
    * synced table. Never the upstream single-subscription read: that one is a
    * `.unique()` and throws the moment an entity holds two live subscriptions,
-   * which is exactly the case `multipleSubscriptions` exists for.
+   * which is exactly the case `multipleSubscriptions` exists for. One at a
+   * former provider is refused: the provider the app bills with does not
+   * know its id, so it is changed where it was bought.
    */
   const resolveSubscription = async (
     ctx: RunQueryCtx,
@@ -124,11 +132,13 @@ export function createSubscriptions(
       if (!found) {
         throw backendError('forbidden', { reason: 'not_owner' }, `[nuxt-backend] Subscription ${subscriptionId} is not on this billing account.`)
       }
-      return found
+      return refuseFormer(found)
     }
-    const live = all.filter(subscription =>
+    const running = all.filter(subscription =>
       subscription.endedAt == null && subscription.status !== 'ended')
+    const live = running.filter(subscription => subscription.provider === adapter.name)
     if (live.length === 0) {
+      if (running[0]) return refuseFormer(running[0])
       throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] No subscription to change — this billing account has none running.')
     }
     if (live.length > 1) {

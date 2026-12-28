@@ -78,6 +78,7 @@ const ERROR_LABELS = {
   // A plan's lifecycle with nothing to act on: what the subscription already is.
   invalid_input_cancel_scheduled: 'This plan is already set to cancel at the end of its period.',
   invalid_input_no_cancel_scheduled: 'This plan isn\'t set to cancel, so there is nothing to undo.',
+  invalid_input_former_provider: 'Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider\'s receipt email.',
   invalid_input_withdrawal_closed: 'No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.',
   invalid_input_retired: 'That plan is no longer offered. Pick another one.',
   invalid_input_free_plan: 'The free plan stays until a paid plan replaces it. Choose a plan to upgrade.',
