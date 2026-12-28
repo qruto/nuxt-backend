@@ -351,7 +351,7 @@ function boundedPage(options: PaginationArgs): PaginationArgs {
  *       describe: async (ctx, { table, id }) => {
  *         if (table !== 'strips') return null
  *         const strip = await ctx.db.get('strips', id)
- *         return strip && { title: strip.idea, url: `/strips/${id}`, authorId: strip.authorId, files: strip.photoId ? [strip.photoId] : [] }
+ *         return strip && { title: strip.idea, url: `/strips/${id}`, authorId: strip.authorId, files: strip.panels.map(panel => panel.imageId).concat(strip.photoId ?? []) }
  *       },
  *       hide: async (ctx, { id }) => ctx.db.patch('strips', id, { hidden: true }),
  *     },

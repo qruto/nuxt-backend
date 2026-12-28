@@ -97,12 +97,20 @@ export const backend = defineBackend({
     },
   },
   // The Reports tab: how to describe a reported strip, and how to hide one.
+  // `files` are what a removed intimate image takes with it: the photo and
+  // the panels drawn from it, but not the demo's own, which every copy of a
+  // canned idea shows.
   admin: {
     reports: {
       describe: async (ctx, { table, id }) => {
         if (table !== 'strips') return null
         const strip = await ctx.db.get('strips', id)
-        return strip && { title: strip.idea, url: routes.strip(id), authorId: strip.authorId, files: strip.photoId ? [strip.photoId] : [] }
+        return strip && {
+          title: strip.idea,
+          url: routes.strip(id),
+          authorId: strip.authorId,
+          files: [strip.photoId, ...(strip.cached ? [] : strip.panels.map(panel => panel.imageId))].filter(file => file !== undefined),
+        }
       },
       hide: async (ctx, { table, id }) => {
         if (table !== 'strips') return

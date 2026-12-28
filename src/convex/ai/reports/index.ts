@@ -58,7 +58,8 @@ export interface DescribedSubject {
   /** Whose it is: the account that gets the statement of reasons when it is hidden. */
   authorId?: string
   /**
-   * The ids of the files it shows (the storage domain uploads). When it is
+   * The ids of the files it shows, and of those they were made from (the
+   * storage domain keeps both, uploads and generated images). When it is
    * hidden on an intimate-image removal request, every identical copy of
    * them is removed too, and the same bytes are never kept again.
    */

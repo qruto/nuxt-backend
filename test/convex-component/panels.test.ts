@@ -546,6 +546,41 @@ describe('templates/panels/backend', () => {
     expect((ready as Strip & { cached?: boolean }).cached).toBeUndefined()
   })
 
+  test('a removed intimate image takes the panels a strip shows along, and never the panels every canned copy shares', async () => {
+    const ada = await asUser(t)
+    const root = await asUser(t, { role: 'admin', signInMethod: 'passkey' })
+    const remove = async (panel: string, extra: Record<string, unknown> = {}) => {
+      const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+      await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready', panels: [{ imageId: panel, caption: 'Surf' }], ...extra } as never))
+      holdTheClock()
+      await t.action(fn<'action'>('backend:sendNotice'), { url: `${SITE}/strips/${id}`, subject: { table: 'strips', id }, reason: 'intimate', details: 'It shows me.', name: 'Grace Hopper', email: 'delivered+notice@resend.dev', goodFaith: true, signature: 'Grace Hopper' })
+      await root.mutation(fn<'mutation'>('backend:decideReport'), { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image.', ground: 'illegal' })
+      await drain()
+    }
+    const canned = await storeImage()
+    await remove(canned, { cached: true })
+    expect(await stored(canned)).toBe(true)
+    const drawn = await storeImage(ada.workspaceId)
+    await remove(drawn)
+    expect(await stored(drawn)).toBe(false)
+  })
+
+  test('only a draft takes a photo: a strip keeps the one it was drawn from', async () => {
+    const photoId = await upload(TEST_IMAGE_PNG)
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const calls = answers.calls
+    for (const status of ['queued', 'ready']) {
+      await t.run(async ctx => ctx.db.patch(id as never, { status, photoId: 'the-first' } as never))
+      const refused = { code: 'invalid_input', data: { field: 'id', reason: 'already_generated' } }
+      expect(await refusal(ada.action(fn<'action'>('strips:attachPhoto'), { id, photoId }))).toMatchObject(refused)
+      // Queued while the classifier read the photo.
+      expect(await refusal(t.mutation(internalFn<'mutation'>('strips:keepPhoto'), { id, photoId, userId: ada.userId, workspaceId: ada.workspaceId! }))).toMatchObject(refused)
+    }
+    expect(answers.calls).toBe(calls)
+    expect(await t.run(async ctx => ctx.db.get(id as never))).toMatchObject({ photoId: 'the-first' })
+  })
+
   test('a hidden strip is neither drawn nor given a photo', async () => {
     const photoId = await upload(TEST_IMAGE_PNG)
     const ada = await withCredits('delivered+hidden@resend.dev')

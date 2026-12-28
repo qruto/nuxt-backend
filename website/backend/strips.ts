@@ -89,6 +89,13 @@ function ownStrip(strip: Doc<'strips'> | null, workspaceId: string): Doc<'strips
   return strip
 }
 
+/** The caller's workspace's strip while it is a draft: once queued, it keeps the photo it is drawn from. */
+function ownDraft(row: Doc<'strips'> | null, workspaceId: string): Doc<'strips'> {
+  const strip = ownStrip(row, workspaceId)
+  if (strip.status !== 'draft') throw backendError('invalid_input', { field: 'id', reason: 'already_generated' })
+  return strip
+}
+
 /**
  * The panels with their images' URLs. The images are in the package's
  * storage, and `storage.fileUrl` is the app's own read: it reads any file,
@@ -141,12 +148,12 @@ export const create = member.mutation({
 
 // What attachPhoto checks before the safety classifier reads anything, so
 // a check is never paid for a photo that could not be kept: the strip is
-// the caller's, and the photo a new upload, not a file kept already (a
+// the caller's and still a draft, and the photo a new upload, not a file kept already (a
 // strip's photo, a panel).
 export const checkPhoto = internalQuery({
   args: { id: v.id('strips'), photoId: v.string(), workspaceId: v.string() },
   handler: async (ctx, { id, photoId, workspaceId }) => {
-    ownStrip(await ctx.db.get('strips', id), workspaceId)
+    ownDraft(await ctx.db.get('strips', id), workspaceId)
     if (await storage.fileUrl(ctx, photoId)) throw backendError('invalid_input', { field: 'file', reason: 'upload_claimed' })
   },
 })
@@ -156,7 +163,7 @@ export const checkPhoto = internalQuery({
 export const keepPhoto = internalMutation({
   args: { id: v.id('strips'), photoId: v.string(), userId: v.string(), workspaceId: v.string() },
   handler: async (ctx, { id, photoId, userId, workspaceId }) => {
-    const strip = ownStrip(await ctx.db.get('strips', id), workspaceId)
+    const strip = ownDraft(await ctx.db.get('strips', id), workspaceId)
     await storage.claim(ctx, photoId, { userId, workspaceId })
     if (strip.photoId) await storage.release(ctx, strip.photoId)
     await ctx.db.patch('strips', id, { photoId })
@@ -319,8 +326,7 @@ export const generate = member.mutation({
   args: { id: v.id('strips') },
   returns: v.null(),
   handler: async (ctx, { id }) => {
-    const strip = ownStrip(await ctx.db.get('strips', id), ctx.workspace.id)
-    if (strip.status !== 'draft') throw backendError('invalid_input', { field: 'id', reason: 'already_generated' })
+    const strip = ownDraft(await ctx.db.get('strips', id), ctx.workspace.id)
     if (isDemo() && strip.ideaId !== undefined) {
       const canned = await cannedPanels(ctx, strip.ideaId)
       if (!canned) throw backendError('not_ready', { reason: 'idea_not_drawn' })
