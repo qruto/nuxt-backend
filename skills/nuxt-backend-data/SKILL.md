@@ -102,7 +102,8 @@ Several of these are Convex components the app mounts itself: install it, delete
   of `defineBackend`. Every other write to the table needs the same wrapped mutation.
 - A number many people change at once: `@convex-dev/sharded-counter`.
 - Who is here: the `presence: { canJoin }` key of `defineBackend`, on `@convex-dev/presence`.
-  Without `canJoin` anyone signed in enters any room.
+  Without `canJoin` anyone signed in enters any room but `workspace:<id>`, which takes members only. In
+  `canJoin`, read membership from the `member` table: claims outlive a removal.
 - Old rows: `backend.retention.define({ fn, table, index, match, ttl, schedule, onDelete })` and
   `backend.retention.schedule(crons, rules)` in `backend/crons.ts`. The index
   ends with the time, a `v.number()` field. A row without the field is deleted on the first run, a row

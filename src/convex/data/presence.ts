@@ -16,6 +16,7 @@ import type { FunctionReference, GenericMutationCtx, RegisteredMutation, Registe
 import { backendError } from '../core/errors.js'
 import { fromMounted } from '../core/mounted.js'
 import { callerId, packagedBuilders } from '../core/packaged.js'
+import { createAccessReads } from '../core/policy.js'
 import type { RegisteredDataModel } from '../core/register.js'
 
 /** The presence component's handle, `components.presence`. */
@@ -41,16 +42,27 @@ export interface PresenceRoomCheck {
 export interface PresenceOptions {
   /**
    * Whether a signed-in account may join a room, with the mutation's `ctx` to read your tables by. Unset, every signed-in
-   * account may join any room; refuse one by returning `false`, and the
-   * heartbeat answers `forbidden`. Rooms are the app's own strings: a
-   * document's id, `workspace:<id>`. It runs on heartbeats only, so it lets
+   * account may join any room but `workspace:<id>`; refuse one by returning
+   * `false`, and the heartbeat answers `forbidden`. Rooms are the app's own
+   * strings, such as a document's id. It runs on heartbeats only, so it lets
    * people in but never takes anyone out: the mutation that takes access away
-   * also calls `backend.presence.removeRoomUser`. Only `workspace:<id>`, the
-   * workspace's own room, loses a removed member by itself.
+   * also calls `backend.presence.removeRoomUser`.
+   *
+   * `workspace:<id>` is a workspace's own room: it lets in the members the
+   * workspace has now, whatever this answers, and loses a removed one by
+   * itself. For a room of your own, read the membership the same way: a
+   * removed member's claims can still name the workspace for a while.
    *
    * @example
    * ```ts
-   * canJoin: ({ roomId, claims }) => !roomId.startsWith('workspace:') || roomId === `workspace:${claims.activeOrganizationId}`
+   * canJoin: async ({ roomId, userId }, ctx) => {
+   *   const id = ctx.db.normalizeId('docs', roomId)
+   *   const doc = id && await ctx.db.get('docs', id)
+   *   return Boolean(doc && await ctx.runQuery(components.backend.adapter.findOne, {
+   *     model: 'member',
+   *     where: [{ field: 'organizationId', value: doc.workspaceId }, { field: 'userId', value: userId }],
+   *   }))
+   * }
    * ```
    */
   canJoin?: (room: PresenceRoomCheck, ctx: GenericMutationCtx<RegisteredDataModel>) => boolean | Promise<boolean>
@@ -126,6 +138,8 @@ const INTERVAL = { min: 1_000, max: 5 * 60_000 }
 const ROOM_ID_MAX = 256
 /** The most people `listRoomMembers` reads to find the caller in a room fuller than its `limit`. */
 const MEMBER_CHECK_MAX = 1_000
+/** A workspace's own room, by the workspace's id. A longer name, such as `workspace:<id>:board`, is the app's. */
+const WORKSPACE_ROOM = /^workspace:(\w+)$/
 
 /**
  * Who is here, for a page, a document or a workspace: Convex's presence
@@ -139,6 +153,7 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
   const limit = options.limit ?? 50
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('[nuxt-backend] defineBackend: `presence.limit` is a whole number from 1 to 200.')
   const findUser = components.backend.adapter.findOne
+  const reads = createAccessReads(findUser)
   // The builders touch no auth table until the first call: setupPresence itself reads none.
   const fn = packagedBuilders({ components: components as never })
 
@@ -154,9 +169,13 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
       if (userId !== caller) throw backendError('forbidden', { reason: 'presence_user' }, '[nuxt-backend] presence:sendHeartbeat: a heartbeat counts the signed-in account only.')
       if (!roomId || roomId.length > ROOM_ID_MAX) throw backendError('invalid_input', { field: 'roomId' }, `[nuxt-backend] presence:sendHeartbeat: a room id of 1 to ${ROOM_ID_MAX} characters.`)
       if (!sessionId || sessionId.length > 128) throw backendError('invalid_input', { field: 'sessionId' }, '[nuxt-backend] presence:sendHeartbeat: a session id of 1 to 128 characters.')
+      const refused = () => backendError('forbidden', { reason: 'presence_room' }, `[nuxt-backend] presence:sendHeartbeat: ${JSON.stringify(roomId)} does not let this account in.`)
+      // From the member table: a removed member's token names the workspace until it is renewed, and their open tab keeps beating.
+      const workspaceId = WORKSPACE_ROOM.exec(roomId)?.[1]
+      if (workspaceId && !await reads.memberRole(ctx, caller, workspaceId)) throw refused()
       if (options.canJoin) {
         const claims = await ctx.auth.getUserIdentity() as unknown as Record<string, unknown>
-        if (!await options.canJoin({ roomId, userId: caller, claims }, ctx as unknown as GenericMutationCtx<RegisteredDataModel>)) throw backendError('forbidden', { reason: 'presence_room' }, `[nuxt-backend] presence:sendHeartbeat: ${JSON.stringify(roomId)} does not let this account in.`)
+        if (!await options.canJoin({ roomId, userId: caller, claims }, ctx as unknown as GenericMutationCtx<RegisteredDataModel>)) throw refused()
       }
       return presence.heartbeat(ctx, roomId, caller, sessionId, Math.min(INTERVAL.max, Math.max(INTERVAL.min, interval)))
     },
