@@ -124,7 +124,7 @@ export const FINDING_DOCS = {
   'email-webhook-secret': {
     checks: '`EMAIL_WEBHOOK_SECRET` is visible locally or set on the deployment.',
     why: 'Without it, delivery events are refused and `useEmailStatus` stays at `sent`.',
-    fix: 'Add the endpoint\'s signing secret to `.env.local` and push it.',
+    fix: '`npx nuxt-backend email sync` creates or finds the webhook, and stores its secret on the deployment.',
   },
   'deployment-email-api-key': {
     checks: '`EMAIL_API_KEY` is set on the deployment.',
@@ -140,7 +140,7 @@ export const FINDING_DOCS = {
   'deployment-email-webhook-secret': {
     checks: '`EMAIL_WEBHOOK_SECRET` is set on the deployment.',
     why: 'Without it, delivery events are refused and `useEmailStatus` stays at `sent`.',
-    fix: 'Push it from `.env.local`: `npx nuxt-backend env push`, or `doctor --fix`.',
+    fix: 'Run `npx nuxt-backend email sync`, which stores the webhook\'s secret there, or `doctor --fix`.',
   },
   'email-webhook-route': {
     checks: 'An unsigned empty POST to `/email/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.',

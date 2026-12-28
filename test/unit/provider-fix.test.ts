@@ -266,6 +266,12 @@ describe('syncEmailOnFix', () => {
     expect(fresh.asked).toEqual([`Sync the dev email provider account: create the webhook ${hook.url} and store its signing secret on the deployment as EMAIL_WEBHOOK_SECRET, give the new webhook the support inbox's events.`])
   })
 
+  it('syncs when the provider has it all but the deployment lacks the webhook\'s signing secret', async () => {
+    const lacking = run({ plan: { ...synced, webhook: { ...hook, changed: 'would-read-secret' } } as unknown as EmailSyncReport })
+    expect(await lacking.outcome).toBe('applied')
+    expect(lacking.asked).toEqual(['Sync the dev email provider account: store the webhook\'s signing secret on the deployment as EMAIL_WEBHOOK_SECRET.'])
+  })
+
   it('fails on a sync that exits nonzero, or a dry run that fails, and skips a deployment that cannot sync', async () => {
     expect(await run({ plan: pending, applied: 1 }).outcome).toBe('failed')
     expect(await run({ plan: new Error('provider down') }).outcome).toBe('failed')

@@ -53,7 +53,7 @@ export interface EmailSyncLogEntry {
   note?: string
 }
 
-/** What `email sync` found and did. `webhook.secret` is the new endpoint's signing secret, for the CLI to store; it is never printed. */
+/** What `email sync` found and did. `webhook.secret` is a signing secret the deployment lacks, for the CLI to store; it is never printed. */
 export interface EmailSyncReport {
   dryRun: boolean
   /** The key's reach: `full` manages topics and contacts, `restricted` only sends, `missing` is no key. */
@@ -74,8 +74,12 @@ export interface EmailSyncReport {
     missingEvents: string[]
     /** Whether the provider delivers to it: it turns off a webhook that keeps failing. Absent until the webhook is found. */
     enabled?: boolean
-    /** What became of its delivery switch or its signing secret, when the sync was asked to change one. */
-    changed?: 'enabled' | 'would-enable' | 'secret-rotated' | 'would-rotate'
+    /**
+     * What became of its delivery switch or its signing secret: changed when
+     * the sync was asked to, and the secret read when the webhook was there
+     * and the deployment lacks it.
+     */
+    changed?: 'enabled' | 'would-enable' | 'secret-rotated' | 'would-rotate' | 'secret-read' | 'would-read-secret'
     secret?: string
   }
   /** Each sender's domain, its sending region and DMARC policy (`null`: none found). */
@@ -329,10 +333,21 @@ async function syncProperties(run: SyncRun, declared: Readonly<Record<string, Em
   }
 }
 
-/** The webhook at `url`, with every event the deployment's copies read: found and completed, or made (its secret goes back to the CLI). */
+/** The webhook at `url`, with every event the deployment's copies read: found and completed, or made. The secret the deployment lacks goes back to the CLI. */
 async function syncWebhook(run: SyncRun, url: string): Promise<EmailSyncReport['webhook']> {
   const hook = await findWebhook(run, url)
-  return hook ? completeWebhook(run, url, hook) : createWebhook(run, url)
+  if (!hook) return createWebhook(run, url)
+  const completed = await completeWebhook(run, url, hook)
+  // Made by hand, or its secret was never stored: until the deployment has it, every event is refused.
+  return readEnv('EMAIL_WEBHOOK_SECRET') ? completed : { ...completed, ...await readWebhookSecret(run, hook.id) }
+}
+
+/** The signing secret of a webhook that exists, which the provider hands back on every read of it; a dry run reads none. */
+async function readWebhookSecret(run: SyncRun, id: string): Promise<Pick<EmailSyncReport['webhook'], 'changed' | 'secret'>> {
+  if (run.dryRun) return { changed: 'would-read-secret' }
+  const read = await run.resend.webhooks.get(id)
+  if (read.error || !read.data) throw refused('read the webhook\'s signing secret', read.error)
+  return { changed: 'secret-read', secret: read.data.signing_secret }
 }
 
 /** A new webhook at `url` with every event (none on a dry run); its secret goes back to the CLI. */

@@ -74,6 +74,7 @@ function stubProvider() {
     const call: Call = { method, path: url.pathname, after: url.searchParams.get('after'), body }
     provider.calls.push(call)
     if (provider.refused.some(refuses => refuses(call))) return json({ name: 'application_error', message: 'try later', statusCode: 500 }, 500)
+    if (method === 'GET' && url.pathname.startsWith('/webhooks/')) return json({ object: 'webhook', ...provider.listed['/webhooks']!.find(item => item.id === url.pathname.split('/')[2]), signing_secret: 'whsec_existing' })
     if (method === 'GET') {
       const items = provider.listed[url.pathname] ?? []
       const from = call.after ? items.findIndex(item => item.id === call.after) + 1 : 0
@@ -103,6 +104,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.stubEnv('SITE_URL', 'https://panels.example.com')
   vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+  vi.stubEnv('EMAIL_WEBHOOK_SECRET', 'whsec_kept')
   // Everything but the webhook is at the provider already.
   provider.listed = {
     '/topics': [{ id: 'topic_tips', name: 'Tips', description: 'How to get more out of Panels.', default_subscription: 'opt_in' }],
@@ -156,6 +158,22 @@ describe('the webhook', () => {
     expect(at('/webhooks/hook_ours')[0]!.body).toEqual({ events: EVENTS })
   })
 
+  test.each([
+    ['with every event', EVENTS, 'exists', 'exists'],
+    ['short of some', ['email.sent'], 'would-update', 'updated'],
+  ])('found %s by a deployment without its signing secret, has the secret read and handed back; a dry run says so and reads none', async (_name, events, planned, done) => {
+    vi.stubEnv('EMAIL_WEBHOOK_SECRET', '')
+    provider.listed['/webhooks'] = [hook({ events })]
+    const plan = (await t.action(syncRef, { dryRun: true, webhook: HOOK })).webhook
+    expect(plan).toMatchObject({ action: planned, changed: 'would-read-secret' })
+    expect(plan).not.toHaveProperty('secret')
+    expect(provider.calls.map(call => call.path)).not.toContain('/webhooks/hook_ours')
+
+    expect((await t.action(syncRef, { webhook: HOOK })).webhook).toEqual({ url: HOOK, action: done, missingEvents: [], enabled: true, changed: 'secret-read', secret: 'whsec_existing' })
+    // The provider signs with the secret it had: nothing is rotated.
+    expect(changes().some(call => call.path.endsWith('/rotate'))).toBe(false)
+  })
+
   test('is turned back on, when the provider turned it off, only when asked: never off', async () => {
     provider.listed['/webhooks'] = [hook({ status: 'disabled' })]
     expect((await t.action(syncRef, { webhook: HOOK })).webhook).toEqual({ url: HOOK, action: 'exists', missingEvents: [], enabled: false })
@@ -203,6 +221,13 @@ describe('the webhook', () => {
     vi.stubEnv('CONVEX_SITE_URL', 'https://happy-otter-123.convex.site')
     expect((await t.action(syncRef, { webhook: 'off' })).webhook).toEqual({ url: null, action: 'skipped', missingEvents: [] })
     expect(provider.calls.filter(call => call.path.startsWith('/webhooks'))).toEqual([])
+  })
+
+  test('fails the sync when the provider refuses to read the signing secret the deployment lacks', async () => {
+    vi.stubEnv('EMAIL_WEBHOOK_SECRET', undefined)
+    provider.listed['/webhooks'] = [hook()]
+    provider.refused.push(call => call.path === '/webhooks/hook_ours')
+    await expect(t.action(syncRef, { webhook: HOOK })).rejects.toThrow('the provider refused to read the webhook\'s signing secret: try later')
   })
 
   test.each([

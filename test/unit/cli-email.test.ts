@@ -18,6 +18,7 @@ const SYNC = vi.hoisted(() => /^(?:backend|email):sync(?:Email|Inbound)$/)
 const deployment = vi.hoisted(() => ({ functions: {} as Record<string, unknown> }))
 vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
+    if (args[0] === 'env' && args[1] === 'set') return { stdout: '', stderr: '' }
     const name = args.find(arg => SYNC.test(arg))!
     if (!(name in deployment.functions)) throw new Error(`Could not find function for '${name}'`)
     return { stdout: JSON.stringify(deployment.functions[name]), stderr: '' }
@@ -77,6 +78,21 @@ describe('email sync', () => {
     expect(output?.inbound).toEqual(INBOUND)
     // The sync itself passes no argument, which a backend from before the inbound dry run takes too.
     expect(vi.mocked(runConvex).mock.calls[1]![1].at(-1)).toBe('{}')
+  })
+
+  it('stores the signing secret of a webhook that was there already, when the deployment lacks it, and never prints it', async () => {
+    deployment.functions['backend:syncEmail'] = { ...REPORT, webhook: { ...REPORT.webhook, enabled: true, changed: 'secret-read', secret: 'whsec_existing' } }
+    const { exitCode, data } = await ended(runEmailSyncCommand(rootDir, {}, print))
+    expect(exitCode).toBe(0)
+    expect(data?.webhook).toEqual({ url: REPORT.webhook.url, action: 'exists', secret: 'stored' })
+    const set = vi.mocked(runConvex).mock.calls.find(([, args]) => args[1] === 'set')!
+    expect(set[1]).toContain('EMAIL_WEBHOOK_SECRET')
+    expect(set[2]).toMatchObject({ input: 'whsec_existing' })
+    expect(`${printed.join('\n')}${JSON.stringify(data)}`).not.toContain('whsec_existing')
+
+    deployment.functions['backend:syncEmail'] = { ...REPORT, dryRun: true, webhook: { ...REPORT.webhook, enabled: true, changed: 'would-read-secret' } }
+    await runEmailSyncCommand(rootDir, { dryRun: true }, print)
+    expect(printed.at(-2)).toBe('  would-store   webhook   its signing secret, which the deployment lacks')
   })
 
   it('asks the deployment for the support inbox\'s dry run when doctor --fix plans it', async () => {

@@ -401,7 +401,7 @@
       "capability": "email",
       "title": "Email webhooks",
       "url": "/docs/reference/cli/diagnostics#email-webhook-secret",
-      "entry": "### `email-webhook-secret`\n\n`EMAIL_WEBHOOK_SECRET` is visible locally or set on the deployment.\n\n**Email webhooks**. In dev: warns. Under `--prod`: a warning fails. `--fix` applies the fix.\n\n**Why it matters:** Without it, delivery events are refused and `useEmailStatus` stays at `sent`. **Fix:** Add the endpoint's signing secret to `.env.local` and push it."
+      "entry": "### `email-webhook-secret`\n\n`EMAIL_WEBHOOK_SECRET` is visible locally or set on the deployment.\n\n**Email webhooks**. In dev: warns. Under `--prod`: a warning fails. `--fix` applies the fix.\n\n**Why it matters:** Without it, delivery events are refused and `useEmailStatus` stays at `sent`. **Fix:** `npx nuxt-backend email sync` creates or finds the webhook, and stores its secret on the deployment."
     },
     "deployment-email-api-key": {
       "capability": "email",
@@ -419,7 +419,7 @@
       "capability": "email",
       "title": "Deployment EMAIL_WEBHOOK_SECRET",
       "url": "/docs/reference/cli/diagnostics#deployment-email-webhook-secret",
-      "entry": "### `deployment-email-webhook-secret`\n\n`EMAIL_WEBHOOK_SECRET` is set on the deployment.\n\n**Deployment EMAIL_WEBHOOK_SECRET**. In dev: warns. Under `--prod`: a warning fails. `--fix` applies the fix.\n\n**Why it matters:** Without it, delivery events are refused and `useEmailStatus` stays at `sent`. **Fix:** Push it from `.env.local`: `npx nuxt-backend env push`, or `doctor --fix`."
+      "entry": "### `deployment-email-webhook-secret`\n\n`EMAIL_WEBHOOK_SECRET` is set on the deployment.\n\n**Deployment EMAIL_WEBHOOK_SECRET**. In dev: warns. Under `--prod`: a warning fails. `--fix` applies the fix.\n\n**Why it matters:** Without it, delivery events are refused and `useEmailStatus` stays at `sent`. **Fix:** Run `npx nuxt-backend email sync`, which stores the webhook's secret there, or `doctor --fix`."
     },
     "email-webhook-route": {
       "capability": "email",

@@ -9,8 +9,9 @@
  *   are created at the provider, or found and brought up to date; their ids
  *   stay on the deployment, none in the app's code;
  * - the webhook (`<site>/email/events`) is pointed at every event the
- *   package reads. A webhook it creates has its signing secret stored on the
- *   deployment as `EMAIL_WEBHOOK_SECRET`, here, never printed;
+ *   package reads. The signing secret of one it creates, or of one it finds
+ *   while the deployment has none, is stored on the deployment as
+ *   `EMAIL_WEBHOOK_SECRET`, here, never printed;
  * - each sender's domain is read for its region and its DMARC policy;
  * - the support inbox (`backend:syncInbound`) is found or created, its domain
  *   read, and the webhook given the inbound events, with what is left to do
@@ -161,6 +162,7 @@ function webhookLines(hook: EmailSyncReport['webhook']): string[] {
   const off = hook.enabled === false ? ' — turned off at the provider' : ''
   const lines = [`  ${hook.action.padEnd(13)} webhook   ${hook.url}${lacks}${off}`]
   if (hook.changed === 'enabled' || hook.changed === 'would-enable') lines.push(`  ${hook.changed.padEnd(13)} webhook   delivering again`)
+  if (hook.changed === 'would-read-secret') lines.push('  would-store   webhook   its signing secret, which the deployment lacks')
   return lines
 }
 
@@ -241,9 +243,9 @@ function flowFindings(report: EmailSyncReport): PreflightFinding[] {
     : finding('email-flows', 'warn', `${[...missing].join(', ')} ${missing.size === 1 ? 'is' : 'are'} not synced: ${missing.size === 1 ? 'it starts' : 'they start'} nothing until \`email sync\` runs.`, 'Run `npx nuxt-backend email sync` (or `doctor --fix`).')]
 }
 
-/** Store a new webhook's signing secret on the deployment, never printed, and say so. */
+/** Store the webhook's signing secret on the deployment, never printed, and say so. */
 async function storeSecret(rootDir: string, secret: string, prod: boolean, print: (line: string) => void): Promise<'stored' | 'not-stored'> {
-  const [outcome] = await executeEnvPush(rootDir, [{ name: 'EMAIL_WEBHOOK_SECRET', action: 'update', detail: 'the webhook email sync created', value: secret }], { prod })
+  const [outcome] = await executeEnvPush(rootDir, [{ name: 'EMAIL_WEBHOOK_SECRET', action: 'update', detail: 'the webhook email sync created or found', value: secret }], { prod })
   if (outcome?.outcome === 'set') {
     print('[nuxt-backend] Stored the webhook\'s signing secret on the deployment as EMAIL_WEBHOOK_SECRET.')
     return 'stored'
@@ -263,7 +265,7 @@ function syncErrors(report: EmailSyncReport, { secret, inboundFailed, prod }: { 
   ]
 }
 
-/** Run `email sync` end to end: the deployment's sync, then the new webhook's secret stored. */
+/** Run `email sync` end to end: the deployment's sync, then the webhook's secret stored where the deployment lacks it. */
 export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCommandOptions, print: (line: string) => void): Promise<{ data: EmailSyncData, errors: Failure[] }> {
   const prod = options.prod === true
   const report = await runEmailSync(rootDir, options).catch((error: unknown) => {
@@ -289,7 +291,7 @@ export const emailSync = withContract('email sync', {
     3: '`EMAIL_API_KEY` is not set on the deployment, or may only send',
   },
 }, {
-  meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment\'s webhook at every event the package reads (storing a new webhook\'s secret), read each sender\'s region and DMARC, and sync the support inbox' },
+  meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment\'s webhook at every event the package reads (storing its signing secret where the deployment has none), read each sender\'s region and DMARC, and sync the support inbox' },
   args: {
     prod: { type: 'boolean', description: 'Sync production\'s email account and write the production deployment', default: false },
     webhook: { type: 'string', description: 'Point the webhook at this URL (default: <site>/email/events of the deployment written; "off" to leave it alone)' },

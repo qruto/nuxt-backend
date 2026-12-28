@@ -391,7 +391,7 @@ Rebuild the billing records from the provider: each billing entity's subscriptio
 
 ## `email sync`
 
-Create the email topics and the webhook at the email provider, from the code.
+Create the email topics and the webhook at the email provider, from the code. When the deployment has no `EMAIL_WEBHOOK_SECRET`, it stores the webhook's.
 
 | Flag | Effect |
 |---|---|

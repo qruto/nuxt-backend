@@ -130,7 +130,7 @@ const OPTIONAL_GATES = [
     id: 'email-webhook-secret',
     name: 'EMAIL_WEBHOOK_SECRET',
     on: 'delivery events verify',
-    fixHint: 'Create the provider webhook for /email/events, then add EMAIL_WEBHOOK_SECRET to .env.local and `npx nuxt-backend env push`.',
+    fixHint: 'Run `npx nuxt-backend email sync`: it creates or finds the provider\'s webhook for /email/events, and stores its signing secret on the deployment.',
   },
   {
     id: 'billing-access',
