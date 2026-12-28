@@ -234,8 +234,8 @@ export const BACKEND_ENV = {
   PROTECTION_CLIENT_IP_HEADER: {
     side: 'app',
     whenFlagged: true,
-    without: 'the app\'s server takes a visitor\'s address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN\'s address, so visitors share one rate limit per address',
-    values: 'the name of the header your host or CDN always writes the visitor\'s address to. Set it only when every request comes through that host: anyone who reaches the server around it can write the header',
+    without: 'the app\'s server takes a visitor\'s address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN\'s address, so visitors share one rate limit per address. On Vercel, Cloudflare, Netlify, Deno Deploy and AWS Lambda it reads the header the host writes. A server built with Nitro\'s `bun` or `deno-server` preset is not told who connects, so it reads no address, and visitors share that limit too',
+    values: 'the name of the header your proxy, host or CDN always writes the visitor\'s address to. Set it only when every request comes through that host: anyone who reaches the server around it can write the header',
     example: 'cf-connecting-ip',
     findings: [],
   },

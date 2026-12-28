@@ -433,6 +433,51 @@ describe('on the app\'s server', () => {
     vi.unstubAllEnvs()
   })
 
+  describe('the visitor\'s address', () => {
+    /** The address of a request from `peer`, on a server built for `preset`. */
+    async function addressFrom(preset: string, peer: string | undefined, headers: Record<string, string>) {
+      const { clientIp } = await import('../../src/runtime/server/client-ip')
+      const event = { req: { headers: new Headers(headers) }, context: { clientAddress: peer }, node: { req: { socket: {} } } }
+      return clientIp(event as never, preset)
+    }
+    const EVERY = { 'x-forwarded-for': '198.51.100.1, 203.0.113.1', 'cf-connecting-ip': '203.0.113.2', 'x-nf-client-connection-ip': '203.0.113.3' }
+
+    beforeEach(() => {
+      vi.stubEnv('VERCEL', '')
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+
+    it.each([
+      ['vercel-edge', '203.0.113.1'],
+      ['deno-deploy', '203.0.113.1'],
+      ['aws-lambda', '203.0.113.1'],
+      // Over a Unix socket, from a proxy on the same machine.
+      ['node-server', '203.0.113.1'],
+      ['cloudflare-module', '203.0.113.2'],
+      ['cloudflare-pages', '203.0.113.2'],
+      ['netlify', '203.0.113.3'],
+      ['netlify-edge', '203.0.113.3'],
+      ['bun', undefined],
+      ['deno-server', undefined],
+      ['', undefined],
+    ])('is read, where no connection is known, from the header the host writes: %s', async (preset, address) => {
+      expect(await addressFrom(preset, undefined, EVERY)).toBe(address)
+    })
+
+    it('is the connection\'s own from the internet, and the last forwarded one through a private proxy, on any server', async () => {
+      for (const preset of ['node-server', 'vercel', 'bun']) {
+        expect(await addressFrom(preset, '192.0.2.7', EVERY)).toBe('192.0.2.7')
+        expect(await addressFrom(preset, '10.0.0.4', EVERY)).toBe('203.0.113.1')
+        expect(await addressFrom(preset, '10.0.0.4', {})).toBe('10.0.0.4')
+      }
+    })
+
+    it('is none where the host left its header out, whatever else a visitor wrote', async () => {
+      expect(await addressFrom('netlify', undefined, { 'x-forwarded-for': '203.0.113.1' })).toBeUndefined()
+      expect(await addressFrom('cloudflare-module', undefined, { 'x-forwarded-for': '203.0.113.1' })).toBeUndefined()
+    })
+  })
+
   describe.each(['plain', 'web'] as const)('the bot check in front of the auth proxy (%s request)', (shape) => {
     it('forwards a person\'s code request with a proof signed for its method, path, address and deployment, and its body intact', async () => {
       const { status, body } = await post(shape, SEND, { email: ' Ada@Example.com', type: 'sign-in' })
@@ -477,6 +522,18 @@ describe('on the app\'s server', () => {
       // Behind a CDN, the header it writes is the one read.
       vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'cf-connecting-ip')
       expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 104.16.0.1', 'cf-connecting-ip': '203.0.113.9' })).toBe('203.0.113.9')
+    })
+
+    it('reads no address on a server that is told no connection, unless the app names the header its proxy writes', async () => {
+      vi.stubEnv('VERCEL', '')
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const forged = { 'x-forwarded-for': '203.0.113.9', 'cf-connecting-ip': '203.0.113.9', 'x-nf-client-connection-ip': '203.0.113.9' }
+      expect((await get(shape, '/api/auth/get-session', forged)).client).toBeNull()
+      expect(warn).toHaveBeenCalledOnce()
+      expect(String(warn.mock.calls[0]![0])).toContain('PROTECTION_CLIENT_IP_HEADER')
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'x-forwarded-for')
+      const { client } = await get(shape, '/api/auth/get-session', { 'x-forwarded-for': '198.51.100.1, 203.0.113.9' })
+      expect(await readClientAddress(secret, client as string, 'happy-otter-123.convex.site')).toBe('203.0.113.9')
     })
 
     it('forwards the host\'s geolocation on Vercel, and off it none a caller wrote', async () => {
@@ -531,6 +588,7 @@ describe('on the app\'s server', () => {
 
     it('runs no check off Vercel, signs nothing it did not check, and says once that its proof secret signs nothing', async () => {
       vi.stubEnv('VERCEL', '')
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'x-forwarded-for')
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const { body } = await post(shape, SEND, undefined, { [PROOF_HEADER]: 'v1.1.forged' })
       expect(checkBotId).not.toHaveBeenCalled()
@@ -558,6 +616,7 @@ describe('on the app\'s server', () => {
 
     it('says nothing of an unsigned proof off Vercel when a challenge does the work', async () => {
       vi.stubEnv('VERCEL', '')
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'x-forwarded-for')
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       runtimeConfig.public.backend.challengeSiteKey = '1x00000000000000000000AA'
       try {
