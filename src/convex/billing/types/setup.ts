@@ -329,7 +329,7 @@ export type BillingEvent = (
   entityId: string
 }
 
-/** The `billing:event` hook: what it returns is awaited and dropped, and a throw runs it again later. */
+/** The `billing:event` hook: what it returns is awaited and dropped, and a throw, or a run longer than two minutes, runs it again later. */
 export type BillingEventHook = (ctx: RunWriteCtx, event: BillingEvent) => unknown
 
 export interface SetupBillingConfig {

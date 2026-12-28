@@ -6,7 +6,7 @@ import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../bil
 import type { BillingProviderName } from '../../billing/providers/types.js'
 import { logBackend } from '../../core/log.js'
 import type { WebhookNote } from '../../core/webhook-notes.js'
-import type { Doc } from './_generated/dataModel.js'
+import type { Doc, Id } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { needsAttention } from './alerts.js'
 import { chargeAnew, grantCreditsIn, isOvertaken, lapseSubscriptionIn, payAnew, planGrantLeft, replacedAt, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
@@ -606,6 +606,12 @@ const BACKOFF_MS = [30_000, 2 * 60_000, 10 * 60_000, 60 * 60_000]
 /** How often the outbox runs an effect before it is marked `failed`. */
 const EFFECT_ATTEMPTS = BACKOFF_MS.length + 1
 
+/** Leave an effect `failed`, for the doctor, and tell the administrators. */
+async function failEffect(ctx: MutationCtx, id: Id<'billingEffects'>, errorCode: string): Promise<void> {
+  await needsAttention(ctx, 'billing_effect', 'Something a payment owed (an email, a grant, your `billing:event` hook) failed five times and waits. The `billing.effect_failed` lines of the log say why: fix it, then run `npx nuxt-backend doctor --fix`.')
+  await ctx.db.patch('billingEffects', id, { status: 'failed', leaseUntil: undefined, errorCode })
+}
+
 /** How long a runner holds what it leased: an action's own limit. Past it, a runner that died has let go and another takes the effects. */
 const LEASE_MS = 10 * 60_000
 
@@ -620,7 +626,9 @@ const vEffectRow = v.object({
  * Lease a batch of the outbox: the pending effects due now, oldest due
  * first, each held by this runner until `leaseUntil`. A leased effect is
  * not due again until the lease runs out, so a second runner skips it; the
- * runner settles each one under the lease it took.
+ * runner settles each one under the lease it took. Taking it counts the
+ * attempt, so a run that dies before it settles is counted too: an effect
+ * whose lease ran out on its last attempt is left `failed` here.
  */
 export const leaseEffects = mutation({
   args: { limit: v.optional(v.number()) },
@@ -632,9 +640,13 @@ export const leaseEffects = mutation({
       .query('billingEffects')
       .withIndex('status_nextAttemptAt', q => q.eq('status', 'pending').lte('nextAttemptAt', now))
       .take(Math.min(Math.max(Math.trunc(limit), 1), 100))
-    for (const row of rows) await ctx.db.patch('billingEffects', row._id, { leaseUntil, nextAttemptAt: leaseUntil })
-    const effects = rows.map(({ effectId, kind, provider, entityId, subscriptionId, orderId, refundId, data, attempts, createdAt, done = [] }) => ({
-      effectId, kind, provider, entityId, data, attempts, createdAt, done,
+    const due = rows.filter(row => row.attempts < EFFECT_ATTEMPTS)
+    for (const row of rows) {
+      if (row.attempts < EFFECT_ATTEMPTS) await ctx.db.patch('billingEffects', row._id, { attempts: row.attempts + 1, leaseUntil, nextAttemptAt: leaseUntil })
+      else await failEffect(ctx, row._id, 'timed_out')
+    }
+    const effects = due.map(({ effectId, kind, provider, entityId, subscriptionId, orderId, refundId, data, attempts, createdAt, done = [] }) => ({
+      effectId, kind, provider, entityId, data, attempts: attempts + 1, createdAt, done,
       ...(subscriptionId === undefined ? {} : { subscriptionId }),
       ...(orderId === undefined ? {} : { orderId }),
       ...(refundId === undefined ? {} : { refundId }),
@@ -644,8 +656,8 @@ export const leaseEffects = mutation({
 })
 
 /**
- * Settle one run of a leased effect: `done`, or one more attempt counted
- * with why it failed, the next one due after {@link BACKOFF_MS}, and `failed` once
+ * Settle one run of a leased effect: `done`, or why it failed, the next
+ * attempt due after {@link BACKOFF_MS}, and `failed` once
  * {@link EFFECT_ATTEMPTS} ran. Answers whether it is still pending. An
  * effect no longer held under `leaseUntil` (settled, or taken by another
  * runner once the lease ran out) is left as it is.
@@ -657,16 +669,13 @@ export const settleEffect = mutation({
     const row = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()
     if (!row || row.status !== 'pending' || row.leaseUntil !== leaseUntil) return false
     const now = Date.now()
-    const attempts = row.attempts + 1
     if (errorCode === undefined) {
-      await ctx.db.patch('billingEffects', row._id, { status: 'done', attempts, leaseUntil: undefined, errorCode: undefined, doneAt: now })
+      await ctx.db.patch('billingEffects', row._id, { status: 'done', leaseUntil: undefined, errorCode: undefined, doneAt: now })
       return false
     }
-    const failed = attempts >= EFFECT_ATTEMPTS
-    if (failed) await needsAttention(ctx, 'billing_effect', 'Something a payment owed (an email, a grant, your `billing:event` hook) failed five times and waits. The `billing.effect_failed` lines of the log say why: fix it, then run `npx nuxt-backend doctor --fix`.')
-    await ctx.db.patch('billingEffects', row._id, failed
-      ? { status: 'failed', attempts, leaseUntil: undefined, errorCode }
-      : { attempts, leaseUntil: undefined, errorCode, nextAttemptAt: now + BACKOFF_MS[attempts - 1]! })
+    const failed = row.attempts >= EFFECT_ATTEMPTS
+    if (failed) await failEffect(ctx, row._id, errorCode)
+    else await ctx.db.patch('billingEffects', row._id, { leaseUntil: undefined, errorCode, nextAttemptAt: now + BACKOFF_MS[Math.max(row.attempts - 1, 0)]! })
     return !failed
   },
 })

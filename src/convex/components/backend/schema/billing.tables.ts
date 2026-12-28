@@ -798,6 +798,7 @@ export const billingTables = {
   billingEffects: defineTable({
     ...billingEffectFields,
     status: vBillingEffectStatus,
+    /** How often a runner took it: a run that died before it settled counts too. */
     attempts: v.number(),
     /** When a runner may take it next: when it was written, past a failed run's backoff, or when a runner's lease runs out. */
     nextAttemptAt: v.number(),
@@ -807,7 +808,7 @@ export const billingTables = {
     doneAt: v.optional(v.number()),
     /** The steps of its handlers that finished, by name: a retry resumes at the first not here, so a step runs once. */
     done: v.optional(v.array(v.string())),
-    /** Why its last run failed: a refusal's code and reason (`unavailable/provider_refused`), or `unexpected`; never the error's message. */
+    /** Why its last run failed: a refusal's code and reason (`unavailable/provider_refused`), `timed_out` for a step that did not end in time, or `unexpected`; never the error's message. */
     errorCode: v.optional(v.string()),
   })
     .index('effectId', ['effectId'])

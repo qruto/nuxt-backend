@@ -47,7 +47,7 @@ export const backend = defineBackend({
 `event.change` says exactly what happened, such as `subscription.renewed` or `order.dispute_won`. `event.entityId` is who pays: the workspace, or the person when you [bill each person](/docs/build/billing/setup#bill-each-person).
 
 ::warning
-Your hook may run twice for one event. If it throws, it runs again after 30 seconds, 2 minutes, 10 minutes and an hour. Save `event.id` with what you do, and skip an id you have already seen.
+Your hook may run twice for one event. If it throws, or runs longer than two minutes, it runs again after 30 seconds, 2 minutes, 10 minutes and an hour. For longer work, schedule an action of your own from it. Save `event.id` with what you do, and skip an id you have already seen.
 ::
 
 [Hooks](/docs/reference/backend/hooks) has the exact rules.
