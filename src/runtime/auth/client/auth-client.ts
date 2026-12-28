@@ -62,7 +62,7 @@ type Named = [(typeof plugins)[number]] extends [BackendAuthPlugin] ? [BackendAu
  */
 export const authClient: VueAuthClient<{ plugins: BackendAuthPlugin[] }> = createAuthClient({
   plugins: plugins satisfies Named[],
-  fetchOptions: { customFetchImpl: (input, init) => globalThis.fetch(input, init) },
+  fetchOptions: { customFetchImpl: (input: string | URL | Request, init?: RequestInit) => globalThis.fetch(input, init) },
 })
 
 export type AuthClient = typeof authClient

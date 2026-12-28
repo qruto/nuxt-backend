@@ -532,8 +532,6 @@ function firstRefusal(error: unknown, read: (link: Record<string, unknown>) => B
  * answered: a 401 from a payment provider is a revoked key, not a visitor
  * who is signed out. So an `Error` counts by its status never, only by a
  * catalog code in the body it carries, as the app's own routes relay one.
- *
- * @internal
  */
 export function getReportedRefusal(error: unknown): BackendError | null {
   return firstRefusal(error, (link) => {

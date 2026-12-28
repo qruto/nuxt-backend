@@ -21,7 +21,7 @@ async function policyOf(own: Record<string, unknown> | false = {}) {
   const { default: backendUrlPlugin } = await import('../../src/runtime/server/backend-url')
   const { default: securityPolicyPlugin } = await import('../../src/runtime/server/security-policy')
   backendUrlPlugin()
-  const rules = { '/**': { headers: { contentSecurityPolicy: own as unknown } } }
+  const rules = { '/**': { headers: { contentSecurityPolicy: own } } }
   const { url, siteUrl } = built.public.convex
   if (built.backendPolicy.deployment) applyConvexSecurityDefaults(rules['/**'], convexConnectSrc(url, siteUrl), convexResourceSrc(url, siteUrl))
   securityPolicyPlugin({ hooks: { hook: (_name, run) => run(rules) } })

@@ -58,7 +58,10 @@ export function clientIp(event: RequestEvent, preset: string = import.meta.prese
   const peer = getRequestIP(event)
   if (peer && !PRIVATE.test(peer)) return peer
   const header = peer ? FORWARDED : hostHeader(preset)
-  if (!header) return warnUnknown(preset)
+  if (!header) {
+    warnUnknown(preset)
+    return undefined
+  }
   const hops = entriesOf(event.req.headers.get(header)).reverse()
   return hops.find(hop => !PRIVATE.test(hop)) ?? hops[0] ?? peer
 }
