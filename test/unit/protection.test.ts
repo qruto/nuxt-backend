@@ -500,6 +500,29 @@ describe('on the app\'s server', () => {
       expect(await post(shape, SEND)).toMatchObject({ status: 503, body: { code: 'unavailable', service: 'protection', reason: 'provider_refused' } })
     })
 
+    it.each([{ isBot: undefined, isHuman: true }, { isBot: null }, { isBot: 'false' }, {}])('signs nothing for an answer of BotID\'s that holds no verdict: %o', async (answer) => {
+      checkBotId.mockResolvedValue(answer)
+      for (const [path, body] of [[SEND, undefined], [HUMAN_PROOF_ROUTE, { action: 'vote', subject: 'strip-1' }]] as const) {
+        expect(await post(shape, path, body)).toMatchObject({ status: 503, body: { code: 'unavailable', service: 'protection', reason: 'provider_refused' } })
+      }
+    })
+
+    it('leaves the check to the challenge while BotID is down, for an app that shows one', async () => {
+      runtimeConfig.public.backend.challengeSiteKey = '1x00000000000000000000AA'
+      try {
+        checkBotId.mockResolvedValue({ isBot: undefined, isHuman: true })
+        // No proof: the deployment verifies the answer the browser sent, or refuses.
+        expect(await post(shape, SEND, undefined, { [PROOF_HEADER]: 'v1.1.forged' })).toMatchObject({ status: 200, body: { forwarded: null } })
+        expect(await post(shape, HUMAN_PROOF_ROUTE, { action: 'vote' })).toMatchObject({ status: 200, body: { proof: null } })
+        // A bot is one with a challenge too.
+        checkBotId.mockResolvedValue({ isBot: true, isHuman: false })
+        expect(await post(shape, SEND)).toMatchObject({ status: 403, body: { reason: 'bot_check' } })
+      }
+      finally {
+        runtimeConfig.public.backend.challengeSiteKey = ''
+      }
+    })
+
     it('checks only the protected routes, and only their POSTs', async () => {
       const other = await post(shape, '/api/auth/sign-in/email-otp')
       expect(other.body.forwarded).toBeNull()
