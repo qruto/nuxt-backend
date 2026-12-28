@@ -51,7 +51,7 @@ interface PreferencesRefs {
   readContact: FunctionReference<'query', 'internal', { contactId: string, topics: Array<{ key: string, subscribedByDefault: boolean }> }, Array<{ key: string, state: TopicState }> | null>
   choose: FunctionReference<'mutation', 'internal', { email: string, userId?: string, topic: TopicArg & { doubleOptIn: boolean }, subscribe: boolean, source: string, reference?: string }, { contactId: string, state: TopicState, changed: boolean }>
   confirm: FunctionReference<'mutation', 'internal', { contactId: string, topic: TopicArg }, 'confirmed' | 'nothing'>
-  unsubscribe: FunctionReference<'mutation', 'internal', { contactId?: string, userId?: string, topic: string, topics: TopicArg[], source: string }, Unsubscribed>
+  unsubscribe: FunctionReference<'mutation', 'internal', { contactId?: string, userId?: string, email?: string, topic: string, topics: TopicArg[], source: string }, Unsubscribed>
   providerTopics: FunctionReference<'mutation', 'internal', { email: string, at?: number, topics: Array<{ id: string, subscription: string }> }, number>
   providerContact: FunctionReference<'mutation', 'internal', { email: string, unsubscribed: boolean, at?: number, topics: TopicArg[] }, number>
   gate: FunctionReference<'mutation', 'internal', { email: string, userId?: string, topic?: { key: string, subscribedByDefault: boolean }, caps: ResolvedCaps, sunset?: boolean }, { outcome: 'send', contactId: string, at: number | null } | { outcome: 'skipped', reason: 'unsubscribed' | 'capped' | 'sunset' }>
@@ -85,7 +85,7 @@ export interface EmailPreferencesApi {
   getEmailPreferences: RegisteredQuery<'public', Record<string, never>, Promise<EmailTopicPreference[] | null>>
   /** The caller joins or leaves one topic. Joining a topic with double opt-in sends its confirmation and answers `pending`. */
   setEmailTopic: RegisteredMutation<'public', { topic: string, subscribed: boolean }, Promise<{ state: TopicState }>>
-  /** The caller leaves every topic. */
+  /** The caller leaves every topic, and each keeps the refusal. */
   unsubscribeAllTopics: RegisteredMutation<'public', Record<string, never>, Promise<null>>
   /** What an unsubscribe link (`token`) or a confirmation link (`confirm`) names; `null` for one that does not work. Anyone may read it: the token is the proof. */
   getEmailLink: RegisteredQuery<'public', { token?: string, confirm?: string }, Promise<EmailLink | null>>
@@ -364,8 +364,8 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     args: {},
     returns: v.null(),
     handler: async (ctx): Promise<null> => {
-      const { userId } = await caller(ctx, 'unsubscribeAllTopics')
-      await ctx.runMutation(refs.unsubscribe, { userId, topic: ALL_TOPICS, topics: await allArgs(), source: 'profile' })
+      const { userId, email } = await caller(ctx, 'unsubscribeAllTopics')
+      await ctx.runMutation(refs.unsubscribe, { userId, email, topic: ALL_TOPICS, topics: await allArgs(), source: 'profile' })
       return null
     },
   })

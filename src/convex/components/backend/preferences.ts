@@ -246,6 +246,7 @@ export const readContact = query({
  * sends the confirmation email). Answers the contact and the new state, and
  * whether it changed: a pending one changes, and so sends a fresh link, at
  * most once in `CONFIRMATION_RESEND_MS`, however often the person asks.
+ * Leaving is kept as a refusal, also of a topic the person was not in.
  */
 export const choose = mutation({
   args: {
@@ -261,10 +262,15 @@ export const choose = mutation({
   handler: async (ctx, { email, userId, topic, subscribe, source, reference }) => {
     const now = Date.now()
     const contact = await contactFor(ctx, email, userId)
-    const wanted = wantedState(topic.doubleOptIn, subscribe, source)
+    if (!subscribe) {
+      const changed = await leave(ctx, contact, topic, source, now)
+      if (changed) await queueProviderSync(ctx, contact._id)
+      return { contactId: contact._id as string, state: 'unsubscribed' as const, changed }
+    }
+    const wanted = joinedState(topic.doubleOptIn, source)
     const choice = await choiceOf(ctx, contact._id, topic.key)
     const current = stateOf(choice, topic.subscribedByDefault, now)
-    if (current === wanted && wanted !== 'pending') return { contactId: contact._id as string, state: current, changed: false }
+    if (current === 'subscribed' && wanted === 'subscribed') return { contactId: contact._id as string, state: current, changed: false }
     if (wanted === 'pending') {
       // Asking again sends a fresh link with a new lapse, but not within minutes of the last one: leaving and joining again counts too.
       const asked = choice?.askedAt !== undefined && now - choice.askedAt < CONFIRMATION_RESEND_MS
@@ -272,15 +278,14 @@ export const choose = mutation({
       return { contactId: contact._id as string, state: 'pending' as const, changed: !asked }
     }
     await writeChoice(ctx, contact._id, topic, wanted, source, now)
-    await recordTopicConsent(ctx, contact, topic, topic.consent, wanted === 'subscribed', source, reference)
+    await recordTopicConsent(ctx, contact, topic, topic.consent, true, source, reference)
     await queueProviderSync(ctx, contact._id)
     return { contactId: contact._id as string, state: wanted, changed: true }
   },
 })
 
-/** The state a choice asks for: joining a double opt-in topic waits for its confirmation, unless it is that confirmation or a soft opt-in. */
-function wantedState(doubleOptIn: boolean, subscribe: boolean, source: string): TopicState {
-  if (!subscribe) return 'unsubscribed'
+/** The state joining a topic asks for: one with double opt-in waits for its confirmation, unless this is that confirmation or a soft opt-in. */
+function joinedState(doubleOptIn: boolean, source: string): 'subscribed' | 'pending' {
   return !doubleOptIn || source === 'double-opt-in' || source === 'soft-opt-in' ? 'subscribed' : 'pending'
 }
 
@@ -308,28 +313,31 @@ export const confirm = mutation({
 /**
  * Leave one topic, or every topic named (`*`): the unsubscribe link, the
  * one-click route, the profile's "Unsubscribe from all". By the contact's
- * id (from a signed link) or the account's. `null` once nothing is left to
- * leave: it left, it had left before, or no such contact exists, which a
- * caller answers the same way. Past the per-contact limit of a link,
+ * id (from a signed link), or by the account and its address, whose contact
+ * is made when there is none. Each topic keeps the refusal, also one the
+ * person was not in. `null` once nothing is left to leave: it left, it had
+ * left before, or a link's contact is gone, which a caller answers the same
+ * way. Past the per-contact limit of a link,
  * nothing changes and the answer is how long to wait, in milliseconds.
  */
 export const unsubscribe = mutation({
   args: {
     contactId: v.optional(v.string()),
     userId: v.optional(v.string()),
+    email: v.optional(v.string()),
     topic: v.string(),
     topics: v.array(v.object({ key: v.string(), subscribedByDefault: v.boolean(), consent: v.optional(vConsent) })),
     source: v.string(),
   },
   returns: v.union(v.null(), v.object({ retryAfter: v.number() })),
-  handler: async (ctx, { contactId, userId, topic, topics, source }) => {
-    const contact = await namedContact(ctx, contactId, userId)
+  handler: async (ctx, { contactId, userId, email, topic, topics, source }) => {
+    const contact = await namedContact(ctx, contactId, email, userId)
     if (!contact) return null
     const now = Date.now()
     const named = topics.filter(entry => topic === ALL_TOPICS || entry.key === topic)
-    const states = await Promise.all(named.map(async entry => stateOf(await choiceOf(ctx, contact._id, entry.key), entry.subscribedByDefault, now)))
-    // Already out: nothing to write, so nothing is counted either.
-    if (states.every(state => state === 'unsubscribed')) return null
+    const choices = await Promise.all(named.map(entry => choiceOf(ctx, contact._id, entry.key)))
+    // Every refusal is stored already: nothing to write, so nothing is counted either.
+    if (choices.every(choice => choice?.state === 'unsubscribed')) return null
     const retryAfter = contactId ? await countUnsubscribe(ctx, contact, now) : 0
     if (retryAfter > 0) return { retryAfter }
     for (const entry of named) await leave(ctx, contact, entry, source, now)
@@ -338,10 +346,10 @@ export const unsubscribe = mutation({
   },
 })
 
-/** The contact a call names: by its id (from a signed link), else by the account. */
-async function namedContact(ctx: MutationCtx, contactId: string | undefined, userId: string | undefined): Promise<Contact | null> {
+/** The contact a call names: by its id (from a signed link), else by the address and its account, made when there is none. */
+async function namedContact(ctx: MutationCtx, contactId: string | undefined, email: string | undefined, userId: string | undefined): Promise<Contact | null> {
   if (contactId) return await contactById(ctx, contactId)
-  return userId ? await contactByUser(ctx, userId) : null
+  return email ? await contactFor(ctx, email, userId) : null
 }
 
 /** Count one unsubscribe by a contact's link, in fixed one-minute windows: 0, or past the limit, how long until the window ends. */
@@ -352,12 +360,11 @@ async function countUnsubscribe(ctx: MutationCtx, contact: Contact, now: number)
   return 0
 }
 
-/** Leave one topic: whether anything changed. A topic the contact was in withdraws its consent. */
+/** Leave one topic: whether a refusal was written, which one stored already is not. A topic the contact was in withdraws its consent. */
 async function leave(ctx: MutationCtx, contact: Contact, topic: { key: string, subscribedByDefault: boolean, consent?: { version: string, text: string } }, source: string, now: number): Promise<boolean> {
-  const current = stateOf(await choiceOf(ctx, contact._id, topic.key), topic.subscribedByDefault, now)
-  if (current === 'unsubscribed') return false
-  await writeChoice(ctx, contact._id, topic, 'unsubscribed', source, now)
-  if (current === 'subscribed') await recordTopicConsent(ctx, contact, topic, topic.consent, false, source)
+  if ((await choiceOf(ctx, contact._id, topic.key))?.state === 'unsubscribed') return false
+  const { before } = await writeChoice(ctx, contact._id, topic, 'unsubscribed', source, now)
+  if (before === 'subscribed') await recordTopicConsent(ctx, contact, topic, topic.consent, false, source)
   return true
 }
 

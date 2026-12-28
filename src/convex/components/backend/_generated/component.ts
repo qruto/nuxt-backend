@@ -6673,6 +6673,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           contactId?: string;
+          email?: string;
           source: string;
           topic: string;
           topics: Array<{

@@ -189,6 +189,26 @@ describe('the profile', () => {
     await ada.mutation(unsubscribeAll, {})
     expect(await states('ada@example.com')).toEqual({ productNews: 'unsubscribed', stripTips: 'unsubscribed', updates: 'unsubscribed' })
   })
+
+  test('leaves every topic for an account that has no contact yet, and the next send skips it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    expect((await t.mutation(readRef, { email: 'ada@example.com' })).contactId).toBeNull()
+    await ada.mutation(unsubscribeAll, {})
+    expect(await states('ada@example.com')).toMatchObject({ updates: 'unsubscribed' })
+    vi.mocked(console.info).mockClear()
+    expect(await t.mutation(sendRef, { to: 'ada@example.com', topic: 'updates' })).toBeNull()
+    expect(vi.mocked(console.info).mock.calls.flat().map(String)).toContainEqual(expect.stringContaining('email.skipped_unsubscribed'))
+  })
+
+  test('leaves a topic the address joined before it had an account', async () => {
+    const providerId = 'top_updates'
+    await t.mutation(saveIdsRef, { topics: [{ kind: 'topic', key: 'stripTips', providerId, version: 'v1' }] })
+    await t.mutation(sendRef, { to: 'lead@example.com', topic: 'updates' })
+    await t.mutation(providerRef, { data: { email: 'lead@example.com', topics: [{ id: providerId, subscription: 'opt_in' }] } })
+    const lead = await asUser(t, { email: 'lead@example.com' })
+    await lead.mutation(unsubscribeAll, {})
+    expect(await states('lead@example.com')).toEqual({ productNews: 'unsubscribed', stripTips: 'unsubscribed', updates: 'unsubscribed' })
+  })
 })
 
 describe('double opt-in', () => {
