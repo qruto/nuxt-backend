@@ -65,8 +65,8 @@ const admitEmails = makeFunctionReference<'mutation', { emails: string[], label?
 const makeCodeRef = makeFunctionReference<'mutation', { label: string, maxUses: number }, string>('access:makeCode')
 const admitFromServerRef = makeFunctionReference<'mutation', { emails: string[] }, AdmitResult>('access:admitFromServer')
 const attachRef = makeFunctionReference<'mutation', { email: string, userId: string }, unknown>('access:attach')
-const admissionRef = makeFunctionReference<'query', { email: string, code?: string }, { phase: string, ticket: string | null, invite: string | null }>('access:admission')
-const redeemRef = makeFunctionReference<'mutation', { email: string, code?: string, ticket: string }, { ticket: string } | { refused: string }>('access:redeem')
+const admissionRef = makeFunctionReference<'query', { email: string, code?: string, unproven?: boolean }, { phase: string, ticket: string | null, invite: string | null }>('access:admission')
+const redeemRef = makeFunctionReference<'mutation', { email: string, code?: string, ticket: string, unproven?: boolean }, { ticket: string } | { refused: string }>('access:redeem')
 const listAdminActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listAdminActivity')
 
 let t: App
