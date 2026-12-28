@@ -12,7 +12,7 @@
 //       the manifest's `purpose: "any"` entries (transparent corners), its
 //       `maskable` one (the mark in the central 80 % of a full-bleed
 //       ground), the 180 px touch icon (opaque: iOS masks its own corners),
-//       and an ICO of 16 / 32 / 48 px PNGs
+//       and an ICO of 16 / 32 / 48 px PNG images
 //   .github/registry/nuxt-backend.svg, .github/assets/hero-{dark,light}.svg
 //       the nuxt/modules icon, and the mark on the README's two plates
 //

@@ -9,7 +9,7 @@ navigation:
 
 The reference lists every name the package gives you, exactly, so you can look one up while you build. It follows the shape of the package: its configuration, what it adds to the Nuxt app, its components, the backend it mounts, and its CLI. The [API reference](/docs/reference/api) under it is TypeDoc's, by import path, with one page for the composables.
 
-The pages describe the code as it is. Their lookups are generated from the code by `pnpm docs:lookups`, and a test fails when the two drift apart. The [Feature map](/docs/reference/feature-map) lists every feature with its status. The [Roadmap](/docs/start/roadmap) says what waits for a later release.
+The pages describe the code as it is. Their lookups are generated from the code by `pnpm docs:lookups`, and a test fails when the two drift apart. The [Roadmap](/docs/start/roadmap) says what waits for a later release.
 
 A page header's keys lead to the code: **Source** opens the registry the page is generated from, **API** the generated page of what it documents. A name marked experimental may change shape in a minor release ([Stability](/docs/operate/releases/stability)).
 
@@ -23,6 +23,10 @@ How much of each kind the package ships, in all:
 ## Package
 
 ::card-group
+  :::card{icon="i-lucide-map" title="Feature map" to="/docs/reference/feature-map"}
+  Every feature with its page and its status.
+  :::
+
   :::card{icon="i-lucide-layers" title="Capabilities" to="/docs/reference/capabilities"}
   The twelve capabilities: what powers each, and the env, findings, docs and playground pages it owns.
   :::
@@ -112,6 +116,10 @@ How much of each kind the package ships, in all:
   The gate, the notice region, the app shell, the notification inbox, the upload and contact forms, the 403 and the connection status.
   :::
 
+  :::card{icon="i-lucide-scale" title="Legal page components" to="/docs/reference/components/legal"}
+  The parts that fill your own privacy notice, terms and subprocessors page.
+  :::
+
   :::card{icon="i-lucide-palette" title="Theme tokens" to="/docs/reference/components/theme-tokens"}
   Every `--bk-*` token and `data-*` family.
   :::
@@ -146,6 +154,10 @@ How much of each kind the package ships, in all:
 
   :::card{icon="i-lucide-gauge" title="Limits and retention" to="/docs/reference/backend/limits"}
   Every rate limit, window and lifetime, read from the code that enforces it.
+  :::
+
+  :::card{icon="i-lucide-scroll" title="Log codes" to="/docs/reference/backend/log-codes"}
+  Every line the package writes to the log: what happened, and what to do.
   :::
 ::
 

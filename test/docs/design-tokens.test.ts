@@ -50,7 +50,7 @@ describe('code', () => {
       expect(contrast(ink, CODE_GROUND[theme]), role).toBeGreaterThanOrEqual(4.5)
       // A code block's own glass (`lcd-page`), at its lightest and at its foot.
       for (const glass of theme === 'light' ? ['--lcd-page-lit', '--lcd-page-foot'] : ['--lcd-lit', '--lcd-foot']) {
-        expect(contrast(ink, resolve(tokens, glass, theme)), `${role} on ${glass}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(ink, resolve(tokens, glass, theme)!), `${role} on ${glass}`).toBeGreaterThanOrEqual(4.5)
       }
     }
   })
