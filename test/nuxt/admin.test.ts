@@ -1246,7 +1246,12 @@ describe('the Billing tab', () => {
       { id: 'off_2', entityId: 'org_2', subscriptionId: 'sub_2', reason: 'too_expensive', kind: 'discount', months: null, plan: null, discount: 'stay30', madeAt: AT + 2000, acceptedAt: AT + 3000 },
       { id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'unused', kind: 'pause', months: 2, plan: null, discount: null, madeAt: AT, acceptedAt: null },
     ],
-    withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Pro', at: AT }],
+    withdrawals: [
+      { entityId: 'org_1', subscriptionId: 'sub_1', orderId: null, userId: 'u1', plan: 'Pro', at: AT, refund: null },
+      { entityId: 'org_1', subscriptionId: null, orderId: 'ord_1', userId: 'u1', plan: '60 coins', at: AT, refund: { due: 1125, currency: 'eur', sent: false } },
+      { entityId: 'org_1', subscriptionId: null, orderId: 'ord_2', userId: 'u1', plan: '60 coins', at: AT, refund: { due: 1499, currency: 'eur', sent: true } },
+      { entityId: 'org_1', subscriptionId: null, orderId: 'ord_3', userId: 'u1', plan: '60 coins', at: AT, refund: { due: null, currency: 'eur', sent: false } },
+    ],
     consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, termsVersion: '2026-10-01', consentedAt: AT }],
   }
 
@@ -1273,6 +1278,7 @@ describe('the Billing tab', () => {
       ['org_1', 'Not using it enough', 'Pause for 2 months', 'Not taken'],
     ])
     expect(offers.map(row => row.attributes('data-state'))).toEqual(['accepted', 'declined'])
+    expect(wrapper.findAll('[data-admin="billing-refund"]').map(cell => cell.text())).toEqual(['Yours to send', 'Send €11.25', 'Sent', 'Yours to send'])
     expect(wrapper.find('[data-admin="billing-withdrawals"] a').attributes('href')).toBe('?tab=users&user=u1')
     expect(wrapper.find('[data-admin="billing-consents"] tbody tr').findAll('td').map(cell => cell.text()).slice(1, 4)).toEqual(['Pro', '$29 every month', '2026-10-01'])
     wrapper.unmount()

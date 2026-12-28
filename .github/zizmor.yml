@@ -12,7 +12,8 @@ rules:
       # the action from the workflow's own ref instead of the checkout, which
       # only matters under `pull_request_target`, and no workflow here uses it —
       # every checkout is the workflow's own ref, so both forms read the same
-      # files. `./` stays because OpenSSF Scorecard does not parse `$/` yet and
+      # files. The one exception is weekly.yml's `agents` job, which checks out
+      # the commit in production and wants that commit's action. `./` stays because OpenSSF Scorecard does not parse `$/` yet and
       # reports each use as an unpinned third-party action. Drop this once
       # Scorecard learns the syntax, and revisit if a `pull_request_target`
       # trigger is ever added.

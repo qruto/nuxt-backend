@@ -1,4 +1,4 @@
-import { DIGITAL_CONSENT } from '../../billing/consent.js'
+import { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT } from '../../billing/consent.js'
 import type { LabelTree } from '../format.js'
 
 /** `<PricingTable>` and the pricing page. */
@@ -8,8 +8,10 @@ const PRICING_LABELS = {
   // The EU soft opt-in under a checkout (a topic with `softOptIn`): the notice, and the box that objects.
   emailNotice: 'We\'ll email you about new features.',
   emailOptOut: 'Don\'t email me',
-  // The unticked box a credit pack's purchase asks first (EU digital content): the order keeps the version of this wording.
+  // The unticked box a credit pack's purchase asks first (EU right to withdraw): the order keeps the version of this wording.
   digitalConsent: DIGITAL_CONSENT.text,
+  // The same box for a pack that is digital content (`billing.digitalConsent: 'content'`).
+  digitalContentConsent: DIGITAL_CONTENT_CONSENT.text,
   // The pricing page's meta description, for search results and link previews.
   description: 'Plans and prices.',
   // After each price, by the interval it is billed at.

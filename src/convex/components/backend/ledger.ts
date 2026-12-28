@@ -762,10 +762,12 @@ function reclaimable(row: Doc<'billingEntitlements'> | null, grant: Doc<'billing
  * back, down to what the refunds left hold. A grant taken back whole closes
  * (`revoked`); one in part stays open, less that part (`takenBack`), and
  * lapses as any other. One that lapsed is left as it is: its credits are
- * gone, or would be. Answers how many left the balance, below zero for
- * credits given back.
+ * gone, or would be; so is a pack its buyer withdrew from, whose credits went
+ * with the withdrawal, whatever its refund does. Answers how many left the
+ * balance, below zero for credits given back.
  */
 export async function takeBack(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>, reversed: OrderReversed, giving = false): Promise<number> {
+  if (grant.withdrawn) return 0
   if (grant.closed !== undefined && (!grant.revoked || reversed.whole)) return 0
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', grant.userId)).unique()
   const taken = grant.closed ?? grant.takenBack ?? 0
@@ -780,6 +782,49 @@ export async function takeBack(ctx: MutationCtx, grant: Doc<'billingCreditGrants
   const meters = row.meters.map(meter => meter.meterId === grant.meterId ? { ...meter, balance: meter.balance - moved, creditedUnits: meter.creditedUnits - moved } : meter)
   await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
   return moved
+}
+
+/** The credits a pack's order granted (`total`), what its refunds left of them (`kept`), and how many of those the balance still holds (`unused`). */
+export interface PackCredits { total: number, kept: number, unused: number }
+
+/**
+ * What is left of a pack: as many of its credits as the balance holds, so
+ * the credits a person had for free count as spent first. What an open
+ * reservation holds is at work, so it counts as used.
+ */
+async function packGrants(ctx: { db: QueryCtx['db'] }, order: Pick<Doc<'billingOrders'>, 'entityId' | 'orderId'>) {
+  const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', order.entityId)).unique()
+  const grants = await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', order.entityId).eq('orderId', order.orderId)).collect()
+  return grants.filter(grant => grant.source === 'pack' && grant.closed === undefined).map((grant) => {
+    const balance = Math.max(0, row?.meters.find(meter => meter.meterId === grant.meterId)?.balance ?? 0)
+    const kept = grant.amount - (grant.takenBack ?? 0)
+    return { grant, kept, unused: Math.min(kept, balance) }
+  })
+}
+
+/** What is left of the pack an order bought: {@link packGrants}. */
+export async function packCreditsOf(ctx: { db: QueryCtx['db'] }, order: Pick<Doc<'billingOrders'>, 'entityId' | 'orderId'>): Promise<PackCredits> {
+  const grants = await packGrants(ctx, order)
+  return {
+    total: grants.reduce((sum, { grant }) => sum + grant.amount, 0),
+    kept: grants.reduce((sum, { kept }) => sum + kept, 0),
+    unused: grants.reduce((sum, { unused }) => sum + unused, 0),
+  }
+}
+
+/**
+ * Take what is left of a pack off the balance, for a withdrawal: at once, so
+ * no credit is spent while its money is on the way back. That settles the
+ * pack's credits: the refund that follows moves no more ({@link takeBack}).
+ */
+export async function takeUnusedPack(ctx: MutationCtx, order: Pick<Doc<'billingOrders'>, 'entityId' | 'orderId'>): Promise<void> {
+  for (const { grant, unused } of await packGrants(ctx, order)) {
+    await ctx.db.patch('billingCreditGrants', grant._id, { withdrawn: true, takenBack: (grant.takenBack ?? 0) + unused })
+    const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', grant.userId)).unique()
+    if (!row || unused === 0) continue
+    const meters = row.meters.map(meter => meter.meterId === grant.meterId ? { ...meter, balance: meter.balance - unused, creditedUnits: meter.creditedUnits - unused } : meter)
+    await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
+  }
 }
 
 /** End a subscription's plan credits: what is left of each open plan grant it or one of its orders made lapses. Again, nothing more. */

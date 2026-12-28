@@ -26,7 +26,7 @@ import { logBackend } from '../core/log.js'
  * gift, so they are refused from the client, in any letter case, and so is
  * `referralId`, which marks a referral reward's own checkout and keeps its
  * order out of the referral program's count, and so is the proof of a
- * digital-content consent, which only the server writes. The keys
+ * `digitalConsent`, which only the server writes. The keys
  * earlier releases wrote stay reserved, and the `utm_` prefix is too: the
  * package writes it from {@link Campaign}.
  */

@@ -309,17 +309,20 @@ export interface RenewalReminderEmailData {
 export interface WithdrawalReceiptEmailData {
   /** The person who withdrew. */
   email: string
-  /** The plan withdrawn from: its name. */
+  /** What was withdrawn from, a plan or a credit pack: its name. */
   plan: string
   /** When the withdrawal was received, epoch milliseconds. */
   withdrawnAt: number
+  /** Of a credit pack: what goes back for the credits not used, in the currency's smallest unit; `null` where an administrator works it out. */
+  pack?: { refund: number | null, currency: string }
 }
 
 /**
  * Data for the `purchaseConfirmation` template: the confirmation on a
- * durable medium that the buyer of digital content asked for access at once
- * and acknowledged that it ends their right of withdrawal (Consumer Rights
- * Directive, Art. 16(m) with Art. 8(7)).
+ * durable medium of what the buyer agreed to at checkout (Consumer Rights
+ * Directive, Art. 8(7)): credits right away, with a right to withdraw for
+ * the ones not used (`withdrawal`), or digital content at once, which ends
+ * the right (without it).
  */
 export interface PurchaseConfirmationEmailData {
   /** The buyer. */
@@ -328,6 +331,8 @@ export interface PurchaseConfirmationEmailData {
   item: string
   /** When it was paid, epoch milliseconds. */
   paidAt: number
+  /** For credits: when the withdrawal period ends, epoch milliseconds (format `until - 1` in the time zone `Etc/GMT+12`), and the page with the withdrawal button, where the app has it. */
+  withdrawal?: { until: number, url?: string }
 }
 
 /** Data for the `waitlistConfirmation` template. */
@@ -503,7 +508,7 @@ export interface EmailTemplates {
   renewalReminder: (data: RenewalReminderEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** The receipt of an EU withdrawal, with its date and time. */
   withdrawalReceipt: (data: WithdrawalReceiptEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
-  /** The confirmation of a purchase whose checkout recorded the digital-content consent. Keep its words on the consent and the withdrawal right if you replace it. */
+  /** The confirmation of a purchase whose checkout recorded a `digitalConsent`. Keep its words on the consent and the withdrawal right if you replace it. */
   purchaseConfirmation: (data: PurchaseConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Sent once to a person whose sign-in code checked while the app is in early access: their place, and the link that shows it again. */
   waitlistConfirmation: (data: WaitlistConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
@@ -1066,7 +1071,7 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   { key: 'gift', template: 'gift', note: 'To a gift\'s recipient, once it is delivered.', data: site => ({ recipientEmail: 'grace@example.com', purchaserName: SAMPLE_NAME, item: '500 credits', claimUrl: `${site}/` }) } satisfies PreviewSample<'gift'>,
   { key: 'renewalReminder', template: 'renewalReminder', note: 'Once a year, to the billing managers of a plan renewing every month.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, renewsAt: Date.UTC(2027, 0, 15), manageUrl: `${site}/settings` }) } satisfies PreviewSample<'renewalReminder'>,
   { key: 'withdrawalReceipt', template: 'withdrawalReceipt', note: 'To the person who pressed the withdrawal button.', data: () => ({ email: SAMPLE_EMAIL, plan: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2) }) } satisfies PreviewSample<'withdrawalReceipt'>,
-  { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a credit pack whose checkout recorded the digital-content consent.', data: () => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2) }) } satisfies PreviewSample<'purchaseConfirmation'>,
+  { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a credit pack whose checkout recorded what they agreed to.', data: site => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2), withdrawal: { until: Date.UTC(2027, 1, 2, 12), url: `${site}/settings` } }) } satisfies PreviewSample<'purchaseConfirmation'>,
   { key: 'giftPassEnding', template: 'giftPassEnding', note: 'To a workspace\'s billing managers, a week before a plan pass ends.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', workspace: 'Analytical Engines', endsAt: Date.UTC(2027, 0, 15), keepUrl: `${site}/settings` }) } satisfies PreviewSample<'giftPassEnding'>,
   {
     key: 'notification',

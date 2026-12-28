@@ -244,7 +244,8 @@
       "title": "Precios",
       "emailNotice": "Te escribiremos sobre las novedades.",
       "emailOptOut": "No quiero recibir correos",
-      "digitalConsent": "Quiero que el acceso empiece de inmediato y entiendo que pierdo mi derecho a desistir de esta compra en cuanto empiece.",
+      "digitalConsent": "Quiero mis créditos de inmediato. Puedo desistir en un plazo de 14 días y recuperar el dinero de los créditos que no haya usado. Pago los que uso y, cuando los haya usado todos, ya no puedo desistir.",
+      "digitalContentConsent": "Quiero que el acceso empiece de inmediato y entiendo que pierdo mi derecho a desistir de esta compra en cuanto empiece.",
       "description": "Planes y precios.",
       "period": {
         "month": "/mes",
@@ -1213,7 +1214,7 @@
         "offersHint": "Las ofertas que hizo el flujo de cancelación, según el motivo que dio la persona, y si las aceptó.",
         "offersEmpty": "Aún no hay ofertas de retención.",
         "withdrawalsTitle": "Desistimientos",
-        "withdrawalsHint": "Cada plan finalizó de inmediato. Te corresponde enviar el reembolso, descontando lo que la persona usó, en un plazo de 14 días.",
+        "withdrawalsHint": "Cada compra finalizó de inmediato. Te corresponde enviar el reembolso de un plan, descontando lo que la persona usó, en un plazo de 14 días. El de un paquete de créditos sale solo: envíalo tú donde se indique.",
         "withdrawalsEmpty": "No hay desistimientos.",
         "consentsTitle": "Pruebas de consentimiento de renovación",
         "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado al menos tres años.",
@@ -1229,7 +1230,14 @@
           "at": "Cuándo",
           "price": "Precio",
           "terms": "Versión de las condiciones",
-          "consentedAt": "Aceptado"
+          "consentedAt": "Aceptado",
+          "refund": "Reembolso"
+        },
+        "refunds": {
+          "manual": "Te corresponde enviarlo",
+          "due": "Envía {amount}",
+          "sent": "Enviado",
+          "none": "Nada que reembolsar"
         },
         "offers": {
           "pause": "Pausa de {count} mes | Pausa de {count} meses",
@@ -1567,8 +1575,13 @@
     "withdrawal": {
       "button": "Desistir del contrato aquí",
       "period": "Puedes desistir de {plan} hasta el {date}.",
+      "periods": "Aún puedes desistir de {count} compras.",
+      "choose": "¿Qué compra?",
+      "choice": "{plan}, hasta el {date}",
       "confirmTitle": "¿Desistir de tu compra de {plan}?",
       "confirmText": "Tu plan termina ahora. Te enviamos un justificante por correo y reembolsamos lo que corresponda.",
+      "confirmPack": "No has usado {unused} de {total} créditos. Salen de tu saldo ahora y {amount} vuelven a tu método de pago original. Te enviamos un justificante por correo.",
+      "confirmPackOpen": "Tus créditos sin usar salen de tu saldo ahora. Te enviamos un justificante por correo y reembolsamos lo que corresponda en un plazo de 14 días.",
       "confirm": "Confirmar desistimiento",
       "confirming": "Desistiendo…",
       "back": "Volver",
@@ -2787,7 +2800,7 @@
       "invalid_input_no_password": "En esta app se inicia sesión con códigos y llaves de acceso: no hay contraseña que restablecer.",
       "invalid_input_comment": "Ese comentario es demasiado largo. Usa como máximo 500 caracteres.",
       "invalid_input_reason": "Indica un motivo.",
-      "invalid_input_digitalConsent": "Marca primero la casilla: tus créditos llegan de inmediato y necesitamos tu acuerdo para ello.",
+      "invalid_input_digitalConsent": "Marca primero la casilla: tu compra empieza de inmediato y necesitamos tu acuerdo para ello.",
       "invalid_input_goodFaith": "Confirma que tu denuncia es exacta y que la haces de buena fe.",
       "invalid_input_cancel_scheduled": "Este plan ya está programado para cancelarse al final de su periodo.",
       "invalid_input_no_cancel_scheduled": "Este plan no está programado para cancelarse, así que no hay nada que deshacer.",
@@ -3023,12 +3036,16 @@
       "withdrawalReceipt": {
         "subject": "Recibimos tu desistimiento de {plan}",
         "intro": "Recibimos tu desistimiento del contrato de {plan} el {at} (UTC).",
-        "next": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
+        "next": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
+        "nextPack": "Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
+        "nextPackOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
       },
       "purchaseConfirmation": {
         "subject": "Tu compra: {item}",
         "intro": "Compraste {item} el {at} (UTC).",
         "consent": "Al pagar pediste que el acceso empezara de inmediato y confirmaste que, en cuanto empieza, pierdes el derecho a desistir de esta compra.",
+        "credits": "Al pagar pediste tus créditos de inmediato. Puedes desistir de esta compra hasta el {date} inclusive y recuperar el dinero de los créditos que no hayas usado. Pagas los que usaste y, cuando se han usado todos, ya no puedes desistir.",
+        "action": "Abrir los ajustes de facturación",
         "receipt": "El recibo del pago llega en un correo aparte."
       },
       "waitlistConfirmation": {

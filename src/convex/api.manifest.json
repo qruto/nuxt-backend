@@ -241,7 +241,7 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
-      "args": "fe114a2205d32379",
+      "args": "d901640b1939e5aa",
       "returns": "54a27eed635f2569",
       "policy": {
         "access": "user",
@@ -509,7 +509,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "8d49614b92e13c35",
-      "returns": "b9f7a5eead372c3c",
+      "returns": "8b9513b283f707ed",
       "policy": {
         "access": "admin"
       },
@@ -976,7 +976,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "da13fbe023e84568",
+      "returns": "e650f1ab44232518",
       "policy": {
         "access": "user",
         "entity": "manage",
@@ -1861,7 +1861,7 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
-      "args": "cf4f59da78824b17",
+      "args": "bcb62d4c784604f6",
       "returns": "4ba6aa80b3717c02",
       "policy": {
         "access": "user",

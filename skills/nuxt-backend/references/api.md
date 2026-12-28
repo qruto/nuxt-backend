@@ -150,7 +150,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, then a confirm step, "Confirm withdrawal". |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, a plan or a credit pack, then a confirm step, "Confirm withdrawal", where a person with several of them chooses one. |
 | `<GiftForm>` | The gift form: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient's email, a note and a delivery day, then the purchaser's own checkout (`useGifts().send`). |
 | `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund, asked first and behind a recent sign-in. |
 | `<ReferralCard>` | A person's referral link, with copy and share buttons and the disclosure of the reward: the link is `/r/<code>` on this site, made the first time the card is read. |
@@ -422,7 +422,8 @@ Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountE
 |---|---|
 | `defineCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
 | `BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
-| `DIGITAL_CONSENT` | The checkbox for digital content delivered at once: `text` is its label in English, for you to translate with your own, and `version` names that wording in the proof a checkout with `digitalConsent: true` keeps. |
+| `DIGITAL_CONSENT` | The checkbox for a credit pack whose credits arrive at once: the buyer keeps their 14 days for the credits they don't use. |
+| `DIGITAL_CONTENT_CONSENT` | The checkbox for digital content delivered at once, such as an e-book: the buyer loses the right to withdraw. |
 | `BILLING_CAPABILITIES` | What each provider's API can do, as values: the one source the runtime, the doctor and the docs read. |
 | `BillingHttpError` | A provider's HTTP answer that was not a success. |
 | `BillingUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
@@ -436,6 +437,7 @@ Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `
 | `EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
 | `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, on 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
 | `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
+| `formatPrice()` | A price in the reader's language, as the billing provider states it: an `amount` in the currency's smallest unit (`1999` in USD is $19.99, in JPY ¥1,999). |
 | `html()` | A tagged template for an email's HTML: every value it interpolates is escaped, so a name or anything else a user typed cannot put markup into an email your domain sends. |
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
 | `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |

@@ -29,7 +29,7 @@ const components = {
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
     gifts: Object.fromEntries(['create', 'activePass', 'get'].map(name => [name, `ref:gifts.${name}`])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'customerEntities', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
-    subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'isMarked', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
+    subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'isMarked', 'markOnce', 'withdrawablePacks'].map(name => [name, `ref:lifecycle.${name}`])),
     ledger: { setPlanState: 'ref:ledger.setPlanState' },
     consents: { latest: 'ref:consents.latest' },
   },
@@ -342,7 +342,8 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
       await expect(billing.applyDiscount(makeCtx() as never, { entityId: 'u1', discount: null, ...options })).rejects.toMatchObject(refused)
     }
     // The withdrawal button is not shown for one it could not end.
-    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: null })
+    records.answers['lifecycle.withdrawablePacks'] = []
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toEqual({ periods: [] })
     expect(api.calls).toEqual([])
 
     // Beside one of the provider's own, it is not the one meant, and hides nothing.

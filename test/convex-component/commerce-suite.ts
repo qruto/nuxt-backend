@@ -1382,7 +1382,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     })
 
     // Directive 2011/83/EU, Art. 8(7): without the confirmation of the consent the buyer may still withdraw.
-    test('confirms a pack bought with the digital-content consent to its buyer by email, once, and no other purchase', async () => {
+    test('confirms a pack bought with the consent to its buyer by email, once, and no other purchase', async () => {
       const ada = await freeAda()
       await ada.action(fn<'action'>('backend:createCheckout'), { pack: 'credits100', origin: SITE, successUrl: `${SITE}/billing`, digitalConsent: true })
       // The provider got the proof with the sale, and its order brings it back.
@@ -1393,7 +1393,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       await deliver(paid)
       await deliver(paid)
       const confirmations = () => sentEmails.filter(email => email.name === 'purchaseConfirmation')
-      expect(confirmations()).toEqual([{ name: 'purchaseConfirmation', data: { email: 'ada@example.com', item: '100 credits', paidAt: expect.any(Number) } }])
+      expect(confirmations()).toEqual([{ name: 'purchaseConfirmation', data: { email: 'ada@example.com', item: '100 credits', paidAt: expect.any(Number), withdrawal: { until: expect.any(Number), url: expect.stringContaining(SITE) } } }])
       // A pack bought without a box to tick gets none: its buyer keeps their 14 days.
       await deliver(events.pack(ada.workspaceId!, 'pi_plain', { openedBy: ada.userId }))
       expect(await credits(ada)).toBe(230)
@@ -2200,11 +2200,139 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
     test('withdraws from a purchase inside its 14 days by the provider\'s immediate cancellation', async () => {
       const { ada, subscription } = await subscribedAda()
-      expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toMatchObject({ period: { subscriptionId: String(subscription.id ?? subscription.subscription_id) } })
+      expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toMatchObject({ periods: [{ kind: 'plan', subscriptionId: String(subscription.id ?? subscription.subscription_id) }] })
       expect(await ada.action(fn<'action'>('backend:withdraw'), {})).toMatchObject({ withdrawnAt: expect.any(Number) })
       expect(api.calls.some(fixture.lifecycle.cancelNow)).toBe(true)
       // Withdrawn once: the period is closed.
-      expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toEqual({ period: null })
+      expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toEqual({ periods: [] })
+    })
+
+    describe('the withdrawal from a credit pack', () => {
+      /** A pack of 100 credits at 500, bought beside the free plan's 30, with the consent `true` or `'content'` in its metadata, or none. */
+      const boughtPack = async (consent?: true | 'content') => {
+        const ada = await freeAda()
+        await deliver(events.pack(ada.workspaceId!, 'pi_pack_1', { ...(consent ? consentMetadata(Date.now(), consent) : {}), openedBy: ada.userId }))
+        expect(await credits(ada)).toBe(130)
+        const periods = async () => (await ada.query(fn<'query'>('backend:getWithdrawal'), {}) as { periods: Array<Record<string, unknown>> }).periods
+        const withdraw = () => ada.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_pack_1' })
+        return { ada, periods, withdraw }
+      }
+      const refunds = () => api.calls.filter(call => call.path === 'refunds' && call.method === 'POST')
+      const receipts = () => sentEmails.filter(email => email.name === 'withdrawalReceipt').map(email => email.data)
+      const console_ = async () => {
+        const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
+        return (await admin.query(fn<'query'>('backend:getAdminBilling'), {}) as { withdrawals: Array<Record<string, unknown>> }).withdrawals
+      }
+      const partial = BILLING_CAPABILITIES[fixture.name].refunds.includes('partial' as never)
+
+      test('refunds the whole price while no credit is used, takes the credits at once and settles with the refund\'s delivery', async () => {
+        const { ada, periods, withdraw } = await boughtPack(true)
+        expect(await periods()).toMatchObject([{ kind: 'pack', orderId: 'pi_pack_1', pack: 'credits100', credits: { total: 100, unused: 100 }, refund: 500, currency: 'usd' }])
+        await withdraw()
+        expect(await credits(ada)).toBe(30)
+        expect(refunds()).toHaveLength(1)
+        expect(receipts()).toEqual([{ email: 'ada@example.com', plan: '100 credits', withdrawnAt: expect.any(Number), pack: { refund: 500, currency: 'usd' } }])
+        expect(await console_()).toMatchObject([{ orderId: 'pi_pack_1', subscriptionId: null, refund: { due: 500, sent: false } }])
+        await deliver(events.refund('pi_pack_1', 'refund_1'))
+        expect(await credits(ada)).toBe(30)
+        expect(await console_()).toMatchObject([{ refund: { due: 500, sent: true } }])
+        // Withdrawn once.
+        expect(await periods()).toEqual([])
+        expect(await refusal(withdraw())).toMatchObject({ code: 'invalid_input', data: { reason: 'withdrawal_closed' } })
+        expect(refunds()).toHaveLength(1)
+      })
+
+      test(partial ? 'refunds the share of the credits not used, the free ones spent first' : 'leaves the refund of a share to the administrator, where the provider makes none', async () => {
+        const { ada, periods, withdraw } = await boughtPack(true)
+        // 30 of the free plan's, then 25 of the pack's.
+        await spend(ada, 55)
+        expect(await periods()).toMatchObject([{ credits: { total: 100, unused: 75 }, refund: 375 }])
+        const failed = () => vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.withdrawal_refund_failed')).length
+        const before = failed()
+        await withdraw()
+        expect(await credits(ada)).toBe(0)
+        expect(refunds()).toHaveLength(partial ? 1 : 0)
+        expect(failed()).toBe(partial ? before : before + 1)
+        expect(await console_()).toMatchObject([{ refund: { due: 375, sent: false } }])
+        // The part's delivery, and credits bought since: no more of them leave.
+        await deliver(events.pack(ada.workspaceId!, 'pi_pack_2'))
+        const refund = events.refund('pi_pack_1', 'refund_1')
+        await deliver({ ...refund, object: { ...refund.object, ...('refund_amount' in refund.object ? { refund_amount: 375 } : { amount: 375 }) } })
+        expect(await credits(ada)).toBe(100)
+        expect(await console_()).toMatchObject([{ refund: { sent: true } }])
+      })
+
+      test('sends the operator to the provider first when nobody knows whether the refund went out', async () => {
+        const { withdraw } = await boughtPack(true)
+        const said = () => vi.mocked(console.error).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.withdrawal_refund_failed')).at(-1)
+        api.objects.refundAnswer = { lost: 'made' }
+        await withdraw()
+        delete api.objects.refundAnswer
+        expect(said()).toMatch(/look at the order's refunds at \w+ first/)
+        expect(await console_()).toMatchObject([{ refund: { due: 500, sent: false } }])
+      })
+
+      test('says to refund by hand when the provider refused', async () => {
+        const { withdraw } = await boughtPack(true)
+        api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
+        await withdraw()
+        delete api.objects.refundAnswer
+        expect(vi.mocked(console.error).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.withdrawal_refund_failed')).at(-1)).toMatch(/did not go out: refund 500 .+ by hand/)
+      })
+
+      if (fixture.name !== 'creem') {
+        test('counts an earlier refund nobody heard of before it works out what is owed', async () => {
+          const { ada, withdraw } = await boughtPack(true)
+          const admin = await signUp({ email: 'first@example.com', role: 'admin' })
+          api.objects.refundAnswer = { lost: 'made' }
+          expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', amount: 100, reason: 'customer_request' }))).toMatchObject({ code: 'unavailable' })
+          delete api.objects.refundAnswer
+          expect(refunds()).toHaveLength(1)
+          // The provider made it, and neither its answer nor its delivery came.
+          for (const held of Object.values(api.objects).flatMap(object => [object, ...(Array.isArray(object.refunds) ? object.refunds as Array<Record<string, unknown>> : [])])) {
+            if (/^(?:re|rfd)_1$/.test(String(held.id ?? held.refund_id))) Object.assign(held, { status: 'succeeded', amount: 100 })
+          }
+          await withdraw()
+          expect(await credits(ada)).toBe(30)
+          // A refund of its own for the rest: the earlier one is not taken for it.
+          expect(refunds()).toHaveLength(2)
+          expect(await console_()).toMatchObject([{ refund: { due: 400, sent: false } }])
+        })
+      }
+
+      test('has nothing to withdraw from once every credit is used', async () => {
+        const used = await boughtPack(true)
+        await spend(used.ada, 130)
+        expect(await used.periods()).toEqual([])
+        expect(await refusal(used.withdraw())).toMatchObject({ code: 'invalid_input', data: { reason: 'withdrawal_closed' } })
+        expect(refunds()).toEqual([])
+      })
+
+      test('has nothing to withdraw from with digital content, whose buyer gave the right up', async () => {
+        const { ada, periods, withdraw } = await boughtPack('content')
+        expect(await periods()).toEqual([])
+        expect(await refusal(withdraw())).toMatchObject({ code: 'invalid_input', data: { reason: 'withdrawal_closed' } })
+        expect(await credits(ada)).toBe(130)
+      })
+
+      test('leaves the amount to the administrator for a buyer who used some and never asked for them at once', async () => {
+        const { ada, periods, withdraw } = await boughtPack()
+        expect(await periods()).toMatchObject([{ credits: { unused: 100 }, refund: 500 }])
+        await spend(ada, 130)
+        expect(await periods()).toMatchObject([{ credits: { unused: 0 }, refund: null }])
+        await withdraw()
+        expect(refunds()).toEqual([])
+        expect(receipts()).toMatchObject([{ pack: { refund: null, currency: 'usd' } }])
+        expect(await console_()).toMatchObject([{ refund: { due: null, sent: false } }])
+      })
+
+      test('reaches no pack of another account, and names one purchase at a time', async () => {
+        await boughtPack(true)
+        const bob = await signUp({ email: 'bob@example.com' })
+        expect(await refusal(bob.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_pack_1' }))).toMatchObject({ code: 'invalid_input', data: { reason: 'withdrawal_closed' } })
+        expect(await refusal(bob.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_pack_1', subscriptionId: 'sub_1' }))).toMatchObject({ code: 'invalid_input', data: { field: 'orderId' } })
+        expect(refunds()).toEqual([])
+      })
     })
 
     // Any member may sync; a manager's way out must never wait on a bucket they drained.

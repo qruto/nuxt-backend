@@ -137,15 +137,47 @@ jobs:
   # answers. CI runs the same check against
   # every build; this catches what changes after one: the deploy, its edge
   # rules, Docus's modules.
+  #
+  # The site is deployed by hand, so `main` is usually ahead of it: a page moved
+  # since the last deploy would read as broken here while the site is fine. The
+  # check therefore runs from the commit the site was built from, which Vercel
+  # records as a GitHub deployment. Only a commit already on `main` is run: the
+  # record alone would let any commit's code run here.
   agents:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+      deployments: read # find the commit in production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the deployed commit, and main's history to find it in
           persist-credentials: false
+
+      - name: Go to the deployed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deployments=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=Production&per_page=30" \
+            --jq '.[] | "\(.id) \(.sha)"')
+          # Newest first. A failed or cancelled deploy never reached the site.
+          while read -r id sha; do
+            [ -n "$id" ] || continue
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" \
+              --jq '.[0].state // empty')
+            if [ "$state" = success ]; then
+              echo "Production was built from $sha"
+              if ! git merge-base --is-ancestor "$sha" origin/main; then
+                echo "::error::Production was built from $sha, which is not on main."
+                exit 1
+              fi
+              git checkout --quiet --detach "$sha"
+              exit 0
+            fi
+          done <<<"$deployments"
+          echo '::error::No successful Production deployment found, so there is no commit to check the site against.'
+          exit 1
 
       - uses: ./.github/actions/setup
 

@@ -310,6 +310,9 @@ export const billingSubscriptionFields = {
 /** Why an order was charged (providers/records.ts `OrderReason`). */
 export const vOrderReason = v.union(v.literal('purchase'), v.literal('subscription_create'), v.literal('subscription_cycle'), v.literal('subscription_update'))
 
+/** What a withdrawal from a credit pack owes: `due` in the currency's smallest unit, tax included, `null` where only an administrator can say; `before` is what the order had refunded by then. */
+export const vWithdrawalRefund = v.object({ provider: vBillingProvider, credits: v.number(), due: v.union(v.number(), v.null()), currency: v.string(), before: v.number() })
+
 /** A paid order as the provider reports it. */
 export const billingOrderFields = {
   provider: vBillingProvider,
@@ -455,6 +458,8 @@ export const billingTables = {
     closed: v.optional(v.number()),
     /** What refunds of part of its order took of it: the grant stays open, less that. Absent on one taken back whole, whose `closed` says it all. */
     takenBack: v.optional(v.number()),
+    /** Of a pack its buyer withdrew from: what was left of it is in `takenBack`, and no refund or dispute of its order moves its credits any more. */
+    withdrawn: v.optional(v.boolean()),
     /**
      * Of a grant that came back with what was left of an earlier one: the
      * credits the order bought, whole. A refund in part takes its share of
@@ -673,16 +678,22 @@ export const billingTables = {
     .index('key', ['key'])
     .index('at', ['at']),
   // An EU withdrawal through the withdrawal button: the subscription it
-  // ended, who pressed it and when (the receipt's date and time). Kept
-  // three years.
+  // ended or the credit pack's order it gave back, who pressed it and when
+  // (the receipt's date and time). Kept three years.
   billingWithdrawals: defineTable({
     entityId: v.string(),
-    subscriptionId: v.string(),
+    /** Of a plan. */
+    subscriptionId: v.optional(v.string()),
+    /** Of a credit pack. */
+    orderId: v.optional(v.string()),
+    /** Of a credit pack: what is owed for the credits taken back. */
+    refund: v.optional(vWithdrawalRefund),
     userId: v.string(),
     productId: v.string(),
     at: v.number(),
   })
     .index('subscriptionId', ['subscriptionId'])
+    .index('orderId', ['orderId'])
     .index('entityId', ['entityId'])
     .index('userId', ['userId'])
     .index('at', ['at']),

@@ -294,6 +294,21 @@ export const vRefund = v.object({
 
 // --- The admin console --------------------------------------------------------
 
+/** A purchase with its withdrawal period (`Withdrawal`). */
+export const vWithdrawal = v.union(
+  v.object({ kind: v.literal('plan'), subscriptionId: v.string(), plan: v.union(v.string(), v.null()), startedAt: v.number(), endsAt: v.number() }),
+  v.object({
+    kind: v.literal('pack'),
+    orderId: v.string(),
+    pack: v.union(v.string(), v.null()),
+    credits: v.object({ total: v.number(), unused: v.number() }),
+    refund: v.union(v.number(), v.null()),
+    currency: v.string(),
+    startedAt: v.number(),
+    endsAt: v.number(),
+  }),
+)
+
 export const vAdminBilling = v.object({
   saveOffers: v.array(v.object({
     id: v.string(),
@@ -307,7 +322,15 @@ export const vAdminBilling = v.object({
     madeAt: v.number(),
     acceptedAt: v.union(v.number(), v.null()),
   })),
-  withdrawals: v.array(v.object({ entityId: v.string(), subscriptionId: v.string(), userId: v.string(), plan: v.string(), at: v.number() })),
+  withdrawals: v.array(v.object({
+    entityId: v.string(),
+    subscriptionId: v.union(v.string(), v.null()),
+    orderId: v.union(v.string(), v.null()),
+    userId: v.string(),
+    plan: v.string(),
+    at: v.number(),
+    refund: v.union(v.null(), v.object({ due: v.union(v.number(), v.null()), currency: v.string(), sent: v.boolean() })),
+  })),
   consents: v.array(v.object({
     entityId: v.string(),
     subscriptionId: v.union(v.string(), v.null()),

@@ -29,7 +29,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
@@ -94,6 +94,7 @@ function makeCtx(answers: Record<string, unknown> = {}, identity: object | null 
     if (key === 'findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false, email: 'u1@example.com' } : null
     if (key === 'subscriptionChanges') return []
     if (key === 'records.subscriptionsOf') return held
+    if (key === 'lifecycle.withdrawablePacks') return []
     if (key === 'records.customerOf') return 'cus_1'
     if (key === 'records.openCheckout') return { kind: 'open' }
     return null
@@ -246,17 +247,17 @@ describe('the withdrawal', () => {
   it('names a product the catalog sells as no plan by its own name, in the period and on the receipt', async () => {
     withSubscriptions([{ ...recent, productId: 'prod_addon' }])
     const billing = make({ withdrawal: true })
-    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toMatchObject({ period: { subscriptionId: 'sub_1', plan: null } })
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toMatchObject({ periods: [{ subscriptionId: 'sub_1', plan: null }] })
     await invoke(billing.api.withdraw)(makeCtx({ 'lifecycle.recordWithdrawal': true }), {})
     expect(sent).toEqual([{ name: 'withdrawalReceipt', data: expect.objectContaining({ plan: 'Priority add-on' }) }])
   })
 
-  it('reads the latest open purchase when the entity holds two, in whichever order they are listed', async () => {
+  it('reads the latest purchase first when the entity holds two, in whichever order they are listed', async () => {
     const older = { ...pro, subscriptionId: 'sub_old', createdAt: Date.now() - 5 * DAY, currentPeriodStart: Date.now() - 5 * DAY }
     const newer = { ...pro, subscriptionId: 'sub_new', productId: 'prod_starter', createdAt: Date.now() - DAY, currentPeriodStart: Date.now() - DAY }
     for (const order of [[older, newer], [newer, older]]) {
       withSubscriptions(order)
-      expect(await invoke(make({ withdrawal: true }).api.getWithdrawal)(makeCtx(), {})).toMatchObject({ period: { subscriptionId: 'sub_new', plan: 'starter' } })
+      expect(await invoke(make({ withdrawal: true }).api.getWithdrawal)(makeCtx(), {})).toMatchObject({ periods: [{ subscriptionId: 'sub_new', plan: 'starter' }, { subscriptionId: 'sub_old' }] })
     }
   })
 })

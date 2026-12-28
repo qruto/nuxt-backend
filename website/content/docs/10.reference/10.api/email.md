@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/email"
-description: "The exports of nuxt-backend/email, as TypeScript: linkBlocks, describeOrigin, forceColorScheme and 42 more."
+description: "The exports of nuxt-backend/email, as TypeScript: linkBlocks, formatPrice, describeOrigin and 43 more."
 kind: reference
 navigation:
   title: "nuxt-backend/email"
@@ -21,6 +21,14 @@ function linkBlocks(url: string, label: string, options: Pick<EmailRenderContext
 ```
 
 Uses [`EmailBlock`](#emailblock), [`EmailRenderContext`](#emailrendercontext).
+
+### formatPrice()
+
+A price in the reader's language, as the billing provider states it: an `amount` in the currency's smallest unit (`1999` in USD is $19.99, in JPY ¥1,999). Written as the pages write one: no decimals for a whole amount, else every digit the currency has.
+
+```ts
+function formatPrice(amount: number, currency: string, locale: string): string
+```
 
 ### describeOrigin()
 
@@ -527,7 +535,7 @@ interface EmailTemplates {
   renewalReminder: (data: RenewalReminderEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // The receipt of an EU withdrawal
   withdrawalReceipt: (data: WithdrawalReceiptEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
-  // The confirmation of a purchase whose checkout recorded the digital-content consent
+  // The confirmation of a purchase whose checkout recorded a `digitalConsent`
   purchaseConfirmation: (data: PurchaseConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // Sent once to a person whose sign-in code checked while the app is in early access
   waitlistConfirmation: (data: WaitlistConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>

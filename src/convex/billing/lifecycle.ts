@@ -8,12 +8,13 @@ import { readEnv } from '../core/delivery.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import { addMonths, type CatalogInterval } from './catalog.js'
-import { planOfProduct } from './catalog-keys.js'
+import { packOfProduct, planOfProduct } from './catalog-keys.js'
 import type { BillingPasses } from './passes.js'
 import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
 import { consentOfOrder } from './consent.js'
 import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX } from './subscriptions.js'
 import type { ProviderOrder } from './providers/records.js'
+import type { createRefunds } from './refunds.js'
 import type { BillingSubscription } from './reads.js'
 import type { CancellationReason, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingLifecycle, CancelFlow, CancelOutcome, AdminBilling, SaveOffer, SaveOfferRule, Withdrawal } from './types/lifecycle.js'
@@ -107,6 +108,7 @@ export function createLifecycle(
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'managersOf' | 'planName'>,
   freePlan: Pick<BillingFreePlan, 'isFreeProduct'>,
+  { refund, settleAsk, mayArrive }: Pick<ReturnType<typeof createRefunds>, 'refund' | 'settleAsk' | 'mayArrive'>,
 ) {
   const lifecycle = config.lifecycle ?? {}
   refuseInvalidLifecycle(lifecycle)
@@ -271,79 +273,143 @@ export function createLifecycle(
 
   // ── The withdrawal button ──────────────────────────────────────────────
 
-  /**
-   * The entity's latest purchase that was not withdrawn from, with its
-   * withdrawal period, if any: the one still open at `now` when `now` is
-   * given. A query passes none, since it can't read the clock and stay
-   * fresh: the period's `endsAt` says when it closes.
-   */
-  const openWithdrawal = async (ctx: RunQueryCtx, entityId: string, { subscriptionId, now }: { subscriptionId?: string, now?: number } = {}): Promise<{ period: Withdrawal, subscription: BillingSubscription } | null> => {
-    if (!lifecycle.withdrawal) return null
-    const all = await reads.ownSubscriptions(ctx, entityId)
-    let latest: { period: Withdrawal, subscription: BillingSubscription } | null = null
-    for (const subscription of all) {
-      if (subscriptionId !== undefined && subscription.id !== subscriptionId) continue
-      const period = await periodOf(ctx, subscription, now)
-      if (period && (!latest || period.startedAt > latest.period.startedAt)) latest = { period, subscription }
-    }
-    return latest
-  }
-
-  /** A held, paid subscription's withdrawal period, not withdrawn from: open at `now` when given. `null` otherwise. */
-  const periodOf = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number | undefined): Promise<Withdrawal | null> => {
+  /** A held, paid subscription's withdrawal period, not withdrawn from: `null` otherwise. */
+  const planPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription): Promise<Withdrawal | null> => {
     if (subscription.endedAt != null || !HELD_STATUSES.has(subscription.status)) return null
     const startedAt = await purchaseOf(ctx, subscription)
-    if (startedAt === null || (now !== undefined && now >= withdrawalEnds(startedAt))) return null
-    if (await freePlan.isFreeProduct(ctx, subscription.productId) || await ctx.runQuery(records.withdrawalOf, { subscriptionId: subscription.id })) return null
-    return { subscriptionId: subscription.id, plan: planOf(subscription.productId)?.plan ?? null, startedAt, endsAt: withdrawalEnds(startedAt) }
+    if (startedAt === null || await freePlan.isFreeProduct(ctx, subscription.productId) || await ctx.runQuery(records.withdrawalOf, { subscriptionId: subscription.id })) return null
+    return { kind: 'plan', subscriptionId: subscription.id, plan: planOf(subscription.productId)?.plan ?? null, startedAt, endsAt: withdrawalEnds(startedAt) }
   }
 
   /**
-   * What `<WithdrawalButton>` shows, for a billing manager: the caller's
-   * entity's latest purchase with its withdrawal period (`period`, `null`
-   * without one or with the button off), open until `period.endsAt`, which
-   * the button compares with the clock. `null` for anyone who may not
-   * manage the billing.
+   * The withdrawal periods of the entity's credit packs, or of the one
+   * `orderId` names. None for digital content its buyer gave the right up
+   * for, nor for a pack whose credits, asked for at once, are all used: the
+   * service is performed.
    */
-  const getWithdrawal = async (ctx: RunQueryCtx & { auth?: Auth }): Promise<{ period: Withdrawal | null } | null> => {
+  const packPeriods = async (ctx: RunQueryCtx, entityId: string, orderId?: string): Promise<Array<{ period: Withdrawal & { kind: 'pack' }, askedAtOnce: boolean }>> => {
+    const packs = await ctx.runQuery(records.withdrawablePacks, { entityId, provider: adapter.name, ...(orderId === undefined ? {} : { orderId }) })
+    return packs.flatMap(({ orderId, productId, paidAt, currency, metadata, credits, dueAtOnce, due }) => {
+      const consent = consentOfOrder(metadata)
+      if (consent?.endsWithdrawal || (consent && credits.unused === 0)) return []
+      return [{
+        askedAtOnce: consent !== null,
+        period: { kind: 'pack' as const, orderId, pack: productId === null ? null : packOfProduct(catalogIds, productId), credits, refund: consent ? dueAtOnce : due, currency, startedAt: paidAt, endsAt: withdrawalEnds(paidAt) },
+      }]
+    })
+  }
+
+  /**
+   * What `<WithdrawalButton>` shows, for a billing manager: the purchases
+   * of the caller's entity that were not withdrawn from, newest first, each
+   * open until its `endsAt`. The button compares that with the clock, since
+   * a query can't read it and stay fresh. None with the button off. `null`
+   * for anyone who may not manage the billing.
+   */
+  const getWithdrawal = async (ctx: RunQueryCtx & { auth?: Auth }): Promise<{ periods: Withdrawal[] } | null> => {
     const entity = await allowedEntity(ctx, BILLING_ACCESS.change)
     if (!entity) return null
-    return { period: lifecycle.withdrawal ? (await openWithdrawal(ctx, entity.id))?.period ?? null : null }
+    if (!lifecycle.withdrawal) return { periods: [] }
+    const plans = await Promise.all((await reads.ownSubscriptions(ctx, entity.id)).map(subscription => planPeriod(ctx, subscription)))
+    const packs = (await packPeriods(ctx, entity.id)).map(({ period }) => period)
+    return { periods: [...plans.filter(period => period !== null), ...packs].sort((a, b) => b.startedAt - a.startedAt) }
+  }
+
+  /** The refusal of a withdrawal from a purchase whose period is over, or that was withdrawn from. */
+  const withdrawalClosed = (field: 'subscriptionId' | 'orderId') =>
+    backendError('invalid_input', { field, reason: 'withdrawal_closed' }, '[nuxt-backend] withdraw: this purchase of the billing account is not inside a withdrawal period.')
+
+  /** Who withdraws, and the address their receipt goes to (`''` for an account with none). */
+  const callerOf = async (ctx: { auth?: Auth }, entityId: string): Promise<{ userId: string, email: string }> => {
+    const identity = await ctx.auth?.getUserIdentity()
+    return { userId: identity?.subject ?? entityId, email: typeof identity?.email === 'string' ? identity.email : '' }
+  }
+
+  /** The receipt of a withdrawal that went through: one that can't be sent is logged, and undoes nothing. */
+  const sendReceipt = async (ctx: RunWriteCtx, caller: { userId: string, email: string }, purchase: { id: string, productId: string, withdrawnAt: number, pack?: { refund: number | null, currency: string } }): Promise<void> => {
+    if (!caller.email) return
+    const { id, productId, withdrawnAt, pack } = purchase
+    try {
+      await config.email.sendTemplate(ctx, 'withdrawalReceipt', { email: caller.email, plan: await nameOf(ctx, productId), withdrawnAt, ...(pack ? { pack } : {}) }, { senderId: caller.userId, idempotencyKey: `nuxt-backend:withdrawal:${id}` })
+    }
+    catch (error) {
+      logBackend('error', 'billing.withdrawal_receipt_failed', 'A withdrawal went through, but its receipt email could not be sent; the activity trail holds its date and time.', error)
+    }
   }
 
   /**
-   * Withdraw from a purchase inside its withdrawal period: the subscription ends at
+   * Log a withdrawal's refund that did not go through. One whose outcome
+   * nobody knows, or that waits behind another, may still arrive: paid by
+   * hand too, the buyer would have it twice.
+   */
+  const logRefundFailed = async (ctx: RunWriteCtx, { orderId, due, currency }: { orderId: string, due: number, currency: string }, error: unknown): Promise<void> => {
+    const amount = `${due} (${currency}, in its smallest unit)`
+    const outcome = await mayArrive(ctx, orderId, error).catch(() => true)
+      ? `nobody knows yet whether its refund of ${amount} did: look at the order's refunds at ${adapter.name} first, and refund only what is missing`
+      : `its refund did not go out: refund ${amount} by hand`
+    logBackend('error', 'billing.withdrawal_refund_failed', `A withdrawal from order ${orderId} went through, but ${outcome}, within 14 days.`, error)
+  }
+
+  /**
+   * Withdraw from a credit pack: what is left of it leaves the balance, in
+   * the transaction that records the withdrawal, then the provider refunds
+   * its share of the price. The withdrawal stands whatever the refund does:
+   * one that did not go out (the provider refuses, or refunds no part of an
+   * order, as Creem) is logged and stays owed in the admin console, and so
+   * does one only an administrator can work out.
+   */
+  const withdrawPack = async (ctx: RunWriteCtx & { auth?: Auth }, orderId: string): Promise<{ withdrawnAt: number }> => {
+    const { id: entityId } = await requireEntity(ctx, BILLING_ACCESS.change)
+    const [open] = lifecycle.withdrawal ? await packPeriods(ctx, entityId, orderId) : []
+    if (!open || Date.now() >= open.period.endsAt) throw withdrawalClosed('orderId')
+    await throttleCaller(ctx, 'withdrawals')
+    // An earlier refund nobody heard of counts first, so what is owed is what is left. The withdrawal waits for no provider.
+    await settleAsk(ctx, orderId).catch(error => logBackend('warn', 'billing.provider_failed', `The earlier refund of order ${orderId} could not be read back before a withdrawal from it.`, error))
+    const caller = await callerOf(ctx, entityId)
+    const made = await ctx.runMutation(records.withdrawPack, { entityId, provider: adapter.name, orderId, userId: caller.userId, askedAtOnce: open.askedAtOnce })
+    if (!made) throw withdrawalClosed('orderId')
+    const { at: withdrawnAt, due, currency, whole, productId } = made
+    if (due) {
+      try {
+        const sent = await refund(ctx, { orderId, ...(whole ? {} : { amount: due }), reason: 'withdrawal', requestedBy: caller.userId })
+        if (sent.status === 'failed') throw new Error(`${adapter.name} took the refund and failed it at once.`)
+      }
+      catch (error) {
+        await logRefundFailed(ctx, { orderId, due, currency }, error)
+      }
+    }
+    await sendReceipt(ctx, caller, { id: orderId, productId, withdrawnAt, pack: { refund: due, currency } })
+    // Last: a trail that can't be written must not keep the money or the receipt back.
+    await recordEvent(ctx, entityId, { type: 'billing.contract_withdrawn', targetId: orderId, data: { productId } })
+    return { withdrawnAt }
+  }
+
+  /**
+   * Withdraw from a purchase inside its withdrawal period. A credit pack,
+   * by its `orderId`: `withdrawPack`. A plan: the subscription ends at
    * once at the provider, the withdrawal is recorded with its date and time,
    * and the caller gets a receipt by email. The refund is an
    * administrator's (`billing.refundOrder`), less what was used: the
    * `billing.contract_withdrawn` event tells them.
    */
-  const withdraw = async (ctx: RunWriteCtx & { auth?: Auth }, options: SubscriptionTarget = {}): Promise<{ withdrawnAt: number }> => {
+  const withdraw = async (ctx: RunWriteCtx & { auth?: Auth }, { orderId, ...options }: SubscriptionTarget & { orderId?: string } = {}): Promise<{ withdrawnAt: number }> => {
+    if (orderId !== undefined) {
+      if (options.subscriptionId !== undefined) throw backendError('invalid_input', { field: 'orderId' }, '[nuxt-backend] withdraw: name one purchase, a plan by `subscriptionId` or a credit pack by `orderId`.')
+      return await withdrawPack(ctx, orderId)
+    }
     // The caller in person, the subscription its own (`not_owner` else), never the free plan.
     const { userId: entityId, subscription } = await subscriptions.subscriptionToChange(ctx, 'withdrawal', options)
-    const open = await openWithdrawal(ctx, entityId, { subscriptionId: subscription.id, now: Date.now() })
-    if (!open) throw backendError('invalid_input', { field: 'subscriptionId', reason: 'withdrawal_closed' }, '[nuxt-backend] withdraw: no purchase of this billing account is inside its withdrawal period.')
+    const open = lifecycle.withdrawal ? await planPeriod(ctx, subscription) : null
+    if (!open || Date.now() >= open.endsAt) throw withdrawalClosed('subscriptionId')
     // Per caller: a legal right no one else in the entity can use up.
     await throttleCaller(ctx, 'withdrawals')
-    const identity = await ctx.auth?.getUserIdentity()
-    const caller = { userId: identity?.subject ?? entityId, email: typeof (identity as { email?: unknown } | null)?.email === 'string' ? (identity as unknown as { email: string }).email : '' }
+    const caller = await callerOf(ctx, entityId)
     // The provider's own immediate cancellation; its delivery ends the plan's credits.
-    await adapterCall('withdrawal', () => adapter.client().cancelSubscription(open.subscription.id, { immediately: true }))
+    await adapterCall('withdrawal', () => adapter.client().cancelSubscription(subscription.id, { immediately: true }))
     const withdrawnAt = Date.now()
-    await ctx.runMutation(records.recordWithdrawal, { entityId, subscriptionId: open.subscription.id, userId: caller.userId, productId: open.subscription.productId, at: withdrawnAt })
-    await recordEvent(ctx, entityId, { type: 'billing.contract_withdrawn', targetId: open.subscription.id, data: { productId: open.subscription.productId } })
-    if (caller.email) {
-      try {
-        await config.email.sendTemplate(ctx, 'withdrawalReceipt', {
-          email: caller.email,
-          plan: await nameOf(ctx, open.subscription.productId),
-          withdrawnAt,
-        }, { senderId: caller.userId, idempotencyKey: `nuxt-backend:withdrawal:${open.subscription.id}` })
-      }
-      catch (error) {
-        logBackend('error', 'billing.withdrawal_receipt_failed', 'A withdrawal went through, but its receipt email could not be sent; the activity trail holds its date and time.', error)
-      }
-    }
+    await ctx.runMutation(records.recordWithdrawal, { entityId, subscriptionId: subscription.id, userId: caller.userId, productId: subscription.productId, at: withdrawnAt })
+    await recordEvent(ctx, entityId, { type: 'billing.contract_withdrawn', targetId: subscription.id, data: { productId: subscription.productId } })
+    await sendReceipt(ctx, caller, { id: subscription.id, productId: subscription.productId, withdrawnAt })
     return { withdrawnAt }
   }
 
@@ -477,10 +543,12 @@ export function createLifecycle(
       })),
       withdrawals: await Promise.all(rows.withdrawals.map(async row => ({
         entityId: row.entityId,
-        subscriptionId: row.subscriptionId,
+        subscriptionId: row.subscriptionId ?? null,
+        orderId: row.orderId ?? null,
         userId: row.userId,
         plan: (await name(row.productId)) || row.productId,
         at: row.at,
+        refund: row.refund ?? null,
       }))),
       consents: await Promise.all(rows.consents.map(async row => ({
         entityId: row.entityId,
@@ -503,22 +571,26 @@ export function createLifecycle(
     return user?.email || undefined
   }
 
-  // ── The digital-content consent ────────────────────────────────────────
+  // ── The consent of a one-time purchase ─────────────────────────────────
 
   /**
-   * A paid order whose checkout recorded the digital-content consent: the
-   * buyer gets the confirmation that states it, which ends their right of
-   * withdrawal (Directive 2011/83/EU, Art. 16(m) with Art. 8(7)). A late one
-   * goes out too: until it does, the buyer may withdraw. Once per order, by
-   * the email's key; one that can't be sent throws, so the outbox tries again.
+   * A paid order whose checkout recorded a `digitalConsent`: the buyer
+   * gets the confirmation that states it (Directive 2011/83/EU, Art. 8(7)).
+   * For credits it says until when they may withdraw and where; for digital
+   * content it ends the right (Art. 16(m)). A late one goes out too: it is
+   * owed. Once per order, by the email's key; one that can't be sent throws,
+   * so the outbox tries again.
    */
   const confirmPurchase = async (ctx: RunWriteCtx, order: { orderId: string, productId: string | null, paidAt: number, metadata: Record<string, string> }): Promise<void> => {
     const { openedBy } = order.metadata
     // Without its product yet: `order.named` sends it once a read has named one.
-    if (!consentOfOrder(order.metadata) || !openedBy || order.productId === null) return
+    const consent = consentOfOrder(order.metadata)
+    if (!consent || !openedBy || order.productId === null) return
     const email = await emailOf(ctx, openedBy)
     if (!email) return
-    await config.email.sendTemplate(ctx, 'purchaseConfirmation', { email, item: await nameOf(ctx, order.productId), paidAt: order.paidAt }, { idempotencyKey: `nuxt-backend:purchase:${order.orderId}` })
+    const site = readEnv('SITE_URL')
+    const withdrawal = consent.endsWithdrawal ? {} : { withdrawal: { until: withdrawalEnds(order.paidAt), ...(lifecycle.withdrawal && site ? { url: `${site}${settingsPath}` } : {}) } }
+    await config.email.sendTemplate(ctx, 'purchaseConfirmation', { email, item: await nameOf(ctx, order.productId), paidAt: order.paidAt, ...withdrawal }, { idempotencyKey: `nuxt-backend:purchase:${order.orderId}` })
   }
 
   // ── The soft opt-in ────────────────────────────────────────────────────

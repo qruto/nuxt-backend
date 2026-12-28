@@ -1047,7 +1047,8 @@ interface CheckoutOptions {
   discount?: string // A public promotion of the catalog to apply
   utm?: Campaign // Campaign attribution, stored as `utm_*` metadata
   emailOptOut?: boolean // The EU soft opt-in's box
-  digitalConsent?: boolean // For a credit pack whose use starts at once, sold to people in the EU
+  // For a credit pack whose use starts at once, sold to people in the EU
+  digitalConsent?: boolean | 'content'
 }
 
 // Pre-filled customer details for a checkout session
@@ -1181,12 +1182,18 @@ interface CancelFlow {
 }
 
 // A purchase and its withdrawal period
-interface Withdrawal {
+type Withdrawal = { startedAt: number, endsAt: number } & ({
+  kind: 'plan'
   subscriptionId: string
   plan: string | null
-  startedAt: number
-  endsAt: number
-}
+} | {
+  kind: 'pack'
+  orderId: string
+  pack: string | null
+  credits: { total: number, unused: number }
+  refund: number | null
+  currency: string
+})
 
 type OrdersArgs = unknown // Args of the `listOrders` action
 

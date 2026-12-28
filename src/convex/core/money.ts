@@ -12,10 +12,7 @@
 // (`get_currency_decimal_factor` in its `server/polar/kit/currency.py`):
 // Stripe's zero-decimal currencies but UGX, which Stripe still takes in
 // hundredths, as it does ISK; and Stripe's three-decimal currencies
-// (docs.stripe.com/currencies), none of which Polar sells yet. The renewal
-// reminder email restates them, since an ejected email imports only from
-// `nuxt-backend/email`; test/unit/billing-money.test.ts holds the two
-// together.
+// (docs.stripe.com/currencies), none of which Polar sells yet.
 
 /** The currencies the provider states in whole units: `1500` JPY is ¥1,500. */
 const WHOLE_UNITS = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'])

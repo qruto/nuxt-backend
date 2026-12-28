@@ -1,6 +1,6 @@
-import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, shallowRef, toValue, useId } from 'vue'
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, shallowRef, toValue, useId, watch, type WritableComputedRef } from 'vue'
 import { busyAttributes } from '../../core/a11y'
-import { formatDate } from '../../core/utils/format'
+import { formatDate, formatMoney } from '../../core/utils/format'
 import type { Withdrawal } from '../composables/use-billing'
 import { usePricing } from '../composables/use-pricing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
@@ -16,10 +16,22 @@ export interface UseWithdrawalButtonOptions {
   onError?: (error: BackendError) => void
 }
 
+/** A purchase to choose in the confirm step, in the reader's words. */
+export interface WithdrawalChoice {
+  /** The subscription's or the order's id: the value of `chosen`. */
+  id: string
+  /** The name of the plan or the pack, and the last day of its period. */
+  text: string
+}
+
 /** `useWithdrawalButton()`: the EU withdrawal button's state, its actions and what its controls carry. */
 export interface UseWithdrawalButtonReturn {
-  /** The purchase inside its withdrawal period, for a billing manager; `null` without one, `undefined` while it loads. */
+  /** The purchase to withdraw from, inside its withdrawal period, for a billing manager: the chosen one, else the newest. `null` without one, `undefined` while it loads. */
   period: ComputedRef<Withdrawal | null | undefined>
+  /** Every purchase inside its period, to choose from in the confirm step when there is more than one. */
+  choices: ComputedRef<WithdrawalChoice[]>
+  /** The id of the chosen purchase: what a radio group binds. */
+  chosen: WritableComputedRef<string>
   /** Whether the confirm step is open. */
   confirming: Ref<boolean>
   /** `true` while the period is read. */
@@ -34,8 +46,8 @@ export interface UseWithdrawalButtonReturn {
   error: ComputedRef<BackendError | null>
   /** Why the withdrawal failed, in the reader's words, or `null`. */
   errorText: ComputedRef<string | null>
-  /** The plan's name, the period's end and the receipt's time, in the reader's words. */
-  text: ComputedRef<{ plan: string, until: string, at: string }>
+  /** The name of the plan or the pack, the period's end, what confirming does and the receipt's time, in the reader's words. */
+  text: ComputedRef<{ plan: string, until: string, confirm: string, at: string }>
   /** Open the confirm step: "Withdraw from contract here". */
   open: () => void
   /** Close it again. */
@@ -49,12 +61,15 @@ export interface UseWithdrawalButtonReturn {
   busy: () => Record<string, string | undefined>
 }
 
+const idOf = (purchase: Withdrawal) => purchase.kind === 'pack' ? purchase.orderId : purchase.subscriptionId
+
 /**
  * The headless EU withdrawal button `<WithdrawalButton>` renders, over
  * `useWithdrawal()`:
  * shown for a purchase inside its withdrawal period, to a billing manager, while
  * `billing.lifecycle.withdrawal` is on. A confirm step,
- * then the server ends the plan and emails the receipt. A step machine:
+ * where a person with several such purchases chooses one, then the server ends
+ * the plan, or takes the pack's unused credits back, and emails the receipt. A step machine:
  * `confirm` never rejects, and a failed withdrawal stays on the confirm
  * step with the reason in `error`.
  */
@@ -66,15 +81,45 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
   const confirming = ref(false)
   // The thrown value, kept so its words come from the labels with the button's fallback.
   const failure = shallowRef<unknown>(null)
-  const period = withdrawal.period
-  // The plan's name, as the catalog has it: read in the browser, only while a withdrawal is open.
-  const pricing = usePricing({ server: false, enabled: () => period.value?.plan != null })
+  const picked = ref<string | null>(null)
+  // What is being withdrawn from right now: it stays on screen, whatever the read says meanwhile.
+  const submitted = shallowRef<Withdrawal | null>(null)
+  const period = computed(() => submitted.value ?? withdrawal.periods.value?.find(purchase => idOf(purchase) === picked.value) ?? withdrawal.period.value)
+  /** Close the confirm step once the purchase it names is gone (its period ended, or it was withdrawn from elsewhere): confirming must never reach another one. */
+  const closeIfGone = () => {
+    if (!confirming.value || withdrawal.isPending.value || withdrawal.periods.value?.some(purchase => idOf(purchase) === picked.value)) return
+    confirming.value = false
+    picked.value = null
+  }
+  watch(withdrawal.periods, closeIfGone, { flush: 'sync' })
+  // The names of plans and packs, as the catalog has them: read in the browser, only while a withdrawal is open.
+  const pricing = usePricing({ server: false, enabled: () => withdrawal.isOpen.value })
+  const nameOf = (purchase: Withdrawal) => {
+    const [key, sold] = purchase.kind === 'pack' ? [purchase.pack, pricing.packs.value] : [purchase.plan, pricing.plans.value]
+    return sold?.find(product => product.key === key)?.name ?? key ?? ''
+  }
 
   // In the app's language, else English, as the labels around it: never the visitor's runtime default.
   const received = (at: number) => formatDate(at, { dateStyle: 'long', timeStyle: 'short' }, locale.value)
+  // The last whole day of the period, which ends where the day ends last (UTC-12): the date to act by, wherever the reader is.
+  const lastDay = ({ endsAt }: Withdrawal) => formatDate(endsAt - 1, { dateStyle: 'long', timeZone: 'Etc/GMT+12' }, locale.value)
+  /** What confirming does: a plan ends; a pack's unused credits go, and so much comes back for them. */
+  const confirmText = (purchase: Withdrawal) => {
+    if (purchase.kind === 'plan') return t('confirmText')
+    if (purchase.refund === null) return t('confirmPackOpen')
+    return t('confirmPack', { ...purchase.credits, amount: formatMoney(purchase.refund, purchase.currency, locale.value) })
+  }
 
   return {
     period,
+    choices: computed(() => (withdrawal.periods.value ?? []).map(purchase => ({ id: idOf(purchase), text: t('choice', { plan: nameOf(purchase), date: lastDay(purchase) }) }))),
+    chosen: computed({
+      get: () => (period.value ? idOf(period.value) : ''),
+      set: (id) => {
+        // What is being withdrawn from stays what the person sees.
+        if (!withdrawal.isPending.value) picked.value = id
+      },
+    }),
     confirming,
     isLoading: withdrawal.isLoading,
     isReady: withdrawal.isReady,
@@ -83,13 +128,15 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
     error: computed(() => (failure.value !== null ? failureOf(failure.value) : withdrawal.error.value)),
     errorText: computed(() => (failure.value === null ? null : labels.errorMessage(failure.value, t('failed')))),
     text: computed(() => ({
-      plan: (period.value?.plan ? pricing.plans.value?.find(plan => plan.key === period.value!.plan)?.name : undefined) ?? period.value?.plan ?? '',
-      // The last whole day of the period, which ends where the day ends last (UTC-12): the date to act by, wherever the reader is.
-      until: period.value ? formatDate(period.value.endsAt - 1, { dateStyle: 'long', timeZone: 'Etc/GMT+12' }, locale.value) : '',
+      plan: period.value ? nameOf(period.value) : '',
+      until: period.value ? lastDay(period.value) : '',
+      confirm: period.value ? confirmText(period.value) : '',
       at: withdrawal.withdrawnAt.value === null ? '' : received(withdrawal.withdrawnAt.value),
     })),
     open: () => {
+      if (!period.value) return
       failure.value = null
+      picked.value = idOf(period.value)
       confirming.value = true
     },
     back: () => {
@@ -98,13 +145,17 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
     confirm: async () => {
       if (withdrawal.isPending.value) return
       failure.value = null
+      submitted.value = period.value ?? null
       try {
-        const at = await withdrawal.withdraw()
+        const at = await withdrawal.withdraw(submitted.value ?? undefined)
+        submitted.value = null
         confirming.value = false
         options.onWithdrawn?.(at)
       }
       catch (thrown) {
         failure.value = thrown
+        submitted.value = null
+        closeIfGone()
         options.onError?.(failureOf(thrown))
       }
     },

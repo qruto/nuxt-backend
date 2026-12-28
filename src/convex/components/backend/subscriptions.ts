@@ -1,6 +1,7 @@
 import { type Infer, v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
-import { mutation, type MutationCtx, query } from './_generated/server.js'
+import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { type PackCredits, packCreditsOf, takeUnusedPack } from './ledger.js'
 import { vBillingProvider, vRenewalConsent, vSaveOfferTerms } from './schema.js'
 
 // The billing lifecycle's own records: the cancel flow's save
@@ -210,6 +211,107 @@ export const withdrawalOf = query({
   },
 })
 
+/** A pack's order a withdrawal may reach: bought (never a gift), paid, and not withdrawn from. */
+async function withdrawable(ctx: { db: QueryCtx['db'] }, order: Doc<'billingOrders'> | null): Promise<Doc<'billingOrders'> | null> {
+  if (!order || order.reason !== 'purchase' || order.amount <= 0 || order.metadata.giftId !== undefined) return null
+  if (order.status !== 'paid' && order.status !== 'partially_refunded') return null
+  return await ctx.db.query('billingWithdrawals').withIndex('orderId', q => q.eq('orderId', order.orderId)).first() ? null : order
+}
+
+/**
+ * What is owed for a pack: the price's share of the credits not used,
+ * rounded up to the buyer, and never more than the order still holds. All of
+ * it for a buyer who used none. `null` for one who used some without having
+ * asked for them at once (`askedAtOnce`): they may owe nothing for those, and
+ * how much goes back is an administrator's to say.
+ */
+function owedFor(order: Doc<'billingOrders'>, { total, kept, unused }: PackCredits, askedAtOnce: boolean): number | null {
+  if (unused < kept && !askedAtOnce) return null
+  return Math.min(order.amount - order.refundedAmount, Math.ceil(order.amount * unused / total))
+}
+
+/** How many of an entity's latest orders the withdrawal button looks through: far more than anyone buys in its two weeks. */
+const WITHDRAWABLE_ORDERS = 30
+
+/**
+ * The credit packs among the entity's latest orders that were neither given
+ * back nor withdrawn from, newest first, with what is left of each and what
+ * would be owed for it (`dueAtOnce` for a buyer who asked for the credits at
+ * once, `due` for one who did not). Whether the period is open and what the
+ * buyer agreed to is the app's side's to say.
+ */
+export const withdrawablePacks = query({
+  args: { entityId: v.string(), provider: vBillingProvider, orderId: v.optional(v.string()) },
+  returns: v.array(v.object({
+    orderId: v.string(),
+    productId: v.union(v.null(), v.string()),
+    paidAt: v.number(),
+    currency: v.string(),
+    metadata: v.record(v.string(), v.string()),
+    credits: v.object({ total: v.number(), unused: v.number() }),
+    dueAtOnce: v.union(v.number(), v.null()),
+    due: v.union(v.number(), v.null()),
+  })),
+  handler: async (ctx, { entityId, provider, orderId }) => {
+    const orders = orderId === undefined
+      ? await ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).order('desc').take(WITHDRAWABLE_ORDERS)
+      : await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+    const packs = []
+    for (const candidate of orders) {
+      const order = candidate.entityId === entityId && candidate.provider === provider ? await withdrawable(ctx, candidate) : null
+      const credits = order && await packCreditsOf(ctx, order)
+      if (!order || !credits || credits.total === 0) continue
+      packs.push({ orderId: order.orderId, productId: order.productId, paidAt: order.paidAt, currency: order.currency, metadata: order.metadata, credits: { total: credits.total, unused: credits.unused }, dueAtOnce: owedFor(order, credits, true), due: owedFor(order, credits, false) })
+    }
+    return packs
+  },
+})
+
+/**
+ * Withdraw from a credit pack, once: what is left of it leaves the balance
+ * and the withdrawal is recorded with what is owed, in one transaction, so
+ * nothing is spent in between. `null` when there is nothing to withdraw
+ * from any more: given back, withdrawn from, or, for a buyer who asked for
+ * the credits at once, all used.
+ */
+export const withdrawPack = mutation({
+  args: { entityId: v.string(), provider: vBillingProvider, orderId: v.string(), userId: v.string(), askedAtOnce: v.boolean() },
+  returns: v.union(v.null(), v.object({ at: v.number(), productId: v.string(), due: v.union(v.number(), v.null()), currency: v.string(), whole: v.boolean() })),
+  handler: async (ctx, { entityId, provider, orderId, userId, askedAtOnce }) => {
+    const order = await withdrawable(ctx, await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique())
+    if (!order || order.entityId !== entityId) return null
+    const left = await packCreditsOf(ctx, order)
+    if (left.total === 0 || (askedAtOnce && left.unused === 0)) return null
+    const due = owedFor(order, left, askedAtOnce)
+    await takeUnusedPack(ctx, order)
+    const at = Date.now()
+    const productId = order.productId ?? ''
+    await ctx.db.insert('billingWithdrawals', { entityId, orderId, userId, productId, at, refund: { provider, credits: left.unused, due, currency: order.currency, before: order.refundedAmount } })
+    return { at, productId, due, currency: order.currency, whole: due === order.amount - order.refundedAmount }
+  },
+})
+
+const vWithdrawalRow = v.object({
+  entityId: v.string(),
+  subscriptionId: v.optional(v.string()),
+  orderId: v.optional(v.string()),
+  userId: v.string(),
+  productId: v.string(),
+  at: v.number(),
+  /** Of a credit pack: what is owed, and whether the order's refunds since cover it. */
+  refund: v.optional(v.object({ due: v.union(v.number(), v.null()), currency: v.string(), sent: v.boolean() })),
+})
+
+/** A withdrawal as the admin console lists it: whether a pack's refund went out is read from its order as it is now. */
+async function withdrawalRow(ctx: { db: QueryCtx['db'] }, { entityId, subscriptionId, orderId, refund, userId, productId, at }: Doc<'billingWithdrawals'>): Promise<typeof vWithdrawalRow.type> {
+  const row = { entityId, subscriptionId, orderId, userId, productId, at }
+  if (!refund || orderId === undefined) return row
+  const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', refund.provider).eq('orderId', orderId)).unique()
+  const since = (order?.refundedAmount ?? 0) - refund.before
+  // A provider that adds the tax itself may round by one.
+  return { ...row, refund: { due: refund.due, currency: refund.currency, sent: refund.due === 0 || (since > 0 && since + 1 >= (refund.due ?? 0)) } }
+}
+
 /** How many of each kind of record the admin console's Billing tab lists. */
 const CONSOLE_ROWS = 50
 
@@ -224,7 +326,7 @@ export const lifecycleConsole = query({
   args: { entityId: v.optional(v.string()) },
   returns: v.object({
     saveOffers: v.array(vOfferRow),
-    withdrawals: v.array(v.object({ entityId: v.string(), subscriptionId: v.string(), userId: v.string(), productId: v.string(), at: v.number() })),
+    withdrawals: v.array(vWithdrawalRow),
     consents: v.array(vConsentProof.extend({ entityId: v.string() })),
   }),
   handler: async (ctx, { entityId }) => {
@@ -243,7 +345,7 @@ export const lifecycleConsole = query({
           .slice(0, CONSOLE_ROWS)
     return {
       saveOffers: (await offers.order('desc').take(CONSOLE_ROWS)).map(({ _id, _creationTime, ...row }) => ({ ...row, id: _id as string })),
-      withdrawals: (await withdrawals.order('desc').take(CONSOLE_ROWS)).map(({ entityId, subscriptionId, userId, productId, at }) => ({ entityId, subscriptionId, userId, productId, at })),
+      withdrawals: await Promise.all((await withdrawals.order('desc').take(CONSOLE_ROWS)).map(row => withdrawalRow(ctx, row))),
       consents: consents.map(({ entityId, subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, userId, consentedAt }) => ({
         entityId, subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, userId, consentedAt: consentedAt!,
       })),

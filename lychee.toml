@@ -12,13 +12,9 @@
 # passes one (see weekly.yml).
 scheme = ["https", "http"]
 
-# A host that stalls now and then is not a dead link. The German Federal
-# Ministry of Justice's statute site (gesetze-im-internet.de, cited for the
-# cancellation button) answers a browser in under a second, but on GitHub's
-# runners it sometimes doesn't answer at all: the run of 2026-11-02 timed out
-# on it at 20 s, three attempts in a row, and the run before passed. lychee
-# has no timeout or retry count per host (a `[hosts]` table takes only
-# concurrency, interval and headers), so these hold for every host. Each
+# A host that stalls now and then is not a dead link. lychee has no timeout or
+# retry count per host (a `[hosts]` table takes only concurrency, interval and
+# headers), so these hold for every host. Each
 # attempt gets 30 s, and a timeout, a reset connection, a 5xx, a 408 or a 429
 # is tried four more times, waiting 5 s, then 10, 20 and 40 between tries:
 # five chances over some four minutes rather than three within one. Only a
@@ -63,6 +59,10 @@ exclude = [
   # every law the compliance pages cite. The ELI addresses are permanent
   # identifiers, so a real move is not what this would catch.
   "^https?://eur-lex\\.europa\\.eu/eli/",
+  # The German Federal Ministry of Justice's statute site answers a browser in
+  # under a second and GitHub's runners almost never: five of the six weekly
+  # runs to 2026-12-28 timed out on it, through the five attempts above.
+  "^https?://(www\\.)?gesetze-im-internet\\.de/",
   # GitHub settings pages answer a logged-out client with 404, not 403, so
   # `accept` below cannot cover them (RELEASE.md links the Actions settings).
   "^https?://github\\.com/.*/settings(/|$)",

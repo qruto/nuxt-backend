@@ -151,7 +151,7 @@ unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 - [Disclose AI-generated content](https://nuxt-backend.dev/docs/ship/compliance/ai-transparency): What Article 50 of the EU AI Act asks of an app that generates content or chats with people, who answers for each duty, and how to label what a model made. Not legal advice.
 - [Moderate user content](https://nuxt-backend.dev/docs/ship/compliance/moderation): Take reports about what people publish in your app, give reasons for each decision, and handle appeals, intimate images, crimes and known child abuse material. Not legal advice.
 - [Follow email law](https://nuxt-backend.dev/docs/ship/compliance/email-law): Learn when you may send marketing email, what it must contain, and what Gmail, Yahoo and Outlook ask before they deliver it. Not legal advice.
-- [Follow subscription law](https://nuxt-backend.dev/docs/ship/compliance/subscriptions): Follow the rules on withdrawal, renewal and cancelling when you sell plans or digital content, and see what the package, your billing provider and you each do. Not legal advice.
+- [Follow subscription law](https://nuxt-backend.dev/docs/ship/compliance/subscriptions): Follow the rules on withdrawal, renewal and cancelling when you sell plans, credits or digital content, and see what the package, your billing provider and you each do. Not legal advice.
 - [Ship to production](https://nuxt-backend.dev/docs/ship): Take your app live with one command, check production with doctor and a launch checklist, and see what protects your app and which laws apply to it.
 
 **Operate**
