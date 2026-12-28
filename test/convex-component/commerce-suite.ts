@@ -1113,6 +1113,18 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(vi.mocked(console.info).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_kept'))).toEqual([expect.stringContaining(`Delete it in the ${fixture.name} dashboard`)])
         })
 
+        // One bought through a payment link, or by another app of the merchant's, at the address this account shares.
+        test('leaves a subscription that names no workspace running when the account is erased', async () => {
+          const { first } = await workspaces()
+          await buysPro(first, 'first')
+          api.subscriptions.sub_elsewhere = { ...api.subscriptions.sub_first, [idKey]: 'sub_elsewhere', metadata: {} }
+          const before = api.calls.length
+          vi.mocked(console.info).mockClear()
+          await erase(first)
+          expect(api.calls.slice(before).filter(call => call.method !== 'GET').map(call => /sub_\w+/.exec(call.path)?.[0])).toEqual(['sub_first'])
+          expect(vi.mocked(console.info).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_kept'))).toEqual([expect.stringContaining('sold outside this app')])
+        })
+
         test('an upgrade from 0.6 links each workspace to the customer they share, and `billing resync` gives each its own subscription and orders', async () => {
           const { first, second } = await workspaces()
           api.objects.legacy = { id: 'made by 0.6' }
