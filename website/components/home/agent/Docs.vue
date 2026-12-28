@@ -16,7 +16,7 @@ const turned = ref(false)
 </script>
 
 <template>
-  <div class="grid h-full grid-rows-[auto_1fr_auto] gap-4">
+  <div class="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-4">
     <button
       type="button"
       class="slot flex min-h-11 cursor-pointer items-center gap-0.5 px-4 text-start font-mono text-xs hover:text-(--ok) sm:text-[13px]"
@@ -36,7 +36,7 @@ const turned = ref(false)
     </button>
     <div class="[perspective:1100px]">
       <div
-        class="grid h-full min-h-48 transition-transform duration-600 ease-(--ease-out) [transform-style:preserve-3d] *:transition-[visibility] *:delay-100 *:duration-0 *:[backface-visibility:hidden] *:[grid-area:1/1]"
+        class="grid h-full min-h-48 grid-cols-[minmax(0,1fr)] transition-transform duration-600 ease-(--ease-out) [transform-style:preserve-3d] *:transition-[visibility] *:delay-100 *:duration-0 *:[backface-visibility:hidden] *:[grid-area:1/1]"
         :class="{ '[transform:rotateY(180deg)]': turned }"
       >
         <div

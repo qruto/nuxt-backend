@@ -31,9 +31,11 @@ follows from it:
 A screen is the one other light, and it spills on the face around it in both
 themes, in the colour of its own glass. The spill is one layer of the signal's
 bloom, faint and **as wide on every side**: it has no offset, and it never
-colours the socket. Light that gathers under a screen says the screen hangs over
+fills the socket. Light that gathers under a screen says the screen hangs over
 the page, and the recess is gone. The first screen has the most of it
-(`lcd-cast`).
+(`lcd-cast`). By night two hairlines at the foot, the glass's own edge and the
+socket's lip, part the screen from the page. They are barely lit, and always in
+the glass's colour: green light under an amber screen has no source.
 
 ## 2. Materials
 
@@ -284,7 +286,7 @@ of what it does:
 | --- | --- | --- |
 | **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
 | **0** the ground | the page, a place to go | nothing |
-| **1** a plate, a screen | `unit`, `plaque`, `ridge`, `lcd` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour: its upper wall in shade, its lower wall and the lip under it lit. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
+| **1** a plate, a screen | `unit`, `plaque`, `ridge`, `lcd` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour: its upper wall in shade, and a lit lip under its lower one. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
 | **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 2px wall under its face, whatever its size |
 
 A part takes the material it stands on. A `slot` on the glass is cut in the

@@ -1,24 +1,25 @@
 <script setup lang="ts">
-import { GROUP_HUES, HOME_CAPABILITIES, HOME_GROUPS } from '~~/shared/home'
+import { GROUP_HUES, HOME_CAPABILITIES } from '~~/shared/home'
 import { CAPABILITY_ICONS } from '~~/shared/pixels'
 import { SITE } from '~~/shared/site'
 
 /**
  * The first screen is a screen, and it says three things, each a group of
- * its own with wide glass around it: the title, with the capabilities coming
- * on beside it one light at a time, a column to a group in the group's colour
- * (Capabilities.vue); what to do, which is the install line with the key that
+ * its own with wide glass around it: the title across the whole glass, with
+ * the capabilities coming on one light at a time in the corner its first line
+ * leaves free, each in the colour of its group (Capabilities.vue) and the
+ * colours mixed; what to do, which is the install line with the key that
  * copies it and the page's one GO key next to it; and at the foot what the
  * package brings and what it is, two lines of names parted by a pixel. The
  * install line is written for the package manager picked in the header
- * (PmMenu.vue). Every size is a share of the glass. Nothing here is live:
+ * (PmMenu.vue). Every size is a share of the glass, so the corner stays free
+ * at any width. Nothing here is live:
  * the homepage never loads the backend client (test/docs/homepage.test.ts),
  * and its playground key prefetches on intent.
  *
  * Scrolled away, the screen steps back into the dark (`recede`).
  */
 const [first, second] = SITE.title.split(', ')
-const groups = HOME_GROUPS.map(name => HOME_CAPABILITIES.filter(entry => entry.group === name))
 </script>
 
 <template>
@@ -28,28 +29,26 @@ const groups = HOME_GROUPS.map(name => HOME_CAPABILITIES.filter(entry => entry.g
         class="dots absolute inset-0 [mask:linear-gradient(200deg,#000,transparent_62%)]"
         aria-hidden="true"
       />
-      <div class="@container relative grid gap-11 sm:gap-14 lg:gap-18">
-        <div class="grid gap-9 sm:flex sm:items-center sm:justify-between">
-          <h1 class="px-big power-on text-[18cqw] leading-[0.84] uppercase sm:text-[10.4cqw]">
+      <div class="@container relative grid gap-11 sm:gap-14 lg:gap-16">
+        <div class="relative grid gap-9">
+          <h1 class="px-big power-on text-[19.6cqw] leading-[0.8] uppercase sm:text-[13.9cqw]">
             <span class="px block">{{ first }},</span>
             <span class="px block">{{ second }}</span>
           </h1>
           <ul
-            class="flex justify-between sm:gap-[2.2cqw]"
+            class="grid grid-cols-12 gap-[2.4cqw] sm:absolute sm:end-0 sm:top-[1.3cqw] sm:grid-cols-6 sm:gap-x-[1.7cqw] sm:gap-y-[1.3cqw]"
             aria-hidden="true"
           >
             <li
-              v-for="(group, column) in groups"
-              :key="column"
-              class="flex gap-[1.6cqw] sm:flex-col sm:gap-[2.2cqw]"
-              :class="GROUP_HUES[HOME_GROUPS[column]!]"
+              v-for="(entry, index) in HOME_CAPABILITIES"
+              :key="entry.capability"
+              class="power-on"
+              :class="GROUP_HUES[entry.group]"
+              :style="{ '--on': `${0.5 + index * 0.09}s` }"
             >
               <HomePixels
-                v-for="(entry, row) in group"
-                :key="entry.capability"
                 :icon="CAPABILITY_ICONS[entry.capability]!"
-                class="power-on w-[5.6cqw] sm:w-[3.3cqw]"
-                :style="{ '--on': `${0.5 + (column * 3 + row) * 0.09}s` }"
+                class="w-full sm:w-[3.7cqw]"
               />
             </li>
           </ul>

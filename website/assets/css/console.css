@@ -332,19 +332,20 @@
   /* Every glass is two layers, and the socket one. */
   background:
     var(--lcd-face, var(--lcd-glass)),
-    linear-gradient(180deg, var(--socket-near), var(--socket-wall) calc(var(--lcd-rim, 6px) * 2.4) calc(100% - var(--lcd-rim, 6px) * 2.4), var(--socket-far));
+    linear-gradient(180deg, var(--socket-near), var(--socket-wall) calc(var(--lcd-rim, 6px) * 2.4) calc(100% - var(--lcd-rim, 6px) * 2.4), light-dark(var(--socket-far), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 3%, var(--socket-far))));
   background-clip: padding-box, padding-box, border-box;
   background-origin: padding-box, padding-box, border-box;
   color: var(--c, var(--ok-lit));
   box-shadow:
     var(--lcd-relief,
-      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 34%, transparent), rgb(1 8 5 / 0.85)),
+      inset 0 -1px 0 light-dark(transparent, color-mix(in oklch, var(--c, var(--ok-lit)) 27%, transparent)),
+      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 34%, transparent), color-mix(in srgb, var(--c, var(--ok-lit)) 4%, rgb(0 0 0 / 0.82))),
       inset 0 2px 0 light-dark(rgb(255 255 255 / 0.90), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 22%, rgb(255 255 255 / 0.22))),
       inset 0 5px 9px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.045)),
-      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 20%, transparent), rgb(1 8 5 / 0.55)),
-      inset 0 -14px 20px -10px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 13%, transparent), rgb(1 8 5 / 0.30))),
-    var(--lcd-frame, 0 1px 0 var(--lcd-lip), 0 -1px 0 var(--socket-edge)),
-    var(--lcd-cast, 0 0 26px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 17%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 9%, transparent)));
+      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 20%, transparent), rgb(0 0 0 / 0.40)),
+      inset 0 -14px 20px -10px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 13%, transparent), rgb(0 0 0 / 0.26))),
+    var(--lcd-frame, 0 1px 0 light-dark(#fff, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 11%, transparent)), 0 -1px 0 var(--socket-edge)),
+    var(--lcd-cast, 0 0 26px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 14%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
 
   /* A screen that is a link answers the pointer with more of its light. */
   &:is(a):hover {
@@ -469,7 +470,7 @@
 
 /* The screen a page opens on: it lights the room. */
 @utility lcd-cast {
-  --lcd-cast: 0 0 56px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 15%, transparent));
+  --lcd-cast: 0 0 56px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 18%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 10%, transparent));
 }
 
 /* A screen that is read line by line (code, a menu, the search): by day its
