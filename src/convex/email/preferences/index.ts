@@ -111,7 +111,7 @@ export interface EmailPreferences {
   providerContact: (ctx: RunMutationCtx, data: unknown, at?: number) => Promise<void>
   /** The RFC 8058 route's handler: `POST` unsubscribes at once; any other method sends the reader to the unsubscribe page. */
   unsubscribeHandler: (ctx: RunMutationCtx, request: Request) => Promise<Response>
-  /** Join a paying customer to every topic with `softOptIn`, unless they objected at checkout; the consent ledger keeps the checkout it came from. */
+  /** Join a paying customer to every topic with `softOptIn`, unless they objected at checkout or chose about it before (a topic they left stays left); the consent ledger keeps the checkout it came from. */
   softOptIn: (ctx: RunMutationCtx, customer: { email: string, userId?: string, objected: boolean, checkoutId?: string }) => Promise<void>
   api: EmailPreferencesApi
 }

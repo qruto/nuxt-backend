@@ -261,7 +261,9 @@ export const readContact = query({
  * sends the confirmation email). Answers the contact and the new state, and
  * whether it changed: a pending one changes, and so sends a fresh link, at
  * most once in `CONFIRMATION_RESEND_MS`, however often the person asks.
- * Leaving is kept as a refusal, also of a topic the person was not in.
+ * Leaving is kept as a refusal, also of a topic the person was not in, and
+ * a soft opt-in, which the person did not ask for, never undoes one: it
+ * joins only someone who chose nothing yet.
  */
 export const choose = mutation({
   args: {
@@ -285,19 +287,22 @@ export const choose = mutation({
     const wanted = joinedState(topic.doubleOptIn, source)
     const choice = await choiceOf(ctx, contact._id, topic.key)
     const current = stateOf(contact, choice, topic.subscribedByDefault, now)
-    if (current === 'subscribed' && wanted === 'subscribed') return { contactId: contact._id as string, state: current, changed: false }
-    if (wanted === 'pending') {
-      // Asking again sends a fresh link with a new lapse, but not within minutes of the last one: leaving and joining again counts too.
-      const asked = choice?.askedAt !== undefined && now - choice.askedAt < CONFIRMATION_RESEND_MS
-      if (!asked || current !== 'pending') await writeChoice(ctx, contact, topic, 'pending', source, now, asked ? undefined : now)
-      return { contactId: contact._id as string, state: 'pending' as const, changed: !asked }
-    }
+    const chosen = source === 'soft-opt-in' && (choice !== null || leftAllEmail(contact))
+    if (chosen || (current === 'subscribed' && wanted === 'subscribed')) return { contactId: contact._id as string, state: current, changed: false }
+    if (wanted === 'pending') return { contactId: contact._id as string, state: wanted, changed: await askToConfirm(ctx, contact, topic, current, choice?.askedAt, source, now) }
     await writeChoice(ctx, contact, topic, wanted, source, now)
     await recordTopicConsent(ctx, contact, topic, topic.consent, true, source, reference)
     await queueProviderSync(ctx, contact._id)
     return { contactId: contact._id as string, state: wanted, changed: true }
   },
 })
+
+/** Keep a double opt-in as `pending`: whether its confirmation goes out. Asking again sends a fresh link with a new lapse, but not within minutes of the last one: leaving and joining again counts too. */
+async function askToConfirm(ctx: MutationCtx, contact: Contact, topic: { key: string, subscribedByDefault: boolean }, current: TopicState, askedAt: number | undefined, source: string, now: number): Promise<boolean> {
+  const asked = askedAt !== undefined && now - askedAt < CONFIRMATION_RESEND_MS
+  if (!asked || current !== 'pending') await writeChoice(ctx, contact, topic, 'pending', source, now, asked ? undefined : now)
+  return !asked
+}
 
 /** The state joining a topic asks for: one with double opt-in waits for its confirmation, unless this is that confirmation or a soft opt-in. */
 function joinedState(doubleOptIn: boolean, source: string): 'subscribed' | 'pending' {
