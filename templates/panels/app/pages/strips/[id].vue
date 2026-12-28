@@ -40,12 +40,12 @@ const demo = useQuery(api.demo.status, {})
         :strip-id="strip._id"
       />
     </template>
-    <p
-      v-else-if="error"
-      role="alert"
-    >
-      {{ errorMessage(error) }}
-    </p>
+    <template v-else-if="error">
+      <h1>Strip</h1>
+      <p role="alert">
+        {{ errorMessage(error) }}
+      </p>
+    </template>
     <template v-else>
       <h1>No strip here</h1>
       <p>This strip is not in your workspace. It may be in another one of yours, or the link is wrong.</p>

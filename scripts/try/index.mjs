@@ -38,7 +38,7 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, sandboxCatalog, waitFor, websiteDir, websiteEnv } from './kit.mjs'
+import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, sandboxCatalog, signInEnv, waitFor, websiteDir, websiteEnv } from './kit.mjs'
 import { PERSONAS } from './personas.mjs'
 import { deploymentValue, differingKeyLines, dropForeignBillingKey, forwardSandboxKeys, POLAR_TOKEN_HINT, syncSandboxCatalog } from './sandbox.mjs'
 import { seedPersonas } from './seeds.mjs'
@@ -160,7 +160,8 @@ function banner(served, { billing, email, ai }) {
   log(`  billing      ${billing ? 'Polar\'s sandbox: pay with the test card 4242 4242 4242 4242' : `missing: ${POLAR_TOKEN_HINT}`}`)
   log(`  email        ${email ? 'Resend test mode: sign-in codes show on the sign-in page, read back from Resend (an admin\'s print here)' : 'missing: add EMAIL_API_KEY (a Resend key) to the root .env.local; codes print in this terminal'}`)
   log(`  ai           ${ai ? 'the AI gateway: real models draw the strips, within Panels\' daily spend limit' : 'prepared pictures stand in for the models: add AI_GATEWAY_API_KEY (a gateway key) to the root .env.local for real ones'}`)
-  log('Sign in as (the "Sign in as" key in the corner of any page does it in one click for the owner, the member and the admin):')
+  const oneClick = Object.keys(signInEnv(served.app)).length > 0
+  log(`Sign in as${oneClick ? ' (the "Sign in as" key in the corner of any page does it in one click for the owner, the member and the admin)' : ''}:`)
   // A passkey-only account signs in with a passkey alone, which none of them has here.
   for (const persona of PERSONAS.filter(each => !each.passkeyOnly)) log(`  ${persona.label.padEnd(width)}  ${persona.email}`)
   log('Press N on any page to leave a review note; `pnpm try:notes` exports them.')

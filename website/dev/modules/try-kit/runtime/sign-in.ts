@@ -1,4 +1,4 @@
-import { createError, defineEventHandler, getRequestHeader, readBody } from 'h3'
+import { createError, defineEventHandler, getRequestHeader, type H3Event, readBody } from 'h3'
 import { fromOwnPage, notesRefusal } from './notes'
 
 // One click signs in as a persona of the try kit (SignInAs.vue): the page
@@ -50,14 +50,26 @@ async function waitForCode({ url, adminKey }: DeploymentLog, email: string, sinc
 }
 
 /**
- * The endpoint: refused (404) outside a dev server, refused (403) to a page
- * of another site, refused (422) for an address that is no persona's, and
+ * Whether a request came from this machine: the connection, and each address
+ * a proxy says it passed on. Portless listens for the whole network and adds
+ * the caller's address, so another machine that names this host is seen here.
+ */
+function fromThisMachine(event: H3Event): boolean {
+  const passedOn = getRequestHeader(event, 'x-forwarded-for')?.split(',').map(address => address.trim()) ?? []
+  return [...passedOn, event.node.req.socket?.remoteAddress]
+    .every(address => !address || address === '::1' || /^(?:::ffff:)?127\./.test(address))
+}
+
+/**
+ * The endpoint: refused (404) outside a dev server, refused (403) to another
+ * machine and to a page of another site, refused (422) for an address that is no persona's, and
  * otherwise the code just sent to that address.
  */
 export function createCodeHandler({ emails, log, dev }: { emails: readonly string[], log: () => DeploymentLog, dev: boolean }) {
   return defineEventHandler(async (event) => {
     if (notesRefusal({ dev, nodeEnv: process.env.NODE_ENV })) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
     if (event.method !== 'POST') throw createError({ statusCode: 405, statusMessage: 'Method Not Allowed' })
+    if (!fromThisMachine(event)) throw createError({ statusCode: 403, statusMessage: 'Codes stay on this machine.' })
     const host = getRequestHeader(event, 'x-forwarded-host') ?? getRequestHeader(event, 'host')
     if (!fromOwnPage(getRequestHeader(event, 'origin'), host)) throw createError({ statusCode: 403, statusMessage: 'Codes go to this site\'s own pages.' })
     const body = await readBody(event).catch(() => null) as { email?: unknown, since?: unknown } | null

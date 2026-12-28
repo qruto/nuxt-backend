@@ -31,11 +31,11 @@ afterEach(() => {
 })
 
 /** One request to the endpoint, from a page at `origin`. */
-async function ask(body: unknown, { dev = true, origin = 'http://localhost:3000', method = 'POST' } = {}) {
+async function ask(body: unknown, { dev = true, origin = 'http://localhost:3000', method = 'POST', passedOn = '' } = {}) {
   const handler = createCodeHandler({ emails: [OWNER], log: () => ({ url: 'http://127.0.0.1:3210', adminKey: 'local|key' }), dev })
   return await toWebHandler(createApp().use(CODE_ROUTE, handler))(new Request(`http://localhost:3000${CODE_ROUTE}`, {
     method,
-    headers: { 'content-type': 'application/json', origin, 'host': 'localhost:3000' },
+    headers: { 'content-type': 'application/json', origin, 'host': 'localhost:3000', ...(passedOn ? { 'x-forwarded-for': passedOn } : {}) },
     ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
   }))
 }
@@ -66,6 +66,14 @@ describe('the code endpoint', () => {
     expect((await ask({ email: 'delivered+someone@resend.dev' })).status).toBe(422)
     vi.stubEnv('NODE_ENV', 'production')
     expect((await ask({ email: OWNER })).status).toBe(404)
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('answers through a proxy on this machine, and refuses another machine behind one', async () => {
+    log.mockImplementation(async () => Response.json({ newCursor: 1, entries: [echoed(OWNER, '424242')] }))
+    for (const passedOn of ['127.0.0.1', '::1', '::ffff:127.0.0.1, ::1']) expect((await ask({ email: OWNER, since: SENT_AT }, { passedOn })).status, passedOn).toBe(200)
+    log.mockClear()
+    for (const passedOn of ['192.168.1.20', '127.0.0.1, ::ffff:192.168.1.20', '10.127.0.1']) expect((await ask({ email: OWNER, since: SENT_AT }, { passedOn })).status, passedOn).toBe(403)
     expect(log).not.toHaveBeenCalled()
   })
 
