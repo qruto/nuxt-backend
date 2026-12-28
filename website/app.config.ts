@@ -83,7 +83,7 @@ export default defineAppConfig({
       twMergeConfig: {
         extend: {
           classGroups: {
-            'depth': ['k', 'unit', 'plaque', 'slot', 'lcd', 'bar', 'code-plate'],
+            'depth': ['k', 'unit', 'plaque', 'ridge', 'bank', 'slot', 'lcd', 'bar', 'code-plate', 'digit'],
             'depth-edge': ['carved', 'seam'],
             'relief': ['emb', 'emb-sm', 'engr', 'engr-lt'],
             'label': ['stamp'],
@@ -102,13 +102,30 @@ export default defineAppConfig({
     // `commandPalette.slots.input` or `contentNavigation.slots.*` without
     // copying Docus's own strings first — defu REPLACES same-key strings.
     header: { slots: { root: 'bar' } },
+    // A menu is a small screen that opens out of its key (`menu`).
+    dropdownMenu: {
+      slots: {
+        content: 'lcd lcd-page menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(13_38_32/0.12),rgb(0_0_0/0.45))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
+        viewport: 'relative divide-y divide-(--ok-lit)/18 scroll-py-1 overflow-y-auto flex-1',
+        label: 'stamp w-full flex items-center text-(--lcd-ink)!',
+      },
+    },
     pageHeader: {
       slots: { title: 'emb font-display font-bold leading-[1.1] sm:text-4xl' },
     },
     contentToc: {
-      slots: { trigger: 'engr uppercase tracking-[0.08em] text-xs' },
+      slots: {
+        trigger: 'engr uppercase tracking-[0.08em] text-xs',
+        link: 'transition-[color,translate] duration-200 hover:translate-x-1',
+        // Its box cuts what leaves it: room for the light of the line below.
+        content: '-mx-5 px-5 -my-4 py-4',
+        // The part of the page on screen, lit on the list's own line.
+        indicatorActive: 'mt-4 w-[3px]! -translate-x-px rounded-full bg-(--ok-lit)! shadow-[0_0_6px_var(--ok-bloom),0_0_16px_var(--ok-bloom)]',
+      },
+      // Nuxt UI masks the other variant's line to 1px, light and all.
+      defaultVariants: { highlightVariant: 'straight' },
     },
-    contentSearchButton: { slots: { base: 'slot slot-pill' } },
+    contentSearchButton: { slots: { base: 'slot' } },
     contentNavigation: {
       slots: {
         // Docus's string, kept.
@@ -122,18 +139,56 @@ export default defineAppConfig({
     },
     contentSurround: { slots: { link: 'plaque' } },
     footer: { slots: { root: 'seam' } },
+    // Tabs are keys in one well: the chosen one stands up and lights. Drawn
+    // on the tab itself, not on Nuxt UI's indicator, which a page served
+    // without JavaScript does not have yet.
+    tabs: {
+      compoundVariants: [{
+        orientation: 'horizontal',
+        variant: 'link',
+        class: {
+          list: 'slot slot-pill mb-0 w-fit self-start max-w-full gap-1 overflow-x-auto p-1',
+          indicator: 'hidden',
+          trigger: 'rounded-full px-4 font-semibold data-[state=active]:plaque data-[state=active]:text-(--ok) after:hidden!',
+        },
+      }],
+    },
     prose: {
       h1: { slots: { base: 'emb font-display font-bold leading-[1.1]' } },
-      h2: { slots: { base: 'font-display font-semibold tracking-[0.01em] pb-2 rule-carved emb-sm' } },
+      h2: { slots: { base: 'font-display font-semibold tracking-[0.01em] pb-2 rule-carved emb-sm relative after:absolute after:start-0 after:-bottom-0.5 after:h-[3px] after:w-9 after:rounded-full after:bg-(--ok-lit) after:shadow-[0_0_6px_var(--ok-bloom),0_0_16px_var(--ok-bloom)]' } },
       h3: { slots: { base: 'font-display font-medium tracking-[0.01em]' } },
-      pre: { slots: { base: 'slot', header: 'code-plate' } },
+      // Code is on a screen, like everything the package prints, under a
+      // metal plate with its file's name.
+      pre: { slots: { base: 'lcd lcd-page [--lcd-r:var(--r)] [--lcd-rim:2px] text-(--lcd-ink)', header: 'code-plate' } },
+      codeGroup: { slots: { list: 'code-plate', indicator: 'slot slot-xs' } },
+      // A step's number is a digit on a small screen of its own.
+      steps: {
+        variants: {
+          level: {
+            2: '[&>h2]:before:digit [&>h2]:before:size-8 [&>h2]:before:text-xl [&>h2]:before:font-bold',
+            3: '[&>h3]:before:digit [&>h3]:before:size-8 [&>h3]:before:text-xl [&>h3]:before:font-bold',
+            4: '[&>h4]:before:digit [&>h4]:before:size-8 [&>h4]:before:text-xl [&>h4]:before:font-bold',
+          },
+        },
+      },
+      // A table is a plate: its head stamped, a hairline between rows, and
+      // the row under the pointer lit.
+      table: { slots: { root: 'unit [--r-lg:var(--r)]', base: 'rounded-none' } },
+      thead: { base: 'bg-transparent' },
+      tr: { base: '[&>td]:transition-colors [&:hover>td]:bg-(--ok-lit)/7 [&:last-child>td]:border-b-0' },
+      th: { base: 'border-0 border-b font-display [font-stretch:108%] text-(--ink)' },
+      td: { base: 'border-0 border-b' },
       // On the colour variant, not `base`: tailwind-variants appends the
       // variant's border and background after a `base` override, so only a
       // variant entry lets the part replace them.
       code: { variants: { color: { neutral: 'slot slot-xs' } } },
       card: { slots: { base: 'plaque', title: 'font-display font-semibold emb-sm' } },
-      // Shadow-only carve — the callout keeps its tinted bg → a pressed tinted well.
-      callout: { slots: { base: 'carved rounded-[10px]' } },
+      // Shadow-only carve: the callout keeps its tinted ground, a pressed
+      // well with a tube at its edge lit in the callout's own signal.
+      callout: {
+        slots: { base: 'carved rounded-[10px] ps-7 before:absolute before:inset-y-3 before:start-3 before:w-[3px] before:rounded-full before:bg-(--c,var(--ink-faint)) before:shadow-[0_0_10px_var(--bloom,transparent)]' },
+        variants: { color: { primary: { base: 'led-ok' }, success: { base: 'led-ok' }, secondary: { base: 'led-warn' }, info: { base: 'led-warn' }, warning: { base: 'led-warn' }, error: { base: 'led-err' } } },
+      },
       // Code-block filename / package-manager marks. Nuxt UI's default map
       // points every one of these at `vscode-icons`, whose glyphs are
       // full-colour vendor logos baked into a data-URI (orange pnpm #f9ad00,
@@ -164,6 +219,10 @@ export default defineAppConfig({
         'pnpm': 'i-simple-icons-pnpm',
         'yarn': 'i-simple-icons-yarn',
         'bun': 'i-simple-icons-bun',
+        'deno': 'i-simple-icons-deno',
+        'aube': 'i-lucide-sunrise',
+        'nub': 'i-lucide-package',
+        'upm': 'i-simple-icons-unjs',
         'nuxt': 'i-simple-icons-nuxt',
         'nuxt.config.ts': 'i-simple-icons-nuxt',
         'nuxt.config.js': 'i-simple-icons-nuxt',

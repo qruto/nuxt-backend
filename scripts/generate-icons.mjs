@@ -1,18 +1,20 @@
-// The favicon set, rendered from the flat mark (`website/public/favicon.svg`)
-// so it can be regenerated whenever the mark changes:
+// Every file of the house mark, written from its one drawing
+// (`website/shared/mark.ts`), so a change to the mark is one edit and one run
+// of `pnpm icons:generate`:
 //
-//   favicon-96x96.png / web-app-manifest-{192,512}x{192,512}.png
-//       transparent corners — the manifest's `purpose: "any"` entries
-//   web-app-manifest-512x512-maskable.png
-//       the mark in the central 80 % of a full-bleed plate — `purpose: "maskable"`
-//   apple-touch-icon.png
-//       180 px, opaque full-bleed plate — iOS masks its own corners
-//   favicon.ico
-//       16 / 32 / 48 px PNG entries (PNG-in-ICO, the container RealFaviconGenerator emits)
-//
-// The scheme-aware `logo.svg` is deliberately NOT the source: its gradients and
-// the tritium glow (feGaussianBlur) rasterise into mud at 16 px, and its
-// prefers-color-scheme block would follow the build machine's setting.
+//   website/public/logo{,-dark,-light,-mono}.svg
+//       the mark by the reader's scheme, in each scheme, and in one colour
+//   website/public/favicon.svg, devtools-client-app/public/icon.svg
+//       the mark for a tab strip, by the reader's scheme, plain: its
+//       edges land on whole pixels at 16 and 32
+//   website/public/*.png, favicon.ico
+//       on the dark screens' ground, since a raster cannot follow a scheme:
+//       the manifest's `purpose: "any"` entries (transparent corners), its
+//       `maskable` one (the mark in the central 80 % of a full-bleed
+//       ground), the 180 px touch icon (opaque: iOS masks its own corners),
+//       and an ICO of 16 / 32 / 48 px PNGs
+//   .github/registry/nuxt-backend.svg, .github/assets/hero-{dark,light}.svg
+//       the nuxt/modules icon, and the mark on the README's two plates
 //
 // Deterministic: sharp writes no timestamps and the ICO container is assembled
 // by hand, so running this twice leaves `git status` unchanged.
@@ -20,38 +22,75 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import sharp from 'sharp'
+import { MARK_COLORS, MARK_SIZE, markDrawing, markFlat } from '../website/shared/mark.ts'
 
-const publicDir = join(fileURLToPath(new URL('..', import.meta.url)), 'website', 'public')
-const plate = '#26292e'
-const native = 44
+const root = fileURLToPath(new URL('..', import.meta.url))
+/** Under a picture that cannot follow the reader's scheme: the dark screens' ground (assets/css/tokens.css). */
+const GROUND = '#111a14'
 
-// fallow-ignore-next-line security-sink -- the repository's own mark at a fixed path; verified 2026-12-09
-const source = readFileSync(join(publicDir, 'favicon.svg'), 'utf-8')
-const nativeSize = ` width="${native}" height="${native}"`
-if (!source.includes(nativeSize)) {
-  console.error(`generate-icons: favicon.svg must declare${nativeSize} on its root element (that is what gets scaled).`)
-  process.exit(1)
+function write(file, data) {
+  // fallow-ignore-next-line security-sink -- every `file` is a fixed path named below, inside the repository; verified 2026-12-25
+  writeFileSync(join(root, file), data)
+  console.log(`${file.padEnd(58)} ${String(data.length).padStart(6)} B`)
 }
 
-/** The mark scaled to `size` px — an SVG with explicit pixel dimensions, so librsvg renders it 1:1. */
-const markAt = size => Buffer.from(source.replace(nativeSize, ` width="${size}" height="${size}"`))
+// ── The drawings ──
+
+const svg = (body, note, { size = 64, name = 'aria-labelledby="nb-title"', title = '\n  <title id="nb-title">Nuxt backend</title>' } = {}) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MARK_SIZE} ${MARK_SIZE}" width="${size}" height="${size}" role="img" ${name}>${title}
+  <!-- ${note} Written by scripts/generate-icons.mjs from website/shared/mark.ts. -->
+${body}
+</svg>
+`
+const inScheme = scheme => `  ${markDrawing(scheme)}`
+
+/** The mark by the reader's scheme: its green is a class, and the scheme picks it. */
+const byScheme = `  <style>.lit { fill: ${MARK_COLORS.light.lit} } @media (prefers-color-scheme: dark) { .lit { fill: ${MARK_COLORS.dark.lit} } }</style>
+  ${markFlat('class="lit"')}`
+
+/** The mark on a rounded ground of its own, `share` of its width. */
+const onGround = (drawing, share) => {
+  const edge = Number((MARK_SIZE * (1 - share) / 2).toFixed(2))
+  return `  <rect width="${MARK_SIZE}" height="${MARK_SIZE}" rx="${MARK_SIZE / 4}" fill="${GROUND}"/><g transform="translate(${edge} ${edge}) scale(${share})">${drawing}</g>`
+}
+
+const favicon = svg(byScheme, 'The mark for a tab strip, with no halo and no scan lines.', { size: MARK_SIZE })
+
+const drawings = {
+  'website/public/logo.svg': svg(byScheme, 'The mark, a chest lit as a screen, by the reader\'s colour scheme; logo-light.svg and logo-dark.svg are one scheme each, with the halo and the scan lines.'),
+  'website/public/logo-dark.svg': svg(inScheme('dark'), 'The mark, a chest lit as a screen, for a dark ground.'),
+  'website/public/logo-light.svg': svg(inScheme('light'), 'The mark, a chest lit as a screen, for a light ground.'),
+  'website/public/logo-mono.svg': svg(`  ${markFlat('fill="currentColor"')}`, 'The mark in one colour, the text\'s.'),
+  'website/public/favicon.svg': favicon,
+  'devtools-client-app/public/icon.svg': favicon,
+  '.github/registry/nuxt-backend.svg': svg(onGround(markDrawing('dark'), 0.8), 'The nuxt/modules registry icon: the mark on a dark ground, which reads on a light page and a dark one alike.', { size: 256, name: 'aria-label="nuxt-backend"', title: '' }),
+}
+for (const [file, data] of Object.entries(drawings)) write(file, data)
+
+for (const scheme of ['dark', 'light']) {
+  const file = `.github/assets/hero-${scheme}.svg`
+  // fallow-ignore-next-line security-sink -- one of the README's two heroes, at a fixed path; verified 2026-12-25
+  const hero = readFileSync(join(root, file), 'utf-8')
+  const place = /(<g id="mark"[^>]*>)[\s\S]*?(<\/g><!-- \/mark -->)/
+  if (!place.test(hero)) throw new Error(`generate-icons: ${file} has no <g id="mark">…</g><!-- /mark --> to draw in.`)
+  write(file, hero.replace(place, (_, open, close) => `${open}${markDrawing(scheme)}${close}`))
+}
+
+// ── The rasters ──
 
 const png = { compressionLevel: 9, adaptiveFiltering: true, palette: false }
 
+/** The mark on its ground at `size` px, as an SVG of that size, so librsvg renders it 1:1. Below 48 it fills the ground, to stay on whole pixels, and is plain. */
+const markAt = size => Buffer.from(svg(size < 48 ? onGround(markFlat(`fill="${MARK_COLORS.dark.lit}"`), 1) : onGround(markDrawing('dark'), 0.8), '', { size }))
 const renderMark = size => sharp(markAt(size)).png(png).toBuffer()
 
-const renderTouchIcon = size => sharp(markAt(size))
-  .flatten({ background: plate })
-  .removeAlpha()
-  .png(png)
-  .toBuffer()
-
-async function renderMaskable(size) {
-  // The maskable safe zone is the central 80 %; everything outside it may be cropped.
-  const inner = Math.round(size * 0.8)
+/** The mark on a ground that runs to every edge. */
+async function renderFull(size, share) {
+  const inner = Math.round(size * share)
   const offset = Math.round((size - inner) / 2)
-  return sharp({ create: { width: size, height: size, channels: 3, background: plate } })
-    .composite([{ input: await renderMark(inner), left: offset, top: offset }])
+  const mark = svg(inScheme('dark'), '', { size: inner })
+  return sharp({ create: { width: size, height: size, channels: 3, background: GROUND } })
+    .composite([{ input: Buffer.from(mark), left: offset, top: offset }])
     .png(png)
     .toBuffer()
 }
@@ -81,28 +120,12 @@ function ico(entries) {
   return Buffer.concat([header, ...directory, ...entries.map(e => e.data)])
 }
 
-const outputs = [
-  { file: 'favicon-96x96.png', size: 96, render: renderMark },
-  { file: 'web-app-manifest-192x192.png', size: 192, render: renderMark },
-  { file: 'web-app-manifest-512x512.png', size: 512, render: renderMark },
-  { file: 'web-app-manifest-512x512-maskable.png', size: 512, render: renderMaskable },
-  { file: 'apple-touch-icon.png', size: 180, render: renderTouchIcon },
-]
-
-for (const { file, size, render } of outputs) {
-  const data = await render(size)
-  const { width, height } = await sharp(data).metadata()
-  if (width !== size || height !== size) {
-    console.error(`generate-icons: ${file} rendered at ${width}×${height}, expected ${size}×${size}.`)
-    process.exit(1)
-  }
-  // fallow-ignore-next-line security-sink -- `file` is one of the fixed output names above, under website/public; verified 2026-12-09
-  writeFileSync(join(publicDir, file), data)
-  console.log(`${file.padEnd(40)} ${String(size).padStart(3)}×${size}  ${String(data.length).padStart(6)} B`)
+const rasters = {
+  'favicon-96x96.png': renderMark(96),
+  'web-app-manifest-192x192.png': renderMark(192),
+  'web-app-manifest-512x512.png': renderMark(512),
+  'web-app-manifest-512x512-maskable.png': renderFull(512, 0.8),
+  'apple-touch-icon.png': renderFull(180, 1),
+  'favicon.ico': Promise.all([16, 32, 48].map(async size => ({ size, data: await renderMark(size) }))).then(ico),
 }
-
-const icoSizes = [16, 32, 48]
-const icoData = ico(await Promise.all(icoSizes.map(async size => ({ size, data: await renderMark(size) }))))
-// fallow-ignore-next-line security-sink -- a fixed output under website/public; verified 2026-12-09
-writeFileSync(join(publicDir, 'favicon.ico'), icoData)
-console.log(`${'favicon.ico'.padEnd(40)} ${icoSizes.join('/')}  ${String(icoData.length).padStart(6)} B`)
+for (const [file, data] of Object.entries(rasters)) write(`website/public/${file}`, await data)

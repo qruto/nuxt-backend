@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{
 
 <template>
   <div
-    class="lcd grid gap-2 p-5 font-mono text-sm"
+    class="lcd grid gap-2 p-6 font-mono text-sm"
     role="group"
     :aria-label="props.label"
     :aria-live="props.live ? 'polite' : undefined"

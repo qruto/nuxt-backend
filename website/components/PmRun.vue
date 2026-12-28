@@ -3,7 +3,7 @@ import { RUNNERS } from '~~/shared/pm'
 
 /**
  * The word that runs an installed binary in each package manager: `npx`,
- * `pnpm`, `yarn`, `bunx` (shared/pm.ts). All four render and CSS shows the
+ * `pnpm`, `yarn`, `bunx` and the rest (shared/pm.ts). All render and CSS shows the
  * one `html[data-pm]` names (app.css), so the reader's pick is right before
  * the page hydrates.
  */

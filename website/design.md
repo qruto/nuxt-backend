@@ -2,8 +2,8 @@
 
 The site is a machine room lit by its own screens: near-black metal, green
 lettering on glass, three signals and no brand colour. By day the same room is
-pale metal, and its screens read as a calculator's do, dark segments on pale
-glass. The type is Anybody, Martian Mono and Handjet. This file is the *why* and the *how*; the values live in code:
+clean and near-white, and its screens are lit still: green glass with dark green
+lettering, the brightest thing on the page. The type is Anybody, Martian Mono and Handjet. This file is the *why* and the *how*; the values live in code:
 
 | What | Where |
 | --- | --- |
@@ -28,8 +28,11 @@ follows from it:
 - **engraving** is subtractive: a cut's upper wall is in shadow and its lower
   lip catches light; embossing flips the two.
 
-A screen is the one other light, and in the dark alone: `lcd-cast` spills its
-colour on the metal around it.
+A screen is the one other light, and it spills on the face around it in both
+themes, in the colour of its own glass. By day the spill is two clean layers of
+the signal's bloom, close to the rim and never grey: a pale page turns a dim
+glow into dirt. By night it is fainter and wider, and it lights the far lip of
+the socket. The first screen has the most of it (`lcd-cast`).
 
 ## 2. Materials
 
@@ -37,15 +40,31 @@ The whole site sits on **one ground**, the homepage, the docs and the
 playground alike, and it has two states: the room at night (the reference) and
 the room by day. The reader's operating system picks which; there is no toggle.
 
-- **The ground** (`--bg`, painted by `--matte-bg`): near-black, or pale metal
+**The two themes are matched by eye, not by inversion.** Both must give one
+impression: a clean ground, crisp parts, and the screens as the thing that
+shines. What carries it differs:
+
+| | By night | By day |
+| --- | --- | --- |
+| A screen stands out by | light: glyphs far brighter than the ground | colour: saturated green glass, since nothing is brighter than white |
+| A glyph is | the light | the dark segment in front of the light, with a little shade under it |
+| A part is raised by | a lit rim over deep shade | a hairline and a contact line; the cast is barely there |
+| A well is | near-black | one step under the ground, never a mid grey |
+| Dirt looks like | a pale sheet or a grey haze | mid greys, wide soft shadows, a tint in the ground |
+
+
+- **The ground** (`--bg`, painted by `--matte-bg`): near-black, or near-white
   by day, with one soft light from the top of the page.
 - **Faces** are raised off it and sit lighter: `--surface`, `--surface-hi`.
 - **Wells** are milled into it and sit darker: `--sink`, with `--seam` the dark
   line between two machined parts. A well is shallow: its lip shades the first
   few pixels, and nothing glows inside it.
-- **The LCD** carries what the site shows: at night backlit glass, lit glyphs
-  on near-black; by day the same display with its light off, dark segments that
-  cast a hair of shadow on pale glass.
+- **The LCD** carries what the site shows, and it is always on: at night lit
+  glyphs on near-black glass; by day green glass, brightest in the middle,
+  in a pale bezel, with dark green glyphs. What glows by day is the
+  `--*-bloom` of a signal, a brighter colour than the lamp's, because light
+  shows on a pale page only as colour. A screen that is read line by line (code,
+  a menu, the search) takes `lcd-page`: near-white glass by day.
 
 Every neutral has the green's hue at almost no chroma, so the metal reads as
 one material with the screens and never as a colour of its own. Lighter than
@@ -71,33 +90,40 @@ Each family reads the same way:
 
 - **the signal** (`--ok`): text-safe on the ground, the faces and the wells in
   both themes, so one token is the label, the hairline and the button fill;
-- **`-lit`** the lit LED, strip, glyph or fill: the reference value (`#4ade80`,
-  `#facc15`, `#f87171`, display-p3 on a screen that shows it:
-  `@media (color-gamut: p3)`) in **both** themes, because a light is a light
-  whatever the page around it. On the LCD the glass has signals of its own
+- **`-lit`** the lit LED, strip, glyph or fill: the reference value by night (`#4ade80`,
+  `#facc15`, `#f87171`), a deeper and more vivid one by day (`#02d463`,
+  `#ffb413`, `#fc4543`), and display-p3 on a screen that shows it
+  (`@media (color-gamut: p3)`). On the LCD the glass has signals of its own
   (`--lcd-ok` …), which the `lcd` part puts in place of the lamps', so the
   same classes read on it by night and by day;
 - **`-press`** the hover fill · **`-soft`** text on a tinted chip · **`-dim`** a
   faint tint *behind* a pill or a row · **`-glow`** the translucent colour of
   the `--glow-*` shadows · **`-on`** lettering on a filled control.
 
+**Lettering on a coloured ground is a dark shade of that colour, never black.**
+A sentence on green glass is dark green (`--lcd-ink`), on an orange one dark
+orange (`--lcd-orange-ink`), and a key moulded of the glass is lettered in the
+same ink. The page's own `--ink` is for the neutral faces alone.
+
 Light versus dark is the *ramp*, not a second palette. Dark text runs each
 ramp's **400** step, which *is* the lit signal. Light text runs **500**: a lit
 signal on a light ground is far below 4.5:1 (the reference yellow is 1.1:1),
 so light pages read the same hue deep enough to be text. At the yellow's hue
-that is olive (`#6d5600`), kept on review over the old amber. Nuxt UI binds its
+that is olive, and at amber's brown; both read as dirt on a white page and on
+green, so light text takes a burnt orange (`#b04300`). Nuxt UI binds its
 aliases to the same steps (500 light, 400 dark), so the docs chrome and the
 playground show one signal. "amber" is the ramp that carries the yellow, named
 for the alias it backs.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `--bg` · `--surface` · `--surface-hi` · `--sink` · `--seam` | `#eef1ee` · `#f9fbf9` · `#ffffff` · `#dfe5e0` · `#bcc5bf` | `#0c100e` · `#181e1b` · `#212824` · `#070a08` · `#040605` |
-| `--ink` · `--ink-dim` · `--ink-faint` | `#171d19` · `#525c55` · `#59635c` | `#e7ece8` · `#a3ada6` · `#929c95` |
-| `--lcd-ground` · `--lcd-ok` · `--lcd-warn` · `--lcd-ink` | `#c5d3bf` · `#0d4420` · `#5a3a00` · `#1c3324` | `#111a14` · `#4ade80` · `#facc15` · `#cdf5da` |
-| `--ok` · `--warn` · `--err` | `#116632` · `#6d5600` · `#a1302d` (500) | `#4ade80` · `#facc15` · `#f87171` (400) |
+| `--bg` · `--surface` · `--surface-hi` · `--sink` · `--seam` | `#f6f8f7` · `#ffffff` · `#ffffff` · `#e9ecea` · `#c7ccc8` | `#101512` · `#181e1b` · `#212824` · `#0a120d` · `#1b2a21` |
+| `--ink` · `--ink-dim` · `--ink-faint` | `#101512` · `#535a55` · `#606762` | `#e7ece8` · `#a3ada6` · `#929c95` |
+| `--lcd-ground` · `--lcd-ok` · `--lcd-warn` · `--lcd-ink` | `#c0ffcf` · `#015e28` · `#a03c00` · `#0b4a25` | `#17231b` · `#4ade80` · `#facc15` · `#cdf5da` |
+| `--ok-bloom` · `--warn-bloom` · `--err-bloom` (never text) | `#02e36a` · `#ffb848` · `#ff645f` | the lit signal |
+| `--ok` · `--warn` · `--err` | `#007936` · `#b04300` · `#c90f1a` (500) | `#4ade80` · `#facc15` · `#f87171` (400) |
 | `--on-ok` · `--on-warn` · `--on-err` | `#fff` | `#052912` · `#1a1200` · `#1c0707` |
-| `--trim` (never text) | `#98a39b` | `#59635c` |
+| `--trim` (never text) | `#a0a6a2` | `#59635c` |
 
 Every token is declared once. Colours that differ by theme use `light-dark()`,
 and so does every layer of every shadow: a layer keeps its geometry in both
@@ -122,7 +148,8 @@ stylesheet paints composited where it is strongest: **ground** is `--bg` and its
 light at the peak; **raised** is `--surface`, `--surface-hi`, `--unit-lo` and a
 plaque at its lit top and its foot; **well** is `--sink`. The LCD's glyphs are
 measured on the glass at its top, its middle and its foot, under the sheen that
-lies over the text too, in sRGB and on a P3 screen. A focus ring is a UI
+lies over the text too, in sRGB and on a P3 screen. Large glyphs
+(`--lcd-ok-big`, from 24px up) take the 3:1 bar of large text. A focus ring is a UI
 component: 3:1 (WCAG 1.4.11). Every pair, measured on the declared values by
 `scripts/design-contrast.mjs` (`test/docs/design-tokens.test.ts` fails when one
 drops below its bar, when this table is stale, or when a `:root` property that
@@ -132,55 +159,65 @@ rewrites the table):
 <!-- contrast:start -->
 | Ink | On | Light | Dark | Bar |
 | --- | --- | --- | --- | --- |
-| `--ink` | ground | 15.05:1 | 13.91:1 | 4.5:1 |
-| `--ink` | raised | 15.15:1 | 12.06:1 | 4.5:1 |
-| `--ink` | well | 13.39:1 | 16.63:1 | 4.5:1 |
-| `--ink-dim` | ground | 6.11:1 | 7.20:1 | 4.5:1 |
-| `--ink-dim` | raised | 6.15:1 | 6.69:1 | 4.5:1 |
-| `--ink-dim` | well | 5.97:1 | 8.60:1 | 4.5:1 |
-| `--ink-faint` | ground | 5.49:1 | 5.87:1 | 4.5:1 |
-| `--ink-faint` | raised | 5.52:1 | 5.81:1 | 4.5:1 |
-| `--ink-faint` | well | 5.44:1 | 6.76:1 | 4.5:1 |
-| `--ok` | ground | 6.21:1 | 9.55:1 | 4.5:1 |
-| `--ok` | raised | 6.26:1 | 8.28:1 | 4.5:1 |
-| `--ok` | well | 5.53:1 | 11.41:1 | 4.5:1 |
-| `--warn` | ground | 6.19:1 | 10.87:1 | 4.5:1 |
-| `--warn` | raised | 6.23:1 | 9.42:1 | 4.5:1 |
-| `--warn` | well | 5.51:1 | 12.99:1 | 4.5:1 |
-| `--err` | ground | 6.20:1 | 6.02:1 | 4.5:1 |
-| `--err` | raised | 6.24:1 | 7.60:1 | 4.5:1 |
-| `--err` | well | 5.52:1 | 7.19:1 | 4.5:1 |
-| `--engrave-ink-sm` | ground | 5.49:1 | 5.87:1 | 4.5:1 |
-| `--engrave-ink-sm` | raised | 5.52:1 | 5.81:1 | 4.5:1 |
-| `--engrave-ink-sm` | well | 5.44:1 | 6.76:1 | 4.5:1 |
-| `--emb-ink` | ground | 15.05:1 | 14.82:1 | 4.5:1 (raised titles) |
-| `--emb-ink` | raised | 15.15:1 | 12.85:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | ground | 8.38:1 | 16.64:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | raised | 8.44:1 | 14.43:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | ground | 15.93:1 | 9.04:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | raised | 16.04:1 | 7.84:1 | 4.5:1 (raised titles) |
-| `--focus` | ground | 6.21:1 | 9.55:1 | 3:1 (focus ring) |
-| `--focus` | raised | 6.26:1 | 8.28:1 | 3:1 (focus ring) |
-| `--focus` | well | 5.53:1 | 11.41:1 | 3:1 (focus ring) |
-| `--key-ink` | `--key-hi`, `--key-mid`, `--key-lo` | 11.60:1 | 8.49:1 | 4.5:1 |
-| `--key-ink` | `--key-down-hi`, `--key-down-lo` | 9.82:1 | 13.37:1 | 4.5:1 |
-| `--ok` | `--key-down-hi`, `--key-down-lo` | 4.86:1 | 10.11:1 | 4.5:1 |
-| `--key-warn-ink` | `--key-hi`, `--key-mid`, `--key-lo`, `--key-down-hi`, `--key-down-lo` | 6.01:1 | 8.99:1 | 4.5:1 |
-| `--key-err-ink` | `--key-hi`, `--key-mid`, `--key-lo`, `--key-down-hi`, `--key-down-lo` | 5.99:1 | 5.90:1 | 4.5:1 |
-| `--go-ink` | `--go-hi`, `--go-lo`, `--ok-lit` | 6.07:1 | 6.07:1 | 4.5:1 |
-| `--go-ink` | `--go-down-hi`, `--go-down-lo` | 4.60:1 | 4.60:1 | 4.5:1 |
-| `--on-ok` | `--ok` | 7.07:1 | 9.04:1 | 4.5:1 |
-| `--on-warn` | `--warn` | 7.04:1 | 12.13:1 | 4.5:1 |
-| `--on-err` | `--err` | 7.06:1 | 7.01:1 | 4.5:1 |
-| `--lcd-ok` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.65:1 | 7.57:1 | 4.5:1 |
-| `--lcd-warn` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.17:1 | 8.57:1 | 4.5:1 |
-| `--lcd-err` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.05:1 | 7.01:1 | 4.5:1 |
-| `--lcd-ink` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 6.71:1 | 10.93:1 | 4.5:1 |
-| `--lcd-warn` | `--lcd-amber-lit`, `--lcd-amber-ground`, `--lcd-amber-foot` under `--lcd-sheen` | 5.25:1 | 8.22:1 | 4.5:1 |
-| `--lcd-amber-ink` | `--lcd-amber-lit`, `--lcd-amber-ground`, `--lcd-amber-foot` under `--lcd-sheen` | 6.98:1 | 10.50:1 | 4.5:1 |
-| `--lcd-on` | `--lcd-ok`, `--lcd-warn` under `--lcd-sheen` | 7.04:1 | 8.07:1 | 4.5:1 |
-| `--lcd-ok` (display-p3) | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.65:1 | 9.25:1 | 4.5:1 |
-| `--lcd-warn` (display-p3) | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.17:1 | 9.28:1 | 4.5:1 |
+| `--ink` | ground | 17.30:1 | 13.54:1 | 4.5:1 |
+| `--ink` | raised | 17.48:1 | 12.06:1 | 4.5:1 |
+| `--ink` | well | 15.51:1 | 15.89:1 | 4.5:1 |
+| `--ink-dim` | ground | 6.65:1 | 7.01:1 | 4.5:1 |
+| `--ink-dim` | raised | 6.72:1 | 6.69:1 | 4.5:1 |
+| `--ink-dim` | well | 6.25:1 | 8.22:1 | 4.5:1 |
+| `--ink-faint` | ground | 5.45:1 | 5.72:1 | 4.5:1 |
+| `--ink-faint` | raised | 5.51:1 | 5.81:1 | 4.5:1 |
+| `--ink-faint` | well | 5.21:1 | 6.46:1 | 4.5:1 |
+| `--ok` | ground | 5.20:1 | 9.29:1 | 4.5:1 |
+| `--ok` | raised | 5.25:1 | 8.28:1 | 4.5:1 |
+| `--ok` | well | 4.66:1 | 10.90:1 | 4.5:1 |
+| `--warn` | ground | 5.40:1 | 10.57:1 | 4.5:1 |
+| `--warn` | raised | 5.45:1 | 9.42:1 | 4.5:1 |
+| `--warn` | well | 4.84:1 | 12.41:1 | 4.5:1 |
+| `--err` | ground | 5.52:1 | 5.85:1 | 4.5:1 |
+| `--err` | raised | 5.58:1 | 7.60:1 | 4.5:1 |
+| `--err` | well | 4.95:1 | 6.87:1 | 4.5:1 |
+| `--engrave-ink-sm` | ground | 5.45:1 | 5.72:1 | 4.5:1 |
+| `--engrave-ink-sm` | raised | 5.51:1 | 5.81:1 | 4.5:1 |
+| `--engrave-ink-sm` | well | 5.21:1 | 6.46:1 | 4.5:1 |
+| `--emb-ink` | ground | 17.30:1 | 14.42:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | raised | 17.48:1 | 12.85:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | ground | 14.06:1 | 16.19:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | raised | 14.21:1 | 14.43:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | ground | 18.68:1 | 11.63:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | raised | 18.87:1 | 10.36:1 | 4.5:1 (raised titles) |
+| `--focus` | ground | 5.20:1 | 9.29:1 | 3:1 (focus ring) |
+| `--focus` | raised | 5.25:1 | 8.28:1 | 3:1 (focus ring) |
+| `--focus` | well | 4.66:1 | 10.90:1 | 3:1 (focus ring) |
+| `--key-ink` | `--key-hi`, `--key-mid`, `--key-lo` | 14.43:1 | 8.49:1 | 4.5:1 |
+| `--key-ink` | `--key-down-hi`, `--key-down-lo` | 13.23:1 | 11.88:1 | 4.5:1 |
+| `--ok` | `--key-down-hi`, `--key-down-lo` | 4.60:1 | 8.98:1 | 4.5:1 |
+| `--key-warn-ink` | `--key-hi`, `--key-mid`, `--key-lo`, `--key-down-hi`, `--key-down-lo` | 6.08:1 | 8.99:1 | 4.5:1 |
+| `--key-err-ink` | `--key-hi`, `--key-mid`, `--key-lo`, `--key-down-hi`, `--key-down-lo` | 6.27:1 | 5.90:1 | 4.5:1 |
+| `--go-ink` | `--go-hi`, `--go-lo`, `--ok-lit` | 5.85:1 | 6.07:1 | 4.5:1 |
+| `--go-ink` | `--go-down-hi`, `--go-down-lo` | 5.13:1 | 4.60:1 | 4.5:1 |
+| `--on-ok` | `--ok` | 5.54:1 | 9.04:1 | 4.5:1 |
+| `--on-warn` | `--warn` | 5.75:1 | 12.13:1 | 4.5:1 |
+| `--on-err` | `--err` | 5.89:1 | 7.01:1 | 4.5:1 |
+| `--lcd-ok` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.57:1 | 6.29:1 | 4.5:1 |
+| `--lcd-warn` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 4.76:1 | 7.12:1 | 4.5:1 |
+| `--lcd-err` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.62:1 | 5.83:1 | 4.5:1 |
+| `--lcd-ok-big` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 4.78:1 | 6.29:1 | 3:1 |
+| `--lcd-ok-soft` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 3.91:1 | 7.90:1 | 3:1 |
+| `--lcd-ink` | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 7.13:1 | 9.08:1 | 4.5:1 |
+| `--lcd-warn` | `--lcd-amber-lit`, `--lcd-amber-ground`, `--lcd-amber-foot` under `--lcd-sheen` | 4.81:1 | 7.42:1 | 4.5:1 |
+| `--lcd-amber-ink` | `--lcd-amber-lit`, `--lcd-amber-ground`, `--lcd-amber-foot` under `--lcd-sheen` | 7.25:1 | 9.48:1 | 4.5:1 |
+| `--lcd-cyan` | `--lcd-cyan-lit`, `--lcd-cyan-ground`, `--lcd-cyan-foot` under `--lcd-sheen` | 5.50:1 | 6.54:1 | 4.5:1 |
+| `--lcd-cyan-ink` | `--lcd-cyan-lit`, `--lcd-cyan-ground`, `--lcd-cyan-foot` under `--lcd-sheen` | 6.46:1 | 9.03:1 | 4.5:1 |
+| `--lcd-orange` | `--lcd-orange-lit`, `--lcd-orange-ground`, `--lcd-orange-foot` under `--lcd-sheen` | 4.55:1 | 6.15:1 | 4.5:1 |
+| `--lcd-orange-ink` | `--lcd-orange-lit`, `--lcd-orange-ground`, `--lcd-orange-foot` under `--lcd-sheen` | 7.06:1 | 9.11:1 | 4.5:1 |
+| `--lcd-pink` | `--lcd-pink-lit`, `--lcd-pink-ground`, `--lcd-pink-foot` under `--lcd-sheen` | 5.19:1 | 6.57:1 | 4.5:1 |
+| `--lcd-pink-ink` | `--lcd-pink-lit`, `--lcd-pink-ground`, `--lcd-pink-foot` under `--lcd-sheen` | 6.86:1 | 9.53:1 | 4.5:1 |
+| `--lcd-err` | `--lcd-red-lit`, `--lcd-red-ground`, `--lcd-red-foot` under `--lcd-sheen` | 4.52:1 | 6.47:1 | 4.5:1 |
+| `--lcd-red-ink` | `--lcd-red-lit`, `--lcd-red-ground`, `--lcd-red-foot` under `--lcd-sheen` | 6.45:1 | 9.43:1 | 4.5:1 |
+| `--lcd-on` | `--lcd-ok`, `--lcd-warn` under `--lcd-sheen` | 5.66:1 | 8.07:1 | 4.5:1 |
+| `--lcd-ok` (display-p3) | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.57:1 | 7.69:1 | 4.5:1 |
+| `--lcd-warn` (display-p3) | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 4.76:1 | 7.72:1 | 4.5:1 |
 <!-- contrast:end -->
 
 The code inks (`shiki-themes.ts`) are measured against their well in the same
@@ -239,6 +276,45 @@ missing.
 
 ## 5. Depth
 
+**Four levels, and nothing between them.** An element is on one of them because
+of what it does:
+
+| Level | What stands there | How it is drawn |
+| --- | --- | --- |
+| **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
+| **0** the ground | the page, a place to go | nothing |
+| **1** a plate, a screen | `unit`, `plaque`, `ridge`, `lcd` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour, and its glass is convex: lit along the top, deeper in its own colour at the foot |
+| **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 2px wall under its face, whatever its size |
+
+A part takes the material it stands on. A `slot` on the glass is cut in the
+glass and a `k` is moulded of it, because `lcd` re-declares the tokens they
+read (`--sink`, `--slot`, `--seam`, `--key-*`, `--go-*`). So a well on green
+is green, and there is no second recipe for a control on a screen.
+
+**Corners are concentric.** The inner radius is the outer one less the gap
+between them, so the band between two edges has one width all the way round. A
+face says its padding once, as `--gap`, and a screen in it works out its
+corner from `--r-lg`; a copy key does the same from its well's `--slot-r`.
+Never give a nested part the radius of its parent. The whole site has one
+ladder: 26px (`--r-lg`) for a screen or a plate, 18px for what stands 8px
+inside it, 14px (`--r`) for a well or a lit row, 10px (`--r-sm`) for a key and
+6px (`--r-xs`) for a chip.
+
+**Nothing nests three deep.** A plate holds screens and wells, a screen holds
+wells and keys, and that is the end of it. What needs one more box needs a
+hairline. Blocks that belong together share one `ridge`: a raised line parts the
+ground into panels, and no panel is a card of its own.
+
+**One colour to a screen.** A screen is lit in one hue, its group's: green for
+access, cyan for data and AI, orange for customers, pink for operations. What
+goes wrong turns the whole glass (`hue-red`, `lcd-warn`), and nothing on a glass
+is lettered or drawn in another signal's colour: red on green, or green on
+amber, mixes into mud. What is off is the same ink, dimmed.
+
+**A pointer is answered at once.** A hover comes on with no transition and
+fades out in a tenth of a second, so a lit key is always the one under the
+pointer. A hover changes light, never place: nothing lifts, grows or slides.
+
 Every raised shadow is **two shadows doing two jobs** plus a rim: a tight
 **contact** shadow under the element, a soft **cast** below it, and a 1px lit
 **rim** along the top edge. As elevation rises the contact fades and the cast
@@ -258,8 +334,11 @@ grows. Resting UI whispers: blur under 8px, offset under 4px.
 | `--key-shadow` · `--key-shadow-down` | a key at rest and pressed |
 | `--unit-shadow` · `--unit-bevel` | the console slab and its rim |
 
-Shades are a near-black of the ground's own hue (`rgb(20 36 26)`) by day and
-black at night, so a shadow never greys the hue it falls on.
+No edge at night is black: a rim, a seam, a slot and the wall a key stands on
+(`--key-wall`) are deep green, and a coloured key's wall is its own colour,
+deeper. Shades are a green near black at night. By day they are a near-black of the ground's own hue
+(`rgb(13 38 32)`) at a few percent: a deep soft shade on a pale page reads as
+dirt, so an edge and a contact line do its work.
 
 **Glows** are signals: `--glow-ok` (an LED), `--glow-ok-soft` (a resting
 primary), `--glow-ok-ring` (an active control), and the same for `warn` and
@@ -279,6 +358,8 @@ properties its part reads, so parts and modifiers compose in any order
 | --- | --- | --- |
 | `plaque` | the raised panel; a link or button plaque lifts on hover and rings green on focus | — |
 | `unit` | the console slab, with a bevelled rim | — |
+| `ridge` | a raised line that parts the ground into the panels of one device: each child is a panel, and a screen in one stands in a `--gap` of its own | — |
+| `bank` | the keys under a screen as one strip, a hairline between two, `--bank-h` high | — |
 | `slot` | a milled well: inputs, readouts, code; rings green on focus (a code block that scrolls takes focus) | `slot-pill` (fully round), `slot-xs` (shallow, small radius) |
 | `carved` | the slot's shadow alone, for a tinted well | — |
 | `field` | a text field: a shallow well with room for its text, on an input, a textarea or a select; a faint placeholder, and a green ring on focus | — |
@@ -286,21 +367,30 @@ properties its part reads, so parts and modifiers compose in any order
 | `seam` | the footer's cut | — |
 | `rule-carved` | a machined groove under a heading: a hairline with a lit lip below (the prose h2) | — |
 | `code-plate` | a code block's filename plate | — |
-| `k` | a key: 40px, mono uppercase lettering; down when `:active`, `.k-down`, `aria-pressed` or `aria-current` (then lettered green, or in its signal's ink: `--k-ink-current`) | `k-nav` (34px, 44px on touch), `k-xs` (28px), `k-flat` (lettering with no key around it, underlit when current: a place to go), `k-soft` (a key drawn on a display, in its light), `k-go` (lit green, the one primary), `k-warn`, `k-err` |
+| `k` | a key: 40px, mono uppercase lettering; down when `:active`, `.k-down`, `aria-pressed` or `aria-current` (then lettered green, or in its signal's ink: `--k-ink-current`) | `k-nav` (34px, 44px on touch), `k-xs` (28px), `k-flat` (lettering with no key around it, a line of light under it when current, which grows from its middle under the pointer: a place to go), `k-go` (lit green, the one primary), `k-warn`, `k-err` |
 | `led` | an LED | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
-| `lcd` | a display in a thin bezel, with scanlines: backlit at night, pale glass by day; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what is experimental), `lcd-cast` (at night it lights the metal around it), `lcd-bare` (no bezel, edge to edge) |
+| `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (read line by line: near-white glass by day), `lcd-cast` (the widest glow, on the first screen only), `lcd-bare` (no socket, edge to edge) |
 | `lcd-row` | one line of the LCD | — |
-| `lcd-item` | a row on the glass that is a link or a button: it inverts under the pointer and on focus | — |
 | `dots` | the unlit dots of a matrix display, `--dot` apart | — |
-| `px` | Handjet glyphs in each signal's `--glyph`: lit at night, dark segments by day | the LED signals (`px led-warn`), `px-ghost` (a segment that is not lit, never words) |
+| `px` | Handjet glyphs in each signal's `--glyph`, which glow. Never code or a small figure: its zero reads as an eight | the LED signals (`px led-warn`), `px-big` (from 24px up, in the brighter green), `px-soft` (large too, a tone lighter: a command under a title), `px-ghost` (a segment that is not lit, never words) |
 | `pxled` | a square pixel LED | the LED signals |
 | `caret` | a prompt's cursor: five blinks, then lit | — |
 | `power-on` | a screen's content coming on, once, `--on` after the load | — |
 | `flip` | a checkbox (`role="switch"`) as a metal switch, lit while on | the LED signals |
 | `fader` | a range input as a mixer's fader, lit behind the key up to `--level` (0 to 1) | the LED signals |
 | `lines` | around a code block: its lines numbered, and the one marked `data-lit` lit | — |
-| `sail` | a drawing that crosses its screen as the page scrolls it in, from `--from` | — |
+| `cap` | a maker's logo as a key cap in its own colour (`--cap`), in a socket, as high as any key | — |
+| `hue-green` | the light of a group of services, set as an LED class sets a signal's | `hue-cyan`, `hue-orange`, `hue-pink`, and `hue-red` for what went wrong |
+| `lcd-hue` | a display whose glass is the hue set on it | — |
+| `sail` | a drawing that crosses its screen, a dot at a time, over and over; `aria-pressed` holds it, and it stands still under reduced motion | — |
+| `swell` | a row of the sea under it, running back by `--run` in `--dots` steps every `--swell` | — |
+| `trace` | a signal that runs along an SVG wire once (`pathLength="1"`) | — |
+| `menu` | a list that opens as a screen: its rows come on one by one, and light under the pointer | — |
+| `groove` | the light between two sections, which runs out from its middle as the next one scrolls in and dies away at both ends, glow and all | — |
+| `rise` | what comes into view: it comes up straight, from `--rise` below, with its row on one line. Nothing tilts, or flies in from a side | — |
+| `recede` | the first screen, which tilts back and dims as the page leaves it | — |
+| `digit` | a number on a small screen of its own: a step of a walkthrough | — |
 
 The relief parts are in §7. The components wrap the parts that take props:
 
@@ -310,6 +400,7 @@ The relief parts are in §7. The components wrap the parts that take props:
 | `<Strip>` | `strip` | `tone`, `vertical` |
 | `<Key>` | `k` | `to` (a link) or a button's `type`; `size`, `signal`, `pressed` (a button's toggle state; a link's `aria-current="true"`), `disabled` (a link loses its `href`), `loading` (disabled and busy, with a spinner), `code` (a label that is code or an id keeps its case), `wrap` (a long label wraps inside the key) |
 | `<Lcd>` | `lcd` | `label`, `live` |
+| `<CopyKey>` | `k` | `text`, `name` (what it copies). The one way to copy: a square key at the end of the well that holds the text, one `--gap` from its edges, with two sheets in pixels that turn into a tick |
 
 **A control looks like what it does.** A key is for doing something here, so it
 is drawn as the thing it works: a digit is a keypad key, a passkey a
@@ -339,7 +430,7 @@ Tailwind's scan finds every part it must emit.
 
 | Part | Use | Ink |
 | --- | --- | --- |
-| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a wall and a cast, all in `em` | `--emb-hi` to `--emb-lo` |
+| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a wall about a twelfth of an em deep and two casts, all in `em` | `--emb-hi` to `--emb-lo` |
 | `emb-sm` | a small title: one ink, with a wall a pixel deep | `--emb-ink` |
 | `engr` | an engraved label at any size | `--engrave-ink-sm` (4.5:1) |
 | `engr-lt` | the same cut in a brighter ink | `--ink-dim` |
@@ -364,28 +455,37 @@ overrides where Nuxt UI has a slot:
 | Docus / Nuxt UI slot | Part |
 | --- | --- |
 | `header.root` | `bar` |
-| `contentSearchButton.base` | `slot slot-pill` (the header's own is an `lcd`) |
+| `contentSearchButton.base` | `slot` |
 | `pageHeader.title` | `font-display emb` |
 | `prose.h1` · `prose.h2` | `emb` · `emb-sm` with a carved rule |
-| `prose.pre` | `slot` + `code-plate` |
+| `prose.pre` | `lcd lcd-page` + `code-plate`: code is on a screen, under a metal plate with its file's name |
+| `prose.codeGroup` | `code-plate`, the chosen file in a `slot slot-xs` |
+| `tabs` | a `slot slot-pill` of keys, the chosen one a `plaque` lettered green |
+| `prose.steps` | the step's number is a `digit` |
+| `prose.table` | a `unit`, its head stamped into the metal, a hairline between rows |
 | `prose.code` | `slot slot-xs` |
-| `prose.callout` | `carved` |
+| `prose.callout` | `carved`, a tube at its edge lit in its own signal |
 | `prose.card` · `contentSurround.link` | `plaque` |
-| `contentToc.trigger` | `engr` |
-| `contentNavigation` | a `slot slot-pill` active entry (a group's name is a `stamp`, drawn by the sidebar) |
+| `contentToc.trigger` · `.indicatorActive` | `engr` · a lit tube beside the part on screen |
+| `dropdownMenu.content` · the search palette | `lcd lcd-page menu`, with a neutral cast |
+| `contentNavigation` | a `slot slot-pill` active entry with a lit tube beside it (a group's name is a `stamp`, drawn by the sidebar) |
 | `footer.root` | `seam` |
 
 Where a slot is not enough, the site shadows the Docus component
 (`test/docs/docus-copies.test.ts` pins each upstream source):
 
 - **The header** gives each kind of thing its own look. The places, Docs and
-  Playground, are lettering (`k-nav k-flat`), underlit while the reader is
+  Playground, are lettering (`k-nav k-flat`), lit underneath while the reader is
   anywhere in their section (`aria-current="true"`); Playground carries its LED
   (`ok` when the playground's deployment answers, `err` when it does not,
-  `off` until it is known). The search is a screen with a prompt on it. The
-  package manager is a well that holds the reader's choice (`<PmMenu>`), and it
-  changes every command on the site. The release line is a readout, amber until
-  it is on npm. GitHub is its mark. There is no light/dark toggle. Below `lg` a
+  `off` until it is known). The search is a well, since a reader writes
+  in it. What opens a list to choose from is a key, and the two of them are one
+  size: the package manager (`<PmMenu>`), which
+  changes every command on the site, so no command has tabs of its own; below
+  `lg` the drawer has it; and the release line, with an
+  LED, amber until it is on npm. The menus open as lit
+  screens, from the control that opened them. The six tabs below are lit
+  underneath as the places are. GitHub is its mark. There is no light/dark toggle. Below `lg` a
   drawer carries all of it above the six tabs; the menu toggle folds its three
   bars in CSS.
 - **The page header** carries the trail, a `stamp` chip for the page's kind
@@ -444,9 +544,27 @@ key.
 
 ## 10. Motion
 
+- Everything a reader can press answers the pointer and the press. What has no
+  press of its own sinks a pixel and dims (app.css); a switch's knob stretches,
+  and a fader's lights a ring.
 - Presses are fast: 120–130ms, transform and shadow only (`--press`).
 - Transitions use `--transition` (180ms, an ease-out curve).
 - A live LED breathes (`led-pulse`); nothing else moves at rest.
+- The homepage moves with the reader's scroll (`recede`, `rise`,
+  `groove`): CSS on a view timeline, off the main thread. A
+  browser without one, and a reader who asks for less motion, sees every part
+  in its place. An entrance ends low on the screen, before the part is
+  where it is read.
+- Two things fly from one state of the site into the next, by view transitions
+  (`assets/css/flights.css`): the header's search into its dialog and back, and
+  a service's title on the homepage into its docs page's. A browser without
+  them changes state plainly, and so does a reader who asks for less motion.
+- A reader who goes back lands where they left (`app/router.options.ts` scrolls
+  before the view transition takes its picture of the page).
+- Each capability's icon has a motion of its own (`shared/pixel-motion.ts`),
+  played once as it comes into view and again under the pointer. The icons
+  are the homepage's first screen and its services; a demo between them draws
+  something else.
 - `prefers-reduced-motion: reduce` stills every animation and transition
   (app.css).
 - Animate `transform` and `opacity`; swap shadow tokens for state rather than

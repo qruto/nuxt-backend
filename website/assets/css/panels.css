@@ -44,7 +44,7 @@
 
 /* The landing page is a screen, as the homepage's first one is. */
 [data-shell='root'] .cover {
-  @apply lcd lcd-cast;
+  @apply lcd;
 
   max-width: 72rem;
   min-height: 26rem;
@@ -74,10 +74,12 @@
 /* The shell's header is the site's bar, with the app's name on a small
    screen of its own and its places as lettering. */
 [data-shell='root'] [data-shell='header'] { @apply bar; position: relative; padding: 0.7rem clamp(1rem, 3vw, 2rem); border: 0; }
-[data-shell='root'] [data-shell='brand'] a { @apply lcd px; display: block; padding: 0.3rem 0.75rem 0.35rem; --lcd-r: 9px; font-size: 1.4rem; line-height: 1; }
+[data-shell='root'] [data-shell='brand'] a { @apply lcd px; display: block; padding: 0.3rem 0.75rem 0.35rem; --lcd-r: var(--r-sm); font-size: 1.4rem; line-height: 1; }
 [data-shell='root'] [data-shell='nav'] { gap: 0; }
 [data-shell='root'] [data-shell='nav'] a { @apply k k-nav k-flat; }
 [data-shell='root'] :is([data-shell='account-button'], [data-shell='switcher-button']) { border-color: var(--seam); background: var(--key-face); }
+[data-shell='root'] :is([data-shell='brand'] a, a.primary, button):hover { filter: brightness(1.08); }
+[data-shell='root'] :is([data-shell='brand'] a, a.primary, button):active { filter: brightness(0.9); }
 
 /* A menu floats over the page on the site's own raised face. */
 [data-shell='root'] [data-shell$='-panel'] { background: var(--surface-hi); box-shadow: var(--elev-4); color: var(--ink); }

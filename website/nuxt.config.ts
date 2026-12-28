@@ -93,10 +93,10 @@ export default defineNuxtConfig({
         { key: 'theme-color-light', name: 'theme-color', content: THEME_COLOR.light, media: '(prefers-color-scheme: light)' },
         { name: 'apple-mobile-web-app-title', content: 'Nuxt backend' },
       ],
-      // The favicon set generated from the house mark (`pnpm run icons:generate`
-      // rasterises `public/favicon.svg`, the flat variant of `public/logo.svg`):
-      // a 96px PNG for browsers that ignore SVG icons, the vector itself, the
-      // ICO for legacy consumers, the iOS touch icon, and the web manifest.
+      // The favicon set, which `pnpm icons:generate` draws from the house mark
+      // (`shared/mark.ts`): a 96px PNG for browsers that ignore SVG icons, the
+      // vector itself, the ICO for legacy consumers, the iOS touch icon, and
+      // the web manifest.
       //
       // `tagPriority` is load-bearing. Docus's own `app/app.vue` hardcodes a
       // keyless `useHead({ link: [{ rel: 'icon', href: '/favicon.ico' }] })`

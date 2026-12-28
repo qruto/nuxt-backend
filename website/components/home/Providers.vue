@@ -1,31 +1,40 @@
 <script setup lang="ts">
-import { HOME_PROVIDER_ROWS, HOME_PROVIDERS, inWords, inWordsCapitalized } from '~~/shared/home'
+import { HOME_PROVIDER_ROWS, HOME_PROVIDERS, inWordsCapitalized } from '~~/shared/home'
 
 /**
- * The billing providers side by side: their nameplates on the metal, and
- * under them one screen with a row per question. What a provider does is
- * lit and what it does not is dark, so two compare across a row and one
- * reads down its column; the colour is the answer's, never the provider's.
- * The default has a lit band down its column, and the experimental ones
- * share one label. The answers are the capability matrix's, read from the
+ * The billing providers side by side: their marks, each a cap in its maker's
+ * own colour set in a socket, over one screen with a row per question. Caps
+ * and answers stand centred in the same four columns, on one sheet of glass
+ * with a lit rim, and a line of light that dies away at its ends parts the
+ * rows. What a provider does is lit and what it does not is dark, so
+ * two compare across a row and one reads down its column; the four stand on
+ * one level. The answers are the capability matrix's, read from the
  * registry the server checks before it calls a provider, and every one is
  * said in words. On a phone each question stands over its answers; the
  * roles keep it a table to a screen reader.
  */
-const COLUMNS = 'grid grid-cols-4 sm:grid-cols-[minmax(0,1.35fr)_repeat(4,minmax(0,1fr))]'
-const experimental = HOME_PROVIDERS.filter(provider => !provider.standard).length
+const COLUMNS = 'grid grid-cols-4 sm:grid-cols-[minmax(0,1.2fr)_repeat(4,minmax(0,1fr))]'
+/** Each maker's own ground and ink: Polar's is black on white or the reverse. */
+const BRAND: Record<string, string> = {
+  polar: '[--cap:light-dark(#26292b,#f1f4f2)] text-[light-dark(#fff,#0b0d0c)]',
+  stripe: '[--cap:#635bff] text-white',
+  dodo: '[--cap:#c6fe1e] text-[#0d0d0d]',
+  creem: '[--cap:#ffbe98] text-[#1a0f08]',
+}
+const standard = HOME_PROVIDERS.find(provider => provider.standard)!.name
+const others = HOME_PROVIDERS.filter(provider => !provider.standard).map(provider => provider.name)
 </script>
 
 <template>
-  <section class="mx-auto grid w-full max-w-(--ui-container) gap-10 px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-    <HomeSectionHead title="Choose who sells for you.">
-      {{ inWordsCapitalized(HOME_PROVIDERS.length) }} billing providers, each a merchant of record that sells in its
-      own name and remits the sales tax. <code>BILLING_PROVIDER</code> picks one, and your code stays the same.
+  <section class="groove mx-auto grid w-full max-w-(--ui-container) gap-10 px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+    <HomeSectionHead title="Pick your billing provider.">
+      {{ inWordsCapitalized(HOME_PROVIDERS.length) }} merchants of record: each sells in its own name and remits the
+      sales tax. Set <code>BILLING_PROVIDER</code>, and your code stays the same.
     </HomeSectionHead>
 
     <table
       role="table"
-      class="unit grid gap-4 p-3 sm:p-5"
+      class="rise lcd grid gap-4 p-5 sm:gap-8 sm:p-10"
     >
       <caption class="sr-only">
         What each billing provider's adapter supports
@@ -36,7 +45,6 @@ const experimental = HOME_PROVIDERS.filter(provider => !provider.standard).lengt
       >
         <tr
           role="row"
-          class="sm:px-3"
           :class="COLUMNS"
         >
           <td
@@ -48,59 +56,42 @@ const experimental = HOME_PROVIDERS.filter(provider => !provider.standard).lengt
             :key="provider.id"
             role="columnheader"
             scope="col"
-            class="grid content-start justify-items-start gap-2.5 px-1.5 pt-1 pb-2 text-start sm:px-4"
+            class="grid content-start justify-items-center gap-4 text-center sm:gap-5"
           >
-            <UIcon
+            <span
+              class="cap mt-1 size-12 [--cap-r:var(--r)] sm:size-18 sm:[--cap-r:18px]"
+              :class="BRAND[provider.id]"
+            ><UIcon
               :name="provider.icon"
-              class="size-7 sm:size-9"
-            />
-            <span class="font-display text-sm leading-tight font-bold sm:text-lg lg:text-2xl [font-stretch:106%]">{{ provider.name }}</span>
-            <span class="sr-only">{{ provider.standard ? 'the default' : 'experimental' }}</span>
+              class="size-7 sm:size-10"
+            /></span>
+            <span class="font-display text-xs leading-tight font-bold text-(--lcd-ink) sm:text-base lg:text-xl [font-stretch:104%]">{{ provider.name }}</span>
           </th>
-        </tr>
-        <!-- One label for the default, and one for all the others. -->
-        <tr
-          role="row"
-          aria-hidden="true"
-          class="sm:px-3"
-          :class="COLUMNS"
-        >
-          <td class="max-sm:hidden" />
-          <td class="mx-1.5 border-t-2 border-(--ok-lit) pt-2 text-xs font-medium sm:mx-4 sm:text-sm">
-            Default
-          </td>
-          <td
-            :colspan="experimental"
-            class="col-span-3 mx-1.5 border-t-2 border-(--edge-hi) pt-2 text-xs text-(--ink-dim) sm:mx-4 sm:text-sm"
-          >
-            Experimental
-          </td>
         </tr>
       </thead>
       <tbody
         role="rowgroup"
-        class="lcd grid p-1.5 sm:p-3"
+        class="grid"
       >
         <tr
           v-for="row in HOME_PROVIDER_ROWS"
           :key="row.name"
           role="row"
-          class="border-(--ok-lit)/14 not-first:border-t"
+          class="bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--ok-lit)_26%,transparent)_18%_82%,transparent)] bg-[length:100%_1px] bg-no-repeat last:*:pb-0"
           :class="COLUMNS"
         >
           <th
             role="rowheader"
             scope="row"
-            class="self-center font-sans text-sm leading-snug font-medium text-(--lcd-ink) text-start text-pretty max-sm:col-span-4 max-sm:px-1.5 max-sm:pt-3 sm:px-2 lg:text-base"
+            class="self-center font-sans text-sm leading-snug font-medium text-(--lcd-ink) text-start text-pretty max-sm:col-span-4 max-sm:pt-3 max-sm:text-center lg:text-base"
           >
             {{ row.name }}
           </th>
           <td
-            v-for="(cell, index) in row.cells"
+            v-for="cell in row.cells"
             :key="cell.provider"
             role="cell"
-            class="grid min-h-12 content-center px-1.5 py-2.5 sm:min-h-16 sm:px-4"
-            :class="{ 'bg-(--ok-lit)/7': HOME_PROVIDERS[index]!.standard }"
+            class="grid min-h-12 content-center px-1 py-2.5 text-center sm:min-h-16"
           >
             <span
               class="px text-lg leading-[0.95] sm:text-xl lg:text-2xl"
@@ -111,15 +102,15 @@ const experimental = HOME_PROVIDERS.filter(provider => !provider.standard).lengt
       </tbody>
     </table>
 
-    <div class="flex flex-wrap items-center gap-x-6 gap-y-4">
-      <Key to="/docs/build/billing/providers">
-        Full matrix
-      </Key>
-      <p class="max-w-[72ch] text-sm text-(--ink-dim) text-pretty">
-        This is what each adapter supports in code. {{ HOME_PROVIDERS.find(provider => provider.standard)!.name }} does everything in the docs. The
-        other {{ inWords(experimental) }} are experimental, and the full matrix marks each answer that has not run on the
-        provider's sandbox yet.
+    <div class="grid items-center gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <p class="max-w-[80ch] text-sm text-(--ink-dim) text-pretty">
+        This is what each adapter supports in code. {{ standard }} is the default.
+        {{ others.slice(0, -1).join(', ') }} and {{ others.at(-1) }} are experimental.
       </p>
+      <DocsLink
+        to="/docs/build/billing/providers"
+        about="billing providers"
+      />
     </div>
   </section>
 </template>

@@ -1,11 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-labelledby="nb-title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-labelledby="nb-title">
   <title id="nb-title">Nuxt backend</title>
-  <!-- Flat mark for the tab strip, and the source of the whole raster set (scripts/generate-icons.mjs
-       renders every PNG and the ICO from this file): a solid plate and the three signal bars, solid,
-       at the slots' footprint. No gradients and no filters (they rasterise badly at 16px), and no
-       prefers-color-scheme (the tab icon must never vanish on a light tab strip). -->
-  <rect width="44" height="44" rx="11" fill="#26292e"/>
-  <rect x="11" y="12" width="22" height="5" rx="2.5" fill="#4ade80"/>
-  <rect x="11" y="19.5" width="22" height="5" rx="2.5" fill="#facc15"/>
-  <rect x="11" y="27" width="22" height="5" rx="2.5" fill="#f87171"/>
+  <!-- The mark for a tab strip, with no halo and no scan lines. Written by scripts/generate-icons.mjs from website/shared/mark.ts. -->
+  <style>.lit { fill: #00a84e } @media (prefers-color-scheme: dark) { .lit { fill: #4bf583 } }</style>
+  <path class="lit" d="M4 2H12V3H13V4H14V5H15V7H10V6H6V7H1V5H2V4H3V3H4zM1 8H6V10H10V8H15V13H14V14H2V13H1z"/>
 </svg>

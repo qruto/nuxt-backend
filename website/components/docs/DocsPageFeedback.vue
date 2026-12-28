@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "Was this helpful?" in a page's aside. Nothing is sent anywhere: a yes is
+ * "Was this helpful?" in a page's aside, a lamp on each answer. Nothing is sent anywhere: a yes is
  * thanked, and a no opens a GitHub discussion with the page already filled
  * in, where the reader says what was missing. The keys stay once pressed,
  * so keyboard focus stays on the one the reader chose, and the answer is
@@ -41,17 +41,25 @@ const discussion = computed(() => {
     <div class="flex gap-2">
       <Key
         size="xs"
+        class="group"
         :pressed="answer === 'yes'"
         @click="answer = 'yes'"
       >
-        Yes
+        <Led
+          :tone="answer === 'yes' ? 'ok' : 'off'"
+          class="group-hover:led-ok group-focus-visible:led-ok"
+        />Yes
       </Key>
       <Key
         size="xs"
+        class="group"
         :pressed="answer === 'no'"
         @click="answer = 'no'"
       >
-        No
+        <Led
+          :tone="answer === 'no' ? 'warn' : 'off'"
+          class="group-hover:led-warn group-focus-visible:led-warn"
+        />No
       </Key>
     </div>
     <p

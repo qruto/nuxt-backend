@@ -27,6 +27,7 @@
     "scripts/**/*.{ts,js,mjs}",
     "website/nuxt.config.ts",
     "website/app.config.ts",
+    "website/app/router.options.ts",
     "website/app.css",
     "website/layouts/**/*.vue",
     "website/pages/**/*.vue",

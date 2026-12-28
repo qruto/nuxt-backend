@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The header's menu toggle, in place of Docus's (test/docs/docus-copies.test.ts
- * pins its source): the same three bars folding into a cross, in CSS like
+ * pins its source): three bars folding into a cross, in CSS like
  * Docus's own since 5.15. What it keeps of its own: `aria-expanded`, which
  * Docus's toggle does not set, so a screen reader hears whether the menu is
  * open; the drawing hidden from assistive tech; and the site's motion

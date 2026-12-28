@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { convertBlock, convertCommand, convertLines, isPackageManager, PACKAGE_MANAGERS, PM_HEAD_SCRIPT, PM_STORAGE_KEY } from '../../website/shared/pm'
 
 // The converter behind the docs' package-manager picker (website/shared/pm.ts):
-// an npm-form command to npm's, pnpm's, yarn's and bun's, or null when it
+// an npm-form command to every other manager's form, or null when it
 // cannot say with confidence, so the block stays as written.
 
-/** A command as each manager runs it, npm first. */
-const each = (command: string) => PACKAGE_MANAGERS.map(pm => convertCommand(command, pm))
+/** A command as the four long-lived managers run it, npm first; the newer ones have a table of their own below. */
+const each = (command: string) => PACKAGE_MANAGERS.slice(0, 4).map(pm => convertCommand(command, pm))
 
 describe('installs', () => {
   it.each([
@@ -72,7 +72,7 @@ describe('new projects', () => {
   it('leaves a pinned initializer to npm, which yarn create cannot run', () => {
     expect(convertCommand('npm create nuxt@3.12.0 app', 'pnpm')).toBe('pnpm create nuxt@3.12.0 app')
     expect(convertCommand('npm create nuxt@3.12.0 app', 'yarn')).toBeNull()
-    expect(convertBlock(['npm create nuxt@3.12.0 app'])).toBeNull()
+    expect(convertBlock(['npm create nuxt@3.12.0 app'])).toMatchObject({ pnpm: ['pnpm create nuxt@3.12.0 app'], yarn: ['npm create nuxt@3.12.0 app'] })
   })
 })
 
@@ -90,6 +90,31 @@ describe('the project\'s own CLIs', () => {
     expect(convertCommand('npx convex run email:send \'{"to":"a@b.dev","text":"It works."}\'', 'bun')).toBe('bunx convex run email:send \'{"to":"a@b.dev","text":"It works."}\'')
     expect(convertCommand('npx nuxt-backend doctor --json > doctor.json', 'pnpm')).toBe('pnpm nuxt-backend doctor --json > doctor.json')
     expect(convertCommand('npx nuxt-backend dev -- --host', 'yarn')).toBe('yarn nuxt-backend dev -- --host')
+  })
+})
+
+// Spelled as each one's own docs spell it: docs.deno.com, aube.jdx.dev,
+// nubjs.com and upm's README; Deno's as nuxt.com writes it too.
+describe('deno, aube, nub and upm', () => {
+  it.each([
+    ['npx nuxt module add nuxt-backend', 'deno x nuxt module add nuxt-backend', 'aubx nuxt module add nuxt-backend', 'nubx nuxt module add nuxt-backend', 'upx nuxt module add nuxt-backend'],
+    ['npx skills add x', 'deno x skills add x', 'aubx skills add x', 'nubx skills add x', 'upx skills add x'],
+    ['npm install x @y/z@1.2.0', 'deno add npm:x npm:@y/z@1.2.0', 'aube add x @y/z@1.2.0', 'nub add x @y/z@1.2.0', 'upm add x @y/z@1.2.0'],
+    ['npm install -D x', 'deno add -D npm:x', 'aube add -D x', 'nub add -D x', 'upm add --dev x'],
+    ['npm install -E x@1.2.0', 'deno add --save-exact npm:x@1.2.0', 'aube add -E x@1.2.0', 'nub add -E x@1.2.0', 'upm add --exact x@1.2.0'],
+    ['npm install', 'deno install', 'aube install', 'nub install', 'upm install'],
+    ['npm uninstall x', 'deno remove x', 'aube remove x', 'nub remove x', 'upm remove x'],
+    ['npm run dev', 'deno task dev', 'aube run dev', 'nub run dev', 'upm run dev'],
+    ['npm run dev -- --port 3001', 'deno task dev --port 3001', 'aube run dev --port 3001', 'nub run dev --port 3001', 'upm run dev --port 3001'],
+    ['npm create nuxt@latest my-app -- -t x', 'deno create npm:nuxt@latest my-app -- -t x', 'aube create nuxt@latest my-app -t x', 'nub create nuxt@latest my-app -t x', 'upm create nuxt@latest my-app -- -t x'],
+  ])('%s', (npm, ...others) => {
+    expect(PACKAGE_MANAGERS.slice(4).map(pm => convertCommand(npm, pm))).toEqual(others)
+  })
+
+  it('leaves an address to npm where a manager installs from none', () => {
+    const url = 'npm install https://pkg.pr.new/qruto/nuxt-backend@123'
+    expect(convertCommand(url, 'deno')).toBeNull()
+    expect(convertBlock([url])).toMatchObject({ deno: [url], aube: ['aube add https://pkg.pr.new/qruto/nuxt-backend@123'] })
   })
 })
 
@@ -189,6 +214,6 @@ describe('the pick before the first paint', () => {
 
   it('knows every manager the picker offers', () => {
     expect(PACKAGE_MANAGERS.every(isPackageManager)).toBe(true)
-    expect(isPackageManager('deno')).toBe(false)
+    expect(isPackageManager('cnpm')).toBe(false)
   })
 })

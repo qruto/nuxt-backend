@@ -263,15 +263,11 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           <div class="mt-4 flex gap-1.5">
             <Key
               size="xs"
-              class="k-soft"
               pressed
             >
-              k-soft
+              down
             </Key>
-            <Key
-              size="xs"
-              class="k-soft"
-            >
+            <Key size="xs">
               a key on the glass
             </Key>
           </div>
@@ -282,18 +278,17 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         <h2 class="stamp">
           The screens
         </h2>
-        <div class="grid gap-8 p-[7px] md:grid-cols-2">
+        <div class="grid gap-8 md:grid-cols-2">
           <div class="lcd lcd-cast grid gap-4 p-5">
             <p class="relative w-fit text-7xl leading-none">
               <span
                 class="px px-ghost"
                 aria-hidden="true"
-              >888</span><span class="px absolute inset-0 text-end">72</span>
+              >888</span><span class="px px-big absolute inset-0 text-end">72</span>
             </p>
-            <NuxtLink
-              to="/__parts"
-              class="lcd-item px p-2 text-2xl"
-            >A row that inverts</NuxtLink>
+            <p class="px px-soft text-2xl">
+              A tone under the title
+            </p>
             <p class="power-on text-xl">
               <span class="px">$ npx nuxt-backend dev</span><span class="caret" />
             </p>
@@ -302,11 +297,23 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             <p class="px text-4xl leading-none">
               experimental
             </p>
+            <div class="slot flex items-center justify-between p-(--gap) ps-5 font-mono text-xl [--gap:8px] [--slot-r:18px]">
+              npx a-command
+              <CopyKey
+                text="npx a-command"
+                name="command"
+              />
+            </div>
             <div class="dots h-20" />
             <p class="text-sm text-(--lcd-ink)">
               Reading text on the glass, without a glow.
             </p>
           </div>
+        </div>
+        <div class="lcd lcd-page p-5">
+          <p class="text-sm text-(--lcd-ink)">
+            A screen read line by line: code, a menu, the search.
+          </p>
         </div>
         <div class="lcd lcd-bare p-5">
           <span class="px text-2xl">A screen from edge to edge</span>
@@ -338,7 +345,68 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         >{{ code }}</span></pre>
         <div class="lcd overflow-hidden p-5">
           <span class="sail pxled block" />
+          <span class="swell block h-1 bg-[linear-gradient(90deg,var(--ok-lit)_4px,transparent_0)] bg-[length:var(--run)_100%] [--run:28px]" />
+          <svg
+            viewBox="0 0 100 10"
+            class="h-4 w-full"
+            aria-hidden="true"
+          ><path
+            class="trace stroke-(--ok-lit)"
+            d="M0 5H100"
+            pathLength="1"
+          /></svg>
         </div>
+        <span class="digit grid size-8 place-items-center text-xl font-bold">1</span>
+        <span class="recede plaque p-4">Tilts away as it leaves</span>
+        <div class="flex flex-wrap gap-3">
+          <span class="lcd px lcd-hue hue-green p-4">Access</span>
+          <span class="lcd px lcd-hue hue-cyan p-4">Data</span>
+          <span class="lcd px lcd-hue hue-orange p-4">Customers</span>
+          <span class="lcd px lcd-hue hue-pink p-4">Operations</span>
+          <span class="lcd px lcd-hue hue-red p-4">Problems</span>
+          <span class="cap size-14 [--cap:#635bff]" />
+        </div>
+        <div class="ridge sm:grid-cols-2">
+          <div class="grid gap-2 p-(--gap) [--gap:8px]">
+            <span class="lcd px lcd-hue hue-orange p-4">A screen in its panel</span>
+            <div class="bank">
+              <button
+                type="button"
+                class="k"
+              >
+                One
+              </button>
+              <button
+                type="button"
+                class="k"
+              >
+                Two
+              </button>
+            </div>
+          </div>
+          <p class="p-6 text-sm">
+            The ground again, a hair lower than the line around it.
+          </p>
+        </div>
+        <div class="lcd max-w-sm p-5">
+          <ul class="menu grid">
+            <li
+              v-for="row in ['A row', 'The row under the pointer']"
+              :key="row"
+              data-slot="item"
+              :data-highlighted="row === 'A row' ? undefined : ''"
+              class="relative z-0 p-2 before:absolute before:inset-px before:-z-1 before:rounded-md"
+            >
+              {{ row }}
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="groove grid gap-4 pt-10">
+        <h2 class="rise emb font-display text-4xl font-bold">
+          A section's groove and heading
+        </h2>
       </section>
     </div>
   </main>

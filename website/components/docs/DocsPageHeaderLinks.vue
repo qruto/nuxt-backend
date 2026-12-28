@@ -3,7 +3,8 @@ import { joinURL } from 'ufo'
 import { docsMcpUrl } from '#shared/docs-mcp'
 
 // Docus 5.15.0's DocsPageHeaderLinks (test/docs/docus-copies.test.ts pins
-// the source), changed: the buttons are keys, and the two MCP items, which
+// the source), changed: the buttons are one key in two parts, down while the page
+// is copied, and the two MCP items, which
 // point at this site's /mcp, give way to one that copies the docs MCP's URL
 // (shared/docs-mcp.ts), for the site this deploy names, as the server card
 // and llms.txt give it.
@@ -42,10 +43,11 @@ async function copyPage() {
 </script>
 
 <template>
-  <span class="flex items-center gap-1.5">
+  <span class="flex items-center">
     <button
       type="button"
-      class="k k-xs"
+      class="k k-xs rounded-e-none"
+      :class="{ 'k-down text-(--ok)': copied }"
       @click="copyPage"
     >
       <UIcon
@@ -60,7 +62,7 @@ async function copyPage() {
     >
       <button
         type="button"
-        class="k k-xs"
+        class="k k-xs -ms-px rounded-s-none px-2"
         aria-label="More ways to read this page"
       >
         <UIcon

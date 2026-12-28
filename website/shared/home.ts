@@ -55,6 +55,9 @@ const PAYMENTS = FACTS.providers.map(provider => service(provider.name))
 /** The four things a client app needs a backend for, which the capabilities are grouped by. */
 export const HOME_GROUPS = ['Access', 'Data and AI', 'Customers', 'Operations'] as const
 
+/** The light each group's services wear, on the glass and in the hero: a `hue-*` class. */
+export const GROUP_HUES: Record<typeof HOME_GROUPS[number], string> = { 'Access': 'hue-green', 'Data and AI': 'hue-cyan', 'Customers': 'hue-orange', 'Operations': 'hue-pink' }
+
 /** One capability on the homepage: the service an app gets, and who runs it. */
 export interface HomeCapability {
   /** Its name, as the registry and `doctor --only` have it. */
@@ -92,89 +95,154 @@ export interface HomeFeature {
   capability: 'auth' | 'billing' | 'ai' | 'data' | 'email' | 'flags'
   title: string
   body: string
-  /** The one call behind it, as the docs write it. */
-  code: string
   docs: string
 }
 
 export const HOME_FEATURES: readonly HomeFeature[] = [
   {
     capability: 'auth',
-    title: 'Sign-in without passwords',
-    body: 'Email codes and passkeys, with the sign-in, profile and security pages already built. Everyone gets a workspace of their own the first time they sign in.',
-    code: 'definePageMeta({ auth: true })',
+    title: 'Sign-in by code or passkey',
+    body: 'The sign-in, profile and security pages come built. Everyone gets a workspace of their own.',
     docs: '/docs/build/auth/sign-in',
   },
   {
     capability: 'billing',
-    title: 'Credits that wait for the work',
-    body: 'Hold credits before a job starts, charge them when it succeeds, and give them back when it fails. Plans, packs and prices live in one catalog file.',
-    code: 'await backend.billing.reserveCredits(ctx, { meter: \'credits\', value: 100 })',
+    title: 'Credits for every job',
+    body: 'Held as a job starts, charged when it is done, returned if it stops. Plans, packs and prices live in one file.',
     docs: '/docs/build/billing/credits',
   },
   {
     capability: 'data',
-    title: 'Pages that update themselves',
-    body: 'When data changes, every open tab that reads it changes too. There is nothing to refetch and no socket to manage.',
-    code: 'const strips = useQuery(api.strips.list, {})',
+    title: 'Every screen in sync',
+    body: 'Data changes once, and every page that reads it shows the change right away.',
     docs: '/docs/build/data/read-write',
   },
   {
     capability: 'ai',
-    title: 'AI paid for in credits',
-    body: 'Each call checks the person, the rate limit and the budget, then takes its credits. The answer streams in, and a call that fails gives them back.',
-    code: 'backend.ai.stream({ name, meter: \'credits\', cost: 2, args, handler })',
+    title: 'AI your users pay for',
+    body: 'Every call checks the person, the rate, the budget and the credits, then streams the answer. Only a finished answer is charged.',
     docs: '/docs/build/ai/metered-actions',
   },
   {
     capability: 'email',
-    title: 'Email you can follow',
-    body: 'Branded templates in the reader\'s language, one-click unsubscribe, and the delivery status of every message, live in your app.',
-    code: 'const { status, isFailed } = useEmailStatus(emailId)',
+    title: 'Email in your brand',
+    body: 'In the reader\'s language, with one-click unsubscribe. Your app sees every delivery live.',
     docs: '/docs/build/email/delivery',
   },
   {
     capability: 'flags',
-    title: 'Switches for the bad days',
-    body: 'Roll a feature out to a few people, then to everyone, without a deploy. Pause sign-ups, purchases or AI the moment something goes wrong.',
-    code: 'await backend.flags.requireFlag(ctx, \'newEditor\')',
+    title: 'Releases at your pace',
+    body: 'Open a feature to a few people, then to everyone, from the admin console. Sign-ups, purchases and AI have a switch each.',
     docs: '/docs/operate/flags',
   },
 ]
 
-/** Whether a feature's docs say its API may still change: its screen is amber. */
+/** The one call behind each feature, as the docs write it: for the Markdown, since the page shows the feature itself. */
+export const HOME_CALLS: Readonly<Record<HomeFeature['capability'], string>> = {
+  auth: 'definePageMeta({ auth: true })',
+  billing: 'await backend.billing.reserveCredits(ctx, { meter: \'credits\', value: 100 })',
+  data: 'const strips = useQuery(api.strips.list, {})',
+  ai: 'backend.ai.stream({ name, meter: \'credits\', cost: 2, args, handler })',
+  email: 'const { status, isFailed } = useEmailStatus(emailId)',
+  flags: 'await backend.flags.requireFlag(ctx, \'newEditor\')',
+}
+
+/** Whether a feature's docs say its API may still change. */
 export const isExperimental = (capability: string): boolean => HOME_CAPABILITIES.find(entry => entry.capability === capability)?.status === 'experimental'
 
 /** The backend folder `init` writes, by who writes each file after that. */
 export interface HomeFiles {
-  owner: string
+  owner: 'Yours' | 'Managed' | 'Generated'
   files: readonly string[]
-  what: string
 }
 
 export const HOME_FILES: readonly HomeFiles[] = [
-  { owner: 'Yours', files: FACTS.files.own, what: 'The star deploys the package\'s functions; defineBackend configures them.' },
-  { owner: 'Managed', files: FACTS.files.managed, what: 'The CLI rewrites them when the package changes them, or when your app starts or stops streaming AI text.' },
-  { owner: 'Generated', files: FACTS.files.generated, what: 'Your paths, brand and labels, and the list of functions you deploy.' },
+  { owner: 'Yours', files: FACTS.files.own },
+  { owner: 'Managed', files: FACTS.files.managed },
+  { owner: 'Generated', files: FACTS.files.generated },
+]
+
+/** What each file the package writes is for, beside it on the page's screen. `backend.ts` has its three lines (HOME_WIRES). */
+export const HOME_FILE_USES: Readonly<Record<string, { what: string, how: string }>> = {
+  'convex.config.ts': { what: 'Mounts the components your backend runs on: the package\'s own, the rate limiter, workflows and the work queue.', how: 'To mount one of yours, delete the first line and the file is yours.' },
+  'auth.config.ts': { what: 'Tells the database which sign-in to trust, so every function knows who is calling.', how: 'It reads your paths and keeps itself up to date.' },
+  'http.ts': { what: 'Serves the routes other services call: sign-in, billing and email webhooks, the AI stream and files.', how: 'It is two lines. The routes are in the package.' },
+  'config.generated.ts': { what: 'Your paths, brand and labels, copied from nuxt.config and app.config, and the types of your tables.', how: 'Change the config, and the module rewrites it.' },
+  'api.lock.json': { what: 'Every public function you deploy, with a hash of what it takes and returns, and who may call it.', how: 'You commit it, so a change to your API is a line in a pull request.' },
+}
+
+/** What each owner's files hold: for the Markdown, since the page has the files open. */
+export const HOME_FILE_NOTES: Readonly<Record<HomeFiles['owner'], string>> = {
+  Yours: 'The star deploys the package\'s functions; defineBackend configures them.',
+  Managed: 'The CLI rewrites them when the package changes them, or when your app starts or stops streaming AI text.',
+  Generated: 'Your paths, brand and labels, and the list of functions you deploy.',
+}
+
+/** What the star export's functions are for, each group with the manifest's domains in it. */
+export const FUNCTION_GROUPS: ReadonlyArray<{ name: string, short: string, domains: ReadonlyArray<keyof typeof FACTS.functions> }> = [
+  { name: 'Billing and credits', short: 'Billing', domains: ['billing'] },
+  { name: 'Email and notifications', short: 'Email', domains: ['email', 'notifications'] },
+  { name: 'Access and waitlist', short: 'Access', domains: ['access', 'waitlist'] },
+  { name: 'Sign-in and accounts', short: 'Sign-in', domains: ['auth', 'account'] },
+  { name: 'Activity and referrals', short: 'Activity', domains: ['events', 'referrals'] },
+  { name: 'Admin console', short: 'Admin', domains: ['admin'] },
+  { name: 'AI, flags and limits', short: 'AI and flags', domains: ['ai', 'flags', 'limits', 'webhooks'] },
+  { name: 'Files and presence', short: 'Files', domains: ['storage', 'presence'] },
 ]
 
 /** How many public functions the star export deploys. */
-export const HOME_FUNCTIONS = FACTS.functions
+export const HOME_FUNCTIONS = Object.values(FACTS.functions).reduce((sum, count) => sum + count, 0)
 
-/** One line of `backend.ts` at work: what the counter shows while the line is lit. */
+/** One line of `backend.ts` at work: what the screen beside the file shows while the line is lit. */
 export interface HomeWire {
   /** The line of code, as the file has it. */
   line: string
+  /** What the line is about, in a word. */
+  tab: string
   count: number
   unit: string
   what: string
+  /** What it brings, part by part: a group of functions with its size, or a name an app writes with what it does. */
+  parts: ReadonlyArray<{ name: string, count: number } | { name: string, what: string }>
 }
 
 /** The three lines of `backend.ts`, in the file's order. */
 export const HOME_WIRES: readonly HomeWire[] = [
-  { line: 'export * from \'nuxt-backend/api\'', count: HOME_FUNCTIONS, unit: 'functions', what: 'Deployed under your own names, ready to call from a page.' },
-  { line: 'export const backend = defineBackend(config)', count: 1, unit: 'call', what: 'Sets the paths, the brand and the labels. Add a key to turn on billing or AI.' },
-  { line: 'export const { user, member, admin } = backend.functions', count: 3, unit: 'builders', what: 'For your own functions, each named for who may call it.' },
+  {
+    line: 'export * from \'nuxt-backend/api\'',
+    tab: 'Functions',
+    count: HOME_FUNCTIONS,
+    unit: 'functions',
+    what: 'Written for you and deployed with your app. Pages call them for the person signed in, and a line says who else may.',
+    parts: FUNCTION_GROUPS.map(({ name, domains }) => ({ name, count: domains.reduce((sum, domain) => sum + FACTS.functions[domain], 0) })),
+  },
+  {
+    line: 'export const backend = defineBackend(config)',
+    tab: 'Setup',
+    count: 1,
+    unit: 'call',
+    what: 'Your paths, brand and labels are in it already. Add a key to turn on more.',
+    parts: [
+      { name: 'billing', what: 'Plans, credits and checkout' },
+      { name: 'ai', what: 'Model calls paid in credits' },
+      { name: 'access', what: 'Who may sign up, and when' },
+      { name: 'flags', what: 'Flags of your own' },
+      { name: 'limits', what: 'How often a person may write' },
+      { name: 'hooks', what: 'Your code, when something happens' },
+    ],
+  },
+  {
+    line: 'export const { user, member, admin } = backend.functions',
+    tab: 'Builders',
+    count: 3,
+    unit: 'builders',
+    what: 'For the functions you write, each named for who may call them.',
+    parts: [
+      { name: 'user', what: 'Anyone signed in' },
+      { name: 'member', what: 'A member of the active workspace' },
+      { name: 'admin', what: 'An administrator' },
+    ],
+  },
 ]
 
 /** The billing providers, in the registry's order. The first is what an app gets unless it picks another; the docs call the rest experimental. */
@@ -190,8 +258,8 @@ export interface HomeProviderRow {
 const PROVIDER_WORDS = {
   pause: { name: 'Pause a subscription', words: { 'until-date': 'Until a date', 'until-resumed': 'Until resumed', 'none': 'No' } },
   refunds: { name: 'Refunds', words: { partial: 'Any amount', full: 'Whole orders', none: 'No' } },
-  invoices: { name: 'Invoices', words: { link: 'Hosted page', pdf: 'PDF', none: 'By email only' } },
-  meters: { name: 'Bill usage past the credits', words: { true: 'Yes', false: 'No' } },
+  invoices: { name: 'Invoices', words: { link: 'Hosted page', pdf: 'PDF', none: 'By email' } },
+  meters: { name: 'Usage billing past the credits', words: { true: 'Yes', false: 'No' } },
   currencies: { name: 'Several currencies', words: { true: 'Yes', false: 'No' } },
 } as const satisfies Record<string, { name: string, words: Record<string, string> }>
 
@@ -246,13 +314,13 @@ export const HOME_AGENT_TOOLS: readonly HomeAgentTool[] = [
   },
   {
     title: 'An MCP server for your project',
-    body: 'It runs on your machine, shows a plan before it writes, and writes only once you agree.',
+    body: 'It runs on your machine, shows you the plan, and writes once you agree.',
     parts: [{ label: 'Reads', items: HOME_MCP_TOOLS.reads }, { label: 'Asks first', items: HOME_MCP_TOOLS.writes }],
     link: { to: '/docs/start/agents#the-developer-mcp-server', label: 'Developer MCP server' },
   },
   {
     title: 'Docs an agent can read',
-    body: 'Every page is Markdown too, llms.txt lists them, and an MCP server searches them with no sign-in.',
+    body: 'Every page comes as Markdown. llms.txt lists them all, and an open MCP server searches them.',
     parts: [{ label: 'On this site', items: ['/llms.txt', '/llms-full.txt', '/sitemap.md'] }],
     link: { to: '/docs/start/agents/docs-for-agents', label: 'Docs for agents' },
   },

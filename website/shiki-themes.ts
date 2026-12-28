@@ -21,24 +21,24 @@
 // passes the objects directly and casts the narrower type away.
 
 /** The well a code block sits in, per theme: `--sink`. */
-export const CODE_GROUND = { light: '#dfe5e0', dark: '#070a08' } as const
+export const CODE_GROUND = { light: '#e9ecea', dark: '#0a120d' } as const
 
 export const codeInk = {
   light: {
-    fg: '#171d19', //    13.39:1: --ink
-    dim: '#353d38', //    8.75:1: identifiers (zinc-700)
-    punct: '#454f48', //  6.66:1: punctuation and operators
-    faint: '#525c55', //  5.44:1: comments (--ink-faint in a well)
-    warn: '#5e4800', //   6.83:1: keywords (amber-600)
-    ok: '#025727', //     6.86:1: strings (green-600)
-    okAlt: '#116632', //  5.53:1: numbers (green-500)
-    err: '#8d2423', //    6.82:1: invalid and deleted (red-600)
+    fg: '#101512', //    15.51:1: --ink
+    dim: '#2b322e', //    11.04:1: identifiers
+    punct: '#424a45', //  7.68:1: punctuation and operators
+    faint: '#5b635d', //  5.21:1: comments (--ink-faint in a well)
+    warn: '#963800', //   6.17:1: keywords (amber-600)
+    ok: '#01662c', //     6.01:1: strings (green-600)
+    okAlt: '#007936', //  4.66:1: numbers (green-500)
+    err: '#ac0311', //    6.36:1: invalid and deleted (red-600)
   },
   dark: {
     fg: '#e7ece8', //    16.63:1: --ink
     dim: '#c5cec8', //   12.35:1: identifiers
     punct: '#a3ada6', //  8.60:1: punctuation and operators (--ink-dim)
-    faint: '#8f9992', //  6.76:1: comments (--ink-faint in a well)
+    faint: '#98a29b', //  7.22:1: comments (a step over --ink-faint, for the lit top of the glass)
     warn: '#facc15', //  12.99:1: keywords (amber-400)
     ok: '#4ade80', //    11.41:1: strings (green-400)
     okAlt: '#86efac', // 14.16:1: numbers (green-300)

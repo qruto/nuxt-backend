@@ -1,20 +1,23 @@
 <script setup lang="ts">
+import { INSTALL_COMMAND } from '~~/shared/console'
 import { SHIP } from '~~/shared/pixels'
 import { SITE } from '~~/shared/site'
 
 /**
  * The closing: one screen from edge to edge, the send-off in lit letters
  * (shared/site.ts) with the cursor waiting after it, the install line, and
- * at the foot of the glass a ship that sails in as the page scrolls. The
- * hero holds the page's one GO key, so the key here is metal.
+ * at the foot of the glass a container ship that sails across, over and over,
+ * a dot at a time. It moves for as long as it is in sight, so a press drops
+ * its anchor. The hero holds the page's one GO key, so the key here is of the glass.
  */
+const anchored = ref(false)
 </script>
 
 <template>
   <section class="w-full pt-10 lg:pt-16">
-    <div class="lcd lcd-bare lcd-cast overflow-hidden">
-      <div class="relative mx-auto grid max-w-(--ui-container) justify-items-center gap-8 px-4 pt-20 text-center sm:px-6 lg:px-8 lg:pt-28">
-        <h2 class="text-[clamp(2.5rem,8.4vw,7rem)] leading-[0.86] text-balance">
+    <div class="lcd lcd-bare">
+      <div class="relative mx-auto grid max-w-(--ui-container) justify-items-center gap-9 px-4 pt-20 text-center sm:px-6 lg:px-8 lg:pt-28">
+        <h2 class="px-big text-[clamp(2.5rem,8.4vw,7rem)] leading-[0.86] text-balance">
           <span
             v-for="(line, index) in SITE.closing"
             :key="line"
@@ -25,34 +28,46 @@ import { SITE } from '~~/shared/site'
           /></span>
         </h2>
         <p class="max-w-[58ch] font-sans text-base text-(--lcd-ink) text-pretty sm:text-lg">
-          The first <code>nuxt-backend dev</code> writes the backend's files and fills in the environment for you.
-          Open the app and sign in with the code in your terminal.
+          <code>nuxt-backend dev</code> writes the backend's files and sets up the environment. Open the app, and sign
+          in with the code from your terminal.
         </p>
-        <PmChoice
-          labels
-          class="k-soft -mb-5 justify-center"
-        />
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          <HomeCommandSlot />
-          <Key to="/docs/start/quickstart">
+        <div class="grid max-w-full justify-items-center gap-6">
+          <HomeCommandLine
+            :command="INSTALL_COMMAND"
+            name="install command"
+            class="text-3xl sm:text-4xl"
+            large
+          />
+          <Key
+            to="/docs/start/quickstart"
+            class="[--k-h:46px] [--k-px:22px] [--k-r:var(--r-sm)]"
+          >
             Get started
           </Key>
         </div>
       </div>
 
-      <div
-        class="relative pt-14 [--dot:clamp(5px,0.72vw,10px)] lg:pt-20"
-        aria-hidden="true"
-      >
-        <HomePixels
-          :icon="SHIP"
-          class="sail relative mx-auto block w-[calc(var(--dot)*44)]"
-        />
-        <!-- The sea: rows of the ship's own pixels, thinner as it deepens. -->
-        <div class="grid gap-[calc(var(--dot)*0.6)] pb-10">
-          <div class="h-[calc(var(--dot)*0.9)] bg-[repeating-linear-gradient(90deg,var(--ok-lit)_0_calc(var(--dot)*0.9),transparent_0_var(--dot))]" />
-          <div class="h-[calc(var(--dot)*0.9)] bg-[repeating-linear-gradient(90deg,transparent_0_calc(var(--dot)*4),var(--ok-lit)_0_calc(var(--dot)*4.9),transparent_0_calc(var(--dot)*7))] opacity-60" />
-          <div class="h-[calc(var(--dot)*0.9)] bg-[repeating-linear-gradient(90deg,var(--ok-lit)_0_calc(var(--dot)*0.9),transparent_0_calc(var(--dot)*11))] opacity-40" />
+      <div class="@container relative pt-14 [--dot:clamp(5px,0.72vw,10px)] lg:pt-20">
+        <button
+          type="button"
+          class="sail block w-[calc(var(--dot)*44)] cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-(--ok-lit)"
+          aria-label="Stop the ship"
+          :aria-pressed="anchored"
+          @click="anchored = !anchored"
+        >
+          <HomePixels
+            :icon="SHIP"
+            class="block w-full"
+          />
+        </button>
+        <!-- The sea: rows of the ship's own pixels, thinner as it deepens, each running back at its own pace. -->
+        <div
+          class="grid gap-[calc(var(--dot)*0.6)] pb-10 [&>*]:h-[calc(var(--dot)*0.9)]"
+          aria-hidden="true"
+        >
+          <div class="bg-[repeating-linear-gradient(90deg,var(--ok-lit)_0_calc(var(--dot)*0.9),transparent_0_var(--dot))]" />
+          <div class="swell bg-[linear-gradient(90deg,transparent_calc(var(--dot)*4),var(--ok-lit)_0_calc(var(--dot)*4.9),transparent_0)] bg-[length:var(--run)_100%] opacity-60 [--run:calc(var(--dot)*7)]" />
+          <div class="swell bg-[linear-gradient(90deg,var(--ok-lit)_calc(var(--dot)*0.9),transparent_0)] bg-[length:var(--run)_100%] opacity-40 [--dots:11] [--run:calc(var(--dot)*11)] [--swell:8s]" />
         </div>
       </div>
     </div>

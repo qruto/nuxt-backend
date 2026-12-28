@@ -6,8 +6,10 @@
 // ranks them again by weight, and keeps the best. The weights load with the
 // first search: their table of generated sections (shared/docs-routes.ts)
 // would otherwise sit in every page's initial JavaScript. It offers no
-// theme: the scheme is the operating system's.
+// theme: the scheme is the operating system's. It opens as a screen, and the
+// one in the header flies into it (assets/css/flights.css).
 import type { ContentNavigationItem, PageCollections } from '@nuxt/content'
+import { promiseTimeout, useTimeoutFn } from '@vueuse/core'
 
 const props = defineProps<{
   navigation?: ContentNavigationItem[]
@@ -45,13 +47,38 @@ const search: Search | undefined = searchSections && (async (query, options) => 
   return rankByWeight(sections, limit)
 })
 
-if (useFts) {
-  const { open } = useContentSearch()
-  watch(open, (value) => {
-    if (value && searchStatus.value === 'idle') {
-      init()
-    }
+const { open } = useContentSearch()
+
+// The flight between the two: every way to open or close the search sets
+// `open`, so it is caught there, put back until the browser has its picture
+// of the page as it is, and set again inside the view transition.
+let flying = false
+watch(open, (value) => {
+  if (flying || !document.startViewTransition || prefersStill()) return
+  const { dataset } = document.documentElement
+  flying = true
+  open.value = !value
+  dataset.searchFlight = ''
+  const flight = document.startViewTransition(async () => {
+    open.value = value
+    // The dialog's own code loads the first time it opens.
+    for (let wait = 0; wait < 40 && !!document.querySelector('.search-screen') !== value; wait++) await promiseTimeout(10)
   })
+  // A page change takes the flight over: the search is open or shut all the same.
+  flight.ready.catch(() => {})
+  flight.finished.finally(() => {
+    flying = false
+    delete dataset.searchFlight
+  })
+}, { flush: 'sync' })
+
+if (useFts) {
+  // Once the screen has come on: opening the index is work for the main
+  // thread, and the first frames are the animation's.
+  const { start } = useTimeoutFn(() => {
+    if (searchStatus.value === 'idle') init()
+  }, 600, { immediate: false })
+  watch(open, value => value && start())
 }
 
 const links = computed(() => useFts
@@ -72,5 +99,12 @@ const links = computed(() => useFts
     :links="links"
     :navigation="navigation"
     :color-mode="false"
+    placeholder="Search the docs"
+    :ui="{
+      modal: 'search-screen lcd lcd-page menu [--lcd-cast:0_24px_60px_light-dark(rgb(13_38_32/0.14),rgb(0_0_0/0.45))] fixed! top-3 -translate-y-0! origin-top will-change-transform sm:top-[9dvh] divide-(--ok-lit)/18',
+      input: 'h-16 [&>input]:h-16 [&>input]:font-(family-name:--font-lcd) [&>input]:text-2xl [&>input]:font-bold [&>input]:tracking-[0.04em] [&>input]:text-(--ok-lit) [&>input]:caret-(--ok-lit) [&>input]:placeholder:text-(--ok-lit)/55',
+      label: 'stamp text-(--lcd-ink)!',
+      itemLabel: 'text-base',
+    }"
   />
 </template>

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // Docus 5.15.0's AppHeader (test/docs/docus-copies.test.ts pins the
-// source), changed: every control looks like what it does. From lg up the
-// places (Docs, Playground) are lettering beside the logo, the search is a
-// screen in the middle, and the right side holds the package manager, the
-// release and GitHub; below lg a drawer carries them. There is no
+// source), changed: every control looks like what it does, and what does the
+// same looks the same. A place to go is lettering (Docs, Playground, GitHub),
+// what opens a list to choose from is a key (the package manager, the
+// release), and where a reader writes is a well (the search). From lg up the
+// places stand beside the logo, the search in the middle and the keys at the
+// right; below lg a drawer carries them. There is no
 // light/dark toggle: the scheme is the operating system's. The menu toggle
 // is the site's IconMenuToggle, which says whether the menu is open
 // (`aria-expanded`) and moves with the site's motion. A status region says
@@ -54,7 +56,7 @@ const { announcement } = usePackageManager()
         />
       </template>
 
-      <UContentSearchButton class="lg:hidden" />
+      <UContentSearchButton class="search-field lg:hidden" />
     </template>
 
     <template #toggle="{ open, toggle }">

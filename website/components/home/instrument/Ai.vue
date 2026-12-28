@@ -1,40 +1,56 @@
 <script setup lang="ts">
 /**
- * An answer paid for in credits: send the prompt in the composer, the words
- * stream onto the screen, and the credits are taken when they end. The
- * composer then holds the next prompt.
+ * AI inside a page of someone's app: a note, and three things a model can do
+ * to it. Press one and the call goes through the package's four checks,
+ * then the answer streams over the note, word by word, and the person's
+ * credits pay for it.
  */
-const CHAT = [
-  { prompt: 'Caption the last panel.', answer: 'The rain stops. Every light on the server rack is green, and for once nobody is on call.' },
-  { prompt: 'Name the episode.', answer: 'The night the pager stayed quiet.' },
-].map(turn => ({ ...turn, words: turn.answer.split(' ') }))
+const NOTE = 'The rain stops at four. Every light on the rack is green, and the night shift is having tea.'
+const ACTIONS = [
+  { name: 'Shorten', icon: 'i-lucide-scissors', answer: 'Dry by four. All green. Tea time.' },
+  { name: 'In French', icon: 'i-lucide-languages', answer: 'La pluie cesse à quatre heures. Tous les voyants sont verts, et l\'équipe de nuit prend le thé.' },
+  { name: 'Name it', icon: 'i-lucide-type', answer: 'Tea at four, and every light green' },
+] as const
+const CHECKS = ['Person', 'Rate', 'Budget', 'Credits'] as const
 const COST = 2
-const at = ref(0)
-const turn = computed(() => CHAT[at.value]!)
-const next = computed(() => CHAT[(at.value + 1) % CHAT.length]!)
-const shown = ref(CHAT[0]!.words.length)
-const said = ref('')
-const { run } = useSequence()
-const done = computed(() => shown.value >= turn.value.words.length)
+const words = (text: string) => text.split(' ')
+const longest = [NOTE, ...ACTIONS.map(action => action.answer)].reduce((a, b) => a.length > b.length ? a : b)
 
-function stream(announce: boolean) {
-  const { words, answer } = turn.value
+const at = ref<number>()
+const before = ref(NOTE)
+const passed = ref(0)
+const shown = ref(0)
+const credits = ref(118)
+const said = ref('')
+const busy = ref(false)
+const { run } = useSequence()
+const answer = computed(() => at.value === undefined ? '' : ACTIONS[at.value]!.answer)
+/** The answer as far as it has streamed, and what is still under it. */
+const fresh = computed(() => words(answer.value).slice(0, shown.value).join(' '))
+const old = computed(() => busy.value || at.value === undefined ? words(before.value).slice(shown.value).join(' ') : '')
+
+function ask(index: number, announce = true) {
+  before.value = at.value === undefined ? NOTE : answer.value
+  at.value = index
+  passed.value = 0
   shown.value = 0
+  busy.value = true
   said.value = ''
+  const reply = words(ACTIONS[index]!.answer)
+  const start = 260 + CHECKS.length * 170
   run([
-    ...words.map((_, index) => [450 + index * 110, () => (shown.value = index + 1)] as const),
-    [500 + words.length * 110, () => {
-      if (announce) said.value = `${answer} ${COST} credits charged.`
+    ...CHECKS.map((_, check) => [260 + check * 170, () => (passed.value = check + 1)] as const),
+    ...reply.map((_, word) => [start + word * 95, () => (shown.value = word + 1)] as const),
+    [start + reply.length * 95 + 120, () => {
+      busy.value = false
+      credits.value -= COST
+      if (announce) said.value = `${ACTIONS[index]!.answer} ${COST} credits charged, ${credits.value} left.`
     }],
   ])
 }
-function send() {
-  at.value = (at.value + 1) % CHAT.length
-  stream(true)
-}
 
 const root = useTemplateRef<HTMLElement>('root')
-usePlayOnce(root, { blank: () => (shown.value = 0), play: () => stream(false) })
+usePlayOnce(root, { blank: () => {}, play: () => ask(0, false) })
 </script>
 
 <template>
@@ -44,42 +60,56 @@ usePlayOnce(root, { blank: () => (shown.value = 0), play: () => stream(false) })
   >
     <HomeInstrumentShell :said="said">
       <Lcd
-        label="AI"
-        class="lcd-warn content-between gap-6"
+        label="A note, and what AI does to it"
+        class="lcd-hue grid-rows-[auto_1fr_auto] gap-7! p-6! sm:p-8!"
       >
-        <p class="px text-xl leading-none">
-          &gt; {{ turn.prompt }}
-        </p>
-        <p class="min-h-32 text-[clamp(1.7rem,3vw,2.4rem)] leading-[1.02]">
-          <span
-            v-for="(word, index) in turn.words"
-            :key="`${at}-${index}`"
-            class="px"
-            :class="{ invisible: index >= shown }"
-          >{{ word }}{{ ' ' }}</span>
-        </p>
-        <p class="lcd-row">
-          <span class="pxled" />
-          <span class="px text-xl leading-none">{{ done ? `${COST} credits charged` : `${COST} credits held` }}</span>
+        <!-- The gates a call goes through, before any model hears of it. -->
+        <ol class="grid grid-cols-4 gap-2 text-xs text-(--lcd-ink) sm:text-sm">
+          <li
+            v-for="(check, index) in CHECKS"
+            :key="check"
+            class="grid gap-2"
+          >
+            <span
+              class="slot h-2.5 [--slot-r:3px]"
+              :class="{ 'bg-(--c)!': index < passed || !busy }"
+            />{{ check }}
+          </li>
+        </ol>
+        <div class="grid content-center text-[clamp(2rem,3.5vw,3.1rem)] leading-[0.98] *:[grid-area:1/1]">
+          <p>
+            <span class="px">{{ fresh }}</span><span
+              v-if="busy"
+              class="caret"
+              aria-hidden="true"
+            />{{ ' ' }}<span class="px opacity-40 [--px-glow:none]">{{ old }}</span>
+          </p>
+          <!-- The longest answer keeps the screen its size. -->
+          <p
+            class="px invisible"
+            aria-hidden="true"
+          >
+            {{ longest }} {{ longest.slice(0, 24) }}
+          </p>
+        </div>
+        <p class="flex items-baseline justify-between gap-4">
+          <span class="px text-xl leading-none">{{ busy ? `${COST} credits held` : at === undefined ? 'Your user\'s note' : `${ACTIONS[at]!.name}: ${COST} credits` }}</span>
+          <span class="text-sm text-(--lcd-ink) tabular-nums">{{ credits }} left</span>
         </p>
       </Lcd>
       <template #keys>
-        <div class="slot slot-pill flex w-full items-center gap-3 py-1.5 ps-5 pe-1.5">
-          <span
-            class="min-w-0 flex-1 truncate"
-            :class="{ 'text-(--ink-dim)': !done }"
-          >{{ done ? next.prompt : 'Answering' }}</span>
+        <div class="bank">
           <Key
-            class="w-10 px-0! [--k-r:999px]"
-            :aria-label="`Send: ${next.prompt}`"
-            :loading="!done"
-            @click="send"
+            v-for="(action, index) in ACTIONS"
+            :key="action.name"
+            :pressed="busy && at === index"
+            :disabled="busy && at !== index"
+            @click="ask(index)"
           >
             <UIcon
-              v-if="done"
-              name="i-lucide-arrow-up"
-              class="size-4.5"
-            />
+              :name="action.icon"
+              class="size-4 max-sm:hidden"
+            />{{ action.name }}
           </Key>
         </div>
       </template>

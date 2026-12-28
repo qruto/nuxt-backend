@@ -1,6 +1,6 @@
 // THE PACKAGE MANAGER A READER RUNS. The docs write every command the way
-// npm spells it; the build turns each bash block whose commands all convert
-// into a block that carries pnpm, yarn and bun too (shared/pm-blocks.ts),
+// npm spells it; the build turns each bash block it can convert into one that
+// carries every other package manager's form too (shared/pm-blocks.ts),
 // and the reader picks one in the header, the drawer or on any block
 // (components/PmChoice.vue). What this file holds:
 //
@@ -13,7 +13,8 @@
 //
 // No Node imports: the client imports the constants, the build the rest.
 
-export const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const
+/** Every package manager Nuxt's own CLI installs a module with, in its order (`nuxt module add --packageManager`). */
+export const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun', 'deno', 'aube', 'nub', 'upm'] as const
 
 export type PackageManager = typeof PACKAGE_MANAGERS[number]
 
@@ -44,7 +45,23 @@ export const PM_TAG = 'pm-code'
  * manager: components/PmRun.vue letters it, and a command written with
  * `npx` is copied with it (`runWith`).
  */
-export const RUNNERS: Record<PackageManager, string> = { npm: 'npx', pnpm: 'pnpm', yarn: 'yarn', bun: 'bunx' }
+export const RUNNERS: Record<PackageManager, string> = { npm: 'npx', pnpm: 'pnpm', yarn: 'yarn', bun: 'bunx', deno: 'deno x', aube: 'aubx', nub: 'nubx', upm: 'upx' }
+
+/**
+ * How a manager spells what the others spell differently: what fetches a
+ * binary the app does not have, what runs a script (none: by its name alone,
+ * unless the manager has a command of that name), and its flags for a dev
+ * and for an exact dependency.
+ */
+const DIALECT: Record<OtherPackageManager, { fetch: string, run?: string, dev: string, exact: string }> = {
+  pnpm: { fetch: 'pnpm dlx', dev: '-D', exact: '-E' },
+  yarn: { fetch: 'yarn dlx', dev: '-D', exact: '-E' },
+  bun: { fetch: 'bunx', run: 'bun run', dev: '-d', exact: '--exact' },
+  deno: { fetch: 'deno x', run: 'deno task', dev: '-D', exact: '--save-exact' },
+  aube: { fetch: 'aubx', run: 'aube run', dev: '-D', exact: '-E' },
+  nub: { fetch: 'nubx', run: 'nub run', dev: '-D', exact: '-E' },
+  upm: { fetch: 'upx', run: 'upm run', dev: '--dev', exact: '--exact' },
+}
 
 /** An `npx <installed binary> …` line as `pm` runs it. */
 export const runWith = (pm: PackageManager, command: string): string => command.replace(/^npx/, RUNNERS[pm])
@@ -159,9 +176,14 @@ const PACKAGE = /^(?:@[^/@\s]+\/)?[^@\s]+(?:@(.+))?$/
 function packageArguments(args: string[], pm: OtherPackageManager): string[] | null {
   const out: string[] = []
   for (const arg of args) {
-    if (arg === '-D' || arg === '--save-dev') out.push(pm === 'bun' ? '-d' : '-D')
-    else if (arg === '-E' || arg === '--save-exact') out.push(pm === 'bun' ? '--exact' : '-E')
+    if (arg === '-D' || arg === '--save-dev') out.push(DIALECT[pm].dev)
+    else if (arg === '-E' || arg === '--save-exact') out.push(DIALECT[pm].exact)
     else if (isFlag(arg)) return null
+    // Deno adds from npm and from JSR, and from no address.
+    else if (pm === 'deno') {
+      if (arg.includes('://')) return null
+      out.push(`npm:${arg}`)
+    }
     else out.push(arg)
   }
   return out
@@ -172,7 +194,8 @@ function runScript(script: string | undefined, rest: string[], pm: OtherPackageM
   if (!script || isFlag(script)) return null
   if (rest.length && rest[0] !== '--') return null
   const args = rest.slice(1)
-  if (pm === 'bun') return ['bun', 'run', script, ...args]
+  const { run } = DIALECT[pm]
+  if (run) return [run, script, ...args]
   return BUILTINS.has(script) ? [pm, 'run', script, ...args] : [pm, script, ...args]
 }
 
@@ -197,10 +220,13 @@ function convertNpm(args: string[], pm: OtherPackageManager): string[] | null {
     if (!initializer || isFlag(initializer)) return null
     const match = PACKAGE.exec(initializer)
     if (!match) return null
+    // upm hands `create` to npm itself.
+    if (pm === 'upm') return ['upm', 'create', ...rest]
     // npm needs `--` before the initializer's own flags; the others pass
     // everything after it straight through.
     const at = more.indexOf('--')
     const passed = at === -1 ? more : [...more.slice(0, at), ...more.slice(at + 1)]
+    if (pm === 'deno') return ['deno', 'create', `npm:${initializer}`, ...(passed.some(isFlag) ? more : passed)]
     if (pm !== 'yarn') return [pm, 'create', initializer, ...passed]
     // `yarn create` takes no version: it always runs the latest.
     const version = match[1]
@@ -214,10 +240,9 @@ function convertNpm(args: string[], pm: OtherPackageManager): string[] | null {
 function convertNpx(args: string[], pm: OtherPackageManager): string[] | null {
   const [bin, ...rest] = args
   if (!bin || isFlag(bin) || !PACKAGE.test(bin)) return null
-  if (LOCAL_BINS.has(bin)) return pm === 'bun' ? ['bunx', bin, ...rest] : [pm, bin, ...rest]
-  // Anything else npx downloads and runs: a version pinned, or a tool the
-  // app does not depend on (`npx skills add …`).
-  return pm === 'bun' ? ['bunx', bin, ...rest] : [pm, 'dlx', bin, ...rest]
+  // Anything but the app's own npx downloads and runs: a version pinned, or a
+  // tool the app does not depend on (`npx skills add …`).
+  return [LOCAL_BINS.has(bin) ? RUNNERS[pm] : DIALECT[pm].fetch, bin, ...rest]
 }
 
 /** A line as it reads for `pm`, `changed` when a command in it did; null when it cannot say. */
@@ -280,13 +305,13 @@ export function convertCommand(code: string, pm: PackageManager): string | null 
   return convertLines(code.split('\n'), pm)?.join('\n') ?? null
 }
 
-/** A block for every other package manager, or null unless every one of them converts. */
+/**
+ * A block for every other package manager, or null when it converts for none.
+ * One that cannot run it (`yarn create` takes no version, Deno adds no
+ * address) keeps npm's form, which works in every project.
+ */
 export function convertBlock(lines: readonly string[]): Record<OtherPackageManager, string[]> | null {
-  const out = {} as Record<OtherPackageManager, string[]>
-  for (const pm of OTHER_PACKAGE_MANAGERS) {
-    const converted = convertLines(lines, pm)
-    if (!converted) return null
-    out[pm] = converted
-  }
-  return out
+  const converted = OTHER_PACKAGE_MANAGERS.map(pm => [pm, convertLines(lines, pm)] as const)
+  if (converted.every(([, block]) => !block)) return null
+  return Object.fromEntries(converted.map(([pm, block]) => [pm, block ?? [...lines]])) as Record<OtherPackageManager, string[]>
 }

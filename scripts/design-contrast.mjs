@@ -53,6 +53,8 @@ const SCOPES = {
 }
 
 const TEXT = 4.5
+/** WCAG 1.4.3: text from 24px up. */
+const LARGE = 3
 /** WCAG 1.4.11: a focus ring is a UI component, 3:1 against what is next to it. */
 const UI = 3
 
@@ -77,9 +79,18 @@ export const PAIRS = [
   { ink: '--on-warn', grounds: ['--warn'], min: TEXT, note: 'on a yellow fill' },
   { ink: '--on-err', grounds: ['--err'], min: TEXT, note: 'on a red fill' },
   ...['--lcd-ok', '--lcd-warn', '--lcd-err'].map(ink => ({ ink, ...LCD, note: 'LCD glyphs' })),
+  { ink: '--lcd-ok-big', ...LCD, min: LARGE, note: 'large glyphs' },
+  { ink: '--lcd-ok-soft', ...LCD, min: LARGE, note: 'a command under a title' },
   { ink: '--lcd-ink', ...LCD, note: 'reading text on the LCD' },
   { ink: '--lcd-warn', ...AMBER, note: 'glyphs on the amber LCD' },
   { ink: '--lcd-amber-ink', ...AMBER, note: 'reading text on the amber LCD' },
+  ...['cyan', 'orange', 'pink', 'red'].flatMap((hue) => {
+    const glass = { ...LCD, grounds: ['lit', 'ground', 'foot'].map(part => `--lcd-${hue}-${part}`) }
+    return [
+      { ink: hue === 'red' ? '--lcd-err' : `--lcd-${hue}`, ...glass, note: `glyphs on the ${hue} LCD` },
+      { ink: `--lcd-${hue}-ink`, ...glass, note: `reading text on the ${hue} LCD` },
+    ]
+  }),
   { ink: '--lcd-on', grounds: ['--lcd-ok', '--lcd-warn'], overlay: ['--lcd-sheen'], min: TEXT, note: 'a lit row of the LCD' },
   // A P3 screen shows the wide-gamut lit values, and the green and yellow
   // glyphs read them.

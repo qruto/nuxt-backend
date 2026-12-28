@@ -60,6 +60,33 @@
   }
 }
 
+/* A raised line that parts the ground itself into the panels of one device:
+   the frame and every line between two panels are one moulding, and each child
+   is the ground again, a hair lower. No panel is a card, so what stands in one
+   is one step deep. Its columns and rows are the grid's. */
+@utility ridge {
+  display: grid;
+  gap: var(--ridge, 8px);
+  padding: var(--ridge, 8px);
+  border-radius: calc(var(--r-lg) + var(--ridge, 8px));
+  background: linear-gradient(180deg, light-dark(#ffffff, #2b352f), light-dark(#ffffff, #1f2722));
+  box-shadow:
+    inset 0 1px 0 light-dark(#fff, rgb(190 255 214 / 0.22)),
+    0 0 0 1px light-dark(rgb(13 38 32 / 0.10), rgb(2 12 7 / 0.60)),
+    0 2px 2px light-dark(rgb(13 38 32 / 0.12), rgb(2 12 7 / 0.60)),
+    0 8px 18px light-dark(rgb(13 38 32 / 0.05), rgb(2 12 7 / 0.40));
+
+  & > * {
+    border-radius: var(--r-lg);
+    background: var(--bg);
+    box-shadow:
+      inset 0 2px 3px light-dark(rgb(13 38 32 / 0.16), rgb(2 12 7 / 0.70)),
+      inset 0 0 0 1px light-dark(rgb(13 38 32 / 0.10), rgb(2 12 7 / 0.45)),
+      inset 0 0 6px light-dark(rgb(13 38 32 / 0.06), transparent),
+      0 1px 0 light-dark(#fff, rgb(190 255 214 / 0.16));
+  }
+}
+
 /* ── Wells ──────────────────────────────────────────────────────── */
 
 /* A milled well: inputs, readouts, code. A code block that scrolls takes
@@ -169,17 +196,19 @@
    an ink that clears its bar on its own (design.md §Palette). */
 
 /* A title, raised off the metal and lit from above: a face that
-   darkens toward its foot, line by line (`lh`), a wall and a cast. The
-   shadows are the glyphs' own (`drop-shadow`): a text-shadow would lie
-   over a face painted through the text. */
+   darkens toward its foot, line by line (`lh`), a lit edge along the top of
+   every letter, a wall under it and a cast, the parts a key has. The shadows
+   are the glyphs' own (`drop-shadow`): a text-shadow would lie over a face
+   painted through the text. */
 @utility emb {
   color: transparent;
   background: linear-gradient(180deg, var(--emb-hi) 24%, var(--emb-lo) 90%) 0 0 / 100% 1lh;
   background-clip: text;
   filter:
-    drop-shadow(0 0.018em 0 var(--emb-wall))
-    drop-shadow(0 0.022em 0 var(--emb-foot))
-    drop-shadow(0 0.06em 0.06em var(--emb-cast));
+    drop-shadow(0 -0.014em 0 var(--emb-rim))
+    drop-shadow(0 0.02em 0 var(--emb-wall))
+    drop-shadow(0 0.024em 0 var(--emb-foot))
+    drop-shadow(0 0.05em 0.05em var(--emb-cast));
 }
 
 /* A small title's relief: one ink, with a wall a pixel deep. */

@@ -24,8 +24,23 @@ export const CAPABILITY_ICONS: Readonly<Record<string, readonly string[]>> = {
   hosting: icon('######### #.#.....# ######### ......... ######### #.#.....# ######### ....#.... .#######.'),
 }
 
+/** What the skills have an icon for besides the capabilities: growth, pages, a launch, a new version. */
+export const SKILL_ICONS: Readonly<Record<string, readonly string[]>> = {
+  growth: icon('....#.... ...###... ..#####.. ....#.... ....#.... .##.#.##. #..###..# #...#...# .########'),
+  ui: icon('######### #.#.#...# ######### #...#...# #...#...# #...##### #...#...# #...#...# #########'),
+  ship: icon('....##### ......### .....#### ....##.## ..###...# .###..... .##...... ##....... #........'),
+  upgrade: icon('....#.... ...###... ..#####.. .###.###. ##.....## ....#.... ...###... ..##.##.. .##...##.'),
+}
+
 /** A passkey: a key, for the sign-in instrument. */
 export const PASSKEY_ICON = icon('......... .###..... #...#.... #...##### #...#.#.# .###..#.# ......... ......... .........')
+
+/** What the copy key says (components/CopyKey.vue): two sheets, a tick, a cross. */
+export const COPY_ICONS = {
+  idle: icon('######... #....#... #..###### #..#....# #..#....# ####....# ...#....# ...#....# ...######'),
+  copied: icon('......... ........# .......## #.....##. ##...##.. .##.##... ..###.... ...#..... .........'),
+  failed: icon('......... .#.....#. ..#...#.. ...#.#... ....#.... ...#.#... ..#...#.. .#.....#. .........'),
+} as const
 
 /** A container ship under way: the closing's "Ship." */
 export const SHIP = icon(`

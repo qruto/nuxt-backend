@@ -48,6 +48,10 @@ describe('code', () => {
   it.each(['light', 'dark'] as const)('paints every token in a %s ink that clears 4.5:1', (theme) => {
     for (const [role, ink] of Object.entries(codeInk[theme])) {
       expect(contrast(ink, CODE_GROUND[theme]), role).toBeGreaterThanOrEqual(4.5)
+      // A code block's own glass (`lcd-page`), at its lightest and at its foot.
+      for (const glass of theme === 'light' ? ['--lcd-page-lit', '--lcd-page-foot'] : ['--lcd-lit', '--lcd-foot']) {
+        expect(contrast(ink, resolve(tokens, glass, theme)), `${role} on ${glass}`).toBeGreaterThanOrEqual(4.5)
+      }
     }
   })
 })

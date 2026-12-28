@@ -14,7 +14,7 @@ const path = computed(() => props.icon.flatMap((row, y) => [...row].map((dot, x)
 <template>
   <svg
     :viewBox="`0 0 ${width} ${props.icon.length}`"
-    class="shrink-0 overflow-visible text-(--glyph,var(--c,var(--ok-lit))) [filter:drop-shadow(0_0_5px_light-dark(transparent,color-mix(in_srgb,currentColor_55%,transparent)))]"
+    class="shrink-0 overflow-visible text-(--glyph,var(--c,var(--ok-lit))) dark:[filter:drop-shadow(0_0_5px_color-mix(in_srgb,var(--bloom,var(--ok-bloom))_55%,transparent))]"
     aria-hidden="true"
   >
     <path

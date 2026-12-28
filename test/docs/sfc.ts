@@ -5,6 +5,7 @@ import { compileScript, parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import * as shared from '../../website/shared/console'
 import * as home from '../../website/shared/home'
+import * as pixels from '../../website/shared/pixels'
 import * as pm from '../../website/shared/pm'
 import { read } from './helpers'
 
@@ -60,8 +61,8 @@ export function lcdRowCount(capability: string): number {
 export const npm = { modules: { '~~/shared/pm': pm }, globals: { usePackageManager: () => ({ pm: vue.ref('npm') }) } }
 
 /**
- * The homepage console (home/Console.vue), open on `capability`, and the
- * parts it is built from; `from` stands in for the page's runs. The console
+ * The homepage console (home/Doctor.vue), open on `capability`, and the
+ * parts it is built from, its command line named and no more; `from` stands in for the page's runs. The console
  * opens on the first run with something to say, else on the first of all, so
  * the other runs that have something to say are left out.
  */
@@ -69,8 +70,8 @@ export function homeConsole(capability: string, from: readonly shared.ConsoleRun
   const quiet = (run: shared.ConsoleRun) => run.lines.every(line => line.status === 'pass')
   const runs = from.filter(run => run.capability === capability || quiet(run))
     .sort((a, b) => Number(b.capability === capability) - Number(a.capability === capability))
-  const root = component('website/components/home/Console.vue', { ...npm.modules, '~~/shared/console': { ...shared, CONSOLE_RUNS: runs }, '~~/shared/home': home }, npm.globals)
-  return { root, components: { ...parts(), HomeSectionHead: component('website/components/home/SectionHead.vue') } }
+  const root = component('website/components/home/Doctor.vue', { ...npm.modules, '~~/shared/console': { ...shared, CONSOLE_RUNS: runs }, '~~/shared/home': home, '~~/shared/pixels': pixels }, npm.globals)
+  return { root, components: { ...parts(), HomeSectionHead: component('website/components/home/SectionHead.vue'), HomePixels: vue.defineComponent(() => () => vue.h('svg')), HomeCommandLine: vue.defineComponent({ props: { command: String }, setup: props => () => vue.h('code', props.command) }) } }
 }
 
 /** `root` rendered on the server, with `components` registered by name. */

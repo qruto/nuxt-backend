@@ -1,9 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-labelledby="nb-title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="64" height="64" role="img" aria-labelledby="nb-title">
   <title id="nb-title">Nuxt backend</title>
-  <!-- Single-colour mark (inherits currentColor): the plate as a 1.5px outline and the three slots as
-       solid bars. No gradients, no filters — for the footer and any one-colour use. -->
-  <rect x="1.75" y="1.75" width="40.5" height="40.5" rx="10.25" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <rect x="11" y="12" width="22" height="5" rx="2.5" fill="currentColor"/>
-  <rect x="11" y="19.5" width="22" height="5" rx="2.5" fill="currentColor"/>
-  <rect x="11" y="27" width="22" height="5" rx="2.5" fill="currentColor"/>
+  <!-- The mark in one colour, the text's. Written by scripts/generate-icons.mjs from website/shared/mark.ts. -->
+  <path fill="currentColor" d="M4 2H12V3H13V4H14V5H15V7H10V6H6V7H1V5H2V4H3V3H4zM1 8H6V10H10V8H15V13H14V14H2V13H1z"/>
 </svg>

@@ -2,9 +2,8 @@
 import { DOCS_VERSION } from '~~/shared/docs-version'
 
 /**
- * The release line these docs describe, read off a small display: green
- * once it is on npm (`DOCS_VERSION.released`), amber until then. Its menu
- * leads to the release pages and the package.
+ * The release line these docs describe, on a key with its light: green once it is on npm (`DOCS_VERSION.released`), amber until
+ * then. Its menu leads to the release pages and the package.
  */
 const { github } = useAppConfig()
 const repository = github ? github.url : undefined
@@ -31,10 +30,10 @@ const items = [
   >
     <button
       type="button"
-      class="lcd flex h-7 cursor-pointer items-center gap-1.5 px-2 [--lcd-r:7px] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--focus)"
-      :class="{ 'lcd-warn': !DOCS_VERSION.released }"
+      class="k k-nav gap-2! normal-case! tracking-normal! [--k-fs:12.5px] [--k-px:12px]"
     >
-      <span class="px text-[17px] leading-none">v{{ DOCS_VERSION.line }}</span><span class="sr-only">, {{ status }}</span>
+      <Led :tone="DOCS_VERSION.released ? 'ok' : 'warn'" />
+      <span>v{{ DOCS_VERSION.line }}</span><span class="sr-only">, {{ status }}</span>
       <UIcon
         name="i-lucide-chevron-down"
         class="size-3 opacity-70"

@@ -5,7 +5,7 @@ import { CORE_SKILL_URL, DOCS_FOR_AGENTS, skillsAddCommand, tabOf } from './agen
 import { CONSOLE_RUNS, consoleCommand, INSTALL_COMMAND } from './console'
 import { DOCS_MCP_PAGE, DOCS_MCP_URL } from './docs-mcp'
 import { DOCS_VERSION } from './docs-version'
-import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_WIRES, HOME_TALLY, inWordsCapitalized, isExperimental } from './home'
+import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILE_NOTES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_WIRES, HOME_TALLY, inWordsCapitalized, isExperimental } from './home'
 import { pageKeys, type PageKeyFields } from './page-keys'
 import { PM_NOTE, PM_TAG } from './pm'
 import { SITE } from './site'
@@ -87,16 +87,16 @@ const HOME_FILLERS: Fillers = {
   ],
   'home-console': () => [
     ['h2', {}, 'One command checks it all'],
-    ['p', {}, code('npx nuxt-backend doctor'), ` finds what is missing or set wrong before your users do: a missing webhook secret stays quiet until a customer pays. It checks the project, the deployment and the providers, can report ${HOME_FINDINGS.all} findings, and prints a fix under each. With `, code('--fix'), ' it makes the changes it can, and asks before each. With ', code('--prod'), ` it checks the production deployment, where ${HOME_FINDINGS.failProduction} findings fail the run, so a broken setup never ships from CI. `, code('--only <capability>'), ' checks one capability and ', code('--json'), ' prints the report for a script or an agent.'],
+    ['p', {}, code('npx nuxt-backend doctor'), ` checks your whole setup and names the next step. It reads the project, the deployment and the providers, can report ${HOME_FINDINGS.all} findings, and prints a fix under each. With `, code('--fix'), ' it makes the changes it can, and asks before each. With ', code('--prod'), ` it checks the production deployment, where ${HOME_FINDINGS.failProduction} findings hold a release in CI until they are cleared. `, code('--only <capability>'), ' checks one capability and ', code('--json'), ' prints the report for a script or an agent.'],
     ['ul', {}, ...CONSOLE_RUNS.map(run => item(code(consoleCommand(run)), `: ${run.lines.length} check${run.lines.length === 1 ? '' : 's'}, `, link(run.docs, `the ${run.label} docs`)))],
     ['p', {}, link('/docs/test/doctor', 'Diagnose your setup'), ' says how to read a finding, and ', link('/docs/reference/cli#doctor', 'the reference'), ' lists every check and its fix.'],
   ],
   'home-features': () => [
-    ['h2', {}, 'The parts you would rather not build'],
-    ['ul', {}, ...HOME_FEATURES.map(feature => item(link(feature.docs, feature.title), `${isExperimental(feature.capability) ? ' (experimental)' : ''}: ${feature.body} `, code(feature.code)))],
+    ['h2', {}, 'Ready on day one'],
+    ['ul', {}, ...HOME_FEATURES.map(feature => item(link(feature.docs, feature.title), `${isExperimental(feature.capability) ? ' (experimental)' : ''}: ${feature.body} `, code(HOME_CALLS[feature.capability])))],
   ],
   'home-capabilities': () => [
-    ['h2', {}, 'Every service, behind one API'],
+    ['h2', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} services, one API`],
     ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/reference/capabilities', 'capabilities'), ', each a service a client app needs, and who runs it. Your code calls the package, and the package calls the provider:'],
     ...HOME_GROUPS.flatMap((group): MinimarkNode[] => [
       ['h3', {}, group],
@@ -106,13 +106,13 @@ const HOME_FILLERS: Fillers = {
   'home-wiring': () => [
     ['h2', {}, 'One file wires it all'],
     ['p', {}, 'One line of ', code('backend/backend.ts'), ` deploys the package's ${HOME_FUNCTIONS} public functions, and pages call each as `, code('api.backend.<name>'), '. Billing and AI turn on when their key is added to ', code('defineBackend'), '. The files ', code('npx nuxt-backend init'), ' writes into ', code('backend/'), ', by who writes them after that:'],
-    ['ul', {}, ...HOME_FILES.map(({ owner, files, what }) => item(`${owner}: `, ...codeList(files), `. ${what}`))],
+    ['ul', {}, ...HOME_FILES.map(({ owner, files }) => item(`${owner}: `, ...codeList(files), `. ${HOME_FILE_NOTES[owner]}`))],
     ['p', {}, 'Its three lines of code:'],
-    ['ul', {}, ...HOME_WIRES.map(wire => item(code(wire.line), `: ${wire.count} ${wire.unit}. ${wire.what}`))],
+    ['ul', {}, ...HOME_WIRES.map(wire => item(code(wire.line), `: ${wire.count} ${wire.unit}. ${wire.what} ${wire.parts.map(part => 'count' in part ? `${part.name}: ${part.count}` : `${part.name}: ${part.what}`).join('; ')}.`))],
     ['p', {}, link('/docs/reference/configuration/project-files', 'Project files'), ' says what each holds. This is ', code('backend.ts'), ' as the starter has it:'],
   ],
   'home-providers': () => [
-    ['h2', {}, 'Choose who sells for you'],
+    ['h2', {}, 'Pick your billing provider'],
     ['p', {}, `${inWordsCapitalized(HOME_PROVIDERS.length)} billing providers, each a merchant of record: the seller in its own name, who collects and remits the sales tax. `, code('BILLING_PROVIDER'), ' picks one, and your code stays the same. What each adapter supports in code:'],
     ['ul', {}, ...HOME_PROVIDERS.map(({ id, name, standard }) => item(`${name} (${standard ? 'the default' : 'experimental'}): ${HOME_PROVIDER_ROWS.map(row => `${row.name.toLowerCase()}: ${row.cells.find(cell => cell.provider === id)!.text.toLowerCase().replace('pdf', 'PDF')}`).join('; ')}.`))],
     ['p', {}, link('/docs/build/billing/providers', 'The full matrix'), ' has every row, and marks each cell that has not run on the provider\'s sandbox yet.'],
@@ -143,7 +143,10 @@ function expand(node: MinimarkNode, fillers: Fillers): void {
 
 /** Fill one block of the homepage, its own children kept after the text. */
 function fillHome(node: MinimarkNode): void {
-  if (typeof node !== 'string') node.splice(2, 0, ...(HOME_FILLERS[node[0]]?.(node[1]) ?? []))
+  if (typeof node === 'string') return
+  // The page opens every file of the backend folder; the text shows the one an app writes.
+  if (node[0] === 'home-wiring') node.splice(2, Infinity, ...node.slice(2).filter(child => Array.isArray(child) && child[0] === 'pre').slice(0, 1) as MinimarkNode[])
+  node.splice(2, 0, ...(HOME_FILLERS[node[0]]?.(node[1]) ?? []))
 }
 
 /** The nodes of a parsed page body, or nothing when it is not one. */

@@ -32,10 +32,7 @@ const tabs = computed<ContentNavigationItem[]>(() => hoistBadges(navigation?.val
       >
         Commands
       </p>
-      <PmChoice
-        labelledby="drawer-pm"
-        labels
-      />
+      <PmChoice labelledby="drawer-pm" />
     </div>
 
     <nav aria-labelledby="drawer-tabs">

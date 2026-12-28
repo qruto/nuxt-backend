@@ -38,7 +38,7 @@ const contentTocVariants = useUIConfig('contentToc')
 
     <div
       v-else
-      class="sticky top-(--ui-header-height) hidden max-h-[calc(100vh-var(--ui-header-height))] overflow-y-auto py-8 lg:block"
+      class="sticky top-(--ui-header-height) hidden max-h-[calc(100vh-var(--ui-header-height))] overflow-y-auto -mx-4 px-4 py-8 lg:block"
     >
       <DocsAsideRightBottom standalone />
     </div>

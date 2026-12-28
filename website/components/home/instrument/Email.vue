@@ -1,32 +1,50 @@
 <script setup lang="ts">
 /**
- * Delivery: the letter as its reader gets it, on paper in both themes, and
- * the three stops it passes under it. One light travels with it, and the
- * last stop postmarks it.
+ * One email, three readers. The screen is the letter as the picked reader
+ * gets it, in their language and the app's own brand, with the key that sends
+ * it; the keys under it are the readers, each with where their copy is, live.
+ * One of them bounces. The unsubscribe link in the letter works, and the
+ * next send skips whoever pressed it.
  */
-const ADDRESS = { delivered: 'ada@example.com', bounced: 'nobody@example.com' } as const
-const outcome = ref<keyof typeof ADDRESS>('delivered')
-const stop = ref(2)
+const READERS = [
+  { name: 'Ada', address: 'ada@example.com', language: 'English', end: 'Delivered', subject: 'Your strip is ready', body: 'Every panel of Rain on glass is drawn. Read it through before you share the link.', open: 'Read it', why: 'You get this because you follow your strips.', leave: 'Unsubscribe' },
+  { name: 'Léa', address: 'lea@example.com', language: 'French', end: 'Delivered', subject: 'Votre planche est prête', body: 'Toutes les cases de Pluie sur la vitre sont dessinées. Relisez-la avant de partager le lien.', open: 'La lire', why: 'Vous recevez cet e-mail car vous suivez vos planches.', leave: 'Se désabonner' },
+  { name: 'Kai', address: 'kai@example.org', language: 'German', end: 'Bounced', subject: 'Dein Strip ist fertig', body: 'Alle Bilder von Regen am Fenster sind gezeichnet. Lies ihn durch, bevor du den Link teilst.', open: 'Lesen', why: 'Du bekommst das, weil du deinen Strips folgst.', leave: 'Abbestellen' },
+] as const
+const LANG = { English: 'en', French: 'fr', German: 'de' } as const
+/** How far a copy is: queued, sent, at its end. */
+const END = 2
+const at = ref(0)
+const reader = computed(() => READERS[at.value]!)
+const stops = ref<number[]>(READERS.map(() => END))
+const left = ref<boolean[]>(READERS.map(() => false))
 const said = ref('')
 const { run } = useSequence()
-const stops = computed(() => ['Queued', 'Sent', outcome.value === 'bounced' ? 'Bounced' : 'Delivered'])
-const failed = computed(() => outcome.value === 'bounced' && stop.value === 2)
+const moving = computed(() => stops.value.some((stop, index) => stop < END && !left.value[index]))
 
-function send(to: keyof typeof ADDRESS, announce = true) {
-  outcome.value = to
-  stop.value = 0
+const status = (index: number) => left.value[index] ? 'Unsubscribed' : ['Queued', 'Sent', READERS[index]!.end][stops.value[index]!]!
+const tone = (index: number) => left.value[index] ? 'off' : stops.value[index]! < END ? 'warn' : READERS[index]!.end === 'Bounced' ? 'err' : 'ok'
+
+function send(announce = true) {
   said.value = ''
+  stops.value = READERS.map(() => 0)
   run([
-    [700, () => (stop.value = 1)],
-    [1700, () => {
-      stop.value = 2
-      if (announce) said.value = `The email to ${ADDRESS[to]} ${to === 'bounced' ? 'bounced' : 'was delivered'}.`
+    ...READERS.flatMap((_, index) => [
+      [500 + index * 260, () => (stops.value[index] = 1)] as const,
+      [1500 + index * 420, () => (stops.value[index] = END)] as const,
+    ]).sort(([a], [b]) => a - b),
+    [2500, () => {
+      if (announce) said.value = READERS.map(({ name }, index) => `${name}: ${status(index)}`).join('. ')
     }],
   ])
 }
+function leave() {
+  left.value[at.value] = !left.value[at.value]
+  said.value = left.value[at.value] ? `${reader.value.name} is unsubscribed.` : `${reader.value.name} is back on the list.`
+}
 
 const root = useTemplateRef<HTMLElement>('root')
-usePlayOnce(root, { blank: () => (stop.value = 0), play: () => send('delivered', false) })
+usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () => send(false) })
 </script>
 
 <template>
@@ -36,74 +54,73 @@ usePlayOnce(root, { blank: () => (stop.value = 0), play: () => send('delivered',
   >
     <HomeInstrumentShell :said="said">
       <div
-        class="grid content-between gap-7"
+        class="lcd lcd-hue grid grid-rows-[auto_1fr_auto] gap-6 p-6 sm:p-8"
         role="group"
-        aria-label="Email delivery"
+        aria-label="The email"
       >
-        <div class="scheme-light relative grid gap-5 rounded-lg bg-(--surface-hi) p-6 text-(--ink) shadow-(--elev-3) sm:p-8">
-          <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-            <dt class="text-(--ink-dim)">
-              From
-            </dt>
-            <dd>Panels, hello@example.com</dd>
-            <dt class="text-(--ink-dim)">
-              To
-            </dt>
-            <dd class="wrap-anywhere">
-              {{ ADDRESS[outcome] }}
-            </dd>
-          </dl>
-          <div class="grid gap-2">
-            <p class="font-display text-2xl font-bold [font-stretch:112%]">
-              Your strip is ready
-            </p>
-            <p class="max-w-[44ch]">
-              Every panel of Rain on glass is drawn. Read it through before you share the link.
-            </p>
-          </div>
-          <span
-            class="-rotate-8 justify-self-end rounded-md border-3 px-3 py-1.5 font-display text-lg font-bold transition-[opacity,scale] duration-200 sm:absolute sm:end-8 sm:top-8"
-            :class="[failed ? 'border-(--err) text-(--err)' : 'border-(--ok) text-(--ok)', stop === 2 ? 'opacity-100' : 'scale-140 opacity-0']"
-            aria-hidden="true"
-          >{{ stops[2] }}</span>
-          <p class="border-t border-(--edge-hi) pt-3 text-xs text-(--ink-dim)">
-            You get this because you follow your strips. Unsubscribe with one click.
-          </p>
-        </div>
-        <ol class="relative flex items-center gap-3 px-1 text-sm">
-          <li
-            v-for="(name, index) in stops"
-            :key="index"
-            class="flex items-center gap-2.5"
-            :class="[index ? 'flex-1' : '', index === stop ? 'font-semibold' : 'text-(--ink-dim)']"
+        <p class="flex items-center gap-3">
+          <UIcon
+            name="i-lucide-cloud-rain"
+            class="size-6"
+          /><span class="px text-3xl leading-none">Panels</span>
+          <Key
+            size="xs"
+            class="ms-auto"
+            :loading="moving"
+            @click="send()"
           >
-            <span
-              v-if="index"
-              class="me-0.5 h-0.5 flex-1 rounded-full bg-(--edge-hi)"
-              aria-hidden="true"
-            ><span
-              class="block h-full origin-left rounded-full bg-(--ink-dim) transition-[scale] duration-500"
-              :class="index <= stop ? '' : 'scale-x-0'"
-            /></span>
-            <Led :tone="index === stop ? failed ? 'err' : 'ok' : 'off'" />{{ name }}
-          </li>
-        </ol>
+            <UIcon
+              v-if="!moving"
+              name="i-lucide-send"
+              class="size-3.5"
+            />Send
+          </Key>
+        </p>
+        <div
+          class="grid content-center justify-items-start gap-4"
+          :lang="LANG[reader.language]"
+        >
+          <p class="px text-[clamp(2rem,3.4vw,3rem)] leading-[0.9] text-balance">
+            {{ reader.subject }}
+          </p>
+          <p class="max-w-[48ch] text-(--lcd-ink) text-pretty">
+            {{ reader.body }}
+          </p>
+          <span class="k k-go normal-case! tracking-normal! [--k-fs:14px] [--k-h:38px] font-sans!">{{ reader.open }}</span>
+        </div>
+        <p
+          class="text-xs leading-relaxed text-(--lcd-ink)"
+          :lang="LANG[reader.language]"
+        >
+          {{ reader.why }}
+          <button
+            type="button"
+            class="cursor-pointer font-semibold underline underline-offset-3 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c)"
+            :aria-pressed="left[at]"
+            @click="leave"
+          >
+            {{ reader.leave }}
+          </button>
+        </p>
       </div>
       <template #keys>
-        <span class="text-sm text-(--ink-dim)">Send it to</span>
-        <Key
-          v-for="(address, key) in ADDRESS"
-          :key="key"
-          size="nav"
-          code
-          :pressed="outcome === key"
-          @click="send(key)"
+        <div
+          class="bank [--bank-h:76px]"
+          role="group"
+          aria-label="Readers"
         >
-          <UIcon
-            name="i-lucide-send"
-            class="size-3.5"
-          />{{ address }}
-        </Key>
+          <button
+            v-for="(person, index) in READERS"
+            :key="person.name"
+            type="button"
+            class="k flex-col items-start! gap-2.5! font-sans! tracking-normal! normal-case! [--k-fs:14px] [--k-px:12px]! sm:[--k-px:20px]!"
+            :aria-pressed="index === at"
+            @click="at = index"
+          >
+            <span class="flex w-full items-baseline justify-between gap-2">{{ person.name }}<span class="text-xs font-normal text-(--ink-dim) max-sm:hidden">{{ person.language }}</span></span>
+            <span class="flex items-center gap-2 text-xs font-medium sm:text-sm"><Led :tone="tone(index)" />{{ status(index) }}</span>
+          </button>
+        </div>
       </template>
     </HomeInstrumentShell>
   </div>

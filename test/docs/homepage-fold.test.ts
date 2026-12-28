@@ -39,7 +39,7 @@ describe('the console\'s fold', () => {
     wrapper.unmount()
   })
 
-  it('keeps the reader\'s choice when another key goes down, and counts the new transcript', async () => {
+  it('keeps the reader\'s choice when another capability is picked, and counts the new transcript', async () => {
     const wrapper = mountConsole()
     await wrapper.get('button[aria-controls]').trigger('click')
     await wrapper.get('input[value="email"]').setValue()

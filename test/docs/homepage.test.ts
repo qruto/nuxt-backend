@@ -17,10 +17,11 @@ import { TASK_SKILLS } from '../../src/guidance/skills'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { useCopy } from '../../website/composables/useCopy'
 import * as shared from '../../website/shared/console'
-import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SKILLS, HOME_TALLY, HOME_WIRES, inWords } from '../../website/shared/home'
+import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILE_USES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SKILLS, HOME_TALLY, HOME_WIRES, inWords } from '../../website/shared/home'
 import { CONSOLE_RUNS, CONSOLE_PHONE_ROWS, consoleCommand, consoleTranscript, foldsOnPhone, INSTALL_COMMAND, typedRows, type ConsoleRun } from '../../website/shared/console'
 import * as pixels from '../../website/shared/pixels'
 import { CAPABILITY_ICONS, PASSKEY_ICON } from '../../website/shared/pixels'
+import { CAPABILITY_MOTION } from '../../website/shared/pixel-motion'
 import { convertCommand, PACKAGE_MANAGERS, runWith } from '../../website/shared/pm'
 import { SITE } from '../../website/shared/site'
 import { withoutComments } from '../helpers/html'
@@ -125,8 +126,11 @@ async function renderConsole(capability: string, from?: readonly ConsoleRun[]): 
   return markup(await renderComponent(root, {}, components))
 }
 
-/** The command line the hero, the agents section and the closing mill in. */
-const commandSlot = () => component('website/components/home/CommandSlot.vue', { ...npm.modules, '~~/shared/console': shared }, { ...npm.globals, useCopy })
+/** The command line, as the agents section and the closing mill it in. */
+const commandLine = () => ({
+  HomeCommandLine: component('website/components/home/CommandLine.vue', npm.modules, npm.globals),
+  CopyKey: component('website/components/CopyKey.vue', { '~~/shared/pixels': pixels }, { useCopy }),
+})
 
 /** A row's text: its markup with every tag stripped, until none is left. */
 function textOf(html: string): string {
@@ -208,11 +212,9 @@ describe('the install line', () => {
 
   // Clipped, it lost the package name on every phone, and most in the
   // closing plate, which leaves it less room than the hero.
-  it('wraps where it does not fit, and the pill is as wide as its line', () => {
-    const slot = read('website/components/home/CommandSlot.vue')
-    const root = slot.match(/<template>\s*<div class="([^"]+)"/)?.[1]
-    const line = slot.match(/<code class="([^"]+)"/)?.[1]
-    expect(root?.split(' ')).toContain('inline-flex')
+  it('wraps where it does not fit', () => {
+    const source = read('website/components/home/CommandLine.vue')
+    const line = source.match(/<code\s+class="([^"]+)"/)?.[1]
     expect(line?.split(' ')).toContain('wrap-anywhere')
     expect(line?.split(' ')).not.toContain('truncate')
     expect(line).not.toMatch(/whitespace-nowrap|text-nowrap/)
@@ -227,7 +229,7 @@ describe('the install line', () => {
   })
 
   it('says how a copy went, in a status a screen reader reads once', () => {
-    expect(read('website/components/home/CommandSlot.vue')).toMatch(/role="status"/)
+    expect(read('website/components/CopyKey.vue')).toMatch(/role="status"/)
   })
 
   it('copies, or says it could not, then falls quiet', async () => {
@@ -263,7 +265,7 @@ describe('the sections around the console', () => {
     expect(source).not.toMatch(/<style\b|text-transform|\buppercase\b|letter-spacing|tracking-/)
     const classes = [...source.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, list]) => list!.split(/\s+/))
     expect(classes.filter(name => LEGACY.includes(name))).toEqual([])
-    expect(/<Lcd\b|<HomeInstrument\b/.test(source) || classes.includes('lcd'), 'shows a screen').toBe(true)
+    expect(/<Lcd\b|<HomeInstrument\b|<LazyHomeAgentSession\b/.test(source) || classes.includes('lcd'), 'shows a screen').toBe(true)
     expect(source.includes('<HomeSectionHead') || /<h2 [\s\S]*?class="px block"/.test(source), 'has its title').toBe(true)
   })
 })
@@ -279,7 +281,8 @@ describe('the features at work', () => {
   })
 
   // The code line is the docs' own call, so a rename in the API fails here.
-  it.each(HOME_FEATURES.map(feature => [feature.capability, feature] as const))('%s names a call its docs make', (_capability, { code, docs }) => {
+  it.each(HOME_FEATURES.map(feature => [feature.capability, feature] as const))('%s names a call its docs make', (capability, { docs }) => {
+    const code = HOME_CALLS[capability]
     const call = code.match(/backend\.\w+\.\w+|use\w+|definePageMeta/)?.[0]
     expect(call).toBeDefined()
     const folder = contentFile(docs).replace(/\/index\.md$/, '')
@@ -293,6 +296,20 @@ describe('the features at work', () => {
       expect(icon, name).toHaveLength(9)
       for (const row of icon) expect(row, name).toMatch(/^[#.]{9}$/)
     }
+  })
+
+  // Each moves in its own way (shared/pixel-motion.ts), through whole frames.
+  it('have a motion of their own per icon', () => {
+    expect(Object.keys(CAPABILITY_MOTION).sort()).toEqual([...CAPABILITY_NAMES].sort())
+    const played = Object.entries(CAPABILITY_MOTION).map(([name, frames]) => {
+      expect(frames.length, name).toBeGreaterThan(1)
+      for (const frame of frames) {
+        expect(frame, name).toHaveLength(9)
+        for (const row of frame) expect(row, name).toMatch(/^[#.]{9}$/)
+      }
+      return JSON.stringify(frames)
+    })
+    expect(new Set(played).size).toBe(played.length)
   })
 })
 
@@ -341,6 +358,16 @@ describe('the wiring', () => {
     expect(shown).toContain('defineBackend(config)')
   })
 
+  // The other files open in the editor too, as the starter holds them; the
+  // lock is long, so its first lines stand for it.
+  it('shows every other file as the starter holds it, and says what each is for', () => {
+    const files = HOME_FILES.flatMap(group => group.files)
+    const fences = Object.fromEntries([...page.match(/::home-wiring\n([\s\S]*?)\n::\n/)![1]!.matchAll(/```\w+ \[backend\/([^\]]+)\]\n([\s\S]*?)\n```/g)].map(([, name, code]) => [name!, code!]))
+    expect(Object.keys(fences)).toEqual(files)
+    for (const [name, code] of Object.entries(fences)) expect(read(`templates/starter/backend/${name}`), name).toContain(code.replace(/\n\s*…$/, ''))
+    expect(Object.keys(HOME_FILE_USES)).toEqual(files.filter(name => name !== 'backend.ts'))
+  })
+
   it('names every file init writes, once, and one as the app\'s own', () => {
     expect(HOME_FILES.flatMap(group => group.files).sort()).toEqual(Object.keys(BACKEND_FILE_TEMPLATES).sort())
     expect(HOME_FILES.find(group => group.owner === 'Yours')?.files).toEqual(['backend.ts'])
@@ -353,9 +380,19 @@ describe('the wiring', () => {
     expect(HOME_WIRES.at(-1)!.count).toBe(HOME_WIRES.at(-1)!.line.match(/\{([^}]*)\}/)![1]!.split(',').length)
   })
 
-  it('counts the public functions the starter\'s lock lists', () => {
+  it('counts the public functions the starter\'s lock lists, each in one group', () => {
     const lock = JSON.parse(read('templates/starter/backend/api.lock.json')) as { functions: Record<string, string> }
     expect(HOME_FUNCTIONS).toBe(Object.keys(lock.functions).length)
+    const groups = HOME_WIRES[0]!.parts.map(part => 'count' in part ? part.count : Number.NaN)
+    expect(groups.reduce((sum, count) => sum + count, 0)).toBe(HOME_FUNCTIONS)
+    expect(groups, 'the largest first').toEqual([...groups].sort((a, b) => b - a))
+  })
+
+  it('names the keys and the builders the file\'s own comments and code name', () => {
+    const code = read('templates/starter/backend/backend.ts')
+    const [, setup, builders] = HOME_WIRES
+    expect(setup!.parts.map(part => part.name)).toEqual([...code.match(/or to change one: ([^\n]+)/)![1]!.matchAll(/`(\w+)`/g)].map(([, key]) => key))
+    expect(builders!.parts.map(part => part.name)).toEqual(builders!.line.match(/\{([^}]*)\}/)![1]!.split(',').map(name => name.trim()))
   })
 })
 
@@ -367,24 +404,25 @@ describe('the providers', () => {
     expect(values).toEqual({
       'Pause a subscription': of(({ pause }) => ({ 'until-date': 'Until a date', 'until-resumed': 'Until resumed', 'none': 'No' })[pause]),
       'Refunds': of(({ refunds }) => ({ partial: 'Any amount', full: 'Whole orders', none: 'No' })[refunds]),
-      'Invoices': of(({ invoices }) => ({ link: 'Hosted page', pdf: 'PDF', none: 'By email only' })[invoices]),
-      'Bill usage past the credits': of(({ meters }) => meters ? 'Yes' : 'No'),
+      'Invoices': of(({ invoices }) => ({ link: 'Hosted page', pdf: 'PDF', none: 'By email' })[invoices]),
+      'Usage billing past the credits': of(({ meters }) => meters ? 'Yes' : 'No'),
       'Several currencies': of(({ currencies }) => currencies ? 'Yes' : 'No'),
     })
   })
 
-  it('light the default one green: the only one whose docs are not experimental', () => {
+  it('know the default one: the only one whose docs are not experimental', () => {
     for (const { id, name, standard } of HOME_PROVIDERS) expect(frontmatter(read(contentFile(`/docs/build/billing/providers/${id}`))).status !== 'experimental', name).toBe(standard)
   })
 
   // Nothing here may read as proven on a provider: the table is the code's
-  // own answer, and the page it links marks what no sandbox has run.
-  it('say the table is what the adapters support, and link the matrix that marks what has not run', () => {
+  // own answer. The four stand on one level, and one line under them says
+  // which is the default and what the docs still call experimental.
+  it('say the table is what the adapters support, link the matrix, and say what is experimental', () => {
     const source = read('website/components/home/Providers.vue').replace(/\s+/g, ' ')
     expect(source).toContain('what each adapter supports in code')
     expect(source).toContain('to="/docs/build/billing/providers"')
-    // The three that are not the default stand under one label.
-    expect(source).toMatch(/Experimental/)
+    expect(source).toMatch(/is the default\. .* are experimental\./)
+    expect(source.match(/provider\.standard/g), 'no column of its own for the default').toHaveLength(2)
   })
 })
 
@@ -450,23 +488,24 @@ describe('the closing', () => {
   })
 
   it('gets started where the hero does: the Quickstart', () => {
-    const hero = read('website/components/home/Hero.vue')
-    const go = hero.match(/<Key\s+to="([^"]+)"\s+signal="go"/)?.[1]
-    expect(go).toBe('/docs/start/quickstart')
-    expect(closing).toMatch(new RegExp(`<Key\\s+to="${go}">`))
+    const start = read('website/components/home/Hero.vue').match(/<Key\s+to="([^"]+)"/)?.[1]
+    expect(start).toBe('/docs/start/quickstart')
+    expect(closing).toMatch(new RegExp(`<Key\\s+to="${start}"`))
   })
 
-  // GO is the one primary key on a page (design.md §6): the hero's.
-  it('leaves the page\'s one GO key to the hero', () => {
+  // GO is the one primary key on a page (design.md §6): it takes the reader
+  // from the hero to the Quickstart, and what copies is a CopyKey.
+  it('leaves the page\'s one GO key to the hero\'s way in', () => {
     const lit = walk('website/components/home', ['.vue']).filter(file => /signal="go"/.test(read(file)))
     expect(lit.map(file => file.slice(file.lastIndexOf('/') + 1))).toEqual(['Hero.vue'])
+    expect(read('website/components/home/Hero.vue')).toMatch(/<Key\s+to="\/docs\/start\/quickstart"\s+signal="go"/)
     expect(read('website/components/home/Hero.vue').match(/signal="go"/g)).toHaveLength(1)
   })
 
   // The send-off is lit on the glass as the hero's title is, a line at a
   // time, with the cursor after the last.
   it('lights its title on the glass, a line at a time', async () => {
-    const html = markup(await renderComponent(component('website/components/home/ClosingCta.vue', { '~~/shared/pixels': pixels, '~~/shared/site': { SITE } }), {}, { ...parts(), HomeCommandSlot: commandSlot(), HomePixels: component('website/components/home/Pixels.vue') }))
+    const html = markup(await renderComponent(component('website/components/home/ClosingCta.vue', { '~~/shared/console': shared, '~~/shared/pixels': pixels, '~~/shared/site': { SITE } }), {}, { ...parts(), ...commandLine(), HomePixels: component('website/components/home/Pixels.vue') }))
     const title = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
     const lines = [...title.matchAll(/<span class="px block">([^<]+)</g)].map(([, text]) => text!)
     // A word joiner holds the package name together on a phone; it reads as nothing.
@@ -485,7 +524,7 @@ describe('the backend client', () => {
   it('is never loaded by the homepage, nor by the chrome around every page', () => {
     expect(blocks).toEqual(['HomeHero', 'HomeFeatures', 'HomeCapabilities', 'HomeWiring', 'HomeConsole', 'HomeProviders', 'HomeAgents', 'HomeClosingCta'])
     const reached = reachableComponents([...blocks, ...chrome], components)
-    expect([...reached.keys()]).toContain('HomeCommandSlot')
+    expect([...reached.keys()]).toContain('HomeCommandLine')
     for (const [name, file] of reached) {
       expect(name, 'a live block').not.toMatch(/^(?:DeferredBackend|Live|Demo)/)
       expect(read(file), `${name} calls for the backend client`).not.toMatch(BACKEND_CALL)
