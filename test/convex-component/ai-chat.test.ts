@@ -1062,6 +1062,49 @@ describe('knowledge search', () => {
     expect(await ragEntries(t, ada.workspaceId!, 'ready')).toHaveLength(1)
   })
 
+  test('keeps the document under a key when its replacement is removed while it is embedded', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const older = await ada.mutation(library.add, { title: 'FAQ', key: 'faq', text: 'Refunds take five days.' })
+    await drain(t)
+    let removing = ''
+    await withEmbedding(async (options, doEmbed) => {
+      if (removing) await ada.mutation(library.remove, { documentId: removing })
+      removing = ''
+      return doEmbed(options)
+    }, async () => {
+      removing = await ada.mutation(library.add, { title: 'FAQ', key: 'faq', text: 'Refunds take two days.' })
+      await drain(t)
+    })
+
+    expect((await ada.query(library.documents, { paginationOpts: firstPage })).page).toMatchObject([{ id: older, status: 'ready' }])
+    expect((await ada.action(library.search, { query: 'refunds days' })).passages.map(passage => passage.text)).toEqual(['Refunds take five days.'])
+  })
+
+  test('keeps the newer of two documents added under one key at once, whichever is embedded last', async () => {
+    const t = testApp()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const publish = (text: string) => t.action(makeFunctionReference<'action', { slug: string, title: string, text: string }, { documentId: string }>('help:publishArticle'), { slug: 'invites', title: 'Inviting people', text })
+    let newer: { documentId: string } | undefined
+    let first = true
+    await withEmbedding(async (options, doEmbed) => {
+      // The newer one is added and ready before the first is embedded.
+      if (first) {
+        first = false
+        newer = await publish('Open Settings, then Members.')
+      }
+      return doEmbed(options)
+    }, async () => {
+      await expect(publish('Ask the owner.')).rejects.toThrow()
+      await drain(t)
+    })
+
+    const listed = await t.query(backend.ai.listDocuments as unknown as FunctionReference<'query'>, { store: 'openai/text-embedding-3-small@1536', owner: 'app', paginationOpts: firstPage }) as Page<{ id: string, status: string }>
+    expect(listed.page).toEqual([expect.objectContaining({ id: newer!.documentId, status: 'ready' })])
+    expect(await ragEntries(t, 'app', 'ready')).toHaveLength(1)
+  })
+
   test('only who may remove a document may replace it by its key', async () => {
     const t = testApp()
     const ada = await asUser(t)

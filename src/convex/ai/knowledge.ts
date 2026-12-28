@@ -299,16 +299,18 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
 
     /**
      * Embed one document's text into its namespace, and mark it ready (or
-     * failed). Returns whether it is ready: one removed while it was
-     * embedded is not, and its passages go too.
+     * failed). Returns whether it is ready: one removed or replaced while it
+     * was embedded is not, and its passages go too. The entry carries no
+     * `key`: the component would drop the older document's passages before
+     * anyone knows that this one still stands, and `settleDocument` replaces
+     * them once it does.
      */
-    const embedDocument = async (ctx: EmbedCtx, row: { documentId: string, owner: string, title: string, key?: string }, text: string, calls: ModelCall[]): Promise<boolean> => {
+    const embedDocument = async (ctx: EmbedCtx, row: { documentId: string, owner: string, title: string }, text: string, calls: ModelCall[]): Promise<boolean> => {
       let rag: Awaited<ReturnType<typeof ragFor>> | undefined
       try {
         rag = await ragFor(calls)
         const { entryId } = await rag.add(ctx as never, {
           namespace: row.owner,
-          ...(row.key === undefined ? {} : { key: row.key }),
           title: row.title,
           text,
           metadata: { documentId: row.documentId },
@@ -402,7 +404,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
         if ('refused' in read) return fail(read.refused)
         const { text } = read
         const calls: ModelCall[] = []
-        const ready = await embedDocument(ctx, { documentId: args.documentId, owner: row.owner, title: row.title, ...(row.key === undefined ? {} : { key: row.key }) }, text, calls)
+        const ready = await embedDocument(ctx, { documentId: args.documentId, owner: row.owner, title: row.title }, text, calls)
         // What the embedding cost, ready or failed, against who added it: it was paid for either way.
         await recordCost(ctx, { userId: usage.userId, owner: usage.entityId }, calls)
         if (!ready) {
@@ -485,7 +487,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       const namespace = document.namespace || APP_NAMESPACE
       const documentId = await createRow(ctx, { owner: namespace, addedBy: '', title, ...(document.key === undefined ? {} : { key: document.key }), characters: text.length })
       const calls: ModelCall[] = []
-      const ready = await embedDocument(ctx, { documentId, owner: namespace, title, ...(document.key === undefined ? {} : { key: document.key }) }, text, calls)
+      const ready = await embedDocument(ctx, { documentId, owner: namespace, title }, text, calls)
       // The app's own document: its cost counts against the namespace it went to.
       await recordCost(ctx, { owner: namespace }, calls)
       if (!ready) throw backendError('unavailable', { service: 'ai', reason: 'provider_refused' }, '[nuxt-backend] knowledge.addDocument: the document could not be embedded; it reads failed.')

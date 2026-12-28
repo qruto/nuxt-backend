@@ -233,8 +233,8 @@ export const keyAuthors = query({
 
 /**
  * The store's older documents under a ready document's key go, and their
- * passages with them, deleted in the background: the RAG component only
- * marks a replaced entry so, and keeps its passages. Returns their ids.
+ * passages with them, deleted in the background: the RAG component knows
+ * nothing of the key. Returns their ids.
  */
 async function replaceOlder(ctx: MutationCtx, row: Doc<'aiDocuments'>, entryId: string | undefined): Promise<string[]> {
   const replaced: string[] = []
