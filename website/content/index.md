@@ -130,7 +130,7 @@ declare module 'nuxt-backend/server' {
     "claimReferral": "mutation 6f1de6fdccdb2666 dd5491eda5ef314a user+sensitive",
     "completeOnboarding": "mutation 5151b7eb8536aa97 f733e1633c8e6199 user+sensitive",
     "confirmEmailTopic": "mutation 0a0481a8978df301 07ff8e16bf7cf327 public",
-    "createCheckout": "action fe114a2205d32379 54a27eed635f2569 user+entity=manage+sensitive",
+    "createCheckout": "action d901640b1939e5aa 54a27eed635f2569 user+entity=manage+sensitive",
     …
 ```
 

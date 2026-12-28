@@ -244,7 +244,8 @@
       "title": "Tarifs",
       "emailNotice": "Nous vous enverrons un e-mail au sujet des nouveautés.",
       "emailOptOut": "Ne pas m’envoyer d’e-mails",
-      "digitalConsent": "Je souhaite que l’accès commence immédiatement et je comprends que je perds mon droit de rétractation pour cet achat dès qu’il commence.",
+      "digitalConsent": "Je veux mes crédits immédiatement. Je peux me rétracter sous 14 jours et être remboursé des crédits que je n’ai pas utilisés. Je paie ceux que j’utilise et, une fois tous utilisés, je ne peux plus me rétracter.",
+      "digitalContentConsent": "Je souhaite que l’accès commence immédiatement et je comprends que je perds mon droit de rétractation pour cet achat dès qu’il commence.",
       "description": "Forfaits et tarifs.",
       "period": {
         "month": "/mois",
@@ -1197,7 +1198,7 @@
         "offersHint": "Les offres proposées lors de la résiliation, selon le motif donné par la personne, et si elle les a acceptées.",
         "offersEmpty": "Aucune offre de rétention pour l’instant.",
         "withdrawalsTitle": "Rétractations",
-        "withdrawalsHint": "Chaque forfait a pris fin immédiatement. C’est à vous d’envoyer le remboursement sous 14 jours, déduction faite de ce que la personne a utilisé.",
+        "withdrawalsHint": "Chaque achat a pris fin immédiatement. C’est à vous d’envoyer le remboursement d’un forfait sous 14 jours, déduction faite de ce que la personne a utilisé. Celui d’un pack de crédits part tout seul : envoyez-le vous-même là où c’est indiqué.",
         "withdrawalsEmpty": "Aucune rétractation.",
         "consentsTitle": "Preuves de consentement au renouvellement",
         "consentsHint": "Ce que chaque paiement avec renouvellement a affiché et qui l’a accepté, conservé au moins trois ans.",
@@ -1213,7 +1214,14 @@
           "at": "Date",
           "price": "Prix",
           "terms": "Version des conditions",
-          "consentedAt": "Accepté le"
+          "consentedAt": "Accepté le",
+          "refund": "Remboursement"
+        },
+        "refunds": {
+          "manual": "À envoyer par vous",
+          "due": "Envoyez {amount}",
+          "sent": "Envoyé",
+          "none": "Rien à rembourser"
         },
         "offers": {
           "pause": "Pause de {count} mois | Pause de {count} mois",
@@ -1545,8 +1553,13 @@
     "withdrawal": {
       "button": "Se rétracter du contrat ici",
       "period": "Vous pouvez vous rétracter de {plan} jusqu’au {date}.",
+      "periods": "Vous pouvez encore vous rétracter de {count} achats.",
+      "choose": "Quel achat ?",
+      "choice": "{plan}, jusqu’au {date}",
       "confirmTitle": "Vous rétracter de votre achat de {plan} ?",
       "confirmText": "Votre forfait prend fin immédiatement. Nous vous envoyons un reçu par e-mail et remboursons ce qui vous est dû.",
+      "confirmPack": "Vous n’avez pas utilisé {unused} crédits sur {total}. Ils quittent votre solde maintenant et {amount} sont remboursés sur votre moyen de paiement d’origine. Nous vous envoyons un reçu par e-mail.",
+      "confirmPackOpen": "Vos crédits non utilisés quittent votre solde maintenant. Nous vous envoyons un reçu par e-mail et remboursons ce qui vous est dû sous 14 jours.",
       "confirm": "Confirmer la rétractation",
       "confirming": "Rétractation…",
       "back": "Revenir en arrière",
@@ -2754,7 +2767,7 @@
       "invalid_input_no_password": "Cette application utilise des codes et des clés d’accès pour la connexion : il n’y a pas de mot de passe à réinitialiser.",
       "invalid_input_comment": "Ce commentaire est trop long. Limitez-le à 500 caractères.",
       "invalid_input_reason": "Indiquez un motif.",
-      "invalid_input_digitalConsent": "Cochez d’abord la case : vos crédits arrivent immédiatement, et il nous faut votre accord.",
+      "invalid_input_digitalConsent": "Cochez d’abord la case : votre achat commence immédiatement, et il nous faut votre accord.",
       "invalid_input_goodFaith": "Confirmez que votre signalement est exact et fait de bonne foi.",
       "invalid_input_cancel_scheduled": "La résiliation de ce forfait est déjà programmée pour la fin de sa période.",
       "invalid_input_no_cancel_scheduled": "Aucune résiliation de ce forfait n’est programmée : il n’y a rien à annuler.",
@@ -2986,14 +2999,18 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "Nous avons reçu votre rétractation du forfait {plan}",
+        "subject": "Nous avons reçu votre rétractation : {plan}",
         "intro": "Nous avons reçu votre rétractation du contrat {plan} le {at} (UTC).",
-        "next": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
+        "next": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
+        "nextPack": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
+        "nextPackOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
       },
       "purchaseConfirmation": {
         "subject": "Votre achat : {item}",
         "intro": "Vous avez acheté {item} le {at} (UTC).",
         "consent": "Au moment de payer, vous avez demandé que l’accès commence immédiatement et confirmé que vous perdez alors votre droit de rétractation pour cet achat.",
+        "credits": "Au moment de payer, vous avez demandé vos crédits immédiatement. Vous pouvez vous rétracter de cet achat jusqu’au {date} inclus et être remboursé des crédits que vous n’avez pas utilisés. Vous payez ceux que vous avez utilisés et, une fois tous utilisés, vous ne pouvez plus vous rétracter.",
+        "action": "Ouvrir les paramètres de facturation",
         "receipt": "Le reçu de votre paiement arrive dans un e-mail séparé."
       },
       "waitlistConfirmation": {

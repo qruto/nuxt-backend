@@ -3,7 +3,7 @@
  * The admin console's Billing tab: the billing lifecycle's records an
  * administrator answers for, newest first. The save offers the cancel flow
  * made, with the reason given and whether the person took it; the EU
- * withdrawals, whose refund is the administrator's to send; and the renewal
+ * withdrawals, each with what is left to refund; and the renewal
  * consent proofs, what each renewing checkout showed and who agreed. A
  * billing entity's id narrows all three to that entity. Read-only. The
  * console shows it once `defineBackend` has its `billing` key.
@@ -123,7 +123,7 @@ const { t, data, entity, id } = tab
             <thead>
               <tr>
                 <th
-                  v-for="column in ['at', 'entity', 'plan', 'account'] as const"
+                  v-for="column in ['at', 'entity', 'plan', 'account', 'refund'] as const"
                   :key="column"
                   scope="col"
                 >
@@ -134,7 +134,7 @@ const { t, data, entity, id } = tab
             <tbody>
               <tr
                 v-for="row in data.withdrawals"
-                :key="row.subscriptionId"
+                :key="row.orderId ?? row.subscriptionId ?? row.at"
               >
                 <th scope="row">
                   {{ tab.date(row.at) }}
@@ -145,6 +145,12 @@ const { t, data, entity, id } = tab
                 <td>{{ row.plan }}</td>
                 <td data-admin="billing-id">
                   <a :href="`?tab=users&user=${encodeURIComponent(row.userId)}`">{{ row.userId }}</a>
+                </td>
+                <td
+                  data-admin="billing-refund"
+                  :data-state="tab.refundState(row)"
+                >
+                  {{ tab.refundText(row) }}
                 </td>
               </tr>
             </tbody>

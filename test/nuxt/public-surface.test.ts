@@ -474,6 +474,12 @@ function typeNames(file: string): string[] {
 interface Approved { values: string[], types: string[], summary?: string }
 const APPROVED = (JSON.parse(read('test/fixtures/upgrade/0.7.0/surface.next.json')) as { entrypoints: Record<string, Approved> }).entrypoints
 
+/** The names added since, per import path, with the release: 0.7.0's own list stays what it was, for the Upgrade page counts it. */
+const ADDED: Record<string, string[]> = {
+  'nuxt-backend/billing': ['DIGITAL_CONTENT_CONSENT'], // 0.8.0
+  'nuxt-backend/email': ['formatPrice'], // 0.8.0
+}
+
 describe('the approved surface', () => {
   const specifier = (key: string) => (key === '.' ? packageJson.name : `${packageJson.name}/${key.slice(2)}`)
   // The functions of `nuxt-backend/api` are frozen by their own snapshot and the lock; the spec lists them as functions.
@@ -488,7 +494,7 @@ describe('the approved surface', () => {
     const path = specifier(key)
     const approved = APPROVED[path]!
     const live = [...values, ...types]
-    const promised = [...approved.values, ...approved.types]
+    const promised = [...approved.values, ...approved.types, ...ADDED[path] ?? []]
     expect(live.filter(name => !promised.includes(name)).sort(), 'exported, never approved').toEqual([])
     expect(promised.filter(name => !live.includes(name)).sort(), 'approved, not exported').toEqual([])
     expect(values.filter(name => approved.types.includes(name)), 'a value where a type was approved').toEqual([])
@@ -596,7 +602,7 @@ const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:

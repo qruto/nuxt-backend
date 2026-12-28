@@ -15,7 +15,7 @@ import type { BillingSubscriptions } from './subscriptions.js'
 import type { Billing, CreditBalance, EntitlementMeter, PlanPass, OpenCheckout } from './types/records.js'
 import { type HeldSubscription, planOfProduct, subscriptionOf } from './catalog-keys.js'
 import type { RunWriteCtx } from './types/base.js'
-import { vBilling, vAdminBilling, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefund, vAdminRevenue, vUsagePage } from './validators.js'
+import { vBilling, vAdminBilling, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefund, vAdminRevenue, vUsagePage, vWithdrawal } from './validators.js'
 
 /** A save offer on the wire (types/lifecycle.ts `SaveOffer`). */
 const vSaveOffer = v.union(
@@ -381,11 +381,11 @@ export function createBillingFunctions(
     },
   })
 
-  // The withdrawal button's read: a purchase inside its withdrawal period, for a billing manager.
+  // The withdrawal button's read: the purchases with a withdrawal period, for a billing manager.
   const getWithdrawal = fn.query('getWithdrawal', {
     policy: MANAGE,
     args: {},
-    returns: v.union(v.null(), v.object({ period: v.union(v.null(), v.object({ subscriptionId: v.string(), plan: v.union(v.string(), v.null()), startedAt: v.number(), endsAt: v.number() })) })),
+    returns: v.union(v.null(), v.object({ periods: v.array(vWithdrawal) })),
     handler: ctx => lifecycle.getWithdrawal(ctx),
   })
 
@@ -393,7 +393,7 @@ export function createBillingFunctions(
     policy: MANAGE,
     // The EU withdrawal, a way out: a drained `write` never stands in its way.
     limit: false,
-    args: subscriptionTargetArgs,
+    args: { ...subscriptionTargetArgs, orderId: v.optional(v.string()) },
     returns: v.object({ withdrawnAt: v.number() }),
     handler: (ctx, args) => lifecycle.withdraw(ctx, args),
   })

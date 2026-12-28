@@ -19,7 +19,7 @@ pnpm run check:rulesets     # needs `gh auth` or GH_TOKEN
 | `main-guard.json` | active | Blocks deletion and force-pushes on `main`, and any unsigned or merge commit, with no bypass for anyone |
 | `main-pr-gate.json` | active | Makes CI actually gate a merge — see below |
 | `tag-guard.json` | active | Freezes `v*` tags: no update, delete or force-push |
-| `release-line-gate.json` | to apply | `main-pr-gate`'s rules plus no force-push, for the next release's line (`release/0.7`; RELEASE.md, *Release lines*). `release/[0-9]*` leaves out Release Prepare's `release/vX.Y.Z`. Deletion stays allowed, so a merged line can go. Apply it with the `POST` under *Adding a ruleset*; until then the line takes direct pushes |
+| `release-line-gate.json` | active | `main-pr-gate`'s rules plus no force-push, for the next release's line (`release/0.7`; RELEASE.md, *Release lines*). `release/[0-9]*` leaves out Release Prepare's `release/vX.Y.Z`. Deletion stays allowed, so a merged line can go |
 
 ## `main-pr-gate`
 

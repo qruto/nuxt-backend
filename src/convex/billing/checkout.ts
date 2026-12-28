@@ -5,7 +5,7 @@ import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pri
 import type { CheckoutInput } from './providers/provider.js'
 import type { ProviderEntity } from './providers/records.js'
 import { sha256Hex } from './providers/http.js'
-import { consentMetadata, DIGITAL_CONSENT } from './consent.js'
+import { consentMetadata, consentVersion } from './consent.js'
 import { BillingHttpError } from './providers/types.js'
 import { outsideCatalog, productOfItem } from './catalog-keys.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
@@ -127,12 +127,12 @@ function checkoutMetadata(options: CheckoutOptions, openedBy: string | undefined
 }
 
 /**
- * Refuse a checkout whose buyer left the digital-content box unticked, and
+ * Refuse a checkout whose buyer left the consent box unticked, and
  * a consent for a plan: a plan is withdrawn from with the withdrawal button.
  */
 function requireConsent({ digitalConsent, pack }: CheckoutOptions): void {
   if (digitalConsent === undefined) return
-  if (digitalConsent !== true) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: the buyer left the digital-content consent unticked, so nothing may be delivered within their 14 days. Keep the buy button off until they tick it, and leave `digitalConsent` out where no box shows.')
+  if (digitalConsent === false) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: the buyer left the consent unticked, so nothing may be delivered within their 14 days. Keep the buy button off until they tick it, and leave `digitalConsent` out where no box shows.')
   if (pack === undefined) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: `digitalConsent` is for a one-time purchase, a credit pack. A plan keeps its withdrawal period (`billing.lifecycle.withdrawal`).')
 }
 
@@ -313,14 +313,15 @@ export function createCheckoutFunctions(
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
     const input = checkoutInputOf(entity, options, { productId, product, profile, customerId: await reads.customerId(ctx, userId), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
-    const consented = options.digitalConsent === true
+    // An unticked box was refused already.
+    const consent = options.digitalConsent || undefined
     // A plan paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second plan checkout opens.
     // One open with the consent holds its proof already: the first tick's time stands.
-    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl, ...(consented ? { digitalConsent: DIGITAL_CONSENT.version } : {}) }, () => requireNoHeldSubscription(ctx, userId, productId))
+    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl, ...(consent ? { digitalConsent: consentVersion(consent) } : {}) }, () => requireNoHeldSubscription(ctx, userId, productId))
     if (held) return held
     try {
       // A plan or pack checkout comes back with an id, which the client's checkout-return plugin reads to refresh the entitlements once.
-      const session = await createSession({ ...input, metadata: { ...input.metadata, ...(consented ? consentMetadata(Date.now()) : {}) }, successUrl: withCheckoutReturn(options.successUrl, returnId), idempotencyKey: returnId })
+      const session = await createSession({ ...input, metadata: { ...input.metadata, ...(consent ? consentMetadata(Date.now(), consent) : {}) }, successUrl: withCheckoutReturn(options.successUrl, returnId), idempotencyKey: returnId })
       const runEffects = await createFunctionHandle(makeFunctionReference<'action'>(RUN_BILLING_EFFECTS_FUNCTION)).catch(() => undefined)
       await ctx.runMutation(components.backend.records.recordCheckout, { provider: mode.name, entityId: userId, productId, key: returnId, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt, ...(openedBy ? { openedBy } : {}), ...(runEffects ? { runEffects } : {}) })
       await recordConsent(ctx, userId, consentOf(session.id, productId, product))
@@ -498,7 +499,7 @@ export function createCheckoutFunctions(
       discountCode: v.optional(v.string()),
       discount: v.optional(v.string()),
       emailOptOut: v.optional(v.boolean()),
-      digitalConsent: v.optional(v.boolean()),
+      digitalConsent: v.optional(v.union(v.boolean(), v.literal('content'))),
       utm: v.optional(v.object({
         source: v.optional(v.string()),
         medium: v.optional(v.string()),

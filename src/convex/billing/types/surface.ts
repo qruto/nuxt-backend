@@ -157,10 +157,10 @@ export interface BillingDomain {
     getCancelFlow: RegisteredQuery<'public', { subscriptionId?: string }, Promise<CancelFlow | null>>
     /** Apply the save offer the cancel flow made, by its id. */
     acceptSaveOffer: RegisteredAction<'public', { offerId: string }, Promise<null>>
-    /** The caller's purchase inside its EU withdrawal period, for the withdrawal button (`period`, `null` without one); `null` for anyone who may not manage the billing. */
-    getWithdrawal: RegisteredQuery<'public', Record<string, never>, Promise<{ period: Withdrawal | null } | null>>
-    /** Withdraw from a purchase inside its withdrawal period: it ends at once, and a receipt goes out. */
-    withdraw: RegisteredAction<'public', { subscriptionId?: string }, Promise<{ withdrawnAt: number }>>
+    /** The caller's purchases with an EU withdrawal period, plans and credit packs, newest first, for the withdrawal button; `null` for anyone who may not manage the billing. */
+    getWithdrawal: RegisteredQuery<'public', Record<string, never>, Promise<{ periods: Withdrawal[] } | null>>
+    /** Withdraw from a purchase inside its withdrawal period, a plan by its `subscriptionId` or a credit pack by its `orderId`: it ends at once, and a receipt goes out. */
+    withdraw: RegisteredAction<'public', { subscriptionId?: string, orderId?: string }, Promise<{ withdrawnAt: number }>>
     /** Undo a scheduled cancellation. */
     uncancelSubscription: ReturnType<typeof actionGeneric>
     /** Undo a plan change scheduled for the next period. */

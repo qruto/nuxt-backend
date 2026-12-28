@@ -1,8 +1,9 @@
+import { minorUnitDigits, toMajorUnits } from '../core/money.js'
 import type { EmailBlock } from './blocks.js'
 import type { EmailRenderContext, RequestOrigin } from './templates.js'
 
 // What the packaged emails share beyond the blocks: where a request came
-// from and the blocks of one link, public on `nuxt-backend/email` so an
+// from, a price and the blocks of one link, public on `nuxt-backend/email` so an
 // ejected email (src/convex/email/emails/) and an app's own read the same,
 // and a name someone typed with its links taken out, for what fills them.
 
@@ -25,6 +26,20 @@ export function linkBlocks(url: string, label: string, { t }: Pick<EmailRenderCo
   const link = url.trim()
   if (!ABSOLUTE_LINK.test(link)) return link ? [{ note: link }] : []
   return [{ button: { label, url: link } }, { note: `${t('email.link.fallback')}\n${link}` }]
+}
+
+/**
+ * A price in the reader's language, as the billing provider states it: an
+ * `amount` in the currency's smallest unit (`1999` in USD is $19.99, in JPY
+ * ¥1,999). Written as the pages write one: no decimals for a whole amount,
+ * else every digit the currency has.
+ */
+export function formatPrice(amount: number, currency: string, locale: string): string {
+  const code = currency.toUpperCase() || 'USD'
+  const digits = minorUnitDigits(code)
+  // Both bounds set, never the runtime's CLDR defaults, which differ between ICU versions.
+  const shown = amount % 10 ** digits === 0 ? 0 : digits
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: code, minimumFractionDigits: shown, maximumFractionDigits: shown }).format(toMajorUnits(amount, code))
 }
 
 /**

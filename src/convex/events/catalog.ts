@@ -455,8 +455,8 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { amount: OPTIONAL_NUMBER, reason: STRING },
     channels: [],
-    description: 'An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider\'s reason. `targetId` is the order.',
-    recordedBy: '`backend:refundOrder`',
+    description: 'An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider\'s reason. `targetId` is the order. A withdrawal from a credit pack refunds its order too: the actor is then the person who withdrew, and the reason `withdrawal`.',
+    recordedBy: '`backend:refundOrder` and `backend:withdraw`',
   },
   'billing.credits_low': {
     scope: 'entity',
@@ -490,7 +490,7 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { productId: STRING },
     channels: ['in-app'],
-    description: 'A billing manager (the actor) withdrew from a purchase inside its withdrawal period with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription.',
+    description: 'A billing manager (the actor) withdrew from a purchase inside its withdrawal period with the withdrawal button, and a receipt went out. A plan ended at once: refund what is due with `billing.refundOrder`; `targetId` is the subscription. A credit pack\'s unused credits left the balance and their refund goes out by itself; `targetId` is the order.',
     recordedBy: '`backend:withdraw`, with `defineBackend({ billing: { lifecycle: { withdrawal: true } } })`',
   },
   'billing.trial_pass_started': {
