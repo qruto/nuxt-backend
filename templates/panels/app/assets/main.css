@@ -36,6 +36,8 @@
 }
 
 .muted { opacity: 0.65; font-size: 0.9rem; }
+/* The browser's own link blue, dimmed, is too faint to read on a dark page. */
+.muted a { color: inherit; }
 .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .spacer { flex: 1; }
 .grow { flex: 1 1 14rem; min-width: 0; }
