@@ -936,7 +936,7 @@ interface UseBillingReturn {
   isFinishingCheckout: ComputedRef<boolean>
   hasFailedCheckout: ComputedRef<boolean>
   pendingChange: ComputedRef<PendingPlanChange | null>
-  changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null }) => PlanChangePreview | null
+  changeOf: (price: Required<PlanPrice> & { amount?: number, trial?: PricedTrial | null }) => PlanChangePreview | null
   checkout: (item: CheckoutItem, options?: CheckoutOptions) => Promise<string>
   portal: (options?: { returnUrl?: string, redirect?: boolean }) => Promise<string>
   changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
@@ -1015,7 +1015,7 @@ interface PlanChangePreview {
   appliesAt: Date | null
   proration: 'now' | 'none'
   trial: boolean
-  rule: 'paid_year' | null
+  rule: 'paid_year' | 'cheaper' | null
 }
 
 // A plan's price, by its keys

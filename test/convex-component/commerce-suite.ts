@@ -1416,6 +1416,25 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect((await current(ada))?.pendingChange).toBeNull()
     })
 
+    test('keeps a move to a cheaper plan for the end of the paid period, whose credits may be spent already', async () => {
+      const ada = await freeAda()
+      const subscription = events.yearly(ada.workspaceId!)
+      api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+      expect((await deliver(events.created(subscription))).status).toBe(200)
+      const asked = api.calls.length
+      const cheaper = await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'basic', proration: 'invoice' }))
+      if (BILLING_CAPABILITIES[fixture.name].scheduledChanges) {
+        expect(cheaper).toBeNull()
+        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'basic', interval: 'year' } })
+      }
+      else {
+        // The provider would make it at once, and give back money for the credits.
+        expect(cheaper).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_unsupported' } })
+        expect(api.calls.slice(asked).filter(call => call.method !== 'GET')).toEqual([])
+        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: null })
+      }
+    })
+
     if (fixture.name === 'dodo') {
       test('keeps a change taken back at the provider gone, though the delivery that scheduled it comes after the one saying none', async () => {
         const ada = await freeAda()

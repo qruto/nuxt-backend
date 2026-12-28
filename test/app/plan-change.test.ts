@@ -126,6 +126,16 @@ describe('useBilling().changeOf', () => {
     expect(billing.changeOf(to('team'))).toMatchObject({ applies: 'now', proration: 'now', trial: false, rule: null })
   })
 
+  it('waits for the paid period\'s end on a move to a cheaper price, told by its amount, and applies at once in a trial', async () => {
+    subscribedTo('prod_team', { amount: 2900, currency: 'usd' })
+    const billing = await billingState()
+    expect(billing.changeOf({ ...to('pro'), amount: 900 })).toEqual({ plan: 'pro', interval: 'month', fromInterval: 'month', applies: 'period_end', appliesAt: new Date(PERIOD_END), proration: 'none', trial: false, rule: 'cheaper' })
+    expect(billing.changeOf({ ...to('pro', 'year'), amount: 9000 })).toMatchObject({ applies: 'now', rule: null })
+    // Nothing was paid for a trial.
+    subscribedTo('prod_team', { ...trialing(3), amount: 2900, currency: 'usd' })
+    expect((await billingState()).changeOf({ ...to('pro'), amount: 900 })).toMatchObject({ applies: 'now', trial: true, rule: null })
+  })
+
   it('carries a trial over to a plan with a trial of its own, settling nothing', async () => {
     subscribedTo('prod_pro', trialing(3), withTrial('team', 14))
     const billing = await billingState()
@@ -205,7 +215,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await card(wrapper, 'Team').find('[data-pricing="plan-action"]').trigger('click')
     expect(part(wrapper, 'pricing', 'change-confirm').attributes('data-applies')).toBe('period_end')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(part(wrapper, 'pricing', 'change-when').text()).toBe(`$29/mo from ${date}. The year you paid for runs out first: the switch happens when it ends.`)
+    expect(part(wrapper, 'pricing', 'change-when').text()).toBe(`$29/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
   })
 
   it('names no payment on the button of a switch that charges nothing now: a cheaper plan, a paid year, a trial that carries over', async () => {
@@ -356,7 +366,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'change-plan').trigger('click')
     await part(wrapper, 'settings', 'switch-select').setValue('team:month')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(part(wrapper, 'settings', 'change-when').text()).toContain(`from ${date}. The year you paid for runs out first`)
+    expect(part(wrapper, 'settings', 'change-when').text()).toContain(`from ${date}. The period you paid for runs out first`)
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
     await flushPromises()
     expect(part(wrapper, 'settings', 'message').text()).toBe(`On ${date}, the plan switches to Team, billed monthly.`)

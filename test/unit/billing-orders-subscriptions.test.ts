@@ -246,6 +246,18 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(patched()).toEqual([['sub_1', { product_id: 'prod_b', proration_behavior: 'invoice' }]])
   })
 
+  it.each([
+    ['a dearer plan, at the price it is billed', { productId: 'prod_b', amount: 1900 }, 'next_period'],
+    ['a dearer plan, billed in a currency the catalog does not price', { productId: 'prod_b', amount: 164_000, currency: 'inr' }, 'next_period'],
+    ['the same plan at a price no longer sold', { productId: 'prod_b', amount: 500 }, 'invoice'],
+    ['a dearer plan in its trial, which nobody paid for', { productId: 'prod_b', amount: 1900, status: 'trialing', trialEnd: Date.now() + DAY }, 'invoice'],
+  ])('changePlan to a cheaper plan from %s is asked of the provider as it should be', async (_, held, sent) => {
+    const billing = make()
+    withSubscriptions([{ ...liveSubscription, ...held }])
+    await billing.changePlan(makeCtx() as never, { plan: 'a', proration: 'invoice' })
+    expect(patched()).toEqual([['sub_1', { product_id: 'prod_a', proration_behavior: sent }]])
+  })
+
   it('refuses a switch to a credit pack\'s key, and to a plan no sync has loaded', async () => {
     const billing = make()
     withSubscriptions()

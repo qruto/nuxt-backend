@@ -229,7 +229,30 @@ describe('usePlanSwitch: the confirmation', () => {
     change.open(change.targetFor('team', 'month')!)
     expect(change.applies.value).toBe('period_end')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(change.when.value).toBe(`$29/mo from ${date}. The year you paid for runs out first: the switch happens when it ends.`)
+    expect(change.when.value).toBe(`$29/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
+  })
+
+  it.each([
+    ['in the catalog\'s currency', { amount: 2900, currency: 'usd' }],
+    ['charged in a currency the provider converts', { amount: 99_000, currency: 'inr' }],
+  ])('says a cheaper plan waits for the paid period\'s end, and charges nothing now, for a subscriber %s', async (_, charged) => {
+    const backend = subscribedTo('prod_team', charged)
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('team', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), ...charged }) }), capabilities: BILLING_CAPABILITIES.dodo }
+    const change = await planChange()
+    change.open(change.targetFor('pro', 'month')!)
+    expect(change.applies.value).toBe('period_end')
+    expect(change.paysNow.value).toBe(false)
+    const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
+    expect(change.when.value).toBe(`$9/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
+    // A dearer one is made, and charged, now.
+    change.open(change.targetFor('pro', 'year')!)
+    expect([change.applies.value, change.paysNow.value]).toEqual(['now', true])
+  })
+
+  it('offers no cheaper plan where the provider would make the change at once', async () => {
+    const backend = subscribedTo('prod_team', { amount: 2900, currency: 'usd' })
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('team', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), amount: 2900, currency: 'usd' }) }), capabilities: BILLING_CAPABILITIES.creem }
+    expect(prices(await planChange())).toEqual(['pro year'])
   })
 
   it('says what becomes of a trial: it carries over, or ends with a first payment', async () => {
