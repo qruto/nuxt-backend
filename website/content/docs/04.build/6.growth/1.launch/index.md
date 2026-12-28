@@ -78,7 +78,7 @@ In a closed phase, a new person needs a ticket. Each of these is one:
 | A gift | [Someone who paid for it](/docs/build/growth/offers/gifts) |
 | An address on one of your domains | `domains` |
 
-Each account can bring up to ten new people through workspace invitations. Someone who came in through one can bring nobody that way. To change the number, set `workspaceInvitations` under `access`. With `false`, these invitations let no new person in.
+Each account can bring up to ten new people through workspace invitations. Someone a member brought in, through one or through [a member's link](/docs/build/growth/launch/invites#let-members-bring-friends), can bring nobody. To change the number, set `workspaceInvitations` under `access`. With `false`, these invitations let no new person in.
 
 If you closed your app with a `canSignIn` function of your own until now, delete that check. It also refuses invited people and gift recipients, and the phases don't. Keep [`canSignIn`](/docs/build/auth/setup#gate-who-signs-in) for rules the phases don't know. It still runs after them, and gets the kind of `ticket`.
 

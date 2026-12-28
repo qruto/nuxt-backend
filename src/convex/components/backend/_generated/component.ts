@@ -28,8 +28,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         {
+          chain?: boolean;
           email?: string;
-          members?: { chain: boolean };
+          members?: boolean;
           tokenHash?: string;
           workspaceInvitations?: number;
         },
@@ -161,8 +162,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          chain?: boolean;
           email: string;
-          members?: { chain: boolean };
+          members?: boolean;
           tokenHash?: string;
           workspaceInvitations?: number;
         },

@@ -28,6 +28,13 @@ export const ACCESS_PHASES = ['early-access', 'invite-only', 'public'] as const 
  */
 export type AccessTicket = 'invite-code' | 'access-link' | 'member-ticket' | 'invitation' | 'waitlist' | 'workspace-invitation' | 'gift' | 'domain' | 'administrator'
 
+/** The tickets a member hands out. An account one of them admitted brings in nobody itself, unless the app sets `memberTickets.chain`. */
+const MEMBER_BROUGHT: ReadonlySet<string> = new Set<AccessTicket>(['member-ticket', 'workspace-invitation'])
+
+/** Whether an account admitted by `ticket` (none for one that needed none) may bring in others while the app is closed. */
+export const bringsOthers = (ticket: string | undefined, chain: boolean | undefined): boolean =>
+  chain === true || ticket === undefined || !MEMBER_BROUGHT.has(ticket)
+
 /** A context the gate reads in. */
 type GateReadCtx = Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>
 

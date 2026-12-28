@@ -13,6 +13,7 @@ import {
   effectivePhase,
   inDomains,
   INVITE_LABEL_MAX,
+  bringsOthers,
   INVITE_USES_MAX,
   inviteHash,
   type InviteKind,
@@ -198,10 +199,11 @@ export interface MemberTicketsOptions {
    */
   enabled?: (ctx: AccessCtx) => boolean | Promise<boolean>
   /**
-   * Let an account a member ticket admitted hold one of its own (default
-   * `false`). Without it, such an account reads `off`, and a ticket it
-   * held from before admits nobody: one member brings their friends, as a
-   * workspace invitation does, not a chain of strangers past the waitlist.
+   * Let an account a member brought in, by a ticket or a workspace
+   * invitation, bring in others the same two ways (default `false`). Without
+   * it, such an account reads `off`, and neither a ticket it held from before
+   * nor its workspace invitations admit anyone: one member brings their
+   * friends, not a chain of strangers past the waitlist.
    */
   chain?: boolean
 }
@@ -284,9 +286,9 @@ export interface SetupAccessOptions {
   domains?: readonly string[]
   /**
    * How many new addresses one account's workspace invitations admit while
-   * the app is closed. An account that a workspace invitation admitted
-   * admits nobody by its own, so one admitted account can't open the phase
-   * to a chain of others. `false`: a workspace invitation is no ticket.
+   * the app is closed. An account that a member brought in admits nobody by
+   * its own (unless `memberTickets.chain`), so one admitted account can't
+   * open the phase to a chain of others. `false`: a workspace invitation is no ticket.
    * Default `10`.
    */
   workspaceInvitations?: number | false
@@ -379,8 +381,8 @@ interface AccessRefs {
   access: {
     getPhase: FunctionReference<'query', 'internal', Record<string, never>, string | null>
     setPhase: FunctionReference<'mutation', 'internal', { phase: string }, string | null>
-    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: { chain: boolean } }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind } | null }>
-    redeem: FunctionReference<'mutation', 'internal', { email: string, tokenHash?: string, workspaceInvitations?: number, members?: { chain: boolean } }, { ticket: string, label?: string } | { refused: InviteStatus }>
+    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind } | null }>
+    redeem: FunctionReference<'mutation', 'internal', { email: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
     recordTicket: FunctionReference<'mutation', 'internal', { email: string, ticket: string }, null>
     attachUser: FunctionReference<'mutation', 'internal', { email: string, userId: string }, { ticket: string, label?: string } | null>
     createInvite: FunctionReference<'mutation', 'internal', { kind: InviteKind, tokenHash: string, label: string, maxUses: number, expiresAt?: number, createdBy?: string, keyVersion?: number, holder?: string }, string>
@@ -537,14 +539,15 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   const program = options.memberTickets && memberProgram(options.memberTickets)
   /**
    * The program as a code's check and a sign-up meet it now, for the
-   * component to check a member's ticket against: none while it is off or
-   * the app runs none, so a member's link admits nobody. Asks `enabled`
-   * only when a code was given.
+   * component to check a member's ticket and a workspace invitation
+   * against: no `members` while it is off or the app runs none, so a
+   * member's link admits nobody. Asks `enabled` only when a code was given.
    */
-  const membersNow = async (ctx: Pick<AccessCtx, 'runQuery'>, tokenHash: string | null): Promise<{ tokenHash?: string, members?: { chain: boolean } }> => {
-    if (!tokenHash) return {}
-    if (!program || (program.enabled && !await program.enabled(ctx as AccessCtx))) return { tokenHash }
-    return { tokenHash, members: { chain: program.chain } }
+  const membersNow = async (ctx: Pick<AccessCtx, 'runQuery'>, tokenHash: string | null): Promise<{ tokenHash?: string, members?: boolean, chain?: boolean }> => {
+    const chain = program?.chain ? { chain: true } : {}
+    if (!tokenHash) return chain
+    const members = program !== undefined && (!program.enabled || await program.enabled(ctx as AccessCtx))
+    return { tokenHash, members, ...chain }
   }
 
   /**
@@ -837,8 +840,8 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     const standing = async (ctx: AccessCtx, holder: string): Promise<{ ticket: MemberTicket, stale?: TicketRow }> => {
       if (await phase(ctx) === 'public') return { ticket: { state: 'open' } }
       if (enabled && !await enabled(ctx)) return { ticket: { state: 'off' } }
-      // One a member ticket admitted brings nobody of its own, unless the app asks for chains.
-      if (!chain && (await ctx.runQuery(refs.access.ticketOf, { userId: holder }))?.kind === 'member-ticket') return { ticket: { state: 'off' } }
+      // One a member brought in brings nobody of its own, unless the app asks for chains.
+      if (!bringsOthers((await ctx.runQuery(refs.access.ticketOf, { userId: holder }))?.kind, chain)) return { ticket: { state: 'off' } }
       const row = await ctx.runQuery(refs.access.memberTicket, { holder })
       // A revoked ticket keeps its member off until it would have ended: an administrator's revoke is no fresh start.
       if (row?.status === 'revoked' && row.expiresAt > Date.now()) return { ticket: { state: 'off' } }

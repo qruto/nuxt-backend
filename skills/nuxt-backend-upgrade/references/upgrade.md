@@ -176,6 +176,12 @@ agent files and skills.
 |---|---|---|---|
 | `useReauthentication({ prompt: true })` | `useReauthentication({ prompt: true })` | reshaped | only in a dialog of your own: `step` can be `two-factor`, for an account with an authenticator app. Show a field for `twoFactorCode` there and call `verifyTwoFactor()` |
 
+## [A closed app admits fewer people by themselves](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-closed-app-admits-fewer-people-by-themselves)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `memberTickets.chain` | `memberTickets.chain` | reshaped | without it, an account a member brought in brings in nobody, by a link or by a workspace invitation; 0.7 stopped only a chain of one kind |
+
 ## [On Dodo and Creem, a customer belongs to a confirmed address](https://nuxt-backend.dev/docs/operate/releases/upgrade#on-dodo-and-creem-a-customer-belongs-to-a-confirmed-address)
 
 | Was | Now | Change | Note |

@@ -289,6 +289,14 @@ describe('the gate', () => {
     expect(await t.query(admissionRef, { email: 'chain@resend.dev' })).toMatchObject({ ticket: null })
   })
 
+  test('a banned account\'s workspace invitations admit nobody', async () => {
+    const mallory = await asUser(t, { email: 'mallory@resend.dev' })
+    await t.mutation(components.backend.adapter.create, { input: { model: 'invitation', data: { organizationId: 'w1', email: 'invited@resend.dev', role: 'member', status: 'pending', expiresAt: Date.now() + 60_000, createdAt: Date.now(), inviterId: mallory.userId } } } as never)
+    expect(await t.query(admissionRef, { email: 'invited@resend.dev' })).toMatchObject({ ticket: 'workspace-invitation' })
+    await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: mallory.userId }], update: { banned: true } } } as never)
+    expect(await t.query(admissionRef, { email: 'invited@resend.dev' })).toMatchObject({ ticket: null })
+  })
+
   test('two sign-ups racing for the last use: one gets it', async () => {
     const code = await (await administrator()).mutation(makeCodeRef, { label: 'last', maxUses: 1 })
     const [first, second] = await Promise.all([
