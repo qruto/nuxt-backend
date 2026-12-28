@@ -166,6 +166,22 @@ function runScript(script: string | undefined, rest: string[], pm: OtherPackageM
   return BUILTINS.has(script) ? [pm, 'run', script, ...args] : [pm, script, ...args]
 }
 
+/**
+ * An initializer's arguments as `bun create` takes them, or null. Bun
+ * refuses a short flag it does not know instead of passing it on, so
+ * `create-nuxt`'s `-t` is written out; any other has no long form known here.
+ */
+function bunCreateArguments(initializer: string, args: string[]): string[] | null {
+  const written: string[] = []
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at]!
+    if (!/^-[^-]/.test(arg)) written.push(arg)
+    else if (arg === '-t' && /^nuxt(?:@|$)/.test(initializer) && args[at + 1]) written.push(`--template=${args[++at]}`)
+    else return null
+  }
+  return written
+}
+
 /** An `npm …` command's words for `pm`, or null. */
 function convertNpm(args: string[], pm: OtherPackageManager): string[] | null {
   const [command, ...rest] = args
@@ -191,6 +207,10 @@ function convertNpm(args: string[], pm: OtherPackageManager): string[] | null {
     // everything after it straight through.
     const at = more.indexOf('--')
     const passed = at === -1 ? more : [...more.slice(0, at), ...more.slice(at + 1)]
+    if (pm === 'bun') {
+      const flags = bunCreateArguments(initializer, passed)
+      return flags && ['bun', 'create', initializer, ...flags]
+    }
     if (pm !== 'yarn') return [pm, 'create', initializer, ...passed]
     // `yarn create` takes no version: it always runs the latest.
     const version = match[1]
