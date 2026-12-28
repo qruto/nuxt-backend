@@ -1519,7 +1519,7 @@
       "domain": "notifications",
       "kind": "action",
       "visibility": "internal",
-      "args": "10896ca8082f2381",
+      "args": "0a3e586cc227dea2",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "internal"
