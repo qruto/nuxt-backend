@@ -9,7 +9,8 @@ import { BillingHttpError, BillingUnsupportedError, ProviderAnswerError } from '
 import type { RunWriteCtx } from './types/base.js'
 import type { BillingDomain } from './types/surface.js'
 
-// An administrator's refund of an order (`billing.refundOrder`). Money goes
+// The refund of an order: an administrator's (`billing.refundOrder`), or what
+// a withdrawal from a credit pack owes (`refund`, for the lifecycle). Money goes
 // back once: an order takes one ask at a time, kept in the records before
 // the provider is asked and until its delivery comes. An ask whose outcome
 // nobody knows stops counting after 15 minutes (`records.askRefund`).
@@ -29,10 +30,10 @@ export function outcomeUnknown(error: unknown): boolean {
 const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) <= 1
 
 /** One ask: what is left of the order, or a part of it. */
-interface Ask { orderId: string, amount?: number, reason?: string, requestedBy: string }
+export interface Ask { orderId: string, amount?: number, reason?: string, requestedBy: string }
 
-/** `billing.refundOrder` for one billing setup. */
-export function createRefundOrder(context: BillingContext, adapter: BillingAdapter): BillingDomain['refundOrder'] {
+/** The refunds of one billing setup: `refundOrder` for an administrator, `refund` for one the package itself owes. */
+export function createRefunds(context: BillingContext, adapter: BillingAdapter): { refundOrder: BillingDomain['refundOrder'], refund: (ctx: RunWriteCtx, ask: Ask) => Promise<Refund>, settleAsk: (ctx: RunWriteCtx, orderId: string) => Promise<void>, mayArrive: (ctx: RunWriteCtx, orderId: string, error: unknown) => Promise<boolean> } {
   const { components, freePlan, requireAdministrator, requireProviderAccess, requireCapability, recordEvent } = context
   const { pipeline, records } = components.backend
   const provider = adapter.name
@@ -104,8 +105,22 @@ export function createRefundOrder(context: BillingContext, adapter: BillingAdapt
     throw backendError('not_ready', { reason: 'refund_pending', ...(until === undefined ? {} : { until }) }, `[nuxt-backend] refundOrder: a refund of order ${ask.orderId} is on its way, and its delivery settles it. Ask again ${until === undefined ? 'once it is settled' : `after ${new Date(until).toISOString()}`}.`)
   }
 
-  return async (ctx, options) => {
-    const requestedBy = await requireAdministrator(ctx, 'refundOrder', { recentSignIn: true })
+  /**
+   * Count an earlier ask of the order that went through unanswered, before
+   * what is left of the order is worked out. One the provider doesn't show
+   * stays, for the next ask to settle.
+   */
+  const settleAsk = async (ctx: RunWriteCtx, orderId: string): Promise<void> => {
+    const amount = await ctx.runQuery(records.askedRefund, { provider, orderId })
+    if (amount !== null) await readRefunds(ctx, orderId, amount)
+  }
+
+  /** Whether money of the order may still be on its way back although `refund` threw `error`: another refund waits, or the ask got no answer and stands. */
+  const mayArrive = async (ctx: RunWriteCtx, orderId: string, error: unknown): Promise<boolean> =>
+    getBackendError(error)?.code === 'not_ready' || await ctx.runQuery(records.askedRefund, { provider, orderId }) !== null
+
+  const refund = async (ctx: RunWriteCtx, options: Ask): Promise<Refund> => {
+    const { requestedBy } = options
     requireCapability('refunds', 'refund an order')
     if (options.amount !== undefined) requireCapability('refunds', 'refund part of an order (refund it in the provider\'s dashboard)', ['partial'])
     requireProviderAccess('refund')
@@ -115,7 +130,7 @@ export function createRefundOrder(context: BillingContext, adapter: BillingAdapt
     if (taken.made) return taken.made
     const { order, amount, key } = taken.kept
 
-    const refund = await adapter.client().refundOrder({
+    const made = await adapter.client().refundOrder({
       orderId: order.orderId,
       ...(options.amount === undefined ? {} : { amount }),
       ...(reason ? { reason } : {}),
@@ -126,13 +141,23 @@ export function createRefundOrder(context: BillingContext, adapter: BillingAdapt
       throw failure
     })
     // Taken and failed at once: nothing goes back, and the next ask is a new request.
-    if (refund.status === 'failed') await notMade(ctx, order.orderId, key, true)
+    if (made.status === 'failed') await notMade(ctx, order.orderId, key, true)
     // The refund's delivery counts it in the records and takes the credits back.
     await recordEvent(ctx, order.entityId, {
       type: 'billing.refund_issued',
       targetId: order.orderId,
       data: { reason: reason ?? 'customer_request', ...(options.amount === undefined ? {} : { amount }) },
     })
-    return { ...refund, orderId: refund.orderId ?? order.orderId, reason: refund.reason ?? reason ?? 'customer_request' }
+    return { ...made, orderId: made.orderId ?? order.orderId, reason: made.reason ?? reason ?? 'customer_request' }
+  }
+
+  return {
+    refund,
+    settleAsk,
+    mayArrive,
+    refundOrder: async (ctx, options) => {
+      const requestedBy = await requireAdministrator(ctx, 'refundOrder', { recentSignIn: true })
+      return await refund(ctx, { orderId: options.orderId, amount: options.amount, reason: options.reason, requestedBy })
+    },
   }
 }

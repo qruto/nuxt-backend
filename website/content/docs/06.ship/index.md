@@ -115,7 +115,7 @@ Where the command checks an item, its finding is named. The rest is yours.
 - [ ] You bought something with a real card, and refunded it.
 - [ ] Your refund policy and terms are online.
 - [ ] If you sell to consumers in the EU, the [withdrawal button](/docs/ship/compliance/subscriptions#show-the-withdrawal-button) is on, and you know who sends the refunds.
-- [ ] The [consent box](/docs/ship/compliance/subscriptions#digital-content-bought-once) for credit packs is on, or you handle withdrawals from packs yourself.
+- [ ] The [consent box](/docs/ship/compliance/subscriptions#credit-packs) for credit packs is on, and says what fits what you sell: credits or digital content.
 
 #### Webhooks
 

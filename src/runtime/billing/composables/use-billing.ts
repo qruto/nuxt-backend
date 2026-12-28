@@ -252,8 +252,8 @@ export interface BillingApi {
   cancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, CancelOutcome | null>
   getCancelFlow?: FunctionReference<'query', 'public', { subscriptionId?: string }, CancelFlow | null>
   acceptSaveOffer?: FunctionReference<'action', 'public', { offerId: string }, null>
-  getWithdrawal?: Query<{ period: Withdrawal | null } | null>
-  withdraw?: FunctionReference<'action', 'public', { subscriptionId?: string }, { withdrawnAt: number }>
+  getWithdrawal?: Query<{ periods: Withdrawal[] } | null>
+  withdraw?: FunctionReference<'action', 'public', { subscriptionId?: string, orderId?: string }, { withdrawnAt: number }>
   uncancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
   cancelPlanChange?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
   pauseSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, resumesAt?: number }, null>
@@ -425,12 +425,15 @@ export interface CheckoutOptions {
   /**
    * For a credit pack whose use starts at once, sold to people in the EU:
    * `true` once the buyer ticked a box labelled with `DIGITAL_CONSENT.text`
-   * (`nuxt-backend/billing`), or your translation of it. The server records
+   * (`nuxt-backend/billing`), or your translation of it: they keep 14 days
+   * to withdraw for the credits they don't use. `'content'` for a pack that
+   * is digital content, under `DIGITAL_CONTENT_CONSENT.text`: they lose the
+   * right. The server records
    * the proof and emails the buyer a confirmation. `false` rejects the
    * checkout as `invalid_input` (`digitalConsent`), so keep the buy button
    * off until the box is ticked. Omit it where no box shows.
    */
-  digitalConsent?: boolean
+  digitalConsent?: boolean | 'content'
 }
 
 export interface UseBillingOptions {

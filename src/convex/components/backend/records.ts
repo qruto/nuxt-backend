@@ -166,6 +166,16 @@ export const askRefund = mutation({
   },
 })
 
+/** The amount of the order's ask that no delivery took over yet ({@link askRefund}), or `null` with none. */
+export const askedRefund = query({
+  args: { provider: vBillingProvider, orderId: v.string() },
+  returns: v.union(v.null(), v.number()),
+  handler: async (ctx, { provider, orderId }) => {
+    const reversals = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+    return reversals.find(row => row.providerUpdatedAt === NOT_DELIVERED)?.amount ?? null
+  },
+})
+
 /**
  * Forget an ask that made no refund, so the next one goes out at once.
  * `newKey` gives that one a new idempotency key, where the provider would

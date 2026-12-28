@@ -244,7 +244,8 @@
       "title": "Preise",
       "emailNotice": "Wir informieren Sie per E-Mail über neue Funktionen.",
       "emailOptOut": "Keine E-Mails an mich",
-      "digitalConsent": "Ich möchte, dass der Zugang sofort beginnt, und mir ist bekannt, dass ich mein Widerrufsrecht für diesen Kauf verliere, sobald er beginnt.",
+      "digitalConsent": "Ich möchte meine Credits sofort. Ich kann innerhalb von 14 Tagen widerrufen und bekomme mein Geld für die nicht genutzten Credits zurück. Genutzte Credits bezahle ich, und wenn ich alle genutzt habe, kann ich nicht mehr widerrufen.",
+      "digitalContentConsent": "Ich möchte, dass der Zugang sofort beginnt, und mir ist bekannt, dass ich mein Widerrufsrecht für diesen Kauf verliere, sobald er beginnt.",
       "description": "Tarife und Preise.",
       "period": {
         "month": "/Monat",
@@ -1197,7 +1198,7 @@
         "offersHint": "Die Angebote aus dem Kündigungsablauf, zum angegebenen Grund, und ob sie angenommen wurden.",
         "offersEmpty": "Noch keine Halteangebote.",
         "withdrawalsTitle": "Widerrufe",
-        "withdrawalsHint": "Jeder Tarif endete sofort. Die Erstattung, abzüglich der genutzten Leistungen, müssen Sie innerhalb von 14 Tagen veranlassen.",
+        "withdrawalsHint": "Jeder Kauf endete sofort. Die Erstattung für einen Tarif, abzüglich der genutzten Leistungen, müssen Sie innerhalb von 14 Tagen veranlassen. Die für ein Credit-Paket geht von selbst raus: Senden Sie sie dort selbst, wo es angegeben ist.",
         "withdrawalsEmpty": "Keine Widerrufe.",
         "consentsTitle": "Nachweise der Verlängerungszustimmung",
         "consentsHint": "Was jeder Checkout mit Verlängerung angezeigt hat und wer zugestimmt hat, mindestens drei Jahre lang aufbewahrt.",
@@ -1213,7 +1214,14 @@
           "at": "Zeitpunkt",
           "price": "Preis",
           "terms": "Version der Bedingungen",
-          "consentedAt": "Zugestimmt"
+          "consentedAt": "Zugestimmt",
+          "refund": "Erstattung"
+        },
+        "refunds": {
+          "manual": "Von Ihnen zu senden",
+          "due": "{amount} senden",
+          "sent": "Gesendet",
+          "none": "Nichts fällig"
         },
         "offers": {
           "pause": "{count} Monat pausieren | {count} Monate pausieren",
@@ -1545,8 +1553,13 @@
     "withdrawal": {
       "button": "Vertrag hier widerrufen",
       "period": "Sie können {plan} bis zum {date} widerrufen.",
+      "periods": "Sie können noch {count} Käufe widerrufen.",
+      "choose": "Welcher Kauf?",
+      "choice": "{plan}, bis zum {date}",
       "confirmTitle": "Ihren Kauf von {plan} widerrufen?",
       "confirmText": "Ihr Tarif endet jetzt. Wir senden Ihnen eine Bestätigung per E-Mail und erstatten den fälligen Betrag.",
+      "confirmPack": "Sie haben {unused} von {total} Credits nicht genutzt. Sie verlassen jetzt Ihr Guthaben, und {amount} gehen an Ihre ursprüngliche Zahlungsmethode zurück. Wir senden Ihnen eine Bestätigung per E-Mail.",
+      "confirmPackOpen": "Ihre ungenutzten Credits verlassen jetzt Ihr Guthaben. Wir senden Ihnen eine Bestätigung per E-Mail und erstatten den fälligen Betrag innerhalb von 14 Tagen.",
       "confirm": "Widerruf bestätigen",
       "confirming": "Wird widerrufen…",
       "back": "Zurück",
@@ -2754,7 +2767,7 @@
       "invalid_input_no_password": "In dieser App melden Sie sich mit Codes und Passkeys an: Es gibt kein Passwort zum Zurücksetzen.",
       "invalid_input_comment": "Dieser Kommentar ist zu lang. Er darf höchstens 500 Zeichen haben.",
       "invalid_input_reason": "Geben Sie einen Grund an.",
-      "invalid_input_digitalConsent": "Setzen Sie zuerst das Häkchen: Ihre Credits kommen sofort an, dafür brauchen wir Ihre Zustimmung.",
+      "invalid_input_digitalConsent": "Setzen Sie zuerst das Häkchen: Ihr Kauf beginnt sofort, dafür brauchen wir Ihre Zustimmung.",
       "invalid_input_goodFaith": "Bestätigen Sie, dass Ihre Meldung zutreffend ist und in gutem Glauben erfolgt.",
       "invalid_input_cancel_scheduled": "Dieser Tarif ist bereits zum Ende seines Zeitraums gekündigt.",
       "invalid_input_no_cancel_scheduled": "Dieser Tarif ist nicht gekündigt, es gibt also nichts rückgängig zu machen.",
@@ -2988,12 +3001,16 @@
       "withdrawalReceipt": {
         "subject": "Wir haben Ihren Widerruf für {plan} erhalten",
         "intro": "Wir haben Ihren Widerruf des Vertrags über {plan} am {at} (UTC) erhalten.",
-        "next": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
+        "next": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.",
+        "nextPack": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
+        "nextPackOpen": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
       },
       "purchaseConfirmation": {
         "subject": "Ihr Kauf: {item}",
         "intro": "Sie haben {item} am {at} (UTC) gekauft.",
         "consent": "Beim Bezahlen haben Sie verlangt, dass der Zugang sofort beginnt, und bestätigt, dass Sie damit Ihr Widerrufsrecht für diesen Kauf verlieren.",
+        "credits": "Beim Bezahlen haben Sie Ihre Credits sofort verlangt. Sie können diesen Kauf bis einschließlich {date} widerrufen und bekommen Ihr Geld für die nicht genutzten Credits zurück. Genutzte Credits bezahlen Sie, und wenn alle genutzt sind, können Sie nicht mehr widerrufen.",
+        "action": "Abrechnungseinstellungen öffnen",
         "receipt": "Der Zahlungsbeleg kommt in einer eigenen E-Mail."
       },
       "waitlistConfirmation": {

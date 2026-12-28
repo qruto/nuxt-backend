@@ -295,14 +295,17 @@ export type CheckoutOptions = {
   /**
    * For a credit pack whose use starts at once, sold to people in the EU:
    * `true` once the buyer ticked the box that says so (its label is
-   * `DIGITAL_CONSENT.text`). The server writes the proof, the wording's
+   * `DIGITAL_CONSENT.text`): they keep their 14 days for the credits they
+   * don't use. `'content'` for a pack that is digital content, such as an
+   * e-book, under `DIGITAL_CONTENT_CONSENT.text`: they lose the right to
+   * withdraw. The server writes the proof, the wording's
    * version and the time, into the checkout, the provider and the paid order
    * keep it, and the buyer is emailed a confirmation that states it
    * (`purchaseConfirmation`). `false` is refused as `invalid_input`
    * (`digitalConsent`), and so is a consent for a plan. Omit it where no
-   * box was shown: the buyer keeps their 14 days.
+   * box was shown: the buyer keeps their 14 days, whatever they use.
    */
-  digitalConsent?: boolean
+  digitalConsent?: boolean | 'content'
   /**
    * The trial for this checkout, the server's to choose: `false` removes
    * the product's own, and one of yours grants at most 30 days. Omit to keep

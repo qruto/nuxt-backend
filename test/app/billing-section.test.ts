@@ -126,10 +126,10 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
 
   it('shows the withdrawal button while a purchase is in its withdrawal period, and its receipt once the plan is gone', async () => {
     expect((await mountSection()).find('[data-withdrawal="root"]').exists()).toBe(false)
-    backend.state.queries['backend:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now(), endsAt: Date.now() + 864e5 } }
+    backend.state.queries['backend:getWithdrawal'] = { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now(), endsAt: Date.now() + 864e5 }] }
     backend.stub('backend:withdraw', () => {
       backend.state.queries['backend:getBilling'] = billingRead({ subscription: null })
-      backend.state.queries['backend:getWithdrawal'] = { period: null }
+      backend.state.queries['backend:getWithdrawal'] = { periods: [] }
       return { withdrawnAt: Date.now() }
     })
     const wrapper = await mountSection()

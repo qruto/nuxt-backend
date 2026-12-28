@@ -10,8 +10,9 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Billing tab's state, headless: `AdminBilling.vue` renders it. The
 // billing lifecycle's records an administrator answers for: the save offers
-// the cancel flow made and whether each was taken, the EU withdrawals (the
-// refund is the administrator's to send), and the renewal consent proofs
+// the cancel flow made and whether each was taken, the EU withdrawals (a
+// plan's refund is the administrator's to send, a credit pack's where it did
+// not go out by itself), and the renewal consent proofs
 // California's automatic renewal law asks a seller to keep, all of them or
 // one billing entity's.
 
@@ -22,6 +23,7 @@ interface BillingAdminRefs {
 
 type SaveOfferRow = AdminBilling['saveOffers'][number]
 type ConsentRow = AdminBilling['consents'][number]
+type WithdrawalRow = AdminBilling['withdrawals'][number]
 
 /**
  * The Billing tab, as state.
@@ -49,6 +51,11 @@ export function useBillingTab() {
       ? t('billing.offers.downgrade', { plan: row.plan ?? '' })
       : t('billing.offers.discount', { discount: row.discount ?? '' })
   const reasonText = (reason: string) => valueLabel(reasons, 'cancelFlow', 'reasons', reason)
+  /** What is left to do for a withdrawal's refund: a plan's is the administrator's to work out, and so is a pack's without an amount. */
+  const refundState = ({ refund }: WithdrawalRow): 'manual' | 'due' | 'sent' | 'none' =>
+    refund?.sent ? (refund.due === 0 ? 'none' : 'sent') : refund?.due ? 'due' : 'manual'
+  const refundText = (row: WithdrawalRow) =>
+    t(`billing.refunds.${refundState(row)}`, { amount: row.refund?.due ? formatMoney(row.refund.due, row.refund.currency, locale.value) : '' })
   /** A consent's price as the checkout showed it: "€9.00 every month". */
   const priceText = (row: ConsentRow) => {
     const interval = ['day', 'week', 'month', 'year'].includes(row.interval) ? row.interval : 'month'
@@ -71,6 +78,8 @@ export function useBillingTab() {
     date,
     offerText,
     reasonText,
+    refundState,
+    refundText,
     priceText,
   }
 }

@@ -107,7 +107,7 @@ These are tagged `@experimental` in the source and the API reference. A minor re
 - `CatalogPlan.gift`, `Plan.gift` — a plan sold as a gift: its lengths, its prices, and how its end reads beside a paid plan.
 - `CatalogQuota`, `Catalog.quotas`, `CatalogPlan.quotas`, `CatalogIds.quotas`, `billing.getQuota`, `billing.requireQuota`, `billing.releaseQuota`, `Quota`, `useFeatures().quotas`, `useFeatures().quota()`, `useFeatures().remaining()`, `Plan.quotas`, `<Gate quota>`, `quota_exceeded` — plan quotas: whether one counts claims or rows, and how a downgrade below what is held reads.
 - `BILLING_CAPABILITIES`, `BillingHttpError`, `BillingUnsupportedError` — selling through Stripe, Dodo or Creem (`BILLING_PROVIDER`), products written by `billing sync` included. They follow the three providers' APIs. A call a provider can't make is refused as `unavailable`, reason `provider_unsupported`.
-- `DIGITAL_CONSENT`, with the `digitalConsent` option of a checkout — a buyer's consent to get digital content at once. The text, its version and the record kept with the order may change.
+- `DIGITAL_CONSENT` and `DIGITAL_CONTENT_CONSENT`, with the `digitalConsent` option of a checkout — a buyer's consent to get credits or digital content at once. The texts, their versions and the record kept with the order may change.
 - `nuxt-backend/test-utils` — the backend mock and `renderEmail`, which answer the way the auth and billing flows answer today.
 - `backendTest`, `asUser`, `seedWorkspace` — the test app of `nuxt-backend/test`, with the rest of that path but its default export, the `backend` component's own `register`, `schema` and `modules`:
   - helpers: `upload`, `fileExists`, `drain`, `stubStorage`, `stubBilling`, `seedBilling`, `seedCredits`

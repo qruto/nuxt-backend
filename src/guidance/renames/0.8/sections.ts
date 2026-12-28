@@ -4,6 +4,8 @@
  * entries' `section`.
  */
 
+export const PACK_WITHDRAWAL = 'Credit packs can be withdrawn from'
+
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'
 
 export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'

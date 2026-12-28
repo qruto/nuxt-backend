@@ -32,7 +32,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
@@ -117,6 +117,7 @@ function makeCtx(answers: Record<string, unknown> = {}) {
     if (key === 'findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false, email: 'u1@example.com' } : null
     if (key === 'subscriptionChanges') return []
     if (key === 'records.subscriptionsOf') return held
+    if (key === 'lifecycle.withdrawablePacks') return []
     if (key === 'records.customerOf') return 'cus_1'
     if (key === 'records.openCheckout') return { kind: 'open' }
     return null
@@ -336,12 +337,12 @@ describe('the withdrawal button', () => {
     const started = Date.now() - 2 * DAY
     withSubscriptions([{ ...pro, createdAt: started }])
     const on = make({ withdrawal: true })
-    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: started, endsAt: withdrawalEnds(started) } })
-    expect(await invoke(make({}).api.getWithdrawal)(makeCtx(), {})).toEqual({ period: null })
+    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: started, endsAt: withdrawalEnds(started) }] })
+    expect(await invoke(make({}).api.getWithdrawal)(makeCtx(), {})).toEqual({ periods: [] })
     // A period that ended is answered with its end, which the button compares with the clock: the query's answer never goes stale.
     const old = Date.now() - 20 * DAY
     withSubscriptions([{ ...pro, createdAt: old }])
-    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: expect.objectContaining({ startedAt: old, endsAt: withdrawalEnds(old) }) })
+    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ periods: [expect.objectContaining({ startedAt: old, endsAt: withdrawalEnds(old) })] })
   })
 
   it('runs the 14 days from the purchase: a plan bought later than its subscription started counts from its checkout', async () => {
@@ -350,7 +351,7 @@ describe('the withdrawal button', () => {
     withSubscriptions([pro])
     const billing = make({ withdrawal: true })
     const answers = { 'lifecycle.purchasedAt': bought, 'lifecycle.recordWithdrawal': true }
-    expect(await invoke(billing.api.getWithdrawal)(makeCtx(answers), {})).toEqual({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: bought, endsAt: withdrawalEnds(bought) } })
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(answers), {})).toEqual({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: bought, endsAt: withdrawalEnds(bought) }] })
     await invoke(billing.api.withdraw)(makeCtx(answers), {})
     expect(patched()).toEqual([['sub_1', { revoke: true }]])
   })
@@ -536,7 +537,7 @@ describe('the Billing tab', () => {
   it('reads the lifecycle\'s records for an administrator, each product named, and nothing for anyone else', async () => {
     const rows = {
       saveOffers: [{ id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'too_expensive', offer: { kind: 'pause', months: 2, resumesAt: 1 }, madeAt: 10 }],
-      withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', userId: 'u2', productId: 'prod_pro', at: 20 }],
+      withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', userId: 'u2', productId: 'prod_pro', at: 20 }, { entityId: 'org_1', orderId: 'ord_1', userId: 'u2', productId: 'prod_pack', at: 15, refund: { due: 250, currency: 'eur', sent: false } }],
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', productId: 'prod_starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, userId: 'u1', consentedAt: 30 }],
     }
     const admin = makeCtx({ 'lifecycle.lifecycleConsole': rows, 'findOne': { role: 'admin', banned: false, email: 'root@example.com' } })
@@ -544,7 +545,7 @@ describe('the Billing tab', () => {
     expect(admin.calls).toContainEqual(['ref:lifecycle.lifecycleConsole', { entityId: 'org_1' }])
     expect(read).toEqual({
       saveOffers: [{ id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'too_expensive', kind: 'pause', months: 2, plan: null, discount: null, madeAt: 10, acceptedAt: null }],
-      withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', userId: 'u2', plan: 'Pro', at: 20 }],
+      withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', orderId: null, userId: 'u2', plan: 'Pro', at: 20, refund: null }, { entityId: 'org_1', subscriptionId: null, orderId: 'ord_1', userId: 'u2', plan: 'Pack', at: 15, refund: { due: 250, currency: 'eur', sent: false } }],
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, termsVersion: null, consentedAt: 30 }],
     })
     const member = makeCtx({ 'lifecycle.lifecycleConsole': rows })
