@@ -261,7 +261,9 @@ write token, and the job can only reach GitHub.
 `build` runs the dependency code, with nothing worth stealing nearby. Everything `publish` needs —
 the tarball, the SBOM, the release notes read out of the tag's `CHANGELOG.md` — leaves it as
 artifacts — the notes are cut out of `CHANGELOG.md` before the install, so nothing that runs
-during it can touch the text on the Release page. `publish` works in a fixed order: it signs the
+during it can touch the text on the Release page. `publish` unpacks them into directories of their
+own, stops if they hold anything but those three files, and runs pnpm in an empty directory outside
+them, because pnpm loads hooks from where it runs. It works in a fixed order: it signs the
 tarball and the SBOM, verifies that signature the way a consumer would (`gh attestation verify`),
 creates the GitHub Release with them as assets (in one call, because immutable releases accept
 nothing after publication), and only then stages the tarball on npm. A step that fails stops the
