@@ -51,7 +51,8 @@ export async function billingCatalogFindings(rootDir: string, env: Record<string
   const environment = billingEnvironment(parseBackendEnvironment(env.BACKEND_ENVIRONMENT))
   // Under --prod a key in .env.local is dev's: production's checks never use it.
   const target = await billingProviderTarget(env, prod, deployedProvider)
-  const owner = target ?? await keyOwner({ env, production: false, deployed: deployedProvider })
+  // Without a key there is nothing to send, so a deployment that can't be read leaves the catalog's own checks.
+  const owner = target ?? await keyOwner({ env, production: false, deployed: async () => await deployed ? deployedProvider() : 'unset' })
   if ('unsettled' in owner) return [...collectBillingFindings(catalog, null, { tokenPresent: false }), finding('billing-organization', 'warn', 'The checks that read the billing provider were skipped: the provider BILLING_ACCESS_TOKEN is for is not settled.', owner.unsettled)]
   const { provider } = owner
   // Stripe, Dodo or Creem: their ids are billing.generated.ts's, under their name, and Polar's organization is not theirs.

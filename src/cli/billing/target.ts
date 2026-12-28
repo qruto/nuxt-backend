@@ -20,12 +20,13 @@ export interface ProviderTarget {
 /** A target whose key is Polar's: what a Polar client is built from. */
 export type PolarTarget = ProviderTarget & { provider: 'polar' }
 
-/** The deployment's own `BILLING_PROVIDER`: `unset` when it lists none (or its names could not be read), `unread` when it lists one that could not be read. */
+/** The deployment's own `BILLING_PROVIDER`: `unset` when it lists none, `unread` when its names, or the value of the one it lists, could not be read. */
 export type DeployedProvider = string | 'unset' | 'unread'
 
-/** Read {@link DeployedProvider}: the value only when `names`, the deployment's env names, list it. It is no secret. */
+/** Read {@link DeployedProvider}: the value only when `names`, the deployment's env names (`null` when they could not be read), list it. It is no secret. */
 export async function readDeployedProvider(rootDir: string, names: readonly string[] | null, prod: boolean): Promise<DeployedProvider> {
-  if (!names?.includes('BILLING_PROVIDER')) return 'unset'
+  if (!names) return 'unread'
+  if (!names.includes('BILLING_PROVIDER')) return 'unset'
   try {
     return (await runConvex(rootDir, ['env', 'get', ...deploymentFlags({ prod }), 'BILLING_PROVIDER'])).stdout.trim() || 'unread'
   }
@@ -52,13 +53,13 @@ const NAME_IT = 'Set BILLING_PROVIDER (polar, stripe, dodo or creem) beside BILL
  * Whose key `BILLING_ACCESS_TOKEN` is: the provider named beside it, else
  * the one its deployment names, else Polar, which an app that names none
  * sells through. A name the package does not know settles nothing, nor does
- * one the deployment lists that can't be read, nor a production key with no
- * name anywhere while `.env.local` names another provider for dev.
+ * a deployment that can't be read, nor a production key with no name
+ * anywhere while `.env.local` names another provider for dev.
  */
 export async function keyOwner({ env, production, deployed }: KeySource): Promise<KeyOwner> {
   const beside = (production ? process.env : env).BILLING_PROVIDER?.trim()
   const named = beside || await deployed()
-  if (!beside && named === 'unread') return { unsettled: `The deployment names a BILLING_PROVIDER that could not be read, so whose key BILLING_ACCESS_TOKEN is can't be told. ${NAME_IT}.` }
+  if (!beside && named === 'unread') return { unsettled: `The deployment's BILLING_PROVIDER could not be read, so whose key BILLING_ACCESS_TOKEN is can't be told. ${NAME_IT}.` }
   const name = !beside && named === 'unset' ? undefined : named
   const dev = env.BILLING_PROVIDER?.trim()
   if (!name && dev && dev.toLowerCase() !== 'polar') {
