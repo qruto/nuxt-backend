@@ -275,6 +275,14 @@ describe('buying a gift', () => {
     expect(JSON.stringify(polar)).not.toMatch(/(?<![a-z])r@acme\.dev/i)
   })
 
+  it('keeps of a very long name what the gift shows of it, so reading the gift stays cheap', async () => {
+    const { ctx, called } = world({}, { claims: { ...purchaser, name: `Ada ${'a'.repeat(200_000)}` } })
+
+    await giftCheckout()(ctx, giftArgs)
+
+    expect(called('runMutation', 'gifts.create')).toMatchObject([{ purchaserName: `Ada ${'a'.repeat(36)}` }])
+  })
+
   it('pays in a currency the pack is priced in, and refuses one it is not', async () => {
     await giftCheckout()(world().ctx, { ...giftArgs, currency: 'EUR' })
     expect(checkouts().at(-1)!.body).toMatchObject({ products: ['p_pack'], currency: 'eur' })
