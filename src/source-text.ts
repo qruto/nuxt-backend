@@ -5,7 +5,7 @@
  * everything else kept byte for byte — a BOM and every line end included —
  * through a temporary file.
  */
-import { closeSync, fchmodSync, fstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeSync } from 'node:fs'
+import { closeSync, fchmodSync, fstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 /** The slice of a Babel AST node the edits read. */
@@ -67,6 +67,13 @@ export function readSource(path: string): SourceText {
   return sourceText(readFileSync(path, 'utf-8'))
 }
 
+/** `value` as JSON laid out like `source`, the JSON text it replaces: the indent, the line ends and the last line break are `source`'s. */
+export function jsonLike(source: string, value: unknown): string {
+  const { code, eol } = sourceText(source)
+  const indent = /^([ \t]+)"/m.exec(code)?.[1] ?? '  '
+  return `${JSON.stringify(value, null, indent)}${code.endsWith('\n') ? '\n' : ''}`.replace(/\n/g, eol)
+}
+
 /** Wait `ms` without yielding: the fix runs synchronously. */
 function pause(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
@@ -93,7 +100,8 @@ export function writeSource(path: string, source: SourceText, code: string): voi
   try {
     const written = openSync(temporary, 'wx')
     try {
-      writeSync(written, text)
+      // Not `writeSync`, which on a full disk can write a part and return.
+      writeFileSync(written, text)
       fchmodSync(written, mode)
     }
     finally {
@@ -117,10 +125,14 @@ export function writeSource(path: string, source: SourceText, code: string): voi
   }
 }
 
-/** The program `code` parses to, or the parser's message. */
+/**
+ * The program `code` parses to, or the parser's message. A tab counts as one
+ * character: by default the parser reads indentation with its tabs widened,
+ * and its offsets are then not `code`'s.
+ */
 export function parse(magicast: Magicast, code: string): Node | string {
   try {
-    return magicast.parseModule(code).$ast as unknown as Node
+    return magicast.parseModule(code, { tabWidth: 1 }).$ast as unknown as Node
   }
   catch (error) {
     return (error instanceof Error ? error.message : String(error)).split('\n')[0]!

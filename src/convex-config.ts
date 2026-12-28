@@ -555,7 +555,8 @@ function mountInsertion(code: string, body: Node[], sources: Map<string, string>
  */
 function addMounts(magicast: Magicast, source: SourceText, missing: ExpectedMount[]): { code: string, added: string[] } {
   const { code } = source
-  const program = magicast.parseModule(code).$ast as unknown as Node
+  // It parses: its drift was read from it.
+  const program = parse(magicast, code) as Node
   const body = program.body as Node[]
   const sources = importSources(program)
   const bindings = topLevelNames(program)
