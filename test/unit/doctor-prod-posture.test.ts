@@ -330,6 +330,8 @@ describe('the catalog against its production ids', () => {
     const polar = await doctor(['--only', 'billing'])
     expect(polar['billing-adapter-ids']).toBeUndefined()
     expect(polar['billing-catalog-production']).toBeDefined()
+    // Nor does the catalog's own check: it says that Polar's settings were not read, and nothing of Stripe.
+    expect(polar['billing-organization']).toMatchObject({ status: 'warn' })
   })
 })
 

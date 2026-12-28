@@ -793,6 +793,14 @@ describe('readBillingOrganizationState', () => {
     })
   })
 
+  it('reads this app\'s own product where another app on the organization uses the same key', async () => {
+    const pro = (id: string, amount: number) => ({ id, visibility: 'public', benefits: [], prices: [{ amountType: 'fixed', priceAmount: amount, priceCurrency: 'usd' }], metadata: { managedBy: 'nuxt-backend', key: 'pro' } })
+    vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
+    vi.mocked(productsList).mockResolvedValue(page([pro('mine', 100), pro('theirs', 200)]) as never)
+    const state = await readBillingOrganizationState({ provider: 'polar', accessToken: 'tok', environment: 'sandbox' }, undefined, { products: { pro: 'mine' }, meters: {} })
+    expect(state?.productByKey.pro).toMatchObject({ prices: { usd: 100 } })
+  })
+
   it('reads the product that is on sale where an archived one has the same key, in either order', async () => {
     const pack = (id: string, amount: number, isArchived: boolean) => ({ id, visibility: 'public', benefits: [], isArchived, prices: [{ amountType: 'fixed', priceAmount: amount, priceCurrency: 'usd' }], metadata: { managedBy: 'nuxt-backend', key: 'pack' } })
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
