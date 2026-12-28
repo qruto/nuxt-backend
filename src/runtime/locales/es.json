@@ -2104,7 +2104,7 @@
         },
         "pushSubscriptions": {
           "holds": "Cada dispositivo en el que la cuenta permitió las notificaciones push web: la dirección del servicio push para ese dispositivo y las claves con las que se cifran los mensajes que recibe.",
-          "kept": "Hasta que el servicio push indique que el dispositivo ya no existe, la cuenta suscriba uno más reciente por encima de veinte o el dispositivo lo suscriba otra cuenta."
+          "kept": "Hasta que termine la sesión en la que se activó, el servicio push indique que el dispositivo ya no existe, la cuenta suscriba uno más reciente por encima de veinte o el dispositivo lo suscriba otra cuenta."
         },
         "announcements": {
           "holds": "Qué anuncios descartó la cuenta y, en el caso de un administrador, los anuncios que publicó o envió, por id de cuenta.",
@@ -2291,6 +2291,10 @@
         "pushSubscription": {
           "why": "La suscripción push permite a la aplicación enviar notificaciones a ese dispositivo. El service worker, cuando el navegador lo necesita, las muestra y abre la aplicación al hacer clic; no almacena nada en caché.",
           "lasts": "Hasta que la persona desactive las notificaciones en el dispositivo o retire el permiso del sitio."
+        },
+        "pushOwner": {
+          "why": "Recuerda de quién son las notificaciones que recibe el dispositivo: vuelven cuando esa persona inicia sesión de nuevo y se detienen cuando lo hace otra.",
+          "lasts": "Hasta que la persona desactive las notificaciones en el dispositivo o inicie sesión en él otra persona."
         },
         "replay": {
           "why": "Graba, de forma enmascarada, el minuto anterior a un error y el resto de esa visita, para averiguar qué falló.",

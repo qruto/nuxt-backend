@@ -158,11 +158,15 @@ export const notificationTables = {
   /**
    * A device a person allowed web push on: the push service's address for
    * it and the keys a message to it is encrypted with. A device belongs to
-   * the account that subscribed it last. Dropped when the push service says
-   * the device is gone (`404`, `410`), and erased with the account.
+   * the account that subscribed it last, and gets push while the session it
+   * was subscribed in lasts. Dropped with that session, or when the push
+   * service says the device is gone (`404`, `410`), and erased with the
+   * account.
    */
   pushSubscriptions: defineTable({
     userId: v.string(),
+    /** The session it was subscribed in. Without one, nothing is sent to it until the browser subscribes it again. */
+    sessionId: v.optional(v.string()),
     /** The push service's URL for the device: personal data. */
     endpoint: v.string(),
     /** The device's public key, base64url. */
@@ -173,6 +177,7 @@ export const notificationTables = {
     at: v.number(),
   })
     .index('endpoint', ['endpoint'])
+    .index('sessionId', ['sessionId'])
     .index('userId', ['userId']),
 }
 

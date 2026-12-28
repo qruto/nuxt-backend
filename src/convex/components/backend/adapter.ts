@@ -11,6 +11,7 @@ import { REAUTHENTICATION_PLUGIN_ID, TWO_FACTOR_STEP_PLUGIN_ID } from '../../aut
 import type { MutationCtx } from './_generated/server.js'
 import { noteAddress } from './addresses.js'
 import { signingKey } from './keys.js'
+import { dropSessionDevices } from './push.js'
 import { authSchema as schema } from './schema.js'
 
 /**
@@ -62,6 +63,8 @@ const api = createApi(schema, () => options)
 const insert = api.create as unknown as Wrapped
 const update = api.updateOne as unknown as Wrapped
 const find = api.findOne as unknown as Wrapped
+const remove = api.deleteOne as unknown as Wrapped
+const removeMany = api.deleteMany as unknown as Wrapped
 
 /**
  * The library's `create`, with its own argument validator, except for a
@@ -92,20 +95,30 @@ export const updateOne = Object.assign(mutationGeneric(async (ctx, args: { input
   return after
 }), { exportArgs: update.exportArgs }) as unknown as Write
 
+/** The library's `deleteOne`, with its own argument validator. A session takes the push devices subscribed in it with it, whichever route ended it. */
+export const deleteOne = Object.assign(mutationGeneric(async (ctx, args: { input: { model: string } }) => {
+  const row = await remove._handler(ctx, args) as { _id: string } | undefined
+  if (row && args.input.model === 'session') await dropSessionDevices(ctx as unknown as MutationCtx, row._id)
+  return row
+}), { exportArgs: remove.exportArgs }) as unknown as Write
+
+/** The library's `deleteMany`, as {@link deleteOne}. */
+export const deleteMany = Object.assign(mutationGeneric(async (ctx, args: { input: { model: string } }) => {
+  const deleted = await removeMany._handler(ctx, args) as { ids: string[] }
+  if (args.input.model === 'session') for (const id of deleted.ids) await dropSessionDevices(ctx as unknown as MutationCtx, id)
+  return deleted
+}), { exportArgs: removeMany.exportArgs }) as unknown as Write
+
 export const {
   findOne,
   findMany,
   updateMany,
-  deleteOne,
-  deleteMany,
   consumeOne,
   incrementOne,
 } = api as unknown as {
   findOne: RegisteredQuery<'public', Record<string, unknown>, Promise<unknown>>
   findMany: RegisteredQuery<'public', Record<string, unknown>, Promise<unknown>>
   updateMany: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
-  deleteOne: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
-  deleteMany: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
   consumeOne: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
   incrementOne: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
 }

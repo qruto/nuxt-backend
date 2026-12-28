@@ -411,6 +411,16 @@ export const BROWSER_STORAGE = {
     lasts: 'Until the person turns notifications off on the device or takes back the site\'s permission.',
     consent: 'necessary',
   },
+  pushOwner: {
+    capability: 'notifications',
+    name: 'nuxt-backend:push',
+    kind: 'localStorage',
+    httpOnly: false,
+    set: 'A signed-in person turns notifications on for a device.',
+    why: 'Remembers whose notifications the device gets: they come back when that person signs in again, and stop when somebody else does.',
+    lasts: 'Until the person turns notifications off on the device, or somebody else signs in there.',
+    consent: 'necessary',
+  },
   replay: {
     capability: 'monitoring',
     name: 'sentryReplaySession',
@@ -452,7 +462,7 @@ export function capabilityInUse(health: { capabilities?: Partial<Record<string, 
 }
 
 /** The processors and stored items that nothing reaches before their capability's own keys are set. */
-const AFTER_KEYS: ReadonlySet<string> = new Set<SubprocessorKey | BrowserStorageKey>(['billing', 'webPush', 'pushSubscription'])
+const AFTER_KEYS: ReadonlySet<string> = new Set<SubprocessorKey | BrowserStorageKey>(['billing', 'webPush', 'pushSubscription', 'pushOwner'])
 
 /** One capability of the data map: the participants it keeps. */
 export interface DataMapGroup {

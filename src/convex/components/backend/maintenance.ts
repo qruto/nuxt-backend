@@ -16,6 +16,7 @@ import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from './jobs.js'
 import { ALERT_RETENTION_MS } from './alerts.js'
 import { AI_COST_RETENTION_MS } from './costs.js'
 import { keepSignedInBefore, KNOWN_DEVICE_RETENTION_MS } from './devices.js'
+import { dropSessionDevices } from './push.js'
 import { LIFTED_SUPPRESSION_RETENTION_MS } from './suppressions.js'
 import { pruneExpired, sweepUnclaimed } from './storage.js'
 import { ANNOUNCEMENT_RETENTION_MS, pruneAnnouncements } from './announcements.js'
@@ -243,7 +244,10 @@ async function keepRunningConsent(ctx: MutationCtx, row: Doc<'billingRenewalCons
  */
 export const MAINTENANCE_TASKS = {
   sessions: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'session', [ctx.db.query('session')
-    .withIndex('expiresAt', q => q.lt('expiresAt', startedAt - EXPIRED_SESSION_RETENTION_MS))]),
+    .withIndex('expiresAt', q => q.lt('expiresAt', startedAt - EXPIRED_SESSION_RETENTION_MS))], async (row) => {
+    await dropSessionDevices(ctx, row._id)
+    return undefined
+  }),
 
   verifications: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'verification', [ctx.db.query('verification')
     .withIndex('expiresAt', q => q.lt('expiresAt', startedAt - EXPIRED_VERIFICATION_RETENTION_MS))]),

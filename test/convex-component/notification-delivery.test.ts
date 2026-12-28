@@ -4,6 +4,7 @@ import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
 import type { NotificationKindChoice } from 'nuxt-backend/email'
 import type { NotificationEmailData } from '../../src/convex/email/templates'
@@ -164,6 +165,20 @@ describe('the email channel', () => {
     await ada.mutation(recordRef, { event: { type: 'auth.passkey_removed' } })
     await settle()
     expect([...prepared, ...sent].map(message => message.subject)).toEqual(['A passkey was removed'])
+  })
+
+  test('reaches no device whose session ended, and takes none for a session that is over', async () => {
+    await withPushKeys()
+    const fetcher = vi.fn(async (_url: string) => new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetcher)
+    const ada = await asUser(t, { workspace: false })
+    await ada.mutation(subscribeRef, await device())
+    await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'session', where: [{ field: '_id', value: ada.sessionId }] } } as never)
+    await t.mutation(recordRef, { event: { type: 'app.strip_shared', actor: null, subjectId: ada.userId, targetId: 'strip_7' } })
+    await settle()
+    expect(fetcher.mock.calls.filter(([url]) => new URL(url).host === 'fcm.googleapis.com')).toEqual([])
+    // The token outlives the session it was issued for.
+    expect(getBackendError(await ada.mutation(subscribeRef, await device()).catch((error: unknown) => error))).toMatchObject({ code: 'unauthenticated' })
   })
 
   test('waits for the end of the person\'s quiet hours', async () => {

@@ -4,6 +4,7 @@ import { readEnv } from '../../core/delivery.js'
 import { plainName } from '../helpers.js'
 import type { EmailMessage, EmailRenderContext, EmailData, EmailTemplateName } from '../templates.js'
 import { backendError } from '../../core/errors.js'
+import { identitySessionId } from '../../auth/identity.js'
 import { NOTIFICATION_DELIVERY_FUNCTION, whereExported } from '../../core/function-names.js'
 import { logBackend } from '../../core/log.js'
 import {
@@ -260,7 +261,7 @@ interface NotificationsRefs {
     recipient: FunctionReference<'query', 'internal', { userId: string, type: string, channel: NotificationChannel, actorId?: string, impersonated?: boolean, entityId?: string }, Recipient | null>
   }
   push: {
-    subscribe: FunctionReference<'mutation', 'internal', { userId: string, endpoint: string, p256dh: string, auth: string }, null>
+    subscribe: FunctionReference<'mutation', 'internal', { userId: string, sessionId: string, endpoint: string, p256dh: string, auth: string }, boolean>
     unsubscribe: FunctionReference<'mutation', 'internal', { userId: string, endpoint: string }, boolean>
     devices: FunctionReference<'query', 'internal', { userId: string }, Array<{ id: string, endpoint: string, p256dh: string, auth: string }>>
     drop: FunctionReference<'mutation', 'internal', { id: string }, null>
@@ -449,7 +450,9 @@ export function setupNotifications(components: NotificationsComponents, options:
       const userId = await callerId(ctx)
       if (!pushKeys()) throw backendError('unavailable', { service: 'push', reason: 'not_configured' }, '[nuxt-backend] subscribePush: web push is off on this deployment: set PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY (npx nuxt-backend env push generates them).')
       if (!isPushTarget(target)) throw backendError('invalid_input', { field: 'endpoint' }, '[nuxt-backend] subscribePush: pass the browser\'s push subscription: an https endpoint and its p256dh and auth keys.')
-      await ctx.runMutation(refs.push.subscribe, { userId, ...target })
+      // The device gets push while this session lasts.
+      const sessionId = identitySessionId(await ctx.auth.getUserIdentity())
+      if (!sessionId || !await ctx.runMutation(refs.push.subscribe, { userId, sessionId, ...target })) throw backendError('unauthenticated', {}, '[nuxt-backend] subscribePush: this session is over. Sign in first.')
       return null
     },
   })

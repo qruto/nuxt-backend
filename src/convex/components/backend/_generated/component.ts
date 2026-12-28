@@ -6700,8 +6700,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       subscribe: FunctionReference<
         "mutation",
         "internal",
-        { auth: string; endpoint: string; p256dh: string; userId: string },
-        null,
+        {
+          auth: string;
+          endpoint: string;
+          p256dh: string;
+          sessionId: string;
+          userId: string;
+        },
+        boolean,
         Name
       >;
       unsubscribe: FunctionReference<
