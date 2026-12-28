@@ -152,6 +152,28 @@ describe('the billing route', () => {
     expect(await t.run(async ctx => ctx.db.query('billingSubscriptions').first())).toBeNull()
   })
 
+  test('a key the provider rejects (401, 403) answers 503, as a missing one does: nothing is claimed, the log says so, and the delivery applies once the key works', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const name of ['polar', 'stripe', 'dodo', 'creem'] as const) {
+      for (const statusCode of [401, 403]) {
+        error.mockClear()
+        const answer = await handleBillingDelivery(request(), route({ subscription: async () => {
+          throw new BillingHttpError(name, 'subscription read', statusCode)
+        } }))
+        expect(answer.status, `${name} ${statusCode}`).toBe(503)
+        expect(answer.headers.get('retry-after')).toBe('30')
+        expect(error).toHaveBeenCalledTimes(1)
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('billing.key_rejected'), expect.anything())
+      }
+    }
+    error.mockRestore()
+    expect(await log()).toEqual([])
+    expect(await t.run(async ctx => ctx.db.query('billingSubscriptions').first())).toBeNull()
+
+    expect((await handleBillingDelivery(request(), route({ subscription: async () => state() }))).status).toBe(200)
+    expect(await t.run(async ctx => ctx.db.query('billingSubscriptions').first())).toMatchObject({ status: 'active' })
+  })
+
   test('a read that failed for good (an answer the adapter cannot read, 400, 404, 422) is logged unreadable with its object, answered 2xx, unclaimed', async () => {
     const failures = [new ProviderAnswerError('stripe', 'subscription read', 200, 'sub_1'), ...[400, 404, 422].map(code => new BillingHttpError('stripe', 'subscription read', code))]
     for (const [index, failure] of failures.entries()) {

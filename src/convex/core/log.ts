@@ -59,6 +59,7 @@ export const LOG_CODES = {
   'webhook.tracking_failed': 'A verified email delivery event could not update its email\'s status: the route answered 500 and gave up the delivery\'s claim, so the provider sends it again.',
   'webhook.rejected': 'A webhook route refused a delivery before running anything: over the size cap (413), a bad signature (403) or no secret on the backend component (503). Once per isolate for each route and outcome.',
   'billing.provider_failed': 'The billing provider refused a request; the caller sees "Billing is temporarily unavailable".',
+  'billing.key_rejected': 'The billing provider answered 401 or 403 to a read a webhook needs: `BILLING_ACCESS_TOKEN` is revoked, expired, or may not read that. The delivery was answered 503 and nothing of it kept, so the provider sends it again.',
   'billing.customer_kept': 'An account\'s erasure left its customer at Dodo or Creem, which have no API to delete one and keep it for their books; the line names the customer.',
   'billing.return_unread': 'A buyer came back from a checkout, or one was asked about, but the checkout or its order could not be read as paid from the provider: the order applies when its webhook arrives.',
   'billing.revenue_metrics_missing': 'A Revenue view window held more records of one kind than one read sums: its sums leave the rest out, and the report says capped.',
