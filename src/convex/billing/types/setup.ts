@@ -80,7 +80,7 @@ export interface BillingComponents {
       /** What `claimTrial` would answer now, holding nothing. */
       trialLeft: FunctionReference<'query', 'internal', { ownerUserId: string, entityId: string, holdMs: number }, boolean>
       /** Record that a subscription of this entity started its owner's trial. */
-      markTrialUsed: FunctionReference<'mutation', 'internal', { ownerUserId: string, entityId: string }, null>
+      markTrialUsed: FunctionReference<'mutation', 'internal', { ownerUserId: string, entityId: string, subscriptionId: string, productId: string, startedAt: number }, boolean>
       claimWelcome: FunctionReference<'mutation', 'internal', { address: string, previous?: string[], entityId: string }, boolean>
       /** Take a month of the free plan for a workspace: `false` when another personal workspace of the same person had it. */
       claimFreeMonth: FunctionReference<'mutation', 'internal', { entityId: string, month: string, personalOf?: string }, boolean>

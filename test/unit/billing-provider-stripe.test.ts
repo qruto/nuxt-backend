@@ -599,6 +599,17 @@ describe('stripe, beyond the suite', () => {
       expect([form(3).has('allow_promotion_codes'), form(3).get('discounts[0][promotion_code]')]).toEqual([false, 'promo_1'])
     })
 
+    it('ends the page of a checkout with a trial in an hour, while the trial is held for it, and leaves Stripe\'s day to any other', async () => {
+      const { adapter, form } = harness()
+      const open = { productId: 'price_monthly', kind: 'subscription' as const, entity: { id: 'ws_1', kind: 'workspace' as const, email: 'reader@resend.dev' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-1' }
+      const before = Math.floor(Date.now() / 1000)
+      await adapter.createCheckout({ ...open, trialDays: 7 })
+      expect(Number(form(0).get('expires_at')) - before).toBeGreaterThanOrEqual(3600)
+      expect(Number(form(0).get('expires_at')) - before).toBeLessThan(3660)
+      await adapter.createCheckout(open)
+      expect(form(1).has('expires_at')).toBe(false)
+    })
+
     it('sends an idempotency key with a create only: never with an update, a cancellation or a portal session', async () => {
       const { adapter, sent } = harness()
       await adapter.createPortal('cus_1', { returnUrl: 'https://app.example/settings' })

@@ -188,6 +188,8 @@ If every try fails, the plan ends and the workspace goes back to the free plan.
 
 A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provider takes the card at checkout and charges it when the trial ends. Each person gets one, however many workspaces they own. It counts once it has started, even when they cancel before the first payment. A declined card doesn't use it up.
 
+A checkout with a trial can be paid for an hour, and holds the trial meanwhile. On Creem, which sets no end, it holds it for a day. If someone still finishes two such checkouts, the second subscription is cancelled as soon as it starts, with nothing charged. A trial you give in the provider's dashboard is left alone.
+
 The pricing page offers the trial only to visitors and to people who can still have one. On a page of yours, show it while `useBilling().canTrial` is `true`. For a longer trial for a partner, see [a different trial or discount](/docs/build/billing/subscriptions/checkout#a-different-trial-or-discount-from-the-server).
 
 ## From server code

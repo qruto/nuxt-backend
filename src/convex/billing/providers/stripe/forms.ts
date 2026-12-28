@@ -1,4 +1,4 @@
-import { claimFor, idOf, num, str, stringMetadata } from '../http.js'
+import { claimFor, idOf, num, str, stringMetadata, TRIAL_CHECKOUT_MS } from '../http.js'
 import type { ChangePlanInput, CheckoutInput } from '../provider.js'
 import { stripeListed, stripeObject } from './read.js'
 
@@ -29,6 +29,8 @@ export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefin
     ...(input.customerId ? { customer: input.customerId } : { customer_email: input.entity.email, customer_creation: subscription ? undefined : 'always' }),
     locale: input.locale,
     metadata,
+    // Stripe's own is a day: a trial's page ends while the trial is held for it.
+    expires_at: subscription && input.trialDays ? Math.floor((Date.now() + TRIAL_CHECKOUT_MS) / 1000) : undefined,
     discounts: discount ? [discount] : undefined,
     // Stripe takes a discount or a code field, never both: a checkout that carries one shows no field.
     allow_promotion_codes: !discount && input.allowDiscountCodes !== false ? true : undefined,

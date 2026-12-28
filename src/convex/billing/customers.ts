@@ -16,10 +16,14 @@ import { hasAnyRole } from '../core/policy.js'
 // portal.
 
 /**
- * How long a checkout that may start the owner's trial holds it: a provider
- * checkout session expires within it, so a hold this old was abandoned.
+ * How long a checkout that may start the owner's trial holds it. Its page
+ * takes no payment after an hour: Polar's own limit, and what the adapter
+ * asks of Stripe and Dodo. A hold this old was abandoned.
  */
-const TRIAL_HOLD_MS = 60 * 60 * 1000
+const TRIAL_HOLD_MS = 65 * 60 * 1000
+
+/** The hold on Creem, which neither says when a page ends nor takes an end for one: a day. */
+const TRIAL_HOLD_OPEN_MS = 24 * 60 * 60 * 1000
 
 /** Why a portal of a customer that pays for an entity the caller does not manage is refused. */
 const SHARED_CUSTOMER = 'The payment provider\'s portal also shows the billing of a workspace you do not manage. Change your plan here instead.'
@@ -51,6 +55,8 @@ export function createCustomers(
   { billTo, components, adapter, reads, cache, memberRole, requireEntity, requireProviderAccess, throttle }: BillingContext,
   { requireTrustedUrl }: PurchaseRules,
 ) {
+  const holdMs = adapter.name === 'creem' ? TRIAL_HOLD_OPEN_MS : TRIAL_HOLD_MS
+
   /** The provider customer the records link this entity to, or `null` before its first checkout. */
   const mappedCustomer = async (ctx: RunQueryCtx, entityId: string): Promise<string | null> =>
     await reads.customerId(ctx, entityId)
@@ -87,7 +93,7 @@ export function createCustomers(
     // A checkout that offers no trial has none to hold.
     const owner = offers ? await trialOwner(ctx, entityId, profile) : null
     if (!owner) return true
-    return await ctx.runMutation(cache.claimTrial, { ownerUserId: owner, entityId, holdMs: TRIAL_HOLD_MS })
+    return await ctx.runMutation(cache.claimTrial, { ownerUserId: owner, entityId, holdMs })
   }
 
   /** What {@link trialAllowed} would say of a checkout that offers a trial, read for a page: it holds nothing. */
@@ -95,13 +101,13 @@ export function createCustomers(
     const profile = await profileOf(ctx, entityId)
     if (await trialRan(ctx, entityId, profile)) return false
     const owner = await trialOwner(ctx, entityId, profile)
-    return !owner || await ctx.runQuery(cache.trialLeft, { ownerUserId: owner, entityId, holdMs: TRIAL_HOLD_MS })
+    return !owner || await ctx.runQuery(cache.trialLeft, { ownerUserId: owner, entityId, holdMs })
   }
 
-  /** Record that an entity's subscription started its owner's trial, from a webhook. */
-  const recordTrial = async (ctx: RunWriteCtx, entityId: string): Promise<void> => {
+  /** Record that an entity's subscription started its owner's trial, from a webhook. `false` when the owner's one trial was another's: this one is extra. */
+  const recordTrial = async (ctx: RunWriteCtx, entityId: string, started: { subscriptionId: string, productId: string, startedAt: number }): Promise<boolean> => {
     const owner = billTo === 'user' ? entityId : (await profileOf(ctx, entityId))?.owner?.userId
-    if (owner) await ctx.runMutation(cache.markTrialUsed, { ownerUserId: owner, entityId })
+    return !owner || await ctx.runMutation(cache.markTrialUsed, { ownerUserId: owner, entityId, ...started })
   }
 
   /** Refuse a portal whose customer also pays for an entity the caller does not manage: whoever types another person's address at a Creem checkout shares that person's customer. */

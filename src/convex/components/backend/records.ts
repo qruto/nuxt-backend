@@ -228,8 +228,8 @@ export const entityContact = query({
 
 /**
  * How long a checkout whose provider gives no expiry is counted open: a
- * day. Dodo's and Creem's say none, and neither's docs give a lifetime: the
- * day is the package's own guess, not the provider's. What stands on it is
+ * day, which is Dodo's by its docs. Creem's give no lifetime: there the
+ * day is the package's own guess. What stands on it is
  * safe either way, as the provider is asked how a checkout stands before
  * one is handed out again or called abandoned.
  */

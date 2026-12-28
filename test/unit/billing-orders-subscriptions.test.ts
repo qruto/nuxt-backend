@@ -963,7 +963,7 @@ describe('one trial per owner, across workspaces', () => {
 
     await billing.checkout(ctx as never, { ...sent, trial: { interval: 'day', count: 7 } })
 
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:claimTrial', { ownerUserId: 'u1', entityId: 'org-1', holdMs: 3_600_000 })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:claimTrial', { ownerUserId: 'u1', entityId: 'org-1', holdMs: 3_900_000 })
     expect(opened()[0]).toMatchObject({ allow_trial: false })
   })
 

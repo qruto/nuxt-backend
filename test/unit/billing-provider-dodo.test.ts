@@ -789,6 +789,17 @@ describe('dodo, on the wire', () => {
     expect(sentBody(made.sent[0]!)).toEqual({ email: entity.email, name: 'delivered+wire', metadata: { entity_id: 'entity_1', entity_kind: 'user' } })
   })
 
+  it('ends the page of a checkout with a trial in an hour, while the trial is held for it, and leaves Dodo\'s day to any other', async () => {
+    const { adapter, sent } = dodo(() => ({ session_id: 'cks_1', checkout_url: 'https://test.checkout.dodopayments.com/session/cks_1' }))
+    const open = { productId: 'pdt_a', kind: 'subscription' as const, entity, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-1' }
+    const before = Date.now()
+    const { expiresAt } = await adapter.createCheckout({ ...open, trialDays: 7 })
+    expect(sentBody(sent[0]!)).toMatchObject({ session_expires_in_minutes: 60 })
+    expect(expiresAt! - before).toBeGreaterThanOrEqual(3600_000)
+    expect(await adapter.createCheckout(open)).toMatchObject({ expiresAt: null })
+    expect(sentBody(sent[1]!)).not.toHaveProperty('session_expires_in_minutes')
+  })
+
   it('changes a plan at once with proration, or at the next billing date for the new plan\'s whole price, and reads the subscription after it', async () => {
     const { adapter, sent, calls } = dodo(route => route === 'GET subscriptions/:id' ? state : { status: 'succeeded' })
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' })

@@ -1,5 +1,5 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
+import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs, TRIAL_CHECKOUT_MS } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
@@ -168,6 +168,8 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       // The checkout takes codes, not ids: a discount of the catalog is read for its code first.
       const discount = input.discountId ? await call<Raw>('discount read', { method: 'GET', path: `discounts/${id(input.discountId)}` }) : undefined
       const codes = [input.discountId ? readAs('discount read', str(discount?.code)) : undefined, input.discountCode].filter(code => code !== undefined)
+      const trial = input.kind === 'subscription' && Boolean(input.trialDays)
+      const opened = Date.now()
       const session = await call<Raw>('checkout', {
         method: 'POST',
         path: 'checkouts',
@@ -184,12 +186,14 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
           feature_flags: input.allowDiscountCodes === false ? { allow_discount_code: false } : undefined,
           // Always set on a subscription: it overrides any trial the product's price carries, so one runs only where the server granted it (0 for none).
           subscription_data: input.kind === 'subscription' ? { trial_period_days: input.trialDays ?? 0 } : undefined,
+          // Dodo's own is a day: a trial's page ends while the trial is held for it.
+          session_expires_in_minutes: trial ? TRIAL_CHECKOUT_MS / 60_000 : undefined,
           // The page's language: Dodo takes a language (`en`, `es`), so a locale's region is left off.
           customization: input.locale ? { force_language: input.locale.split('-')[0]!.toLowerCase() } : undefined,
         },
       })
-      // Dodo says nothing of when a session stops being honored.
-      return { id: readAs('checkout', str(session?.session_id)), url: providerUrl('dodo', 'checkout', session?.checkout_url), expiresAt: null }
+      // Dodo's answer names no end: the one asked for, else its own day, which the records count.
+      return { id: readAs('checkout', str(session?.session_id)), url: providerUrl('dodo', 'checkout', session?.checkout_url), expiresAt: trial ? opened + TRIAL_CHECKOUT_MS : null }
     },
     getCheckout: async (checkoutId) => {
       const checkout = await call<Raw>('checkout read', { method: 'GET', path: `checkouts/${id(checkoutId)}` })

@@ -416,6 +416,35 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         creem: () => events.subscription(entityId, { status: 'trialing', current_period_end_date: new Date(end).toISOString() }),
       }[fixture.name]()
     }
+    test('ends an extra trial of a second checkout at the provider, and keeps the first', async () => {
+      const ada = await freeAda()
+      const second = await secondWorkspaceOf(ada)
+      // Both opened before either is finished: the second one's hold is out by then.
+      expect(await trialAsked(ada)).toBe(true)
+      vi.setSystemTime(Date.now() + 25 * 60 * 60_000)
+      expect(await trialAsked(second)).toBe(true)
+      const { checkout_key } = opened().at(-1)!.body.metadata as Record<string, string>
+      const subscriptionId = (trial: Record<string, unknown>) => String(trial.id ?? trial.subscription_id)
+      /** A running trial of Basic, the plan both checkouts were for. */
+      const basicTrial = (entityId: string, id: string): Record<string, unknown> => {
+        const [trial, { product_id, product, items }] = [runningTrial(entityId), events.yearly(entityId, 'basic')]
+        return { ...trial, ...Object.fromEntries(Object.entries({ product_id, product, items }).filter(([, value]) => value !== undefined)), ...(trial.subscription_id ? { subscription_id: id } : { id }) }
+      }
+      const cancelled = (id: string) => api.calls.filter(call => call.path.startsWith(`subscriptions/${id}`) && (call.method === 'DELETE' || call.path.endsWith('/cancel') || call.body.status === 'cancelled' || call.body.revoke === true)).length
+      const first = basicTrial(ada.workspaceId!, 'sub_first')
+      // The second workspace has a customer of its own at the provider.
+      const payer = (first.customer_id ?? (first.customer as { id?: string }).id ?? (first.customer as { customer_id?: string }).customer_id ?? first.customer) as string
+      const extra = JSON.parse(JSON.stringify(basicTrial(second.workspaceId!, 'sub_extra')).replaceAll(payer, `${payer}_second`)) as Record<string, unknown>
+      if (checkout_key) Object.assign(extra.metadata as object, { checkout_key })
+      for (const trial of [first, extra]) {
+        api.subscriptions[subscriptionId(trial)] = trial
+        expect((await deliver(events.created(trial))).status).toBe(200)
+      }
+      expect([cancelled('sub_first'), cancelled('sub_extra')]).toEqual([0, 1])
+      expect((await deliver(events.ended(extra))).status).toBe(200)
+      expect([await current(ada), await current(second)]).toMatchObject([{ status: 'trialing' }, null])
+    })
+
     test('tells the provider what a switch does to a running trial: kept for a plan whose own trial would still run, ended with a first payment for one without', async () => {
       const ada = await freeAda()
       const trial = runningTrial(ada.workspaceId!)

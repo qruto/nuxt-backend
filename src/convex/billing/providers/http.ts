@@ -272,6 +272,9 @@ export function stringMetadata(value: unknown): Record<string, string> {
 /** The metadata key every adapter stores the billing entity id under. */
 export const ENTITY_METADATA_KEY = 'entity_id'
 
+/** How long a checkout that starts a trial can be paid, where the adapter sets its end (Stripe, Dodo), as Polar's own hour. The owner's trial is held for longer (customers.ts `TRIAL_HOLD_MS`). */
+export const TRIAL_CHECKOUT_MS = 60 * 60 * 1000
+
 /** The metadata key a checkout carries its `billingCheckouts` key under, where the provider knows a customer by the address (`CUSTOMER_BY_ADDRESS`). */
 const CHECKOUT_METADATA_KEY = 'checkout_key'
 

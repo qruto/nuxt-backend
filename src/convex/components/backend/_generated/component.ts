@@ -3891,8 +3891,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       markTrialUsed: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; ownerUserId: string },
-        null,
+        {
+          entityId: string;
+          ownerUserId: string;
+          productId: string;
+          startedAt: number;
+          subscriptionId: string;
+        },
+        boolean,
         Name
       >;
       recordSubscriptionChange: FunctionReference<

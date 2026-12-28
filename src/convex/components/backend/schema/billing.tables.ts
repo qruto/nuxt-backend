@@ -416,6 +416,8 @@ export const billingTables = {
     entityId: v.string(),
     used: v.boolean(),
     at: v.number(),
+    /** The subscription whose trial it was. Absent on a hold, and on a trial 0.7 recorded. */
+    subscriptionId: v.optional(v.string()),
   })
     .index('ownerUserId', ['ownerUserId']),
   // The free plan's month of a person's personal workspace, one row per
