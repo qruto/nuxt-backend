@@ -10,13 +10,15 @@ export const vAiRequest = v.object({
   entityId: v.string(),
   /** The signed-in caller (for member attribution inside workspaces). */
   userId: v.string(),
-  /** JSON-encoded handler args. */
+  /** JSON-encoded handler args; empty once the stream is over. */
   args: v.string(),
   meterId: v.optional(v.string()),
   cost: v.number(),
   externalId: v.string(),
   status: v.union(v.literal('reserved'), v.literal('streaming'), v.literal('settled'), v.literal('released')),
   createdAt: v.number(),
+  /** Deletes the stream's text in the app's streaming component, once this row goes; a row from before 0.8 has none. */
+  remove: v.optional(v.string()),
 })
 
 /** A knowledge document, as the `aiDocuments` table stores it. */

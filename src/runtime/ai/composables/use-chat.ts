@@ -1,6 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import type { ChatMessage, ChatMessagePage, ChatStreamArgs, ChatThread } from '../../../convex/ai/chat'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -148,7 +149,21 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
   watch(() => read.data.value, (data) => {
     if (data && threadId.value) landed.value = { threadId: threadId.value, data }
   }, { flush: 'sync' })
-  const shown = computed(() => read.data.value ?? (landed.value && landed.value.threadId === threadId.value ? landed.value.data : undefined))
+  const shown = computed(() => read.data.value ?? (read.isLoading.value && landed.value?.threadId === threadId.value ? landed.value?.data : undefined))
+
+  // A chat in a layout outlives a sign-out: what one person read, was refused
+  // or had open is not the next one's. The same person back in goes on.
+  const { user } = useBetterAuth()
+  const account = computed(() => (user.value as { id?: string } | null)?.id)
+  let person = account.value
+  watch(account, (id) => {
+    if (person && id !== person) {
+      landed.value = null
+      refused.value = null
+      if (id && options.threadId === undefined) threadId.value = undefined
+    }
+    person = id ?? person
+  }, { flush: 'sync' })
   const saved = computed(() => (threadId.value ? [...(shown.value?.page ?? [])].reverse() : []))
   // A message waiting for its reply, or a reply being written: read only then.
   const isWriting = computed(() => saved.value.at(-1)?.role === 'user' || saved.value.at(-1)?.status === 'streaming')

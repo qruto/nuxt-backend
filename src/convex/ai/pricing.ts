@@ -78,7 +78,9 @@ export function priceModelCalls(calls: readonly ModelCall[], cost: Pick<Reported
 /**
  * Credits actually spent, once the work is done — `undefined` when the cost
  * was fixed up front, or reported by no call it could be priced from, and the
- * reservation settles as-is.
+ * reservation settles as-is. So it does when the app's `finalize` throws:
+ * the work is done and its answer belongs to the caller, so the mistake is
+ * logged, and costs neither the answer nor the charge.
  */
 export function finalizeCost(cost: unknown, result: unknown, usage: MeteredUsage, calls: readonly ModelCall[] = []): number | undefined {
   if (isReportedCost(cost)) {
@@ -89,7 +91,18 @@ export function finalizeCost(cost: unknown, result: unknown, usage: MeteredUsage
     return credits
   }
   if (typeof cost !== 'object' || cost === null || !('finalize' in cost)) return undefined
-  return (cost as FinalizedCost<PropertyValidators, unknown>).finalize(result, usage)
+  try {
+    return (cost as FinalizedCost<PropertyValidators, unknown>).finalize(result, usage)
+  }
+  catch (error) {
+    logBackend('error', 'ai.cost_finalize_failed', `The cost's \`finalize\` threw: charging the ${usage.cost} credits reserved. Fix it, or add the model it could not price.`, error)
+    return undefined
+  }
+}
+
+/** What `credits` of a reported cost stand for, in US dollars; `undefined` for a cost no dollars are behind. */
+export function creditsInUsd(cost: unknown, credits: number): number | undefined {
+  return isReportedCost(cost) ? credits / cost.creditsPerUsd : undefined
 }
 
 /** What one model charges, in credits per {@link ModelPrice.per} tokens. */

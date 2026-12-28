@@ -2067,8 +2067,8 @@
           "kept": "Einen Tag nach der letzten Anfrage."
         },
         "aiRequests": {
-          "holds": "Die Argumente eines abgerechneten KI-Streams, den das Konto gestartet hat, während er läuft.",
-          "kept": "Einen Tag, nachdem er abgerechnet ist; eine Woche, wenn er nie abgerechnet wird."
+          "holds": "Die abgerechneten KI-Streams, die ein Konto gestartet hat: die Argumente, während der Stream läuft, und seinen Text, den die Streaming-Komponente speichert.",
+          "kept": "30 Tage nach dem Start; eine Woche, wenn er nie fertig wurde."
         },
         "jobs": {
           "holds": "Die Generierungsaufträge, die ein Konto oder sein Workspace in die Warteschlange gestellt hat (Argumente des Auftrags, wer ihn gestartet hat, Fortschritt, Ergebnis und Kosten), das Budget, das jeder Inhaber pro Zeitfenster verbraucht hat, und wie viele Gastversuche der Browser, in dem sich das Konto registriert hat, verbraucht hat, anhand der ID seines Besucher-Cookies.",

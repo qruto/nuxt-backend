@@ -3274,7 +3274,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { streamId: string },
-        boolean,
+        "claimed" | "taken" | "expired",
         Name
       >;
       clear: FunctionReference<
@@ -3312,6 +3312,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           externalId: string;
           meterId?: string;
           name: string;
+          remove?: string;
           streamId: string;
           userId: string;
         },
@@ -3347,6 +3348,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      expireRequest: FunctionReference<
+        "mutation",
+        "internal",
+        { streamId: string },
+        null,
+        Name
+      >;
       getByStream: FunctionReference<
         "query",
         "internal",
@@ -3359,6 +3367,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           externalId: string;
           meterId?: string;
           name: string;
+          remove?: string;
           status: "reserved" | "streaming" | "settled" | "released";
           streamId: string;
           userId: string;
@@ -5585,7 +5594,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             usd?: number;
           };
         },
-        null | { owner: string; userId?: string },
+        null | { ended?: boolean; owner: string; userId?: string },
         Name
       >;
       visitorJobs: FunctionReference<

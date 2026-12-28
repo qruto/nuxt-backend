@@ -39,7 +39,7 @@ const convexGateway = vi.hoisted(() => ({
   }),
   models: [] as string[],
 }))
-vi.mock('convex/server', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), getServiceToken: convexGateway.token }))
+vi.mock('convex/server', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), getServiceToken: convexGateway.token, createFunctionHandle: async () => 'function://handle' }))
 vi.mock('@convex-dev/ai-sdk-provider', async () => {
   const { MockLanguageModelV4 } = await import('ai/test')
   return {
@@ -65,6 +65,7 @@ vi.mock('@convex-dev/ai-sdk-provider', async () => {
 // handler behind it, unawaited, closing the body when the handler is done.
 vi.mock('@convex-dev/persistent-text-streaming', () => ({
   PersistentTextStreaming: class {
+    component = { lib: { deleteStream: 'ref:pts.deleteStream', setStreamStatus: 'ref:pts.setStreamStatus' } }
     createStream = async () => 'stream_1'
     getStreamBody = async () => null
     async stream(ctx: unknown, request: Request, streamId: string, run: (ctx: unknown, request: Request, streamId: string, append: (text: string) => Promise<void>) => Promise<void>) {
@@ -141,8 +142,8 @@ async function postStream(ai: ReturnType<typeof setupAi>, name: string, cost = 5
   const base = signedIn()
   const ctx = {
     ...base,
-    runMutation: vi.fn(async (ref: unknown) => ref === 'ref:ai.claimRequest' ? claimed : base.runMutation(ref)),
-    runQuery: vi.fn(async () => ({ streamId: 's1', name, entityId: 'org_1', userId: 'user_1', args: '{}', meterId: 'm1', cost, externalId: 'ext_1', status: 'reserved', createdAt: 0 })),
+    runMutation: vi.fn(async (ref: unknown) => ref === 'ref:ai.claimRequest' ? (claimed ? 'claimed' : 'taken') : base.runMutation(ref)),
+    runQuery: vi.fn(async (ref: unknown) => ref === 'ref:flags.get' ? null : ({ streamId: 's1', name, entityId: 'org_1', userId: 'user_1', args: '{}', meterId: 'm1', cost, externalId: 'ext_1', status: 'reserved', createdAt: 0 })),
   }
   const response = await (ai.httpHandler as unknown as { _handler: (ctx: unknown, request: Request) => Promise<Response> })
     ._handler(ctx, new Request('https://backend.test/ai/stream', { method: 'POST', body: JSON.stringify({ streamId: 's1' }) }))

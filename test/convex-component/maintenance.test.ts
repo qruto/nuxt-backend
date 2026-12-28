@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
-import { componentsGeneric, defineSchema, type FunctionReference } from 'convex/server'
+import { componentsGeneric, createFunctionHandle, defineSchema, type FunctionReference } from 'convex/server'
 import resendComponent from '@convex-dev/resend/test'
 import component from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -123,20 +123,23 @@ describe('maintenance', () => {
     expect((await rows('rateLimit')).map(row => row.key)).toEqual(['active'])
   })
 
-  test('deletes finished AI requests after a day, and one stuck in reserved after a week', async () => {
+  test('deletes a finished AI stream after 30 days, its text with it, and one stuck in reserved after a week', async () => {
     const now = Date.now()
     const request = (streamId: string, status: 'reserved' | 'settled' | 'released', createdAt: number) => ({
       streamId, name: 'echo', entityId: 'e', userId: 'u', args: '{}', cost: 1, externalId: streamId, status, createdAt,
     })
     await t.run(async (ctx) => {
-      await ctx.db.insert('aiRequests', request('settled-old', 'settled', now - 2 * DAY))
-      await ctx.db.insert('aiRequests', request('released-old', 'released', now - 2 * DAY))
+      await ctx.db.insert('aiRequests', { ...request('settled-old', 'settled', now - 31 * DAY), remove: await createFunctionHandle(api.ai.markReleased) })
+      await ctx.db.insert('aiRequests', request('released-old', 'released', now - 31 * DAY))
       await ctx.db.insert('aiRequests', request('reserved-old', 'reserved', now - 2 * DAY))
       await ctx.db.insert('aiRequests', request('reserved-stuck', 'reserved', now - 8 * DAY))
-      await ctx.db.insert('aiRequests', request('settled-new', 'settled', now - HOUR))
+      await ctx.db.insert('aiRequests', request('settled-new', 'settled', now - 29 * DAY))
     })
     await runPass()
     expect((await rows('aiRequests')).map(row => row.streamId).sort()).toEqual(['reserved-old', 'settled-new'])
+    // The streaming component's delete, which the row carries, for the one that has it.
+    const scheduled = await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect())
+    expect(scheduled.filter(job => job.name.includes('markReleased')).map(job => job.args)).toEqual([[{ streamId: 'settled-old' }]])
   })
 
   test('keeps an invitation for 30 days past its expiry, answered or not', async () => {

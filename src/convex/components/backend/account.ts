@@ -20,6 +20,7 @@ import { exportReferral, forgetReferrals } from './referrals.js'
 import { forgetFlagTargets } from './flags.js'
 import { forgetFunnel } from './funnel.js'
 import { BATCH_TRANSACTION_LIMITS } from './maintenance.js'
+import { dropStream } from './ai.js'
 import { eraseNotifications } from './notifications.js'
 import { erasePushSubscriptions } from './push.js'
 import { forgetDevices } from './devices.js'
@@ -420,10 +421,13 @@ export const ERASURE_PARTICIPANTS = {
     return budget.spent
   },
 
+  // Its AI streams, and those a workspace that goes with it paid for, with
+  // the text the streaming component keeps.
   aiRequests: async (ctx, { userId, deleted }) => {
     const budget = new Budget()
-    if (userId) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('userId', q => q.eq('userId', userId)).take(budget.left))
-    for (const entityId of deleted) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left))
+    const drop = (row: Doc<'aiRequests'>) => dropStream(ctx, row)
+    if (userId) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('userId', q => q.eq('userId', userId)).take(budget.left), drop)
+    for (const entityId of deleted) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left), drop)
     return budget.spent
   },
 

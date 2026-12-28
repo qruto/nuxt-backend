@@ -11,7 +11,7 @@ import { classifyStepError, EMPTY_ATTEMPTS, failurePayload, isPassing, modelOutc
 import { type AiImageModel, meteredImageModel } from '../images.js'
 import { meteredModel, type ModelCall, modelIdOf, requireModelId, routeModel } from '../models.js'
 import { imageStore } from '../provenance/index.js'
-import { RUN_QUEUE, CLAIM_ATTEMPTS, claimBackoff, DEFAULT_STEP_TIMEOUT, MAX_WAITS, APP_OWNER, CATALOG_MARK, type JobProgress, type JobContext, type StepJob, type ImageModelOf, type JobQueue, type Ctx, type ActionCtx, type StepOutcome, type JobRow, markedError, payloadOfMessage, failure, defined, errorText, chargedOf, released, reservationOf, type QueueCore, vJobEnd } from './queue.js'
+import { RUN_QUEUE, CLAIM_ATTEMPTS, claimBackoff, DEFAULT_STEP_TIMEOUT, MAX_WAITS, CATALOG_MARK, type JobProgress, type JobContext, type StepJob, type ImageModelOf, type JobQueue, type Ctx, type ActionCtx, type StepOutcome, type JobRow, markedError, payloadOfMessage, failure, defined, errorText, chargedOf, released, reservationOf, type QueueCore, vJobEnd } from './queue.js'
 import { checkedMetadata, type QueueBilling } from './billing.js'
 
 /** What a run of the queue may read ahead of its pick, in bytes. */
@@ -151,7 +151,9 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
         const waiting = await takeTurn(ctx, jobId, modelId)
         if (waiting) return waiting
         const whose = await ctx.runMutation(queue.touch, { jobId, until: lease(), attempt: true })
-        const job: StepJob = defined({ id: jobId, attempt, owner: whose?.owner ?? APP_OWNER, userId: whose?.userId })
+        // A step the cancel did not catch before it started: its job is over, so it pays for no model call.
+        if (!whose || whose.ended) return { fail: failure('job_failed') }
+        const job: StepJob = defined({ id: jobId, attempt, owner: whose.owner, userId: whose.userId })
         const calls: ModelCall[] = []
         // The step's deadline: every model call gets it, and a timeout is tried again like a provider's.
         const deadline = new AbortController()

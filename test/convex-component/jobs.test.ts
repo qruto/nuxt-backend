@@ -11,6 +11,7 @@ import type { BillingDomain as Billing } from '../../src/convex/billing/types/su
 import { BILLING_METERS } from '../../src/convex/billing/context'
 import { windowStartOf } from '../../src/convex/ai/jobs-policy'
 import { setupRateLimiter } from '#hub/rate-limit'
+import { TEST_MODEL_USD } from '../../src/convex/ai/test-models'
 import { withoutJobSweep } from '../helpers/job-sweep'
 
 // defineJobQueue end to end, the way backend/jobs.ts and a strips module use
@@ -128,6 +129,9 @@ const appSchema = defineSchema({
 /** How the next step behaves: draw, throttle, refuse, or throw. */
 let stepMode: 'draw' | 'throttle' | 'refuse' | 'crash' = 'draw'
 
+/** What happens beside a step while it draws, once its model has answered. */
+let meanwhile: (() => Promise<unknown>) | undefined
+
 const drawPanel = jobs.step({
   model: 'test/image',
   args: { stripId: v.id('strips'), idea: v.string(), panel: v.number() },
@@ -136,6 +140,7 @@ const drawPanel = jobs.step({
     if (stepMode === 'refuse') throw backendError('invalid_input', { field: 'idea' }, 'Not a strip idea.')
     if (stepMode === 'crash') throw new Error('kaboom')
     const { text } = await generateText({ model: ctx.model(), prompt: `Panel ${panel} about ${idea}` })
+    await meanwhile?.()
     await ctx.runMutation(makeFunctionReference<'mutation'>('strips:savePanel'), { stripId, text })
     return panel
   },
@@ -256,6 +261,7 @@ async function refusal(call: Promise<unknown>) {
 beforeEach(() => {
   vi.useFakeTimers()
   stepMode = 'draw'
+  meanwhile = undefined
   refundFailures = 0
   provider.charges.length = 0
   provider.settled.length = 0
@@ -427,6 +433,34 @@ describe('the line', () => {
     const stranger = await asUser(t)
     expect(await refusal(stranger.mutation(ref.cancelJob, { jobId }))).toMatchObject({ code: 'forbidden' })
     expect(await stranger.query(ref.getJob, { jobId })).toBeNull()
+  })
+
+  test('counts what a step cost when its job is canceled before the step ends', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const spent = async () => await t.query(backend.costs.summary as unknown as FunctionReference<'query'>, { since: Date.now() }) as { usd: number, people: Array<{ who: string, usd: number }> }
+
+    const canceled = await ada.mutation(ref.create, { idea: 'one', panels: 3 })
+    meanwhile = async () => ada.mutation(ref.cancelJob, { jobId: canceled.jobId })
+    await drain(t)
+    expect((await ada.query(ref.getJob, { jobId: canceled.jobId }))?.status).toBe('canceled')
+    expect((await ada.query(ref.get, { id: canceled.stripId }))?.panels).toHaveLength(1)
+    expect(await spent()).toMatchObject({ usd: TEST_MODEL_USD, people: [{ who: ada.userId, usd: TEST_MODEL_USD }] })
+    expect(await t.query(backend.jobs.get as unknown as FunctionReference<'query'>, { jobId: canceled.jobId })).toMatchObject({ status: 'canceled', usage: { usd: TEST_MODEL_USD } })
+  })
+
+  test('a step that starts after its job was canceled calls no model', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    await t.mutation(backend.jobs.setQueue as unknown as FunctionReference<'mutation'>, { paused: true })
+    const { jobId, stripId } = await ada.mutation(ref.create, { idea: 'one', panels: 2 })
+    await ada.mutation(ref.cancelJob, { jobId })
+
+    const late = makeFunctionReference<'action', Record<string, unknown>, Record<string, unknown>>('strips:drawPanel')
+    expect(await t.action(late, { stripId, idea: 'one', panel: 1, queuedJob: { id: jobId, attempt: 1 } })).toMatchObject({ fail: { code: 'unavailable' } })
+    expect((await ada.query(ref.get, { id: stripId }))?.panels).toEqual([])
   })
 
   test('an administrator visiting the account cannot cancel its job', async () => {
