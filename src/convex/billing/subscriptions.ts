@@ -166,7 +166,7 @@ export function createSubscriptions(
     ctx: RunWriteCtx & { auth?: Auth },
     operation: string,
     options: SubscriptionTarget,
-    change: LifecycleChange | (() => LifecycleChange),
+    change: LifecycleChange | ((subscription: BillingSubscription) => LifecycleChange),
     refuse?: (subscription: BillingSubscription) => void | Promise<void>,
     purchase = false,
   ): Promise<UpdatedSubscription> => {
@@ -181,7 +181,7 @@ export function createSubscriptions(
     const subscription = await resolveSubscription(ctx, userId, options.subscriptionId)
     await refuseFreePlan(ctx, operation, subscription)
     await refuse?.(subscription)
-    const wanted = typeof change === 'function' ? change() : change
+    const wanted = typeof change === 'function' ? change(subscription) : change
     const updated = await applyLifecycleChange(adapter, subscription.id, wanted, operation, subscription.currentPeriodEnd)
     // The response is the subscription as the change left it: a scheduled
     // plan change or a resume date reads back before its webhook lands.
@@ -287,7 +287,7 @@ export function createSubscriptions(
   }
 
   const resumeSubscription: BillingDomain['resumeSubscription'] = (ctx, options = {}) =>
-    changeSubscription(ctx, 'resume', options, { kind: 'resume' })
+    changeSubscription(ctx, 'resume', options, ({ status }) => ({ kind: 'resume', scheduled: status !== 'paused' }))
 
   /**
    * Put a catalog discount on an entity's subscription, from server code

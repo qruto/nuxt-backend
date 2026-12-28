@@ -9,6 +9,7 @@ import { CLIENT_ADDRESS_PLUGIN_ID } from '../../auth/client-address.js'
 import { SECRET_ROTATION_PLUGIN_ID } from '../../auth/secret-rotation.js'
 import { REAUTHENTICATION_PLUGIN_ID, TWO_FACTOR_STEP_PLUGIN_ID } from '../../auth/two-factor.js'
 import type { MutationCtx } from './_generated/server.js'
+import { noteAddress } from './addresses.js'
 import { signingKey } from './keys.js'
 import { authSchema as schema } from './schema.js'
 
@@ -54,10 +55,13 @@ const options: BetterAuthOptions = {
   ],
 }
 
-type Create = RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
+type Write = RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
+type Wrapped = Write & { _handler: (ctx: unknown, args: unknown) => Promise<unknown>, exportArgs: () => string }
 
 const api = createApi(schema, () => options)
-const insert = api.create as unknown as Create & { _handler: (ctx: unknown, args: unknown) => Promise<unknown> }
+const insert = api.create as unknown as Wrapped
+const update = api.updateOne as unknown as Wrapped
+const find = api.findOne as unknown as Wrapped
 
 /**
  * The library's `create`, with its own argument validator, except for a
@@ -68,12 +72,29 @@ const insert = api.create as unknown as Create & { _handler: (ctx: unknown, args
 export const create = Object.assign(mutationGeneric(async (ctx, args: { input: { model: string, data: { privateKey: string, alg?: string | null } } }) => {
   const signing = args.input.model === 'jwks' ? await signingKey(ctx as unknown as MutationCtx, args.input.data) : null
   return signing ?? await insert._handler(ctx, args)
-}), { exportArgs: (insert as unknown as { exportArgs: () => string }).exportArgs }) as unknown as Create
+}), { exportArgs: insert.exportArgs }) as unknown as Write
+
+/** What is read of an account around its update. */
+interface Holder { _id: string, email: string, emailVerified: boolean }
+
+/**
+ * The library's `updateOne`, with its own argument validator. An account
+ * that moves to another address has the one it leaves noted in the same
+ * transaction (addresses.ts), whichever route moved it; one it never
+ * confirmed was never its own.
+ */
+export const updateOne = Object.assign(mutationGeneric(async (ctx, args: { input: { model: string, where?: unknown[], update: { email?: string } } }) => {
+  const { model, where, update: { email } } = args.input
+  if (model !== 'user' || !email) return await update._handler(ctx, args)
+  const before = await find._handler(ctx, { model, where }) as Holder | null
+  const after = await update._handler(ctx, args)
+  if (before?.emailVerified && before.email !== email) await noteAddress(ctx as unknown as MutationCtx, before._id, before.email, email)
+  return after
+}), { exportArgs: update.exportArgs }) as unknown as Write
 
 export const {
   findOne,
   findMany,
-  updateOne,
   updateMany,
   deleteOne,
   deleteMany,
@@ -82,7 +103,6 @@ export const {
 } = api as unknown as {
   findOne: RegisteredQuery<'public', Record<string, unknown>, Promise<unknown>>
   findMany: RegisteredQuery<'public', Record<string, unknown>, Promise<unknown>>
-  updateOne: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
   updateMany: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
   deleteOne: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>
   deleteMany: RegisteredMutation<'public', Record<string, unknown>, Promise<unknown>>

@@ -105,7 +105,8 @@ function monthOfPlan(product: CatalogProduct) {
  * product, and what each provider product's paid order grants, an id the
  * catalog no longer sells (an old Stripe price) included. A yearly plan on
  * a monthly meter cycle grants nothing with its order: the cycle grants
- * its months. A plan whose credits come once grants none by its order
+ * its months. A trial of any other yearly plan grants one month
+ * (`monthUnits`). A plan whose credits come once grants none by its order
  * either. A pack's credits keep unless the catalog says not.
  */
 export function deliveryCatalogOf(adapter: BillingAdapter, freeProductId: string | undefined): DeliveryCatalog {
@@ -116,7 +117,7 @@ export function deliveryCatalogOf(adapter: BillingAdapter, freeProductId: string
     }
     const grant = product.plan.credits
     const units = grant && !grant.once && !monthlyCycleOf(product) ? planCreditUnits(grant, product.interval) : 0
-    return units ? [{ productId, meterId: grant!.meter, units, source: 'plan', rollover: grant!.rollover ?? false }] : []
+    return units ? [{ productId, meterId: grant!.meter, units, ...(product.interval === 'year' ? { monthUnits: planCreditUnits(grant!, 'month') ?? Math.ceil(units / 12) } : {}), source: 'plan', rollover: grant!.rollover ?? false }] : []
   })
   return { free: freeProductId ? [freeProductId] : [], credits }
 }

@@ -171,6 +171,117 @@ describe('the credit grant ledger', () => {
   })
 })
 
+describe('credits held as their plan\'s period ends', () => {
+  const DAY = 86_400_000
+  const userId = 'held'
+  const balance = async () => (await t.query(api.billing.getByUser, { userId }))?.meters.find(meter => meter.meterId === 'credits')?.balance
+  const plan = (externalId: string, amount = 1000) => t.mutation(api.ledger.grantCredits, { userId, meterId: 'credits', amount, externalId, source: 'plan', rollover: false })
+  const pack = (externalId: string, amount: number) => t.mutation(api.ledger.grantCredits, { userId, meterId: 'credits', amount, externalId, source: 'pack', rollover: true })
+  const hold = async (externalId: string, amount: number) => expect((await t.mutation(api.billing.debit, { userId, meterId: 'credits', amount, externalId, hold: 7 * DAY })).ok).toBe(true)
+  const release = (externalId: string, keep?: number) => t.mutation(api.billing.release, { userId, externalId, ...(keep === undefined ? {} : { keep }) })
+  const settle = (externalId: string, finalAmount: number) => t.mutation(api.billing.finalize, { userId, externalId, finalAmount })
+  const later = (ms = DAY) => vi.advanceTimersByTime(ms)
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 1) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('lapse with the month they came from when the hold is released after the next one landed, at every renewal', async () => {
+    await plan('m1')
+    for (const month of ['m2', 'm3', 'm4']) {
+      later()
+      await hold(`job-${month}`, 1000)
+      later()
+      await plan(month)
+      expect(await balance()).toBe(1000)
+      later()
+      await release(`job-${month}`)
+      expect(await balance()).toBe(1000)
+    }
+  })
+
+  test('lapse when the hold runs out by itself too', async () => {
+    await plan('m1')
+    later()
+    await hold('job', 1000)
+    later()
+    await plan('m2')
+    later(8 * DAY)
+    // The next spend lets the lapsed hold go first.
+    await hold('next', 100)
+    expect(await balance()).toBe(900)
+  })
+
+  test('lapse when the subscription ended, or the pass, before the release', async () => {
+    await t.mutation(api.ledger.grantCredits, { userId, meterId: 'credits', amount: 500, externalId: 'cycle:sub_1:pro:0', source: 'plan', rollover: false, paidBy: { subscriptionId: 'sub_1', since: 0 } })
+    later()
+    await hold('job-1', 500)
+    await t.mutation(api.ledger.lapseSubscription, { provider: 'stripe', entityId: userId, subscriptionId: 'sub_1' })
+    await release('job-1')
+    expect(await balance()).toBe(0)
+
+    // A pass's credits go with it even when they roll over.
+    await t.mutation(api.ledger.grantCredits, { userId, meterId: 'credits', amount: 300, externalId: 'pass:gift_1:0', source: 'plan', rollover: true })
+    later()
+    await hold('job-2', 300)
+    await t.mutation(api.ledger.lapsePass, { entityId: userId })
+    await release('job-2')
+    expect(await balance()).toBe(0)
+  })
+
+  test('pay for the work first when it settles, and only what it left of them lapses', async () => {
+    await plan('m1')
+    later()
+    await hold('job', 800)
+    later()
+    await plan('m2')
+    expect(await settle('job', 600)).toMatchObject({ settled: true, released: 0, balance: 1000, balanceBefore: 1000 })
+    // The whole of the new month is there, and it alone lapses at the next.
+    await pack('p1', 50)
+    await hold('spend', 1000)
+    await settle('spend', 1000)
+    later()
+    await plan('m3')
+    expect(await balance()).toBe(1050)
+  })
+
+  test('give back what a pack covered of them, in one release or in two', async () => {
+    await plan('m1', 100)
+    await pack('p1', 50)
+    later()
+    await hold('job', 120)
+    later()
+    await plan('m2', 100)
+    // What nobody held of the pack.
+    expect(await balance()).toBe(130)
+    await release('job', 110)
+    expect(await balance()).toBe(140)
+    await release('job')
+    expect(await balance()).toBe(150)
+    // The pack is whole through the next month too.
+    later()
+    await plan('m3', 100)
+    expect(await balance()).toBe(150)
+  })
+
+  test('taken back by a refund of the new month, are not taken from the balance a second time', async () => {
+    await plan('m1')
+    later()
+    await hold('job', 1000)
+    later()
+    await plan('m2')
+    await hold('spend', 400)
+    await settle('spend', 400)
+    // The refund takes the 600 left, never what the lapsed hold holds.
+    expect(await t.mutation(api.ledger.revokeGrant, { userId, externalId: 'm2' })).toBe(600)
+    await release('job')
+    expect(await balance()).toBe(0)
+  })
+})
+
 describe('the meter mirror\'s records', () => {
   const records = api.records
   // convex-test runs a scheduled function on a real timer, so a run due now

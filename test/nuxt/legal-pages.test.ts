@@ -23,7 +23,7 @@ import { registerComponents } from '../helpers/register-components'
 // The pages render the public tables by name, as an app's same-named component would replace them.
 await registerComponents('LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration')
 
-let health: { status: string, capabilities: Record<string, string>, merchant?: string, withdrawal?: true, moderation?: string[] } | null = null
+let health: { status: string, capabilities: Record<string, string>, merchant?: string, withdrawal?: true, moderation?: string[], uses?: string[] } | null = null
 registerEndpoint(HEALTH_ROUTE, () => health ?? { status: 'failing', capabilities: { data: 'failing' } })
 
 const { appConfig } = vi.hoisted(() => ({ appConfig: { backend: {} as Record<string, unknown> } }))
@@ -63,6 +63,35 @@ describe('the privacy page', () => {
     expect(wrapper.find('[data-storage="pushSubscription"]').text()).toContain('/_backend/push/worker.js')
     expect(wrapper.find('[data-storage="pushSubscription"]').text()).toContain(LABELS.legal.kinds.push)
     expect(wrapper.find('[data-storage="lastSignIn"]').attributes('data-consent')).toBe('preferences')
+  })
+
+  it('lists what the app does before billing and web push have their keys: credits, AI, growth and the inbox', async () => {
+    Object.assign(health!.capabilities, { analytics: 'missing', notifications: 'missing', protection: 'missing' })
+    health!.uses = ['notifications', 'analytics', 'billing', 'ai']
+    health!.moderation = ['contentSafety']
+    const wrapper = await mountSuspended(LegalDocument, { props: { page: 'privacy' } })
+    const list = (name: string) => wrapper.findAll(`[data-${name}]`).map(row => row.attributes(`data-${name}`))
+    expect(list('capability')).toEqual(expect.arrayContaining(['billing', 'ai', 'analytics', 'notifications']))
+    expect(list('purpose')).toEqual(expect.arrayContaining(['fairUse', 'ai', 'growth', 'notifications']))
+    // Who gets the data: the AI services; not the seller, the push services or a bot check that isn't there.
+    expect(list('processor')).toEqual(['deployment', 'host', 'email', 'aiGateway', 'contentSafety'])
+    const terms = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(terms.text()).toContain(LABELS.legal.terms.ai)
+    expect(terms.text()).not.toContain('Polar')
+  })
+
+  it('lists the bot check BotID runs on the app\'s server, though the deployment has no secret for it', async () => {
+    health!.capabilities.protection = 'missing'
+    const config = useRuntimeConfig().public as { backend?: unknown }
+    const before = config.backend
+    config.backend = { ...before as object, botDetection: true }
+    try {
+      const wrapper = await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })
+      expect(wrapper.find('[data-processor="botCheck"]').exists()).toBe(true)
+    }
+    finally {
+      config.backend = before
+    }
   })
 
   it('names the purposes in use with the legal basis of each, the app\'s own basis first', async () => {

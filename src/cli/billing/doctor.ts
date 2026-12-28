@@ -61,8 +61,10 @@ export interface BillingOrganizationState {
    * catalog keys of the managed ones among them, for the plan benefit check,
    * and how many of them are credit benefits the package attached before
    * the credit ledger granted credits, which `billing sync` detaches.
+   * `archived`: the provider sells it to nobody new, and holds none under
+   * that key that it does.
    */
-  productByKey: Record<string, { visibility?: string, prices?: Record<string, number>, benefits?: number, benefitKeys?: string[], creditBenefits?: number }>
+  productByKey: Record<string, { visibility?: string, archived?: true, prices?: Record<string, number>, benefits?: number, benefitKeys?: string[], creditBenefits?: number }>
   /**
    * The provider's own checkout links that sell a managed catalog product:
    * each link's label (`null` without one) and the catalog keys it sells.
@@ -82,6 +84,21 @@ function managedProductKey({ key, interval, metadata }: ProviderProduct & { key:
   return yearly ? planProductKey(key, 'year') : key
 }
 
+/** What the findings read of one managed product. */
+function productFacts(product: ProviderProduct): BillingOrganizationState['productByKey'][string] {
+  const features = product.features ?? []
+  const managed = features.filter(feature => feature.managed)
+  const creditBenefits = managed.filter(feature => feature.kind === 'credits').length
+  return {
+    visibility: product.private ? 'private' : 'public',
+    ...(product.archived ? { archived: true as const } : {}),
+    ...(product.prices.length > 0 ? { prices: Object.fromEntries(product.prices.map(price => [price.currency, price.amount])) } : {}),
+    benefits: features.length,
+    benefitKeys: managed.flatMap(feature => feature.key ?? []),
+    ...(creditBenefits > 0 ? { creditBenefits } : {}),
+  }
+}
+
 /**
  * The managed products by catalog key: each one's visibility, its live
  * fixed prices, how many features it grants and the package's credit grants
@@ -93,17 +110,9 @@ async function readManagedProducts(provider: PolarProvider): Promise<{ productBy
   for (const product of await provider.catalog.list()) {
     if (!product.managed || product.key === null) continue
     const key = managedProductKey({ ...product, key: product.key })
-    const features = product.features ?? []
-    const managed = features.filter(feature => feature.managed)
-    const creditBenefits = managed.filter(feature => feature.kind === 'credits').length
-    productByKey[key] = {
-      visibility: product.private ? 'private' : 'public',
-      ...(product.prices.length > 0 ? { prices: Object.fromEntries(product.prices.map(price => [price.currency, price.amount])) } : {}),
-      benefits: features.length,
-      benefitKeys: managed.flatMap(feature => feature.key ?? []),
-      ...(creditBenefits > 0 ? { creditBenefits } : {}),
-    }
     keyById.set(product.id, key)
+    // One on sale says what the key sells, whatever an archived one was.
+    if (!product.archived || !productByKey[key]) productByKey[key] = productFacts(product)
   }
   return { productByKey, keyById }
 }
@@ -364,7 +373,7 @@ function termsDrift(terms: ReturnType<typeof catalogTerms>[number], live: Billin
 }
 
 /**
- * Whether each plan and pack product is priced as the catalog says.
+ * Whether each plan and pack product is on sale, and priced as the catalog says.
  * `billing sync` makes a product once and never rewrites it (an order
  * references its price), so a price changed since, in either place, is
  * drift: customers pay what the provider has, while the pricing page reads
@@ -377,9 +386,18 @@ function catalogDriftFinding(catalog: Catalog, state: BillingOrganizationState):
   })
   // Nothing made yet: nothing to compare, and `billing sync` makes it as the catalog says.
   if (made.length === 0) return []
+  const archived = made.filter(({ live }) => live.archived).map(({ entry }) => entry.key)
+  if (archived.length > 0) {
+    return [finding(
+      'billing-catalog-drift',
+      'warn',
+      `${archived.join(', ')} ${archived.length === 1 ? 'is' : 'are'} archived at the provider, and billing.catalog.ts sells ${archived.length === 1 ? 'it' : 'them'}: the pricing page offers what no checkout can open.`,
+      'Run `npx nuxt-backend billing sync`: it puts them back on sale (`--dry-run` lists each one first). To stop selling a plan, mark it `retired: true` in billing.catalog.ts; to stop selling a pack, remove it there.',
+    )]
+  }
   const problems = made.flatMap(({ entry, live }) => termsDrift(entry, live))
   return [problems.length === 0
-    ? finding('billing-catalog-drift', 'pass', 'Every plan and pack product is priced as billing.catalog.ts says.')
+    ? finding('billing-catalog-drift', 'pass', 'Every plan and pack product is on sale, priced as billing.catalog.ts says.')
     : finding(
         'billing-catalog-drift',
         'warn',

@@ -54,6 +54,7 @@ It says where the plan stands, and offers what makes sense now:
 | Payment failed (`past_due`) | That the card was refused | Update payment method |
 | Paused (`paused`) | When it resumes, if a date is set | Resume plan |
 | Set to cancel (`canceling`) | When the plan ends | Keep plan |
+| Pause scheduled (`pausing`) | When it pauses, and when it resumes | Cancel the pause |
 | Plan change scheduled (`changing`) | Which plan comes, and when | Cancel the change |
 | Trial (`trialing`) | When the trial ends | Cancel plan |
 | Active (`active`) | When it renews | Change, pause or cancel |
@@ -168,7 +169,7 @@ await pause({ resumesAt: new Date('2027-03-01') })
 await resume() // now, and it charges a new period
 ```
 
-A pause starts when the paid period ends, so nothing paid for is lost. Features stop then, and no money is taken. Resuming starts a new period on the card on file, without a new checkout.
+A pause starts when the paid period ends, so nothing paid for is lost. Features stop then, and no money is taken. Resuming starts a new period on the card on file, without a new checkout. Before the pause has started, `resume()` takes it back and charges nothing.
 
 What you can do depends on the provider. Polar pauses until a date. Dodo and Creem pause until someone resumes, so leave `resumesAt` out. Stripe can't pause. `canPause` is `true` where a pause with a date works, and the ready-made button shows only then.
 

@@ -116,6 +116,8 @@ catch (error) {
 
 If your function crashes in between, the credits go back by themselves. The reservation lapses after ten minutes, and the balance gets them with the next spend, or within the hour.
 
+Credits of a plan's month that ends while they are reserved can still pay for the work. What the work does not use of them is lost with the month, as the rest of it was.
+
 ### Hold credits for a queued job
 
 Work that waits in a queue needs its credits held for longer. Say how long, up to a week:
@@ -228,7 +230,7 @@ const pack = computed(() => packFor(props.need - props.balance, 'credits'))
 |---|---|---|
 | The free plan | Each calendar month | When the next month's arrive |
 | A monthly plan | With each payment | When the next period's arrive |
-| A yearly plan | All twelve months at once, when the year is paid | When the year ends |
+| A yearly plan | All twelve months at once, when the year is paid. A free trial gives one month | When the year ends |
 | A pack | When it is paid | Never |
 | [Welcome credits](/docs/build/billing/catalog#welcome-credits) | Once, at the start | Never |
 

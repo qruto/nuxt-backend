@@ -229,8 +229,8 @@ export interface SetupStorageOptions {
   /** The types kept, as read from the file's first bytes. Default PNG, JPEG and WebP. A wildcard (`image/*`) never admits SVG or HTML: name them to keep them. */
   accept?: readonly string[]
   /**
-   * Remove EXIF, XMP and GPS data from JPEG, PNG and WebP images before they
-   * are kept. Default `true`. While it is on, a wildcard such as `image/*`
+   * Remove hidden data (EXIF, GPS, XMP, content credentials, thumbnails) from
+   * JPEG, PNG and WebP images before they are kept. Default `true`. While it is on, a wildcard such as `image/*`
    * does not admit HEIC, HEIF, AVIF or TIFF, whose metadata can't be
    * stripped, and naming one of them throws.
    */
@@ -449,8 +449,8 @@ function checkedOptions(options: SetupStorageOptions) {
  * see every file the app keeps.
  *
  * A photo goes to your mutation as bytes, and `store` checks them (size,
- * the type read from the bytes, the quotas), strips an image's EXIF, XMP
- * and GPS data, and keeps it with your row in one transaction. A large file
+ * the type read from the bytes, the quotas), strips an image's hidden
+ * data, and keeps it with your row in one transaction. A large file
  * goes to an upload URL (`generateUploadUrl`, behind `useUpload` and
  * `<UploadField>`), and your mutation `claim`s it: the size and the quotas
  * at once, the type and the stripping next.

@@ -437,7 +437,8 @@ export type LifecycleChange
     | { kind: 'cancel_pending' }
     /** From the period's end, until `resumesAt` (epoch ms) or until resumed. */
     | { kind: 'pause', resumesAt: number | null }
-    | { kind: 'resume' }
+    /** Now; `scheduled` takes back a pause that has not started. */
+    | { kind: 'resume', scheduled: boolean }
     /** A discount of the catalog put on, by the provider's id, or taken off. */
     | { kind: 'discount', discountId: string | null }
 
@@ -482,7 +483,7 @@ async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, ch
     case 'pause':
       return pauseCall(adapter, subscriptionId, change.resumesAt)
     case 'resume':
-      return client.resumeSubscription(subscriptionId)
+      return client.resumeSubscription(subscriptionId, change.scheduled ? { scheduled: true } : undefined)
     case 'discount':
       return discountCall(adapter, subscriptionId, change.discountId, operation)
   }

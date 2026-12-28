@@ -42,6 +42,12 @@ const SETTINGS_LABELS = {
   resume: 'Resume plan',
   resuming: 'Resuming…',
   resumed: 'The plan runs again.',
+  // A pause set for the period's end: what the state line says until it starts, and taking it back.
+  pauseSet: 'Pause scheduled',
+  pausesOn: 'pauses {date}, resumes {resumes}',
+  cancelPause: 'Cancel the pause',
+  cancelingPause: 'Canceling the pause…',
+  pauseCanceled: 'The pause is canceled: the plan renews as before.',
   keepPlan: 'Keep plan',
   keeping: 'Keeping the plan…',
   kept: 'The plan renews again.',

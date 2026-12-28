@@ -688,7 +688,7 @@ export interface UseBillingReturn {
   cancelPlanChange: (options?: SubscriptionTargetOptions) => Promise<void>
   /** Pause the subscription at the end of the current period. */
   pause: (options?: PauseOptions) => Promise<void>
-  /** Resume a paused subscription immediately (starts a new billing period). */
+  /** Resume a paused subscription immediately (starts a new billing period), or take back a pause that has not started, at no charge. */
   resume: (options?: SubscriptionTargetOptions) => Promise<void>
 }
 

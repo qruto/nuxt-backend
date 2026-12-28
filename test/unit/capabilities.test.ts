@@ -213,7 +213,7 @@ describe('the state of a capability', () => {
 
   it('reads production\'s protection from what its deployment checks: missing with neither secret', () => {
     const production = (names: string[] | null, env: Record<string, string> = {}): CapabilityContext => ({ ...cloud, env, deployment: 'production', prod: true, deployed: names && new Set(names) })
-    expect(CAPABILITIES.protection.detect(production([]))).toEqual({ state: 'missing', reason: 'neither PROTECTION_PROOF_SECRET nor PROTECTION_CHALLENGE_SECRET_KEY is set, so nothing checks for bots' })
+    expect(CAPABILITIES.protection.detect(production([]))).toEqual({ state: 'missing', reason: 'neither PROTECTION_PROOF_SECRET nor PROTECTION_CHALLENGE_SECRET_KEY is set, so the deployment checks for no bots; only BotID on the app\'s own server may' })
     expect(state('protection', production(['PROTECTION_PROOF_SECRET']))).toBe('live')
     expect(state('protection', production(['PROTECTION_CHALLENGE_SECRET_KEY']))).toBe('live')
     expect(reason('protection', production(['PROTECTION_PROOF_SECRET', 'PROTECTION_CHALLENGE_SECRET_KEY']))).toContain('or a challenge answer')

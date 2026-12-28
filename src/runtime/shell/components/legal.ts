@@ -1,9 +1,8 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type Ref } from 'vue'
-import { useFetch } from '#imports'
-import type { AccountDataRecord } from '../../../convex/auth/account/data'
+import { useFetch, useRuntimeConfig } from '#imports'
 import { HEALTH_ROUTE } from '../../../convex/core/constants'
-import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
+import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, type InUse, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
@@ -27,6 +26,8 @@ interface Health {
   withdrawal?: boolean
   /** The services that check content for the app, by processor key. */
   moderation?: string[]
+  /** The capabilities the app was built with, whatever their state. */
+  uses?: string[]
 }
 
 /** The details a page shows, in the order it shows them. */
@@ -76,7 +77,7 @@ export interface LegalLink {
 export function useLegalHealth() {
   // Only what the pages print reaches the payload: an administrator's render also gets `detail`, and a
   // cached public page must not carry it.
-  return useFetch<Health | null>(HEALTH_ROUTE, { key: 'backend-legal-health', pick: ['capabilities', 'merchant', 'withdrawal', 'moderation'], default: () => null })
+  return useFetch<Health | null>(HEALTH_ROUTE, { key: 'backend-legal-health', pick: ['capabilities', 'merchant', 'withdrawal', 'moderation', 'uses'], default: () => null })
 }
 
 /**
@@ -88,7 +89,9 @@ export function useLegalHealth() {
 export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null | undefined>, overrides?: () => LabelGroupOverrides<'legal'> | undefined) {
   const config = useBackendConfig()
   const labels = useLabels('legal', overrides)
-  const inUse = (capability: AccountDataRecord['capability']) => capabilityInUse(health.value?.capabilities, capability)
+  // BotID runs on the app's own server, which the backend's health cannot see.
+  const botDetection = (useRuntimeConfig().public.backend as { botDetection?: boolean } | undefined)?.botDetection === true
+  const inUse: InUse = (capability, connected) => (capability === 'protection' && botDetection) || capabilityInUse(health.value, capability, connected)
 
   const details = computed<LegalDetails>(() => Object.fromEntries(DETAIL_KEYS.flatMap((key) => {
     const value = config.legal?.[key]?.trim()
@@ -154,7 +157,8 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     const name = config.legal?.mediator?.name?.trim()
     return name ? { name, url: config.legal?.mediator?.url?.trim() || null } : null
   })
-  const billing = computed(() => inUse('billing'))
+  /** The app sells: billing has its keys. */
+  const billing = computed(() => inUse('billing', true))
   const versions = useConsentVersions()
   const ai = computed(() => inUse('ai'))
 

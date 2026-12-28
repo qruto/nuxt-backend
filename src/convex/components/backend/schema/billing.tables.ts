@@ -80,6 +80,12 @@ export const vPendingSpend = v.object({
    * mirror sends. Absent when the balance covered it all.
    */
   overage: v.optional(v.number()),
+  /**
+   * What of `amount` a plan's period took with it when it ended while the
+   * credits were held: the work may still spend them, and what it does not
+   * spend of them never goes back to the balance.
+   */
+  lapsed: v.optional(v.number()),
   externalId: v.string(),
   at: v.number(),
   /**
@@ -450,6 +456,8 @@ export const billingTables = {
     orderId: v.optional(v.string()),
     /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */
     subscriptionId: v.optional(v.string()),
+    /** Granted for a trial, before anything was paid: the plan's first payment grants its credits whole, never what was left of these. */
+    trial: v.optional(v.boolean()),
     at: v.number(),
   })
     .index('externalId', ['externalId'])
@@ -592,6 +600,8 @@ export const billingTables = {
     .index('passEndedAt_passEndsAt', ['passEndedAt', 'passEndsAt'])
     .index('passEndedAt_passNoticedAt_reverseTrial_passEndsAt', ['passEndedAt', 'passNoticedAt', 'reverseTrial', 'passEndsAt'])
     .index('claimedEntityId_passEndedAt', ['claimedEntityId', 'passEndedAt'])
+    // The gifts an account claimed, whatever address they were sent to.
+    .index('claimedByUserId', ['claimedByUserId'])
     // The pass a workspace holds: a claimed pack has no end date, so it is out of the range.
     .index('claimedEntityId_passEndedAt_passEndsAt', ['claimedEntityId', 'passEndedAt', 'passEndsAt'])
     // A plan pass's claim in flight, by the workspace it goes to.

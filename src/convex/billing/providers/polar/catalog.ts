@@ -106,7 +106,7 @@ export function polarCatalog(call: ProviderCall): PolarCatalog {
         return readAs('product write', polarProduct(answer))
       },
       // Polar replaces a product's prices with the ones an update lists: each it has is named again, a metered one too, so none is archived.
-      update: async (productId, { trial, addPrices = [] }) => {
+      update: async (productId, { trial, addPrices = [], archived }) => {
         const held = addPrices.length > 0 ? await call<Raw>('product read', { method: 'GET', path: `products/${id(productId)}` }) : undefined
         if (held && !Array.isArray(held.prices)) throw new ProviderAnswerError('polar', 'product read')
         const kept = ((held?.prices ?? []) as Raw[]).filter(price => price.is_archived !== true).map(price => ({ id: price.id }))
@@ -115,6 +115,7 @@ export function polarCatalog(call: ProviderCall): PolarCatalog {
           path: `products/${id(productId)}`,
           body: {
             ...(trial === undefined ? {} : { trial_interval: trial?.interval ?? null, trial_interval_count: trial?.count ?? null }),
+            ...(archived === undefined ? {} : { is_archived: archived }),
             ...(held ? { prices: [...kept, ...addPrices.map(fixedPrice)] } : {}),
           },
         })))

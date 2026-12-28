@@ -777,6 +777,19 @@ describe('readBillingOrganizationState', () => {
     })
   })
 
+  it('reads the product that is on sale where an archived one has the same key, in either order', async () => {
+    const pack = (id: string, amount: number, isArchived: boolean) => ({ id, visibility: 'public', benefits: [], isArchived, prices: [{ amountType: 'fixed', priceAmount: amount, priceCurrency: 'usd' }], metadata: { managedBy: 'nuxt-backend', key: 'pack' } })
+    vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
+    for (const items of [[pack('p1', 100, true), pack('p2', 200, false)], [pack('p2', 200, false), pack('p1', 100, true)]]) {
+      vi.mocked(productsList).mockResolvedValue(page(items) as never)
+      const live = (await readBillingOrganizationState({ provider: 'polar', accessToken: 'tok', environment: 'sandbox' }))?.productByKey.pack
+      expect(live).toMatchObject({ prices: { usd: 200 } })
+      expect(live).not.toHaveProperty('archived')
+    }
+    vi.mocked(productsList).mockResolvedValue(page([pack('p1', 100, true)]) as never)
+    expect((await readBillingOrganizationState({ provider: 'polar', accessToken: 'tok', environment: 'sandbox' }))?.productByKey.pack).toMatchObject({ archived: true })
+  })
+
   it('returns null when the token is refused (the live 401 path) instead of throwing', async () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue({ ok: false, error: new Error('401 Unauthorized') } as never)
 
@@ -865,6 +878,8 @@ describe('collectBillingFindings', () => {
     expect(drift({
       credits500: { visibility: 'public', prices: { usd: 4000, eur: 1800 }, benefits: 0 },
     })).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits500 is priced 4000 usd, the catalog 2000 usd \(/) })
+    // One the provider no longer sells: its checkouts fail, whatever it is priced.
+    expect(drift({ credits500: { ...healthyState.productByKey.credits500, archived: true } })).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits500 is archived at the provider/), fixHint: expect.stringContaining('npx nuxt-backend billing sync') })
     // A product not made yet, or one with no price to read, is no drift.
     expect(drift({ pro: { visibility: 'public', prices: { usd: 2900 }, benefits: 0 } })).toMatchObject({ status: 'pass' })
     const { pro: _pro, ...withoutPro } = healthyState.productByKey
@@ -1044,6 +1059,29 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
     expect(result.ids.plans).toEqual({ pro: { month: 'prod_m', year: 'prod_y' } })
     expect(result.ids.products).toEqual({ 'pro': 'prod_m', 'pro:year': 'prod_y' })
     expect(result.ids.retired).toEqual(['pro'])
+  })
+
+  it('puts an archived product the catalog sells back on sale, and only says so on a dry run', async () => {
+    vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month', { isArchived: true }), planProduct('prod_y', 'pro', 'year'), { id: 'prod_pack', name: 'Pack', isArchived: true, prices: [{ amountType: 'fixed', priceAmount: 500 }], metadata: { managedBy: 'nuxt-backend', key: 'pack' } }]) as never)
+    const { trial: _trial, ...untried } = yearly.plans!.pro!
+    const sold: Catalog = { ...yearly, plans: { pro: untried }, packs: { pack: { name: 'Pack', price: 500, credits: { meter: 'credits', units: 100 } } } }
+
+    const dry = await syncBillingCatalog(sold, { ...options, dryRun: true })
+    expect(productsUpdate).not.toHaveBeenCalled()
+    expect(dry.log.filter(entry => entry.action === 'would-update').map(entry => [entry.key, entry.id])).toEqual([['pro', 'prod_m'], ['pack', 'prod_pack']])
+
+    const result = await syncBillingCatalog(sold, options)
+    expect(vi.mocked(productsUpdate).mock.calls.map(([change]) => change)).toEqual(['prod_m', 'prod_pack'].map(id => ({ id, productUpdate: { isArchived: false } })))
+    expect(productsCreate).not.toHaveBeenCalled()
+    expect(result.log).toContainEqual({ action: 'updated', kind: 'product', key: 'pro', id: 'prod_m', note: 'archived at the provider, and the catalog sells it: put back on sale' })
+    expect(result.ids.products).toEqual({ 'pro': 'prod_m', 'pro:year': 'prod_y', 'pack': 'prod_pack' })
+  })
+
+  it('sells the product that is on sale before an archived one under the same key, unless the archived one is this app\'s own', async () => {
+    vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_old', 'pro', 'month', { isArchived: true }), planProduct('prod_m', 'pro', 'month'), planProduct('prod_y', 'pro', 'year')]) as never)
+
+    expect((await syncBillingCatalog(yearly, options)).ids.products).toEqual({ 'pro': 'prod_m', 'pro:year': 'prod_y' })
+    expect((await syncBillingCatalog(yearly, { ...options, previous: { products: { pro: 'prod_old' }, meters: {} } })).ids.products).toMatchObject({ pro: 'prod_old' })
   })
 
   it('archives a retired plan\'s product at an interval the catalog no longer prices, and reports no drift for it', async () => {
