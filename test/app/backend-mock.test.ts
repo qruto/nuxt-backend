@@ -507,7 +507,7 @@ describe('a component rendered over the mock', () => {
     await table.find('[data-intent="cancel"]').trigger('click')
     await table.find('[data-pricing="confirm-cancel"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ atPeriodEnd: true }])
+    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ subscriptionId: 'sub_1', atPeriodEnd: true }])
 
     backend.signOut()
     await flushPromises()

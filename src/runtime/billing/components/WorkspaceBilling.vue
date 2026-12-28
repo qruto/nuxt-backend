@@ -86,7 +86,7 @@ const cancellable = section.plan.cancellable
 const cancelling = computed(() => {
   if (props.billing.saveOffers?.value !== true) return { is: CancelConfirmGroup, props: { confirm: section.confirm } }
   if (!section.confirm.isOpen.value) return { is: () => null, props: {} }
-  return { is: resolveComponent('CancelFlow'), props: { id: view.partId('cancel', 'confirm'), onClosed: () => section.confirm.close(), onCanceled: section.flowCanceled, onKept: section.flowKept } }
+  return { is: resolveComponent('CancelFlow'), props: { id: view.partId('cancel', 'confirm'), subscriptionId: props.billing.subscription.value?.id, onClosed: () => section.confirm.close(), onCanceled: section.flowCanceled, onKept: section.flowKept } }
 })
 /** One button of the plan's row: its hook, what it carries and what it says, and where a group it opens gives focus back. */
 interface PlanButton { hook: string, attributes: Record<string, unknown>, text: string, element?: Ref<HTMLElement | null> }

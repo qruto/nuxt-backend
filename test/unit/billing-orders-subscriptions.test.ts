@@ -396,6 +396,11 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
 
     await billing.cancelSubscription(makeCtx() as never, { subscriptionId: 'sub_2' })
     expect(patched().map(([id]) => id)).toEqual(['sub_2'])
+
+    // One whose first payment never went through does not make two of a paid plan.
+    withSubscriptions([{ ...liveSubscription, subscriptionId: 'sub_unpaid', status: 'incomplete' }, liveSubscription])
+    await billing.cancelSubscription(makeCtx() as never)
+    expect(patched().at(-1)![0]).toBe('sub_1')
   })
 
   it('refuses a subscriptionId from another billing account', async () => {

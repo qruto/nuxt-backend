@@ -136,7 +136,10 @@ export function createSubscriptions(
     }
     const running = all.filter(subscription =>
       subscription.endedAt == null && subscription.status !== 'ended')
-    const live = running.filter(subscription => subscription.provider === adapter.name)
+    const own = running.filter(subscription => subscription.provider === adapter.name)
+    // One whose first payment never went through is not meant while another runs.
+    const started = own.filter(subscription => subscription.status !== 'incomplete')
+    const live = started.length > 0 ? started : own
     if (live.length === 0) {
       if (running[0]) return refuseFormer(running[0])
       throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] No subscription to change — this billing account has none running.')

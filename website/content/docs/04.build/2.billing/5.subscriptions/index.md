@@ -201,7 +201,7 @@ The pricing page offers the trial only to visitors and to people who can still h
   - `forbidden` for someone who may not change the plan.
   - `unavailable` while [purchases are paused](/docs/operate/flags#kill-switches), or when the provider can't do it.
 - **Moving to the free plan** is a cancellation, not a change of plan.
-- **With several plans at once** (`multipleSubscriptions: true`), pass `subscriptionId` to each action. The ids are on `subscriptions`.
+- **With several plans at once** (`multipleSubscriptions: true`), pass `subscriptionId` to each action of your own markup. The ids are on `subscriptions`. The packaged components pass the id of the plan they show.
 - **Every change is recorded** on the [activity trail](/docs/build/billing/events#on-the-activity-trail).
 
 ## Test it

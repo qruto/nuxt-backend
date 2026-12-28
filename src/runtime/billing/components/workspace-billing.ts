@@ -13,6 +13,7 @@ import type { PricingInterval } from '../composables/use-pricing'
 import { type CancelConfirm, createCancelConfirm } from '../utils/cancel-confirm'
 import { createPlanChangeConfirm, samePrice, type PlanChangeConfirm, type PlanChangeTarget } from '../utils/plan-change-confirm'
 import { usePlanSwitch, type PlanSwitch } from '../utils/plan-switch'
+import { shownSubscription } from '../utils/shown-subscription'
 
 export type { PlanChangeTarget } from '../utils/plan-change-confirm'
 export type { PlanSwitch } from '../utils/plan-switch'
@@ -206,7 +207,7 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
     resumesAfter,
     pause: (months) => {
       const resumesAt = resumesAfter(months)
-      return run(() => billing.pause(resumesAt ? { resumesAt } : {}), { silent: true })
+      return run(() => billing.pause({ ...shownSubscription(billing), ...(resumesAt ? { resumesAt } : {}) }), { silent: true })
     },
     keepGifted: async (checkout = {}) => {
       const plan = billing.pass.value?.plan
@@ -435,7 +436,7 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
    */
   function cancelPlan(options: CancelPlanOptions = {}): Promise<void> {
     return run('cancel', () => t('canceling'), async () => {
-      await billing.cancel({ reason: options.reason, comment: options.comment?.trim() || undefined, offer: false })
+      await billing.cancel({ ...shownSubscription(billing), reason: options.reason, comment: options.comment?.trim() || undefined, offer: false })
       settle()
       notify('plan-canceled')
     }, () => t('canceled'))
@@ -457,18 +458,18 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
     },
     flowKept: settle,
     keepPlan: () => run('uncancel', () => t('keeping'), async () => {
-      await billing.uncancel()
+      await billing.uncancel(shownSubscription(billing))
       notify('plan-uncanceled')
     }, () => t('kept')),
     resumePlan: () => {
       const paused = billing.isPaused.value
       return run('resume', () => t(paused ? 'resuming' : 'cancelingPause'), async () => {
-        await billing.resume()
+        await billing.resume(shownSubscription(billing))
         notify('plan-resumed')
       }, () => t(paused ? 'resumed' : 'pauseCanceled'))
     },
     cancelChange: () => run('cancel-change', () => t('cancelingChange'), async () => {
-      await billing.cancelPlanChange()
+      await billing.cancelPlanChange(shownSubscription(billing))
       notify('change-canceled')
     }, () => t('changeCanceled')),
     openPortal: () => run('portal', () => t('openingPortal'), () => billing.portal({ redirect: true })),

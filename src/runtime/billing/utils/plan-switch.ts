@@ -10,6 +10,7 @@ import { useCampaign } from '../composables/use-campaign'
 import { usePricing, type PricingInterval, type UsePricingReturn } from '../composables/use-pricing'
 import { CONFIRMED_PRORATION, planChangeWhen, samePrice, type PlanChangeApplies, type PlanChangeTarget } from './plan-change-confirm'
 import { pricingCheckout } from './pricing-checkout'
+import { shownSubscription } from './shown-subscription'
 
 /** One price the subscription can switch to, in its own currency. */
 export interface PlanSwitchTarget extends PlanChangeTarget {
@@ -210,7 +211,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   /** The currency the pricing shows a plan's price in. */
   const currencyOf = (key: string, interval: PricingInterval) => plans.value?.find(entry => entry.key === key)?.prices[interval]?.currency
 
-  const switchTo = (plan: string, interval: PricingInterval) => run(() => billing.changePlan({ plan, interval }, { proration: CONFIRMED_PRORATION }), { silent: true })
+  const switchTo = (plan: string, interval: PricingInterval) => run(() => billing.changePlan({ plan, interval }, { ...shownSubscription(billing), proration: CONFIRMED_PRORATION }), { silent: true })
 
   return {
     targets,
