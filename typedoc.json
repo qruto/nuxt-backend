@@ -283,6 +283,7 @@
     "src/convex/email/templates.ts:ContentRestrictedEmailData",
     "src/convex/email/templates.ts:AppealDecidedEmailData",
     "src/convex/email/templates.ts:NotificationEmailData",
+    "src/convex/labels/index.ts:AppEventLabels",
     "src/convex/labels/index.ts:AppNotificationLabels",
     "src/convex/server.ts:BackendHookCtx",
     "src/runtime/test-utils/mock.ts:BackendMockName",

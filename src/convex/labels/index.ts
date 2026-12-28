@@ -135,19 +135,26 @@ export interface AppNotificationLabels {
   bodyYours?: string
 }
 
+/** The sentences of the app's own events on the activity trail, by the parts of their type after `app.`: `{ strip_ready: 'A strip is ready' }`. */
+export interface AppEventLabels {
+  [part: string]: string | AppEventLabels | undefined
+}
+
 /**
  * The labels an app sets, as `appConfig.backend.labels` holds them: every
  * group and key of {@link BackendLabels}, each optional, and the app's own
  * keys where a group reads them: a kind of its own in `notifications`
  * (`strip_ready: { title, body }`), a refusal's sentence `<code>_<reason>`
- * in `errors`, a checklist task's label in `activation`. The module carries
- * them to the backend in `config.generated.ts`, which `defineBackend`
- * reads, so the emails and notifications say what the pages say.
+ * in `errors`, a checklist task's label in `activation`, the sentence of
+ * an event of its own under `audit.events.app`. The module carries them to
+ * the backend in `config.generated.ts`, which `defineBackend` reads, so the
+ * emails and notifications say what the pages say.
  */
-export type AppLabels = LabelOverrides<Omit<BackendLabels, 'notifications' | 'errors' | 'activation'>> & {
+export type AppLabels = LabelOverrides<Omit<BackendLabels, 'notifications' | 'errors' | 'activation' | 'audit'>> & {
   notifications?: LabelOverrides<BackendLabels['notifications']> & { [kind: string]: string | AppNotificationLabels | { [kind: string]: AppNotificationLabels | undefined } | undefined }
   errors?: LabelOverrides<BackendLabels['errors']> & { [reason: string]: string | undefined }
   activation?: LabelOverrides<BackendLabels['activation']> & { [task: string]: string | undefined }
+  audit?: LabelOverrides<BackendLabels['audit']> & { events?: { app?: AppEventLabels } }
 }
 
 /** One group's overrides, as a component's `labels` prop or `appConfig.backend.labels.<group>` takes them. */

@@ -26,7 +26,7 @@ import { env, forwardEnv, type Stage, stage } from 'nuxt-backend/app'
 import { BILLING_EVENTS, type BillingEntity, defineCatalog } from 'nuxt-backend/billing'
 import type { BillingAccessRule, BillingEntityCtx, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import { setupBilling } from '#hub/billing'
-import type { EMAIL_EVENTS, NotificationPage, UnreadCount } from 'nuxt-backend/email'
+import type { AppLabels, EMAIL_EVENTS, NotificationPage, UnreadCount } from 'nuxt-backend/email'
 import type { EmailWebhookEventType } from '#hub/email'
 import type { NotifyOptions } from '../../src/convex/email/notifications/rules'
 import { setupEmail } from '#hub/email'
@@ -322,6 +322,12 @@ describe('integrations', () => {
     setupNotifications(components, { notify: { strip_ready: { channels: ['app'] } } })
     // @ts-expect-error -- the channels are app, email and push
     setupNotifications(components, { notify: { 'app.strip_ready': { channels: ['sms'] } } })
+  })
+
+  test('the labels an app sets word its own events on the activity trail', () => {
+    expectTypeOf<{ audit: { events: { app: { strip_ready: string, strip: { removed: string } } } } }>().toMatchTypeOf<AppLabels>()
+    // @ts-expect-error -- an event outside `app` is the package's own, by its name
+    expectTypeOf<{ audit: { events: { auth: { signed_inn: string } } } }>().toMatchTypeOf<AppLabels>()
   })
 
   test('admin, internal since 0.7', () => {

@@ -630,7 +630,7 @@ Uses [`LabelParams`](/docs/reference/api/composables#uselabels).
 The labels an app sets, as `appConfig.backend.labels` holds them.
 
 ```ts
-type AppLabels = LabelOverrides<Omit<BackendLabels, 'notifications' | 'errors' | 'activation'>> & {
+type AppLabels = LabelOverrides<Omit<BackendLabels, 'notifications' | 'errors' | 'activation' | 'audit'>> & {
   notifications?: LabelOverrides<BackendLabels['notifications']> & {
     [kind: string]: string | AppNotificationLabels | {
       [kind: string]: AppNotificationLabels | undefined
@@ -638,6 +638,7 @@ type AppLabels = LabelOverrides<Omit<BackendLabels, 'notifications' | 'errors' |
   }
   errors?: LabelOverrides<BackendLabels['errors']> & { [reason: string]: string | undefined }
   activation?: LabelOverrides<BackendLabels['activation']> & { [task: string]: string | undefined }
+  audit?: LabelOverrides<BackendLabels['audit']> & { events?: { … } }
 }
 ```
 
