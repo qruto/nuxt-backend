@@ -6,9 +6,10 @@ import { computeDevtoolsPages } from '../devtools/info'
 import type { DevtoolsPageInfo } from '../devtools/rpc-types'
 import type { ModuleOptions } from './options'
 import { logger } from './logger'
+import { type AppRoute, appRoutes } from './page-routes'
 
-// The ready-made pages: where each mounts, the route rules it carries, the
-// and the warning for an app-wide cache rule.
+// The ready-made pages: where each mounts, the route rules it carries, and
+// the warning for an app-wide cache rule.
 
 /** Where the docs explain the private pages' cache exemption, and where it ends. */
 const CACHES_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui#caches'
@@ -47,14 +48,6 @@ function rulesFor(def: Pick<BackendPageDef, 'auth' | 'key' | 'noindex' | 'uncach
   return pageRouteRules(def)
 }
 
-/** Every route of the tree with its absolute path, children joined onto their parent. */
-function flattenRoutes(pages: NuxtPage[], parent = ''): Array<{ path: string, file?: string }> {
-  return pages.flatMap((page) => {
-    const path = page.path.startsWith('/') ? page.path : `${parent}/${page.path}`
-    return [{ path, file: page.file }, ...flattenRoutes(page.children ?? [], path)]
-  })
-}
-
 /** Route rules for one path a resolved page answers at, and whether the page is private. */
 interface ResolvedPageRules {
   path: string
@@ -70,18 +63,21 @@ interface ResolvedPageRules {
  * Registered once every module has set up, so a router module (@nuxtjs/i18n)
  * has copied the routes when it runs, whichever order the modules are listed in.
  */
-function onResolvedPages(nuxt: Nuxt, collect: (pages: NuxtPage[]) => ResolvedPageRules[]): void {
+function onResolvedPages(nuxt: Nuxt, collect: (routes: AppRoute[]) => ResolvedPageRules[]): void {
   let nitro: { options: { routeRules: Record<string, unknown> } } | undefined
   nuxt.hook('nitro:init', (instance) => {
     nitro = instance as unknown as typeof nitro
   })
   const warned = new Set<string>()
   nuxt.hook('modules:done', () => {
-    nuxt.hook('pages:resolved', (pages) => {
-      const resolved = collect(pages)
+    nuxt.hook('pages:resolved', async (pages) => {
+      const resolved = collect(await appRoutes(pages))
       for (const { path, rules } of resolved) {
         extendRouteRules(path, rules as Parameters<typeof extendRouteRules>[1])
-        if (nitro) nitro.options.routeRules[path] = defu(nitro.options.routeRules[path] as Record<string, unknown> | undefined, rules)
+        if (!nitro) continue
+        // First in the table: on Vercel, `/users/*` and an app's `/users/**` rank the same, and the earlier one wins.
+        const { [path]: own, ...others } = nitro.options.routeRules
+        nitro.options.routeRules = { [path]: defu(own as Record<string, unknown> | undefined, rules), ...others }
       }
       const privatePaths = resolved.filter(entry => entry.private).map(entry => entry.path)
       const warning = nitro && privatePaths.length ? cachedPrivatePagesWarning(nitro.options.routeRules, privatePaths) : null
@@ -100,36 +96,40 @@ function onResolvedPages(nuxt: Nuxt, collect: (pages: NuxtPage[]) => ResolvedPag
  * wildcard cache rule over one gets the same warning.
  */
 function followLocalizedPages(nuxt: Nuxt, files: Map<string, BackendPageDef>, mounted: Set<string>): void {
-  onResolvedPages(nuxt, pages => localizedCopies(pages, files, mounted)
+  onResolvedPages(nuxt, routes => localizedCopies(routes, files, mounted)
     .map(({ path, def }) => ({ path, rules: rulesFor(def), private: Boolean(def.auth) })))
 }
 
 /**
+ * A parameter's own pattern that can never match a `/`: word characters,
+ * `\\d`, `\\w`, sets and ranges of them, alternatives and repeats. Any other
+ * (`.*`, `[^x]+`, `\\S+`) may span several segments.
+ */
+const WITHIN_SEGMENT = /^(?:\\[dw]|[\w|+*?-]|\{\d+(?:,\d*)?\}|\[(?:\\[dw]|\w-\w|\w)+-?\])*$/
+
+/**
  * A route path as a route rule pattern, a segment that is one whole
  * parameter (`:id`, `:id(\\d+)`) as `*`; `null` for an optional, repeated or
- * partial parameter (`:id?`, `:slug(.*)*`), which no pattern covers exactly.
+ * partial parameter (`:id?`, `:slug(.*)*`), or one that may span segments
+ * (`:path(.*)`), which no pattern covers exactly.
  */
 function rulePattern(path: string): string | null {
-  const segments = path.split('/').slice(1).map(segment => (!segment.includes(':') ? segment : /^:\w+(?:\([^/]*\))?$/.test(segment) ? '*' : null))
+  const segments = path.split('/').slice(1).map((segment) => {
+    if (!segment.includes(':')) return segment
+    const parameter = /^:\w+(?:\(([^/]*)\))?$/.exec(segment)
+    return parameter && WITHIN_SEGMENT.test(parameter[1] ?? '') ? '*' : null
+  })
   if (segments.includes(null)) return null
   return `/${segments.join('/')}`.replace(/(.)\/$/, '$1')
 }
 
-/** Whether a page's `auth` meta asks for anything, the way the page guard reads it. */
-const hasAccessRules = (auth: unknown): boolean => auth !== undefined && auth !== null && auth !== false
-
-/** Every route path with `auth` rules of its own or a parent's. */
-function guardedPaths(pages: NuxtPage[], parent = '', guarded = false): string[] {
-  return pages.flatMap((page) => {
-    const path = page.path.startsWith('/') ? page.path : `${parent}/${page.path}`
-    const own = guarded || hasAccessRules(page.meta?.auth)
-    return [...(own ? [path] : []), ...guardedPaths(page.children ?? [], path, own)]
-  })
-}
-
-/** The guarded routes as route rule patterns; one no pattern covers is named in a warning. */
-function guardedPatterns(pages: NuxtPage[]): string[] {
-  return [...new Set(guardedPaths(pages).flatMap((path) => {
+/** The guarded routes' addresses as route rule patterns; one no pattern covers is named in a warning. */
+function guardedPatterns(routes: AppRoute[]): string[] {
+  const guarded = routes.filter(route => route.guarded)
+  for (const { addresses } of guarded.filter(route => route.hasUnreadAlias)) {
+    logger.warn(`The page at \`${addresses[0]}\` has \`auth\` rules, and an \`alias\` the build can't read: write the alias as text in \`definePageMeta\`, or keep that address out of caches with a rule of your own (${CACHES_DOCS_URL}).`)
+  }
+  return [...new Set(guarded.flatMap(route => route.addresses).flatMap((path) => {
     const pattern = rulePattern(path)
     if (pattern) return [pattern]
     logger.warn(`The page at \`${path}\` has \`auth\` rules, and route rules cannot follow its path: keep it out of caches with a rule of your own (${CACHES_DOCS_URL}).`)
@@ -144,16 +144,16 @@ function guardedPatterns(pages: NuxtPage[]): string[] {
  * cache rule over one draws the same warning. Without them an app-wide `swr`
  * rule would cache an admin's render for the next visitor, whose browser
  * trusts the server's decision while the page hydrates. A pattern stands for
- * a page with parameters (`/admin/users/*`). The rules are read at build
- * time, so Nuxt extracts the `auth` key from `definePageMeta`
- * (`experimental.extraPageMetaExtractionKeys`): a literal is read, a value
- * only known at runtime is not.
+ * a page with parameters (`/admin/users/*`), and each alias gets the rules
+ * too. The rules are read at build time, so Nuxt extracts the `auth` key
+ * from `definePageMeta` (`experimental.extraPageMetaExtractionKeys`); one set
+ * to a value only known at run time counts as rules (appRoutes).
  */
 export function protectGuardedPages(nuxt: Nuxt): void {
   const experimental = nuxt.options.experimental as { extraPageMetaExtractionKeys?: string[] }
   experimental.extraPageMetaExtractionKeys = [...new Set([...(experimental.extraPageMetaExtractionKeys ?? []), 'auth'])]
   const rules = pageRouteRules({ auth: true })
-  onResolvedPages(nuxt, pages => guardedPatterns(pages).map(path => ({ path, rules, private: true })))
+  onResolvedPages(nuxt, routes => guardedPatterns(routes).map(path => ({ path, rules, private: true })))
 }
 
 /**
@@ -162,15 +162,15 @@ export function protectGuardedPages(nuxt: Nuxt): void {
  * A pattern path (`/:locale(fr|de)/profile`) cannot carry exact-path rules,
  * so it is named in a warning instead.
  */
-function localizedCopies(pages: NuxtPage[], files: Map<string, BackendPageDef>, mounted: Set<string>): Array<{ path: string, def: BackendPageDef }> {
-  return flattenRoutes(pages).flatMap((route) => {
-    const def = readyMadePage(files, route)
-    if (!def || mounted.has(route.path)) return []
-    if (route.path.includes(':')) {
-      logger.warn(`The ${def.key} page answers at \`${route.path}\`, a pattern route rules cannot follow: give that path its page's rules (${CACHES_DOCS_URL}).`)
+function localizedCopies(routes: AppRoute[], files: Map<string, BackendPageDef>, mounted: Set<string>): Array<{ path: string, def: BackendPageDef }> {
+  return routes.flatMap(({ page, addresses }) => {
+    const def = readyMadePage(files, page)
+    if (!def) return []
+    return addresses.filter(path => !mounted.has(path)).flatMap((path) => {
+      if (!path.includes(':')) return [{ path, def }]
+      logger.warn(`The ${def.key} page answers at \`${path}\`, a pattern route rules cannot follow: give that path its page's rules (${CACHES_DOCS_URL}).`)
       return []
-    }
-    return [{ path: route.path, def }]
+    })
   })
 }
 
@@ -318,16 +318,16 @@ function decideReplacedPrivatePages(nuxt: Nuxt, files: Map<string, BackendPageDe
     nitro = instance as unknown as typeof nitro
   })
   const warned = new Set<string>()
-  nuxt.hook('pages:resolved', (pages) => {
-    const routes = flattenRoutes(pages)
-    const guarded = new Set(guardedPaths(pages).map(pagePathShape))
+  nuxt.hook('pages:resolved', async (pages) => {
+    const routes = (await appRoutes(pages)).flatMap(({ page, addresses, guarded }) => addresses.map(path => ({ path, page, guarded })))
+    const guarded = new Set(routes.filter(route => route.guarded).map(route => pagePathShape(route.path)))
     // The app's table, and Nitro's, which copied it when Nitro started, before the pages resolved.
     const tables = [nuxt.options.routeRules, nitro?.options.routeRules] as Array<Record<string, unknown> | undefined>
     for (const entry of paths) {
       const shape = pagePathShape(entry.path)
       const here = routes.filter(route => pagePathShape(route.path) === shape)
       // The ready-made page itself, nothing at all, or a page of the app's with `auth` rules: the private rules stand.
-      const isPublic = here.length > 0 && !here.some(route => readyMadePage(files, route) === entry.def) && !guarded.has(shape)
+      const isPublic = here.length > 0 && !here.some(route => readyMadePage(files, route.page) === entry.def) && !guarded.has(shape)
       for (const table of tables) {
         if (table) setIndexRules(table, entry, isPublic)
       }
@@ -434,8 +434,8 @@ export function registerModulePages(options: ModuleOptions, resolver: Resolver, 
   }
   warnOnCachedPrivatePages(nuxt, privatePagePaths(options.pages))
   watchAdminTabs(nuxt, resolved.admin)
-  // The same rules wherever a router module mounts the pages again.
   const files = new Map(mounting.map(def => [resolver.resolve(`./runtime/pages/${def.file}`), def as BackendPageDef]))
+  // The same rules wherever a router module mounts the pages again.
   followLocalizedPages(nuxt, files, new Set(mounting.map(def => resolved[def.key])))
   // A private page's path follows the app's page that replaces it.
   decideReplacedPrivatePages(nuxt, files, privatePaths)
