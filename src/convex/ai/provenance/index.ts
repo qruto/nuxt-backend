@@ -57,8 +57,8 @@ export interface ImageStoreContext {
    * time and `inputs`. The image is kept in the `backend` component's
    * storage as the job's owner's (the run's billing entity in a metered
    * action), like an upload `storage.claim` kept: counted in the quota,
-   * listed in the owner's export and deleted with it. Resolves with its id
-   * there, typed as a storage id: read its URL through `storage.fileUrl`,
+   * listed in the owner's export and deleted with it. Throws when the
+   * owner was erased while the image was made. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`,
    * `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and
    * delete it with `storage.release`.
    */

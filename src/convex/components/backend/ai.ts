@@ -329,7 +329,8 @@ async function storeBytes(storage: { store: (blob: Blob) => Promise<Id<'_storage
  * kept through `storage.claim` is. A job's image is the job's owner's, read
  * from the job itself; any other names its billing entity (`owner`) and the
  * member who ran it (`userId`). An entity that is a workspace keeps it for
- * its members. Stored bytes the record could not be written for are deleted
+ * its members. An image whose job, or whose owner, was erased meanwhile is
+ * refused. Stored bytes the record could not be written for are deleted
  * again. Answers the image's id in the component's storage.
  */
 export const storeGeneratedImage = action({
@@ -368,12 +369,18 @@ export const recordImage = internalMutation({
   handler: async (ctx, args) => recordImageRow(ctx, args),
 })
 
-/** Write a stored image's owner record and its provenance row. */
+/**
+ * Write a stored image's owner record and its provenance row. Refused when
+ * the job it names is gone, or its owner is being erased: nobody would own
+ * the image, so no later erasure would find it.
+ */
 async function recordImageRow(ctx: MutationCtx, args: ObjectType<typeof vRecordImage>): Promise<Id<'_storage'>> {
   const { storageId, size, sha256, contentType, jobId, owner, userId, inputs, ...record } = args
   const id = jobId ? ctx.db.normalizeId('jobs', jobId) : null
   const job = id ? await ctx.db.get('jobs', id) : null
+  if (jobId && !job) throw new Error(`[nuxt-backend] ctx.storeImage: the job ${jobId} was erased while its step ran, so its image is not kept.`)
   const entity = job?.owner ?? owner ?? 'app'
+  if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entity)).first()) throw new Error('[nuxt-backend] ctx.storeImage: the owner was erased while the image was made, so it is not kept.')
   await keepGenerated(ctx, {
     storageId,
     size,
