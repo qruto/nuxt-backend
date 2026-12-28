@@ -294,6 +294,17 @@ describe('nuxt-backend deploy', () => {
     expect(report.steps.every(step => step.outcome === 'planned' || step.outcome === 'skipped'), JSON.stringify(outcomes(report))).toBe(true)
   })
 
+  it('never sets a provider\'s test key on a production that bills live, and takes it for a demo', async () => {
+    const live = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
+    const run = deps(live, { env: { BILLING_ACCESS_TOKEN: 'sk_test_made_up' } })
+    const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
+    expect(outcomes(report)).toMatchObject({ 'billing-token': 'failed', 'billing-catalog': 'skipped' })
+    expect(live.calls.set).not.toContain('BILLING_ACCESS_TOKEN')
+    const demo = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'sandbox' })
+    await deployed({ dryRun: false, sandbox: true }, deps(demo, { env: { BILLING_ACCESS_TOKEN: 'sk_test_made_up' } }).deps)
+    expect(demo.calls.set).toContain('BILLING_ACCESS_TOKEN')
+  })
+
   it('names a step that waits on a key only you hold, and skips it, without a terminal', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const run = deps(production, { env: {} })

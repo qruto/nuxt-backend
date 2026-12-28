@@ -6,7 +6,7 @@ import type { ReadIngested } from '../../api-doctor'
 import type { Catalog } from '../../convex/billing/catalog'
 import { productionCatalogFindings } from '../../cli/billing/doctor'
 import { effectsCounted, readFailedEffects } from '../../cli/billing/effects'
-import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from '../../cli/billing/adapter-doctor'
+import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, adapterTokenFindings, polarIdFindings } from '../../cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../cli/billing/launch'
 import type { BillingLaunch } from '../../convex/billing/launch'
 import { polarProvider } from '../../cli/billing/provider'
@@ -132,7 +132,10 @@ export function productionAdapter(posture: ProductionPosture | null, env: Record
 export async function productionCatalogCheck(rootDir: string, adapter: ReturnType<typeof adapterProviderOf>, environment: 'sandbox' | 'production' | 'unset' | 'unread', launched: boolean): Promise<PreflightFinding[]> {
   if (!adapter) return [...await polarIdFindings(rootDir, 'production'), ...await productionCatalogFindings(rootDir, environment, launched)]
   const catalog = await loadCatalog(rootDir).then(loaded => loaded?.catalog, () => undefined)
-  return catalog ? adapterIdFindings(rootDir, catalog, adapter, 'production', launched && environment === 'production') : []
+  if (!catalog) return []
+  // The shell speaks for production: its key is checked for the environment production bills in, once that is read.
+  const key = environment === 'sandbox' || environment === 'production' ? adapterTokenFindings(adapter, process.env.BILLING_ACCESS_TOKEN, environment, { prod: true }) : []
+  return [...key, ...await adapterIdFindings(rootDir, catalog, adapter, 'production', launched && environment === 'production')]
 }
 
 /** Whether production's billing sells yet, once production bills in its provider's production environment; `null` otherwise. Read once per run. */

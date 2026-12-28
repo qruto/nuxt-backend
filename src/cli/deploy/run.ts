@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { CapabilityName } from '../../convex/core/capabilities/types'
 import type { Stage } from '../../convex/core/environment'
+import { isTestModeKey } from '../../convex/billing/providers/keys'
 import { isLoopbackUrl } from '../../convex/core/loopback'
 import { siteFromCloudUrl } from '../../convex/core/urls'
 import type { PreflightFinding } from '../../diagnostics/findings'
@@ -260,6 +261,9 @@ async function providerKeyStep(state: DeployState, name: keyof typeof PROVIDER_K
   const label = what(state.environment === 'sandbox')
   const { env, ask } = state.deps
   const value = env[name] || (ask ? await ask(`Paste ${label}${set ? ' to sync with (production has one; Enter to skip)' : ' (Enter to skip)'}: `, { secret: true }) : '')
+  if (name === 'BILLING_ACCESS_TOKEN' && state.environment === 'production' && isTestModeKey(value)) {
+    return record(state, { ...base, outcome: 'failed', detail: `the ${name} given here is the provider's test key, and production bills live, so it was not used: give the live one, and run deploy again` }, { kind: 'person', fix: `npx nuxt-backend open ${capability} --prod` })
+  }
   if (value) state[field] = value
   if (set) return record(state, { ...base, outcome: 'unchanged', detail: `${name} is set on production${value ? '' : `; the steps that call the provider need it here too: give it in the shell as ${name}, or at a terminal`}` })
   if (!value) return record(state, { ...base, outcome: 'skipped', detail: `needs ${label}: in a terminal deploy asks for it; elsewhere set ${name} in the shell, and run deploy again` }, { kind: 'person', fix: `npx nuxt-backend open ${capability} --prod` })
