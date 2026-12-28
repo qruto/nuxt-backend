@@ -60,54 +60,54 @@
   "docs": {
     "measured": {
       "start": {
-        "pages": 19,
-        "words": 24039
+        "pages": 18,
+        "words": 19729
       },
       "build": {
         "pages": 88,
-        "words": 105941
+        "words": 103062
       },
       "test": {
         "pages": 7,
-        "words": 7238
+        "words": 7443
       },
       "ship": {
-        "pages": 18,
-        "words": 31086
+        "pages": 19,
+        "words": 31437
       },
       "operate": {
         "pages": 9,
-        "words": 36810
+        "words": 35125
       },
       "reference": {
-        "pages": 42,
-        "words": 161654
+        "pages": 45,
+        "words": 170053
       }
     },
     "ceiling": {
       "start": {
-        "pages": 20,
-        "words": 25300
+        "pages": 19,
+        "words": 20800
       },
       "build": {
         "pages": 93,
-        "words": 112000
+        "words": 109000
       },
       "test": {
         "pages": 8,
-        "words": 7600
+        "words": 7820
       },
       "ship": {
-        "pages": 19,
-        "words": 32700
+        "pages": 20,
+        "words": 33100
       },
       "operate": {
         "pages": 10,
-        "words": 38700
+        "words": 36900
       },
       "reference": {
-        "pages": 45,
-        "words": 170000
+        "pages": 48,
+        "words": 179000
       }
     }
   },

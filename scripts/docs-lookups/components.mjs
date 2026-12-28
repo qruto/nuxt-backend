@@ -24,7 +24,8 @@ export const FAMILY_PAGES = {
   account: ['AuthForm', 'WaitlistForm', 'ConsentPrompt', 'ReauthenticateDialog', 'ProfileSettings', 'SecuritySettings', 'AccountData', 'OnboardingFlow', 'ActivationChecklist', 'HowDidYouHear'],
   workspaces: ['WorkspaceSettings', 'AcceptInvitation', 'AuditLog', 'AdminUsers', 'AdminWorkspaces'],
   billing: ['PricingTable', 'BillingCheckoutLink', 'BillingPortalLink', 'BillingHistory', 'UsageHistory', 'UpgradePrompt', 'CancelFlow', 'WithdrawalButton', 'GiftForm', 'GiftList', 'ReferralCard'],
-  shell: ['Gate', 'BackendNotices', 'AccessDenied', 'ConnectionStatus', 'UploadField', 'NotificationInbox', 'ContactForm', 'AppShell', 'AiLabel', 'LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration'],
+  shell: ['Gate', 'BackendNotices', 'AccessDenied', 'ConnectionStatus', 'UploadField', 'NotificationInbox', 'ContactForm', 'AppShell', 'AiLabel'],
+  legal: ['LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration'],
 
 }
 
@@ -283,7 +284,7 @@ export function familyTable() {
 }
 
 /** The family pages' titles. */
-const FAMILY_TITLES = { account: 'Account', workspaces: 'Workspaces and admin', billing: 'Billing', shell: 'Shell, gates and notices' }
+const FAMILY_TITLES = { account: 'Account', workspaces: 'Workspaces and admin', billing: 'Billing', shell: 'Shell, gates and notices', legal: 'Legal pages' }
 
 // --- Theme tokens ------------------------------------------------------------
 

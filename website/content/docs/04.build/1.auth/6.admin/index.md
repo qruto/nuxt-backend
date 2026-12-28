@@ -84,7 +84,7 @@ To help someone, look at the app from their account. "Impersonate" in the Users 
 - **Never to another administrator.** The console refuses with reason `admin_target`.
 - **Always recorded.** The trail names you for the visit and everything done in it. The person sees in their own activity that an administrator acted as them, without your name.
 
-During a visit you can look at everything the person can, and do some harmless things: change their name or picture, switch, create or rename a workspace, and cancel or decline an invitation.
+During a visit you can look at everything the person can. You can also do some harmless things: change their name or picture, switch, create or rename a workspace, and cancel or decline an invitation.
 
 You can't do anything that touches their security, money or membership. That includes changing passkeys or the email address, deleting or exporting the account, inviting or removing people, buying something and spending credits. Everything that isn't explicitly allowed is refused as `forbidden`, reason `impersonating`.
 

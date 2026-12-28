@@ -28,6 +28,9 @@
     input, select { padding: 0.55rem 0.8rem; border-radius: var(--r-sm); border: 0; background: var(--sink); box-shadow: var(--inset-1); color: inherit; font: inherit; }
     form.row { padding: clamp(1.25rem, 3vw, 1.75rem); border-radius: var(--r-lg); background: var(--grad-plaque); box-shadow: var(--plaque); }
     form.row > input { flex: 1 1 16rem; }
+    /* In a section, the section is the card. */
+    section form.row { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+    section > :is(form, .panels) { width: 100%; }
     ul { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
     li { display: flex; align-items: center; gap: 0.6rem; padding-block: 0.6rem; }
     li + li { border-top: 1px solid var(--edge-hi); }

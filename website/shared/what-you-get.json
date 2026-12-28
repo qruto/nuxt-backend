@@ -1474,27 +1474,27 @@
         },
         {
           "name": "<LegalProcessors>",
-          "to": "/docs/reference/components/shell#legalprocessors"
+          "to": "/docs/reference/components/legal#legalprocessors"
         },
         {
           "name": "<LegalStorage>",
-          "to": "/docs/reference/components/shell#legalstorage"
+          "to": "/docs/reference/components/legal#legalstorage"
         },
         {
           "name": "<LegalDetail>",
-          "to": "/docs/reference/components/shell#legaldetail"
+          "to": "/docs/reference/components/legal#legaldetail"
         },
         {
           "name": "<LegalVersion>",
-          "to": "/docs/reference/components/shell#legalversion"
+          "to": "/docs/reference/components/legal#legalversion"
         },
         {
           "name": "<LegalContactPoints>",
-          "to": "/docs/reference/components/shell#legalcontactpoints"
+          "to": "/docs/reference/components/legal#legalcontactpoints"
         },
         {
           "name": "<LegalModeration>",
-          "to": "/docs/reference/components/shell#legalmoderation"
+          "to": "/docs/reference/components/legal#legalmoderation"
         }
       ]
     },
@@ -1555,27 +1555,27 @@
       "items": [
         {
           "name": "<LegalProcessors>",
-          "to": "/docs/reference/components/shell#legalprocessors"
+          "to": "/docs/reference/components/legal#legalprocessors"
         },
         {
           "name": "<LegalStorage>",
-          "to": "/docs/reference/components/shell#legalstorage"
+          "to": "/docs/reference/components/legal#legalstorage"
         },
         {
           "name": "<LegalDetail>",
-          "to": "/docs/reference/components/shell#legaldetail"
+          "to": "/docs/reference/components/legal#legaldetail"
         },
         {
           "name": "<LegalVersion>",
-          "to": "/docs/reference/components/shell#legalversion"
+          "to": "/docs/reference/components/legal#legalversion"
         },
         {
           "name": "<LegalContactPoints>",
-          "to": "/docs/reference/components/shell#legalcontactpoints"
+          "to": "/docs/reference/components/legal#legalcontactpoints"
         },
         {
           "name": "<LegalModeration>",
-          "to": "/docs/reference/components/shell#legalmoderation"
+          "to": "/docs/reference/components/legal#legalmoderation"
         }
       ]
     },
@@ -2452,27 +2452,27 @@
         },
         {
           "name": "<LegalProcessors>",
-          "to": "/docs/reference/components/shell#legalprocessors"
+          "to": "/docs/reference/components/legal#legalprocessors"
         },
         {
           "name": "<LegalStorage>",
-          "to": "/docs/reference/components/shell#legalstorage"
+          "to": "/docs/reference/components/legal#legalstorage"
         },
         {
           "name": "<LegalDetail>",
-          "to": "/docs/reference/components/shell#legaldetail"
+          "to": "/docs/reference/components/legal#legaldetail"
         },
         {
           "name": "<LegalVersion>",
-          "to": "/docs/reference/components/shell#legalversion"
+          "to": "/docs/reference/components/legal#legalversion"
         },
         {
           "name": "<LegalContactPoints>",
-          "to": "/docs/reference/components/shell#legalcontactpoints"
+          "to": "/docs/reference/components/legal#legalcontactpoints"
         },
         {
           "name": "<LegalModeration>",
-          "to": "/docs/reference/components/shell#legalmoderation"
+          "to": "/docs/reference/components/legal#legalmoderation"
         }
       ]
     },

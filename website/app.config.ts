@@ -119,6 +119,11 @@ export default defineAppConfig({
         label: 'stamp w-full flex items-center text-(--lcd-ink)!',
       },
     },
+    // A page and its list of sections: the list wide enough for a heading,
+    // the text narrow enough to read.
+    page: {
+      compoundVariants: [{ left: false, right: true, class: { root: 'xl:grid-cols-[repeat(8,minmax(0,1fr))_repeat(2,7rem)]' } }],
+    },
     pageHeader: {
       slots: { title: 'emb font-display font-bold leading-[1.1] sm:text-4xl' },
     },

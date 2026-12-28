@@ -182,7 +182,7 @@ export const downloadUrl = member.query({
 
 `ttl` is one hour unless you set it, and seven days at most. The link works for at least that long, and up to half as long again. After that, or once the file is deleted, it answers 404.
 
-- **An open page stays fresh.** A live query gets a new link before the old one ends, as long as `ttl` is at least an hour and less than a day. With a `ttl` of a day or more, the link isn't renewed while the page is open.
+- **An open page stays fresh.** A live query gets a new link before the old one ends. That works for a `ttl` of at least an hour and less than a day. With a `ttl` of a day or more, the link isn't renewed while the page is open.
 - **A page with many images** loads each of them again every half `ttl`, when it gets a new link. Use a longer `ttl`, such as six hours.
 - **Only images are shown in the browser.** Every other type is downloaded, and so is an SVG, because it can contain scripts.
 - **Don't use it with `<NuxtImg>` for secret images:** the resized copy can outlive the link.

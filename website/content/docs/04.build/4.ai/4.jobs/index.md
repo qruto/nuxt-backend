@@ -9,7 +9,9 @@ navigation:
   icon: i-lucide-list-ordered
 ---
 
-Drawing a comic strip takes several model calls and a few minutes. That is too long for one request. A job does the work in steps, in the background. It waits its turn in a line, shows its progress, and goes on where it was after a deploy. If it fails, the person gets their credits back.
+Drawing a comic strip takes several model calls and a few minutes. That is too long for one request.
+
+A job does the work in steps, in the background. It waits its turn in a line, shows its progress, and goes on where it was after a deploy. If it fails, the person gets their credits back.
 
 ## Set up the queue
 
@@ -104,7 +106,7 @@ export const savePanel = internalMutation({
 - What you return is the job's `result`. Keep it small, such as an id.
 
 ::warning
-In the job itself, only start steps and report progress. Read data and call models in the steps. After a restart, the job's code runs again from the top and skips the steps that are done, so it must always ask for the same steps in the same order. If you change the steps and deploy, jobs of that kind that are running fail. To avoid that, add the new version under a new name, such as `renderV2`.
+In the job itself, only start steps and report progress. Read data and call models in the steps. After a restart, the job's code runs again from the top and skips the steps that are done. So it must always ask for the same steps in the same order. If you change the steps and deploy, jobs of that kind that are running fail. To avoid that, add the new version under a new name, such as `renderV2`.
 ::
 
 **In a step:**

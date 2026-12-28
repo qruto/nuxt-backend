@@ -7,7 +7,7 @@ playground: /playground/profile
 api: /docs/reference/api/composables#useemailchange
 source: src/runtime/auth/components/account/ProfileSettings.vue
 navigation:
-  title: Profile and security
+  title: Profile
   icon: i-lucide-circle-user
 ---
 
@@ -89,7 +89,9 @@ The actions never throw. A failed step stays where it is, with the reason in `er
 
 ### Change the profile page
 
-`<ProfileSettings>` has slots for each section: `identity`, `name`, `email`, `language` and `footer`. `:show-identity="false"` hides who is signed in. It emits `name-saved`, `email-changed` and `error`, and its words are the `profile` [labels](/docs/build/ui/customize/labels). [Account components](/docs/reference/components/account#profilesettings) has the details.
+`<ProfileSettings>` has slots for each section: `identity`, `name`, `email`, `language` and `footer`. `:show-identity="false"` hides who is signed in.
+
+It emits `name-saved`, `email-changed` and `error`, and its words are the `profile` [labels](/docs/build/ui/customize/labels). [Account components](/docs/reference/components/account#profilesettings) has the details.
 
 ## Manage passkeys and sessions
 

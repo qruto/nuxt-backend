@@ -144,7 +144,9 @@ Deleting an account deletes the records about it, with one exception. Records th
 
 ## Guard against prompt injection
 
-Prompt injection is text that tells the model to do something you didn't ask for. It can be in anything the model reads: a message, a [document](/docs/build/ai/chat/knowledge-search), an [email](/docs/build/email/inbound), or words drawn in a photo. It is first on OWASP's list of [risks for AI apps](https://genai.owasp.org/llmrisk/llm01-prompt-injection/), and nothing stops all of it. The classifier doesn't look for it. So build your app so that it can do little harm:
+Prompt injection is text that tells the model to do something you didn't ask for. It can be in anything the model reads: a message, a [document](/docs/build/ai/chat/knowledge-search), an [email](/docs/build/email/inbound), or words drawn in a photo.
+
+It is first on OWASP's list of [risks for AI apps](https://genai.owasp.org/llmrisk/llm01-prompt-injection/), and nothing stops all of it. The classifier doesn't look for it. So build your app so that it can do little harm:
 
 - **Keep secrets out of prompts.** Assume that people can read everything the model sees.
 - **Don't let the model change things.** If you give it tools, let them only read what this person may see, or ask the person before they act.

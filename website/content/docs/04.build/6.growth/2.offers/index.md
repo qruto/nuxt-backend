@@ -7,7 +7,7 @@ playground: /playground/pricing
 api: /docs/reference/api/billing
 source: src/convex/billing/catalog.ts
 navigation:
-  title: Promotions and links
+  title: Promotions
   icon: i-lucide-badge-percent
 ---
 

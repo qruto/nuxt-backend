@@ -6,7 +6,7 @@ capability: billing
 status: experimental
 source: src/convex/billing/providers/index.ts
 navigation:
-  title: Choose a provider
+  title: Overview
   icon: i-lucide-store
 ---
 

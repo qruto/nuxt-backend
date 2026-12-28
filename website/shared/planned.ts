@@ -43,7 +43,7 @@ export const CHANGING = 'changing'
 export const PLANNED_RELEASE = '0.8.0'
 
 /** The page that lists every feature with its status, and its legend. */
-export const FEATURE_MAP = '/docs/start/feature-map'
+export const FEATURE_MAP = '/docs/reference/feature-map'
 export const FEATURE_MAP_STATUSES = `${FEATURE_MAP}#statuses`
 
 /** What a planned page's callout says, after its bold "Planned." and before the link to the Feature map. */

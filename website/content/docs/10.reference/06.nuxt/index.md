@@ -4,7 +4,7 @@ description: "What the module adds to your Nuxt app beside its composables: the 
 kind: reference
 capability: tools
 navigation:
-  title: Server, client and aliases
+  title: Overview
   icon: i-lucide-terminal
 ---
 
@@ -45,7 +45,7 @@ interface NuxtConvexOptions {
 
 ### `backendAuth(event)`
 
-The signed-in caller's backend client for one request: the base module's `convexAuth(event)`, whose calls are [reported](/docs/operate/monitoring#what-gets-reported) with the function they ran when they fail with a crash or an `unavailable` refusal. It takes the event that `defineEventHandler` passes, from `nuxt/server` or the auto-imported one, or `useRequestEvent()` during server rendering:
+The signed-in caller's backend client for one request: the base module's `convexAuth(event)`. A call that fails with a crash or an `unavailable` refusal is [reported](/docs/operate/monitoring#what-gets-reported) with the function it ran. It takes the event that `defineEventHandler` passes, from `nuxt/server` or the auto-imported one, or `useRequestEvent()` during server rendering:
 
 ```ts [server/api/stories.get.ts]
 import { defineEventHandler } from 'nuxt/server'

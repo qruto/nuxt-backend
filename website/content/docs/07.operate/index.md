@@ -19,7 +19,7 @@ Two things are worth setting up before your first real visitor: [error reports a
 | Is the app up? | An uptime check on [`/api/backend/health`](/docs/operate/monitoring#the-health-endpoint) |
 | What failed, and for how many people? | [Error reports](/docs/operate/monitoring#what-gets-reported) in Sentry |
 | Is everything set up right? | `npx nuxt-backend doctor --prod` |
-| What did the backend log? | **Logs** in the Convex dashboard. Search for a [log code](/docs/operate/troubleshooting#log-codes) |
+| What did the backend log? | **Logs** in the Convex dashboard. Search for a [log code](/docs/reference/backend/log-codes) |
 | Did a payment or an email event arrive? | The **Webhooks** tab of the [admin console](/docs/build/auth/admin) |
 | Who did what? | The **Activity** tab, the [activity trail](/docs/build/auth/admin/audit-log) |
 | What does AI cost? | The **Costs** tab ([AI cost per person](/docs/operate/monitoring#ai-cost-per-person)) |

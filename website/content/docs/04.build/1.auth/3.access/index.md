@@ -29,7 +29,7 @@ export const overview = member.query({
 })
 ```
 
-**The function is the one that protects your data.** Anyone can call a public function without opening your page, so the page rule only saves people from a screen they can't use. Write both.
+**The function is the one that protects your data.** Anyone can call a public function without opening your page. The page rule only saves people from a screen they can't use. Write both.
 
 Four things can decide what a person may do:
 
@@ -202,7 +202,9 @@ These three are fixed: workspace owners can't define roles of their own yet ([Ro
 | A function | `ctx.user.role` | `roles: ['owner']` on `member` |
 | Your own script | `useAuth().hasRole('editor')` | `useWorkspace().role` |
 
-Administrators have checks of their own: `auth: { admin: true }` on a page, `useAuth().isAdmin` in a component, and the `admin` builder for a function. All three let in whoever can open `/admin`, even if you name [other roles or single accounts](/docs/build/auth/admin#choose-who-is-an-administrator). The first two only decide what is shown. The `admin` builder is what protects the data.
+Administrators have checks of their own: `auth: { admin: true }` on a page, `useAuth().isAdmin` in a component, and the `admin` builder for a function. All three let in whoever can open `/admin`, even if you name [other roles or single accounts](/docs/build/auth/admin#choose-who-is-an-administrator).
+
+The first two only decide what is shown. The `admin` builder is what protects the data.
 
 ### When a change takes effect
 

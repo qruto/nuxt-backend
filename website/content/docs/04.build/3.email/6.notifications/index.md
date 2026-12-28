@@ -4,7 +4,7 @@ description: "An inbox in your header that tells people what happened while they
 kind: how-to
 capability: notifications
 navigation:
-  title: In-app notifications
+  title: In the app
   icon: i-lucide-bell
 ---
 

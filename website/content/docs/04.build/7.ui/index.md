@@ -9,7 +9,9 @@ navigation:
   icon: i-lucide-compass
 ---
 
-Install the module, and your app already has pages to sign in, buy a plan, manage a workspace and edit a profile. There is nothing to write. [Move one, or turn it off](#the-pages-you-have), with a line of config. See them in the demo: [pricing](/playground/pricing), [settings](/playground/settings), [profile](/playground/profile), [security](/playground/security) and [gifts](/playground/gifts).
+Install the module, and your app already has pages to sign in, buy a plan, manage a workspace and edit a profile. There is nothing to write. [Move one, or turn it off](#the-pages-you-have), with a line of config.
+
+See them in the demo: [pricing](/playground/pricing), [settings](/playground/settings), [profile](/playground/profile), [security](/playground/security) and [gifts](/playground/gifts).
 
 Each page is built from components that you can also place in pages of your own. Each component runs on a composable, so you can write all the markup yourself when you need to.
 

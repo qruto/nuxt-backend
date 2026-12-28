@@ -75,8 +75,8 @@ const ALL = [
   { file: `${COMPONENTS}/index.md`, region: 'contract', source: 'test/nuxt/component-contract.ts', render: contractTable },
   { file: `${COMPONENTS}/index.md`, region: 'families', source: 'src/nuxt/registry/', render: familyTable },
   ...Object.keys(FAMILY_PAGES).map((family, index) => ({ file: `${COMPONENTS}/${index + 1}.${family}.md`, region: `family-${family}`, source: 'src/runtime', render: () => familySections(family) })),
-  { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'tokens', source: 'src/runtime/core/components/tokens.css', render: tokensTable },
-  { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'families', source: 'test/nuxt/component-contract.ts', render: familiesTable },
+  { file: `${COMPONENTS}/6.theme-tokens.md`, region: 'tokens', source: 'src/runtime/core/components/tokens.css', render: tokensTable },
+  { file: `${COMPONENTS}/6.theme-tokens.md`, region: 'families', source: 'test/nuxt/component-contract.ts', render: familiesTable },
   // Backend
   { file: `${BACKEND}/1.component.md`, region: 'component-functions', source: 'src/convex/components/backend/_generated/component.ts', render: componentFunctionsTable },
   { file: `${BACKEND}/1.component.md`, region: 'component-tables', source: 'src/convex/components/backend/schema/*.tables.ts', render: componentTablesTable },
@@ -91,8 +91,8 @@ const ALL = [
   { file: `${BACKEND}/7.limits.md`, region: 'retention', source: 'the constants it names', render: retentionTable },
   // Ship
   { file: 'website/content/docs/06.ship/3.security/1.guarantees.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable, next: true },
-  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventoryTable },
-  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
+  { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventoryTable },
+  { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/auth/account/legal.ts', render: subprocessorsTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'browser-storage', source: 'src/convex/auth/account/legal.ts', render: browserStorageTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'legal-purposes', source: 'src/convex/auth/account/legal.ts', render: legalPurposesTable },

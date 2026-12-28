@@ -7,6 +7,7 @@ playground: /playground/settings
 api: /docs/reference/api/composables#usebilling
 source: src/runtime/billing/composables/use-billing.ts
 navigation:
+  title: Manage
   icon: i-lucide-credit-card
 ---
 
@@ -62,9 +63,11 @@ The first line that fits is shown, from top to bottom. Below it are past payment
 
 ### Cancelling takes one step
 
-"Cancel plan" says what ends and when, with one button to confirm. There is no question and no offer in the way, because many countries want leaving to be as easy as joining. The plan runs until the end of the period already paid for.
+"Cancel plan" says what ends and when, with one button to confirm. There is no question and no offer in the way, because many countries want leaving to take no more effort than joining. The plan runs until the end of the period already paid for.
 
-Most providers keep a cancellation's reason (`too_expensive`, `missing_features`, `switched_service`, `unused`, `customer_service`, `low_quality`, `too_complex`, `other`) and a comment. To ask for them, pass them along: `cancel({ reason: 'unused', comment })`. Keep both optional. [Handle cancellations](/docs/build/growth/engage/cancel-flow) shows how to ask, and how to offer something first.
+Most providers keep a cancellation's reason (`too_expensive`, `missing_features`, `switched_service`, `unused`, `customer_service`, `low_quality`, `too_complex`, `other`) and a comment. To ask for them, pass them along: `cancel({ reason: 'unused', comment })`. Keep both optional.
+
+[Handle cancellations](/docs/build/growth/engage/cancel-flow) shows how to ask, and how to offer something first.
 
 ### A switch says what it does first
 
@@ -170,7 +173,9 @@ await resume() // now, and it charges a new period
 
 A pause starts when the paid period ends, so nothing paid for is lost. Features stop then, and no money is taken. Resuming starts a new period on the card on file, without a new checkout.
 
-What you can do depends on the provider. Polar pauses until a date. Dodo and Creem pause until someone resumes, so leave `resumesAt` out. Stripe can't pause. `canPause` is `true` where a pause with a date works, and the ready-made button shows only then.
+What you can do depends on the provider. Polar pauses until a date. Dodo and Creem pause until someone resumes, so leave `resumesAt` out. Stripe can't pause.
+
+`canPause` is `true` where a pause with a date works, and the ready-made button shows only then.
 
 ## When a payment fails
 
@@ -185,7 +190,9 @@ If every try fails, the plan ends and the workspace goes back to the free plan.
 
 ## Trials
 
-A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provider takes the card at checkout and charges it when the trial ends. Each person gets one, however many workspaces they own. It counts once it has started, even when they cancel before the first payment. A declined card doesn't use it up.
+A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provider takes the card at checkout and charges it when the trial ends. Each person gets one, however many workspaces they own.
+
+It counts once it has started, even when they cancel before the first payment. A declined card doesn't use it up.
 
 The pricing page offers the trial only to visitors and to people who can still have one. On a page of yours, show it while `useBilling().canTrial` is `true`. For a longer trial for a partner, see [a different trial or discount](/docs/build/billing/subscriptions/checkout#a-different-trial-or-discount-from-the-server).
 

@@ -206,7 +206,9 @@ Put `PROTECTION_PROOF_SECRET` on both sides, and check that your host passes on 
 
 ## Custom domains and self-hosting
 
-A Convex deployment has two addresses. Your app talks to `https://<slug>.convex.cloud`. Sign-in, webhooks and the AI stream answer on `https://<slug>.convex.site`. The app works out the second from the first. With your own domain, or your own server, it can't, so you set both.
+A Convex deployment has two addresses. Your app talks to `https://<slug>.convex.cloud`. Sign-in, webhooks and the AI stream answer on `https://<slug>.convex.site`.
+
+The app works out the second from the first. With your own domain, or your own server, it can't, so you set both.
 
 ### Put your own domain in front
 

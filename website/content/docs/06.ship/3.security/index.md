@@ -109,7 +109,9 @@ The package adds one inline script of its own. It reloads the page once when a f
 
 ### In development
 
-`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four. A value you set for the last three is for production. To try one locally, set it under `$development`:
+`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four.
+
+A value you set for the last three is for production. To try one locally, set it under `$development`:
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({

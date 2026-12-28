@@ -1,5 +1,5 @@
 // THE FEATURE MAP'S SECTIONS. A docs page joins the Feature map
-// (/docs/start/feature-map) by naming its section in frontmatter, `capability:`,
+// (/docs/reference/feature-map) by naming its section in frontmatter, `capability:`,
 // and `pnpm docs:lookups` writes the map from every page that does: one row
 // per page, from its title, description, status and unit
 // (scripts/docs-lookups/feature-map.mjs). Nobody edits the map's rows by

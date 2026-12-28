@@ -21,7 +21,7 @@ Every group says what the provider does natively and what the package adds on to
 
 ## The groups
 
-[Capabilities](/docs/reference/capabilities) says what powers each group, and the [Feature map](/docs/start/feature-map) lists every page with its status.
+[Capabilities](/docs/reference/capabilities) says what powers each group, and the [Feature map](/docs/reference/feature-map) lists every page with its status.
 
 ::card-group
   :::card{icon="i-lucide-key-round" title="Auth, accounts and workspaces" to="/docs/build/auth"}

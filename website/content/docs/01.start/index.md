@@ -63,7 +63,7 @@ To sell as well, add a sandbox token from your billing provider and write your p
 
 ## Is it for you
 
-It is made for a Nuxt developer or a small team with a product to sell: a tool that turns photos into comic strips, a writing app paid with credits, a game with a premium plan.
+It is made for a Nuxt developer or a small team with a product to sell. That can be a tool that turns photos into comic strips, a writing app paid with credits, or a game with a premium plan.
 
 | Use it when | Pick something else when |
 |---|---|
@@ -124,7 +124,7 @@ Your code calls `useCredits` or `email.send` and never names a provider, so it s
   The two halves of the package, and the path of a request between them.
   :::
 
-  :::card{icon="i-lucide-list-checks" title="Feature map" to="/docs/start/feature-map"}
+  :::card{icon="i-lucide-list-checks" title="Feature map" to="/docs/reference/feature-map"}
   Every feature, with its status and its page.
   :::
 
