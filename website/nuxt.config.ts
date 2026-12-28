@@ -458,7 +458,9 @@ export default defineNuxtConfig({
   icon: {
     customCollections: [{ prefix: 'brand', dir: './assets/brand' }],
     clientBundle: {
-      scan: { globInclude: ['**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml,ts}'] },
+      // The second pattern: `*` skips a file whose name starts with a dot, and
+      // the tabs and the sidebar's groups name their icons in those.
+      scan: { globInclude: ['**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml,ts}', '**/.navigation.yml'] },
     },
   },
   // llms.txt / llms-full.txt (nuxt-llms, registered by Docus). Docus defaults
