@@ -154,15 +154,15 @@ export const setPhase = mutation({
  * The one read behind a sign-up and an invite check: the stored phase,
  * the ticket the address holds (an invitation by address, an admitted
  * waitlist entry, a workspace invitation, a gift), and the state of the
- * code or link given (a member's ticket as a sign-up meets it, with
- * `members`). Writes nothing.
+ * code or link given (`member` for a member's ticket, checked as a sign-up
+ * meets it, with `members`). Writes nothing.
  */
 export const admission = query({
   args: { email: v.optional(v.string()), tokenHash: v.optional(v.string()), workspaceInvitations: v.optional(v.number()), ...vMemberRules },
   returns: v.object({
     phase: v.union(v.null(), v.string()),
     ticket: v.union(v.null(), vTicket),
-    invite: v.union(v.null(), v.object({ status: vInviteStatus, kind: v.optional(v.union(v.literal('code'), v.literal('link'))), label: v.optional(v.string()) })),
+    invite: v.union(v.null(), v.object({ status: vInviteStatus, kind: v.optional(v.union(v.literal('code'), v.literal('link'))), label: v.optional(v.string()), member: v.optional(v.boolean()) })),
   }),
   handler: async (ctx, { email, tokenHash, ...rules }) => {
     const now = Date.now()
@@ -172,7 +172,7 @@ export const admission = query({
     return {
       phase,
       ticket: held ? { kind: held.kind, ...(held.label ? { label: held.label } : {}) } : null,
-      invite: invite ? { status: await signUpStatus(ctx, invite, rules, now), kind: invite.kind, label: invite.label } : (tokenHash ? { status: 'unknown' as const } : null),
+      invite: invite ? { status: await signUpStatus(ctx, invite, rules, now), kind: invite.kind, label: invite.label, member: invite.holder !== undefined } : (tokenHash ? { status: 'unknown' as const } : null),
     }
   },
 })
@@ -495,8 +495,8 @@ const FORGET_BATCH = 200
 /**
  * Launch access's part of an account's erasure: the invitations by address
  * waiting for it, the ledger rows that name it, its member tickets, its
- * name on the ledger rows of the friends those admitted, and its name on
- * the codes and links it made as an administrator. `true` while rows are left.
+ * name on the ledger rows of the people those and its workspace invitations
+ * admitted, and its name on the codes and links it made as an administrator. `true` while rows are left.
  */
 export async function forgetAccess(ctx: MutationCtx, { userId, email }: { userId?: string, email?: string }): Promise<boolean> {
   let left = FORGET_BATCH
@@ -519,6 +519,11 @@ export async function forgetAccess(ctx: MutationCtx, { userId, email }: { userId
     // The friends they admitted keep their ticket, without the member's name.
     for (const row of await ctx.db.query('accessRedemptions').withIndex('label_at', q => q.eq('label', memberLabel(userId))).take(left)) {
       await ctx.db.patch('accessRedemptions', row._id, { label: ERASED_MEMBER_LABEL })
+      left--
+    }
+    // So do the people its workspace invitations admitted.
+    for (const row of await ctx.db.query('accessRedemptions').withIndex('inviterId', q => q.eq('inviterId', userId)).take(left)) {
+      await ctx.db.patch('accessRedemptions', row._id, { inviterId: undefined })
       left--
     }
     for (const row of await ctx.db.query('accessInvites').withIndex('createdBy', q => q.eq('createdBy', userId)).take(left)) {

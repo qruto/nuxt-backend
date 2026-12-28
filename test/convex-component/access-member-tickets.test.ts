@@ -147,7 +147,7 @@ describe('a member\'s ticket', () => {
   test('admits its uses as the member-ticket ticket, labelled with its member on the ledger, then stays the member\'s, used up', async () => {
     const ada = await asUser(t, { email: 'ada@panels.example' })
     const token = tokenOf(await ada.mutation(issueMemberTicket, {}))
-    expect(await t.query(admissionRef, { email: 'friend1@example.org', code: token })).toMatchObject({ phase: 'early-access', ticket: 'access-link', invite: 'valid' })
+    expect(await t.query(admissionRef, { email: 'friend1@example.org', code: token })).toMatchObject({ phase: 'early-access', ticket: 'member-ticket', invite: 'valid' })
     for (const friend of ['friend1@example.org', 'friend2@example.org', 'friend3@example.org']) {
       // The sign-up's hooks see the cohort, never the member's id.
       expect(await t.mutation(redeemRef, { email: friend, code: token, ticket: 'access-link' })).toEqual({ ticket: 'member-ticket', label: 'member' })

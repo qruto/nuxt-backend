@@ -126,7 +126,7 @@ export interface CanSignInInput {
   /**
    * At `user-create`, the ticket that admits the address while the app is
    * closed (the `access` key): `invite-code`, `access-link`,
-   * `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or
+   * `member-ticket`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or
    * `administrator`. `null` in an open phase, without `access`, for an
    * existing account and at the other purposes.
    */

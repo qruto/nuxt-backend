@@ -38,6 +38,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           invite: null | {
             kind?: "code" | "link";
             label?: string;
+            member?: boolean;
             status: "valid" | "expired" | "used-up" | "revoked" | "unknown";
           };
           phase: null | string;

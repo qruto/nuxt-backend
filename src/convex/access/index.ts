@@ -381,7 +381,7 @@ interface AccessRefs {
   access: {
     getPhase: FunctionReference<'query', 'internal', Record<string, never>, string | null>
     setPhase: FunctionReference<'mutation', 'internal', { phase: string }, string | null>
-    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind } | null }>
+    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind, member?: boolean } | null }>
     redeem: FunctionReference<'mutation', 'internal', { email: string, unproven?: boolean, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
     recordTicket: FunctionReference<'mutation', 'internal', { email: string, ticket: string }, null>
     attachUser: FunctionReference<'mutation', 'internal', { email: string, userId: string }, { ticket: string, label?: string } | null>
@@ -708,7 +708,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       const invite = code ? (read.invite?.status ?? 'unknown') : null
       if (!unproven && inDomains(address, domains)) return { phase: current, ticket: 'domain', invite }
       const held = read.ticket ? asTicket(read.ticket.kind) : null
-      const ticket = held ?? (invite === 'valid' ? (read.invite?.kind === 'link' ? 'access-link' : 'invite-code') : null)
+      const ticket = held ?? (invite === 'valid' ? (read.invite?.member ? 'member-ticket' : read.invite?.kind === 'link' ? 'access-link' : 'invite-code') : null)
       return { phase: current, ticket, invite }
     },
     redeem: async (ctx, { email, code, ticket, unproven }) => {
