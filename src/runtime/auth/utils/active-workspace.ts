@@ -25,7 +25,7 @@ export function useActiveWorkspace(auth: Pick<AuthSession, 'client' | 'session'>
       const last = held.get(auth.client)
       const account = now()!.userId
       held.set(auth.client, { session, account, workspace })
-      if (last?.account !== account || last.workspace === workspace) return
+      if (!last || last.account !== account || last.workspace === workspace) return
       void refetch()
       if (last.session === session) void refreshClaim()
     }, { immediate: true, flush: 'sync' })
