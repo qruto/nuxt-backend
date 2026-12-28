@@ -637,7 +637,11 @@ describe('templates/panels/backend', () => {
     // A shared link reads the finished strip for anyone; an unknown token reads nothing.
     const { url: link } = await ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id }) as { url: string }
     const token = link.split('/').pop()!
-    expect(await t.query(fn<'query'>('strips:shared'), { token })).toMatchObject({ idea: 'A cat learns to surf', panels: [{ url: expect.any(String) }] })
+    expect(await t.query(fn<'query'>('strips:shared'), { token })).toMatchObject({ id, idea: 'A cat learns to surf', panels: [{ url: expect.any(String) }] })
+    // Its reader reports it by that id, from another workspace too.
+    const reader = await asUser(t, { email: 'delivered+reader@resend.dev' })
+    expect(await reader.query(fn<'query'>('strips:get'), { id })).toBeNull()
+    expect(await reader.mutation(fn<'mutation'>('backend:reportContent'), { subject: { table: 'strips', id }, reason: 'spam' })).toBeNull()
     expect(await t.query(fn<'query'>('strips:shared'), { token: 'not-a-token' })).toBeNull()
   })
 })

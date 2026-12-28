@@ -353,7 +353,8 @@ export const retry = member.mutation({
 })
 
 // The public page's read: a strip by its share link's token. It runs without
-// a signed-in user, and returns only what the page shows.
+// a signed-in user, and returns only what the page shows, with the id a report
+// names.
 export const shared = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
@@ -362,7 +363,7 @@ export const shared = query({
     const strip = id ? await ctx.db.get('strips', id) : null
     if (!strip || strip.status !== 'ready' || strip.hidden) return null
     const panels = await withUrls(ctx, strip.panels)
-    return { idea: strip.idea, panels: panels.map(({ caption, url }) => ({ caption, url })) }
+    return { id: strip._id, idea: strip.idea, panels: panels.map(({ caption, url }) => ({ caption, url })) }
   },
 })
 

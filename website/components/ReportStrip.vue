@@ -1,10 +1,14 @@
 <script setup lang="ts">
 // Moderation misses things: a signed-in reader's quick report reaches the admin
 // console's Reports tab. Signed out, the public notice form takes it, with the
-// strip and the page's address in the link.
+// strip and its own address in the link. On a shared page that is not the
+// page's address: a share link's token opens the strip for anyone who sees it.
 const props = defineProps<{ stripId: string }>()
+const router = useRouter()
+const { origin } = useRequestURL()
 const report = useReportForm(() => ({ table: 'strips', id: props.stripId }), {
   mode: 'quick',
+  url: () => origin + router.resolve({ name: 'strips-id', params: { id: props.stripId } }).href,
   reasons: ['abuse', 'sexual', 'violence', 'spam', 'other'],
 })
 const { t } = report.labels

@@ -8,7 +8,8 @@ const route = useRoute()
 const { data: strip, error } = await useAsyncQuery(api.strips.get, () => ({ id: route.params.id as string }))
 useSeoMeta({ title: () => strip.value?.idea ?? 'Strip' })
 const { errorMessage } = useLabels('errors')
-// Nobody reports a strip of their own: they can leave it undrawn or unshared.
+// Only the author shares a strip (backend/backend.ts), and nobody reports one of
+// their own: they can leave it undrawn or unshared.
 const { user } = useAuth()
 // On the demo a canned idea is a copy of panels drawn once (backend/demo.ts).
 const demo = useQuery(api.demo.status, {})
@@ -31,7 +32,7 @@ const demo = useQuery(api.demo.status, {})
       </p>
       <StripDrawing :strip="strip" />
       <ShareStrip
-        v-if="strip.status === 'ready'"
+        v-if="strip.status === 'ready' && user?.id === strip.authorId"
         :strip-id="strip._id"
       />
       <StripViewers :strip-id="strip._id" />

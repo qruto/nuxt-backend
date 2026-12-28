@@ -1,0 +1,24 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { mockBackend } from 'nuxt-backend/test-utils'
+import { afterEach, expect, test } from 'vitest'
+import StripPage from '~/pages/strips/[id].vue'
+
+// Sharing is the author's, reporting everyone else's: the page offers each only
+// where the backend takes it.
+afterEach(() => mockBackend().reset())
+
+test.each([
+  { reader: 'its author', authorId: 'user_ada', share: true, report: false },
+  { reader: 'another member', authorId: 'user_grace', share: false, report: true },
+])('a finished strip offers $reader what they may do', async ({ authorId, share, report }) => {
+  mockBackend({
+    user: { id: 'user_ada', name: 'Ada' },
+    queries: {
+      'strips:get': { _id: 'strip_1', idea: 'A cat learns to surf', status: 'ready', panels: [], authorId },
+      'demo:status': { demo: false, sharing: true },
+    },
+  })
+  const page = await mountSuspended(StripPage)
+  expect(page.text().includes('Turn on a link')).toBe(share)
+  expect(page.text().includes('Report this strip')).toBe(report)
+})
