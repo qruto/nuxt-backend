@@ -204,10 +204,10 @@ export interface WaitlistRecord {
  * it.
  */
 export interface AccessGate {
-  /** The phase now, and the ticket the address holds (or the valid code given); never a write. */
-  admission: (ctx: GateReadCtx, input: { email: string, code?: string }) => Promise<{ phase: AccessPhase, ticket: AccessTicket | null, invite: InviteStatus | null }>
-  /** Take the ticket for the account about to be created, in one transaction; `refused` while none admits it. */
-  redeem: (ctx: GateWriteCtx, input: { email: string, code?: string, ticket: AccessTicket }) => Promise<{ ticket: AccessTicket, label?: string } | { refused: InviteStatus }>
+  /** The phase now, and the ticket the address holds (or the valid code given); never a write. For an `unproven` address, which anyone may have typed, only the code counts. */
+  admission: (ctx: GateReadCtx, input: { email: string, code?: string, unproven?: boolean }) => Promise<{ phase: AccessPhase, ticket: AccessTicket | null, invite: InviteStatus | null }>
+  /** Take the ticket for the account about to be created, in one transaction; `refused` while none admits it. For an `unproven` address, only the code is taken. */
+  redeem: (ctx: GateWriteCtx, input: { email: string, code?: string, ticket: AccessTicket, unproven?: boolean }) => Promise<{ ticket: AccessTicket, label?: string } | { refused: InviteStatus }>
   /** Name the new account on its ledger row. */
   attach: (ctx: GateWriteCtx, input: { email: string, userId: string }) => Promise<{ ticket: AccessTicket, label?: string } | null>
   /**

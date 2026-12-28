@@ -182,6 +182,12 @@ agent files and skills.
 |---|---|---|---|
 | `memberTickets.chain` | `memberTickets.chain` | reshaped | without it, an account a member brought in brings in nobody, by a link or by a workspace invitation; 0.7 stopped only a chain of one kind |
 
+## [An account made with a password confirms its address](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-account-made-with-a-password-confirms-its-address)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `emailAndPassword.requireEmailVerification` | `emailAndPassword.requireEmailVerification` | reshaped | true unless the app sets it: an account made with a password signs in once a code confirms its address |
+
 ## [On Dodo and Creem, a customer belongs to a confirmed address](https://nuxt-backend.dev/docs/operate/releases/upgrade#on-dodo-and-creem-a-customer-belongs-to-a-confirmed-address)
 
 | Was | Now | Change | Note |

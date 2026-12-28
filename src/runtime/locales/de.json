@@ -2728,6 +2728,7 @@
       "forbidden_two_factor_required": "Geben Sie den Code aus Ihrer Authenticator-App ein, um die Anmeldung abzuschließen.",
       "forbidden_age_required": "Geben Sie Ihr Alter an, um fortzufahren.",
       "forbidden_under_age": "Wir können kein Konto für Sie erstellen.",
+      "forbidden_email_unverified": "Bestätigen Sie zuerst Ihre E-Mail-Adresse: Melden Sie sich mit einem Code an, den wir Ihnen dorthin senden.",
       "forbidden_sole_owner": "Sie sind der einzige Inhaber eines Workspaces, dem noch andere angehören. Machen Sie zuerst ein anderes Mitglied zum Inhaber.",
       "forbidden_paid_subscription": "Dieser Workspace hat einen kostenpflichtigen Tarif. Kündigen Sie ihn, bevor Sie den Workspace löschen.",
       "forbidden_cannot_share": "Sie können das nicht teilen.",

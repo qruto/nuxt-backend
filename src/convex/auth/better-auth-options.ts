@@ -21,6 +21,7 @@ import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, rea
 import { authRefusal, withRefusals } from './refusals.js'
 import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
+import { FIRST_PROOF_HOOKS } from './proven-email.js'
 import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod, visitSeconds } from './plugins.js'
 import { afterSecondStep } from './second-step.js'
 import { defaultTwoFactor, twoFactorAfterCode } from './two-factor.js'
@@ -302,14 +303,18 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   // creates an account), the sign-in gate, then the language it reads in,
   // from the request that creates it unless the request named one.
   const paused = runtime?.paused
-  const createBeforeHook = async (user: { email: string, locale?: string | null } & Record<string, unknown>, hookCtx: unknown) => {
+  const assertMayCreate = async (user: { email: string, emailVerified?: boolean }, hookCtx: unknown) => {
     if (paused && emailCtx && await paused(emailCtx, 'signups')) throw authRefusal('unavailable', pausedData('signups'))
     // The launch phase: the ticket that admits the address, read; the
     // app's own veto; then the ticket taken, in one transaction.
-    const admitted = runtime?.access && emailCtx ? await creationTicket(runtime.access, emailCtx, user.email, hookCtx) : undefined
+    const admitted = runtime?.access && emailCtx ? await creationTicket(runtime.access, emailCtx, user, hookCtx) : undefined
     if (gate) await gate({ email: user.email, isNewUser: true, purpose: 'user-create', ticket: admitted?.ticket ?? null })
     // The age every route that creates an account needs, before the ticket is taken.
     assertAgeOnCreate(runtime, hookCtx)
+    return admitted
+  }
+  const createBeforeHook = async (user: { email: string, emailVerified?: boolean, locale?: string | null } & Record<string, unknown>, hookCtx: unknown) => {
+    const admitted = await assertMayCreate(user, hookCtx)
     await admitted?.take()
     if (user.locale) return undefined
     const locale = requestLocale(hookCtx)
@@ -372,6 +377,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
         before: createBeforeHook,
         ...(createAfterHook ? { after: createAfterHook } : {}),
       },
+      update: FIRST_PROOF_HOOKS,
       ...(deleteAfterHook ? { delete: { after: deleteAfterHook } } : {}),
     },
     session: { create: { before: sessionBeforeHook } },
@@ -420,6 +426,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     // An app's own organization plugin sends its own invitations.
     invitations: Boolean(sendInvitationEmail) && !userPluginIds.has('organization'),
     passwords: resolvedAuthOptions.emailAndPassword?.enabled === true,
+    mayCreate: async (email, request) => void await assertMayCreate({ email, emailVerified: false }, request),
     disabled,
     administrators,
     visitSeconds: visitSeconds(adminPlugin, options.admin),
@@ -437,8 +444,11 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     database,
     disabledPaths: [...new Set([...resolvedAuthOptions.disabledPaths ?? [], ...disabled])],
     // Passwordless by default; consumers may still enable email+password here.
+    // A password proves no address, so with one an account opens no session
+    // until a code does, unless the app says otherwise.
     emailAndPassword: {
       enabled: false,
+      ...(resolvedAuthOptions.emailAndPassword?.enabled ? { requireEmailVerification: true } : {}),
       ...resolvedAuthOptions.emailAndPassword,
     },
     // Account deletion is on, so the account system is complete out of the

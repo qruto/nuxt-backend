@@ -22,7 +22,7 @@ export function requestKey(ctx: RequestCarrier): object | undefined {
 
 /** The parts of the route's session the guards read. */
 export interface RequestSession {
-  user: { id: string, email: string }
+  user: { id: string, email: string, emailVerified?: boolean }
   session: { id: string, impersonatedBy?: string | null }
 }
 

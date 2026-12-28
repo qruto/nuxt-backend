@@ -209,22 +209,26 @@ export interface CreationTicket {
 
 /**
  * Before an account is created: the phase and the ticket that admits its
- * address, read once. An administrator's creation needs none. A closed
- * phase with no ticket refuses (`ticket_required`).
+ * address, read once. An administrator's creation needs none. The tickets an
+ * address holds count once it is proven: a sign-in code proves it, a
+ * password does not, so there only a code or link the person gives admits
+ * them. A closed phase with no ticket refuses (`ticket_required`).
  */
-export async function creationTicket(access: AccessGate, ctx: AuthMutationCtx, email: string, hookCtx: unknown): Promise<CreationTicket> {
+export async function creationTicket(access: AccessGate, ctx: AuthMutationCtx, user: { email: string, emailVerified?: boolean }, hookCtx: unknown): Promise<CreationTicket> {
+  const { email } = user
+  const unproven = user.emailVerified !== true
   const code = inviteOf(hookCtx)
   if (creationOrigin(hookCtx) === 'administrator') {
     return { ticket: 'administrator', take: () => access.redeem(ctx, { email, ticket: 'administrator' }) as Promise<{ ticket: AccessTicket }> }
   }
-  const decision = await access.admission(ctx, { email, code })
+  const decision = await access.admission(ctx, { email, code, unproven })
   if (decision.phase === 'public') return { ticket: null, take: async () => null }
   if (!decision.ticket) throw ticketRequired(decision.phase, decision.invite)
   const ticket = decision.ticket
   return {
     ticket,
     take: async () => {
-      const taken = await access.redeem(ctx, { email, code, ticket })
+      const taken = await access.redeem(ctx, { email, code, ticket, unproven })
       if ('refused' in taken) throw ticketRequired(decision.phase, taken.refused === 'valid' ? null : taken.refused)
       return taken
     },

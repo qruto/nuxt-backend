@@ -114,8 +114,11 @@ async function giftWaiting(ctx: QueryCtx, email: string): Promise<Id<'billingGif
   return null
 }
 
+/** A ticket an address holds, with the row it is taken from. */
+interface HeldTicket { kind: AccessTicket, label?: string, admission?: Doc<'accessAdmissions'>, inviterId?: string, giftId?: Id<'billingGifts'> }
+
 /** A ticket the address holds without typing anything: the order a sign-up takes them in. */
-async function addressTicket(ctx: QueryCtx, email: string, now: number, rules: MemberRules): Promise<{ kind: AccessTicket, label?: string, admission?: Doc<'accessAdmissions'>, inviterId?: string, giftId?: Id<'billingGifts'> } | null> {
+async function addressTicket(ctx: QueryCtx, email: string, now: number, rules: MemberRules): Promise<HeldTicket | null> {
   const admission = await liveAdmission(ctx, email, now)
   if (admission) return { kind: admission.source, ...(admission.label ? { label: admission.label } : {}), admission }
   const inviterId = await workspaceInviter(ctx, email, now, rules)
@@ -173,31 +176,37 @@ export const admission = query({
   },
 })
 
+/** Use up the ticket an address holds: its invitation, or its gift; a waiting person has joined. */
+async function useHeld(ctx: MutationCtx, email: string, held: HeldTicket, now: number): Promise<void> {
+  if (held.admission) await ctx.db.patch('accessAdmissions', held.admission._id, { usedAt: now })
+  if (held.giftId) await ctx.db.patch('billingGifts', held.giftId, { admittedAt: now })
+  if (held.kind === 'waitlist') await markJoined(ctx, email)
+}
+
 /**
  * Take a ticket for a new account, in one transaction: the address's own
  * first (so a typed code is not spent when the address needed none), then
  * the code or link given, counting its use. Records the ledger row, keyed
  * by the address until `attachUser` names the account. Answers the ticket,
  * or why the code admits nobody (`unknown` when none was given). A
- * member's ticket is checked against its member and the rules here.
+ * member's ticket is checked against its member and the rules here. An
+ * `unproven` address's own tickets stay where they are, for whoever proves it.
  */
 export const redeem = mutation({
-  args: { email: v.string(), tokenHash: v.optional(v.string()), workspaceInvitations: v.optional(v.number()), ...vMemberRules },
+  args: { email: v.string(), unproven: v.optional(v.boolean()), tokenHash: v.optional(v.string()), workspaceInvitations: v.optional(v.number()), ...vMemberRules },
   returns: v.union(
     v.object({ ticket: v.string(), label: v.optional(v.string()) }),
     v.object({ refused: vInviteStatus }),
   ),
-  handler: async (ctx, { email, tokenHash, ...rules }) => {
+  handler: async (ctx, { email, unproven, tokenHash, ...rules }) => {
     const now = Date.now()
     const record = async (ticket: AccessTicket, label?: string, ids: { inviteId?: Id<'accessInvites'>, inviterId?: string } = {}) => {
       await ctx.db.insert('accessRedemptions', { email, ticket, ...(label ? { label } : {}), ...ids, at: now })
       return { ticket, ...(label ? { label } : {}) }
     }
-    const held = await addressTicket(ctx, email, now, rules)
+    const held = unproven ? null : await addressTicket(ctx, email, now, rules)
     if (held) {
-      if (held.admission) await ctx.db.patch('accessAdmissions', held.admission._id, { usedAt: now })
-      if (held.giftId) await ctx.db.patch('billingGifts', held.giftId, { admittedAt: now })
-      if (held.kind === 'waitlist') await markJoined(ctx, email)
+      await useHeld(ctx, email, held, now)
       return await record(held.kind, held.label, held.inviterId ? { inviterId: held.inviterId } : {})
     }
     const invite = tokenHash ? await inviteByHash(ctx, tokenHash) : null

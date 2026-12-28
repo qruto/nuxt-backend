@@ -382,7 +382,7 @@ interface AccessRefs {
     getPhase: FunctionReference<'query', 'internal', Record<string, never>, string | null>
     setPhase: FunctionReference<'mutation', 'internal', { phase: string }, string | null>
     admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind } | null }>
-    redeem: FunctionReference<'mutation', 'internal', { email: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
+    redeem: FunctionReference<'mutation', 'internal', { email: string, unproven?: boolean, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
     recordTicket: FunctionReference<'mutation', 'internal', { email: string, ticket: string }, null>
     attachUser: FunctionReference<'mutation', 'internal', { email: string, userId: string }, { ticket: string, label?: string } | null>
     createInvite: FunctionReference<'mutation', 'internal', { kind: InviteKind, tokenHash: string, label: string, maxUses: number, expiresAt?: number, createdBy?: string, keyVersion?: number, holder?: string }, string>
@@ -699,26 +699,26 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 
   const gate: AccessGate = {
     ...(waitlist ? { waitlist } : {}),
-    admission: async (ctx, { email, code }) => {
+    admission: async (ctx, { email, code, unproven }) => {
       const tokenHash = await lookupHash(ctx, code)
       const address = admissionEmail(email)
       // An allowed domain needs no ticket row, and a public phase none at all.
-      const read = await ctx.runQuery(refs.access.admission, { email: address, ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
+      const read = await ctx.runQuery(refs.access.admission, { ...(unproven ? {} : { email: address }), ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
       const current = effectivePhase(read.phase, phases)
       const invite = code ? (read.invite?.status ?? 'unknown') : null
-      if (inDomains(address, domains)) return { phase: current, ticket: 'domain', invite }
+      if (!unproven && inDomains(address, domains)) return { phase: current, ticket: 'domain', invite }
       const held = read.ticket ? asTicket(read.ticket.kind) : null
       const ticket = held ?? (invite === 'valid' ? (read.invite?.kind === 'link' ? 'access-link' : 'invite-code') : null)
       return { phase: current, ticket, invite }
     },
-    redeem: async (ctx, { email, code, ticket }) => {
+    redeem: async (ctx, { email, code, ticket, unproven }) => {
       const address = admissionEmail(email)
       if (ticket === 'domain' || ticket === 'administrator') {
         await ctx.runMutation(refs.access.recordTicket, { email: address, ticket })
         return { ticket }
       }
       const tokenHash = await lookupHash(ctx, code)
-      const taken = await ctx.runMutation(refs.access.redeem, { email: address, ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
+      const taken = await ctx.runMutation(refs.access.redeem, { email: address, ...(unproven ? { unproven } : {}), ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
       return 'refused' in taken ? taken : usedTicket(taken)
     },
     attach: async (ctx, { email, userId }) => {

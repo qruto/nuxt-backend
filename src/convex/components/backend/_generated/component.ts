@@ -166,6 +166,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           email: string;
           members?: boolean;
           tokenHash?: string;
+          unproven?: boolean;
           workspaceInvitations?: number;
         },
         | { label?: string; ticket: string }

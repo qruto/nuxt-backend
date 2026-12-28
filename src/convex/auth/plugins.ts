@@ -110,8 +110,9 @@ export const PASSKEY_ONLY_PLUGIN = {
 
 /**
  * Default passkey plugin. Registration requires an authenticated session (the
- * plugin's default), so a passkey can only be added to an account whose email
- * has already been proven via the OTP sign-in flow.
+ * plugin's default), and the request guard asks for a proven email on top
+ * (`assertProvenEmail`), so a passkey can only be added to an account whose
+ * email a code has already proven.
  *
  * Every passkey ceremony requires user verification: the device checks the
  * person's fingerprint, face or PIN, not just that someone is holding it.

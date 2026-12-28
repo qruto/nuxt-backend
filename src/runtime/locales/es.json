@@ -2728,6 +2728,7 @@
       "forbidden_two_factor_required": "Introduce el código de tu app de autenticación para terminar de iniciar sesión.",
       "forbidden_age_required": "Indícanos tu edad para continuar.",
       "forbidden_under_age": "No podemos crearte una cuenta.",
+      "forbidden_email_unverified": "Primero confirma tu dirección de correo: inicia sesión con un código enviado a ella.",
       "forbidden_sole_owner": "Eres el único propietario de un espacio de trabajo al que pertenecen otras personas. Primero haz propietario a otro miembro.",
       "forbidden_paid_subscription": "Este espacio de trabajo tiene un plan de pago. Cancélalo antes de eliminar el espacio de trabajo.",
       "forbidden_cannot_share": "No puedes compartir esto.",

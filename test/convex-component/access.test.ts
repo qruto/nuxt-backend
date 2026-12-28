@@ -35,11 +35,11 @@ const admitFromServer = mutationGeneric({
   handler: async (ctx, { emails }) => access.admit(ctx, { emails, label: 'beta-1' }),
 })
 const admission = queryGeneric({
-  args: { email: v.string(), code: v.optional(v.string()) },
+  args: { email: v.string(), code: v.optional(v.string()), unproven: v.optional(v.boolean()) },
   handler: async (ctx, input) => access.gate.admission(ctx, input),
 })
 const redeem = mutationGeneric({
-  args: { email: v.string(), code: v.optional(v.string()), ticket: v.string() },
+  args: { email: v.string(), code: v.optional(v.string()), ticket: v.string(), unproven: v.optional(v.boolean()) },
   handler: async (ctx, input) => access.gate.redeem(ctx, input as never),
 })
 
@@ -271,6 +271,15 @@ describe('the gate', () => {
     // A gift whose purchase is not paid yet admits nobody.
     await t.mutation(components.backend.gifts.create, { recipientEmail: 'gifted@resend.dev', purchaserUserId: 'u1', productIds: ['prod_pack'] } as never)
     expect(await t.query(admissionRef, { email: 'gifted@resend.dev' })).toMatchObject({ ticket: null })
+  })
+
+  test('an address nobody proved is admitted by a code alone, and keeps its own ticket', async () => {
+    const domain = 'eve@panels.example'
+    const invited = 'ada@elsewhere.example'
+    await t.mutation(components.backend.access.admit, { emails: [invited], source: 'invitation', expiresAt: Date.now() + 60_000 })
+    for (const email of [domain, invited]) expect(await t.query(admissionRef, { email, unproven: true })).toMatchObject({ ticket: null })
+    expect(await t.mutation(redeemRef, { email: invited, ticket: 'invitation', unproven: true })).toEqual({ refused: 'unknown' })
+    expect(await t.query(admissionRef, { email: invited })).toMatchObject({ ticket: 'invitation' })
   })
 
   test('a gift admits one new person, however often its address changes', async () => {
