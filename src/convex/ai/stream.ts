@@ -1,4 +1,4 @@
-import { httpActionGeneric, type GenericActionCtx, type GenericDataModel } from 'convex/server'
+import { createFunctionHandle, httpActionGeneric, type GenericActionCtx, type GenericDataModel } from 'convex/server'
 import { v, type PropertyValidators } from 'convex/values'
 import type { StreamId } from '@convex-dev/persistent-text-streaming'
 import type { Reservation } from '../billing/types/records.js'
@@ -46,6 +46,8 @@ export function createStreams(
           meterId: reservation.meterId,
           cost,
           externalId: reservation.externalId,
+          // The component's own delete: an erasure and the retention period reach the text by it.
+          remove: await createFunctionHandle(pts.component.lib.deleteStream),
         })
         // A stream that is started and never opened (the browser closed
         // before the HTTP call) gives its credits back, and can't be opened
@@ -61,7 +63,15 @@ export function createStreams(
       args: { streamId: v.string() },
       returns: vStreamBody,
       handler: async (ctx, { streamId }) => {
-        return pts.getStreamBody(ctx as never, streamId as StreamId)
+        try {
+          return await pts.getStreamBody(ctx as never, streamId as StreamId)
+        }
+        catch (error) {
+          // A stream deleted since (its account erased, its text past its
+          // retention) reads as failed, so a saved link to it breaks no page.
+          if (await ctx.runQuery(pts.component.lib.getStreamStatus, { streamId: streamId as StreamId }) !== 'error') throw error
+          return { text: '', status: 'error' as const }
+        }
       },
     })
 

@@ -41,6 +41,14 @@ function requestOf(ctx: QueryCtx, streamId: string) {
   return ctx.db.query('aiRequests').withIndex('streamId', q => q.eq('streamId', streamId)).unique()
 }
 
+/** What a request keeps once it is over: whose stream it was, and how to delete its text. */
+const over = (status: 'settled' | 'released') => ({ status, args: '' })
+
+/** Delete a stream's text with its row, in the background: it lives in the app's streaming component. */
+export async function dropStream(ctx: MutationCtx, row: Doc<'aiRequests'>): Promise<undefined> {
+  if (row.remove) await ctx.scheduler.runAfter(0, row.remove as FunctionHandle<'mutation', { streamId: string }>, { streamId: row.streamId })
+}
+
 /**
  * Claim a reserved request for the one dispatch that runs its model:
  * `claimed` for the first, `taken` for every other (one transaction, so two
@@ -56,7 +64,7 @@ export const claimRequest = mutation({
     if (row?.status !== 'reserved') return 'taken'
     const held = row.meterId === undefined || await renewHold(ctx, row.entityId, row.externalId)
     if (!held) await releaseReservation(ctx, row.entityId, row.externalId)
-    await ctx.db.patch('aiRequests', row._id, { status: held ? 'streaming' : 'released' })
+    await ctx.db.patch('aiRequests', row._id, held ? { status: 'streaming' } : over('released'))
     return held ? 'claimed' : 'expired'
   },
 })
@@ -72,7 +80,7 @@ export const expireRequest = mutation({
     const row = await requestOf(ctx, streamId)
     if (row?.status !== 'reserved') return null
     await releaseReservation(ctx, row.entityId, row.externalId)
-    await ctx.db.patch('aiRequests', row._id, { status: 'released' })
+    await ctx.db.patch('aiRequests', row._id, over('released'))
     return null
   },
 })
@@ -84,7 +92,7 @@ function markRequest(status: 'settled' | 'released') {
     returns: v.null(),
     handler: async (ctx, { streamId }) => {
       const row = await requestOf(ctx, streamId)
-      if (row && (row.status === 'reserved' || row.status === 'streaming')) await ctx.db.patch('aiRequests', row._id, { status })
+      if (row && (row.status === 'reserved' || row.status === 'streaming')) await ctx.db.patch('aiRequests', row._id, over(status))
       return null
     },
   })

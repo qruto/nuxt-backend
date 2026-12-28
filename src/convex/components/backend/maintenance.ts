@@ -5,6 +5,7 @@ import { internalMutation, type MutationCtx, query } from './_generated/server.j
 import { logBackend } from '../../core/log.js'
 import { vBillingProvider } from './schema.js'
 import { lapseHolds, WELCOME_RETENTION_MS } from './billing.js'
+import { dropStream } from './ai.js'
 import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { checksIn, scheduleHeartbeat } from './monitoring.js'
 import { pruneJoins, retryMirrors, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
@@ -76,8 +77,8 @@ const EXPIRED_VERIFICATION_RETENTION_MS = 60 * 60 * 1000
  */
 const IDLE_RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000
 
-/** A metered AI request's plumbing, once settled or released, is deleted this long after it was created. */
-const FINISHED_AI_REQUEST_RETENTION_MS = 24 * 60 * 60 * 1000
+/** A metered AI stream's text, once it settled or was released, is deleted this long after it started, its request with it. */
+export const AI_STREAM_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 /**
  * A request still `reserved` (or `streaming`) this long after it was created is deleted:
@@ -251,9 +252,9 @@ export const MAINTENANCE_TASKS = {
     .withIndex('lastRequest', q => q.lt('lastRequest', startedAt - IDLE_RATE_LIMIT_RETENTION_MS))]),
 
   aiRequests: async (ctx: MutationCtx, startedAt: number) => {
-    const windows = [['settled', FINISHED_AI_REQUEST_RETENTION_MS], ['released', FINISHED_AI_REQUEST_RETENTION_MS], ['reserved', STUCK_AI_REQUEST_RETENTION_MS], ['streaming', STUCK_AI_REQUEST_RETENTION_MS]] as const
+    const windows = [['settled', AI_STREAM_RETENTION_MS], ['released', AI_STREAM_RETENTION_MS], ['reserved', STUCK_AI_REQUEST_RETENTION_MS], ['streaming', STUCK_AI_REQUEST_RETENTION_MS]] as const
     return remove(ctx, 'aiRequests', windows.map(([status, window]) => ctx.db.query('aiRequests')
-      .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - window))))
+      .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - window))), row => dropStream(ctx, row))
   },
 
   invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', INVITATION_STATUSES.map(status => ctx.db.query('invitation')

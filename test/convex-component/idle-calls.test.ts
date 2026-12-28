@@ -95,6 +95,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'billing/gifts.ts sweepReference': { idle: 'never', ends: 'once, on a gift\'s date' },
   'components/backend/account.ts row.remove': { idle: 'never', ends: 'once, for a thread or a document erased' },
   'components/backend/account.ts row.removeNamespace': { idle: 'never', ends: 'once, for a workspace\'s knowledge erased' },
+  'components/backend/ai.ts row.remove': { idle: 'never', ends: 'once, for a stream erased or past its retention' },
   'components/backend/ai.ts older.remove': { idle: 'never', ends: 'once, for a document replaced' },
   'components/backend/trail.ts forward': { idle: 'never', ends: 'once, for an event' },
   'components/backend/email.ts job': { idle: 'never', ends: 'once, for a cleanup asked for' },

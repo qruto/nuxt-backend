@@ -2057,8 +2057,8 @@
           "kept": "Un jour après sa dernière requête."
         },
         "aiRequests": {
-          "holds": "Les arguments d’un flux d’IA facturé à l’usage lancé par le compte, pendant son exécution.",
-          "kept": "Un jour après son règlement ; une semaine s’il n’est jamais réglé."
+          "holds": "Les flux d’IA facturés à l’usage lancés par un compte : les arguments de chacun pendant son exécution, et son texte, que conserve le composant de streaming.",
+          "kept": "30 jours après son lancement ; une semaine s’il ne s’est jamais terminé."
         },
         "jobs": {
           "holds": "Les tâches de génération mises en file par un compte ou son espace de travail (les arguments de la tâche, qui l’a lancée, sa progression, son résultat et son coût), le budget utilisé par chaque propriétaire par fenêtre, et le nombre d’essais invités utilisés par le navigateur dans lequel le compte s’est inscrit, selon l’identifiant de son cookie de visiteur.",

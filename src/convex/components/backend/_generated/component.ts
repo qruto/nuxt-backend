@@ -3311,6 +3311,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           externalId: string;
           meterId?: string;
           name: string;
+          remove?: string;
           streamId: string;
           userId: string;
         },
@@ -3365,6 +3366,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           externalId: string;
           meterId?: string;
           name: string;
+          remove?: string;
           status: "reserved" | "streaming" | "settled" | "released";
           streamId: string;
           userId: string;

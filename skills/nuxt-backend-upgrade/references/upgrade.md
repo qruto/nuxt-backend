@@ -188,6 +188,12 @@ agent files and skills.
 |---|---|---|---|
 | `jobs.enqueue()` | `jobs.enqueue() with at most 64 KiB of arguments` | reshaped | larger arguments are refused as `invalid_input` with reason `oversized`: save a long text or a file first, pass its id, and read it in a step |
 
+## [An AI stream's text is kept for 30 days](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-ai-streams-text-is-kept-for-30-days)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `ai.stream()` | `ai.stream() with its text kept for 30 days` | reshaped | the saved text of a stream is deleted after 30 days, and with its account: to keep an answer longer, save it in a table of your own at the end of the handler |
+
 ## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
 
 | Was | Now | Change | Note |

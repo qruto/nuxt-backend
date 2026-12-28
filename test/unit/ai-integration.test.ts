@@ -9,6 +9,8 @@ import type { SettleOutcome } from '#hub/billing-records'
 import type { Reservation } from 'nuxt-backend/billing'
 import { backendError } from '#hub/errors'
 
+vi.mock('convex/server', async original => ({ ...await original<typeof import('convex/server')>(), createFunctionHandle: async () => 'function://handle' }))
+
 const components = {
   backend: {
     ai: {

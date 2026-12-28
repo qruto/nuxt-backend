@@ -2057,8 +2057,8 @@
           "kept": "Un día después de su última solicitud."
         },
         "aiRequests": {
-          "holds": "Los argumentos de un flujo de IA medido que inició la cuenta, mientras se ejecuta.",
-          "kept": "Un día después de liquidarse; una semana si nunca se liquida."
+          "holds": "Los flujos de IA medidos que inició una cuenta: los argumentos de cada uno mientras se ejecuta y su texto, que guarda el componente de streaming.",
+          "kept": "30 días después de iniciarse; una semana si nunca terminó."
         },
         "jobs": {
           "holds": "Las tareas de generación que una cuenta o su espacio de trabajo puso en cola (los argumentos de la tarea, quién la inició, su progreso, resultado y coste), el presupuesto que cada titular usó por ventana, y cuántos intentos como invitado usó el navegador con el que se registró la cuenta, según el id de su cookie de visitante.",

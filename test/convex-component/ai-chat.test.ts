@@ -486,6 +486,17 @@ describe('a chat the workspace pays for', () => {
     expect(error.mock.calls.filter(([line]) => String(line).includes('ai.cost_finalize_failed'))).toHaveLength(2)
   })
 
+  test('forgets what a stream was asked once it is over', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const { streamId } = await ada.action(writing.startStory, { prompt: 'A private question' })
+    const request = async () => await t.query(backend.ai.getByStream as unknown as FunctionReference<'query'>, { streamId }) as { args: string, status: string }
+    expect((await request()).args).toContain('A private question')
+    await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    expect(await request()).toMatchObject({ args: '', status: 'settled' })
+  })
+
   test('a stream opened after its credits went back calls no model, and reads failed', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -1198,6 +1209,29 @@ describe('export and erasure', () => {
     expect(listed.page).toEqual([])
     // The RAG component deleted the passages, then the namespace itself.
     expect(await ragNamespaces(t, ada.workspaceId!)).toEqual([])
+  })
+
+  test('an erasure deletes the text of the account\'s streams, whichever workspace paid, and nobody else\'s', async () => {
+    const t = testApp()
+    const { lib } = components.persistentTextStreaming as unknown as { lib: Record<'addChunk', FunctionReference<'mutation'>> }
+    const ada = await asUser(t)
+    const bob = await asUser(t, { email: 'bob@example.com' })
+    const streams: string[] = []
+    for (const person of [ada, bob]) {
+      await fund(t, person.workspaceId!, 100)
+      const { streamId } = await person.action(writing.startStory, { prompt: 'Once' })
+      await t.mutation(lib.addChunk, { streamId, text: 'A private answer.', final: true })
+      streams.push(streamId)
+    }
+    const [adas, bobs] = streams as [string, string]
+    expect(await t.query(writing.readStory, { streamId: adas })).toEqual({ text: 'A private answer.', status: 'done' })
+
+    await t.mutation(backend.account.forget as unknown as FunctionReference<'mutation'>, { userId: ada.userId })
+    await drain(t)
+
+    // The id still sits in someone's address bar: it reads as a stream that failed, never as a crash.
+    expect(await t.query(writing.readStory, { streamId: adas })).toEqual({ text: '', status: 'error' })
+    expect(await t.query(writing.readStory, { streamId: bobs })).toEqual({ text: 'A private answer.', status: 'done' })
   })
 
   test('an erasure schedules the Agent and RAG deletes, so one that fails never stops it', async () => {

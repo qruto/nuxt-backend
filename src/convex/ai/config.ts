@@ -61,6 +61,7 @@ export interface AiComponents {
         meterId?: string
         cost: number
         externalId: string
+        remove?: string
       }, null>
       getByStream: FunctionReference<'query', 'internal', { streamId: string }, {
         streamId: string
