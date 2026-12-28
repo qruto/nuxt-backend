@@ -535,6 +535,114 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
         expect(await charge('ord_b', 'prod_pro', 3)).toBe(70)
       })
 
+      // With nothing in between to lapse the first grant, it is still open when the plan comes back.
+      test.each(['first', 'between', 'last'] as const)('after a plan that has no credits of its own, whenever the refund lands (%s)', async (lands) => {
+        await start()
+        await spend(30)
+        if (lands === 'first') await giveBack('ord_1', 2)
+        await charge('ord_a', 'prod_plain', 2)
+        if (lands === 'between') await giveBack('ord_1', 2)
+        await charge('ord_b', 'prod_pro', 3)
+        if (lands === 'last') await giveBack('ord_1', 2)
+        await giveBack('ord_a', 3, 300)
+        expect(await balance()).toBe(70)
+        expect(await giveBack('ord_b', 4)).toBe(0)
+      })
+
+      // A yearly plan's months are the credit cycle's (billing/ledger-cycle.ts), keyed by the period, which every Creem change starts anew.
+      describe('on yearly plans whose credits renew monthly', () => {
+        const YEAR = 365 * DAY
+        const HOUR = DAY / 24
+        const PRICE: Record<string, number> = { prod_pro_year: 10_000, prod_basic_year: 6_000, prod_plain_year: 3_000 }
+        const yearly = (productId: string, at: number) => updated(subscription({ productId, currentPeriodStart: at, currentPeriodEnd: at + YEAR, amount: PRICE[productId]!, updatedAt: at }), at, provider)
+        const bought = (id: string, productId: string, at: number) => paid(order({ id, productId, reason: 'subscription_cycle', amount: PRICE[productId]!, periodStart: at, periodEnd: at + YEAR, paidAt: at, updatedAt: at }), at, provider)
+        const none = { ...plans, credits: [] }
+        const month = (plan: string, units: number, period: number, start = period, rollover = false) => t.mutation(api.ledger.grantCredits, {
+          userId: entity, meterId: 'credits', amount: units, externalId: `cycle:sub_1:${plan}:${start}`, source: 'plan', rollover, cycleStart: start, cycleEnd: start + 30 * DAY,
+          keep: [`cycle:sub_1:${plan}:${start}`], paidBy: { subscriptionId: 'sub_1', since: period - DAY },
+        })
+        /** A change as Creem makes it: a new period, charged whole. `first`: which of the charge and the cycle's month lands first. */
+        const change = async (id: string, productId: string, after: number, grants: () => Promise<unknown>, first: 'charge' | 'month' = 'charge') => {
+          const at = T0 + after
+          vi.setSystemTime(at)
+          await apply(`wh_on_${id}`, first === 'charge' ? [yearly(productId, at), bought(id, productId, at)] : [yearly(productId, at)], { catalog: none, provider })
+          await grants()
+          if (first === 'month') await apply(`wh_paid_${id}`, [bought(id, productId, at)], { catalog: none, provider })
+        }
+        const back = async (orderId: string, amount: number) => {
+          const at = Date.now()
+          await apply(`wh_back_${orderId}`, [{ ...refunded(refund({ id: `re_${orderId}`, orderId, amount, createdAt: at, updatedAt: at }), at), provider } as Event], { catalog: none, provider })
+        }
+        const begin = async (rollover = false) => {
+          vi.setSystemTime(T0)
+          await link(provider, entity)
+          await apply('wh_1', [yearly('prod_pro_year', T0), bought('ord_1', 'prod_pro_year', T0)], { catalog: none, provider, reads: [asRead(yearly('prod_pro_year', T0))] })
+          await month('pro', 100, T0, T0, rollover)
+          await spend(40)
+        }
+
+        describe.each([['two days', 2 * DAY], ['two hours', 2 * HOUR]] as const)('changed and back after %s', (_name, step) => {
+          test.each((['first', 'between', 'last'] as const).flatMap(lands => (['charge', 'month'] as const).map(first => [lands, first] as const)))('the month comes back as it was left, paid for by the new charge (the refund lands %s, the %s first)', async (lands, first) => {
+            await begin()
+            if (lands === 'first') await back('ord_1', 10_000)
+            await change('ord_a', 'prod_basic_year', step, () => month('basic', 20, T0 + step), first)
+            expect(await balance()).toBe(20)
+            if (lands === 'between') await back('ord_1', 10_000)
+            await change('ord_b', 'prod_pro_year', 2 * step, () => month('pro', 100, T0 + 2 * step), first)
+            if (lands === 'last') await back('ord_1', 10_000)
+            await back('ord_a', 6_000)
+            expect(await balance()).toBe(60)
+            // Again, whenever the cycle runs.
+            await month('pro', 100, T0 + 2 * step)
+            expect(await balance()).toBe(60)
+            await back('ord_b', 10_000)
+            expect(await balance()).toBe(0)
+          })
+
+          test.each((['first', 'between', 'last'] as const).flatMap(lands => (['charge', 'month'] as const).map(first => [lands, first] as const)))('so it does after a plan with no credits (the refund lands %s, the %s first)', async (lands, first) => {
+            await begin()
+            if (lands === 'first') await back('ord_1', 10_000)
+            await change('ord_a', 'prod_plain_year', step, async () => {}, first)
+            if (lands === 'between') await back('ord_1', 10_000)
+            await change('ord_b', 'prod_pro_year', 2 * step, () => month('pro', 100, T0 + 2 * step), first)
+            if (lands === 'last') await back('ord_1', 10_000)
+            await back('ord_a', 3_000)
+            expect(await balance()).toBe(60)
+            await back('ord_b', 10_000)
+            expect(await balance()).toBe(0)
+          })
+        })
+
+        test('credits that roll over stay, and are not granted on top', async () => {
+          await begin(true)
+          await change('ord_a', 'prod_basic_year', 2 * DAY, () => month('basic', 20, T0 + 2 * DAY))
+          expect(await balance()).toBe(80)
+          await change('ord_b', 'prod_pro_year', 3 * DAY, () => month('pro', 100, T0 + 3 * DAY, T0 + 3 * DAY, true))
+          expect(await balance()).toBe(60)
+          await back('ord_1', 10_000)
+          expect(await balance()).toBe(60)
+        })
+
+        test('the next month is granted whole, and so is the plan taken again once the month it was left in is over', async () => {
+          await begin()
+          await change('ord_a', 'prod_basic_year', 2 * DAY, () => month('basic', 20, T0 + 2 * DAY))
+          await change('ord_b', 'prod_pro_year', 3 * DAY, () => month('pro', 100, T0 + 3 * DAY))
+          expect(await balance()).toBe(60)
+          vi.setSystemTime(T0 + 34 * DAY)
+          await month('pro', 100, T0 + 3 * DAY, T0 + 34 * DAY)
+          expect(await balance()).toBe(100)
+          await change('ord_c', 'prod_basic_year', 35 * DAY, () => month('basic', 20, T0 + 35 * DAY))
+          await change('ord_d', 'prod_pro_year', 70 * DAY, () => month('pro', 100, T0 + 70 * DAY))
+          expect(await balance()).toBe(100)
+        })
+
+        test('a new period of the same plan (its trial over) grants its month whole', async () => {
+          await begin()
+          await change('ord_b', 'prod_pro_year', 7 * DAY, () => month('pro', 100, T0 + 7 * DAY))
+          expect(await balance()).toBe(100)
+        })
+      })
+
       test('credits that roll over stay, when the refund lands after the plan is back', async () => {
         const rolling = { ...plans, credits: plans.credits.map(credit => credit.productId === 'prod_pro' ? { ...credit, rollover: true } : credit) }
         await link(provider, entity)

@@ -1,4 +1,5 @@
 import { type ObjectType, v } from 'convex/values'
+import { addMonths } from '../../billing/catalog.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { retierOwner } from './jobs.js'
@@ -218,9 +219,16 @@ const PERIOD_SLACK_MS = 60 * 60_000
 const paidByOrder = (grant: Doc<'billingCreditGrants'>, userId: string, meterId: string): boolean =>
   grant.userId === userId && grant.meterId === meterId && grant.source === 'plan' && grant.externalId.startsWith('order:')
 
-/** Whether `charge` comes back to a plan `paid` holds already: another plan came between, or the provider says it charges a change. A plan's first payment after a free start (a trial) is neither. */
-const returnsToPlan = (paid: Doc<'billingOrders'>, charge: Doc<'billingOrders'>, between: boolean): boolean =>
-  between || (charge.reason === 'subscription_update' && !(paid.reason === 'subscription_create' && paid.amount === 0))
+/** Whether the provider says that `charge` pays for a change back to the plan `paid` holds already. A plan's first payment after a free start (a trial) is none. */
+const returnsToPlan = (paid: Doc<'billingOrders'>, charge: Doc<'billingOrders'>): boolean =>
+  charge.reason === 'subscription_update' && !(paid.reason === 'subscription_create' && paid.amount === 0)
+
+/** Whether the subscription paid for another plan than `charge`'s since `since` and before it: one with no credits of its own too, which no grant shows. */
+async function otherPlanPaid(ctx: MutationCtx, { subscriptionId, productId, paidAt }: Pick<Doc<'billingOrders'>, 'subscriptionId' | 'productId' | 'paidAt'>, since: number): Promise<boolean> {
+  const orders = ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId).gt('paidAt', since).lte('paidAt', paidAt))
+  for await (const order of orders) if (order.productId !== null && order.productId !== productId) return true
+  return false
+}
 
 /** Whether the time an order paid for still runs at `start`, where a later charge's period begins: a renewal's begins where it ends. */
 const stillRuns = (paidUntil: number, start: number): boolean => paidUntil > start + PERIOD_SLACK_MS
@@ -301,16 +309,59 @@ async function* paidGrants(ctx: MutationCtx, charge: Doc<'billingOrders'>, { use
  * ended early, or a return once the time paid for is over.
  */
 export async function planGrantLeft(ctx: MutationCtx, charge: Doc<'billingOrders'>, { periodStart, ...of }: PlanGrants & { periodStart: number }): Promise<PlanReturn | null> {
-  let between = false
   for await (const { grant, paid } of paidGrants(ctx, charge, of)) {
     if (paid.productId === charge.productId) {
       if (!stillRuns(paid.periodEnd ?? grant.at, periodStart)) return null
       const anew = await isPaidAnew(ctx, paid, charge)
-      return anew || returnsToPlan(paid, charge, between) ? { grant, anew } : null
+      return anew || returnsToPlan(paid, charge) || await otherPlanPaid(ctx, charge, paid.paidAt) ? { grant, anew } : null
     }
+  }
+  return null
+}
+
+/** The order of a subscription a grant names; `null` for none. */
+async function orderOf(ctx: MutationCtx, subscriptionId: string, orderId: string | undefined): Promise<Doc<'billingOrders'> | null> {
+  if (orderId === undefined) return null
+  for await (const order of ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).order('desc')) if (order.orderId === orderId) return order
+  return null
+}
+
+/** A yearly plan's month's key, `cycle:<subscriptionId>:<plan>:<month start>`, in its plan's part and its start; `null` for another grant's, and for a month's archived one. */
+function monthKey(externalId: string): { plan: string, start: number } | null {
+  const [, plan, start] = /^(cycle:.+:)(\d+)$/.exec(externalId) ?? []
+  return plan ? { plan, start: Number(start) } : null
+}
+
+/** A plan's latest month of a subscription, and whether another plan granted credits since; `null` for none. */
+async function monthBefore(ctx: MutationCtx, { userId, meterId, plan, subscriptionId }: PlanGrants & { plan: string }): Promise<{ grant: Doc<'billingCreditGrants'>, start: number, between: boolean } | null> {
+  let between = false
+  const grants = await ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc').take(PLAN_GRANTS_READ)
+  for (const grant of grants.filter(each => each.userId === userId && each.meterId === meterId && each.source === 'plan')) {
+    const month = monthKey(grant.externalId)
+    if (month?.plan === plan) return { grant, start: month.start, between }
     between = true
   }
   return null
+}
+
+/**
+ * The month a yearly plan's new one returns to, as {@link planGrantLeft}
+ * does for an order's: the plan's own latest, still running where the new
+ * one starts, with another plan taken in between. Only a provider that
+ * starts a new period with each change gives the same month a new key.
+ */
+async function planMonthLeft(ctx: MutationCtx, { userId, meterId, externalId, paidBy }: Pick<GrantCreditsArgs, 'userId' | 'meterId' | 'externalId' | 'paidBy'>, charge: Doc<'billingOrders'> | null): Promise<PlanReturn | null> {
+  const month = monthKey(externalId)
+  if (!paidBy || !month) return null
+  const { subscriptionId } = paidBy
+  const before = await monthBefore(ctx, { userId, meterId, subscriptionId, plan: month.plan })
+  if (!before || !stillRuns(addMonths(before.start, 1), month.start)) return null
+  const { grant, between } = before
+  const paid = await orderOf(ctx, subscriptionId, grant.orderId)
+  if (!paid) return between ? { grant, anew: false } : null
+  if (!between && !await otherPlanPaid(ctx, { ...paid, paidAt: charge?.paidAt ?? Date.now() }, paid.paidAt)) return null
+  // Before the new charge is recorded: an order refunded whole is one the change replaces.
+  return { grant, anew: charge ? await isPaidAnew(ctx, paid, charge) : (await reversedOf(ctx, paid)).whole }
 }
 
 /** Whether a plan's `charge` lands late: the subscription moved on, and the charge of the plan it moved to was paid after it and is granted already. */
@@ -340,6 +391,12 @@ type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: st
 /** A grant as it lands: `takenBack` is what refunds had already taken of a month that reopens, which never reaches the balance; `basis`, the credits that one was made with. */
 type LandingGrant = GrantCreditsArgs & { takenBack: number, basis?: number }
 
+/** Whether nothing pays for a month any more: its pass is over, or a yearly plan's order was taken back whole. */
+async function isUnpaid(ctx: MutationCtx, { pass, paidBy }: GrantCreditsArgs, order: Doc<'billingOrders'> | null): Promise<boolean> {
+  if (pass !== undefined && !await passRuns(ctx, pass, Date.now())) return true
+  return paidBy !== undefined && (order?.status === 'refunded' || order?.status === 'disputed')
+}
+
 /** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. `adopted`: a grant 0.6 made of the month took the key instead. */
 export async function grantCreditsIn(ctx: MutationCtx, args: GrantCreditsArgs): Promise<{ granted: boolean, balance: number, adopted?: boolean }> {
   const { userId, meterId, amount, externalId, orderId, paidBy, adopts, cycleStart } = args
@@ -349,13 +406,23 @@ export async function grantCreditsIn(ctx: MutationCtx, args: GrantCreditsArgs): 
   const meter = index === -1 ? { meterId, consumedUnits: 0, creditedUnits: 0, balance: 0 } : row.meters[index]!
   const made = await grantMade(ctx, { userId, meterId, externalId, paidBy, adopts, cycleStart })
   if (typeof made === 'string') return { granted: false, balance: meter.balance, ...(made === 'adopted' ? { adopted: true } : {}) }
-  if (args.pass !== undefined && !await passRuns(ctx, args.pass, Date.now())) return { granted: false, balance: meter.balance }
   const order = await payerOf(ctx, args)
-  if (paidBy && order && (order.status === 'refunded' || order.status === 'disputed')) return { granted: false, balance: meter.balance }
+  if (await isUnpaid(ctx, args, order)) return { granted: false, balance: meter.balance }
+  const returnsTo = args.returnsTo ?? (made ? null : await planMonthLeft(ctx, args, order))
+  if (returnsTo && returnsTo.grant.closed === undefined) return { granted: false, balance: await renewMonth(ctx, returnsTo.grant, args, order), adopted: true }
   // A month reopened: its lapsed row keeps its history under an archived key, and what was left of it lands again.
   if (made) await ctx.db.patch('billingCreditGrants', made.reopens._id, { externalId: `${externalId}~${made.reopens.at}` })
-  const landed = await landGrant(ctx, { row, index, meter }, { ...args, ...(args.returnsTo?.anew ? unspentOf(args.returnsTo.grant) : leftOf(made?.reopens ?? args.returnsTo?.grant, amount)) }, order?.orderId ?? orderId)
+  const landed = await landGrant(ctx, { row, index, meter }, { ...args, ...landingOf(made?.reopens, returnsTo, amount) }, order?.orderId ?? orderId)
   return { granted: true, balance: landed.balance - await takenAtLanding(ctx, landed.grant, order) }
+}
+
+/** Carry a plan's open month on as the one it returns to in a new period: under the new key, paid for by the new charge, or by the one that lands next ({@link payingOrder}). Answers the balance. */
+async function renewMonth(ctx: MutationCtx, open: Doc<'billingCreditGrants'>, args: GrantCreditsArgs, charge: Doc<'billingOrders'> | null): Promise<number> {
+  await ctx.db.patch('billingCreditGrants', open._id, { externalId: args.externalId, orderId: charge?.orderId, at: Date.now() })
+  const renewed = (await ctx.db.get('billingCreditGrants', open._id))!
+  await resumePlanGrant(ctx, renewed, args)
+  await takenAtLanding(ctx, renewed, charge)
+  return (await entitlementRow(ctx, open.userId)).meters.find(meter => meter.meterId === open.meterId)?.balance ?? 0
 }
 
 /** The credits its order bought, whole: more than `amount` for a grant that came back with what was left of an earlier one. */
@@ -371,6 +438,10 @@ function leftOf(reopened: Doc<'billingCreditGrants'> | undefined, amount: number
 /** What lands of a closed grant whose plan is paid for anew: all of it that was never spent, whether it lapsed or its order's refund took it. */
 const unspentOf = (grant: Doc<'billingCreditGrants'>): { amount: number, takenBack: number, basis: number } =>
   ({ amount: (grant.closed ?? 0) + (grant.takenBack ?? 0), takenBack: 0, basis: basisOf(grant) })
+
+/** What lands of a grant: whole for a new one, else what a month reopened under its key, or the plan it returns to, was left with. */
+const landingOf = (reopened: Doc<'billingCreditGrants'> | undefined, returnsTo: PlanReturn | null, amount: number): { amount: number, takenBack: number, basis?: number } =>
+  returnsTo?.anew ? unspentOf(returnsTo.grant) : leftOf(reopened ?? returnsTo?.grant, amount)
 
 /** Take back, of a grant that just landed, the share its order's refunds held before it did. Answers how many left the balance. */
 async function takenAtLanding(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>, order: Doc<'billingOrders'> | null): Promise<number> {
@@ -407,11 +478,11 @@ async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'bi
  * granted, and what is left of the plan in between lapses, as it does where
  * credits land.
  */
-export async function resumePlanGrant(ctx: MutationCtx, open: Doc<'billingCreditGrants'>, { cycleStart, cycleEnd }: Pick<GrantCreditsArgs, 'cycleStart' | 'cycleEnd'>): Promise<void> {
+export async function resumePlanGrant(ctx: MutationCtx, open: Doc<'billingCreditGrants'>, { cycleStart, cycleEnd, keep = [] }: Pick<GrantCreditsArgs, 'cycleStart' | 'cycleEnd' | 'keep'>): Promise<void> {
   const row = await entitlementRow(ctx, open.userId)
   const meter = row.meters.find(entry => entry.meterId === open.meterId)
   if (!meter) return
-  const lapsed = await lapsePlanGrants(ctx, open.userId, meter, [open.externalId])
+  const lapsed = await lapsePlanGrants(ctx, open.userId, meter, [...keep, open.externalId])
   const left = { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed, ...pick({ cycleStart, cycleEnd }) }
   const next = { ...left, rollover: open.rollover || await carriesOver(ctx, open.userId, left) }
   await ctx.db.patch('billingEntitlements', row._id, { meters: row.meters.map(entry => entry === meter ? next : entry), updatedAt: Date.now() })
@@ -583,9 +654,18 @@ export const carryMeters = mutation({
   },
 })
 
-/** The latest order of a subscription recorded since `since`: the one paying for its period, `null` before it arrives. */
-function payingOrder(ctx: { db: QueryCtx['db'] }, { subscriptionId, since }: { subscriptionId: string, since: number }) {
-  return ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId).gte('paidAt', since)).order('desc').first()
+/** The latest order of a subscription recorded since `since` that pays for its period, `null` before it arrives: never one of the period a change replaced, however soon after it. */
+async function payingOrder(ctx: { db: QueryCtx['db'] }, { subscriptionId, since }: { subscriptionId: string, since: number }): Promise<Doc<'billingOrders'> | null> {
+  const orders = ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId).gte('paidAt', since)).order('desc')
+  for await (const order of orders) if (await replacedAt(ctx, order) === null) return order
+  return null
+}
+
+/** When the subscription started a period that ends later than the one `order` paid for: a change (Creem's) or a renewal replaced it. `null` while the order's period is the subscription's. */
+export async function replacedAt(ctx: { db: QueryCtx['db'] }, { provider, subscriptionId, periodEnd }: Doc<'billingOrders'>): Promise<number | null> {
+  if (subscriptionId === null || periodEnd === null) return null
+  const subscription = await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', subscriptionId)).unique()
+  return subscription?.currentPeriodEnd != null && subscription.currentPeriodEnd > periodEnd + 60_000 ? subscription.currentPeriodStart : null
 }
 
 /** What an order's refunds and disputes hold of it: all of it (`whole`), or `refunded` of the `paid` amount, both with the tax. */

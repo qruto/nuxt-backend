@@ -9,7 +9,7 @@ import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { needsAttention } from './alerts.js'
-import { chargeAnew, grantCreditsIn, isOvertaken, lapseSubscriptionIn, payAnew, planGrantLeft, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
+import { chargeAnew, grantCreditsIn, isOvertaken, lapseSubscriptionIn, payAnew, planGrantLeft, replacedAt, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { confirmConsentIn } from './subscriptions.js'
 import { claimOf, logDelivery } from './webhooks.js'
@@ -319,7 +319,11 @@ async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catal
     if (credit.source === 'plan' && move.subscriptionId) await grantPlan(ctx, order, { ...grant, subscriptionId: move.subscriptionId })
     else await grantCreditsIn(ctx, grant)
   }
-  if (move.subscriptionId !== null && move.periodStart !== null) await payMonths(ctx, entityId, move.subscriptionId, move.orderId, move.periodStart, move.periodEnd)
+  if (move.subscriptionId !== null && move.periodStart !== null) {
+    // An order that lands after a change replaced its period pays for no month of the new one.
+    const until = order ? await replacedAt(ctx, order) : null
+    await payMonths(ctx, entityId, move.subscriptionId, move.orderId, move.periodStart, until ?? move.periodEnd)
+  }
 }
 
 /**
