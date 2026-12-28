@@ -100,7 +100,7 @@ export interface BillingComponents {
         allowOverage?: boolean
       }, { ok: boolean, balance: number, reason?: 'no-row' | 'no-meter' | 'insufficient' }>
       /** Close a spend once: its hold's rest handed back and its usage recorded, in one transaction. */
-      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number, spend?: { meterId: string, name: string, amount: number, mirror?: { provider: BillingProviderName, runner: string } } }, SettleOutcome>
+      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number, spend?: { meterId: string, name: string, amount: number, at?: number, metadata?: Record<string, string | number | boolean>, mirror?: { provider: BillingProviderName, runner: string } } }, SettleOutcome>
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, keep?: number }, null>
       /** Delete one entity's entitlement cache row (account erasure). */
       deleteByUser: FunctionReference<'mutation', 'internal', { userId: string }, null>

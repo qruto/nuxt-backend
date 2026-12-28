@@ -1239,6 +1239,27 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(history.items).toMatchObject([{ name: 'credits', units: 1 }, { name: 'credits', units: 1 }])
     })
 
+    test('keeps what a spend said of itself, and when it was, and shows both in the usage history', async () => {
+      const { ada } = await subscribedAda()
+      const now = Date.now()
+      const spent = (externalId: string, extra: Record<string, unknown>) => t.run(async ctx => built.billing!.spendCredits(ctx as never, { userId: ada.workspaceId!, meter: 'credits', externalId, ...extra }))
+      await spent('noted', { metadata: { userId: ada.userId, pages: 3, meterId: 'mine' }, timestamp: new Date(now - 3600_000) })
+      await spent('ahead', { timestamp: new Date(now + 3600_000) })
+      const { items } = await ada.action(fn<'action'>('backend:listUsageEvents'), {}) as { items: Array<{ id: string, timestamp: string, metadata: Record<string, unknown> }> }
+      const event = (id: string) => items.find(item => item.id === id)!
+      // The meter it was spent on stays the ledger's to say.
+      expect(event('noted')).toMatchObject({ timestamp: new Date(now - 3600_000).toISOString(), metadata: { userId: ada.userId, pages: 3 } })
+      expect(event('noted').metadata.meterId).not.toBe('mine')
+      // A time to come is now.
+      expect(Date.parse(event('ahead').timestamp)).toBeLessThanOrEqual(Date.now())
+      // Notes no usage event takes are refused before a credit is held.
+      const left = await credits(ada)
+      await expect(spent('long', { metadata: { prompt: 'a'.repeat(501) } })).rejects.toThrow('over the 500')
+      await expect(spent('own', { metadata: { _cost: 1 } })).rejects.toThrow('is no key')
+      await expect(spent('when', { timestamp: new Date(Number.NaN) })).rejects.toThrow('no valid date')
+      expect(await credits(ada)).toBe(left)
+    })
+
     test('opens the portal on the provider customer the deliveries linked', async () => {
       const { ada } = await subscribedAda()
       expect(await ada.action(fn<'action'>('backend:createPortal'), {})).toEqual({ url: fixture.portalUrl })

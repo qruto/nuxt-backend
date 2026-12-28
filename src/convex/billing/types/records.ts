@@ -225,11 +225,16 @@ export interface SpendCreditsOptions {
    * default: credits stay strictly prepaid.
    */
   allowOverage?: boolean
-  /** Event properties used by the meter's aggregation/filter. */
+  /**
+   * Notes of your own on the spend (`{ stripId }`), kept with it in the usage
+   * history and sent with its overage to the provider's meter: up to 49 keys
+   * of at most 40 characters, with texts of up to 500. More is refused before
+   * any credit is held.
+   */
   metadata?: Record<string, string | number | boolean>
   /** Idempotency key to prevent double-counting (defaults to a random UUID). */
   externalId?: string
-  /** Event time (defaults to now). */
+  /** When it was spent (defaults to now): the time the usage history shows, and the period the provider bills its overage in. A time to come counts as now. */
   timestamp?: Date
 }
 
@@ -262,8 +267,6 @@ export interface RefundCreditsOptions {
   meter: string
   /** Credits to give back: a finite number above zero. */
   value: number
-  /** Extra event properties. */
-  metadata?: Record<string, string | number | boolean>
   /** Idempotency key (defaults to a random UUID). */
   externalId?: string
 }

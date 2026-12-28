@@ -104,6 +104,8 @@ export const vPendingSpend = v.object({
 })
 
 /** A credit pack's grant as a gift keeps it from its purchase: the meter, the units, and whether they roll over. */
+export const vUsageMetadata = v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))
+
 export const vPackCredits = v.object({ meter: v.string(), units: v.number(), rollover: v.boolean() })
 
 /**
@@ -523,7 +525,10 @@ export const billingTables = {
     overage: v.optional(v.number()),
     /** The reservation's key: one settle records once. */
     externalId: v.string(),
+    /** When it happened: the spend's own time, or when it settled. */
     at: v.number(),
+    /** What the spend said of itself: who spent it, on which job, the app's own notes. */
+    metadata: v.optional(vUsageMetadata),
     /**
      * The meter mirror, where the provider has `meters`, the entity a
      * customer there, and the spend an overage: `pending` until

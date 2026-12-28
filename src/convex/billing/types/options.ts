@@ -129,7 +129,9 @@ export interface UsageOptions {
  * One spend as the credit ledger settled it, normalized for a Convex
  * action's return value (dates as ISO strings): its `externalId` as `id`,
  * its name and its `units`. `unit` is what the meter counts, beside `units`
- * when the catalog names it, and `metadata.meterId` the meter it was spent on.
+ * when the catalog names it. `metadata` is what the spend was given (an AI
+ * call and a job add `userId`, who spent it), with `meterId`, the meter it was
+ * spent on.
  */
 export interface UsageEvent {
   id: string

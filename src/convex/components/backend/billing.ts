@@ -3,7 +3,7 @@ import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { retierOwner } from './jobs.js'
 import { recordUsage, usageOf, vUsageMirror } from './usage.js'
-import { vEntitlementBenefit, vEntitlementMeter } from './schema.js'
+import { vEntitlementBenefit, vEntitlementMeter, vUsageMetadata } from './schema.js'
 
 /**
  * How long a credit hold lasts when its spend asks for no longer: the longest
@@ -314,7 +314,7 @@ export const finalize = mutation({
     externalId: v.string(),
     finalAmount: v.optional(v.number()),
     /** What the usage history records, and where the spend's overage is mirrored. Left out, nothing is recorded, and a hold that is gone is not charged. */
-    spend: v.optional(v.object({ meterId: v.string(), name: v.string(), amount: v.number(), mirror: v.optional(vUsageMirror) })),
+    spend: v.optional(v.object({ meterId: v.string(), name: v.string(), amount: v.number(), at: v.optional(v.number()), metadata: v.optional(vUsageMetadata), mirror: v.optional(vUsageMirror) })),
   },
   returns: v.object({
     settled: v.boolean(),
@@ -342,7 +342,7 @@ export const finalize = mutation({
       }
       const balanceBefore = balanceOf(meters, spend.meterId)
       await write(giveBack(meters, spend.meterId, -amount))
-      await recordUsage(ctx, { userId, externalId, meterId: spend.meterId, name: spend.name, amount, overage: Math.max(0, amount - Math.max(0, balanceBefore)), mirror: spend.mirror })
+      await recordUsage(ctx, { ...spend, userId, externalId, amount, overage: Math.max(0, amount - Math.max(0, balanceBefore)) })
       return { settled: true, released: 0, balance: balanceBefore - amount, balanceBefore }
     }
     const final = Math.min(finalAmount ?? hold.amount, hold.amount)
@@ -350,7 +350,7 @@ export const finalize = mutation({
     const after = giveBack(meters, hold.meterId, released)
     await write(after)
     // What was not spent comes off the overage first: the credits covered the rest.
-    if (spend && final > 0) await recordUsage(ctx, { userId, externalId, meterId: hold.meterId, name: spend.name, amount: final, overage: Math.max(0, (hold.overage ?? 0) - (hold.amount - final)), mirror: spend.mirror })
+    if (spend && final > 0) await recordUsage(ctx, { ...spend, userId, externalId, meterId: hold.meterId, amount: final, overage: Math.max(0, (hold.overage ?? 0) - (hold.amount - final)) })
     const balance = balanceOf(after, hold.meterId)
     // Credits that lapsed while they were held are none of this balance's, spent or not.
     return { settled: true, released, balance, balanceBefore: balance + Math.max(0, final - (hold.lapsed ?? 0)), ...(hold.releaseJobId === undefined ? {} : { releaseJobId: hold.releaseJobId }) }

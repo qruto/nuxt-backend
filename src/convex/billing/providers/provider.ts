@@ -229,6 +229,8 @@ export interface UsageRecord {
   property?: string
   units: number
   at: number
+  /** What the spend said of itself. The meter's own `property` wins over a key of the same name. */
+  metadata?: Record<string, string | number | boolean>
 }
 
 /** What every adapter is built with. */

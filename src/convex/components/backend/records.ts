@@ -4,7 +4,7 @@ import type { Doc } from './_generated/dataModel.js'
 import { mutation, query } from './_generated/server.js'
 import { isOwnerRole } from './billing.js'
 import { CHECKOUT_EXPIRY_GRACE_MS, CHECKOUT_OPENING_MS, NOT_DELIVERED, scheduleRunner } from './pipeline.js'
-import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
+import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus, vUsageMetadata } from './schema.js'
 import { customerIdOf } from './usage.js'
 
 // The billing records the app reads where the backend keeps them (Stripe,
@@ -361,7 +361,7 @@ export const invoiceFilesOf = query({
   },
 })
 
-const vMirrored = v.object({ externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number() })
+const vMirrored = v.object({ externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number(), metadata: v.optional(vUsageMetadata) })
 
 /** The spends the meter mirror has yet to send, oldest first. */
 export const unmirroredUsage = query({
@@ -370,7 +370,7 @@ export const unmirroredUsage = query({
   handler: async (ctx, { limit }) => {
     const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).take(Math.min(Math.max(1, limit), 500))
     // The overage alone; a row from before the mirror sent overage alone sends what it was queued with.
-    return rows.map(({ externalId, customerId, meterId, name, amount, overage, at }) => ({ externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at }))
+    return rows.map(({ externalId, customerId, meterId, name, amount, overage, at, metadata }) => ({ externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at, ...(metadata ? { metadata } : {}) }))
   },
 })
 
@@ -403,7 +403,7 @@ export const mirrorDrift = query({
   },
 })
 
-const vUsage = v.object({ meterId: v.string(), name: v.string(), amount: v.number(), externalId: v.string(), at: v.number() })
+const vUsage = v.object({ meterId: v.string(), name: v.string(), amount: v.number(), externalId: v.string(), at: v.number(), metadata: v.optional(vUsageMetadata) })
 
 /** The entity's settled spends, newest first: of one meter, within `[since, until)`. */
 export const usageOf = query({
@@ -416,7 +416,7 @@ export const usageOf = query({
       ? ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', userId).gte('at', from).lt('at', to))
       : ctx.db.query('billingUsage').withIndex('userId_meterId_at', q => q.eq('userId', userId).eq('meterId', meterId).gte('at', from).lt('at', to))
     const { page, isDone, continueCursor } = await read.order('desc').paginate(paginationOpts)
-    return { page: page.map(({ meterId, name, amount, externalId, at }) => ({ meterId, name, amount, externalId, at })), isDone, continueCursor }
+    return { page: page.map(({ meterId, name, amount, externalId, at, metadata }) => ({ meterId, name, amount, externalId, at, ...(metadata ? { metadata } : {}) })), isDone, continueCursor }
   },
 })
 

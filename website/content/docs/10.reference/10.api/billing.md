@@ -900,10 +900,11 @@ interface SpendCreditsOptions {
   meterId?: string // A raw credit meter id to guard against
   value?: number // Credits required for this spend. Default `1`
   allowOverage?: boolean // Let the balance go negative instead of refusing the spend
-  // Event properties used by the meter's aggregation/filter
+  // Notes of your own on the spend, kept with it in the usage history and sent with its overage
+  // to the provider's meter
   metadata?: Record<string, string | number | boolean>
   externalId?: string // Idempotency key to prevent double-counting
-  timestamp?: Date // Event time
+  timestamp?: Date // When it was spent
 }
 ```
 
@@ -932,7 +933,6 @@ interface RefundCreditsOptions {
   userId?: string // The billing entity id
   meter: string // The configured credit meter name to refund on
   value: number // Credits to give back
-  metadata?: Record<string, string | number | boolean> // Extra event properties
   externalId?: string // Idempotency key
 }
 ```

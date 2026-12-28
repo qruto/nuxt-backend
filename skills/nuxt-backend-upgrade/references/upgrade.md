@@ -194,6 +194,13 @@ agent files and skills.
 |---|---|---|---|
 | `ai.stream()` | `ai.stream() with its text kept for 30 days` | reshaped | the saved text of a stream is deleted after 30 days, and with its account: to keep an answer longer, save it in a table of your own at the end of the handler |
 
+## [A spend of credits keeps its `metadata` and its time](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-spend-of-credits-keeps-its-metadata-and-its-time)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `spendCredits({ metadata, timestamp })` | `spendCredits({ metadata, timestamp }), kept in the usage history` | reshaped | both are kept and shown, where 0.7 dropped them: check that the notes hold nothing a member of the workspace must not read, and that no text is over 500 characters |
+| `refundCredits({ metadata })` | — | removed | it was never stored: delete it |
+
 ## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
 
 | Was | Now | Change | Note |
