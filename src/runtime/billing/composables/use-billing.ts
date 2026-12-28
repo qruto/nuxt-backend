@@ -3,11 +3,12 @@ import { computed, inject, type ComputedRef, type MaybeRefOrGetter, type Ref } f
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import { useBillingAccess } from '../utils/billing-access'
+import { previewPlanChange } from '../utils/plan-change-preview'
 import { failedCheckout, finishingCheckout } from '../utils/checkout-return'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { addMonths, type CatalogInterval, type MeterUnit } from '../../../convex/billing/catalog.js'
+import type { CatalogInterval, MeterUnit } from '../../../convex/billing/catalog.js'
 import type { Billing, EntitlementBenefit, EntitlementMeter, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
 import type { CancellationReason, ClientProrationBehavior } from '../../../convex/billing/types/base.js'
 import type { Order } from '../../../convex/billing/types/options.js'
@@ -142,34 +143,11 @@ export interface PlanChangePreview {
   trial: boolean
   /**
    * Why it waits, when it does: `'paid_year'` for a yearly price left for a
-   * monthly one, which runs out the year paid for (that price granted the
-   * year's credits up front). `null` for a change made at once.
+   * monthly one, `'cheaper'` for a move to a cheaper price. Both run out the
+   * period paid for, whose credits were granted when it was paid. `null`
+   * for a change made at once.
    */
-  rule: 'paid_year' | null
-}
-
-/** A price's own trial, as the pricing lists it. */
-interface PriceTrial { interval: 'day' | 'week' | 'month' | 'year', count: number }
-
-/** The trial a price grants, or `null` for none. */
-function priceTrial(trial: PricedTrial | null | undefined): PriceTrial | null {
-  const interval = trial?.interval
-  if (interval !== 'day' && interval !== 'week' && interval !== 'month' && interval !== 'year') return null
-  return { interval, count: trial!.count > 0 ? trial!.count : 1 }
-}
-
-/** Whether `trial`, started at `start`, still runs at `now`: a trial whose start is not known does. */
-function trialRunsAt(trial: PriceTrial | null, start: Date | null, now: number): boolean {
-  if (!trial) return false
-  if (!start) return true
-  const from = start.getTime()
-  const day = 24 * 60 * 60 * 1000
-  const end = trial.interval === 'day'
-    ? from + trial.count * day
-    : trial.interval === 'week'
-      ? from + trial.count * 7 * day
-      : addMonths(from, trial.interval === 'year' ? trial.count * 12 : trial.count)
-  return end > now
+  rule: 'paid_year' | 'cheaper' | null
 }
 
 type EmptyArgs = Record<string, never>
@@ -628,17 +606,19 @@ export interface UseBillingReturn {
    * effect, how the period's difference is settled, and why — before
    * `changePlan(price, { proration: 'invoice' })` makes it: what a
    * confirmation step says. Name the `interval`: this reads no catalog, so
-   * it cannot tell a plan's only price. Pass the price's `trial` as `usePricing()`
-   * lists it, so a trial carried over is told from one that ends; without
-   * it a running trial reads as carried over. A yearly price left for a
-   * monthly one waits for the paid year's end; any other change applies at
+   * it cannot tell a plan's only price. Pass the price's `amount` and `trial`
+   * as `usePricing()` lists them, the amount in the subscription's currency:
+   * without the one, a cheaper price reads as a change made at once, and
+   * without the other, a running trial as carried over. A cheaper price, and
+   * a yearly one left for a monthly one, waits for the end of the period
+   * paid for; any other change applies at
    * once, settling the period's difference then, or during a trial
    * carrying the trial over when the new plan has one. `null` without a
    * paid subscription to change (none, the free plan, a gifted pass, still
    * loading), and for the price it is already on. Reactive: call it inside
    * a `computed` or the template.
    */
-  changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null }) => PlanChangePreview | null
+  changeOf: (price: Required<PlanPrice> & { amount?: number, trial?: PricedTrial | null }) => PlanChangePreview | null
   /**
    * Open a checkout for one item of the catalog — a plan at an interval
    * (`{ plan: 'pro', interval: 'year' }`) or a credit pack
@@ -649,8 +629,9 @@ export interface UseBillingReturn {
   portal: (options?: { returnUrl?: string, redirect?: boolean }) => Promise<string>
   /**
    * Switch the active subscription to another plan or interval
-   * (`{ plan: 'team', interval: 'year' }`). From a yearly price to a
-   * monthly one the switch waits for the paid year's end, whatever
+   * (`{ plan: 'team', interval: 'year' }`). To a cheaper price, or from a
+   * yearly one to a monthly one, the switch waits for the end of the period
+   * paid for, whatever
    * `proration` says: it reads back as `pendingChange`. Without
    * `proration` the organization's default settles it; `changeOf`
    * describes the switch made with `proration: 'invoice'`, as the packaged
@@ -819,30 +800,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   // Who may buy and manage, as the server decides it on every billing call.
   const { canManage, saveOffers, softOptIn, capabilities, pause: canPause } = useBillingAccess(billing.getBilling)
 
-  const changeOf: UseBillingReturn['changeOf'] = (price) => {
-    const subscription = held.value
-    if (!subscription || subscription.free === true || subscription.pass) return null
-    const { interval } = price
-    if (subscription.plan === price.plan && (subscription.interval ?? 'month') === interval) return null
-    const fromInterval = subscription.interval ?? undefined
-    const waits = fromInterval === 'year' && interval === 'month'
-    const now = Date.now()
-    const trial = subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > now
-    // During a trial the provider carries it over to a plan with a trial of
-    // its own, counted from the trial's start; else the trial ends and the
-    // new plan's first period is charged. A price whose trial is not given keeps it.
-    const trialCarries = price.trial === undefined || trialRunsAt(priceTrial(price.trial), toDate(subscription.startedAt), now)
-    return {
-      plan: price.plan,
-      interval,
-      ...(fromInterval ? { fromInterval } : {}),
-      applies: waits ? 'period_end' : 'now',
-      appliesAt: waits ? toDate(subscription.currentPeriodEnd) : null,
-      proration: waits || (trial && trialCarries) ? 'none' : 'now',
-      trial,
-      rule: waits ? 'paid_year' : null,
-    }
-  }
+  const changeOf: UseBillingReturn['changeOf'] = price => previewPlanChange(held.value, price, held.value?.amount, capabilities.value?.endsTrial !== false)
 
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

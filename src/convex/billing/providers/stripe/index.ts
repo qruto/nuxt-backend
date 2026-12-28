@@ -1,3 +1,4 @@
+import { backendError } from '../../../core/errors.js'
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
 import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs, stripeForm } from '../http.js'
@@ -5,7 +6,7 @@ import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProviderPage, solePrice } from '../provider.js'
 import type { Invoice, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
-import { stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from './forms.js'
+import { stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm, stripeTrialEnd } from './forms.js'
 import { stripeEvent } from './events.js'
 import { stripeDisputeOf, stripeInvoiceOfSubscription, stripeInvoicePayment, stripeListed, stripeObject, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from './read.js'
 import { stripeSignedAt } from './webhook.js'
@@ -254,23 +255,25 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       read: stripeOrderOfInvoice,
       keep: invoice => stripeInvoiceOfSubscription(invoice) || stripeInvoicePayment(invoice) !== null,
     }, cursor),
-    changePlan: async ({ subscriptionId, productId, proration }) => {
+    changePlan: async ({ subscriptionId, productId, proration, trial }) => {
       const current = await readSubscription(subscriptionId)
       if (proration === 'next_period') {
         await scheduleChange(current, productId)
         return getSubscription(subscriptionId)
       }
       // A pending update, as Stripe advises for a change it invoices at once: it applies only
-      // when that invoice is paid, so a declined card leaves the plan, and the answer, as they were.
+      // when that invoice is paid, so a declined card leaves the plan as it was, and its schedule with it.
       const updated = await updateSubscription('plan change', subscriptionId, {
         items: [{ id: readAs('subscription read', str(stripeListed(current?.items)[0]?.id)), price: productId }],
         proration_behavior: 'always_invoice',
         payment_behavior: 'pending_if_incomplete',
+        ...stripeTrialEnd(current, trial),
         ...(current?.cancel_at_period_end === true ? { cancel_at_period_end: false } : {}),
       })
+      if (updated?.pending_update) throw backendError('not_ready', { reason: 'not_paid' }, '[nuxt-backend] changePlan: Stripe could not charge for the change, so the plan stays as it was. The change is made once its invoice is paid, and dropped within 23 hours if it is not.')
       // The schedule goes only now that the change is made (#282): released first, a refused
       // update would have cost the customer the change they had scheduled, for nothing.
-      if (updated?.pending_update || !await release(updated?.schedule)) return subscriptionOf('plan change', updated)
+      if (!await release(updated?.schedule)) return subscriptionOf('plan change', updated)
       return getSubscription(subscriptionId)
     },
     cancelPlanChange: async (subscriptionId) => {

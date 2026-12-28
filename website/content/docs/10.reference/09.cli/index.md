@@ -377,7 +377,7 @@ Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to an
 
 ## `billing resync`
 
-Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it once after the upgrade to 0.7.0.
+Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it once after the upgrade to 0.7.0. Each subscription keeps the day it started at the provider, so a long-standing customer's [withdrawal period](/docs/ship/compliance/subscriptions#how-the-period-is-counted) does not start again.
 
 | Flag | Effect |
 |---|---|

@@ -418,6 +418,59 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         creem: () => events.subscription(entityId, { status: 'trialing', current_period_end_date: new Date(end).toISOString() }),
       }[fixture.name]()
     }
+    test('ends an extra trial of a second checkout at the provider, and keeps the first', async () => {
+      const ada = await freeAda()
+      const second = await secondWorkspaceOf(ada)
+      // Both opened before either is finished: the second one's hold is out by then.
+      expect(await trialAsked(ada)).toBe(true)
+      vi.setSystemTime(Date.now() + 25 * 60 * 60_000)
+      expect(await trialAsked(second)).toBe(true)
+      const { checkout_key } = opened().at(-1)!.body.metadata as Record<string, string>
+      const subscriptionId = (trial: Record<string, unknown>) => String(trial.id ?? trial.subscription_id)
+      /** A running trial of Basic, the plan both checkouts were for. */
+      const basicTrial = (entityId: string, id: string): Record<string, unknown> => {
+        const [trial, { product_id, product, items }] = [runningTrial(entityId), events.yearly(entityId, 'basic')]
+        return { ...trial, ...Object.fromEntries(Object.entries({ product_id, product, items }).filter(([, value]) => value !== undefined)), ...(trial.subscription_id ? { subscription_id: id } : { id }) }
+      }
+      const cancelled = (id: string) => api.calls.filter(call => call.path.startsWith(`subscriptions/${id}`) && (call.method === 'DELETE' || call.path.endsWith('/cancel') || call.body.status === 'cancelled' || call.body.revoke === true)).length
+      const first = basicTrial(ada.workspaceId!, 'sub_first')
+      // The second workspace has a customer of its own at the provider.
+      const payer = (first.customer_id ?? (first.customer as { id?: string }).id ?? (first.customer as { customer_id?: string }).customer_id ?? first.customer) as string
+      const extra = JSON.parse(JSON.stringify(basicTrial(second.workspaceId!, 'sub_extra')).replaceAll(payer, `${payer}_second`)) as Record<string, unknown>
+      if (checkout_key) Object.assign(extra.metadata as object, { checkout_key })
+      for (const trial of [first, extra]) {
+        api.subscriptions[subscriptionId(trial)] = trial
+        expect((await deliver(events.created(trial))).status).toBe(200)
+      }
+      expect([cancelled('sub_first'), cancelled('sub_extra')]).toEqual([0, 1])
+      expect((await deliver(events.ended(extra))).status).toBe(200)
+      expect([await current(ada), await current(second)]).toMatchObject([{ status: 'trialing' }, null])
+    })
+
+    test('tells the provider what a switch does to a running trial: kept for a plan whose own trial would still run, ended with a first payment for one without', async () => {
+      const ada = await freeAda()
+      const trial = runningTrial(ada.workspaceId!)
+      api.subscriptions[String(trial.id ?? trial.subscription_id)] = trial
+      expect((await deliver(events.created(trial))).status).toBe(200)
+      const switched = async (price: { plan: string, interval: 'month' | 'year' }) => {
+        const held = structuredClone(trial)
+        const asked = api.calls.length
+        expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { ...price, proration: 'invoice' }))).toBeNull()
+        // The trial as it was, for the next switch.
+        Object.assign(trial, held)
+        return api.calls.slice(asked).find(call => call.method !== 'GET')!.body
+      }
+      const [kept, ended] = [await switched({ plan: 'basic', interval: 'year' }), await switched({ plan: 'pro', interval: 'year' })]
+      const said = {
+        // Polar's products hold their trials: it decides the same by itself.
+        polar: [{ proration_behavior: 'invoice' }, { proration_behavior: 'invoice' }],
+        stripe: [{ trial_end: String(trial.trial_end) }, { trial_end: 'now' }],
+        dodo: [{ proration_billing_mode: 'do_not_bill', effective_at: 'immediately' }, { proration_billing_mode: 'full_immediately', effective_at: 'immediately' }],
+        // Creem ends no trial for a change, so nothing is charged by either.
+        creem: [{ update_behavior: 'proration-none' }, { update_behavior: 'proration-none' }],
+      }[fixture.name]
+      expect([kept, ended]).toMatchObject(said)
+    })
     /** A second workspace of a person's own, with them in it. */
     const secondWorkspaceOf = async (person: Caller): Promise<Caller> => {
       const workspaceId = await seedWorkspace(t, { name: 'Second' })
@@ -1292,6 +1345,27 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(history.items).toMatchObject([{ name: 'credits', units: 1 }, { name: 'credits', units: 1 }])
     })
 
+    test('keeps what a spend said of itself, and when it was, and shows both in the usage history', async () => {
+      const { ada } = await subscribedAda()
+      const now = Date.now()
+      const spent = (externalId: string, extra: Record<string, unknown>) => t.run(async ctx => built.billing!.spendCredits(ctx as never, { userId: ada.workspaceId!, meter: 'credits', externalId, ...extra }))
+      await spent('noted', { metadata: { userId: ada.userId, pages: 3, meterId: 'mine' }, timestamp: new Date(now - 3600_000) })
+      await spent('ahead', { timestamp: new Date(now + 3600_000) })
+      const { items } = await ada.action(fn<'action'>('backend:listUsageEvents'), {}) as { items: Array<{ id: string, timestamp: string, metadata: Record<string, unknown> }> }
+      const event = (id: string) => items.find(item => item.id === id)!
+      // The meter it was spent on stays the ledger's to say.
+      expect(event('noted')).toMatchObject({ timestamp: new Date(now - 3600_000).toISOString(), metadata: { userId: ada.userId, pages: 3 } })
+      expect(event('noted').metadata.meterId).not.toBe('mine')
+      // A time to come is now.
+      expect(Date.parse(event('ahead').timestamp)).toBeLessThanOrEqual(Date.now())
+      // Notes no usage event takes are refused before a credit is held.
+      const left = await credits(ada)
+      await expect(spent('long', { metadata: { prompt: 'a'.repeat(501) } })).rejects.toThrow('over the 500')
+      await expect(spent('own', { metadata: { _cost: 1 } })).rejects.toThrow('is no key')
+      await expect(spent('when', { timestamp: new Date(Number.NaN) })).rejects.toThrow('no valid date')
+      expect(await credits(ada)).toBe(left)
+    })
+
     test('opens the portal on the provider customer the deliveries linked', async () => {
       const { ada } = await subscribedAda()
       expect(await ada.action(fn<'action'>('backend:createPortal'), {})).toEqual({ url: fixture.portalUrl })
@@ -1448,6 +1522,25 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect((await current(ada))?.pendingChange).toBeNull()
     })
 
+    test('keeps a move to a cheaper plan for the end of the paid period, whose credits may be spent already', async () => {
+      const ada = await freeAda()
+      const subscription = events.yearly(ada.workspaceId!)
+      api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+      expect((await deliver(events.created(subscription))).status).toBe(200)
+      const asked = api.calls.length
+      const cheaper = await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'basic', proration: 'invoice' }))
+      if (BILLING_CAPABILITIES[fixture.name].scheduledChanges) {
+        expect(cheaper).toBeNull()
+        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'basic', interval: 'year' } })
+      }
+      else {
+        // The provider would make it at once, and give back money for the credits.
+        expect(cheaper).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_unsupported' } })
+        expect(api.calls.slice(asked).filter(call => call.method !== 'GET')).toEqual([])
+        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: null })
+      }
+    })
+
     if (fixture.name === 'dodo') {
       test('keeps a change taken back at the provider gone, though the delivery that scheduled it comes after the one saying none', async () => {
         const ada = await freeAda()
@@ -1490,6 +1583,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       finally {
         vi.useRealTimers()
       }
+    })
+
+    test.runIf(fixture.name === 'stripe')('refuses a plan change whose payment is declined, and records none: the plan, and the activity, stay as they were', async () => {
+      const { ada } = await subscribedAda()
+      const changes = async () => (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.type === 'billing.plan_changed').length
+      api.objects.declined = {}
+      expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'year' }))).toMatchObject({ code: 'not_ready', data: { reason: 'not_paid' } })
+      expect(await changes()).toBe(0)
+      expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'month' })
+      delete api.objects.declined
+      expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'year' }))).toBeNull()
+      expect(await changes()).toBe(1)
     })
 
     test('records a subscription\'s charge for the synced plan when the provider cannot be read', async () => {
@@ -2168,6 +2274,35 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
         expect(await credits(ada)).toBe(397)
         // Paid again: the month's credits land.
+        expect((await deliver(events.updated(subscription))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test.runIf(fixture.name === 'stripe')('ends a yearly plan\'s credits with its features once Stripe leaves it unpaid, and grants its months again when it is paid', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const subscription = events.yearly(ada.workspaceId!)
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+        // The retries are over: Stripe keeps the subscription, unpaid. January's free month was granted already, so nothing takes the plan's place yet.
+        expect((await deliver(events.updated({ ...subscription, status: 'unpaid' }))).status).toBe(200)
+        vi.setSystemTime(Date.UTC(2027, 0, 10, 12, 1))
+        await t.finishInProgressScheduledFunctions()
+        const cycle = () => t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+        await cycle()
+        expect((await features(ada))?.plans).toEqual(['local:plan:free'])
+        expect(await credits(ada)).toBe(0)
+        // Each month it stays unpaid grants the free plan's credits, never the plan's.
+        vi.setSystemTime(Date.UTC(2027, 1, 10, 12, 1))
+        await cycle()
+        expect(await credits(ada)).toBe(30)
         expect((await deliver(events.updated(subscription))).status).toBe(200)
         await runScheduledNow()
         expect(await credits(ada)).toBe(400)

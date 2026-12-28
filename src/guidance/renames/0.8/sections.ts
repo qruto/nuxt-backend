@@ -30,6 +30,10 @@ export const STREAM_TEXT = 'An AI stream\'s text is kept for 30 days'
 
 export const RETENTION_TIME = 'A retention rule\'s time is a number'
 
+export const SPEND_NOTES = 'A spend of credits keeps its `metadata` and its time'
+
+export const CHEAPER_PLAN = 'A move to a cheaper plan waits for the end of the paid period'
+
 export const DEVTOOLS_4 = 'The backend tab needs Nuxt DevTools 4'
 
 export const OWN_RATE_LIMIT = '`useRateLimit` is the package\'s own'

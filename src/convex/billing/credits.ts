@@ -5,6 +5,7 @@ import { createLedgerMirror } from './ledger-mirror.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { Reservation, SettleOutcome } from './types/records.js'
 import type { BillingDomain } from './types/surface.js'
+import { usageMetadata } from './usage-metadata.js'
 import { backendError } from '../core/errors.js'
 
 /**
@@ -18,6 +19,16 @@ import { backendError } from '../core/errors.js'
 export function requireCreditAmount(value: unknown, label: string, { orZero = false } = {}): number {
   if (typeof value === 'number' && Number.isFinite(value) && (orZero ? value >= 0 : value > 0)) return value
   throw new Error(`[nuxt-backend] ${label} must be a finite number ${orZero ? 'of zero or more' : 'above zero'} — got ${String(value)}.`)
+}
+
+/**
+ * When a spend happened, as the usage history keeps it: now without a
+ * `timestamp`, and never later than now.
+ */
+function spentAt(timestamp: Date | undefined): number {
+  const at = timestamp === undefined ? Date.now() : timestamp.getTime()
+  if (!Number.isFinite(at)) throw new TypeError('[nuxt-backend] spendCredits: `timestamp` is no valid date.')
+  return Math.min(at, Date.now())
 }
 
 /** A long hold's length as the cache's `debit` takes it: checked, and left out without one. */
@@ -105,6 +116,7 @@ export function createCredits(
   /**
    * Settle a reservation once, in one transaction: its hold closes, what it
    * did not spend goes back, and the usage history records the spend, with
+   * its metadata and time, and
    * its overage queued for the provider's meter. A hold that lapsed
    * meanwhile is charged now; a spend settled before is not charged again.
    */
@@ -120,6 +132,8 @@ export function createCredits(
     if (!name) {
       throw new Error('[nuxt-backend] settleSpend: pass `name`, or a configured `meter` whose key/eventName names the event.')
     }
+    const metadata = usageMetadata(options.metadata, 'settleSpend')
+    const at = spentAt(options.timestamp)
     if (!reservation.reserved || !reservation.meterId) return
     // The estimate is the ceiling: settling above it would be a second,
     // unguarded debit — the reservation is what made the spend safe against a
@@ -129,7 +143,7 @@ export function createCredits(
     // Nothing was spent: the whole hold goes back, and nothing is recorded (on a count meter it would bill a credit).
     if (value === 0) return await ctx.runMutation(cache.finalize, keys)
     const to = await mirror.target()
-    return await ctx.runMutation(cache.finalize, { ...keys, spend: { meterId: meter?.meterId ?? reservation.meterId, name, amount: value, ...(to ? { mirror: to } : {}) } })
+    return await ctx.runMutation(cache.finalize, { ...keys, spend: { meterId: meter?.meterId ?? reservation.meterId, name, amount: value, at, ...(Object.keys(metadata).length > 0 ? { metadata } : {}), ...(to ? { mirror: to } : {}) } })
   }
 
   const settleSpend: BillingDomain['settleSpend'] = async (ctx, reservation, options) => {
@@ -142,6 +156,9 @@ export function createCredits(
   }
 
   const spendCredits: BillingDomain['spendCredits'] = async (ctx, event) => {
+    // What the settle would refuse is refused before any credit is held.
+    usageMetadata(event.metadata, 'spendCredits')
+    spentAt(event.timestamp)
     const reservation = await reserveCredits(ctx, event)
     await settleSpend(ctx, reservation, { name: event.name, metadata: event.metadata, timestamp: event.timestamp })
   }

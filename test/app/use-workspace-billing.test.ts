@@ -198,7 +198,7 @@ describe('useWorkspaceBilling: the pause and a gifted plan', () => {
     const backend = backendWith()
     backend.stub('backend:pauseSubscription', () => null)
     await (await section()).pause(2)
-    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ resumesAt: Date.parse('2099-05-15T00:00:00.000Z') }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: 'sub_1', resumesAt: Date.parse('2099-05-15T00:00:00.000Z') }])
   })
 
   it('says why a pause was refused, and rejects', async () => {
@@ -222,6 +222,6 @@ describe('useWorkspaceBilling: the pause and a gifted plan', () => {
     const read = await section()
     expect(read.change.targets.value?.map(target => `${target.name} · ${target.price}`)).toEqual(['Team · $29/mo'])
     await read.change.switchTo('team', 'month')
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
   })
 })

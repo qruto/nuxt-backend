@@ -477,7 +477,7 @@ describe('PricingTable', () => {
     expect(down.text()).toContain('Downgrade to Starter')
     await down.trigger('click')
     await flushPromises()
-    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { proration: 'invoice' })
+    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { subscriptionId: 'sub1', proration: 'invoice' })
     expect(switching.emitted('plan-changed')).toBeTruthy()
   })
 
@@ -932,7 +932,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(own.text()).toBe('Switch to monthly billing')
     await own.trigger('click')
     await flushPromises()
-    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { proration: 'invoice' })
+    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { subscriptionId: 'sub1', proration: 'invoice' })
   })
 
   it('shows a retired plan to its subscribers alone, and switches nobody to it', () => {
@@ -1919,7 +1919,7 @@ describe('WorkspaceSettings billing section', () => {
     await confirm.find('[data-settings="confirm-cancel"]').trigger('click')
     await flushPromises()
     // No reason and no words: the confirmation asked for none.
-    expect(billing.cancel).toHaveBeenCalledWith({ reason: undefined, comment: undefined, offer: false })
+    expect(billing.cancel).toHaveBeenCalledWith({ subscriptionId: 'sub1', reason: undefined, comment: undefined, offer: false })
     expect(wrapper.emitted('plan-canceled')).toHaveLength(1)
     expect(wrapper.find('[data-settings="cancel-confirm"]').exists()).toBe(false)
     // The button pressed went with the step: focus is on the plan's state.
@@ -1937,7 +1937,7 @@ describe('WorkspaceSettings billing section', () => {
     await wrapper.find('[data-app="cancel"]').trigger('click')
     await flushPromises()
     // In one step: a save offer answered here would cancel nothing.
-    expect(billing.cancel).toHaveBeenCalledWith({ reason: 'too_expensive', comment: 'Over budget', offer: false })
+    expect(billing.cancel).toHaveBeenCalledWith({ subscriptionId: 'sub1', reason: 'too_expensive', comment: 'Over budget', offer: false })
   })
 
   it('works from the keyboard: Escape closes the cancellation and gives focus back, a busy confirm keeps focus and starts nothing twice', async () => {

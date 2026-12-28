@@ -73,10 +73,10 @@ Changing a plan costs money, so the section says what will happen and waits for 
 
 | The switch | When | What is paid |
 |---|---|---|
-| To another plan, or from monthly to yearly | Now | The difference for this period, now |
-| From yearly to monthly. Not on [Creem](/docs/build/billing/providers/creem#what-differs) | When the paid year ends | The new price from then on |
+| To a dearer plan, or from monthly to yearly | Now | The difference for this period, now |
+| To a cheaper plan, or from yearly to monthly. Not on [Creem](/docs/build/billing/providers/creem#what-differs) | When the paid period ends | The new price from then on |
 | During a trial, to a plan with a trial | Now | Nothing until the trial ends |
-| During a trial, to a plan without one | Now | The first period, now |
+| During a trial, to a plan without one | Now | The first period, now. On [Creem](/docs/build/billing/providers/creem#what-differs), nothing until the trial ends |
 | From a gifted plan | At checkout | The new plan. The rest of the gift is lost |
 
 The price shown is always in the currency the person already pays in.
@@ -115,9 +115,9 @@ await changePlan({ plan: 'studio', interval: 'year' }, { proration: 'invoice' })
 await cancelPlanChange() // take back a change that waits for the period's end
 ```
 
-`invoice` settles the difference now. `prorate` puts it on the next bill. A change from yearly to monthly always waits for the paid year to end, because the year is already paid for.
+`invoice` settles the difference now. `prorate` puts it on the next bill. A change to a cheaper price, or from yearly to monthly, always waits for the paid period to end: its credits were granted when it was paid, so nobody gets the money back for credits they already used.
 
-Creem can't keep a change for later. There, a change from yearly to monthly is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
+Creem can't keep a change for later. There, such a change is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the period is over. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
 
 Say what will happen before you call it. `useWorkspaceBilling()`, from `#backend/headless`, is the ready-made section without its markup, confirmation included:
 
@@ -144,7 +144,7 @@ const { change } = useWorkspaceBilling()
 </template>
 ```
 
-`change.targets` has every price this person can switch to. `change.when` says what the switch does, in their language. To write your own words, call `changeOf({ plan, interval })`. It returns the facts: whether it applies now, and what is paid.
+`change.targets` has every price this person can switch to. `change.when` says what the switch does, in their language. To write your own words, call `changeOf({ plan, interval, amount })` with the price's `amount`, which tells a cheaper plan. It returns the facts: whether it applies now, and what is paid.
 
 ## Cancel and keep
 
@@ -188,6 +188,8 @@ If every try fails, the plan ends and the workspace goes back to the free plan.
 
 A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provider takes the card at checkout and charges it when the trial ends. Each person gets one, however many workspaces they own. It counts once it has started, even when they cancel before the first payment. A declined card doesn't use it up.
 
+A checkout with a trial can be paid for an hour, and holds the trial meanwhile. On Creem, which sets no end, it holds it for a day. If someone still finishes two such checkouts, the second subscription is cancelled as soon as it starts, with nothing charged. A trial you give in the provider's dashboard is left alone.
+
 The pricing page offers the trial only to visitors and to people who can still have one. On a page of yours, show it while `useBilling().canTrial` is `true`. For a longer trial for a partner, see [a different trial or discount](/docs/build/billing/subscriptions/checkout#a-different-trial-or-discount-from-the-server).
 
 ## From server code
@@ -201,7 +203,7 @@ The pricing page offers the trial only to visitors and to people who can still h
   - `forbidden` for someone who may not change the plan.
   - `unavailable` while [purchases are paused](/docs/operate/flags#kill-switches), or when the provider can't do it.
 - **Moving to the free plan** is a cancellation, not a change of plan.
-- **With several plans at once** (`multipleSubscriptions: true`), pass `subscriptionId` to each action. The ids are on `subscriptions`.
+- **With several plans at once** (`multipleSubscriptions: true`), pass `subscriptionId` to each action of your own markup. The ids are on `subscriptions`. The packaged components pass the id of the plan they show.
 - **Every change is recorded** on the [activity trail](/docs/build/billing/events#on-the-activity-trail).
 
 ## Test it

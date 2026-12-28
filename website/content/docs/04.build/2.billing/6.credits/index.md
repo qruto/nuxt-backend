@@ -88,7 +88,7 @@ export const generatePanel = member.action({
 })
 ```
 
-Someone without enough credits gets `insufficient_credits`, and nothing happens. `internal.strips.draw` is your own code. `name` is what people read in their usage history.
+Someone without enough credits gets `insufficient_credits`, and nothing happens. `internal.strips.draw` is your own code. `name` is what people read in their usage history. Add `metadata: { stripId }` to keep notes of your own with the spend: up to 49 keys of at most 40 characters, with texts of up to 500 characters.
 
 ::note
 For AI calls, start with [`ai.meteredAction`](/docs/build/ai/metered-actions). It spends in the same way, and limits the rate and the budget too.
@@ -234,7 +234,7 @@ const pack = computed(() => packFor(props.need - props.balance, 'credits'))
 | A pack | When it is paid | Never |
 | [Welcome credits](/docs/build/billing/catalog#welcome-credits) | Once, at the start | Never |
 
-With `rollover: true` in a plan's `credits`, what is left stays. While a payment is failing, a plan gives no new credits.
+With `rollover: true` in a plan's `credits`, what is left stays. While a payment is failing, a plan gives no new credits. When Stripe gives up on it and keeps the subscription as unpaid, the plan's features and credits both end until it is paid.
 
 A plan gives its credits once per paid period. Someone who switches away and back within the period gets back what they had left, not a new allowance.
 

@@ -13,7 +13,7 @@ const records = { unmirroredUsage: 'unmirroredUsage', markMirrored: 'markMirrore
 const NOW = Date.UTC(2027, 0, 10)
 
 let ingest: ReturnType<typeof vi.fn>
-let pending: Array<{ externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }>
+let pending: Array<{ externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number, metadata?: Record<string, string | number | boolean> }>
 let calls: Array<[string, Record<string, unknown>]>
 
 const contextOf = (meters: boolean, { client = () => ({ usage: { ingest } }), accessToken = 'polar_oat_fake' as string | undefined } = {}) => ({
@@ -62,6 +62,12 @@ describe('the meter mirror', () => {
     expect(calls.find(([reference]) => reference === 'markMirrored')?.[1]).toEqual({ externalIds: ['s1', 's2'] })
     pending = Array.from({ length: MIRROR_BATCH + 5 }, (_, index) => row(index))
     expect(await mirror.mirrorBatch(ctx)).toBe(NOW)
+  })
+
+  test('sends what the spend said of itself with it', async () => {
+    pending = [{ ...row(1), metadata: { userId: 'ada', pages: 3 } }]
+    await createLedgerMirror(contextOf(true)).mirrorBatch(ctx)
+    expect(ingest).toHaveBeenCalledWith([expect.objectContaining({ id: 's1', units: 3, metadata: { userId: 'ada', pages: 3 } })])
   })
 
   test('leaves a batch the provider may take later pending, tried again in 10 minutes; sets a spend it refuses for good aside', async () => {

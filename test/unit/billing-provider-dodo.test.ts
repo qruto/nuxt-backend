@@ -413,6 +413,7 @@ describe('dodo, as the test host recorded it', () => {
       productId: STUDIO,
       status: 'active',
       cancelAtPeriodEnd: false,
+      startedAt: time(sub.monthly.created_at),
       currentPeriodStart: time('2026-12-01T10:46:32.197Z'),
       currentPeriodEnd: time('2027-01-01T10:46:56.402Z'),
       trialEnd: null,
@@ -788,6 +789,17 @@ describe('dodo, on the wire', () => {
     expect(sentBody(made.sent[0]!)).toEqual({ email: entity.email, name: 'delivered+wire', metadata: { entity_id: 'entity_1', entity_kind: 'user' } })
   })
 
+  it('ends the page of a checkout with a trial in an hour, while the trial is held for it, and leaves Dodo\'s day to any other', async () => {
+    const { adapter, sent } = dodo(() => ({ session_id: 'cks_1', checkout_url: 'https://test.checkout.dodopayments.com/session/cks_1' }))
+    const open = { productId: 'pdt_a', kind: 'subscription' as const, entity, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-1' }
+    const before = Date.now()
+    const { expiresAt } = await adapter.createCheckout({ ...open, trialDays: 7 })
+    expect(sentBody(sent[0]!)).toMatchObject({ session_expires_in_minutes: 60 })
+    expect(expiresAt! - before).toBeGreaterThanOrEqual(3600_000)
+    expect(await adapter.createCheckout(open)).toMatchObject({ expiresAt: null })
+    expect(sentBody(sent[1]!)).not.toHaveProperty('session_expires_in_minutes')
+  })
+
   it('changes a plan at once with proration, or at the next billing date for the new plan\'s whole price, and reads the subscription after it', async () => {
     const { adapter, sent, calls } = dodo(route => route === 'GET subscriptions/:id' ? state : { status: 'succeeded' })
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' })
@@ -795,6 +807,10 @@ describe('dodo, on the wire', () => {
     expect(sentBody(sent[0]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'prorated_immediately', effective_at: 'immediately', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'next_period' })
     expect(sentBody(sent[2]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
+    // Free in a trial, but only while Dodo itself says one runs.
+    await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately', trial: 'keep' })
+    expect(calls().slice(4)).toEqual(['GET /subscriptions/sub_1', 'POST /subscriptions/sub_1/change-plan', 'GET /subscriptions/sub_1'])
+    expect(sentBody(sent[5]!)).toMatchObject({ proration_billing_mode: 'prorated_immediately' })
     // A change Dodo refuses is not followed by a read.
     const refusing = dodo(() => refused(422, 'INVALID_REQUEST'))
     expect(await rejection(refusing.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' }))).toMatchObject({ statusCode: 422, code: 'INVALID_REQUEST' })

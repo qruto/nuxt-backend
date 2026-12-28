@@ -9,7 +9,9 @@ import { useBilling, type CheckoutOptions, type PlanChangePreview } from '../com
 import { useCampaign } from '../composables/use-campaign'
 import { usePricing, type PricingInterval, type UsePricingReturn } from '../composables/use-pricing'
 import { CONFIRMED_PRORATION, planChangeWhen, samePrice, type PlanChangeApplies, type PlanChangeTarget } from './plan-change-confirm'
+import { previewPlanChange } from './plan-change-preview'
 import { pricingCheckout } from './pricing-checkout'
+import { shownSubscription } from './shown-subscription'
 
 /** One price the subscription can switch to, in its own currency. */
 export interface PlanSwitchTarget extends PlanChangeTarget {
@@ -59,6 +61,8 @@ export interface PlanSwitch {
   targetFor: (plan: string, interval: PricingInterval) => PlanSwitchTarget | null | undefined
   /** When a change scheduled for the period's end moves the subscription to `plan` at `interval`, else `null`. */
   scheduledFor: (plan: string, interval: PricingInterval) => Date | null
+  /** What a switch to `plan` at `interval` would do, as `preview` says it for the one that is open. */
+  previewFor: (plan: string, interval: PricingInterval) => PlanChangePreview | null
   /** The switch waiting on the person's confirmation, `null` while none is open. */
   target: Ref<PlanChangeTarget | null>
   /** What that switch would do (`useBilling().changeOf`); `null` while none is open, for a gifted plan's, and for one there is nothing to preview. */
@@ -146,14 +150,27 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
     return at && (currency.value === undefined || at.currency === currency.value) ? at : undefined
   }
 
+  /** What a renewal costs now, in `code`: billed in a currency the catalog doesn't price (Dodo converts it), the catalog's price of its plan. */
+  function amountIn(code: string): number | null | undefined {
+    const subscription = held.value
+    if (!subscription || subscription.currency === code) return subscription?.amount
+    const price = plans.value?.find(plan => plan.key === subscription.plan)?.prices[subscription.interval ?? 'month']
+    return price?.currency === code ? price.amount : null
+  }
+  function previewOf(at: { plan: string, interval: PricingInterval }, price: Pick<Price, 'amount' | 'currency'> | undefined): PlanChangePreview | null {
+    const listed = plans.value?.find(entry => entry.key === at.plan)?.prices[at.interval]
+    // The price's own trial decides whether a running one carries over; a price not listed leaves it open.
+    return previewPlanChange(held.value, { ...at, amount: price?.amount, ...(listed ? { trial: listed.trial ?? null } : {}) }, price && amountIn(price.currency), billing.capabilities.value?.endsTrial !== false)
+  }
+
   const pending = computed(() => billing.pendingChange.value)
   /** The target for `plan`'s price at `interval`, `undefined` for one no switch moves to. */
   function targetOf(plan: Plan, interval: PricingInterval, price: Price): PlanSwitchTarget | undefined {
     if (price.archived) return undefined
     const at = { plan: plan.key, interval }
     if ((!gifted.value && samePrice(at, held.value ?? null)) || samePrice(at, pending.value)) return undefined
-    // A provider that schedules no change (Creem) refuses one that waits for the paid year's end.
-    if (!gifted.value && billing.capabilities.value?.scheduledChanges === false && billing.changeOf(at)?.applies === 'period_end') return undefined
+    // A provider that schedules no change (Creem) refuses one that waits for the paid period's end.
+    if (!gifted.value && billing.capabilities.value?.scheduledChanges === false && previewOf(at, price)?.applies === 'period_end') return undefined
     return {
       ...at,
       // Its own plan at the other period is named with it: "Pro, billed yearly".
@@ -182,20 +199,16 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   })
 
   const target = ref<PlanChangeTarget | null>(null)
-  const preview = computed(() => {
-    if (!target.value) return null
-    const { plan, interval } = target.value
-    const price = plans.value?.find(entry => entry.key === plan)?.prices[interval]
-    // The price's own trial decides whether a running one carries over; a price not listed leaves it open.
-    return billing.changeOf({ plan, interval, ...(price ? { trial: price.trial ?? null } : {}) })
-  })
+  const pricedAt = (at: { plan: string, interval: PricingInterval } | null) => targets.value?.find(entry => samePrice(entry, at))
+  const previewFor = (plan: string, interval: PricingInterval) => previewOf({ plan, interval }, pricedAt({ plan, interval }))
+  const preview = computed(() => target.value && previewFor(target.value.plan, target.value.interval))
   const applies = computed<PlanChangeApplies | null>(() => (target.value === null ? null : gifted.value ? 'checkout' : preview.value?.applies ?? null))
   const paysNow = computed(() => {
     if (preview.value?.proration !== 'now') return false
-    const from = held.value?.amount
-    const to = targets.value?.find(entry => samePrice(entry, target.value))?.amount
-    // A cheaper price credits the difference; one that can't be compared counts as a charge.
-    return preview.value.trial || from == null || to === undefined || to > from
+    const to = pricedAt(target.value)
+    const from = to && amountIn(to.currency)
+    // A price that is no dearer charges nothing; one that can't be compared counts as a charge.
+    return preview.value.trial || from == null || to === undefined || to.amount > from
   })
   const actions = useActions()
   const { isPending, run } = actions
@@ -210,11 +223,12 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   /** The currency the pricing shows a plan's price in. */
   const currencyOf = (key: string, interval: PricingInterval) => plans.value?.find(entry => entry.key === key)?.prices[interval]?.currency
 
-  const switchTo = (plan: string, interval: PricingInterval) => run(() => billing.changePlan({ plan, interval }, { proration: CONFIRMED_PRORATION }), { silent: true })
+  const switchTo = (plan: string, interval: PricingInterval) => run(() => billing.changePlan({ plan, interval }, { ...shownSubscription(billing), proration: CONFIRMED_PRORATION }), { silent: true })
 
   return {
     targets,
     targetFor,
+    previewFor,
     scheduledFor: (plan, interval) => (samePrice(pending.value, { plan, interval }) ? pending.value!.appliesAt : null),
     target,
     preview,

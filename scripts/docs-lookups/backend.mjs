@@ -298,6 +298,7 @@ const RETENTION = [
   ['src/convex/ai/jobs/queue.ts', 'HOLD_MS', 'Queued job credit hold', value => `until the job starts, ${duration(value)} at most`],
   ['src/convex/billing/checkout.ts', 'DISCOUNT_CODE_REFUSALS', 'Refused discount codes', value => `${value.max} per ${duration(value.windowMs).replace(/^1 /, '')}, per billing entity`],
   ['src/convex/billing/customers.ts', 'TRIAL_HOLD_MS', 'Trial hold', duration],
+  ['src/convex/billing/customers.ts', 'TRIAL_HOLD_OPEN_MS', 'Trial hold on Creem', duration],
   ['src/convex/billing/purchase.ts', 'MAX_TRIAL_DAYS', 'Longest trial', value => `${value} days`],
   ['src/convex/billing/gifts.ts', 'GIFT_LIMIT', 'Gifts per purchaser', value => `${value.rate} in ${duration(value.period)}`],
   ['src/convex/billing/gifts.ts', 'OPEN_CHECKOUT_MS', 'Open gift checkout', duration],

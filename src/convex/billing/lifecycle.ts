@@ -123,9 +123,6 @@ export function createLifecycle(
     return (await reads.product(ctx, productId))?.name ?? ''
   }
 
-  /** When a subscription started, epoch ms. */
-  const startOf = (subscription: BillingSubscription): number => subscription.createdAt
-
   /**
    * When a subscription's plan was bought, epoch ms: its renewing checkout's
    * confirmed consent proof, else its start. A plan bought from the free
@@ -134,7 +131,7 @@ export function createLifecycle(
    * run from the purchase.
    */
   const purchaseOf = async (ctx: RunQueryCtx, subscription: BillingSubscription): Promise<number | null> =>
-    await ctx.runQuery(records.purchasedAt, { subscriptionId: subscription.id }) ?? startOf(subscription)
+    await ctx.runQuery(records.purchasedAt, { subscriptionId: subscription.id }) ?? subscription.createdAt
 
   /** Whether a subscription is inside its withdrawal period at `now`, while the withdrawal button is on. */
   const inWithdrawalPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number): Promise<boolean> => {
@@ -282,7 +279,7 @@ export function createLifecycle(
    */
   const openWithdrawal = async (ctx: RunQueryCtx, entityId: string, { subscriptionId, now }: { subscriptionId?: string, now?: number } = {}): Promise<{ period: Withdrawal, subscription: BillingSubscription } | null> => {
     if (!lifecycle.withdrawal) return null
-    const all = await reads.subscriptions(ctx, entityId)
+    const all = await reads.ownSubscriptions(ctx, entityId)
     let latest: { period: Withdrawal, subscription: BillingSubscription } | null = null
     for (const subscription of all) {
       if (subscriptionId !== undefined && subscription.id !== subscriptionId) continue
@@ -397,6 +394,9 @@ export function createLifecycle(
    * provider's reminder leaves out, its billing managers get the reminder of
    * its terms California's automatic renewal law asks for. Nothing for a
    * free plan, one set to end, or a purchase younger than eleven months.
+   * Marked sent only once every email is on its way: a run that fails
+   * before that leaves the reminder due, and the next one emails nobody
+   * twice, by each email's key.
    */
   const remindRenewal = async (ctx: RunWriteCtx, entityId: string, subscription: BillingSubscription): Promise<void> => {
     if (!lifecycle.renewalReminders || subscription.status !== 'active' || subscription.cancelAtPeriodEnd || !subscription.amount) return
@@ -405,9 +405,9 @@ export function createLifecycle(
     const start = await purchaseOf(ctx, subscription)
     const site = readEnv('SITE_URL')
     if (start === null || Date.now() - start < RENEWAL_REMINDER_EVERY_MS || !site) return
-    if (!await ctx.runMutation(records.markOnce, { key: `renewal:${subscription.id}`, every: RENEWAL_REMINDER_EVERY_MS })) return
+    const mark = { key: `renewal:${subscription.id}`, every: RENEWAL_REMINDER_EVERY_MS }
+    if (await ctx.runQuery(records.isMarked, mark)) return
     const name = await nameOf(ctx, subscription.productId)
-    const year = new Date().getUTCFullYear()
     for (const manager of await passes.managersOf(ctx, entityId)) {
       await config.email.sendTemplate(ctx, 'renewalReminder', {
         email: manager.email,
@@ -418,15 +418,18 @@ export function createLifecycle(
         intervalCount: 1,
         renewsAt: subscription.currentPeriodEnd ?? Date.now(),
         manageUrl: `${site}${settingsPath}`,
-      }, { senderId: manager.userId, idempotencyKey: `nuxt-backend:renewal-reminder:${subscription.id}:${year}:${manager.userId}` })
+      }, { senderId: manager.userId, idempotencyKey: `nuxt-backend:renewal-reminder:${subscription.id}:${subscription.currentPeriodStart}:${manager.userId}` })
     }
+    await ctx.runMutation(records.markOnce, mark)
   }
 
   /**
    * A checkout expired unpaid: `billing.checkout_abandoned` once, for the
    * billing entity, with the person who opened it as its actor — what the
    * `checkoutAbandoned` lifecycle email starts from, for someone who
-   * agreed to hear from the app. A free checkout records nothing.
+   * agreed to hear from the app. A free checkout records nothing. Marked
+   * first: recording has no key of its own, and a second event would email
+   * its person twice.
    */
   const abandonCheckout = async (ctx: RunWriteCtx, checkout: { id?: unknown, externalCustomerId?: unknown, customerId?: unknown, productId?: unknown, amount?: unknown, metadata?: Record<string, unknown> }): Promise<void> => {
     if (!lifecycle.abandonedCheckout || typeof checkout.id !== 'string' || checkout.amount === 0) return
@@ -526,7 +529,8 @@ export function createLifecycle(
    * opened it ticked "Don't email me", they join every topic with
    * `softOptIn`, recorded on the consent ledger with the checkout. A sale
    * only: never a renewal, a plan change or a free order, and once per
-   * checkout. Nothing without `email.preferences`.
+   * checkout. Nothing without `email.preferences`. Marked before they
+   * join: a second run would join them again to a topic they left since.
    */
   const softOptIn = async (ctx: RunWriteCtx, order: Pick<ProviderOrder, 'checkoutId' | 'reason' | 'amount' | 'metadata'>): Promise<void> => {
     const box = order.metadata[EMAIL_OPT_OUT_METADATA]
@@ -534,9 +538,8 @@ export function createLifecycle(
     const join = config.email.preferences?.softOptIn
     if (!join || box !== 'false' || !openedBy || !order.checkoutId) return
     if ((order.reason !== 'purchase' && order.reason !== 'subscription_create') || order.amount === 0) return
-    if (!await ctx.runMutation(records.markOnce, { key: `soft-opt-in:${order.checkoutId}` })) return
     const email = await emailOf(ctx, openedBy)
-    if (!email) return
+    if (!email || !await ctx.runMutation(records.markOnce, { key: `soft-opt-in:${order.checkoutId}` })) return
     await join(ctx, { email, userId: openedBy, objected: false, checkoutId: order.checkoutId })
   }
 

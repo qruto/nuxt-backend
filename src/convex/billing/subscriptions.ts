@@ -6,6 +6,7 @@ import { logBackend } from '../core/log.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import { productOfItem } from './catalog-keys.js'
+import { planChangeRule, trialRunsAt } from './plan-change.js'
 import type { UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
 import type { BillingDomain } from './types/surface.js'
@@ -107,11 +108,19 @@ export function createSubscriptions(
 
   // --- Subscription lifecycle ---
 
+  /** The subscription, unless a provider the app no longer bills with holds it. */
+  const refuseFormer = (subscription: BillingSubscription): BillingSubscription => {
+    if (subscription.provider === adapter.name) return subscription
+    throw backendError('invalid_input', { field: 'subscriptionId', reason: 'former_provider' }, `[nuxt-backend] Subscription ${subscription.id} is at ${subscription.provider}, and this app bills with ${adapter.name} now: cancel or change it in ${subscription.provider}'s customer portal or dashboard.`)
+  }
+
   /**
    * The subscription a lifecycle operation acts on, read from the component's
    * synced table. Never the upstream single-subscription read: that one is a
    * `.unique()` and throws the moment an entity holds two live subscriptions,
-   * which is exactly the case `multipleSubscriptions` exists for.
+   * which is exactly the case `multipleSubscriptions` exists for. One at a
+   * former provider is refused: the provider the app bills with does not
+   * know its id, so it is changed where it was bought.
    */
   const resolveSubscription = async (
     ctx: RunQueryCtx,
@@ -124,11 +133,16 @@ export function createSubscriptions(
       if (!found) {
         throw backendError('forbidden', { reason: 'not_owner' }, `[nuxt-backend] Subscription ${subscriptionId} is not on this billing account.`)
       }
-      return found
+      return refuseFormer(found)
     }
-    const live = all.filter(subscription =>
+    const running = all.filter(subscription =>
       subscription.endedAt == null && subscription.status !== 'ended')
+    const own = running.filter(subscription => subscription.provider === adapter.name)
+    // One whose first payment never went through is not meant while another runs.
+    const started = own.filter(subscription => subscription.status !== 'incomplete')
+    const live = started.length > 0 ? started : own
     if (live.length === 0) {
+      if (running[0]) return refuseFormer(running[0])
       throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] No subscription to change — this billing account has none running.')
     }
     if (live.length > 1) {
@@ -192,16 +206,16 @@ export function createSubscriptions(
     return updated
   }
 
-  /**
-   * Whether a plan change leaves a yearly price for a monthly one. A
-   * yearly price grants its whole year's credits when the year starts, so
-   * such a change waits for the paid year's end: made at once, it would
-   * hand back most of the year's price while the year's credits stay spent.
-   */
-  const leavesPaidYear = async (ctx: RunWriteCtx, from: string, to: Pick<ProductView, 'interval'>): Promise<boolean> => {
-    if (to.interval !== 'month') return false
-    const current = await reads.product(ctx, from)
-    return current?.interval === 'year'
+  const inTrial = (subscription: BillingSubscription): boolean => subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > Date.now()
+
+  /** Whether a change of the subscription to a product waits for the end of the period paid for ({@link planChangeRule}). */
+  const waitsForPeriod = async (ctx: RunWriteCtx, subscription: BillingSubscription, to: Pick<ProductView, 'interval' | 'prices'>): Promise<boolean> => {
+    const current = await reads.product(ctx, subscription.productId)
+    const own = to.prices.find(price => price.currency === subscription.currency)
+    // Billed in a currency the catalog doesn't price (Dodo converts it): the catalog's own prices compare.
+    const price = own ?? to.prices[0]
+    const from = own ? subscription.amount : current?.prices.find(entry => entry.currency === price?.currency)?.amount
+    return planChangeRule({ interval: current?.interval, amount: from }, { interval: to.interval, amount: price?.amount }, inTrial(subscription)) !== null
   }
 
   /**
@@ -222,7 +236,8 @@ export function createSubscriptions(
   const changePlan: BillingDomain['changePlan'] = (ctx, { plan, interval, proration, subscriptionId }) => {
     let productId: string | undefined
     let atPeriodEnd = proration === 'next_period'
-    return changeSubscription(ctx, 'plan change', { subscriptionId }, () => ({ kind: 'plan', productId, atPeriodEnd }), async (subscription) => {
+    let trial: 'keep' | 'end' | undefined
+    return changeSubscription(ctx, 'plan change', { subscriptionId }, () => ({ kind: 'plan', productId, atPeriodEnd, trial }), async (subscription) => {
       productId = productOfItem(catalogIds, { plan, interval })
       if (productId === subscription.productId) {
         throw backendError('invalid_input', { field: 'plan', reason: 'current_plan' }, `[nuxt-backend] changePlan: the subscription is on \`${plan}\` already.`)
@@ -232,9 +247,11 @@ export function createSubscriptions(
       if (!target?.interval) {
         throw backendError('invalid_input', { field: 'plan' }, '[nuxt-backend] changePlan: `plan` is no recurring plan that `npx nuxt-backend billing sync` has loaded yet.')
       }
-      // From a yearly price to a monthly one: at the paid year's end, whatever proration was asked for.
-      atPeriodEnd ||= await leavesPaidYear(ctx, subscription.productId, target)
+      // To a cheaper price, or from a yearly one to a monthly one: at the paid period's end, whatever proration was asked for.
+      atPeriodEnd ||= await waitsForPeriod(ctx, subscription, target)
       if (atPeriodEnd) requireCapability('scheduledChanges', 'change a plan at the period\'s end')
+      // A trial carries over to a plan whose own would still run; else the change ends it, where the provider can.
+      if (!atPeriodEnd && inTrial(subscription)) trial = !adapter.capabilities.endsTrial || trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'
     }, true)
   }
 

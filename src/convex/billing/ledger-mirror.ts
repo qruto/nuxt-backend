@@ -37,7 +37,7 @@ type Ingest = NonNullable<NonNullable<ReturnType<NonNullable<BillingContext['ada
 const refusesTheSpends = (error: unknown): boolean => error instanceof BillingHttpError && (error.statusCode === 400 || error.statusCode === 422)
 
 /** A pending spend, as the mirror sends it. */
-interface Unmirrored { externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }
+interface Unmirrored { externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number, metadata?: Record<string, string | number | boolean> }
 
 export function createLedgerMirror({ adapter, accessToken, components, creditMeters }: BillingContext) {
   const records = components.backend.records
@@ -45,7 +45,7 @@ export function createLedgerMirror({ adapter, accessToken, components, creditMet
   const meters = new Map(Object.entries(creditMeters).map(([key, meter]) => [meter.meterId, { name: meter.eventName ?? key, property: meter.property }]))
   const usageOf = (row: Unmirrored) => {
     const meter = meters.get(row.meterId)
-    return { id: row.externalId, customerId: row.customerId, meter: meter?.name ?? row.name, ...(meter?.property ? { property: meter.property } : {}), units: row.amount, at: row.at }
+    return { id: row.externalId, customerId: row.customerId, meter: meter?.name ?? row.name, ...(meter?.property ? { property: meter.property } : {}), units: row.amount, at: row.at, ...(row.metadata ? { metadata: row.metadata } : {}) }
   }
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   let handle: Promise<string | undefined> | undefined

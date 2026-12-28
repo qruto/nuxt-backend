@@ -3841,6 +3841,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           finalAmount?: number;
           spend?: {
             amount: number;
+            at?: number;
+            metadata?: Record<string, string | number | boolean>;
             meterId: string;
             mirror?: {
               provider: "polar" | "stripe" | "dodo" | "creem";
@@ -3892,8 +3894,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       markTrialUsed: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; ownerUserId: string },
-        null,
+        {
+          entityId: string;
+          ownerUserId: string;
+          productId: string;
+          startedAt: number;
+          subscriptionId: string;
+        },
+        boolean,
         Name
       >;
       recordSubscriptionChange: FunctionReference<
@@ -6113,6 +6121,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   };
                   productId: string;
                   resumesAt: null | number;
+                  startedAt?: number;
                   status:
                     | "incomplete"
                     | "trialing"
@@ -6177,6 +6186,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                     };
                     productId: string;
                     resumesAt: null | number;
+                    startedAt?: number;
                     status:
                       | "incomplete"
                       | "trialing"
@@ -6261,6 +6271,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   };
                   productId: string;
                   resumesAt: null | number;
+                  startedAt?: number;
                   status:
                     | "incomplete"
                     | "trialing"
@@ -6325,6 +6336,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                     };
                     productId: string;
                     resumesAt: null | number;
+                    startedAt?: number;
                     status:
                       | "incomplete"
                       | "trialing"
@@ -6889,6 +6901,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             provider: "polar" | "stripe" | "dodo" | "creem";
             providerUpdatedAt: number;
             resumesAt: null | number;
+            startedAt?: number;
             status:
               | "incomplete"
               | "trialing"
@@ -7160,6 +7173,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           provider: "polar" | "stripe" | "dodo" | "creem";
           providerUpdatedAt: number;
           resumesAt: null | number;
+          startedAt?: number;
           status:
             | "incomplete"
             | "trialing"
@@ -7181,6 +7195,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           at: number;
           customerId: string;
           externalId: string;
+          metadata?: Record<string, string | number | boolean>;
           meterId: string;
           name: string;
         }>,
@@ -7210,6 +7225,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             amount: number;
             at: number;
             externalId: string;
+            metadata?: Record<string, string | number | boolean>;
             meterId: string;
             name: string;
           }>;
@@ -7901,6 +7917,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             userId: string;
           }>;
         },
+        Name
+      >;
+      isMarked: FunctionReference<
+        "query",
+        "internal",
+        { every?: number; key: string },
+        boolean,
         Name
       >;
       markOnce: FunctionReference<

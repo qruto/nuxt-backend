@@ -1,7 +1,7 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
+import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs, TRIAL_CHECKOUT_MS } from '../http.js'
 import type { ProviderCall } from '../http.js'
-import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
+import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { dodoCardUpdate, dodoEvent, inPaidCurrency, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
@@ -61,6 +61,12 @@ function dodoProductBody(product: ProductWrite): Raw {
 function readAs<T>(operation: string, read: T | null): T {
   if (read === null) throw new ProviderAnswerError('dodo', operation)
   return read
+}
+
+/** The customer when the app knows one; else Dodo makes one of the address, and the first delivery links it. With neither, the buyer types theirs. */
+function buyerOf({ customerId, entity: { email }, name }: CheckoutInput): Record<string, string> | undefined {
+  if (customerId) return { customer_id: customerId }
+  return email ? { email, ...(name ? { name } : {}) } : undefined
 }
 
 const keyed = (idempotencyKey: string): Record<string, string> => ({ 'Idempotency-Key': idempotencyKey })
@@ -168,14 +174,15 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       // The checkout takes codes, not ids: a discount of the catalog is read for its code first.
       const discount = input.discountId ? await call<Raw>('discount read', { method: 'GET', path: `discounts/${id(input.discountId)}` }) : undefined
       const codes = [input.discountId ? readAs('discount read', str(discount?.code)) : undefined, input.discountCode].filter(code => code !== undefined)
+      const trial = input.kind === 'subscription' && Boolean(input.trialDays)
+      const opened = Date.now()
       const session = await call<Raw>('checkout', {
         method: 'POST',
         path: 'checkouts',
         headers: keyed(input.idempotencyKey),
         body: {
           product_cart: [{ product_id: input.productId, quantity: 1 }],
-          // The customer when the app knows one; else Dodo makes one of the address, and the first delivery links it. With neither, the buyer types theirs.
-          customer: input.customerId ? { customer_id: input.customerId } : input.entity.email ? { email: input.entity.email, ...(input.name ? { name: input.name } : {}) } : undefined,
+          customer: buyerOf(input),
           return_url: input.successUrl,
           // After the caller's keys, so neither can be overridden. Dodo copies them onto the subscription and its payments.
           metadata: { ...input.metadata, ...claimFor('dodo', input), entity_kind: input.entity.kind },
@@ -184,12 +191,14 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
           feature_flags: input.allowDiscountCodes === false ? { allow_discount_code: false } : undefined,
           // Always set on a subscription: it overrides any trial the product's price carries, so one runs only where the server granted it (0 for none).
           subscription_data: input.kind === 'subscription' ? { trial_period_days: input.trialDays ?? 0 } : undefined,
+          // Dodo's own is a day: a trial's page ends while the trial is held for it.
+          session_expires_in_minutes: trial ? TRIAL_CHECKOUT_MS / 60_000 : undefined,
           // The page's language: Dodo takes a language (`en`, `es`), so a locale's region is left off.
           customization: input.locale ? { force_language: input.locale.split('-')[0]!.toLowerCase() } : undefined,
         },
       })
-      // Dodo says nothing of when a session stops being honored.
-      return { id: readAs('checkout', str(session?.session_id)), url: providerUrl('dodo', 'checkout', session?.checkout_url), expiresAt: null }
+      // Dodo's answer names no end: the one asked for, else its own day, which the records count.
+      return { id: readAs('checkout', str(session?.session_id)), url: providerUrl('dodo', 'checkout', session?.checkout_url), expiresAt: trial ? opened + TRIAL_CHECKOUT_MS : null }
     },
     getCheckout: async (checkoutId) => {
       const checkout = await call<Raw>('checkout read', { method: 'GET', path: `checkouts/${id(checkoutId)}` })
@@ -261,14 +270,17 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     // next period is scheduled at the next billing date, which takes `full_immediately` alone: the
     // new plan's whole price is charged there in place of the renewal. With `prevent_change` a
     // failed charge keeps the current plan. Either one replaces a change scheduled before it.
-    changePlan: async ({ subscriptionId, productId, proration }) => {
+    changePlan: async ({ subscriptionId, productId, proration, trial }) => {
+      // Free for the rest of a trial only while that trial runs: the provider's own state says so.
+      const running = proration === 'immediately' && trial !== undefined && (await getSubscription('plan change', subscriptionId)).status === 'trialing'
+      const now = !running ? 'prorated_immediately' : trial === 'keep' ? 'do_not_bill' : 'full_immediately'
       await call('plan change', {
         method: 'POST',
         path: `subscriptions/${id(subscriptionId)}/change-plan`,
         body: {
           product_id: productId,
           quantity: 1,
-          ...(proration === 'immediately' ? { proration_billing_mode: 'prorated_immediately', effective_at: 'immediately' } : { proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date' }),
+          ...(proration === 'immediately' ? { proration_billing_mode: now, effective_at: 'immediately' } : { proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date' }),
           on_payment_failure: 'prevent_change',
           cancel_scheduled_change_plan: true,
         },

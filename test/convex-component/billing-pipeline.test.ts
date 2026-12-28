@@ -299,6 +299,31 @@ describe('what a person must look at', () => {
   })
 })
 
+describe('when a subscription started', () => {
+  const bought = T0 - 400 * DAY
+  const stored = () => t.run(async ctx => ctx.db.query('billingSubscriptions').first())
+  const read = (state: ProviderSubscription, version: number): Event => ({ ...updated(state, version), source: 'read' } as Event)
+
+  test('is the provider\'s own date, however late the app first saw it', async () => {
+    await link('polar', entity)
+    await apply('resync', [read(subscription({ startedAt: bought }), T0)], { quiet: true })
+    expect(await stored()).toMatchObject({ startedAt: bought, createdAt: bought })
+  })
+
+  test('a row stored without it takes it from the next state that names it, with nothing said to anyone', async () => {
+    await link('polar', entity)
+    await apply('resync', [read(subscription(), T0)], { quiet: true })
+    expect((await stored())?.createdAt).toBeGreaterThan(T0)
+    const before = await t.run(async ctx => (await ctx.db.query('billingEffects').collect()).length)
+    expect((await apply('again', [read(subscription({ startedAt: bought }), T0)])).outcomes).toEqual(['applied'])
+    expect(await stored()).toMatchObject({ startedAt: bought, createdAt: bought })
+    expect(await t.run(async ctx => (await ctx.db.query('billingEffects').collect()).length)).toBe(before)
+    // A state that leaves it out keeps it.
+    await apply('later', [read(subscription({ amount: 900 }), T0 + 1)])
+    expect(await stored()).toMatchObject({ amount: 900, startedAt: bought, createdAt: bought })
+  })
+})
+
 describe('applyDelivery: what could not be read (rule 18)', () => {
   test('an unreadable event is logged with its object, never claimed, and the doctor lists it', async () => {
     const result = await apply('wh_1', [], { unreadable: [{ providerType: 'subscription.updated', objectId: 'sub_9' }] })
@@ -958,9 +983,56 @@ describe('the outbox runner', () => {
     expect(second.effects.map(effect => effect.effectId)).toEqual(first.effects.map(effect => effect.effectId))
     const [effect] = first.effects
     expect(await t.mutation(api.pipeline.settleEffect, { effectId: effect!.effectId, leaseUntil: first.leaseUntil })).toBe(false)
-    expect((await status())[effect!.effectId]).toEqual(['pending', 0])
+    // Each lease counted a run, the one that died too.
+    expect((await status())[effect!.effectId]).toEqual(['pending', 2])
     expect(await t.mutation(api.pipeline.settleEffect, { effectId: effect!.effectId, leaseUntil: second.leaseUntil })).toBe(false)
-    expect((await status())[effect!.effectId]).toEqual(['done', 1])
+    expect((await status())[effect!.effectId]).toEqual(['done', 2])
+  })
+
+  test('a runner that dies holds up the effect it ran alone, and five such deaths leave that one `failed`', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const names = Object.keys(await status())
+    expect(names.length).toBeGreaterThan(1)
+    const died = new Error('the runner died')
+    // It dies before it settles: nothing of its run is written but the lease.
+    const dying: EffectOutbox = { ...outbox, settle: async () => {
+      throw died
+    } }
+    await expect(runEffects(dying, {})).rejects.toBe(died)
+    const stuck = Object.entries(await status()).find(([, [, attempts]]) => attempts === 1)![0]
+    // The next runner goes on with the others at once.
+    expect(await runEffects(outbox, {})).toMatchObject({ done: names.length - 1 })
+    for (let run = 2; run <= 5; run++) {
+      vi.setSystemTime(scheduled.at(-1)!)
+      await expect(runEffects(dying, {})).rejects.toBe(died)
+      scheduled.push((await t.query(api.pipeline.nextEffectAt, { provider: 'polar' }))!)
+    }
+    vi.setSystemTime(scheduled.at(-1)!)
+    expect(await runEffects(outbox, {})).toMatchObject({ done: 0, nextAt: null })
+    expect((await status())[stuck]).toEqual(['failed', 5])
+    const row = await t.run(async ctx => (await ctx.db.query('billingEffects').collect()).find(found => found.effectId === stuck))
+    expect(row?.errorCode).toBe('timed_out')
+  })
+
+  test('a step that never ends is given up after two minutes: it counts an attempt, and the others still run', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const others = Object.keys(await status()).length - 1
+    const running = runEffects(outbox, { 'order.paid': { hook: () => new Promise<void>(() => {}) } })
+    await vi.advanceTimersByTimeAsync(2 * 60_000 + 1000)
+    expect(await running).toMatchObject({ done: others, retried: 1, failed: 0 })
+    expect((await status())['order:polar:ord_1:paid']).toEqual(['pending', 1])
+    const row = await t.run(async ctx => (await ctx.db.query('billingEffects').collect()).find(found => found.effectId === 'order:polar:ord_1:paid'))
+    expect(row).toMatchObject({ errorCode: 'timed_out' })
+  })
+
+  test('a batch takes no new effect once it ran for four minutes: the rest stay due, their attempts untouched', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const run = await runEffects(outbox, { '*': { slow: async () => {
+      vi.setSystemTime(Date.now() + 4 * 60_000)
+    } } })
+    expect(run.done).toBe(1)
+    expect(run.nextAt).toBeLessThanOrEqual(Date.now())
+    expect(Object.values(await status()).filter(([state, attempts]) => state === 'pending' && attempts === 0).length).toBe(Object.keys(await status()).length - 1)
   })
 
   test('a throw counts an attempt and the effect runs again after 30 s, 2 min, 10 min and 1 h; the fifth leaves it `failed`', async () => {

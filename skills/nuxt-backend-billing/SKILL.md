@@ -55,7 +55,7 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 - Say what a change costs before it happens: `change` carries `when` and the amount. Never charge at once behind
   words that don't say so.
 - Cancelling is one step. Never add a question or an offer to it, except with the cancel flow.
-- A switch from a yearly price to a monthly one waits for the end of the paid year. Creem can't wait, so there it is refused
+- A switch to a cheaper price, or from a yearly one to a monthly one, waits for the end of the paid period. Creem can't wait, so there it is refused
   (`capabilities.scheduledChanges`).
 
 ## Gates and quotas

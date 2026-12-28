@@ -29,7 +29,7 @@ const components = {
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
     gifts: Object.fromEntries(['create', 'activePass', 'get'].map(name => [name, `ref:gifts.${name}`])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'customerEntities', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
-    subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
+    subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'isMarked', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
     ledger: { setPlanState: 'ref:ledger.setPlanState' },
     consents: { latest: 'ref:consents.latest' },
   },
@@ -128,6 +128,7 @@ const DAY = 24 * 60 * 60 * 1000
 
 /** One live subscription as the records hold it. */
 const liveSubscription = {
+  provider: 'polar',
   subscriptionId: 'sub_1',
   entityId: 'u1',
   productId: 'prod_a',
@@ -245,6 +246,18 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(patched()).toEqual([['sub_1', { product_id: 'prod_b', proration_behavior: 'invoice' }]])
   })
 
+  it.each([
+    ['a dearer plan, at the price it is billed', { productId: 'prod_b', amount: 1900 }, 'next_period'],
+    ['a dearer plan, billed in a currency the catalog does not price', { productId: 'prod_b', amount: 164_000, currency: 'inr' }, 'next_period'],
+    ['the same plan at a price no longer sold', { productId: 'prod_b', amount: 500 }, 'invoice'],
+    ['a dearer plan in its trial, which nobody paid for', { productId: 'prod_b', amount: 1900, status: 'trialing', trialEnd: Date.now() + DAY }, 'invoice'],
+  ])('changePlan to a cheaper plan from %s is asked of the provider as it should be', async (_, held, sent) => {
+    const billing = make()
+    withSubscriptions([{ ...liveSubscription, ...held }])
+    await billing.changePlan(makeCtx() as never, { plan: 'a', proration: 'invoice' })
+    expect(patched()).toEqual([['sub_1', { product_id: 'prod_a', proration_behavior: sent }]])
+  })
+
   it('refuses a switch to a credit pack\'s key, and to a plan no sync has loaded', async () => {
     const billing = make()
     withSubscriptions()
@@ -317,6 +330,28 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(api.calls).toEqual([])
   })
 
+  it('refuses to change a subscription a former provider holds, and never asks the current one about it', async () => {
+    const billing = make({ lifecycle: { withdrawal: true } })
+    const former = { ...liveSubscription, provider: 'stripe', subscriptionId: 'sub_former', productId: 'price_a', createdAt: Date.now() - DAY, currentPeriodStart: Date.now() - DAY }
+    withSubscriptions([former])
+    const refused = { data: { code: 'invalid_input', field: 'subscriptionId', reason: 'former_provider' } }
+    for (const options of [{}, { subscriptionId: 'sub_former' }]) {
+      await expect(billing.cancelSubscription(makeCtx() as never, options)).rejects.toMatchObject(refused)
+      await expect(billing.changePlan(makeCtx() as never, { plan: 'b', interval: 'month', ...options })).rejects.toMatchObject(refused)
+      await expect(billing.pauseSubscription(makeCtx() as never, { ...options, resumesAt: new Date(Date.now() + 90 * DAY) })).rejects.toMatchObject(refused)
+      await expect(billing.applyDiscount(makeCtx() as never, { entityId: 'u1', discount: null, ...options })).rejects.toMatchObject(refused)
+    }
+    // The withdrawal button is not shown for one it could not end.
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toEqual({ period: null })
+    expect(api.calls).toEqual([])
+
+    // Beside one of the provider's own, it is not the one meant, and hides nothing.
+    withSubscriptions([former, liveSubscription])
+    await billing.cancelSubscription(makeCtx() as never)
+    expect(patched().map(([id]) => id)).toEqual(['sub_1'])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: { id: 'sub_1' } })
+  })
+
   it('uncancelSubscription flips the cancel flag back off', async () => {
     const billing = make()
     withSubscriptions([{ ...liveSubscription, cancelAtPeriodEnd: true }])
@@ -373,6 +408,11 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
 
     await billing.cancelSubscription(makeCtx() as never, { subscriptionId: 'sub_2' })
     expect(patched().map(([id]) => id)).toEqual(['sub_2'])
+
+    // One whose first payment never went through does not make two of a paid plan.
+    withSubscriptions([{ ...liveSubscription, subscriptionId: 'sub_unpaid', status: 'incomplete' }, liveSubscription])
+    await billing.cancelSubscription(makeCtx() as never)
+    expect(patched().at(-1)![0]).toBe('sub_1')
   })
 
   it('refuses a subscriptionId from another billing account', async () => {
@@ -783,6 +823,13 @@ describe('checkout customization', () => {
     expect(opened()).toHaveLength(1)
   })
 
+  it('sells a plan to an entity whose running one is at a former provider', async () => {
+    const billing = make()
+    withSubscriptions([{ ...liveSubscription, provider: 'stripe', subscriptionId: 'sub_former', productId: 'price_a' }])
+    await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'b', ...landing })
+    expect(opened()).toHaveLength(1)
+  })
+
   it('sells a plan once the held one ended, and any plan with multipleSubscriptions', async () => {
     const ended = make()
     withSubscriptions([endedSubscription])
@@ -916,7 +963,7 @@ describe('one trial per owner, across workspaces', () => {
 
     await billing.checkout(ctx as never, { ...sent, trial: { interval: 'day', count: 7 } })
 
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:claimTrial', { ownerUserId: 'u1', entityId: 'org-1', holdMs: 3_600_000 })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:claimTrial', { ownerUserId: 'u1', entityId: 'org-1', holdMs: 3_900_000 })
     expect(opened()[0]).toMatchObject({ allow_trial: false })
   })
 

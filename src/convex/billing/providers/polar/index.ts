@@ -271,7 +271,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         await call('usage report', {
           method: 'POST',
           path: 'events/ingest',
-          body: { events: records.map(record => ({ name: record.meter, customer_id: record.customerId, external_id: record.id, timestamp: new Date(record.at).toISOString(), metadata: record.property ? { [record.property]: record.units } : {} })) },
+          body: { events: records.map(record => ({ name: record.meter, customer_id: record.customerId, external_id: record.id, timestamp: new Date(record.at).toISOString(), metadata: { ...record.metadata, ...(record.property ? { [record.property]: record.units } : {}) } })) },
         })
       },
     },

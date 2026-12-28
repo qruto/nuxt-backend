@@ -86,6 +86,8 @@ function subscriptionCall(call: { method: string, path: string, body: Raw }, sta
   if (call.method === 'POST') {
     if (call.body.cancel_at_period_end !== undefined) held.cancel_at_period_end = call.body.cancel_at_period_end === 'true'
     const item = (call.body.items as Raw[] | undefined)?.[0]
+    // A test holds `objects.declined`: the change waits for its invoice, the plan as it was.
+    if (item?.price && state.objects.declined) return json({ ...held, pending_update: { expires_at: seconds(Date.now() + DAY), subscription_items: [{ id: item.id, price: item.price }] } })
     if (item?.price) Object.assign(held, withItem(held, { price: priceOf(String(item.price)) }))
   }
   return json(held)

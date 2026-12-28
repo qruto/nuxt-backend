@@ -103,6 +103,9 @@ export const vPendingSpend = v.object({
   releaseJobId: v.optional(v.string()),
 })
 
+/** What a spend says of itself, by key. */
+export const vUsageMetadata = v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))
+
 /** A credit pack's grant as a gift keeps it from its purchase: the meter, the units, and whether they roll over. */
 export const vPackCredits = v.object({ meter: v.string(), units: v.number(), rollover: v.boolean() })
 
@@ -277,6 +280,8 @@ export const billingSubscriptionFields = {
   productId: v.string(),
   status: vSubscriptionStatus,
   cancelAtPeriodEnd: v.boolean(),
+  /** When it started, as the provider says. Absent until a state that names it is applied. */
+  startedAt: v.optional(v.number()),
   currentPeriodStart: v.number(),
   currentPeriodEnd: v.union(v.null(), v.number()),
   trialEnd: v.union(v.null(), v.number()),
@@ -416,6 +421,8 @@ export const billingTables = {
     entityId: v.string(),
     used: v.boolean(),
     at: v.number(),
+    /** The subscription whose trial it was. Absent on a hold, and on a trial 0.7 recorded. */
+    subscriptionId: v.optional(v.string()),
   })
     .index('ownerUserId', ['ownerUserId']),
   // The free plan's month of a person's personal workspace, one row per
@@ -527,7 +534,10 @@ export const billingTables = {
     overage: v.optional(v.number()),
     /** The reservation's key: one settle records once. */
     externalId: v.string(),
+    /** When it happened: the spend's own time, or when it settled. */
     at: v.number(),
+    /** What the spend said of itself: who spent it, on which job, the app's own notes. */
+    metadata: v.optional(vUsageMetadata),
     /**
      * The meter mirror, where the provider has `meters`, the entity a
      * customer there, and the spend an overage: `pending` until
@@ -696,7 +706,8 @@ export const billingTables = {
     .index('entityId_provider', ['entityId', 'provider'])
     .index('provider_customerId', ['provider', 'customerId']),
   // Each subscription, on every provider: its plan, state, period, pending
-  // change and resume date. `createdAt` is when the app first saw it;
+  // change and resume date. `createdAt` is when it started: the provider's own
+  // date, or when the app first saw it where the provider names none;
   // `wakeAt` the next time its state changes with no delivery to say so (a
   // trial's end, a pause's end), for which one write is scheduled.
   billingSubscriptions: defineTable({
@@ -803,6 +814,7 @@ export const billingTables = {
   billingEffects: defineTable({
     ...billingEffectFields,
     status: vBillingEffectStatus,
+    /** How often a runner took it: a run that died before it settled counts too. */
     attempts: v.number(),
     /** When a runner may take it next: when it was written, past a failed run's backoff, or when a runner's lease runs out. */
     nextAttemptAt: v.number(),
@@ -812,7 +824,7 @@ export const billingTables = {
     doneAt: v.optional(v.number()),
     /** The steps of its handlers that finished, by name: a retry resumes at the first not here, so a step runs once. */
     done: v.optional(v.array(v.string())),
-    /** Why its last run failed: a refusal's code and reason (`unavailable/provider_refused`), or `unexpected`; never the error's message. */
+    /** Why its last run failed: a refusal's code and reason (`unavailable/provider_refused`), `timed_out` for a step that did not end in time, or `unexpected`; never the error's message. */
     errorCode: v.optional(v.string()),
   })
     .index('effectId', ['effectId'])

@@ -29,7 +29,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
@@ -111,6 +111,7 @@ const invoke = (fn: unknown) => (ctx: unknown, args: unknown) => (fn as (ctx: un
 const periodEnd = Date.UTC(2027, 1, 1)
 /** A subscription as the records hold it: Pro by the month, bought 90 days ago. */
 const pro = {
+  provider: 'polar',
   subscriptionId: 'sub_1',
   entityId: 'u1',
   productId: 'prod_pro',
@@ -220,7 +221,7 @@ describe('save offers', () => {
 })
 
 describe('the withdrawal', () => {
-  const recent = { ...pro, createdAt: Date.now() - DAY }
+  const recent = { ...pro, createdAt: Date.now() - DAY, currentPeriodStart: Date.now() - DAY }
 
   it('stands when its receipt can\'t be sent: the subscription ends, the withdrawal is kept, and the failure is logged', async () => {
     withSubscriptions([recent])
@@ -251,8 +252,8 @@ describe('the withdrawal', () => {
   })
 
   it('reads the latest open purchase when the entity holds two, in whichever order they are listed', async () => {
-    const older = { ...pro, subscriptionId: 'sub_old', createdAt: Date.now() - 5 * DAY }
-    const newer = { ...pro, subscriptionId: 'sub_new', productId: 'prod_starter', createdAt: Date.now() - DAY }
+    const older = { ...pro, subscriptionId: 'sub_old', createdAt: Date.now() - 5 * DAY, currentPeriodStart: Date.now() - 5 * DAY }
+    const newer = { ...pro, subscriptionId: 'sub_new', productId: 'prod_starter', createdAt: Date.now() - DAY, currentPeriodStart: Date.now() - DAY }
     for (const order of [[older, newer], [newer, older]]) {
       withSubscriptions(order)
       expect(await invoke(make({ withdrawal: true }).api.getWithdrawal)(makeCtx(), {})).toMatchObject({ period: { subscriptionId: 'sub_new', plan: 'starter' } })

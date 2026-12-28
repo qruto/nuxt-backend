@@ -119,7 +119,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
     })
     const items = read.page.map((spend): UsageEvent => {
       const unit = Object.values(creditMeters).find(entry => entry.meterId === spend.meterId)?.unit
-      return { id: spend.externalId, timestamp: new Date(spend.at).toISOString(), name: spend.name, units: spend.amount, ...(unit ? { unit } : {}), metadata: { meterId: spend.meterId } }
+      return { id: spend.externalId, timestamp: new Date(spend.at).toISOString(), name: spend.name, units: spend.amount, ...(unit ? { unit } : {}), metadata: { ...spend.metadata, meterId: spend.meterId } }
     })
     return pageOf(items, read)
   }

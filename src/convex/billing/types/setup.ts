@@ -80,7 +80,7 @@ export interface BillingComponents {
       /** What `claimTrial` would answer now, holding nothing. */
       trialLeft: FunctionReference<'query', 'internal', { ownerUserId: string, entityId: string, holdMs: number }, boolean>
       /** Record that a subscription of this entity started its owner's trial. */
-      markTrialUsed: FunctionReference<'mutation', 'internal', { ownerUserId: string, entityId: string }, null>
+      markTrialUsed: FunctionReference<'mutation', 'internal', { ownerUserId: string, entityId: string, subscriptionId: string, productId: string, startedAt: number }, boolean>
       claimWelcome: FunctionReference<'mutation', 'internal', { address: string, previous?: string[], entityId: string }, boolean>
       /** Take a month of the free plan for a workspace: `false` when another personal workspace of the same person had it. */
       claimFreeMonth: FunctionReference<'mutation', 'internal', { entityId: string, month: string, personalOf?: string }, boolean>
@@ -100,7 +100,7 @@ export interface BillingComponents {
         allowOverage?: boolean
       }, { ok: boolean, balance: number, reason?: 'no-row' | 'no-meter' | 'insufficient' }>
       /** Close a spend once: its hold's rest handed back and its usage recorded, in one transaction. */
-      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number, spend?: { meterId: string, name: string, amount: number, mirror?: { provider: BillingProviderName, runner: string } } }, SettleOutcome>
+      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number, spend?: { meterId: string, name: string, amount: number, at?: number, metadata?: Record<string, string | number | boolean>, mirror?: { provider: BillingProviderName, runner: string } } }, SettleOutcome>
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, keep?: number }, null>
       /** Delete one entity's entitlement cache row (account erasure). */
       deleteByUser: FunctionReference<'mutation', 'internal', { userId: string }, null>
@@ -185,6 +185,7 @@ export interface BillingComponents {
       recordConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, entityId: string, userId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string }, null>
       confirmConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, subscriptionId: string, at: number, provider?: BillingProviderName }, boolean>
       purchasedAt: FunctionReference<'query', 'internal', { subscriptionId: string }, number | null>
+      isMarked: FunctionReference<'query', 'internal', { key: string, every?: number }, boolean>
       markOnce: FunctionReference<'mutation', 'internal', { key: string, every?: number }, boolean>
       recordWithdrawal: FunctionReference<'mutation', 'internal', { entityId: string, subscriptionId: string, userId: string, productId: string, at: number }, boolean>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>
@@ -328,7 +329,7 @@ export type BillingEvent = (
   entityId: string
 }
 
-/** The `billing:event` hook: what it returns is awaited and dropped, and a throw runs it again later. */
+/** The `billing:event` hook: what it returns is awaited and dropped, and a throw, or a run longer than two minutes, runs it again later. */
 export type BillingEventHook = (ctx: RunWriteCtx, event: BillingEvent) => unknown
 
 export interface SetupBillingConfig {

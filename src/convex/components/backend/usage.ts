@@ -22,11 +22,12 @@ export async function customerIdOf(ctx: { db: QueryCtx['db'] }, entityId: string
  * Record a settled spend in the usage history, and queue the mirror of its
  * overage, the part credits did not cover, where the provider has meters and
  * the entity a customer there. A spend credits covered is never mirrored: the
- * provider's usage price would bill it again.
+ * provider's usage price would bill it again. `at` is when it happened: now
+ * without one, and never later.
  */
-export async function recordUsage(ctx: MutationCtx, { mirror, overage, ...spend }: Pick<Doc<'billingUsage'>, 'userId' | 'externalId' | 'meterId' | 'name' | 'amount'> & { overage: number, mirror?: typeof vUsageMirror.type }): Promise<void> {
+export async function recordUsage(ctx: MutationCtx, { mirror, overage, at, ...spend }: Pick<Doc<'billingUsage'>, 'userId' | 'externalId' | 'meterId' | 'name' | 'amount' | 'metadata'> & { at?: number, overage: number, mirror?: typeof vUsageMirror.type }): Promise<void> {
   const now = Date.now()
   const customerId = mirror && overage > 0 ? await customerIdOf(ctx, spend.userId, mirror.provider) : null
-  await ctx.db.insert('billingUsage', { ...spend, at: now, ...(overage > 0 ? { overage } : {}), ...(customerId ? { mirror: 'pending' as const, customerId } : {}) })
+  await ctx.db.insert('billingUsage', { ...spend, at: Math.min(at ?? now, now), ...(overage > 0 ? { overage } : {}), ...(customerId ? { mirror: 'pending' as const, customerId } : {}) })
   if (mirror && customerId) await scheduleRunner(ctx, mirror.runner, now)
 }

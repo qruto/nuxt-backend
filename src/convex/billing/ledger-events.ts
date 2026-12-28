@@ -12,7 +12,7 @@ import type { BillingGifts } from './gifts.js'
 import { addMonths } from './catalog.js'
 import { createMeterCarry } from './ledger-carry.js'
 import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
-import { type BillingAdapter, catalogProductsById } from './adapter.js'
+import { adapterCall, type BillingAdapter, catalogProductsById } from './adapter.js'
 import { createLedgerMirror } from './ledger-mirror.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { createPayers } from './payer.js'
@@ -197,15 +197,32 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: entry.actor ?? null, targetId: entry.targetId, data: entry.data as { productId: string } }, late)
   }
 
+  /**
+   * A started trial, counted as its owner's one. An extra one, of a second
+   * checkout opened before the first was finished, is ended at the provider,
+   * where nothing was charged for it: its delivery takes the plan and its
+   * credits back. Asked there first, as one paid for since is left alone.
+   * Whether the trial stands.
+   */
+  const settleTrial = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<boolean> => {
+    const subscription = await subscriptionOf(ctx, effect)
+    if (!subscription || await kit.customers.recordTrial(ctx, effect.entityId, { subscriptionId: subscription.id, productId: String(effect.data.productId ?? subscription.productId), startedAt: subscription.createdAt })) return true
+    const client = adapter.client()
+    const running = subscription.endedAt === null && (await adapterCall('subscription read', () => client.getSubscription(subscription.id))).status === 'trialing'
+    if (!running) return subscription.endedAt === null
+    await adapterCall('cancellation', () => client.cancelSubscription(subscription.id, { immediately: true }))
+    logBackend('warn', 'billing.extra_trial_ended', `Subscription ${subscription.id} of billing entity ${effect.entityId} started a second trial of an owner who had theirs, from a checkout opened before the first one started. It was cancelled at ${effect.provider}, with nothing charged.`)
+    return false
+  }
+
   /** The plan as the records now hold it: the cache written again, a trial noted, a plan pass ended as kept by a paid plan, the yearly plan's monthly cycle started, the free plan back once a paid one ended. */
   const followSubscription = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     await kit.entitlements.refreshEntitlements(ctx, effect.entityId)
-    if (effect.kind === 'subscription.created' && effect.data.status === 'trialing') await kit.customers.recordTrial(ctx, effect.entityId)
-    // A paused plan keeps its features until the period it paid for ends: its plan is written again then.
+    if (effect.kind === 'subscription.created' && effect.data.status === 'trialing' && !await settleTrial(ctx, effect)) return
+    // A paused plan keeps its features and credits until the period it paid for ends: both are written again then, now with no such period.
     if (effect.kind === 'subscription.paused') {
       const subscription = (await reads.subscriptions(ctx, effect.entityId)).find(row => row.id === effect.subscriptionId)
-      const periodEnd = subscription?.currentPeriodEnd ?? null
-      if (periodEnd !== null) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, periodEnd + 1000)
+      if (subscription) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, (subscription.currentPeriodEnd ?? Date.now()) + 1000)
     }
     if (effect.kind === 'subscription.ended') {
       await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, effect.subscriptionId ?? '')
@@ -675,7 +692,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       await logUnclaimed(ctx, entityId, orders)
     }
     await carryMeters(ctx, entityId)
-    const running = (await reads.subscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
+    const running = (await reads.ownSubscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
     if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
     else if (passes.length > 0) await cycle.cycle(ctx, entityId, async () => {})
     // Applied quietly, a revoke here starts nothing: the free plan, the app's own now, is started in its place.

@@ -239,14 +239,15 @@ export interface BackendHooks {
   /**
    * After a change of the billing records, on every provider, once
    * the package acted on it: a subscription's change, an order paid,
-   * refunded or disputed. It runs from the outbox, so a throw runs it again
-   * later with the same `event.id`: key what it starts on that id.
+   * refunded or disputed. It runs from the outbox, so a throw, or a run
+   * longer than two minutes, runs it again later with the same `event.id`:
+   * key what it starts on that id, and schedule an action for long work.
    *
    * @guarantee
    * - Runs: in the action ctx of the billing outbox's runner, on every provider, after the delivery's mutation recorded the change
-   * - Delivery: once per change of the records; again after a throw, with the same `event.id`
+   * - Delivery: once per change of the records; again after a throw or a run of more than two minutes, with the same `event.id`
    * - Order: last of the change's steps, after the activity trail, the emails, gifts and referrals, so it reads the records as the package left them
-   * - When it throws: the hook alone runs again, 30 s, 2 min, 10 min and 1 h later; each logs `billing.effect_failed`, and the fifth is the last. The delivery itself is kept
+   * - When it throws: the hook alone runs again, 30 s, 2 min, 10 min and 1 h later; each logs `billing.effect_failed`, and the fifth is the last. One still running after two minutes counts as failed, though it may finish on its own. The delivery itself is kept
    * - Idempotency: key what it starts on `event.id`, the same each time a change is heard
    */
   'billing:event'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: BillingEvent) => unknown

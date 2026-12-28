@@ -300,8 +300,11 @@ function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscr
   const { id, entityId: _claimed, checkoutKey: _key, updatedAt: _updatedAt, ...state } = incoming.subscription
   // A trial the provider names no more ended where the paid period starts (Creem keeps no end of its own after an end-trial, #292), and stays on record after.
   const trialEnd = state.trialEnd ?? (row?.status === 'trialing' && state.status !== 'trialing' && state.status !== 'ended' ? state.currentPeriodStart : row?.trialEnd ?? null)
+  // A start does not move: the first one named stands.
+  const startedAt = row?.startedAt ?? state.startedAt
   return {
     ...state,
+    ...(startedAt === undefined ? {} : { startedAt }),
     trialEnd,
     provider: incoming.provider,
     subscriptionId: id,
@@ -315,7 +318,7 @@ function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscr
 
 const sameChange = (a: PendingChange | null, b: PendingChange | null): boolean => a === b || (a !== null && b !== null && a.productId === b.productId && a.appliesAt === b.appliesAt)
 
-/** Whether two rows hold the same state, their versions aside. */
+/** Whether two rows hold the same state, their versions and the start aside. */
 function sameSubscription(a: SubscriptionRow, b: SubscriptionRow): boolean {
   return a.customerId === b.customerId
     && a.productId === b.productId
@@ -396,7 +399,8 @@ export function applySubscription(row: SubscriptionRow | null, incoming: Incomin
   const kept = subscriptionKept(row, incoming)
   if (kept) return kept
   const next = subscriptionRowOf(row, incoming)
-  if (row && sameSubscription(row, next)) return repeat(row.providerUpdatedAt, incoming.version)
+  // A row from before the start was kept takes it from the first state that names it.
+  if (row && sameSubscription(row, next)) return row.startedAt === next.startedAt ? repeat(row.providerUpdatedAt, incoming.version) : subscriptionWrite(row, next)
   if (row && unordered(row, incoming)) return refetchOf('subscription', next.subscriptionId)
   return subscriptionWrite(row, next)
 }

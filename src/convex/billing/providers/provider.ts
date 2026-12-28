@@ -29,6 +29,8 @@ export interface BillingCapabilities {
   redirect: 'plain' | 'signed'
   /** Whether a plan change can wait for the period's end, and be taken back until then. Creem changes a subscription at once, with no change it holds for later. */
   scheduledChanges: boolean
+  /** Whether a plan change made in a trial can end it with the new plan's first payment. Creem ends one early only for the stores it turned that on for, so there every change keeps the trial. */
+  endsTrial: boolean
   /** Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. */
   trials: boolean
   /**
@@ -119,6 +121,16 @@ export interface ChangePlanInput {
    * the new price from the renewal.
    */
   proration: 'immediately' | 'next_period'
+  /**
+   * What an immediate change does to a trial that runs: `keep` leaves its
+   * end where it is and charges nothing (Stripe `trial_end`, Dodo
+   * `do_not_bill`, Creem `proration-none`), `end` charges the new plan's
+   * first period now (Stripe `trial_end: now`, Dodo `full_immediately`),
+   * where `capabilities.endsTrial`. The adapter reads the subscription first:
+   * one no longer in its trial is settled as `proration` says. Polar's
+   * products hold their trials, and it decides the same by itself.
+   */
+  trial?: 'keep' | 'end'
 }
 
 /** What `refundOrder` takes. */
@@ -229,6 +241,8 @@ export interface UsageRecord {
   property?: string
   units: number
   at: number
+  /** What the spend said of itself. The meter's own `property` wins over a key of the same name. */
+  metadata?: Record<string, string | number | boolean>
 }
 
 /** What every adapter is built with. */
@@ -351,8 +365,9 @@ export interface BillingProvider {
    * Change the product. Answers the subscription as it is after the call,
    * which the caller applies like a refetch: the plan shows without waiting
    * for the delivery. A change whose payment is still pending (Stripe
-   * `pending_if_incomplete`) answers the subscription unchanged. On Stripe a
-   * running schedule is released only after the update succeeds, never before.
+   * `pending_if_incomplete`) is refused as `not_ready`, reason `not_paid`:
+   * the plan stays as it was. On Stripe a running schedule is released only
+   * after the change is made, never before.
    */
   changePlan: (input: ChangePlanInput) => Promise<ProviderSubscription>
   /** Take back a plan change scheduled for the period's end; answers the subscription unchanged when none is scheduled. */

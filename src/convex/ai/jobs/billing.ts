@@ -4,6 +4,7 @@ import { getBackendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
 import type { Reservation } from '../../billing/types/records.js'
 import { BILLING_METERS } from '../../billing/context.js'
+import { usageMetadata } from '../../billing/usage-metadata.js'
 import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput } from '../moderation.js'
 import { settledAmount } from '../metering.js'
@@ -271,18 +272,8 @@ export function createBilling(core: QueueCore) {
   return { billStep, chargeMade, requireRefundableMeter, billJob }
 }
 
-/** The billing provider's limits on a usage event's metadata: 50 keys, each of 40 characters at most, and string values of 500. */
-export const EVENT_METADATA = { keys: 50, keyLength: 40, valueLength: 500 }
-
 /** The keys the queue adds to every charge's metadata: `userId`, `job` and the meter's amount. */
 export const QUEUE_METADATA_KEYS = 3
-
-/**
- * A metadata key both a usage event and the job's billing step take: 1 to
- * 40 printable ASCII characters, the first neither `_` (the provider's own
- * keys) nor `$`.
- */
-export const METADATA_KEY = /^[\x20-\x23\x25-\x5E\x60-\x7E][\x20-\x7E]{0,39}$/
 
 /**
  * `job.charge`'s metadata, checked against what a usage event takes: an
@@ -294,21 +285,7 @@ export function checkedMetadata(metadata: Record<string, string>): Record<string
   if (typeof metadata !== 'object' || metadata === null || Array.isArray(metadata) || Object.values(metadata).some(value => typeof value !== 'string')) {
     throw new TypeError('[nuxt-backend] job.charge: `metadata` is an object of string values, such as `{ stripId }`.')
   }
-  const keys = Object.keys(metadata)
-  const most = EVENT_METADATA.keys - QUEUE_METADATA_KEYS
-  if (keys.length > most) {
-    throw new TypeError(`[nuxt-backend] job.charge: \`metadata\` has ${keys.length} keys, over the ${most} of your own a usage event takes: the billing provider takes ${EVENT_METADATA.keys}, and the queue adds \`userId\`, \`job\` and the meter's amount.`)
-  }
-  for (const key of keys) {
-    if (!METADATA_KEY.test(key)) {
-      throw new TypeError(`[nuxt-backend] job.charge: \`metadata\` key ${JSON.stringify(key)} is no key a usage event takes: 1 to ${EVENT_METADATA.keyLength} ASCII characters, not starting with \`_\` (the billing provider's own keys, such as \`_cost\` and \`_llm\`) or \`$\`.`)
-    }
-    const length = [...metadata[key]!].length
-    if (length > EVENT_METADATA.valueLength) {
-      throw new TypeError(`[nuxt-backend] job.charge: \`metadata.${key}\` is ${length} characters, over the ${EVENT_METADATA.valueLength} a usage event takes.`)
-    }
-  }
-  return { ...metadata }
+  return usageMetadata(metadata, 'job.charge', { keys: QUEUE_METADATA_KEYS, names: 'the queue adds `userId`, `job` and the meter\'s amount' })
 }
 
 /** The billing part, as {@link createBilling} builds it. */
