@@ -96,7 +96,7 @@ const ref = {
   flagCrime: makeFunctionReference<'mutation', { subject?: Subject, notice?: string, note?: string }, null>('admin:flagCrime'),
   getAppeal: makeFunctionReference<'query', { token: string }, Appeal | null>('admin:getAppeal'),
   appealDecision: makeFunctionReference<'mutation', { token: string, text: string }, null>('admin:appealDecision'),
-  decideAppeal: makeFunctionReference<'mutation', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, null>('admin:decideAppeal'),
+  decideAppeal: makeFunctionReference<'mutation', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, { restored: boolean }>('admin:decideAppeal'),
   createStrip: makeFunctionReference<'mutation', { idea: string, photo?: boolean }, string>('strips:createStrip'),
   uploadCopy: makeFunctionReference<'mutation', Record<string, never>, string>('strips:uploadCopy'),
 }
@@ -436,8 +436,13 @@ describe('appeals', () => {
     const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     expect(appeal).toMatchObject({ text: 'The fox is my own character.', subject: { table: 'strips', id }, described: { title: 'A fox' } })
     sent.length = 0
-    await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })
+    expect(await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })).toEqual({ restored: true })
     expect(restored).toEqual([id])
+    // A report dismissed later finds nothing left to show again.
+    await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'spam' })
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'dismiss', reason: 'Not spam.' })
+    expect(restored).toEqual([id])
+    sent.splice(1)
     expect(await strip(t, id)).toMatchObject({ hidden: false })
     expect(sent).toEqual([{ name: 'appealDecided', data: { email: 'ada@example.com', title: 'A fox', outcome: 'reversed', reason: 'It is the author\'s own character.' } }])
     expect(await t.query(ref.getAppeal, { token })).toMatchObject({ appeal: { status: 'reversed', reason: 'It is the author\'s own character.' } })
@@ -456,7 +461,7 @@ describe('appeals', () => {
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id }, reason: 'intimate', signature: 'Grace Hopper' }))
 
     const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
-    await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })
+    expect(await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })).toEqual({ restored: false })
     expect(restored).toEqual([])
     expect(await strip(t, id)).toMatchObject({ hidden: true })
     expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, reasons: { intimate: 1 }, deadline: expect.any(Number) })])
@@ -475,6 +480,69 @@ describe('appeals', () => {
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'The author showed it is their own.' })
     expect(restored).toEqual([id])
     expect(await author.mutation(ref.uploadCopy, {})).toEqual(expect.any(String))
+  })
+
+  describe('reversed while the thing is reported again', () => {
+    /** A photo removed with its copies on a signed request, its author's appeal waiting, and a new notice against it. */
+    async function reportedAgain() {
+      const t = testApp()
+      const author = await asUser(t)
+      const root = await asUser(t, { role: 'admin' })
+      const id = await author.mutation(ref.createStrip, { idea: 'A photo', photo: true })
+      const subject = { table: 'strips', id }
+      const decide = (action: 'hide' | 'dismiss', removeCopies?: boolean) => root.mutation(ref.decideReport, { subject, action, reason: 'Looked at.', ...(removeCopies ? { removeCopies } : {}) })
+      const report = () => t.action(ref.sendNotice, notice({ subject, reason: 'intimate', signature: 'Grace Hopper' }))
+      /** Appeal the latest decision that hid it, and have the appeal granted. */
+      const reverse = async () => {
+        const url = sent.findLast(mail => mail.name === 'contentRestricted')!.data.appealUrl as string
+        await t.mutation(ref.appealDecision, { token: url.slice(url.indexOf('#appeal=') + '#appeal='.length), text: 'It is my own photo.' })
+        const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
+        return root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own.' })
+      }
+      await report()
+      await decide('hide', true)
+      await report()
+      return { t, author, id, decide, report, reverse }
+    }
+
+    test('dismissing the new report shows it again and lets its bytes be uploaded, once', async () => {
+      const { t, author, id, decide, report, reverse } = await reportedAgain()
+      expect(await reverse()).toEqual({ restored: false })
+      expect(await refusal(author.mutation(ref.uploadCopy, {}))).toMatchObject({ code: 'invalid_input', data: { reason: 'removed_copy' } })
+      await decide('dismiss')
+      expect(await strip(t, id)).toMatchObject({ hidden: false })
+      expect(await author.mutation(ref.uploadCopy, {})).toEqual(expect.any(String))
+      await report()
+      await decide('dismiss')
+      expect(restored).toEqual([id])
+    })
+
+    test('hiding it again keeps it hidden, whatever is dismissed after, until that decision is reversed too', async () => {
+      const { t, author, id, decide, report, reverse } = await reportedAgain()
+      await reverse()
+      await decide('hide')
+      await report()
+      await decide('dismiss')
+      expect(await strip(t, id)).toMatchObject({ hidden: true })
+      expect(await reverse()).toEqual({ restored: true })
+      // The first decision blocked the bytes, and it was reversed as well.
+      expect(await author.mutation(ref.uploadCopy, {})).toEqual(expect.any(String))
+    })
+
+    test('dismissing it before the appeal is decided restores nothing: the decision that hid it stands', async () => {
+      const { t, id, decide, reverse } = await reportedAgain()
+      await decide('dismiss')
+      expect(await strip(t, id)).toMatchObject({ hidden: true })
+      expect(await reverse()).toEqual({ restored: true })
+    })
+
+    test('a thing deleted meanwhile leaves nothing to restore, and its reports can still be dismissed', async () => {
+      const { t, id, decide, reverse } = await reportedAgain()
+      await reverse()
+      await t.run(ctx => ctx.db.delete(id as never))
+      expect(await decide('dismiss')).toBeNull()
+      expect(restored).toEqual([])
+    })
   })
 
   test('a decision can no longer be appealed after six months', async () => {

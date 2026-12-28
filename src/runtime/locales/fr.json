@@ -1294,7 +1294,9 @@
         "appealText": "L’auteur a écrit",
         "uphold": "Maintenir la décision",
         "reverse": "L’annuler",
-        "appealDecided": "Décision prise. L’auteur a été prévenu."
+        "appealDecided": "Décision prise. L’auteur a été prévenu.",
+        "appealRestored": "Décision annulée. Le contenu est de nouveau affiché et l’auteur a été prévenu.",
+        "appealWithheld": "Décision annulée, et l’auteur a été prévenu. Le contenu est encore masqué. S’il a été signalé de nouveau, rejetez ces signalements pour l’afficher."
       },
       "waitlist": {
         "title": "Liste d’attente",

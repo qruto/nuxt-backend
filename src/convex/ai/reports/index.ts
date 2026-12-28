@@ -81,7 +81,12 @@ export interface ReportsOptions<DM extends GenericDataModel = GenericDataModel> 
   describe: (ctx: GenericQueryCtx<DM>, subject: ReportSubject<DM>) => Promise<DescribedSubject | null> | DescribedSubject | null
   /** Hide it from everyone, in the decision's mutation. */
   hide: (ctx: GenericMutationCtx<DM>, subject: ReportSubject<DM>) => Promise<unknown> | unknown
-  /** Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. */
+  /**
+   * Show it again, when an appeal reverses the decision that hid it. If it
+   * was reported again since, it runs once you dismiss those reports; if it
+   * was hidden again, that decision stands. Without it, reversing records
+   * the outcome and tells the author, and showing the content again is yours.
+   */
   restore?: (ctx: GenericMutationCtx<DM>, subject: ReportSubject<DM>) => Promise<unknown> | unknown
   /**
    * The thing a notice's link points at, for a notice sent without one
@@ -223,8 +228,8 @@ export interface ReportsApi {
   closeReports: RegisteredMutation<'internal', CloseArgs, Promise<null>>
   /** Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. */
   flagCrime: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, note?: string }, Promise<null>>
-  /** Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. */
-  decideAppeal: RegisteredMutation<'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, Promise<null>>
+  /** Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. Answers whether the content was `restored`: not while it is reported or hidden again, nor without `restore`. */
+  decideAppeal: RegisteredMutation<'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, Promise<{ restored: boolean }>>
 }
 
 /** The longest text each field keeps. */
@@ -246,6 +251,7 @@ interface ReportRefs {
     removal: boolean
     notice: boolean
     more: boolean
+    restore: boolean
   } | null>
   closeDecided: FunctionReference<'mutation', 'internal', Covered & { decision: string }, { action: 'hidden' | 'dismissed', reason: string, notifiers: Decided['notifiers'], closed: number, more: boolean } | null>
   flagCrime: FunctionReference<'mutation', 'internal', { subject?: { table: string, id: string }, notice?: string, by: string, note?: string }, boolean>
@@ -707,6 +713,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
       const decided = await ctx.runMutation(refs.decide, { ...target, action, reason, ground, by: adminId, ...await appealFields(described, appealToken) })
       if (!decided) throw backendError('invalid_input', { field: subject ? 'subject' : 'notice' }, '[nuxt-backend] decideReport: nothing open to decide there.')
       await removeFiles(ctx, files, decided)
+      if (decided.restore) await restoreSubject(ctx, subject)
       await tellDecision(ctx, { decided, described, action, reason, ground, appealToken })
       if (decided.more) await closeMore(ctx, { decision: decided.decisionId, hinted: target.hinted, notices: target.notices, url: described?.url })
       await record(ctx, decidedEvent(subject, described, { action, ground, reports: decided.reports, reason }))
@@ -749,6 +756,14 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     const id = normalized(ctx, subject)
     if (!id) throw backendError('invalid_input', { field: 'subject' }, `[nuxt-backend] decideReport: nothing of '${subject.table}' has that id.`)
     await options.hide(ctx, id)
+  }
+
+  /** Run the app's `restore` on a subject; `false` without one, or when the row is gone. */
+  async function restoreSubject(ctx: GenericMutationCtx<GenericDataModel>, subject: { table: string, id: string } | undefined | null): Promise<boolean> {
+    const id = subject ? normalized(ctx, subject) : null
+    if (!id || !options.restore || !await ctx.db.get(id.table, id.id)) return false
+    await options.restore(ctx, id)
+    return true
   }
 
   /** Email a decision's outcome to each notifier (Art. 16(5)), once an address. */
@@ -804,15 +819,14 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   const decideAppeal = fn.mutation('decideAppeal', {
     policy: { access: 'admin', recentSignIn: true },
     args: { appealId: v.string(), outcome: v.union(v.literal('uphold'), v.literal('reverse')), reason: v.string() },
-    returns: v.null(),
+    returns: v.object({ restored: v.boolean() }),
     handler: async (ctx, args) => {
       const adminId = await callerId(ctx)
       const reason = text(args.reason, 'reason', true)!
       const outcome = args.outcome === 'reverse' ? 'reversed' as const : 'upheld' as const
       const decided = await ctx.runMutation(refs.decideAppeal, { appeal: args.appealId, outcome, reason, by: adminId })
       if (!decided) throw backendError('invalid_input', { field: 'appealId' }, '[nuxt-backend] decideAppeal: no open appeal has that id.')
-      const id = decided.subject ? normalized(ctx, decided.subject) : null
-      if (decided.restore && id && options.restore) await options.restore(ctx, id)
+      const restored = decided.restore && await restoreSubject(ctx, decided.subject)
       const described = decided.subject ? await describe(ctx, decided.subject) : null
       const authorEmail = decided.authorId ? await addressOf(ctx, decided.authorId) : null
       if (authorEmail) {
@@ -824,7 +838,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
         ...(decided.subject ? { targetId: decided.subject.id } : {}),
         data: { outcome, reason: trailText(reason) },
       })
-      return null
+      return { restored }
     },
   })
 

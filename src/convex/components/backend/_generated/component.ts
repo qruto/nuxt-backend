@@ -7487,6 +7487,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           }>;
           removal: boolean;
           reports: number;
+          restore: boolean;
         } | null,
         Name
       >;

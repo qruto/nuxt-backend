@@ -318,6 +318,7 @@ export const reportTables = {
     appealTokenHash: v.optional(v.string()),
   })
     .index('subject', ['subject'])
+    .index('subject_action', ['subject', 'action'])
     .index('appealTokenHash', ['appealTokenHash'])
     .index('by', ['by'])
     .index('authorId', ['authorId'])
@@ -327,6 +328,8 @@ export const reportTables = {
     /** What the author wrote; absent once the author was erased. */
     text: v.optional(v.string()),
     status: v.union(v.literal('open'), v.literal('upheld'), v.literal('reversed')),
+    /** Reversed while the content was reported or hidden again, so it was not shown again: dismissing those reports shows it. */
+    withheld: v.optional(v.boolean()),
     reason: v.optional(v.string()),
     by: v.optional(v.string()),
     createdAt: v.number(),

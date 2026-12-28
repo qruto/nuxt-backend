@@ -1294,7 +1294,9 @@
         "appealText": "Die verfassende Person schrieb",
         "uphold": "Entscheidung beibehalten",
         "reverse": "Aufheben",
-        "appealDecided": "Entschieden. Die verfassende Person wurde benachrichtigt."
+        "appealDecided": "Entschieden. Die verfassende Person wurde benachrichtigt.",
+        "appealRestored": "Aufgehoben. Der Inhalt wird wieder angezeigt, und die verfassende Person wurde benachrichtigt.",
+        "appealWithheld": "Aufgehoben, und die verfassende Person wurde benachrichtigt. Der Inhalt ist noch ausgeblendet. Wurde er erneut gemeldet, weisen Sie diese Meldungen zurück, um ihn anzuzeigen."
       },
       "waitlist": {
         "title": "Warteliste",

@@ -295,7 +295,7 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "fc9c31fdfbac0106",
-      "returns": "bcde375ebd4cbacf",
+      "returns": "1eab3411d4884810",
       "policy": {
         "access": "admin",
         "recentSignIn": true

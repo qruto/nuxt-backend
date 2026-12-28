@@ -1294,7 +1294,9 @@
         "appealText": "The author wrote",
         "uphold": "Keep the decision",
         "reverse": "Reverse it",
-        "appealDecided": "Decided. The author was told."
+        "appealDecided": "Decided. The author was told.",
+        "appealRestored": "Reversed. The content is shown again, and the author was told.",
+        "appealWithheld": "Reversed, and the author was told. The content is still hidden. If it was reported again, dismiss those reports to show it."
       },
       "waitlist": {
         "title": "Waitlist",

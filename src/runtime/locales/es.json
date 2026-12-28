@@ -1294,7 +1294,9 @@
         "appealText": "El autor escribió",
         "uphold": "Mantener la decisión",
         "reverse": "Revocarla",
-        "appealDecided": "Resuelto. Se avisó al autor."
+        "appealDecided": "Resuelto. Se avisó al autor.",
+        "appealRestored": "Revocada. El contenido vuelve a mostrarse y se avisó al autor.",
+        "appealWithheld": "Revocada, y se avisó al autor. El contenido sigue oculto. Si lo denunciaron de nuevo, desestima esas denuncias para mostrarlo."
       },
       "waitlist": {
         "title": "Lista de espera",

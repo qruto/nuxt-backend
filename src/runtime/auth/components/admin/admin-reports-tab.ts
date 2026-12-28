@@ -22,7 +22,7 @@ interface ReportsAdminRefs {
   getAdminReports?: FunctionReference<'query', 'public', Record<string, never>, AdminReports>
   decideReport?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms', removeCopies?: boolean }, null>
   flagCrime?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, note?: string }, null>
-  decideAppeal?: FunctionReference<'mutation', 'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, null>
+  decideAppeal?: FunctionReference<'mutation', 'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, { restored: boolean }>
 }
 
 /** What one decision form holds: the reason written for it, its ground, and whether hiding also deletes every identical copy. */
@@ -116,11 +116,12 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
   async function judgeAppeal(appealId: string, outcome: 'uphold' | 'reverse') {
     const form = draft({ notice: `appeal:${appealId}` })
     if (!form.reason.trim()) return
+    let restored = false
     await change(`${outcome}:${appealId}`, async () => {
       if (!decideAppeal) throw missing('decideAppeal')
-      await decideAppeal({ appealId, outcome, reason: form.reason })
+      restored = (await decideAppeal({ appealId, outcome, reason: form.reason })).restored
       drafts.delete(keyOf({ notice: `appeal:${appealId}` }))
-    }, () => t('reports.appealDecided'))
+    }, () => t(outcome === 'uphold' ? 'reports.appealDecided' : restored ? 'reports.appealRestored' : 'reports.appealWithheld'))
   }
 
   const date = (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)

@@ -39,6 +39,9 @@ const UNPLACED_BYTES = 2 * MIB
 export const CLOSE_BATCH = 50
 const CLOSE_BYTES = 2 * MIB
 
+/** The most decisions that hid one subject whose blocks one reversal looks through. */
+const DECISIONS_LIFTED = 20
+
 const vSubject = v.object({ table: v.string(), id: v.string() })
 const vNotifier = v.object({ name: v.optional(v.string()), email: v.optional(v.string()), locale: v.optional(v.string()) })
 const vCrime = v.object({ at: v.number(), by: v.string(), note: v.optional(v.string()) })
@@ -273,7 +276,7 @@ export const reportsConsole = query({
 /** Who to tell the outcome of what one transaction closed: each notifier with an address. */
 const vNotifiers = v.array(v.object({ email: v.string(), name: v.optional(v.string()), locale: v.optional(v.string()), url: v.optional(v.string()) }))
 
-/** What the app acts on after a decision: whether an intimate-image removal request was among what it covers, whether any notice was, how many reports it closed or will, who to tell so far, and whether more wait for `closeDecided`. */
+/** What the app acts on after a decision: whether an intimate-image removal request was among what it covers, whether any notice was, how many reports it closed or will, who to tell so far, whether more wait for `closeDecided`, and whether the content is shown again. */
 const vDecided = v.object({
   decisionId: v.string(),
   reports: v.number(),
@@ -281,6 +284,7 @@ const vDecided = v.object({
   removal: v.boolean(),
   notice: v.boolean(),
   more: v.boolean(),
+  restore: v.boolean(),
 })
 
 /** Whether it is an intimate-image removal request: the public form's notice, which it takes only signed. A one-click report asks for no removal. */
@@ -367,6 +371,39 @@ async function decideSubject(ctx: MutationCtx, subject: { table: string, id: str
     removal: rows.some(isRemovalRequest) || (more && await waitsForRemoval(ctx, row, placed, since)),
     notice: rows.some(row => row.kind === 'notice'),
     more,
+    restore: decision.action === 'dismissed' && await releaseWithheld(ctx, row),
+  }
+}
+
+/**
+ * Whether dismissing a subject's reports shows its content again: the last
+ * decision that hid it was reversed on appeal, and only those reports kept
+ * it hidden. Once: the blocks on its files' bytes are lifted with it.
+ */
+async function releaseWithheld(ctx: MutationCtx, subject: Doc<'reportSubjects'>): Promise<boolean> {
+  const hidden = await ctx.db.query('reportDecisions').withIndex('subject_action', q => q.eq('subject', subject._id).eq('action', 'hidden')).order('desc').first()
+  const appeal = hidden ? await appealAgainst(ctx, hidden) : null
+  if (!hidden || !appeal?.withheld) return false
+  await ctx.db.patch('reportAppeals', appeal._id, { withheld: undefined })
+  await liftBlocks(ctx, hidden)
+  return true
+}
+
+/** The appeal against a decision: `fileAppeal` lets one through. */
+function appealAgainst(ctx: QueryCtx, decision: Doc<'reportDecisions'>): Promise<Doc<'reportAppeals'> | null> {
+  return ctx.db.query('reportAppeals').withIndex('decision', q => q.eq('decision', decision._id)).first()
+}
+
+/**
+ * Let the bytes a reversed decision removed be uploaded again. The same
+ * bytes are blocked once, by the first decision that removed them, so the
+ * blocks of the subject's earlier reversed decisions go too.
+ */
+async function liftBlocks(ctx: MutationCtx, reversed: Doc<'reportDecisions'>): Promise<void> {
+  const hidden = reversed.subject ? await ctx.db.query('reportDecisions').withIndex('subject_action', q => q.eq('subject', reversed.subject).eq('action', 'hidden')).order('desc').take(DECISIONS_LIFTED) : [reversed]
+  for (const decision of hidden) {
+    if (decision._id !== reversed._id && (await appealAgainst(ctx, decision))?.status !== 'reversed') continue
+    for (const blocked of await ctx.db.query('blockedFiles').withIndex('decision', q => q.eq('decision', decision._id)).take(100)) await ctx.db.delete('blockedFiles', blocked._id)
   }
 }
 
@@ -404,7 +441,7 @@ export const decide = mutation({
     if (!row) return null
     await closeReports(ctx, [row], { action, at })
     const decisionId = await ctx.db.insert('reportDecisions', { notice: row._id, action, reason, ground, by, at })
-    return { decisionId, reports: 1, notifiers: notifierOf(row), removal: isRemovalRequest(row), notice: true, more: false }
+    return { decisionId, reports: 1, notifiers: notifierOf(row), removal: isRemovalRequest(row), notice: true, more: false, restore: false }
   },
 })
 
@@ -522,8 +559,9 @@ async function actedOnSince(ctx: QueryCtx, subject: Doc<'reportSubjects'> | null
  * nothing but marks the subject decided the other way, while the decision
  * is its latest and nothing reopened it. Reversing a removal lifts the
  * block it put on its files' bytes, unless the subject was reported or
- * hidden again since. Answers what the app needs to restore the content
- * and tell the author; `null` for an appeal that is not open.
+ * hidden again since: then dismissing those reports does. Answers what the
+ * app needs to restore the content and tell the author; `null` for an
+ * appeal that is not open.
  */
 export const decideAppeal = mutation({
   args: { appeal: v.string(), outcome: v.union(v.literal('upheld'), v.literal('reversed')), reason: v.string(), by: v.string() },
@@ -541,16 +579,14 @@ export const decideAppeal = mutation({
     const decision = await ctx.db.get('reportDecisions', appeal.decision)
     if (!decision) return null
     const now = Date.now()
-    await ctx.db.patch('reportAppeals', appeal._id, { status: outcome, reason, by, closedAt: now })
     const subject = decision.subject ? await ctx.db.get('reportSubjects', decision.subject) : null
     const reversed = outcome === 'reversed'
     if (subject && reversed && subject.decisionId === decision._id && subject.status !== 'open') {
       await ctx.db.patch('reportSubjects', subject._id, { status: decision.action === 'hidden' ? 'dismissed' : 'hidden', updatedAt: now })
     }
     const restore = reversed && decision.action === 'hidden' && !await actedOnSince(ctx, subject, decision)
-    if (restore) {
-      for (const blocked of await ctx.db.query('blockedFiles').withIndex('decision', q => q.eq('decision', decision._id)).take(100)) await ctx.db.delete('blockedFiles', blocked._id)
-    }
+    await ctx.db.patch('reportAppeals', appeal._id, { status: outcome, reason, by, closedAt: now, ...(reversed && decision.action === 'hidden' && !restore ? { withheld: true } : {}) })
+    if (restore) await liftBlocks(ctx, decision)
     return { action: decision.action, subject: subject ? { table: subject.table, id: subject.subjectId } : null, authorId: authorOf(decision), restore }
   },
 })

@@ -694,6 +694,8 @@ const ADMIN_LABELS = {
     uphold: 'Keep the decision',
     reverse: 'Reverse it',
     appealDecided: 'Decided. The author was told.',
+    appealRestored: 'Reversed. The content is shown again, and the author was told.',
+    appealWithheld: 'Reversed, and the author was told. The content is still hidden. If it was reported again, dismiss those reports to show it.',
   },
   // The Waitlist tab: waiting people, admitted in waves.
   waitlist: {

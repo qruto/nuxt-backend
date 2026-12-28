@@ -1494,6 +1494,8 @@
   "admin.reports.uphold": [],
   "admin.reports.reverse": [],
   "admin.reports.appealDecided": [],
+  "admin.reports.appealRestored": [],
+  "admin.reports.appealWithheld": [],
   "report.page.title": [],
   "report.intro": [],
   "report.url": [],

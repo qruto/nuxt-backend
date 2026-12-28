@@ -26,8 +26,8 @@ const HOUR = 60 * 60 * 1000
 const notice = { id: 'n1', kind: 'notice', reason: 'intimate', details: 'This is me, shared without my consent.', url: 'https://app.example.com/strips/s1', notifier: { name: 'Grace Hopper', email: 'grace@example.com' }, signature: 'Grace Hopper', crime: null, createdAt: Date.now() - HOUR }
 const reports = {
   subjects: [
-    { subject: { table: 'strips', id: 's1' }, described: { title: 'A beach photo', url: '/strips/s1', authorId: 'u1' }, author: { id: 'u1', email: 'ada@example.com' }, open: 2, reasons: { intimate: 1, sexual: 1 }, notices: [notice], deadline: Date.now() + 47 * HOUR, crime: null, updatedAt: Date.now() },
-    { subject: { table: 'strips', id: 's2' }, described: null, author: null, open: 1, reasons: { spam: 1 }, notices: [], deadline: null, crime: { at: Date.now(), by: 'admin-1' }, updatedAt: Date.now() },
+    { subject: { table: 'strips', id: 's1' }, described: { title: 'A beach photo', url: '/strips/s1', authorId: 'u1' }, author: { id: 'u1', email: 'ada@example.com' }, open: 2, reasons: { intimate: 1, sexual: 1 }, notices: [notice], more: true, deadline: Date.now() + 47 * HOUR, crime: null, updatedAt: Date.now() },
+    { subject: { table: 'strips', id: 's2' }, described: null, author: null, open: 1, reasons: { spam: 1 }, notices: [], more: false, deadline: null, crime: { at: Date.now(), by: 'admin-1' }, updatedAt: Date.now() },
   ],
   notices: [],
   appeals: [{ id: 'a1', text: 'It is my own photo.', createdAt: Date.now(), decision: { action: 'hidden', reason: 'Nudity.', at: Date.now() - HOUR }, subject: { table: 'strips', id: 's3' }, described: { title: 'Self-portrait' } }],
@@ -37,7 +37,9 @@ describe('the Reports tab', () => {
   it('lists intimate-image requests with their deadline and sends each decision with its reason', async () => {
     const backend = mockBackend({ user: { role: 'admin' } })
     backend.stub('backend:getAdminReports', () => reports)
-    for (const name of ['backend:decideReport', 'backend:flagCrime', 'backend:decideAppeal'] as const) backend.stub(name, () => null)
+    for (const name of ['backend:decideReport', 'backend:flagCrime'] as const) backend.stub(name, () => null)
+    let restored = false
+    backend.stub('backend:decideAppeal', () => ({ restored }))
 
     const tab = await mountSuspended(AdminReports, { props: { confirm: () => true } })
     await flushPromises()
@@ -49,6 +51,8 @@ describe('the Reports tab', () => {
     expect(text).toContain('From Grace Hopper, grace@example.com')
     expect(text).toContain('Signed by Grace Hopper')
     expect(text).toContain('This content is gone.')
+    // Only where more reports are open than the tab read.
+    expect(tab.findAll('[data-admin="reports-more"]').map(item => item.text())).toEqual(['Not every report is shown here. Your decision closes them all.'])
     expect(text).toContain('Flagged for the authorities')
     expect(text).toContain('Appeal against hiding "Self-portrait"')
 
@@ -72,6 +76,13 @@ describe('the Reports tab', () => {
     await appeal.find('[data-admin="reports-reverse"]').trigger('click')
     await flushPromises()
     expect(backend.callsTo('backend:decideAppeal')).toEqual([{ appealId: 'a1', outcome: 'reverse', reason: 'It is the author\'s own.' }])
+    // It says whether the content is back, since a report that came later keeps it hidden.
+    expect(tab.text()).toContain('The content is still hidden.')
+    restored = true
+    await appeal.find('textarea').setValue('It is the author\'s own.')
+    await appeal.find('[data-admin="reports-reverse"]').trigger('click')
+    await flushPromises()
+    expect(tab.text()).toContain('Reversed. The content is shown again, and the author was told.')
   })
 
   it('sorts an intimate-image request it could not place among the reported content by its deadline, and marks it handled', async () => {
