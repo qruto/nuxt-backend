@@ -4118,6 +4118,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           os?: string;
           recovery: boolean;
           sessionId?: string;
+          sessionIds?: Array<string>;
         }>,
         Name
       >;

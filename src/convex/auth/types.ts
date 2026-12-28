@@ -335,8 +335,10 @@ export interface SignInAlert {
   os?: string
   /** It signed in with the account's recovery code, which always counts as a new device. */
   recovery: boolean
-  /** The session it opened: compare with `listSessions` to sign it out while it lasts. */
+  /** The session it opened. */
   sessionId?: string
+  /** Every session the device opened from then on, that one first: compare with `listSessions` to sign the device out while they last. */
+  sessionIds?: string[]
 }
 
 /** One of the caller's device sessions, as `listSessions` returns it. */

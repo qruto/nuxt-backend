@@ -45,6 +45,9 @@ const LAST_SEEN_GRANULARITY_MS = 60 * 60 * 1000
 /** The most alerts the Alerts section lists. */
 const ALERTS_MAX = 10
 
+/** The most sessions an alerted device's row names. */
+const DEVICE_SESSIONS_MAX = 20
+
 const vSeen = v.object({
   /** The sign-in is news: record the event and the in-app notice. */
   alert: v.boolean(),
@@ -75,14 +78,37 @@ function alertFields(args: SeeArgs, now: number) {
 }
 
 /**
+ * The sessions an alerted device opened, with this sign-in's: the Alerts
+ * section signs the device out of all of them. Past the bound, sessions
+ * that ended leave first, then the oldest.
+ */
+async function withSession(ctx: MutationCtx, sessionIds: string[], args: SeeArgs): Promise<{ sessionIds?: string[] }> {
+  if (!args.sessionId) return {}
+  const all = [...sessionIds.filter(id => id !== args.sessionId), args.sessionId]
+  if (all.length <= DEVICE_SESSIONS_MAX) return { sessionIds: all }
+  const lasts = await Promise.all(all.map(async (id) => {
+    const row = ctx.db.normalizeId('session', id)
+    return id === args.sessionId || (row !== null && await ctx.db.get('session', row) !== null)
+  }))
+  return { sessionIds: all.filter((_, at) => lasts[at]).slice(-DEVICE_SESSIONS_MAX) }
+}
+
+/** The sessions of an alerted device's row; one written before the list was kept names its alert's alone. */
+const sessionsOf = (row: Doc<'knownDevices'>) => row.sessionIds ?? (row.sessionId ? [row.sessionId] : [])
+
+/**
  * A known device signed in again: refresh when it was last seen, at most
  * hourly. A recovery on it is news all the same; the recovery email tells
- * of it, so none goes from here.
+ * of it, so none goes from here. A device that was alerted also keeps the
+ * session this sign-in opened.
  */
 async function seeKnown(ctx: MutationCtx, known: Doc<'knownDevices'>, args: SeeArgs, now: number) {
   const recovery = args.recovery === true
   const stale = now - known.lastSeenAt >= LAST_SEEN_GRANULARITY_MS
-  if (recovery) await ctx.db.patch('knownDevices', known._id, { ...alertFields(args, now), recovery: true, lastSeenAt: now })
+  const alerted = known.alertedAt !== undefined
+  const sessions = recovery || alerted ? await withSession(ctx, alerted ? sessionsOf(known) : [], args) : {}
+  if (recovery) await ctx.db.patch('knownDevices', known._id, { ...alertFields(args, now), ...sessions, recovery: true, lastSeenAt: now })
+  else if (sessions.sessionIds) await ctx.db.patch('knownDevices', known._id, { ...sessions, lastSeenAt: now })
   else if (stale) await ctx.db.patch('knownDevices', known._id, { lastSeenAt: now })
   return { alert: recovery, email: false }
 }
@@ -104,7 +130,7 @@ async function seeNew(ctx: MutationCtx, args: SeeArgs, now: number) {
     ...(args.os ? { os: args.os } : {}),
     firstSeenAt: now,
     lastSeenAt: now,
-    ...(alert ? alertFields(args, now) : {}),
+    ...(alert ? { ...alertFields(args, now), ...await withSession(ctx, [], args) } : {}),
     ...(recovery ? { recovery: true } : {}),
     ...(email ? { emailedAt: now } : {}),
   })
@@ -180,7 +206,7 @@ export const alerts = query({
       ...(row.browser ? { browser: row.browser } : {}),
       ...(row.os ? { os: row.os } : {}),
       recovery: row.recovery === true,
-      ...(row.sessionId ? { sessionId: row.sessionId } : {}),
+      ...(row.sessionId ? { sessionId: row.sessionId, sessionIds: sessionsOf(row) } : {}),
     }))
   },
 })

@@ -81,7 +81,7 @@ export const ACCOUNT_DATA_SOURCES = {
     capability: 'auth',
     where: 'component',
     tables: ['knownDevices'],
-    holds: 'The devices the account signed in from, for new-device alerts: a keyed hash of each device\'s browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, and whether its first sign-in was alerted.',
+    holds: 'The devices the account signed in from, for new-device alerts: a keyed hash of each device\'s browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, whether its first sign-in was alerted, and the ids of the sessions an alerted device opened.',
     keyedBy: ['account'],
     erasure: 'deleted',
     erasureNote: 'Every device of the account is removed.',

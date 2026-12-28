@@ -224,6 +224,8 @@ export const deviceTables = {
     emailedAt: v.optional(v.number()),
     /** The session its alert's sign-in opened, so the Alerts section can sign it out. */
     sessionId: v.optional(v.string()),
+    /** Every session the device opened from its alert on, oldest first and bounded, so all of them can be signed out. */
+    sessionIds: v.optional(v.array(v.string())),
   })
     .index('userId_fingerprint', ['userId', 'fingerprint'])
     .index('userId_device_emailedAt', ['userId', 'device', 'emailedAt'])

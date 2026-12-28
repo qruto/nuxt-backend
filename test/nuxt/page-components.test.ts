@@ -2361,6 +2361,21 @@ describe('SecuritySettings', () => {
     wrapper.unmount()
   })
 
+  it('signs an alerted device out of every session it opened, not only its first', async () => {
+    signInAlerts.value = [{ at: Date.parse('2026-01-03'), browser: 'Firefox', os: 'Windows', recovery: false, sessionId: 's-gone', sessionIds: ['s-gone', 's-other', 's-again'] }]
+    const before = sessions.sessions.value
+    sessions.sessions.value = [...before, { id: 's-again', userAgent: 'Firefox/142.0 Windows', createdAt: Date.parse('2026-01-04'), current: false }]
+    sessions.revoke.mockClear()
+    const wrapper = mount(SecuritySettings, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('[data-security="alert-revoke"]').trigger('click')
+    await flushPromises()
+    expect(sessions.revoke.mock.calls).toEqual([['s-other'], ['s-again']])
+    wrapper.unmount()
+    signInAlerts.value = []
+    sessions.sessions.value = before
+  })
+
   it('turns passkey-only on and shows the recovery code once, then lets codes back in', async () => {
     const wrapper = mount(SecuritySettings, { attachTo: document.body })
     await flushPromises()
