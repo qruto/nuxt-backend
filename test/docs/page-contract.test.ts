@@ -39,6 +39,8 @@ describe('house style', () => {
     expect(wordy('a.md', page('One. '.repeat(6).trim(), `- ${'One. '.repeat(6).trim()}`))).toEqual(['4: a paragraph of 6 sentences'])
     expect(wordy('a.md', page('It is very fast, and the law says "simple means".'))).toEqual(['4: "very"'])
     expect(wordy('a.md', page(...fence(35), ...fence(36)))).toEqual(['41: a sample of 36 lines'])
+    expect(wordy('a.md', page('```ts', 'x()', '````', words(31)))).toEqual(['7: a sentence of 31 words'])
+    expect(wordy('a.md', page('````md', '```', words(31)))).toEqual(['4: a sample that never closes'])
     expect(wordy('a.md', page('<!-- generated:x (y) -->', words(31), ...fence(36), '<!-- /generated:x -->'))).toEqual([])
   })
 

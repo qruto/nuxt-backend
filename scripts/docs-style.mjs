@@ -101,6 +101,7 @@ export function styled(file, text) {
 
 /** What is too long, or filler, in one line of prose: a paragraph, or a list item. */
 function proseFindings(line) {
+  if (/^\s*(?:[|#<]|::|[a-z-]+: )/.test(line)) return []
   const text = line.replace(/`[^`]*`/g, 'x').replace(/\]\([^)]*\)/g, ']').replace(/\*\*/g, '')
   const item = /^\s*(?:[-*]|\d+\.)\s+/.exec(text)?.[0] ?? ''
   const sentences = text.slice(item.length).split(/(?<=[.!?:])\s+(?=[A-Z`x[*])/)
@@ -111,31 +112,41 @@ function proseFindings(line) {
   ]
 }
 
-/**
- * What a hand-written page asks its reader to take in at once: sentences,
- * paragraphs and samples over LIMITS, and filler words, as `<line>: <what>`.
- * Tables, headings, components and generated regions are left alone.
- */
-export function wordy(file, text) {
-  if (!file.endsWith('.md') || QUOTED.some(pattern => pattern.test(`/${file}`))) return []
-  const lines = text.split('\n')
-  const found = []
+/** What is wrong with a code sample of so many lines; `Infinity` for a fence that never closes. */
+function sampleFindings(length) {
+  if (length === Infinity) return ['a sample that never closes']
+  return length > LIMITS.sample ? [`a sample of ${length} lines`] : []
+}
+
+/** The hand-written lines of a page with their numbers, a code sample as one line and its `length`. */
+function* handWritten(lines) {
   let generated = false
   for (let index = lines.indexOf('---', 1) + 1; index < lines.length; index++) {
     const line = lines[index]
+    const at = index + 1
     if (line.startsWith('<!-- generated:')) generated = true
-    else if (line.startsWith('<!-- /generated:')) generated = false
+    if (line.startsWith('<!-- /generated:')) generated = false
     const fence = /^\s*(`{3,})/.exec(line)?.[1]
     if (fence) {
-      const end = lines.findIndex((each, at) => at > index && each.trim() === fence)
-      if (!generated && end - index - 1 > LIMITS.sample) found.push(`${index + 1}: a sample of ${end - index - 1} lines`)
-      index = end
+      const close = lines.slice(at).findIndex(each => /^\s*`+\s*$/.test(each) && each.trim().length >= fence.length)
+      index = close === -1 ? Infinity : at + close
     }
-    else if (!generated && !/^\s*(?:[|#<]|::|[a-z-]+: )/.test(line)) {
-      found.push(...proseFindings(line).map(what => `${index + 1}: ${what}`))
-    }
+    if (!generated) yield { at, line, length: fence && index - at }
   }
-  return found
+}
+
+/**
+ * What a hand-written page asks its reader to take in at once: sentences,
+ * paragraphs and samples over LIMITS, and filler words, as `<line>: <what>`.
+ * A paragraph is one line, as everywhere in the docs. Tables, headings,
+ * components and generated regions are left alone.
+ */
+export function wordy(file, text) {
+  if (!file.endsWith('.md') || QUOTED.some(pattern => pattern.test(`/${file}`))) return []
+  return [...handWritten(text.split('\n'))].flatMap(({ at, line, length }) => {
+    const found = length === undefined ? proseFindings(line) : sampleFindings(length)
+    return found.map(what => `${at}: ${what}`)
+  })
 }
 
 /**

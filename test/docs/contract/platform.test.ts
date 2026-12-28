@@ -84,7 +84,8 @@ describe('the errors reference', () => {
   // its own OAuth-style body, which names none.
   it('names every default limit a rate_limited refusal can carry', () => {
     const page = read('website/content/docs/10.reference/08.backend/5.errors.md')
-    const list = page.slice(page.indexOf('A `rate_limited` from a package limit')).split('\n\nThe package counts these itself')[0]!
+    const [list, rest] = page.slice(page.indexOf('A `rate_limited` from a package limit')).split('\n\nThe package counts these itself')
+    expect(rest, 'the list ends where the package\'s own counts begin').toBeDefined()
     for (const name of Object.keys(DEFAULT_LIMITS).filter(name => name !== 'mcp')) expect(list, name).toContain(`\`${name}\``)
   })
 })
