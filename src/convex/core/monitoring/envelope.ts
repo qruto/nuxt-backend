@@ -283,6 +283,16 @@ export function scrubFields<Fields extends Record<string, unknown>>(fields: Fiel
   return scrubValue(fields) as Fields
 }
 
+/**
+ * Whether a request header says where the visitor is: an address the proxies
+ * in front of the app add (`forwarded`, `x-forwarded-for`, `x-real-ip`,
+ * `cf-connecting-ip`) or a place looked up from it (`x-vercel-ip-city`,
+ * `cf-ipcountry`, `x-nf-geo`).
+ */
+export function isVisitorHeader(name: string): boolean {
+  return /^forwarded$|[-_]for$|(?:^|[-_])(?:ip|geo)|city|country|region|latitude|longitude|postal|timezone/i.test(name)
+}
+
 /** The parts of an event the scrubbing reads: Sentry's event shape, loosely. */
 export interface ScrubbableEvent {
   message?: unknown
@@ -294,23 +304,28 @@ export interface ScrubbableEvent {
   contexts?: Record<string, unknown>
 }
 
+/** A request scrubbed, without its cookies, its body and the headers that say where the visitor is. */
+function scrubRequest(request: Record<string, unknown>): Record<string, unknown> {
+  const { cookies: _cookies, data: _data, headers, ...rest } = request
+  if (!headers || typeof headers !== 'object') return scrubFields(rest)
+  return scrubFields({ ...rest, headers: Object.fromEntries(Object.entries(headers).filter(([name]) => !isVisitorHeader(name))) })
+}
+
 /**
  * An event with personal data and secrets removed before it leaves:
  * {@link scrubText} on its message, its exceptions' messages, its request,
- * its breadcrumbs, its extra data and its contexts; a request's cookies and
- * its body dropped, and every field whose name says it is a secret (a
- * header, a parameter) replaced; and of its user, the id alone (no address,
- * name or IP address). Changes the event in place and returns it.
+ * its breadcrumbs, its extra data and its contexts; a request's cookies, its
+ * body and its headers that say where the visitor is dropped, and every
+ * field whose name says it is a secret (a header, a parameter) replaced; and
+ * of its user, the id alone (no address, name or IP address). Changes the
+ * event in place and returns it.
  */
 export function scrubEvent<Event extends ScrubbableEvent>(event: Event): Event {
   if (typeof event.message === 'string') event.message = scrubText(event.message)
   for (const exception of event.exception?.values ?? []) {
     if (exception.value) exception.value = scrubText(exception.value)
   }
-  if (event.request) {
-    const { cookies: _cookies, data: _data, ...request } = event.request
-    event.request = scrubValue(request) as Record<string, unknown>
-  }
+  if (event.request) event.request = scrubRequest(event.request)
   if (event.breadcrumbs) event.breadcrumbs = event.breadcrumbs.map(crumb => scrubValue(crumb) as Record<string, unknown>)
   if (event.extra) event.extra = scrubValue(event.extra) as Record<string, unknown>
   if (event.contexts) event.contexts = scrubValue(event.contexts) as Record<string, unknown>

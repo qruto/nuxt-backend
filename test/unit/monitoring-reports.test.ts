@@ -353,6 +353,18 @@ describe('scrubbing', () => {
     expect(SCRUBBING).not.toHaveProperty('beforeSendTransaction')
   })
 
+  // What Vercel, Cloudflare, Netlify, Fly and a plain proxy add to a request.
+  const WHEREABOUTS = ['x-forwarded-for', 'x-real-ip', 'forwarded', 'x-vercel-forwarded-for', 'x-vercel-proxied-for', 'x-vercel-ip-city', 'x-vercel-ip-latitude', 'x-vercel-ip-timezone', 'cf-connecting-ip', 'cf-connecting-ipv6', 'cf-ipcountry', 'cf-iplongitude', 'x-nf-client-connection-ip', 'x-nf-geo', 'fly-client-ip', 'true-client-ip', 'X-Forwarded-For']
+  const KEPT = { 'accept': 'text/html', 'user-agent': 'Mozilla/5.0', 'content-type': 'application/json', 'content-length': '12', 'x-forwarded-host': 'app.test', 'x-forwarded-proto': 'https' }
+
+  it('collects a few harmless headers, and drops from a span and an event the ones that say where a visitor is', () => {
+    expect(DATA_COLLECTION.httpHeaders).toEqual({ allow: ['accept', 'content-type', 'content-length', 'user-agent'] })
+    const headers = { ...Object.fromEntries(WHEREABOUTS.map(name => [name, '203.0.113.7'])), ...KEPT }
+    const attributes = (from: Record<string, string>) => Object.fromEntries(Object.entries(from).map(([name, value]) => [`http.request.header.${name}`, [value]]))
+    expect(SCRUBBING.beforeSendSpan({ name: 'GET /', attributes: { ...attributes(headers), 'http.route': '/city/:country' } }).attributes).toEqual({ ...attributes(KEPT), 'http.route': '/city/:country' })
+    expect(SCRUBBING.beforeSend({ request: { url: 'https://app.test/', headers } })).toEqual({ request: { url: 'https://app.test/', headers: KEPT } })
+  })
+
   it('scrubs a feedback report, which skips beforeSend, once every event processor is done with it', () => {
     let hook: ((event: Record<string, unknown>) => void) | undefined
     scrubbingIntegration().setup({ on: (_name, callback) => (hook = callback as typeof hook) })
