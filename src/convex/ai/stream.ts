@@ -6,7 +6,7 @@ import type { Ai, MeteredStreamOptions, MeteredUsage } from './config.js'
 import type { AiContext } from './context.js'
 import type { AiMetering } from './metering.js'
 import { failedRun, type ModelCall } from './models.js'
-import { finalizeCost } from './pricing.js'
+import { creditsInUsd, finalizeCost } from './pricing.js'
 import { logBackend } from '../core/log.js'
 import { vStreamBody } from './validators.js'
 
@@ -150,6 +150,7 @@ export function createStreams(
       // The model calls the handler makes, which a reported cost settles from.
       const calls: ModelCall[] = []
       let result: unknown
+      let estimatedUsd: number | undefined
       try {
         result = await definition.handler(
           Object.assign(streamCtx, { usage, model: modelPicker(definition.model, calls) }) as never,
@@ -160,6 +161,7 @@ export function createStreams(
         // swallowed stream error) failed all the same.
         const failure = failedRun(calls)
         if (failure) throw failure
+        estimatedUsd = creditsInUsd(definition.cost, row.cost)
       }
       catch (error) {
         await release()
@@ -167,7 +169,7 @@ export function createStreams(
       }
       finally {
         // What its calls cost, done or failed: they were paid for either way.
-        await recordCost(ctx, { userId: row.userId, owner: row.entityId }, calls)
+        await recordCost(ctx, { userId: row.userId, owner: row.entityId }, calls, estimatedUsd)
       }
       await settle(result, calls)
     })

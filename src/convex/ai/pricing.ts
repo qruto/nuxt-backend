@@ -100,6 +100,11 @@ export function finalizeCost(cost: unknown, result: unknown, usage: MeteredUsage
   }
 }
 
+/** What `credits` of a reported cost stand for, in US dollars; `undefined` for a cost no dollars are behind. */
+export function creditsInUsd(cost: unknown, credits: number): number | undefined {
+  return isReportedCost(cost) ? credits / cost.creditsPerUsd : undefined
+}
+
 /** What one model charges, in credits per {@link ModelPrice.per} tokens. */
 export interface ModelPrice {
   /** Credits per block of input (prompt) tokens. */

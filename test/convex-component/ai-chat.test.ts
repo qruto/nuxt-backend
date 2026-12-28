@@ -607,6 +607,54 @@ describe('a chat the workspace pays for', () => {
     expect((await ada.query(chat.messages, { threadId, paginationOpts: firstPage })).page).toEqual([])
   })
 
+  test('charges the estimate for a reply whose chat is deleted while the model writes it, and counts what it cost', async () => {
+    vi.useRealTimers()
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
+      provider: 'test',
+      modelId: id,
+      doStream: async () => {
+        let words = 0
+        return { stream: new ReadableStream({
+          async pull(controller) {
+            if (words === 0) for (const part of [{ type: 'stream-start', warnings: [] }, { type: 'text-start', id: 'text' }]) controller.enqueue(part as never)
+            await new Promise(resolve => setTimeout(resolve, 25))
+            controller.enqueue({ type: 'text-delta', id: 'text', delta: `word ${words++}. ` })
+          },
+        }) }
+      },
+    }) })
+
+    const threadId = await ada.mutation(chat.send, { text: 'Tell me a story' })
+    await vi.waitFor(async () => expect((await gained(ada, threadId, []))[0]?.text).toContain('word 0.'), { timeout: 10_000, interval: 50 })
+    await ada.mutation(chat.remove, { threadId })
+
+    // Nobody reported what the model had used by then: the 20 credits held, $0.02 at 1000 a dollar.
+    await vi.waitFor(() => expect(provider.charges).toEqual([expect.objectContaining({ finalAmount: 20 })]), { timeout: 10_000, interval: 50 })
+    await t.finishInProgressScheduledFunctions()
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(80)
+    expect(await costsToday(t)).toMatchObject({ usd: 0.02, runs: 1 })
+    expect(warn.mock.calls.flat().join('\n')).not.toContain('ai.chat_reply_failed')
+  })
+
+  test('a chat deleted before its reply began costs nothing', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const threadId = await ada.mutation(chat.send, { text: 'Never mind' })
+    await ada.mutation(chat.remove, { threadId })
+    await drain(t)
+
+    expect(provider.charges).toEqual([])
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(await costsToday(t)).toMatchObject({ usd: 0, runs: 0 })
+  })
+
   test('refuses an empty message', async () => {
     const t = testApp()
     const ada = await asUser(t)
