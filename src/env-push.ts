@@ -26,6 +26,7 @@ import { type Stage, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
 import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
+import { shellEnv } from './shell-env'
 import { usesProvenance } from './named-models'
 import { envLine, generateProvenanceCredentials } from './provenance-keys'
 import { generatePushKeys } from './convex/email/notifications/web-push'
@@ -296,7 +297,7 @@ function namedDeployment(name: string | undefined): SelectedDeployment {
  * only in its `BACKEND_ENVIRONMENT`, so that one is read.
  */
 export async function selectedDeployment(rootDir: string): Promise<SelectedDeployment> {
-  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...process.env }
+  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...shellEnv() }
   if (env.CONVEX_DEPLOY_CONFIG && env.VERCEL_OIDC_TOKEN && !env.CONVEX_SELF_HOSTED_URL && !env.CONVEX_OVERRIDE_ACCESS_TOKEN) {
     return { kind: 'unknown', why: 'The Convex CLI gets its deploy key from Vercel here (CONVEX_DEPLOY_CONFIG), and which deployment that key is for can\'t be told. Unset it to act on your dev deployment.' }
   }
@@ -320,7 +321,7 @@ export async function selectedDeployment(rootDir: string): Promise<SelectedDeplo
  */
 export async function targetRefusal(rootDir: string, prod = false): Promise<string | null> {
   if (prod) {
-    const foreign = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...process.env })
+    const foreign = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...shellEnv() })
     return foreign ? `CONVEX_DEPLOY_KEY is a ${foreign} deploy key, and the Convex CLI would act on that deployment instead of production. Use the production deploy key, or unset it to use your Convex login.` : null
   }
   return (await selectedDeployment(rootDir)).why || null
@@ -498,7 +499,7 @@ export interface EnvPushRunResult {
  * nothing to say about a local backend whose URLs were not written.
  */
 export function configuredDeployment(rootDir: string): string | null {
-  return process.env.CONVEX_DEPLOYMENT
+  return shellEnv().CONVEX_DEPLOYMENT
     ?? readEnvFiles(rootDir).CONVEX_DEPLOYMENT
     ?? deriveDeploymentUrls(rootDir)?.deployment
     ?? null
