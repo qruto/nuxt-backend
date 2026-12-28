@@ -151,7 +151,7 @@ const checkPoliced = actionGeneric({
   },
 })
 /** The app's providers: Azure for images, OpenAI asked in the gray band, Arachnid Shield before both. */
-const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, secondOpinion: { provider: 'openai' }, knownAbuse: { provider: 'arachnid-shield' }, thresholds: { violence: 0.45 }, policy: { version: '2026-11-08' } } })
+const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, secondOpinion: { provider: 'openai' }, knownAbuse: { provider: 'arachnid-shield' }, thresholds: { violence: 0.6 }, policy: { version: '2026-11-08' } } })
 const checkProvided = actionGeneric({
   args: { images: v.array(v.string()), stage: v.optional(v.string()), text: v.optional(v.string()) },
   handler: async (ctx, { images, stage, text }) => provided.moderate(ctx, { images, text }, { subject: 'upload-1', stage: stage ?? 'upload' }),
@@ -674,7 +674,7 @@ describe('moderation providers', () => {
     expect(verdict).toMatchObject({ flagged: true, blocked: true, categories: ['sexual'], codes: ['Sexual:6'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'] })
     expect(verdict.scores).toMatchObject({ sexual: { score: 1, supported: true }, minors_sexual: { score: 0, supported: true } })
     const [row] = await flagRows(t)
-    expect(row).toMatchObject({ categories: ['sexual'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'], policyVersion: '2026-11-08', automated: true, thresholds: { sexual: 0.3, violence: 0.45 } })
+    expect(row).toMatchObject({ categories: ['sexual'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'], policyVersion: '2026-11-08', automated: true, thresholds: { sexual: 0.3, violence: 0.6 } })
   })
 
   test('a policy in Llama Guard\'s codes refuses and escalates what an image provider finds under the shared name', async () => {
@@ -718,7 +718,7 @@ describe('moderation providers', () => {
   test('asks the second opinion only for a score just under its threshold', async () => {
     const t = appUnderTest()
     const ada = await asUser(t)
-    // Azure's lowest violence (2 of 6) sits in the gray band under this app's 0.45.
+    // Azure's lowest violence (2 of 6) is one step of its scale under this app's 0.6.
     const faint = await ada.mutation(ref.uploadMarked, { marker: fixtures.borderline('violence') })
     expect(await ada.action(ref.checkProvided, { images: [faint] })).toMatchObject({ flagged: false, providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b', 'openai-moderation'] })
     expect(asked).toEqual(['arachnid-shield', 'azure-content-safety', 'openai-moderation'])

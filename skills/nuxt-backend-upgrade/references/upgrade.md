@@ -182,6 +182,13 @@ agent files and skills.
 |---|---|---|---|
 | `maxOutputTokens` | `maxOutputTokens: 1000` | reshaped | the default of a chat that leaves it out is 4000, up from 1000: raise the chat's `cost.estimate`, or set 1000 to keep the old cap |
 
+## [A content check follows your policy for every provider](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-content-check-follows-your-policy-for-every-provider)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `moderation.secondOpinion` | `moderation.secondOpinion, with its key on every deployment` | reshaped | it is now asked about an image Azure rates one step under a threshold: set `SECOND_OPINION_KEY` on every deployment, or those images are refused as unchecked |
+| `moderation.block` | `moderation.block, without the codes images may have` | reshaped | a code in `block` or `escalate`, such as `S12`, now also covers what an image provider finds as `sexual`: leave out a code you did not mean for images |
+
 ## [A job carries 64 KiB of arguments](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-job-carries-64-kib-of-arguments)
 
 | Was | Now | Change | Note |

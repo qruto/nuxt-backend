@@ -10,6 +10,8 @@ export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s
 
 export const ENDED_SESSIONS = 'A session that was ended is refused at once'
 
+export const CONTENT_CHECKS = 'A content check follows your policy for every provider'
+
 export const JOB_ARGUMENTS = 'A job carries 64 KiB of arguments'
 
 export const STREAM_TEXT = 'An AI stream\'s text is kept for 30 days'

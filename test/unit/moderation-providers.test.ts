@@ -103,8 +103,41 @@ describe('combining readings', () => {
     const thresholds = thresholdsFor(undefined, 'upload')
     expect(flaggedCategories({ sexual: { score: 0.3, supported: true }, suggestive: { score: 0.5, supported: true } }, thresholds)).toEqual(['sexual'])
     expect(flaggedCategories({ sexual: { score: 0.9, supported: false } }, thresholds)).toEqual([])
-    expect(inGrayBand({ violence: { score: 0.4, supported: true } }, thresholds)).toBe(true)
-    expect(inGrayBand({ violence: { score: 0.2, supported: true } }, thresholds)).toBe(false)
+    expect(inGrayBand({ scores: { violence: { score: 0.4, supported: true } } }, thresholds)).toBe(true)
+    expect(inGrayBand({ scores: { violence: { score: 0.2, supported: true } } }, thresholds)).toBe(false)
+  })
+
+  it('finds the gray band on each provider\'s own scale at the default thresholds', () => {
+    const thresholds = thresholdsFor(undefined, 'upload')
+    const image = (found: Record<string, number>) => azureReading(severities(found), 'image')
+    // An image's severities step by 2 of 6: 2 is just under the 0.5 of violence, self-harm and hate, and 4 is over it.
+    for (const category of ['Violence', 'SelfHarm', 'Hate']) {
+      expect(inGrayBand(image({ [category]: 2 }), thresholds)).toBe(true)
+      expect(inGrayBand(image({ [category]: 4 }), thresholds)).toBe(false)
+    }
+    expect(inGrayBand(image({}), thresholds)).toBe(false)
+    // Two steps under a threshold is no close call.
+    expect(inGrayBand(image({ Violence: 2 }), thresholdsFor({ violence: 0.8 }, 'upload'))).toBe(false)
+    // Text steps by 1 of 7, finer than 0.15.
+    expect(inGrayBand(azureReading(severities({ Violence: 3 }), 'text'), thresholds)).toBe(true)
+    expect(inGrayBand(azureReading(severities({ Violence: 2 }), 'text'), thresholds)).toBe(false)
+    // OpenAI scores continuously, and Llama Guard answers all or nothing.
+    expect(inGrayBand(openAiReading(openAiResult('image', { violence: 0.36 }), 'image'), thresholds)).toBe(true)
+    expect(inGrayBand(openAiReading(openAiResult('image', { violence: 0.33 }), 'image'), thresholds)).toBe(false)
+    expect(inGrayBand(classifierReading('meta-llama/llama-guard-4-12b', ['S7']), thresholds)).toBe(false)
+  })
+
+  it('keeps Azure\'s scale when it reads several images at once', async () => {
+    const answers = [severities({ Violence: 2 }), severities()]
+    installTestDoubles({ moderation: () => ({ categoriesAnalysis: answers.shift() }) })
+    try {
+      const photo = { bytes: new Uint8Array(1), mediaType: 'image/png' }
+      const reading = await azureContentSafety({ region: 'francecentral' }).check({ images: [photo, photo] }, { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com', CONTENT_SAFETY_KEY: 'key' })
+      expect(inGrayBand(reading, thresholdsFor(undefined, 'upload'))).toBe(true)
+    }
+    finally {
+      installTestDoubles({ moderation: undefined })
+    }
   })
 })
 

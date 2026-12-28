@@ -159,10 +159,10 @@ export interface ModerationOptions {
    */
   contentSafety?: ContentSafety | readonly ContentSafety[]
   /**
-   * A provider asked only when a score sits just under its threshold (a
-   * gray band of 0.15): `{ provider: 'openai' }`, which reads
-   * `SECOND_OPINION_KEY`, or one of your own. It can raise a score, never
-   * lower one.
+   * A provider asked only when a score sits just under its threshold
+   * (within 0.15, or one step of a scale as coarse as Azure's for images):
+   * `{ provider: 'openai' }`, which reads `SECOND_OPINION_KEY`, or one of
+   * your own. It can raise a score, never lower one.
    */
   secondOpinion?: SecondOpinion
   /**
@@ -651,8 +651,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
 
   /** Whether a second opinion could change the verdict: no score reached its threshold, and one sits just under it. */
   const undecided = (readings: readonly ProviderReading[], thresholds: Record<string, number>): boolean => {
-    const scores = combineReadings(readings)
-    return flaggedCategories(scores, thresholds).length === 0 && inGrayBand(scores, thresholds)
+    return flaggedCategories(combineReadings(readings), thresholds).length === 0 && readings.some(reading => inGrayBand(reading, thresholds))
   }
 
   /**

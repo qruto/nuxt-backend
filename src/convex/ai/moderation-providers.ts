@@ -226,7 +226,8 @@ export function azureReading(analysis: unknown, input: 'text' | 'image'): Provid
     drugs: UNSUPPORTED,
   }
   const codes = found.filter(([, value]) => value > 0).map(([category, value]) => `${category}:${value}`)
-  return { provider: AZURE, scores, codes }
+  // An image takes every other severity, so a step is 2 of 6; text takes each of its 7.
+  return { provider: AZURE, scores, codes, step: (input === 'text' ? 1 : 2) / top }
 }
 
 /**
@@ -267,9 +268,10 @@ export function azureContentSafety(options: Pick<AzureContentSafetyOptions, 'reg
   }
 }
 
-/** Several readings of one provider (its text, each image) as one: the highest score per category. */
+/** Several readings of one provider (its text, each image) as one: the highest score per category, and the coarsest scale. */
 function mergeReadings(provider: string, readings: readonly ProviderReading[]): ProviderReading {
-  return { provider, scores: combineReadings(readings), codes: [...new Set(readings.flatMap(reading => reading.codes))] }
+  const step = Math.max(0, ...readings.map(reading => reading.step ?? 0))
+  return { provider, scores: combineReadings(readings), codes: [...new Set(readings.flatMap(reading => reading.codes))], ...(step > 0 ? { step } : {}) }
 }
 
 // ── OpenAI moderation ────────────────────────────────────────────────────
