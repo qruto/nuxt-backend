@@ -188,6 +188,7 @@ describe('the notice form', () => {
     const t = testApp()
     expect(await refusal(t.action(ref.sendNotice, notice({ goodFaith: false })))).toMatchObject({ code: 'invalid_input', data: { field: 'goodFaith' } })
     expect(await refusal(t.action(ref.sendNotice, notice({ email: undefined })))).toMatchObject({ code: 'invalid_input', data: { field: 'email' } })
+    expect(await refusal(t.action(ref.sendNotice, notice({ email: 'mo@acme..dev' })))).toMatchObject({ code: 'invalid_input', data: { field: 'email' } })
     expect(await refusal(t.action(ref.sendNotice, notice({ url: 'javascript:alert(1)' })))).toMatchObject({ code: 'invalid_input', data: { field: 'url' } })
     expect(await refusal(t.action(ref.sendNotice, notice({ details: ' ' })))).toMatchObject({ code: 'invalid_input', data: { field: 'details' } })
     // The TAKE IT DOWN Act's request is signed.

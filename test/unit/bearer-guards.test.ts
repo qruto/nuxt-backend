@@ -23,7 +23,7 @@ describe('a Bearer-only caller spends their own limits', () => {
     const flow = await authFlow({ runtime: { rateLimiter: refusing('invitation') } })
     const { token, userId } = await flow.signedIn()
 
-    const response = await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' }, { bearer: token })
+    const response = await flow.post('/organization/invite-member', { email: 'bob@acme.dev', role: 'member' }, { bearer: token })
     expect(response.status).toBe(429)
     expect(flow.db.invitation).toHaveLength(0)
     expect(flow.runtime.rateLimiter!.limit).toHaveBeenCalledWith(expect.anything(), 'invitation', { key: userId })
@@ -52,10 +52,23 @@ describe('a Bearer-only caller spends their own limits', () => {
     const { token } = await flow.signedIn()
     expect((await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { bearer: token })).status).toBe(200)
 
-    const response = await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' }, { bearer: token })
+    const response = await flow.post('/organization/invite-member', { email: 'bob@acme.dev', role: 'member' }, { bearer: token })
     expect(response.status).toBe(200)
     expect(flow.limiter.total('invitation')).toBe(1)
     expect(flow.limiter.total('invitationGlobal')).toBe(1)
+  })
+})
+
+describe('an invitation to an address no email can go to', () => {
+  it('is refused on its field, before anything is spent', async () => {
+    const flow = await authFlow()
+    const { token } = await flow.signedIn()
+    await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { bearer: token })
+
+    const response = await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' }, { bearer: token })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'invalid_input', field: 'email' })
+    expect(flow.limiter.total('invitation')).toBe(0)
   })
 })
 
@@ -133,7 +146,7 @@ describe('an administrator acting as someone else', () => {
     flow.impersonate(person.token)
     for (const [path, body] of [
       ['/organization/leave', { organizationId: workspace.id }],
-      ['/organization/remove-member', { memberIdOrEmail: 'bob@example.com', organizationId: workspace.id }],
+      ['/organization/remove-member', { memberIdOrEmail: 'bob@acme.dev', organizationId: workspace.id }],
       ['/organization/update-member-role', { memberId: 'member-1', role: 'admin', organizationId: workspace.id }],
       ['/organization/accept-invitation', { invitationId: 'invitation-1' }],
       ['/organization/delete', { organizationId: workspace.id }],
@@ -258,7 +271,7 @@ describe('a credential that resolves to no session', () => {
     // Better Auth logs the failed read; the test expects it.
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      const response = await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' }, { bearer: token })
+      const response = await flow.post('/organization/invite-member', { email: 'bob@acme.dev', role: 'member' }, { bearer: token })
       expect(response.status).toBe(401)
       expect(flow.db.invitation).toHaveLength(0)
     }
@@ -270,13 +283,13 @@ describe('a credential that resolves to no session', () => {
   it('is refused too when it never matched a session: a stale or forged token', async () => {
     const flow = await authFlow()
     await flow.signedIn()
-    expect((await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' }, { bearer: 'not-a-session' })).status).toBe(401)
+    expect((await flow.post('/organization/invite-member', { email: 'bob@acme.dev', role: 'member' }, { bearer: 'not-a-session' })).status).toBe(401)
     expect(flow.limiter.limit).not.toHaveBeenCalled()
   })
 
   it('leaves an anonymous request to the route, which answers 401 itself and spends nothing', async () => {
     const flow = await authFlow()
-    expect((await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' })).status).toBe(401)
+    expect((await flow.post('/organization/invite-member', { email: 'bob@acme.dev', role: 'member' })).status).toBe(401)
     expect(flow.limiter.limit).not.toHaveBeenCalled()
   })
 })
@@ -321,11 +334,11 @@ describe('an invitation the transport would drop', () => {
     vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      expect((await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' })).status).toBe(401)
+      expect((await flow.post('/organization/invite-member', { email: 'bob@acme.dev', role: 'member' })).status).toBe(401)
       expect(warn.mock.calls.flat().join('\n')).not.toContain('email.undeliverable')
 
       const { token } = await flow.signedIn()
-      const refused = await flow.post('/organization/invite-member', { email: 'bob@example.com', role: 'member' }, { bearer: token })
+      const refused = await flow.post('/organization/invite-member', { email: 'bob@acme.dev', role: 'member' }, { bearer: token })
       // `unavailable` from the email service: 503, with the code in the body.
       expect(refused.status).toBe(503)
       expect(await refused.json()).toMatchObject({ code: 'unavailable', service: 'email', reason: 'test_mode' })

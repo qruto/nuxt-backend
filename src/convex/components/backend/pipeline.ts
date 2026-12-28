@@ -9,7 +9,7 @@ import type { WebhookNote } from '../../core/webhook-notes.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { needsAttention } from './alerts.js'
-import { grantCreditsIn, isOvertaken, lapseSubscriptionIn, planGrantLeft, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
+import { chargeAnew, grantCreditsIn, isOvertaken, lapseSubscriptionIn, payAnew, planGrantLeft, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { confirmConsentIn } from './subscriptions.js'
 import { claimOf, logDelivery } from './webhooks.js'
@@ -303,9 +303,9 @@ async function grantPlan(ctx: MutationCtx, order: Doc<'billingOrders'> | null, g
   if (order && await isOvertaken(ctx, order, grant)) return
   const returnsTo = order && grant.cycleStart !== undefined ? await planGrantLeft(ctx, order, { ...grant, periodStart: grant.cycleStart }) : null
   if (!returnsTo) await grantCreditsIn(ctx, grant)
-  else if (returnsTo.closed === undefined) await resumePlanGrant(ctx, returnsTo, grant)
-  // Kept under the order that paid for it, whose refund takes it back.
-  else await grantCreditsIn(ctx, { ...grant, orderId: returnsTo.orderId, returnsTo })
+  else if (returnsTo.grant.closed === undefined) await resumePlanGrant(ctx, returnsTo.grant, grant)
+  // Kept under the order that paid for it, whose refund takes it back: the first one, unless this charge pays for the plan anew.
+  else await grantCreditsIn(ctx, { ...grant, ...(returnsTo.anew ? {} : { orderId: returnsTo.grant.orderId }), returnsTo })
 }
 
 /** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, or what was left of them when the plan comes back in it, and a pack's for good. */
@@ -336,13 +336,19 @@ async function payMonths(ctx: MutationCtx, entityId: string, subscriptionId: str
   }
 }
 
-/** Bring what is taken back of each grant of an order to what its refunds and disputes hold now, the one that moved counted. Answers how many credits went back to the balance. */
+/** Bring what is taken back of each grant of an order to what its refunds and disputes hold now, the one that moved counted. A plan's open grant that a later charge pays for anew ({@link chargeAnew}) stays, under that charge. Answers how many credits went back to the balance. */
 async function moveOrderGrants(ctx: MutationCtx, provider: BillingProviderName, entityId: string, move: Extract<LedgerMove, { kind: 'order.revoke' | 'order.restore' }>): Promise<number> {
   const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
   if (!order) return 0
   const reversed = await reversedOf(ctx, order)
+  const anew = move.kind === 'order.revoke' ? await chargeAnew(ctx, order) : null
+  // The meters that charge granted on itself need nothing of this order's.
+  const own = new Set(anew ? (await orderGrants(ctx, entityId, anew.orderId)).map(grant => grant.meterId) : [])
   let taken = 0
-  for (const grant of await orderGrants(ctx, entityId, move.orderId)) taken += await takeBack(ctx, grant, reversed, move.kind === 'order.restore')
+  for (const grant of await orderGrants(ctx, entityId, move.orderId)) {
+    const stays = anew && grant.source === 'plan' && grant.closed === undefined && !own.has(grant.meterId)
+    taken += stays ? await payAnew(ctx, grant, anew) : await takeBack(ctx, grant, reversed, move.kind === 'order.restore')
+  }
   return Math.max(0, -taken)
 }
 

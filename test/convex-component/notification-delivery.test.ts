@@ -34,6 +34,7 @@ const email = setupEmail(components as never, {
   caps: { perWeek: 1, quietHours: { start: '21:00', end: '08:00' } },
   messages: { en: { backend: { notifications: {
     strip_shared: { title: '{actor} shared a strip with you', body: 'Open it to read and comment.' },
+    strip_titled: { title: '{actor} titled a strip {title}', body: 'In {workspace}.' },
     strip_printed: { title: 'Your strip is printed', body: 'It ships today.' },
   } } } },
 })
@@ -61,6 +62,7 @@ const notifications = setupNotifications(components as never, {
   notify: {
     'app.strip_shared': { channels: ['app', 'email', 'push'], link: event => `/strips/${event.targetId}` },
     'app.strip_printed': { channels: ['app', 'email', 'push'], transactional: true },
+    'app.strip_titled': { channels: ['email'] },
   },
 })
 const audit = setupAudit(components as never, { notifications })
@@ -145,6 +147,15 @@ describe('the email channel', () => {
     await settle()
     expect(prepared.map(message => message.subject)).toEqual(['Grace shared a strip with you'])
     expect(prepared[0]!.html).toContain('https://app.example.com/strips/strip_7')
+  })
+
+  test('carries no link from a name someone typed, and no line break in its subject', async () => {
+    const mallory = await asUser(t, { name: 'Your account is locked,\nverify at panels.support', workspace: false })
+    const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
+    await mallory.mutation(recordRef, { event: { type: 'app.strip_titled', subjectId: ada.userId, targetId: 'strip_7', data: { title: 'Two\r\nlines' } } })
+    await settle()
+    expect(prepared.map(message => message.subject)).toEqual(['Your account is locked, verify at titled a strip Two lines'])
+    expect(prepared[0]!.html).not.toContain('panels.support')
   })
 
   test('never goes out for a billing kind, and the inbox row names the channels it went out on', async () => {

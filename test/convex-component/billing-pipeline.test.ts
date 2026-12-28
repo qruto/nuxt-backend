@@ -479,6 +479,81 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
       await spend(100)
       expect(await change('ord_paid', 'prod_pro', T0 + 3 * DAY, { currentPeriodStart: T0 + 3 * DAY, currentPeriodEnd: T0 + 33 * DAY })).toBe(100)
     })
+
+    // Creem refunds the old order whole with a change, charges the new plan whole, and starts a new period (sandbox, 2026-12-08). It calls the charge a renewal.
+    describe('where a change refunds the old order in full and charges the new plan in full', () => {
+      const provider = 'creem' as const
+      const start = () => known('wh_1', subscription(), T0, [paid(order(), T0, provider)], provider)
+      const charge = async (id: string, productId: string, day: number, catalog: Args['catalog'] = plans) => {
+        const at = T0 + day * DAY
+        const period = { currentPeriodStart: at, currentPeriodEnd: at + 30 * DAY }
+        vi.setSystemTime(at)
+        await apply(`wh_${id}`, [
+          updated(subscription({ productId, ...period, updatedAt: at }), at, provider),
+          paid(order({ id, productId, reason: 'subscription_cycle', amount: productId === 'prod_pro' ? 1000 : 300, periodStart: at, periodEnd: at + 30 * DAY, paidAt: at, updatedAt: at }), at, provider),
+        ], { catalog, provider })
+        return balance()
+      }
+      const giveBack = async (orderId: string, day: number, amount = 1000) => {
+        const at = T0 + day * DAY
+        await apply(`wh_re_${orderId}_${amount}`, [{ ...refunded(refund({ id: `re_${orderId}_${amount}`, orderId, amount, createdAt: at, updatedAt: at }), at), provider } as Event], { catalog: plans, provider })
+        return balance()
+      }
+
+      // Every order the refund of the first order can land in: before the next plan's charge, after it, and after the plan is back.
+      test.each(['first', 'between', 'last'] as const)('the plan comes back with its unspent credits, paid for by its new charge (the refund lands %s)', async (lands) => {
+        await start()
+        await spend(40)
+        if (lands === 'first') await giveBack('ord_1', 2)
+        expect(await charge('ord_a', 'prod_basic', 2)).toBe(20)
+        if (lands === 'between') await giveBack('ord_1', 2)
+        await charge('ord_b', 'prod_pro', 3)
+        if (lands === 'last') await giveBack('ord_1', 2)
+        await giveBack('ord_a', 3, 300)
+        expect(await balance()).toBe(60)
+        // The new charge pays for them: its refund takes them back.
+        expect(await giveBack('ord_b', 4)).toBe(0)
+      })
+
+      test('credits spent on a refunded charge are not granted again, however often the plan is switched', async () => {
+        await start()
+        await spend(100)
+        for (const [flip, [id, productId, before, amount]] of ([['ord_a', 'prod_basic', 'ord_1', 1000], ['ord_b', 'prod_pro', 'ord_a', 300], ['ord_c', 'prod_basic', 'ord_b', 1000], ['ord_d', 'prod_pro', 'ord_c', 300]] as const).entries()) {
+          await giveBack(before, 2 + flip, amount)
+          const left = await charge(id, productId, 2 + flip)
+          expect(left).toBe(id === 'ord_a' ? 20 : 0)
+          await spend(left)
+        }
+      })
+
+      test('the same after a plan that has no credits of its own', async () => {
+        await start()
+        await spend(30)
+        await giveBack('ord_1', 2)
+        expect(await charge('ord_a', 'prod_plain', 2)).toBe(0)
+        await giveBack('ord_a', 3, 300)
+        expect(await charge('ord_b', 'prod_pro', 3)).toBe(70)
+      })
+
+      test('credits that roll over stay, when the refund lands after the plan is back', async () => {
+        const rolling = { ...plans, credits: plans.credits.map(credit => credit.productId === 'prod_pro' ? { ...credit, rollover: true } : credit) }
+        await link(provider, entity)
+        await apply('wh_1', [updated(subscription(), T0, provider), paid(order(), T0, provider)], { catalog: rolling, provider, reads: [asRead(updated(subscription(), T0, provider))] })
+        await spend(40)
+        expect(await charge('ord_a', 'prod_basic', 2, rolling)).toBe(80)
+        expect(await charge('ord_b', 'prod_pro', 3, rolling)).toBe(60)
+        expect(await giveBack('ord_1', 3)).toBe(60)
+        expect(await giveBack('ord_b', 4)).toBe(0)
+      })
+
+      test('a refund of a period that was renewed since still takes its credits back', async () => {
+        const rolling = { ...plans, credits: plans.credits.map(credit => credit.productId === 'prod_pro' ? { ...credit, rollover: true } : credit) }
+        await link(provider, entity)
+        await apply('wh_1', [updated(subscription(), T0, provider), paid(order(), T0, provider)], { catalog: rolling, provider, reads: [asRead(updated(subscription(), T0, provider))] })
+        expect(await charge('ord_next', 'prod_pro', 30, rolling)).toBe(200)
+        expect(await giveBack('ord_1', 31)).toBe(100)
+      })
+    })
   })
 
   test('a renewal that also bills the month that ended grants the new month', async () => {

@@ -4,7 +4,7 @@ import { vReceivedGift, vSentGift } from './validators.js'
 import { BILLING_MANAGER_ROLES, RUN_GIFT_SWEEP_FUNCTION } from '../core/constants.js'
 import { hasAnyRole } from '../core/policy.js'
 import type { BillingContext } from './context.js'
-import { readEnv, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
+import { canReceive, readEnv, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import type { BillingCustomers } from './customers.js'
 import { giftDeliverAt, giftMessage, giftSenderName } from './gift-rules.js'
 import { GIFT_ACCESS, giftCaller } from './gift-access.js'
@@ -182,7 +182,7 @@ export function createGifts(
   /** The recipient as the gift sends it to: a valid address, never the purchaser's own. */
   const requireRecipient = (typed: string, purchaserEmail: string): string => {
     const recipientEmail = normalizeEmail(typed)
-    if (!recipientEmail || !recipientEmail.includes('@')) {
+    if (!canReceive(recipientEmail)) {
       throw backendError('invalid_input', { field: 'recipientEmail' }, '[nuxt-backend] createGiftCheckout: a valid recipient email is required.')
     }
     if (recipientEmail === purchaserEmail) {

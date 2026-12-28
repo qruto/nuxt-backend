@@ -1,6 +1,7 @@
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, makeFunctionReference, paginationOptsValidator, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { readEnv } from '../../core/delivery.js'
+import { plainName } from '../helpers.js'
 import type { EmailMessage, EmailRenderContext, EmailData, EmailTemplateName } from '../templates.js'
 import { backendError } from '../../core/errors.js'
 import { NOTIFICATION_DELIVERY_FUNCTION, whereExported } from '../../core/function-names.js'
@@ -306,8 +307,9 @@ const ACTOR_WORDS = { you: 'actorSomeone', user: 'actorSomeone', administrator: 
 function notificationWords(t: EmailRenderContext['t'], type: string, recipient: Recipient, data: Record<string, string | number | boolean | string[]>, entity: NotificationEntity | null): { title: string, body: string | null } {
   const params: Record<string, string | number> = {}
   for (const [name, value] of Object.entries(data)) params[name] = Array.isArray(value) ? value.join(', ') : typeof value === 'boolean' ? String(value) : value
-  params.actor = recipient.actor.name ?? t(`notifications.${ACTOR_WORDS[recipient.actor.kind]}`)
-  params.workspace = recipient.workspace ?? t('notifications.workspaceUnnamed')
+  // Names people typed: an email or a push of the app's carries no link from them.
+  params.actor = plainName(recipient.actor.name ?? undefined, 40) ?? t(`notifications.${ACTOR_WORDS[recipient.actor.kind]}`)
+  params.workspace = plainName(recipient.workspace ?? undefined, 60) ?? t('notifications.workspaceUnnamed')
   // A package kind's words sit under `backend.notifications` (packaged); an app's own kind's under the same key of its messages.
   const key = type.startsWith('app.') ? `backend.notifications.${notificationLabelKey(type)}` : `notifications.${notificationLabelKey(type)}`
   const read = (part: 'title' | 'body') => {
@@ -317,7 +319,8 @@ function notificationWords(t: EmailRenderContext['t'], type: string, recipient: 
     }
     return null
   }
-  return { title: read('title') ?? t('notifications.fallbackTitle'), body: read('body') }
+  // One line: the title is the email's subject, and a field of the event may hold a line break.
+  return { title: (read('title') ?? t('notifications.fallbackTitle')).replace(/\s+/g, ' ').trim(), body: read('body') }
 }
 
 /** The most ids one call marks. */

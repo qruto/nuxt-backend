@@ -1,6 +1,6 @@
 import type { Auth, FunctionReference, GenericDataModel, GenericQueryCtx, Scheduler } from 'convex/server'
 import { v } from 'convex/values'
-import { UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
+import { canReceive, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
@@ -152,7 +152,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
     requireOpen(gift, what)
     await requireUnstarted(gift, what)
     const recipientEmail = normalizeEmail(typed)
-    if (!recipientEmail || !recipientEmail.includes('@')) {
+    if (!canReceive(recipientEmail)) {
       throw backendError('invalid_input', { field: 'recipientEmail' }, `[nuxt-backend] ${what}: a valid recipient email is required.`)
     }
     if (recipientEmail === caller.email) {

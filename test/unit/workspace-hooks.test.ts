@@ -26,10 +26,10 @@ const json = async <T>(response: Response): Promise<T> => {
 
 /** Grace's workspace, with Ada in it. */
 async function shared(flow: Flow) {
-  const grace = await flow.signedIn('grace@example.com')
-  const ada = await flow.signedIn('ada@example.com')
+  const grace = await flow.signedIn('grace@acme.dev')
+  const ada = await flow.signedIn('ada@acme.dev')
   const workspace = await json<{ id: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie }))
-  const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@example.com', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
+  const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@acme.dev', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
   await json(await flow.post('/organization/accept-invitation', { invitationId: invitation.id }, { cookie: ada.cookie }))
   return { grace, ada, workspace }
 }
@@ -42,12 +42,12 @@ afterEach(() => {
 describe('the workspace hooks', () => {
   it('hear of the personal workspace a first sign-in makes, once, with its owner', async () => {
     const { flow, heard, hooks } = await heardFlow()
-    const { userId } = await flow.signInWithCode('ada@example.com')
+    const { userId } = await flow.signInWithCode('ada@acme.dev')
     const slug = `personal-${userId.toLowerCase()}`
     expect(heard).toEqual([`added ${slug} ${userId} owner`, `created ${slug} ${userId}`])
     expect(hooks.onWorkspaceCreated).toHaveBeenCalledWith(flow.runtime.ctx, { workspace: { id: flow.db.organization![0]!.id, name: expect.any(String), slug }, userId })
     // The next sign-in opens it: nothing happened to tell of.
-    await flow.signInWithCode('ada@example.com')
+    await flow.signInWithCode('ada@acme.dev')
     expect(heard).toHaveLength(2)
   })
 
@@ -60,7 +60,7 @@ describe('the workspace hooks', () => {
   it('hear of a member who is removed', async () => {
     const { flow, heard, hooks } = await heardFlow()
     const { grace, ada, workspace } = await shared(flow)
-    await json(await flow.post('/organization/remove-member', { memberIdOrEmail: 'ada@example.com', organizationId: workspace.id }, { cookie: grace.cookie }))
+    await json(await flow.post('/organization/remove-member', { memberIdOrEmail: 'ada@acme.dev', organizationId: workspace.id }, { cookie: grace.cookie }))
     expect(heard.filter(line => line.startsWith('removed'))).toEqual([`removed acme ${ada.userId} member`])
     expect(hooks.onMemberRemoved).toHaveBeenCalledWith(flow.runtime.ctx, { workspace: { id: workspace.id, name: 'Acme', slug: 'acme' }, userId: ada.userId, role: 'member' })
   })
@@ -78,9 +78,9 @@ describe('the workspace hooks', () => {
   it('find the caller in another workspace once they left or deleted the one they were in', async () => {
     const { flow, heard } = await heardFlow()
     // Each opens a personal workspace at their first sign-in.
-    const [grace, ada] = [await flow.signInWithCode('grace@example.com'), await flow.signInWithCode('ada@example.com')]
+    const [grace, ada] = [await flow.signInWithCode('grace@acme.dev'), await flow.signInWithCode('ada@acme.dev')]
     const workspace = await json<{ id: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie }))
-    const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@example.com', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
+    const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@acme.dev', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
     await json(await flow.post('/organization/accept-invitation', { invitationId: invitation.id }, { cookie: ada.cookie }))
     const active = async (cookie: string) => (await json<{ session: { activeOrganizationId: string | null } }>(await flow.get('/get-session', { cookie }))).session.activeOrganizationId
     const own = (userId: string) => flow.db.organization!.find(row => row.slug === `personal-${userId.toLowerCase()}`)?.id
@@ -122,7 +122,7 @@ describe('the workspace hooks', () => {
   it('that throw fail the request, with a refusal\'s own status, and billing still hears of the workspace', async () => {
     const listener = vi.fn(async () => {})
     const { flow } = await heardFlow({ entityCreated: () => [listener] })
-    const grace = await flow.signedIn('grace@example.com')
+    const grace = await flow.signedIn('grace@acme.dev')
     listener.mockClear()
     ;(flow.runtime as { onWorkspaceCreated: unknown }).onWorkspaceCreated = async () => {
       throw backendError('forbidden', { reason: 'too_many_workspaces' })

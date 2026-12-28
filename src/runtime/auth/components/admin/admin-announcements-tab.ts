@@ -78,9 +78,14 @@ export function useAnnouncementsTab(confirm?: () => ConfirmFn | undefined) {
     await change(`preview:${row.id}`, () => admin.preview(row.id), () => t('announcements.previewed'))
   }
 
-  async function send(row: AnnouncementRow) {
-    if (!(await confirmed(t('announcements.sendConfirm')))) return
+  /** Send an email now, or at the time typed into `time`. One half filled in has an empty value, as an empty one has: the browser says what is missing, and nothing is sent. */
+  async function send(row: AnnouncementRow, time: HTMLInputElement | null) {
+    if (time?.validity.badInput) {
+      time.reportValidity()
+      return
+    }
     const scheduledAt = epochOf(sendAt[row.id] ?? '')
+    if (!(await confirmed(scheduledAt ? t('announcements.scheduleConfirm', { date: date(scheduledAt) }) : t('announcements.sendConfirm')))) return
     await change(`send:${row.id}`, () => admin.send(row.id, scheduledAt), () => t(scheduledAt ? 'announcements.scheduled' : 'announcements.sent'))
   }
 

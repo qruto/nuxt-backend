@@ -291,7 +291,9 @@ describe('changing the recipient', () => {
     const ada = await purchaser()
     const gift = await send(ada, 'delivered+first@resend.dev')
     const change = (recipientEmail: string) => refusal(ada.action(fn<'action'>('billing:changeGiftRecipient'), { giftId: gift.id, recipientEmail }))
-    expect(await change('not-an-address')).toMatchObject({ code: 'invalid_input', data: { field: 'recipientEmail' } })
+    for (const address of ['not-an-address', 'rita@acme', 'rita@acme..dev', 'Rita <rita@acme.dev>']) {
+      expect(await change(address)).toMatchObject({ code: 'invalid_input', data: { field: 'recipientEmail' } })
+    }
     expect(await change(' ADA@Example.com ')).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refused' } })
     expect(await change('delivered+blocked@resend.dev')).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refused', message: BLOCKED } })
     expect((await sent(ada))![0]).toMatchObject({ recipientEmail: 'delivered+first@resend.dev' })
