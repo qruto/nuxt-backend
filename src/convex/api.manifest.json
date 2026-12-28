@@ -1210,7 +1210,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "8bbecd4f030efdf0",
+      "returns": "76a066e7661aeb82",
       "policy": {
         "access": "user"
       }

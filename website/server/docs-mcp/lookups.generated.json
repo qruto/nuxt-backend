@@ -1204,7 +1204,7 @@
     "useSignInAlerts": {
       "tab": "Auth",
       "tier": "stable",
-      "summary": "What an account shows around its sign-ins, without the markup: the latest sign-ins from a device it had not used before, and with its recovery code (the ones the person is also emailed about), each with its device and time, and a button that signs that session out while it is still signed in and is not this browser's.",
+      "summary": "What an account shows around its sign-ins, without the markup: the latest sign-ins from a device it had not used before, and with its recovery code (the ones the person is also emailed about), each with its device and time, and a button that signs that device out while it is still signed in and is not this browser.",
       "url": "/docs/reference/nuxt/composables"
     },
     "useReauthentication": {
