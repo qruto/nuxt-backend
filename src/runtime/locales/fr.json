@@ -3037,7 +3037,7 @@
       },
       "waitlistAdmitted": {
         "subject": "C’est votre tour",
-        "intro": "Vous êtes admis. Inscrivez-vous avec l’adresse e-mail utilisée pour rejoindre la liste.",
+        "intro": "Vous êtes admis. Inscrivez-vous sous 30 jours avec l’adresse e-mail utilisée pour rejoindre la liste.",
         "action": "S’inscrire"
       },
       "noticeReceived": {

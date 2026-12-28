@@ -330,6 +330,27 @@ describe('waves', () => {
     expect(await admin.mutation(admitWaitlist, { ids: [row!.id] })).toEqual({ admitted: 0 })
   })
 
+  test('admit a person again whose 30 days ran out, with a new email, and nobody whose ticket still holds', async () => {
+    vi.stubEnv('SITE_URL', 'https://panels.example')
+    await join('delivered+late@resend.dev')
+    const admin = await asUser(t, { role: 'admin' })
+    const [row] = (await admin.query(getAdminWaitlist, {}))!.entries
+    const ids = [row!.id]
+    const sent = vi.spyOn(email, 'sendTemplate')
+    expect(await admin.mutation(admitWaitlist, { ids })).toEqual({ admitted: 1 })
+    expect(await admin.mutation(admitWaitlist, { ids })).toEqual({ admitted: 0 })
+    vi.advanceTimersByTime(31 * 24 * 60 * 60 * 1000)
+    const later = await asUser(t, { email: 'later@panels.example', role: 'admin' })
+    expect(await t.mutation(redeemRef, { email: 'delivered+late@resend.dev' })).toMatchObject({ refused: 'unknown' })
+    expect(await later.mutation(admitWaitlist, { ids })).toEqual({ admitted: 1 })
+    expect((await later.query(getAdminWaitlist, {}))!.counts).toMatchObject({ waiting: 0, admitted: 1 })
+    expect(await t.mutation(redeemRef, { email: 'delivered+late@resend.dev' })).toMatchObject({ ticket: 'waitlist' })
+    // Two emails, neither held back as a repeat of the other.
+    const keys = sent.mock.calls.filter(call => call[1] === 'waitlistAdmitted').map(call => (call[3] as { idempotencyKey: string }).idempotencyKey)
+    expect(new Set(keys).size).toBe(2)
+    sent.mockRestore()
+  })
+
   test('email each person admitted a link to the sign-in page nuxt.config names', async () => {
     vi.stubEnv('SITE_URL', 'https://panels.example/')
     const sent = vi.spyOn(email, 'sendTemplate')

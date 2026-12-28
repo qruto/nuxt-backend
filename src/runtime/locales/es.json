@@ -3037,7 +3037,7 @@
       },
       "waitlistAdmitted": {
         "subject": "Ya tienes acceso",
-        "intro": "Ya tienes acceso. Regístrate con la dirección de correo con la que te uniste.",
+        "intro": "Ya tienes acceso. Regístrate en un plazo de 30 días con la dirección de correo con la que te uniste.",
         "action": "Registrarte"
       },
       "noticeReceived": {

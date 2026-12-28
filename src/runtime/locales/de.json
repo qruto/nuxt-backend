@@ -3037,7 +3037,7 @@
       },
       "waitlistAdmitted": {
         "subject": "Sie sind dabei",
-        "intro": "Sie sind dabei. Registrieren Sie sich mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.",
+        "intro": "Sie sind dabei. Registrieren Sie sich innerhalb von 30 Tagen mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.",
         "action": "Registrieren"
       },
       "noticeReceived": {

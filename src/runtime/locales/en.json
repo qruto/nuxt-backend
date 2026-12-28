@@ -3037,7 +3037,7 @@
       },
       "waitlistAdmitted": {
         "subject": "You're in",
-        "intro": "You're in. Sign up with the email address you joined with.",
+        "intro": "You're in. Sign up within 30 days, with the email address you joined with.",
         "action": "Sign up"
       },
       "noticeReceived": {
