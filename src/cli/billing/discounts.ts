@@ -1,7 +1,7 @@
 import { type Catalog, type CatalogDiscount, DISCOUNT_CODE, discountMonths, discountProductKeys, freePlanOf, packPricesByCurrency, planPricesByCurrency, pricedIntervals } from '../../convex/billing/catalog'
 import type { Discount } from '../../convex/billing/types/records'
 import type { DiscountTerms, HeldDiscount } from '../../convex/billing/providers/objects'
-import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { BillingProvider } from '../../convex/billing/providers/provider'
 import { BillingHttpError } from '../../convex/billing/providers/types'
 import { type ProviderIds, stillAdopted, type SyncLogEntry } from './provider'
 
@@ -271,7 +271,7 @@ function openEnded(discount: CatalogDiscount): string[] {
 }
 
 export interface DiscountSyncContext {
-  provider: Pick<PolarProvider, 'discounts'>
+  provider: { discounts: NonNullable<BillingProvider['discounts']> }
   /** The products' ids, written by the sync before the discounts. */
   ids: ProviderIds
   currency: string | undefined
@@ -390,8 +390,9 @@ async function updateDiscount(key: string, existing: HeldDiscount, wanted: Wante
     log.push({ action: 'would-update', kind: 'discount', key, id: existing.id, note: fields.join(', ') })
     return existing
   }
+  // Stripe answers a new coupon for most changes: the id the app applies changes with it.
   const updated = await provider.discounts.upsert({ id: existing.id, key, ...patch })
-  log.push({ action: 'updated', kind: 'discount', key, id: existing.id, note: fields.join(', ') })
+  log.push({ action: 'updated', kind: 'discount', key, id: updated.id, note: fields.join(', ') })
   return updated
 }
 
@@ -426,14 +427,16 @@ async function retireDiscount(key: string, found: HeldDiscount[], { provider, dr
  * dry run, only say so); a failure is said, not thrown.
  */
 async function alignPerCustomer(key: string, id: string, wanted: number | null, { provider, dryRun, log }: DiscountSyncContext): Promise<void> {
+  const { customerLimit, setCustomerLimit } = provider.discounts
+  if (!customerLimit || !setCustomerLimit) return
   try {
-    const current = await provider.discounts.customerLimit(id)
+    const current = await customerLimit(id)
     if (current === wanted) return
     if (dryRun) {
       log.push({ action: 'would-update', kind: 'discount', key, id, note: `per-customer limit ${current ?? 'none'} → ${wanted ?? 'none'}` })
       return
     }
-    await provider.discounts.setCustomerLimit(id, wanted)
+    await setCustomerLimit(id, wanted)
     log.push({ action: 'updated', kind: 'discount', key, id, note: wanted === null ? 'per-customer limit lifted' : `at most ${wanted} per customer` })
   }
   catch (error) {
