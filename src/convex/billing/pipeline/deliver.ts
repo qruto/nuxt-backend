@@ -141,7 +141,9 @@ class Planner {
    * S15: the entity of a customer's object, by {@link entityOf}. The customer
    * is linked to it the first time the claim is proven: by the key of a
    * checkout the app opened for it, or, where the provider knows a customer
-   * by the entity, by being linked to nobody else.
+   * by the entity, by being linked to nobody else. One that is linked by the
+   * address says nothing of an object that names no entity: whoever pays
+   * once with another person's address is linked to their customer.
    */
   private async owner({ customerId, checkoutKey }: Pick<ProviderOrder, 'customerId' | 'checkoutKey'>, claimed: string | null, record: string | null): Promise<string | null> {
     const linked = await this.draft.linked(customerId)
@@ -149,7 +151,7 @@ class Planner {
     const proven = named !== null && !linked.includes(named)
       && ((!this.keyed && linked.length === 0) || (checkoutKey !== undefined && await this.store.opened(checkoutKey) === named))
       && await this.store.holds(named)
-    const entityId = entityOf({ record, linked, claimed, proven })
+    const entityId = entityOf({ record, linked: this.keyed && claimed === null ? [] : linked, claimed, proven })
     if (entityId && proven) this.draft.links.push({ customerId, entityId })
     return entityId
   }

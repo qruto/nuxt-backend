@@ -6,6 +6,8 @@
 
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'
 
+export const CUSTOMER_ADDRESS = 'On Dodo and Creem, a customer belongs to a confirmed address'
+
 export const KEY_MODE = 'A Stripe or Creem key has to match where billing runs'
 
 export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'

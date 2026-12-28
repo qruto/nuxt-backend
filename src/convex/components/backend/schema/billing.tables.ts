@@ -674,7 +674,8 @@ export const billingTables = {
     .index('at', ['at']),
   // The provider's customer of each billing entity, written by the first
   // delivery that names both. Dodo and Creem know a customer by the
-  // address, so one may have a row for each entity a person pays for. What
+  // address, so one may have a row for each entity a person pays for, and a
+  // row there says that it paid once, not that it is the entity's own. What
   // a delivery's claim of an entity is checked against before anything is
   // written by it (S15).
   billingCustomers: defineTable({

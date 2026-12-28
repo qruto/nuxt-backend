@@ -329,6 +329,13 @@ export interface BillingProvider {
      * checks a link 0.6's cache carried over with. Absent elsewhere.
      */
     known?: (customerId: string) => Promise<boolean>
+    /**
+     * The customer's address, `null` for a customer the provider does not
+     * know: Dodo `GET /customers/{id}`, Creem `GET /v1/customers`. Only
+     * where the provider knows a customer by it, which makes it the proof of
+     * whose the customer is.
+     */
+    emailOf?: (customerId: string) => Promise<string | null>
   }
 
   /** A subscription as the provider holds it now: what the pipeline refetches. On Stripe the adapter reads its schedule with it, so `pendingChange` is whole. */

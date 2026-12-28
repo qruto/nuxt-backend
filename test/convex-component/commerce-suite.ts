@@ -56,6 +56,8 @@ export interface FakeApi {
   calls: FakeCall[]
   subscriptions: Record<string, Record<string, unknown>>
   objects: Record<string, Record<string, unknown>>
+  /** The address of the one customer it has, where a customer is known by it: Ada's. */
+  address: string
 }
 
 /** A webhook event, before it is wrapped and signed. */
@@ -193,7 +195,7 @@ function bodyOf(body: RequestInit['body']): Record<string, unknown> {
 
 /** Stub `fetch` for one host: each call recorded, then answered by `answer`, a 404 when it answers nothing. */
 export function stubApi(host: string, prefix: string, answer: (call: FakeCall, state: FakeApi) => Response | undefined): FakeApi {
-  const state: FakeApi = { calls: [], subscriptions: {}, objects: {} }
+  const state: FakeApi = { calls: [], subscriptions: {}, objects: {}, address: 'ada@example.com' }
   vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input))
     if (url.host !== host) throw new Error(`unexpected fetch to ${url.host}`)
@@ -978,11 +980,62 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           await buysPro(first, 'first')
           await buysPro(second, 'second')
           const portal = (caller: Caller) => caller.action(fn<'action'>('backend:createPortal'), {})
-          for (const caller of [first, second]) expect(await refusal(portal(caller))).toMatchObject({ code: 'forbidden', data: { reason: 'not_billing_manager' } })
+          // The customer is Ada's address: hers whatever anyone paid with it, and closed to who only typed it.
+          expect(await portal(first)).toEqual({ url: fixture.portalUrl })
+          expect(await refusal(portal(second))).toMatchObject({ code: 'forbidden', data: { reason: 'not_billing_manager' } })
           const join = (role: string) => t.mutation((components.backend as unknown as { adapter: { create: FunctionReference<'mutation', 'internal'> } }).adapter.create, { input: { model: 'member', data: { organizationId: second.workspaceId!, userId: first.userId, role, createdAt: Date.now() } } })
+          // Ada manages the second one too, and still paid for nothing there: its owner sees no more of hers.
           await join('admin')
           expect(await portal(first)).toEqual({ url: fixture.portalUrl })
           expect(await refusal(portal(second))).toMatchObject({ code: 'forbidden' })
+        })
+
+        test('opens no portal on a customer whose address the buyer never confirmed, though nobody else is linked to it', async () => {
+          const ada = await freeAda()
+          api.address = 'someone@example.com'
+          expect((await buysPro(ada, 'typed')).answers).toEqual([200, 200])
+          // What was paid for is hers; the customer it was filed under is not.
+          expect(await current(ada)).toMatchObject({ plan: 'pro', status: 'active' })
+          expect(await credits(ada)).toBe(400)
+          expect(await refusal(ada.action(fn<'action'>('backend:createPortal'), {}))).toMatchObject({ code: 'forbidden', data: { reason: 'not_billing_manager' } })
+          expect(api.calls.some(call => /portal|customers\/billing/.test(call.path))).toBe(false)
+          // Her next checkout goes out for her own address again.
+          await metadataOf(ada, { pack: 'credits100' })
+          expect(opened().at(-1)!.body.customer).toEqual({ email: 'ada@example.com' })
+        })
+
+        test('opens the portal to a workspace\'s other managers once the person at that address paid for it', async () => {
+          const ada = await freeAda()
+          await buysPro(ada, 'first')
+          const bob = await asUser(t, { email: 'bob@example.com', workspace: ada.workspaceId!, workspaceRole: 'admin' })
+          expect(await bob.action(fn<'action'>('backend:createPortal'), {})).toEqual({ url: fixture.portalUrl })
+          // Someone pays for their own workspace with Ada's address: it closes the portal to neither.
+          const mallory = await signUp({ email: 'mallory@example.com' })
+          await buysPro(mallory, 'typed')
+          expect(await bob.action(fn<'action'>('backend:createPortal'), {})).toEqual({ url: fixture.portalUrl })
+          expect(await ada.action(fn<'action'>('backend:createPortal'), {})).toEqual({ url: fixture.portalUrl })
+          expect(await refusal(mallory.action(fn<'action'>('backend:createPortal'), {}))).toMatchObject({ code: 'forbidden' })
+        })
+
+        test('sends the account\'s confirmed address to a first checkout, never the one the page was given', async () => {
+          const ada = await freeAda()
+          const open = (caller: { action: Caller['action'] }) => caller.action(fn<'action'>('backend:createCheckout'), { pack: 'credits100', origin: SITE, successUrl: `${SITE}/billing`, prefill: { email: 'someone@example.com' } })
+          await open(ada)
+          expect(opened().at(-1)!.body.customer).toEqual({ email: 'ada@example.com' })
+          // An address its account never confirmed goes nowhere: the buyer types one at the provider.
+          const { workspaceId, userId, sessionId } = await signUp({ email: 'bob@example.com' })
+          await open(t.withIdentity({ subject: userId, email: 'bob@example.com', emailVerified: false, activeOrganizationId: workspaceId!, sessionId }))
+          expect(opened().at(-1)!.body).not.toHaveProperty('customer')
+        })
+
+        test('gives nobody an order that names no workspace, though its customer paid for one', async () => {
+          const ada = await freeAda()
+          await buysPro(ada, 'first')
+          const pack = events.pack(ada.workspaceId!, 'order_link') as { type: string, object: Record<string, unknown> }
+          pack.object.metadata = {}
+          await deliver(pack)
+          expect(await credits(ada)).toBe(400)
+          expect(await ordersOf(ada)).toEqual(['order_first'])
         })
 
         test('cancels one workspace\'s subscription with its erasure and leaves the other\'s running', async () => {

@@ -146,7 +146,7 @@ const REUSE_READS = 3
 export function createCheckoutFunctions(
   { components, config, adapter, capabilities, reads, cache, catalogIds, requireEntity, requireLaunched, requireCapability, throttle, recordEvent, fn }: BillingContext,
   { requireTrustedUrl, requireClientMetadata, requireCurrency }: PurchaseRules,
-  { profileOf, trialAllowed }: BillingCustomers,
+  { buyerOf, profileOf, trialAllowed }: BillingCustomers,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
   discounts: CatalogDiscounts,
   { recordConsent }: Pick<BillingLifecycleOps, 'recordConsent'>,
@@ -311,7 +311,7 @@ export function createCheckoutFunctions(
     const profile = await profileOf(ctx, userId)
     const trialDays = await trialFor(ctx, userId, profile, product, options.trial)
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
-    const input = checkoutInputOf(entity, options, { productId, product, profile, customerId: await reads.customerId(ctx, userId), discountCode, trialDays, openedBy })
+    const input = checkoutInputOf(entity, options, { productId, product, profile, buyer: await buyerOf(ctx, entity, options.prefill?.email), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
     const consented = options.digitalConsent === true
     // A plan paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second plan checkout opens.
@@ -348,11 +348,11 @@ export function createCheckoutFunctions(
   }
 
   /** What an adapter's checkout is asked for, but its return address and its key: the terms a reused one must match. */
-  const checkoutInputOf = (entity: BillingEntity, options: Asked, terms: { productId: string, product: NonNullable<CatalogProduct>, profile: EntityProfile | null, customerId: string | null, discountCode: string | undefined, trialDays: number | undefined, openedBy: string | undefined }): Omit<CheckoutInput, 'successUrl' | 'idempotencyKey'> => ({
+  const checkoutInputOf = (entity: BillingEntity, options: Asked, terms: { productId: string, product: NonNullable<CatalogProduct>, profile: EntityProfile | null, buyer: { customerId: string | null, email: string }, discountCode: string | undefined, trialDays: number | undefined, openedBy: string | undefined }): Omit<CheckoutInput, 'successUrl' | 'idempotencyKey'> => ({
     productId: terms.productId,
     kind: terms.product.kind === 'plan' ? 'subscription' : 'one_time',
-    entity: { id: entity.id, kind: entity.kind, email: options.prefill?.email || entity.email || '', ...payerOf(entity, terms.profile, options.prefill) },
-    ...(terms.customerId ? { customerId: terms.customerId } : {}),
+    entity: { id: entity.id, kind: entity.kind, email: terms.buyer.email, ...payerOf(entity, terms.profile, options.prefill) },
+    ...(terms.buyer.customerId ? { customerId: terms.buyer.customerId } : {}),
     ...(options.prefill?.name && capabilities.prefillName ? { name: options.prefill.name } : {}),
     ...(terms.discountCode ? { discountCode: terms.discountCode } : {}),
     ...(options.discountId ? { discountId: options.discountId } : {}),

@@ -188,8 +188,8 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
           product_id: input.productId,
           discount_code: discountCode,
           trial_period_days: input.kind === 'subscription' && input.trialDays ? input.trialDays : undefined,
-          // The customer when the app knows one; else the address Creem makes one for, or finds one by.
-          customer: input.customerId ? { id: input.customerId } : { email: input.entity.email },
+          // The customer when the app knows one; else the address Creem makes one for, or finds one by. With neither, the buyer types theirs.
+          customer: input.customerId ? { id: input.customerId } : input.entity.email ? { email: input.entity.email } : undefined,
           // Left out where Creem would refuse it: the buyer then lands on Creem's own page.
           success_url: takesSuccessUrl(input.successUrl) ? input.successUrl : undefined,
           metadata: { ...input.metadata, ...claimFor('creem', input), entity_kind: input.entity.kind },
@@ -215,6 +215,15 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
         try {
           const found = await get('customer read', 'customers', { email: entity.email })
           return { id: readAs('customer read', str(found?.id)) }
+        }
+        catch (error) {
+          if (error instanceof BillingHttpError && error.statusCode === 404) return null
+          throw error
+        }
+      },
+      emailOf: async (customerId) => {
+        try {
+          return readAs('customer read', str((await get('customer read', 'customers', { customer_id: queryId(customerId) }))?.email))
         }
         catch (error) {
           if (error instanceof BillingHttpError && error.statusCode === 404) return null

@@ -62,7 +62,7 @@ export function createGifts(
   freePlan: Pick<BillingFreePlan, 'start' | 'queue' | 'isFreeProduct'>,
 ) {
   const { components, config, billTo, reads, requireEntity, caller, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
-  const { profileOf } = customers
+  const { buyerOf, profileOf } = customers
   const passes = createPasses(context, customers, freePlan, ctx => registerSweep(ctx))
   const gifts = components.backend.gifts
   // The gift sweep, by the name every billing function goes by: scheduled for a gift dated later, woken by the component's cron.
@@ -285,7 +285,7 @@ export function createGifts(
         message,
         ...(deliverAt === undefined ? {} : { deliverAt }),
       })
-      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, ...(purchaser.email ? { email: purchaser.email } : {}), ...(profile ? { workspace: profile.name } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
+      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, buyer: await buyerOf(ctx, { id: entityId, kind: billTo, email: purchaser.email }), ...(profile ? { workspace: profile.name } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
     },
   })
 

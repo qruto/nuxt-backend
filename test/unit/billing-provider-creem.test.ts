@@ -771,6 +771,17 @@ describe('creem, on the wire', () => {
     await expect(wire(() => ({ items: 'none' })).adapter.listOrders('cust_1')).rejects.toBeInstanceOf(ProviderAnswerError)
   })
 
+  it('reads whose address a customer has, and starts a checkout for nobody where none is known', async () => {
+    const found = wire(() => ({ id: 'cust_1', email: 'ada@example.com' }))
+    expect(await found.adapter.customers.emailOf!('cust_1')).toBe('ada@example.com')
+    expect(found.sent[0]!.url.search).toBe('?customer_id=cust_1')
+    expect(await wire(() => refused(404)).adapter.customers.emailOf!('cust_1')).toBeNull()
+    await expect(wire(() => refused(500)).adapter.customers.emailOf!('cust_1')).rejects.toMatchObject({ statusCode: 500 })
+    const open = wire(() => ({ id: 'ch_1', checkout_url: 'https://checkout.example/ch_1' }))
+    await open.adapter.createCheckout({ ...checkout, entity: { ...entity, email: '' } })
+    expect(JSON.parse(open.sent.at(-1)!.body!)).not.toHaveProperty('customer')
+  })
+
   it('finds a customer by the address, and creates or deletes none', async () => {
     const found = wire(() => store.buyer)
     expect(await found.adapter.customers.find(entity)).toEqual({ id: 'cust_3ABF8rkQRAnEJWvhzJPTdo' })

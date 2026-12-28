@@ -2,6 +2,8 @@ import { paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, query } from './_generated/server.js'
+import { BILLING_MANAGER_ROLES } from '../../core/constants.js'
+import { hasAnyRole } from '../../core/policy.js'
 import { isOwnerRole } from './billing.js'
 import { CHECKOUT_EXPIRY_GRACE_MS, CHECKOUT_OPENING_MS, NOT_DELIVERED, scheduleRunner } from './pipeline.js'
 import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
@@ -76,6 +78,30 @@ export const customerEntities = query({
   handler: async (ctx, { provider, customerId }) => {
     const links = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).collect()
     return links.map(({ entityId, kind }) => ({ entityId, kind }))
+  },
+})
+
+/** The orders of an entity read, newest first, to find one a person paid. */
+const PAYER_ORDERS_READ = 200
+
+/**
+ * The person at `email` who manages an entity's billing (themselves for a
+ * user's own, an owner or an admin of a workspace), where they confirmed the
+ * address: `null` for anyone else. `paid` says whether an order of the
+ * entity on this customer came of a checkout they opened, which makes the
+ * customer theirs to bring to it.
+ */
+export const payerAt = query({
+  args: { entityId: v.string(), provider: vBillingProvider, customerId: v.string(), email: v.string() },
+  returns: v.union(v.null(), v.object({ userId: v.string(), paid: v.boolean() })),
+  handler: async (ctx, { entityId, provider, customerId, email }) => {
+    const user = await ctx.db.query('user').withIndex('email_name', q => q.eq('email', email)).first()
+    if (!user?.emailVerified) return null
+    if (user._id === entityId) return { userId: user._id, paid: true }
+    const member = await ctx.db.query('member').withIndex('organizationId_userId', q => q.eq('organizationId', entityId).eq('userId', user._id)).first()
+    if (!member || !hasAnyRole(member.role, BILLING_MANAGER_ROLES)) return null
+    const orders = await ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).order('desc').take(PAYER_ORDERS_READ)
+    return { userId: user._id, paid: orders.some(order => order.openedBy === user._id && order.provider === provider && order.customerId === customerId) }
   },
 })
 
@@ -208,19 +234,19 @@ export const effectRecords = query({
  */
 export const entityContact = query({
   args: { entityId: v.string() },
-  returns: v.union(v.null(), v.object({ kind: v.union(v.literal('user'), v.literal('workspace')), email: v.string() })),
+  returns: v.union(v.null(), v.object({ kind: v.union(v.literal('user'), v.literal('workspace')), email: v.string(), emailVerified: v.boolean() })),
   handler: async (ctx, { entityId }) => {
     const userId = ctx.db.normalizeId('user', entityId)
     if (userId) {
       const user = await ctx.db.get('user', userId)
-      return user ? { kind: 'user' as const, email: user.email } : null
+      return user ? { kind: 'user' as const, email: user.email, emailVerified: user.emailVerified } : null
     }
     if (!ctx.db.normalizeId('organization', entityId)) return null
     for await (const member of ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', entityId))) {
       if (!isOwnerRole(member.role)) continue
       const ownerId = ctx.db.normalizeId('user', member.userId)
       const owner = ownerId ? await ctx.db.get('user', ownerId) : null
-      return owner ? { kind: 'workspace' as const, email: owner.email } : null
+      return owner ? { kind: 'workspace' as const, email: owner.email, emailVerified: owner.emailVerified } : null
     }
     return null
   },

@@ -174,8 +174,8 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         headers: keyed(input.idempotencyKey),
         body: {
           product_cart: [{ product_id: input.productId, quantity: 1 }],
-          // The customer when the app knows one; else Dodo makes one of the address, and the first delivery links it.
-          customer: input.customerId ? { customer_id: input.customerId } : { email: input.entity.email, ...(input.name ? { name: input.name } : {}) },
+          // The customer when the app knows one; else Dodo makes one of the address, and the first delivery links it. With neither, the buyer types theirs.
+          customer: input.customerId ? { customer_id: input.customerId } : input.entity.email ? { email: input.entity.email, ...(input.name ? { name: input.name } : {}) } : undefined,
           return_url: input.successUrl,
           // After the caller's keys, so neither can be overridden. Dodo copies them onto the subscription and its payments.
           metadata: { ...input.metadata, ...claimFor('dodo', input), entity_kind: input.entity.kind },
@@ -213,6 +213,15 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         const { items } = await pageOf(call, { operation: 'customer search', path: 'customers', query: { email: entity.email }, size: PAGE_SIZE, id: 'customer_id', read: item => item as Raw | null })
         const found = items.find(customer => str((customer.metadata as Raw | undefined)?.[ENTITY_METADATA_KEY]) === entity.id)
         return found ? { id: readAs('customer search', str(found.customer_id)) } : null
+      },
+      emailOf: async (customerId) => {
+        try {
+          return readAs('customer read', str((await call<Raw>('customer read', { method: 'GET', path: `customers/${id(customerId)}` }))?.email))
+        }
+        catch (error) {
+          if (error instanceof BillingHttpError && error.statusCode === 404) return null
+          throw error
+        }
       },
       // Under the entity's own key: Dodo answers a retry with the customer the first call made.
       create: async (entity, idempotencyKey) => {

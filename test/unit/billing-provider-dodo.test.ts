@@ -971,6 +971,17 @@ describe('dodo events', () => {
     expect(DODO_WEBHOOK_EVENTS).toHaveLength(21)
   })
 
+  it('reads whose address a customer has, and starts a checkout for nobody where none is known', async () => {
+    const found = dodo(() => ({ customer_id: 'cus_1', email: 'ada@example.com' }))
+    expect(await found.adapter.customers.emailOf!('cus_1')).toBe('ada@example.com')
+    expect(found.sent[0]!.url.pathname).toBe('/customers/cus_1')
+    expect(await dodo(() => refused(404)).adapter.customers.emailOf!('cus_1')).toBeNull()
+    await expect(dodo(() => refused(500)).adapter.customers.emailOf!('cus_1')).rejects.toMatchObject({ statusCode: 500 })
+    const open = dodo(() => ({ session_id: 'cks_1', checkout_url: 'https://checkout.example/cks_1' }))
+    await open.adapter.createCheckout({ productId: 'pdt_a', kind: 'one_time', entity: { id: 'entity_1', kind: 'user', email: '' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'row_1' })
+    expect(sentBody(open.sent.at(-1)!)).not.toHaveProperty('customer')
+  })
+
   it('dates an ended subscription by its cancellation, by its term for one that expired, and by its creation for one that never started', async () => {
     const over = (data: Json) => subscriptionOf({ ...sub.monthly, ...data })
     expect(await over({ status: 'cancelled', cancelled_at: '2026-12-20T09:00:00Z' })).toMatchObject({ status: 'ended', endedAt: time('2026-12-20T09:00:00Z'), currentPeriodEnd: null })

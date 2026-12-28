@@ -196,8 +196,9 @@ export interface Credits {
 
 /**
  * Pre-filled customer details for a checkout session.
- * The email goes to every provider's checkout, except on Polar where people
- * pay for themselves: there it is their account's. The name goes where the
+ * The email goes to Stripe's checkout, and to Polar's for a workspace. A
+ * person who pays for themselves on Polar, and everyone on Dodo and Creem,
+ * checks out at their account's own. The name goes where the
  * checkout takes one (`capabilities.prefillName`: Polar and Dodo).
  */
 export interface CheckoutPrefill {

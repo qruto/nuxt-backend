@@ -233,6 +233,7 @@ interface BillingProvider {
     delete: (customerId: string) => Promise<void>
     deleteByEntity?: (entityId: string) => Promise<void>
     known?: (customerId: string) => Promise<boolean>
+    emailOf?: (customerId: string) => Promise<string | null>
   }
   // A subscription as the provider holds it now
   getSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
