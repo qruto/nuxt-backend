@@ -65,6 +65,8 @@ describe('an impersonation', () => {
   })
 
   describe('ends when it was to end, counted from its start', () => {
+    type Flow = Awaited<ReturnType<typeof authFlow>>
+    type SignedIn = Awaited<ReturnType<Flow['signedIn']>>
     const MINUTE = 60_000
     afterEach(() => vi.useRealTimers())
 
@@ -79,7 +81,7 @@ describe('an impersonation', () => {
       const { session: { token } } = await response.json() as { session: { token: string } }
       const row = () => flow.db.session!.find(session => session.token === token)
       const read = async () => (await (await flow.get('/get-session', { bearer: token })).json() as { session: { expiresAt: string } } | null)
-      return { flow, start, token, row, read }
+      return { flow, root, ada, start, token, row, read }
     }
 
     it.each([
@@ -118,6 +120,33 @@ describe('an impersonation', () => {
       vi.setSystemTime(start + 25 * MINUTE)
       expect(await expires()).toBeLessThanOrEqual(start + 30 * MINUTE)
       expect(await expires()).toBeGreaterThan(start + 29 * MINUTE)
+    })
+
+    it.each([
+      ['is banned', async (flow, root, boss) => flow.post('/admin/ban-user', { userId: root.userId }, { cookie: boss.cookie })],
+      ['is demoted', async (flow, root, boss) => flow.post('/admin/set-role', { userId: root.userId, role: 'user' }, { cookie: boss.cookie })],
+      ['is demoted by an edit of the account', async (flow, root, boss) => flow.post('/admin/update-user', { userId: root.userId, data: { role: 'user' } }, { cookie: boss.cookie })],
+      ['is deleted', async (flow, root, boss) => flow.post('/admin/remove-user', { userId: root.userId }, { cookie: boss.cookie })],
+      ['is signed out everywhere', async (flow, root, boss) => flow.post('/admin/revoke-user-sessions', { userId: root.userId }, { cookie: boss.cookie })],
+    ] as Array<[string, (flow: Flow, root: SignedIn, boss: SignedIn) => Promise<Response>]>)('at once when its administrator %s', async (_name, act) => {
+      const { flow, root, ada, row, token } = await visit()
+      const boss = await flow.signedIn('boss@example.com', { role: 'admin' })
+      const own = () => flow.db.session!.filter(session => session.userId === ada.userId && !session.impersonatedBy).length
+      const before = own()
+      expect((await act(flow, root, boss)).status).toBe(200)
+      expect(row()).toBeUndefined()
+      expect((await flow.get('/convex/token', { bearer: token })).status).toBe(401)
+      // The account's own sessions, and another administrator's, stay.
+      expect(own()).toBe(before)
+      expect((await flow.get('/get-session', { bearer: boss.token })).status).toBe(200)
+    })
+
+    it('not when its administrator changes to another administrator role, or an account of another name', async () => {
+      const { flow, root, ada, row } = await visit()
+      const boss = await flow.signedIn('boss@example.com', { role: 'admin' })
+      expect((await flow.post('/admin/set-role', { userId: root.userId, role: ['admin', 'user'] }, { cookie: boss.cookie })).status).toBe(200)
+      expect((await flow.post('/admin/set-role', { userId: ada.userId, role: 'user' }, { cookie: boss.cookie })).status).toBe(200)
+      expect(row()).toBeDefined()
     })
 
     it('while a person\'s own session is renewed as before', async () => {

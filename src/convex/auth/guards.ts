@@ -967,8 +967,8 @@ export function makeRequestHooks<DM extends GenericDataModel>(
   return {
     ...consumer,
     before: createAuthMiddleware(withRefusals(async (ctx) => {
-      // Before anything reads the session: a visit's and a recovery's end is fixed.
-      holdSessionEnds(ctx.context, policy.visitSeconds)
+      // Before anything reads the session: a visit's and a recovery's end is fixed, and a visit ends with its administrator.
+      holdSessionEnds(ctx.context, policy.visitSeconds, policy.administrators)
       // A server-only endpoint has no path, and no route of the package's.
       if (typeof ctx.path === 'string') {
         if (policy.disabled.includes(ctx.path)) throw new APIError('NOT_FOUND', { message: 'Not found.' })

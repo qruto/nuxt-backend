@@ -98,7 +98,7 @@ function liveFinding(input: ProtectionDoctorInput): PreflightFinding {
   }
   if (takes) return finding('bot-protection', 'pass', `The sign-in code requests take ${takes}.`)
   if (input.prod) {
-    return finding('bot-protection', 'warn', 'No bot protection is live on production: a script can request sign-in codes and create accounts as fast as the rate limits allow.', 'On Vercel: set production\'s own PROTECTION_PROOF_SECRET in the app\'s env and on the deployment. Elsewhere: set NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY for the app and PROTECTION_CHALLENGE_SECRET_KEY on the deployment.')
+    return finding('bot-protection', 'warn', 'No bot protection is live on production: a script can create accounts, and spend the limit on sign-in codes that everyone shares.', 'On Vercel: set production\'s own PROTECTION_PROOF_SECRET in the app\'s env and on the deployment. Elsewhere: set NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY for the app and PROTECTION_CHALLENGE_SECRET_KEY on the deployment.')
   }
   return finding('bot-protection', 'pass', input.local
     ? 'Test mode: on this machine the bot check answers human, as BotID does in development.'

@@ -73,6 +73,8 @@ export const tables = {
     .index('expiresAt_userId', ['expiresAt', 'userId'])
     .index('token', ['token'])
     .index('userId', ['userId'])
+    // The visits an administrator has open, ended with their own sessions (auth/session-end.ts).
+    .index('impersonatedBy_expiresAt', ['impersonatedBy', 'expiresAt'])
     // listSessions filters by user then range-checks expiry.
     .index('userId_expiresAt', ['userId', 'expiresAt']),
   account: defineTable({
