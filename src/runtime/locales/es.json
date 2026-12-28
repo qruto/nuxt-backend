@@ -2714,7 +2714,7 @@
       "forbidden_not_member": "No eres miembro de este espacio de trabajo.",
       "forbidden_not_billing_manager": "Solo el propietario y los administradores del espacio de trabajo gestionan su facturación.",
       "forbidden_impersonating": "Un administrador que actúa en nombre de esta cuenta no puede hacer esto.",
-      "forbidden_admin_target": "No se puede actuar en nombre de la cuenta de un administrador.",
+      "forbidden_admin_target": "No se puede hacer esto en la cuenta de un administrador.",
       "forbidden_passkey_only_admin": "En esta demo, los administradores inician sesión con una llave de acceso, en una cuenta que solo inicia sesión con llaves de acceso. Activa el inicio de sesión solo con llaves de acceso en tu configuración de seguridad y vuelve a iniciar sesión con tu llave de acceso.",
       "forbidden_sign_in_refused": "Por ahora, el inicio de sesión es solo por invitación.",
       "forbidden_too_many_attempts": "Demasiados códigos incorrectos. Pide uno nuevo.",

@@ -15,7 +15,7 @@ const ERROR_LABELS = {
   forbidden_not_member: 'You\'re not a member of this workspace.',
   forbidden_not_billing_manager: 'Only the workspace\'s owner and admins manage its billing.',
   forbidden_impersonating: 'An administrator acting as this account can\'t do this.',
-  forbidden_admin_target: 'An administrator\'s account can\'t be impersonated.',
+  forbidden_admin_target: 'You can\'t do this to an administrator\'s account.',
   // A sandbox deployment (a public demo) admits only a passkey-only administrator.
   forbidden_passkey_only_admin: 'On this demo, administrators sign in with a passkey, on an account that signs in with passkeys only. Turn on passkey-only sign-in in your security settings, then sign in again with your passkey.',
   forbidden_sign_in_refused: 'Sign-in is by invitation right now.',
