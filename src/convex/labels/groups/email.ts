@@ -150,12 +150,17 @@ const EMAIL_LABELS = {
     subject: 'We received your withdrawal from {plan}',
     intro: 'We received your withdrawal from the {plan} contract on {at} (UTC).',
     next: 'The plan has ended. Any refund due is sent to the original payment method within 14 days.',
+    // Of a credit pack: what goes back for the credits not used, or that it is still worked out.
+    nextPack: 'The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.',
+    nextPackOpen: 'The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.',
   },
-  // The consent and the lost withdrawal right are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording.
+  // What the buyer agreed to and their right to withdraw are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording. `credits` is for credits, `consent` for digital content.
   purchaseConfirmation: {
     subject: 'Your purchase: {item}',
     intro: 'You bought {item} on {at} (UTC).',
     consent: 'At checkout you asked for access to start right away, and you confirmed that you lose your right to withdraw from this purchase once it starts.',
+    credits: 'At checkout you asked for your credits right away. You can withdraw from this purchase until {date} and get your money back for the credits you have not used. You pay for the ones you used, and once all of them are used you can no longer withdraw.',
+    action: 'Open billing settings',
     receipt: 'The receipt for your payment comes in a separate email.',
   },
   waitlistConfirmation: {

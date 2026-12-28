@@ -19,6 +19,12 @@ export function planOfProduct(ids: CatalogIds | undefined, productId: string): {
   return { plan: plan!, interval: interval as CatalogInterval }
 }
 
+/** A product's credit pack, `null` for one the catalog does not name. */
+export function packOfProduct(ids: CatalogIds | undefined, productId: string): string | null {
+  const sold = ids?.superseded?.[productId]
+  return ids?.packs?.find(pack => ids.products?.[pack] === productId || pack === sold) ?? null
+}
+
 /** What a public function names to buy or move to: a plan at an interval, or a credit pack. */
 export interface CatalogItem {
   plan?: string

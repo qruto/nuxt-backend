@@ -393,6 +393,16 @@ describe('a refund', () => {
     expect(applyRefund(paid(), rowOf(failed), refunded(4, { status: 'failed' })).outcome).toBe('final')
   })
 
+  it('says a pending refund failed, which moves nothing, and a refund first heard of as failed not at all', () => {
+    const pending = rowOf(applyRefund(paid(), null, refunded(2, { status: 'pending' })))
+    const failed = applyRefund(paid(), pending, refunded(3, { status: 'failed' }))
+    expect(failed.order).toBeUndefined()
+    expect(failed.ledger).toEqual([])
+    expect(failed.effects).toMatchObject([{ kind: 'order.refund_failed', data: { amount: 0 } }])
+    expect(applyRefund(paid(), rowOf(failed), refunded(4, { status: 'failed' })).effects).toEqual([])
+    expect(applyRefund(paid(), null, refunded(2, { status: 'failed' })).effects).toEqual([])
+  })
+
   it('counts nothing while it is pending', () => {
     const pending = applyRefund(paid(), null, refunded(2, { status: 'pending' }))
     expect(pending.order).toBeUndefined()

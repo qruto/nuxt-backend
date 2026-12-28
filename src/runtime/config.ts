@@ -136,13 +136,15 @@ export interface BackendAppConfig {
      */
     lowCreditsThreshold: number
     /**
-     * Ask a credit pack's buyer to tick the EU digital-content box first
-     * ([Digital content bought once](/docs/ship/compliance/subscriptions#digital-content-bought-once)):
-     * they want the credits at once, and lose the right to withdraw. The
-     * order keeps the proof. Default `true`. With `false`, a buyer in the
-     * EU may withdraw from a pack for 14 days, and you handle it.
+     * Ask a credit pack's buyer to tick the EU box first
+     * ([Credit packs](/docs/ship/compliance/subscriptions#credit-packs)):
+     * they want the credits at once, and keep 14 days to withdraw for the
+     * ones they don't use. The order keeps the proof. Default `true`.
+     * `'content'` for packs that are digital content, such as an e-book:
+     * the buyer loses the right to withdraw. With `false`, a buyer in the
+     * EU may withdraw for 14 days, whatever they used.
      */
-    digitalConsent: boolean
+    digitalConsent: boolean | 'content'
   }
   /** The consent manager for optional storage ([Record consents](/docs/build/auth/accounts/consents#ask-before-optional-storage)). */
   consent: {

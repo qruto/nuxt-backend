@@ -18,15 +18,19 @@ export interface UseWithdrawalOptions {
 /** What {@link useWithdrawal} returns. */
 export interface UseWithdrawalReturn {
   /**
-   * The purchase inside its withdrawal period, for a billing manager:
-   * `null` without one (none open, signed out, a member who manages no
-   * billing, or `billing.lifecycle.withdrawal` off),
-   * `undefined` while it loads. It closes by itself when the period ends.
+   * The purchases inside their withdrawal period, newest first, for a
+   * billing manager: a plan (`kind: 'plan'`) or a credit pack (`kind:
+   * 'pack'`, with the credits left and what goes back for them). Empty
+   * without one (none open, signed out, a member who manages no billing, or
+   * `billing.lifecycle.withdrawal` off), `undefined` while they load. Each
+   * leaves by itself when its period ends.
    */
+  periods: ComputedRef<Withdrawal[] | undefined>
+  /** The newest of `periods`: `null` without one, `undefined` while they load. */
   period: ComputedRef<Withdrawal | null | undefined>
   /** `true` while a period is open: what shows a withdrawal section of your own. */
   isOpen: ComputedRef<boolean>
-  /** When the period ends, `null` without one. */
+  /** When the newest purchase's period ends, `null` without one. */
   endsAt: ComputedRef<Date | null>
   /** `true` until the period is known (`false` when signed out, and once the read failed). */
   isLoading: ComputedRef<boolean>
@@ -39,12 +43,14 @@ export interface UseWithdrawalReturn {
   /** When the withdrawal was received (epoch ms), once `withdraw` went through; `null` before. */
   withdrawnAt: Ref<number | null>
   /**
-   * Withdraw from the purchase in the open period: the server ends the plan
-   * at once and emails the receipt with the date and time; the refund is an
-   * administrator's. Resolves with when it was received (epoch ms), rejects
-   * on failure, which `error` also holds.
+   * Withdraw from a purchase of `periods`, the newest unless you name
+   * another. The server ends a plan at once, and its refund is an
+   * administrator's; it takes a pack's unused credits back and refunds them
+   * itself. Either way it emails the receipt with the date and time.
+   * Resolves with when it was received (epoch ms), rejects on failure, which
+   * `error` also holds.
    */
-  withdraw: () => Promise<number>
+  withdraw: (purchase?: Withdrawal) => Promise<number>
 }
 
 /**
@@ -82,18 +88,21 @@ export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawal
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const withdrawnAt = ref<number | null>(null)
+  // What was withdrawn from here, by id: out of the list at once, before the read says so.
+  const withdrawn = ref<string[]>([])
   // The read can't watch the clock, so this does: a period is open until its end.
   const now = useNow({ scheduler: tick => useIntervalFn(tick, 60_000) })
-  const period = computed<Withdrawal | null | undefined>(() => {
-    if (!billing.getWithdrawal || read.error.value) return null
-    if (signedOut.value) return auth?.isLoading.value ? undefined : null
+  const periods = computed<Withdrawal[] | undefined>(() => {
+    if (!billing.getWithdrawal || read.error.value) return []
+    if (signedOut.value) return auth?.isLoading.value ? undefined : []
     if (read.data.value === undefined) return undefined
-    const found = read.data.value?.period ?? null
-    return found && found.endsAt > now.value.getTime() ? found : null
+    return (read.data.value?.periods ?? []).filter(purchase => purchase.endsAt > now.value.getTime() && !withdrawn.value.includes(purchase.kind === 'pack' ? purchase.orderId : purchase.subscriptionId))
   })
+  const period = computed(() => periods.value && (periods.value[0] ?? null))
 
   const state = combineState({ reads: [read], actions: actions, ...(auth ? { session: auth } : {}) })
   return {
+    periods,
     period,
     isOpen: computed(() => period.value != null),
     endsAt: computed(() => (period.value ? new Date(period.value.endsAt) : null)),
@@ -102,10 +111,11 @@ export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawal
     isPending,
     error: state.error,
     withdrawnAt,
-    withdraw: () => run(async () => {
+    withdraw: (purchase = period.value ?? undefined) => run(async () => {
       if (!runWithdraw) notConfigured('withdraw')
-      const { withdrawnAt: at } = await runWithdraw({ subscriptionId: period.value?.subscriptionId })
+      const { withdrawnAt: at } = await runWithdraw(purchase?.kind === 'pack' ? { orderId: purchase.orderId } : { subscriptionId: purchase?.subscriptionId })
       withdrawnAt.value = at
+      if (purchase) withdrawn.value = [...withdrawn.value, purchase.kind === 'pack' ? purchase.orderId : purchase.subscriptionId]
       return at
     }),
   }

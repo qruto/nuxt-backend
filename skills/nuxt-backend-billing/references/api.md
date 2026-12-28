@@ -46,7 +46,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, then a confirm step, "Confirm withdrawal". |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, a plan or a credit pack, then a confirm step, "Confirm withdrawal", where a person with several of them chooses one. |
 
 ## Import paths
 
@@ -56,7 +56,8 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `defineCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
 | `BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
-| `DIGITAL_CONSENT` | The checkbox for digital content delivered at once: `text` is its label in English, for you to translate with your own, and `version` names that wording in the proof a checkout with `digitalConsent: true` keeps. |
+| `DIGITAL_CONSENT` | The checkbox for a credit pack whose credits arrive at once: the buyer keeps their 14 days for the credits they don't use. |
+| `DIGITAL_CONTENT_CONSENT` | The checkbox for digital content delivered at once, such as an e-book: the buyer loses the right to withdraw. |
 | `BILLING_CAPABILITIES` | What each provider's API can do, as values: the one source the runtime, the doctor and the docs read. |
 | `BillingHttpError` | A provider's HTTP answer that was not a success. |
 | `BillingUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |

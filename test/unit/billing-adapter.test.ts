@@ -4,7 +4,7 @@ import { adapterCatalogIds, adapterFailure, adapterOf, applyLifecycleChange, ben
 import type { BillingProvider } from '../../src/convex/billing/providers/provider'
 import type { ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
-import { consentMetadata, consentOfOrder, DIGITAL_CONSENT } from '../../src/convex/billing/consent'
+import { consentMetadata, consentOfOrder, DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT } from '../../src/convex/billing/consent'
 import { getBackendError } from '#hub/errors'
 
 // The adapters' pure parts (adapter.ts): the id map and the product rows
@@ -111,7 +111,7 @@ describe('an adapter at the package boundary', () => {
   })
 })
 
-describe('the EU digital-content consent', () => {
+describe('the EU consent of a one-time purchase', () => {
   test('its proof round-trips through metadata within every provider\'s limits', () => {
     const metadata = consentMetadata(Date.UTC(2027, 0, 1))
     // Stripe's limits, the tightest of the four: a key of 40 characters, a value of 500.
@@ -119,7 +119,8 @@ describe('the EU digital-content consent', () => {
       expect(key.length).toBeLessThanOrEqual(40)
       expect(value.length).toBeLessThanOrEqual(500)
     }
-    expect(consentOfOrder(metadata)).toEqual({ at: Date.UTC(2027, 0, 1), version: DIGITAL_CONSENT.version })
+    expect(consentOfOrder(metadata)).toEqual({ at: Date.UTC(2027, 0, 1), version: DIGITAL_CONSENT.version, endsWithdrawal: false })
+    expect(consentOfOrder(consentMetadata(0, 'content'))).toEqual({ at: 0, version: DIGITAL_CONTENT_CONSENT.version, endsWithdrawal: true })
     expect(consentOfOrder({})).toBeNull()
     expect(consentOfOrder({ ...metadata, [Object.keys(metadata)[0]!]: 'not a date' })).toBeNull()
   })

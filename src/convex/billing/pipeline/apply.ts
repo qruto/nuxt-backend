@@ -643,9 +643,9 @@ function refundEffectOf(kind: Refund['kind'], took: boolean): OrderEffectKind {
   return took ? 'order.refunded' : 'order.refund_failed'
 }
 
-/** What a refund's change owes: the move of what it counts, and a dispute's loss, which moves nothing more. */
-function refundEffects(order: OrderRow, next: RefundRow, delta: number, lost: boolean, refundedAmount: number): Effect[] {
-  const kinds: OrderEffectKind[] = [...(delta === 0 ? [] : [refundEffectOf(next.kind, delta > 0)]), ...(lost ? ['order.dispute_lost' as const] : [])]
+/** What a refund's change owes: the move of what it counts, a pending refund's failure (`ended`) or a dispute's loss, which move nothing. */
+function refundEffects(order: OrderRow, next: RefundRow, delta: number, ended: OrderEffectKind | null, refundedAmount: number): Effect[] {
+  const kinds: OrderEffectKind[] = [...(delta === 0 ? [] : [refundEffectOf(next.kind, delta > 0)]), ...(ended ? [ended] : [])]
   return kinds.map(kind => ({
     id: `refund:${next.provider}:${next.refundId}:${kind}`,
     kind,
@@ -691,19 +691,25 @@ function lostNow(row: RefundRow | null, next: RefundRow): boolean {
   return row?.status !== 'succeeded' || row.entityId === null
 }
 
+/** How a refund or a dispute ended without moving anything: a dispute lost, or a pending refund that failed. `null` for neither. */
+function endedNow(row: RefundRow | null, next: RefundRow): OrderEffectKind | null {
+  if (lostNow(row, next)) return 'order.dispute_lost'
+  return next.kind === 'refund' && next.status === 'failed' && row?.status === 'pending' ? 'order.refund_failed' : null
+}
+
 /** A refund's new state against its order: what it counts now, less what its row had counted. */
 function refundMove(order: OrderRow, row: RefundRow | null, next: RefundRow): AppliedRefund {
   const delta = next.counted - (row?.counted ?? 0)
-  const lost = lostNow(row, next)
+  const ended = endedNow(row, next)
   const write = { kind: 'row' as const, row: next }
-  if (delta === 0) return { write, ledger: [], effects: refundEffects(order, next, 0, lost, order.refundedAmount), outcome: 'applied' }
+  if (delta === 0) return { write, ledger: [], effects: refundEffects(order, next, 0, ended, order.refundedAmount), outcome: 'applied' }
   const refundedAmount = Math.max(0, order.refundedAmount + delta)
   const moved: LedgerMove = { kind: delta > 0 ? 'order.revoke' : 'order.restore', orderId: order.orderId, refundId: next.refundId }
   return {
     write,
     order: { status: orderStatusOf(order, next, refundedAmount), refundedAmount },
     ledger: [moved],
-    effects: refundEffects(order, next, delta, lost, refundedAmount),
+    effects: refundEffects(order, next, delta, ended, refundedAmount),
     outcome: 'applied',
   }
 }

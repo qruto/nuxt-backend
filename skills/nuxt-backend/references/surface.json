@@ -257,6 +257,7 @@
         "BillingHttpError",
         "BillingUnsupportedError",
         "DIGITAL_CONSENT",
+        "DIGITAL_CONTENT_CONSENT",
         "defineCatalog"
       ],
       "types": [
@@ -340,6 +341,7 @@
         "EMAIL_EVENTS",
         "describeOrigin",
         "forceColorScheme",
+        "formatPrice",
         "html",
         "linkBlocks",
         "trustedHtml"
