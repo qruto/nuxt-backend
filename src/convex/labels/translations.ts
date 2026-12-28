@@ -221,7 +221,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistAdmitted: {
         subject: 'Доступ открыт',
-        intro: 'Доступ открыт. Зарегистрируйтесь с тем адресом почты, с которым записывались.',
+        intro: 'Доступ открыт. Зарегистрируйтесь в течение 30 дней с тем адресом почты, с которым записывались.',
         action: 'Зарегистрироваться',
       },
       noticeReceived: {
@@ -716,7 +716,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistAdmitted: {
         subject: 'Sie sind dabei',
-        intro: 'Sie sind dabei. Registrieren Sie sich mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.',
+        intro: 'Sie sind dabei. Registrieren Sie sich innerhalb von 30 Tagen mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.',
         action: 'Registrieren',
       },
       noticeReceived: {
@@ -1211,7 +1211,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistAdmitted: {
         subject: 'Ya tienes acceso',
-        intro: 'Ya tienes acceso. Regístrate con la dirección de correo con la que te uniste.',
+        intro: 'Ya tienes acceso. Regístrate en un plazo de 30 días con la dirección de correo con la que te uniste.',
         action: 'Registrarte',
       },
       noticeReceived: {
@@ -1706,7 +1706,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistAdmitted: {
         subject: 'C’est votre tour',
-        intro: 'Vous êtes admis. Inscrivez-vous avec l’adresse e-mail utilisée pour rejoindre la liste.',
+        intro: 'Vous êtes admis. Inscrivez-vous sous 30 jours avec l’adresse e-mail utilisée pour rejoindre la liste.',
         action: 'S’inscrire',
       },
       noticeReceived: {

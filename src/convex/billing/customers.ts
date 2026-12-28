@@ -1,9 +1,10 @@
 import type { Auth } from 'convex/server'
 import { adapterCall } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
+import { createPayers } from './payer.js'
 import type { PurchaseRules } from './purchase.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { EntityProfile } from './types/setup.js'
+import type { BillingEntity, EntityProfile } from './types/setup.js'
 import { BILLING_MANAGER_ROLES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
 import { hasAnyRole } from '../core/policy.js'
@@ -11,9 +12,10 @@ import { hasAnyRole } from '../core/policy.js'
 // A billing entity has a customer at the provider: the provider's checkout
 // makes it, naming the entity, and its first delivery links it in
 // `billingCustomers`. Dodo and Creem know a customer by the address, so one
-// person's customer there may pay for several entities. Members are never
-// seats: the customer pays, and a billing manager of the entity reaches its
-// portal.
+// person's customer there may pay for several entities, and a link says no
+// more than that it paid once: whose it is, the address tells (payer.ts).
+// Members are never seats: the customer pays, and a billing manager of the
+// entity reaches its portal.
 
 /**
  * How long a checkout that may start the owner's trial holds it: a provider
@@ -23,6 +25,9 @@ const TRIAL_HOLD_MS = 60 * 60 * 1000
 
 /** Why a portal of a customer that pays for an entity the caller does not manage is refused. */
 const SHARED_CUSTOMER = 'The payment provider\'s portal also shows the billing of a workspace you do not manage. Change your plan here instead.'
+
+/** Why a portal of a customer at somebody else's address is refused. */
+const OTHER_ADDRESS = 'The payment provider\'s portal shows everything bought with one email address, and this workspace\'s purchases were made with an address you have not confirmed here. Sign in with that address, or change your plan here instead.'
 
 /** The signed-in caller behind a provider operation, as a member of the entity's customer. */
 export interface Caller {
@@ -48,9 +53,11 @@ async function callerOf(ctx: { auth?: Auth }): Promise<Caller | null> {
 
 /** Read the customer of each billing entity, keep its owner's one trial, open its portal. */
 export function createCustomers(
-  { billTo, components, adapter, reads, cache, memberRole, requireEntity, requireProviderAccess, throttle }: BillingContext,
+  { billTo, components, config, adapter, reads, cache, memberRole, requireEntity, requireProviderAccess, throttle }: BillingContext,
   { requireTrustedUrl }: PurchaseRules,
 ) {
+  const payers = createPayers({ components, config, adapter })
+
   /** The provider customer the records link this entity to, or `null` before its first checkout. */
   const mappedCustomer = async (ctx: RunQueryCtx, entityId: string): Promise<string | null> =>
     await reads.customerId(ctx, entityId)
@@ -104,13 +111,66 @@ export function createCustomers(
     if (owner) await ctx.runMutation(cache.markTrialUsed, { ownerUserId: owner, entityId })
   }
 
-  /** Refuse a portal whose customer also pays for an entity the caller does not manage: whoever types another person's address at a Creem checkout shares that person's customer. */
-  const requireWholeCustomer = async (ctx: RunQueryCtx & { auth?: Auth }, entityId: string, customerId: string): Promise<void> => {
+  /** The address the caller's checkout may go out with, where the provider finds a customer by it: their account's, once confirmed, or the one the app's own `resolveEntity` names. `null` for neither. */
+  const confirmedAddress = async (ctx: { auth?: Auth }, entity: BillingEntity): Promise<string | null> => {
+    const caller = await callerOf(ctx)
+    const address = entity.email.toLowerCase()
+    if (!address || address === caller?.email) return caller?.emailVerified && caller.email ? caller.email : null
+    return config.resolveEntity ? address : null
+  }
+
+  /**
+   * The provider's customer the caller may act as for the entity: their own,
+   * at an address they confirmed (`own`), else one a billing manager of the
+   * entity brought to it by paying from theirs. `null` before a first
+   * checkout, `unconfirmed` where it was paid at an address nobody here
+   * confirmed.
+   * Where the provider knows a customer by the entity, the linked one.
+   */
+  const customerFor = async (ctx: RunQueryCtx & { auth?: Auth }, entity: BillingEntity): Promise<{ customerId: string, own: boolean, address: string | null } | 'unconfirmed' | null> => {
+    const linked = await reads.customerId(ctx, entity.id)
+    if (!linked) return null
+    if (!payers.byAddress) return { customerId: linked, own: false, address: null }
+    const caller = await callerOf(ctx)
+    const vouched = await confirmedAddress(ctx, entity)
+    let brought: { customerId: string, own: boolean, address: string } | null = null
+    for (const { provider, customerId } of await ctx.runQuery(components.backend.records.customersOf, { entityId: entity.id })) {
+      if (provider !== adapter.name) continue
+      const address = await payers.addressOf(customerId)
+      if (!address) continue
+      if (caller?.emailVerified && caller.email === address) return { customerId, own: true, address }
+      if (!brought && (address === vouched || (await payers.payerAt(ctx, entity.id, customerId, address))?.paid)) brought = { customerId, own: false, address }
+    }
+    return brought ?? 'unconfirmed'
+  }
+
+  /**
+   * Who a checkout is opened for at the provider: the customer the entity
+   * has there ({@link customerFor}), and the address it makes one by. Where
+   * the provider finds a customer by the address, a `prefilled` one is left
+   * out: it proves nothing, and would file the purchase under its owner's.
+   */
+  const buyerOf = async (ctx: RunQueryCtx & { auth?: Auth }, entity: BillingEntity, prefilled?: string): Promise<{ customerId: string | null, email: string }> => {
+    const customer = await customerFor(ctx, entity)
+    return {
+      customerId: customer && customer !== 'unconfirmed' ? customer.customerId : null,
+      email: payers.byAddress ? await confirmedAddress(ctx, entity) ?? '' : prefilled || entity.email || '',
+    }
+  }
+
+  /**
+   * Refuse a portal whose customer also pays for an entity the caller does
+   * not manage. A link of an entity where nobody confirmed the customer's
+   * `address` doesn't count: whoever types another person's address at a
+   * checkout is linked to that person's customer, and must not close it.
+   */
+  const requireWholeCustomer = async (ctx: RunQueryCtx & { auth?: Auth }, entityId: string, customerId: string, address: string | null): Promise<void> => {
     const others = (await ctx.runQuery(components.backend.records.customerEntities, { provider: adapter.name, customerId })).filter(link => link.entityId !== entityId)
     const callerId = others.length > 0 ? (await callerOf(ctx))?.userId : undefined
     for (const other of others) {
       const manages = other.entityId === callerId || (other.kind === 'workspace' && callerId !== undefined && hasAnyRole(await memberRole(ctx, callerId, other.entityId) ?? '', BILLING_MANAGER_ROLES))
-      if (!manages) throw backendError('forbidden', { reason: 'not_billing_manager', message: SHARED_CUSTOMER }, `[nuxt-backend] ${SHARED_CUSTOMER}`)
+      const shares = !address || config.resolveEntity || await payers.payerAt(ctx, other.entityId, customerId, address)
+      if (!manages && shares) throw backendError('forbidden', { reason: 'not_billing_manager', message: SHARED_CUSTOMER }, `[nuxt-backend] ${SHARED_CUSTOMER}`)
     }
   }
 
@@ -120,26 +180,31 @@ export function createCustomers(
    * billing manager (the workspace's owner or an admin, read fresh) gets
    * one, in person: another member is refused (`forbidden`, reason
    * `not_billing_manager`), and so is an impersonating administrator. A
-   * portal shows all its customer pays for, so where that is another entity
-   * too (Dodo, Creem), the caller manages that one's billing as well, or is
-   * refused the same way. An
+   * portal shows all its customer pays for, and Dodo and Creem know one by
+   * the address: it opens for whoever confirmed that address, and for the
+   * entity's other managers once its person paid for the entity, and only if
+   * they manage every entity it pays for. Anyone else is refused the same
+   * way. An
    * entity that never paid has no customer yet (`not_ready`, reason
    * `no_customer`).
    */
   const portal = async (ctx: RunWriteCtx & { auth?: Auth }, options: { returnUrl?: string } = {}): Promise<{ url: string }> => {
-    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.portal)
+    const entity = await requireEntity(ctx, BILLING_ACCESS.portal)
+    const { id: userId } = entity
     requireProviderAccess('portal session')
     requireTrustedUrl(options.returnUrl, 'returnUrl')
     await throttle(ctx, userId, 'portal sessions')
-    const customerId = await reads.customerId(ctx, userId)
-    if (!customerId) {
+    const customer = await customerFor(ctx, entity)
+    if (!customer) {
       throw backendError('not_ready', { reason: 'no_customer' }, '[nuxt-backend] No billing customer yet — the portal opens after a first checkout.')
     }
-    await requireWholeCustomer(ctx, userId, customerId)
+    if (customer === 'unconfirmed') throw backendError('forbidden', { reason: 'not_billing_manager', message: OTHER_ADDRESS }, `[nuxt-backend] ${OTHER_ADDRESS}`)
+    const { customerId } = customer
+    if (!customer.own) await requireWholeCustomer(ctx, userId, customerId, customer.address)
     return await adapterCall('portal session', () => adapter.client().createPortal(customerId, options.returnUrl ? { returnUrl: options.returnUrl } : {}))
   }
 
-  return { mappedCustomer, profileOf, trialAllowed, trialLeft, recordTrial, portal }
+  return { mappedCustomer, buyerOf, profileOf, trialAllowed, trialLeft, recordTrial, portal }
 }
 
 /** The customer functions of one billing instance. */

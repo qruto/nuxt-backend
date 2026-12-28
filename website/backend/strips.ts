@@ -7,6 +7,7 @@ import { internalMutation, internalQuery, type MutationCtx, query, type QueryCtx
 import { cannedIdea, cannedPanels, isDemo } from './demo'
 import { backend, member } from './backend'
 import { jobs } from './jobs'
+import { isMember } from './members'
 import schema from './schema'
 
 const { ai, events, notifications, storage } = backend
@@ -52,7 +53,7 @@ export const get = member.query({
     const known = ctx.db.normalizeId('strips', id)
     const strip = known && await ctx.db.get('strips', known)
     if (strip?.workspaceId !== ctx.workspace.id || strip.hidden) return null
-    return { ...strip, panels: await withUrls(ctx, strip.panels), cost: await costOf(ctx, strip) }
+    return { ...strip, panels: await withUrls(ctx, strip), cost: await costOf(ctx, strip) }
   },
 })
 
@@ -88,19 +89,27 @@ function ownStrip(strip: Doc<'strips'> | null, workspaceId: string): Doc<'strips
   return strip
 }
 
+/** The caller's workspace's strip while it is a draft: once queued, it keeps the photo it is drawn from. */
+function ownDraft(row: Doc<'strips'> | null, workspaceId: string): Doc<'strips'> {
+  const strip = ownStrip(row, workspaceId)
+  if (strip.status !== 'draft') throw backendError('invalid_input', { field: 'id', reason: 'already_generated' })
+  return strip
+}
+
 /**
  * The panels with their images' URLs. The images are in the package's
  * storage, and `storage.fileUrl` is the app's own read: it reads any file,
  * so call it once the query decided who may see the strip, as every query
  * here does. A canned strip's images are the app's, never the reader's.
  */
-async function withUrls(ctx: QueryCtx, panels: Doc<'strips'>['panels']) {
-  return await Promise.all(panels.map(async panel => ({ ...panel, url: await storage.fileUrl(ctx, panel.imageId) })))
+async function withUrls(ctx: QueryCtx, strip: Doc<'strips'>) {
+  if (strip.status !== 'ready') return []
+  return await Promise.all(strip.panels.map(async panel => ({ ...panel, url: await storage.fileUrl(ctx, panel.imageId) })))
 }
 
 /** The strips a list shows, each with its panels' URLs. */
 async function withPanels(ctx: QueryCtx, strips: Doc<'strips'>[]) {
-  return await Promise.all(strips.map(async strip => ({ ...strip, panels: await withUrls(ctx, strip.panels) })))
+  return await Promise.all(strips.map(async strip => ({ ...strip, panels: await withUrls(ctx, strip) })))
 }
 
 // A strip starts from an idea of the author's own, or from one of the
@@ -140,12 +149,12 @@ export const create = member.mutation({
 
 // What attachPhoto checks before the safety classifier reads anything, so
 // a check is never paid for a photo that could not be kept: the strip is
-// the caller's, and the photo a new upload, not a file kept already (a
+// the caller's and still a draft, and the photo a new upload, not a file kept already (a
 // strip's photo, a panel).
 export const checkPhoto = internalQuery({
   args: { id: v.id('strips'), photoId: v.string(), workspaceId: v.string() },
   handler: async (ctx, { id, photoId, workspaceId }) => {
-    ownStrip(await ctx.db.get('strips', id), workspaceId)
+    ownDraft(await ctx.db.get('strips', id), workspaceId)
     if (await storage.fileUrl(ctx, photoId)) throw backendError('invalid_input', { field: 'file', reason: 'upload_claimed' })
   },
 })
@@ -155,7 +164,7 @@ export const checkPhoto = internalQuery({
 export const keepPhoto = internalMutation({
   args: { id: v.id('strips'), photoId: v.string(), userId: v.string(), workspaceId: v.string() },
   handler: async (ctx, { id, photoId, userId, workspaceId }) => {
-    const strip = ownStrip(await ctx.db.get('strips', id), workspaceId)
+    const strip = ownDraft(await ctx.db.get('strips', id), workspaceId)
     await storage.claim(ctx, photoId, { userId, workspaceId })
     if (strip.photoId) await storage.release(ctx, strip.photoId)
     await ctx.db.patch('strips', id, { photoId })
@@ -295,13 +304,12 @@ export const savePanel = internalMutation({
   handler: async (ctx, { stripId, jobId, imageId, caption, index, last }) => {
     const strip = await ctx.db.get('strips', stripId)
     // Deleted while it drew (the demo's nightly reset), drawn by a job the
-    // strip let go of (strips.retry), or a panel saved already: this image
-    // is no panel of the strip's.
-    if (strip?.jobId !== jobId || strip.status !== 'queued' || index < strip.panels.length) {
+    // strip let go of (strips.retry), a panel saved already, or one that
+    // came after its job was stopped: this image is no panel of the strip's.
+    if (strip?.jobId !== jobId || strip.status !== 'queued' || index !== strip.panels.length) {
       await storage.release(ctx, imageId)
       return
     }
-    if (index > strip.panels.length) throw new Error(`Panel ${index} came before panel ${strip.panels.length}`)
     await ctx.db.patch('strips', stripId, { panels: [...strip.panels, { imageId, caption }], status: last ? 'ready' : 'queued' })
     if (last) await announceReady(ctx, strip)
   },
@@ -313,18 +321,23 @@ export const savePanel = internalMutation({
 // mutation back. On the demo a canned idea is copied from the cache
 // instead: no job, no model call and no credits, and until the seed job
 // drew it, nothing at all (`not_ready`, reason `idea_not_drawn`). The copy
-// is the cache's panels, so a photo on the strip plays no part in it.
+// is the cache's panels, so a photo on the strip plays no part in it. It is
+// ready as the button is pressed and costs nothing, so only an author's
+// first is announced: a free button never sends email after email.
 export const generate = member.mutation({
   args: { id: v.id('strips') },
   returns: v.null(),
   handler: async (ctx, { id }) => {
-    const strip = ownStrip(await ctx.db.get('strips', id), ctx.workspace.id)
-    if (strip.status !== 'draft') throw backendError('invalid_input', { field: 'id', reason: 'already_generated' })
+    const strip = ownDraft(await ctx.db.get('strips', id), ctx.workspace.id)
     if (isDemo() && strip.ideaId !== undefined) {
       const canned = await cannedPanels(ctx, strip.ideaId)
       if (!canned) throw backendError('not_ready', { reason: 'idea_not_drawn' })
       await ctx.db.patch('strips', id, { panels: canned, cached: true, status: 'ready' })
-      await announceReady(ctx, strip)
+      const other = await ctx.db.query('strips')
+        .withIndex('by_author', q => q.eq('authorId', strip.authorId))
+        .filter(q => q.and(q.eq(q.field('cached'), true), q.neq(q.field('_id'), id)))
+        .first()
+      if (!other) await announceReady(ctx, strip)
       return
     }
     const { jobId } = await jobs.enqueue(ctx, internal.strips.draw, { stripId: id })
@@ -335,7 +348,7 @@ export const generate = member.mutation({
 // A job that failed or was canceled leaves its strip queued: this lets the
 // strip go back to a draft, to be drawn again. The package refunded a
 // failed job's credits, and gave back a canceled job's hold. The panels the
-// job drew before it stopped go with it. A job the queue no longer keeps (it
+// job drew before it stopped went when it ended (dropPanels). A job the queue no longer keeps (it
 // deletes a finished one after 30 days) stopped long ago. While the job
 // still runs, or once it is done, there is nothing to retry
 // (`invalid_input`, reason `not_stopped`).
@@ -352,8 +365,23 @@ export const retry = member.mutation({
   },
 })
 
+// What a job that failed or was canceled leaves (the `'job:ended'` hook of
+// backend.ts): the panels it drew are deleted. The strip stays queued, with
+// the job that says why it stopped, until its author tries again.
+export const dropPanels = internalMutation({
+  args: { stripId: v.id('strips'), jobId: v.string() },
+  handler: async (ctx, { stripId, jobId }) => {
+    const strip = await ctx.db.get('strips', stripId)
+    if (strip?.jobId !== jobId || strip.status !== 'queued') return
+    for (const panel of strip.panels) await storage.release(ctx, panel.imageId)
+    await ctx.db.patch('strips', stripId, { panels: [] })
+  },
+})
+
 // The public page's read: a strip by its share link's token. It runs without
-// a signed-in user, and returns only what the page shows.
+// a signed-in user, and returns only what the page shows. A strip is its
+// workspace's, so the link reads nothing once its author is no longer a
+// member.
 export const shared = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
@@ -361,7 +389,8 @@ export const shared = query({
     const id = link && ctx.db.normalizeId('strips', link.id)
     const strip = id ? await ctx.db.get('strips', id) : null
     if (!strip || strip.status !== 'ready' || strip.hidden) return null
-    const panels = await withUrls(ctx, strip.panels)
+    if (!await isMember(ctx, strip.workspaceId, strip.authorId)) return null
+    const panels = await withUrls(ctx, strip)
     return { idea: strip.idea, panels: panels.map(({ caption, url }) => ({ caption, url })) }
   },
 })

@@ -1661,6 +1661,7 @@
       "signInToSend": "Connectez-vous pour envoyer un cadeau",
       "payHint": "Vous payez maintenant. Tant que le cadeau n’est pas reçu, vous pouvez changer la date ou l’adresse, ou l’annuler avec un remboursement complet.",
       "sentBack": "Payé. Le cadeau part le jour choisi ; vous le trouverez dans Envoyés.",
+      "paymentFailed": "Votre paiement n’a pas abouti. Rien n’a été débité, et vous pouvez réessayer.",
       "nothingToGive": "Aucun cadeau n’est encore en vente.",
       "sendFailed": "Le cadeau n’a pas pu être envoyé",
       "soon": "Les forfaits arrivent bientôt, et les cadeaux avec eux.",
@@ -2734,6 +2735,7 @@
       "forbidden_two_factor_required": "Saisissez le code de votre application d’authentification pour terminer la connexion.",
       "forbidden_age_required": "Indiquez votre âge pour continuer.",
       "forbidden_under_age": "Nous ne pouvons pas créer de compte pour vous.",
+      "forbidden_email_unverified": "Confirmez d’abord votre adresse e-mail : connectez-vous avec un code envoyé à cette adresse.",
       "forbidden_sole_owner": "Vous êtes le seul propriétaire d’un espace de travail dont d’autres personnes sont membres. Nommez d’abord un autre membre propriétaire.",
       "forbidden_paid_subscription": "Cet espace de travail a un forfait payant. Résiliez-le avant de supprimer l’espace de travail.",
       "forbidden_cannot_share": "Vous ne pouvez pas partager cet élément.",
@@ -3043,7 +3045,7 @@
       },
       "waitlistAdmitted": {
         "subject": "C’est votre tour",
-        "intro": "Vous êtes admis. Inscrivez-vous avec l’adresse e-mail utilisée pour rejoindre la liste.",
+        "intro": "Vous êtes admis. Inscrivez-vous sous 30 jours avec l’adresse e-mail utilisée pour rejoindre la liste.",
         "action": "S’inscrire"
       },
       "noticeReceived": {

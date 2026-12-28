@@ -2,11 +2,12 @@ import { collectBillingFindings, loadCatalog, readBillingOrganizationState, read
 import type { DoctorContext } from '../context'
 import { billingEnvironment, parseBackendEnvironment } from '../../convex/core/environment'
 import { finding, type PreflightFinding } from '../findings'
+import { shellEnv } from '../../shell-env'
 import type { ReadIngested } from '../../api-doctor'
 import type { Catalog } from '../../convex/billing/catalog'
 import { productionCatalogFindings } from '../../cli/billing/doctor'
 import { effectsCounted, readFailedEffects } from '../../cli/billing/effects'
-import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from '../../cli/billing/adapter-doctor'
+import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, adapterTokenFindings, polarIdFindings } from '../../cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../cli/billing/launch'
 import type { BillingLaunch } from '../../convex/billing/launch'
 import { polarProvider } from '../../cli/billing/provider'
@@ -51,7 +52,8 @@ export async function billingCatalogFindings(rootDir: string, env: Record<string
   const environment = billingEnvironment(parseBackendEnvironment(env.BACKEND_ENVIRONMENT))
   // Under --prod a key in .env.local is dev's: production's checks never use it.
   const target = await billingProviderTarget(env, prod, deployedProvider)
-  const owner = target ?? await keyOwner({ env, production: false, deployed: deployedProvider })
+  // Without a key there is nothing to send, so a deployment that can't be read leaves the catalog's own checks.
+  const owner = target ?? await keyOwner({ env, production: false, deployed: async () => await deployed ? deployedProvider() : 'unset' })
   if ('unsettled' in owner) return [...collectBillingFindings(catalog, null, { tokenPresent: false }), finding('billing-organization', 'warn', 'The checks that read the billing provider were skipped: the provider BILLING_ACCESS_TOKEN is for is not settled.', owner.unsettled)]
   const { provider } = owner
   // Stripe, Dodo or Creem: their ids are billing.generated.ts's, under their name, and Polar's organization is not theirs.
@@ -131,7 +133,10 @@ export function productionAdapter(posture: ProductionPosture | null, env: Record
 export async function productionCatalogCheck(rootDir: string, adapter: ReturnType<typeof adapterProviderOf>, environment: 'sandbox' | 'production' | 'unset' | 'unread', launched: boolean): Promise<PreflightFinding[]> {
   if (!adapter) return [...await polarIdFindings(rootDir, 'production'), ...await productionCatalogFindings(rootDir, environment, launched)]
   const catalog = await loadCatalog(rootDir).then(loaded => loaded?.catalog, () => undefined)
-  return catalog ? adapterIdFindings(rootDir, catalog, adapter, 'production', launched && environment === 'production') : []
+  if (!catalog) return []
+  // The shell speaks for production: its key is checked for the environment production bills in, once that is read.
+  const key = environment === 'sandbox' || environment === 'production' ? adapterTokenFindings(adapter, shellEnv().BILLING_ACCESS_TOKEN, environment, { prod: true }) : []
+  return [...key, ...await adapterIdFindings(rootDir, catalog, adapter, 'production', launched && environment === 'production')]
 }
 
 /** Whether production's billing sells yet, once production bills in its provider's production environment; `null` otherwise. Read once per run. */

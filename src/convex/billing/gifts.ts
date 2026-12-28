@@ -62,7 +62,7 @@ export function createGifts(
   freePlan: Pick<BillingFreePlan, 'start' | 'queue' | 'isFreeProduct'>,
 ) {
   const { components, config, billTo, reads, requireEntity, caller, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
-  const { profileOf } = customers
+  const { buyerOf, profileOf } = customers
   const passes = createPasses(context, customers, freePlan, ctx => registerSweep(ctx))
   const gifts = components.backend.gifts
   // The gift sweep, by the name every billing function goes by: scheduled for a gift dated later, woken by the component's cron.
@@ -285,7 +285,7 @@ export function createGifts(
         message,
         ...(deliverAt === undefined ? {} : { deliverAt }),
       })
-      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, ...(purchaser.email ? { email: purchaser.email } : {}), ...(profile ? { workspace: profile.name } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
+      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, buyer: await buyerOf(ctx, { id: entityId, kind: billTo, email: purchaser.email }), ...(profile ? { workspace: profile.name } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
     },
   })
 
@@ -389,7 +389,7 @@ export function createGifts(
    * It stays unstamped, so a redelivery once the setting is fixed sends it.
    * The key is namespaced so it can never collide with one of the app's own,
    * and is the gift's alone for its first notice: later ones count up, and an
-   * address the purchaser changed to gets keys of its own. The
+   * address the purchaser changed to gets keys of its own, a first one too. The
    * email names the sender and the gift and links to the app with no token;
    * the message stays in the app. Returns whether an email went out.
    */
@@ -412,7 +412,7 @@ export function createGifts(
       ...(gift.plan && gift.months ? { months: gift.months } : {}),
       claimUrl: readEnv('SITE_URL') ?? '',
       ...(kind === 'reminder' ? { reminder: true } : {}),
-    }, { senderId: gift.purchaserUserId, idempotencyKey: kind === 'first' && count === 0 ? key : `${key}:${count + 1}` })
+    }, { senderId: gift.purchaserUserId, idempotencyKey: kind === 'first' ? key : `${key}:${count + 1}` })
     if (kind === 'first') await ctx.runMutation(gifts.markNotified, { giftId: gift.id })
     await ctx.runMutation(gifts.noteNotice, { giftId: gift.id, reminder: kind === 'reminder' })
     return true

@@ -46,6 +46,7 @@ import { type LeftoverProducts, loadLeftoverProducts, settleLeftover } from './b
 import type { ProviderIds, Environment, SyncLogEntry } from './billing/provider'
 import type { BillingProviderName } from '../convex/billing/providers/types'
 import { keyOwner } from './billing/target'
+import { keyMismatch } from '../convex/billing/providers/keys'
 import { type BillingResetReport, runBillingReset } from './billing/reset'
 import { type BillingResyncReport, resyncEntityRefusal, resyncLines, runBillingResync } from './billing/resync'
 import { syncBillingCatalog, type BillingSyncOptions, type BillingSyncResult, type ProvisionedWebhook } from './billing/sync'
@@ -219,6 +220,9 @@ async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOpt
   const owner = await keyOwner({ env: { ...localEnv, ...process.env }, production: prod && Boolean(shellToken), deployed: async () => (await readDeployment(prod)).billingProvider })
   if ('unsettled' in owner) throw refusal(owner.unsettled)
   const { provider } = owner
+  // Stripe's one host takes either key, so nothing but this keeps a sync out of the other mode's account.
+  const mismatch = keyMismatch(provider, accessToken, environment)
+  if (mismatch) throw new CommandFailure({ code: 'billing-access', message: `BILLING_ACCESS_TOKEN ${mismatch}, so nothing was read or written: sync ${environment} with the provider's ${environment === 'production' ? 'live' : 'test-mode'} key.`, fix: `npx nuxt-backend open billing${prod ? ' --prod' : ''}`, kind: 'person' })
   const held = await readLeftover(rootDir, environment, provider)
   // --adopt wins over the ids 0.6 kept.
   const adopt = { ...held.adopt, ...parseAdopt(options.adopt) }

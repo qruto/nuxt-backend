@@ -388,10 +388,10 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  /** Each person admitted gets one plain "You're in" email; the ticket stands when it cannot be sent, and an operator reads the log and writes to them. */
+  /** Each person admitted gets one plain "You're in" email, and another when a ticket that ran out is renewed; the ticket stands when it cannot be sent, and an operator reads the log and writes to them. */
   async function sendAdmitted(ctx: Parameters<Email['sendTemplate']>[0], person: { id: string, email: string, locale: string | null }): Promise<void> {
     try {
-      await email.sendTemplate(ctx, 'waitlistAdmitted', { email: person.email, signInUrl: `${siteUrl() ?? ''}${signInPath}` }, { ...(person.locale ? { locale: person.locale } : {}), idempotencyKey: `nuxt-backend:waitlist-admitted:${person.id}` })
+      await email.sendTemplate(ctx, 'waitlistAdmitted', { email: person.email, signInUrl: `${siteUrl() ?? ''}${signInPath}` }, { ...(person.locale ? { locale: person.locale } : {}), idempotencyKey: `nuxt-backend:waitlist-admitted:${person.id}:${Date.now()}` })
     }
     catch (error) {
       logBackend('warn', 'waitlist.admitted_unsent', 'A waitlist entry was admitted but its "You\'re in" email was not sent.', error)

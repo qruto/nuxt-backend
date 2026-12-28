@@ -28,8 +28,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         {
+          chain?: boolean;
           email?: string;
-          members?: { chain: boolean };
+          members?: boolean;
           tokenHash?: string;
           workspaceInvitations?: number;
         },
@@ -161,9 +162,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          chain?: boolean;
           email: string;
-          members?: { chain: boolean };
+          members?: boolean;
           tokenHash?: string;
+          unproven?: boolean;
           workspaceInvitations?: number;
         },
         | { label?: string; ticket: string }
@@ -6897,7 +6900,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { entityId: string },
-        null | { email: string; kind: "user" | "workspace" },
+        null | {
+          email: string;
+          emailVerified: boolean;
+          kind: "user" | "workspace";
+        },
         Name
       >;
       invoiceFilesOf: FunctionReference<
@@ -7043,6 +7050,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             taxAmount: null | number;
           }>;
         },
+        Name
+      >;
+      payerAt: FunctionReference<
+        "query",
+        "internal",
+        {
+          customerId: string;
+          email: string;
+          entityId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null | { paid: boolean; userId: string },
         Name
       >;
       recordCheckout: FunctionReference<

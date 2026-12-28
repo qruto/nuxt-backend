@@ -30,6 +30,7 @@ const ERROR_LABELS = {
   forbidden_two_factor_required: 'Enter the code from your authenticator app to finish signing in.',
   forbidden_age_required: 'Tell us how old you are to continue.',
   forbidden_under_age: 'We can\'t create an account for you.',
+  forbidden_email_unverified: 'Confirm your email address first: sign in with a code sent to it.',
   forbidden_sole_owner: 'You\'re the only owner of a workspace others belong to. Make another member an owner first.',
   forbidden_paid_subscription: 'This workspace has a paid plan. Cancel it before you delete the workspace.',
   forbidden_cannot_share: 'You can\'t share this.',

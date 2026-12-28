@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
-import { type Stage, parseBackendEnvironment } from './convex/core/environment'
+import { type Stage, billingEnvironment, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
 import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, mintsDeployKey, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
@@ -32,6 +32,7 @@ import { envLine, generateProvenanceCredentials } from './provenance-keys'
 import { generatePushKeys } from './convex/email/notifications/web-push'
 import { isLoopbackUrl } from './convex/core/loopback'
 import { TEST_CHALLENGE_SECRET_KEYS } from './convex/core/proof'
+import { isTestModeKey } from './convex/billing/providers/keys'
 
 /** The names `env push` forwards: the deployment's contract, from src/convex/core/env-registry.ts. */
 export const BACKEND_ENV_NAMES = CONTRACT_ENV_NAMES
@@ -73,6 +74,8 @@ export interface EnvPushPlanInput {
   preview?: boolean
   /** The dev server's origin when it is not the default one (`nuxt-backend dev --port`): a dev deployment's SITE_URL while none is set anywhere. */
   devSiteUrl?: string
+  /** A production deployment that bills in the provider's sandbox (a demo): it takes the provider's test key. */
+  sandbox?: boolean
   /**
    * Names whose deployment value may be replaced by the local one. Rotation is
    * deliberate: a push never overwrites a live secret on its own, because the
@@ -111,11 +114,12 @@ function gapAction(name: string, { dev, preview, devSiteUrl }: { dev: boolean, p
  * Why a value `.env(.local)` holds is not one for production, or null when
  * it is: `.env.local` is the dev deployment's. Its `SITE_URL` is a local
  * origin, its proof secret must not be shared with production, the
- * challenge provider's test secret keys pass every answer, and its AI
- * gateway key is development's, with development's budget: production
- * gets a key of its own, set by hand.
+ * challenge provider's test secret keys pass every answer, a billing
+ * provider's test key sells to a test card unless production bills in the
+ * `sandbox`, and its AI gateway key is development's, with development's
+ * budget: production gets a key of its own, set by hand.
  */
-function notForProduction(name: string, value: string): string | null {
+function notForProduction(name: string, value: string, sandbox: boolean): string | null {
   if (name === 'SITE_URL') {
     const url = URL.canParse(value.trim()) ? new URL(value.trim()) : null
     if (url?.protocol === 'https:' && !isLoopbackUrl(url.href)) return null
@@ -124,6 +128,7 @@ function notForProduction(name: string, value: string): string | null {
   if (name === 'AI_GATEWAY_API_KEY') return 'production\'s own key, never .env.local\'s development one: create a key with a budget of its own and set it with `npx convex env set --prod AI_GATEWAY_API_KEY`'
   if (name === 'PROTECTION_PROOF_SECRET') return 'production\'s own, never .env.local\'s: generate one (openssl rand -base64 32) and set it on the deployment and in the host\'s env'
   if (name === 'PROTECTION_CHALLENGE_SECRET_KEY' && TEST_CHALLENGE_SECRET_KEYS.includes(value.trim())) return '.env.local holds the challenge provider\'s test secret key, which passes every answer: set production\'s own key on the deployment'
+  if (name === 'BILLING_ACCESS_TOKEN' && !sandbox && isTestModeKey(value)) return '.env.local holds the billing provider\'s test key, and production bills live: set the live one with `npx convex env set --prod BILLING_ACCESS_TOKEN`'
   return null
 }
 
@@ -133,9 +138,9 @@ function notForProduction(name: string, value: string): string | null {
  *
  * @internal
  */
-export function planEnvPush({ deployedNames, localEnv, dev, preview = false, force, generated, devSiteUrl }: EnvPushPlanInput): EnvPushAction[] {
+export function planEnvPush({ deployedNames, localEnv, dev, preview = false, sandbox = false, force, generated, devSiteUrl }: EnvPushPlanInput): EnvPushAction[] {
   const deployed = new Set(deployedNames)
-  const target = { dev, preview, production: !dev && !preview }
+  const refusal = (name: string, value: string) => dev || preview ? null : notForProduction(name, value, sandbox)
   return BACKEND_ENV_NAMES.map((name) => {
     if (DERIVED_DEPLOYMENT_ENV.has(name)) return environmentAction(deployed.has(name), force?.has(name) === true, { dev, preview })
     if (name in DEV_ONLY_DEPLOYMENT_ENV && !dev) {
@@ -144,27 +149,30 @@ export function planEnvPush({ deployedNames, localEnv, dev, preview = false, for
     // A web push pair is one deployment's own: .env.local's is the dev deployment's, never production's.
     const local = (PUSH_ENV as readonly string[]).includes(name) && !dev ? undefined : localValue(name, localEnv)
     const value = local === '' ? undefined : local
-    if (deployed.has(name)) return deployedAction(name, value, force?.has(name) === true, target.production)
-    if (value !== undefined) return localAction(name, value, target.production)
+    if (deployed.has(name)) return deployedAction(name, value, force?.has(name) === true, refusal)
+    if (value !== undefined) return localAction(name, value, refusal)
     const made = generated?.[name]
     if (made !== undefined) return { name, action: 'provision', value: made, detail: generatedDetail(name, dev) }
     return gapAction(name, { dev, preview, ...(devSiteUrl ? { devSiteUrl } : {}) })
   })
 }
 
+/** Why the deployment must not take a local value, or null when it may. */
+type Refusal = (name: string, value: string) => string | null
+
 /** A name the deployment already holds: kept, unless forced with a local value production may take. */
-function deployedAction(name: string, local: string | undefined, forced: boolean, production: boolean): EnvPushAction {
+function deployedAction(name: string, local: string | undefined, forced: boolean, refusal: Refusal): EnvPushAction {
   if (!forced || local === undefined) {
     return { name, action: 'skip', detail: forced ? 'no local value to replace it with' : 'already set on the deployment (--force to replace)' }
   }
-  const refused = production ? notForProduction(name, local) : null
+  const refused = refusal(name, local)
   if (refused) return { name, action: 'skip', detail: `kept: ${refused}` }
   return { name, action: 'update', value: local, detail: 'replaced from .env(.local)' }
 }
 
 /** A name the deployment lacks and `.env(.local)` holds: forwarded, unless it is dev's alone and this is production. */
-function localAction(name: string, local: string, production: boolean): EnvPushAction {
-  const refused = production ? notForProduction(name, local) : null
+function localAction(name: string, local: string, refusal: Refusal): EnvPushAction {
+  const refused = refusal(name, local)
   if (refused) return { name, action: (REQUIRED_DEPLOYMENT_ENV as readonly string[]).includes(name) ? 'missing' : 'unset', detail: refused }
   return { name, action: 'forward', value: local, detail: 'forwarded from .env(.local)' }
 }
@@ -601,7 +609,8 @@ export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {
   const force = options.siteUrl ? new Set([...options.force ?? [], 'SITE_URL']) : options.force
   const wants = options.wants ?? (() => true)
   const generated = await generatedEnv(rootDir, deployedNames, localEnv, { dev, dryRun: options.dryRun === true, wants })
-  const plan = planEnvPush({ deployedNames, localEnv, dev, preview, ...(force ? { force } : {}), ...(generated ? { generated } : {}), ...(options.devSiteUrl ? { devSiteUrl: options.devSiteUrl } : {}) })
+  const sandbox = options.prod === true && await keepsSandboxBilling(rootDir, deployedNames, localEnv, force)
+  const plan = planEnvPush({ deployedNames, localEnv, dev, preview, sandbox, ...(force ? { force } : {}), ...(generated ? { generated } : {}), ...(options.devSiteUrl ? { devSiteUrl: options.devSiteUrl } : {}) })
   const actions = plan.filter(action => wants(action.name))
   const results = await executeEnvPush(rootDir, actions, { dryRun: options.dryRun, ...target, ...(options.setEnv ? { setEnv: options.setEnv } : {}) })
   return {
@@ -611,6 +620,18 @@ export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {
     results,
     missingRequired: actions.filter(action => action.action === 'missing').map(action => action.name),
   }
+}
+
+/**
+ * Whether production bills in the provider's sandbox after this push (a
+ * demo's `BACKEND_ENVIRONMENT=sandbox`): read only when there is a test key
+ * to decide on, and never assumed.
+ */
+async function keepsSandboxBilling(rootDir: string, deployedNames: readonly string[], localEnv: Readonly<Record<string, string>>, force?: ReadonlySet<string>): Promise<boolean> {
+  if (!isTestModeKey(localEnv.BILLING_ACCESS_TOKEN ?? '')) return false
+  if (!deployedNames.includes('BACKEND_ENVIRONMENT') || force?.has('BACKEND_ENVIRONMENT')) return false
+  const environment = await deploymentBackendEnvironment(rootDir, { prod: true })
+  return environment !== null && billingEnvironment(environment) === 'sandbox'
 }
 
 /**

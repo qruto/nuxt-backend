@@ -11,6 +11,7 @@ import { assertCodeBrowser, bindCodeToBrowser, clearCodeCookie, setUnboundCodeCo
 import { assertAgeBeforeCode } from './age-gate.js'
 import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
 import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
+import { assertProvenEmail } from './proven-email.js'
 import { markAdministrator } from './administrator.js'
 import { assertNoPluginFields, assertOwnSignIn, hideSessionTokens, readSessionHandle, targetOf } from './admin-routes.js'
 import { type AuthHookCtx, type RequestCarrier, requestKey, requestSession, type RequestSession, rewrittenHeaders } from './request-session.js'
@@ -143,6 +144,8 @@ export interface RequestPolicy {
   invitations: boolean
   /** The app turned passwords on (`emailAndPassword.enabled`): reset codes go out, under the code limits. */
   passwords: boolean
+  /** Refuse the account a password sign-up would make, writing nothing: what its creation asks again. */
+  mayCreate?: (email: string, request: AuthHookCtx) => Promise<void>
   /** The routes {@link disabledRoutes} turns off. */
   disabled: readonly string[]
   /** The app's administrators: `/get-session` says whether the session is one's own. */
@@ -639,6 +642,18 @@ async function assertRouteAllowed<DM extends GenericDataModel>(
   else if (session) await spendForCaller(guarded, session, row?.limit ?? {})
 }
 
+/**
+ * A password sign-up the app would refuse, refused before the route runs:
+ * from inside it Better Auth answers a refusal as it answers a taken address,
+ * with a success that made nothing, and the person would wait for a code. An
+ * address with an account is asked the same, so the answer tells nobody it has one.
+ */
+async function assertPasswordSignUp(policy: RequestPolicy, request: AuthHookCtx): Promise<void> {
+  if (request.path !== '/sign-up/email') return
+  const { email } = bodyOf(request)
+  if (isEmail(email)) await policy.mayCreate?.(email.toLowerCase(), request)
+}
+
 /** Refuse an administrator's visit off its allowlist, then a sign-in older than the route's row takes. */
 function assertSessionMay(request: AuthHookCtx, session: RequestSession, row: SensitiveAction | undefined): void {
   if (session.session.impersonatedBy) assertVisitMay(request)
@@ -1002,6 +1017,9 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         // A new address under the app's minimum age, or one that has not said: refused once its code checks, before it is used up.
         await assertAgeBeforeCode(runtime, ctx)
         await assertRouteAllowed(runtime, policy, ctx)
+        await assertPasswordSignUp(policy, ctx)
+        // A passkey or an authenticator app, only on an account whose address was proven.
+        await assertProvenEmail(ctx)
         await assertKeepsAPasskey(ctx)
         await readSessionHandle(ctx)
         // An account's own deletion waits out its grace period instead of running.

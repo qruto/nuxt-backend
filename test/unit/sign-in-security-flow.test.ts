@@ -393,7 +393,8 @@ describe('a passkey-only account, beside what an app turns on', () => {
     expect((await flow.post('/sign-up/email', { email: ADA, password: 'a long password 123', name: 'Ada' })).status).toBe(200)
     const user = flow.db.user!.find(row => row.email === ADA)!
     passkeyFor(flow, String(user.id))
-    user.passkeyOnly = true
+    // A code proved the address before the account could save a passkey.
+    Object.assign(user, { emailVerified: true, passkeyOnly: true })
     flow.sent.length = 0
     const sessions = flow.db.session!.length
 

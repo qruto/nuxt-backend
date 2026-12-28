@@ -198,7 +198,8 @@ export interface ApplyDiscountOptions {
 /**
  * Pre-filled customer details for a checkout session. Every field is only a
  * default: the provider owns the form, and on Polar the customer's address is
- * the one it was made with.
+ * the one it was made with. Dodo and Creem know a customer by the address, so
+ * there the checkout takes the account's confirmed one, and no `email` here.
  */
 export interface CheckoutPrefill {
   /** Sent where the provider's checkout takes a name (`capabilities.prefillName`). */

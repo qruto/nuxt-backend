@@ -182,7 +182,7 @@ export function createDoctorContext(rootDir: string, { prod, only, deployedNames
     wants,
     deployed,
     posture,
-    deployedProvider: () => once('deployedProvider', async () => prod ? (await posture())?.billingProvider ?? 'unset' : readDeployedProvider(rootDir, await deployed(), false)),
+    deployedProvider: () => once('deployedProvider', async () => prod ? (await posture())?.billingProvider ?? 'unread' : readDeployedProvider(rootDir, await deployed(), false)),
     identifiers: async () => (await spec())?.identifiers ?? null,
     authConfig: () => once('authConfig', async () => await reached() ? deployedAuthConfig(rootDir, prod) : null),
     // An explicit site URL in the shell (a custom domain) still wins under --prod; .env's and .env.local's point at dev.

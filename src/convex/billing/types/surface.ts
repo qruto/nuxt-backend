@@ -227,7 +227,8 @@ export interface BillingDomain {
    * code — what `createPortal` returns. With workspaces the
    * session is the caller's own member of the workspace's billing customer,
    * and only its owner or a billing manager gets one: anyone else is
-   * `forbidden` (reason `not_billing_manager`). An entity that never paid
+   * `forbidden` (reason `not_billing_manager`), and so is a manager on Dodo
+   * or Creem where the customer's address is somebody else's. An entity that never paid
    * is `not_ready` (reason `no_customer`). `returnUrl` must be on the
    * site's own origin or a `trustedOrigins` entry.
    *

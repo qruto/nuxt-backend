@@ -17,7 +17,7 @@ import { runConvex } from '#hub/convex-cli'
 // `fetch` that records each request, with the name where each setup keeps
 // it: beside the key, or on the deployment only. The Convex CLI is mocked.
 
-const deployed = vi.hoisted(() => ({ env: {} as Record<string, string>, unreadable: false }))
+const deployed = vi.hoisted(() => ({ env: {} as Record<string, string>, unreadable: false, unlisted: false }))
 
 vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
@@ -26,6 +26,7 @@ vi.mock('#hub/convex-cli', () => ({
       if (deployed.unreadable) throw new Error('convex env get exited with code 1')
       return answer(`${deployed.env[args.at(-1)!] ?? ''}\n`)
     }
+    if (args[0] === 'env' && deployed.unlisted) throw new Error('convex env list exited with code 1')
     if (args[0] === 'env') return answer(`${Object.keys(deployed.env).map(name => `${name}=made-up`).join('\n')}\n`)
     if (args[0] === 'function-spec') return answer(JSON.stringify({ url: 'https://demo-slug-1.convex.cloud', functions: [] }))
     if (args.includes('--inline-query')) return answer('["cus_1"]')
@@ -44,6 +45,7 @@ beforeEach(() => {
   for (const name of ['BILLING_ACCESS_TOKEN', 'BILLING_PROVIDER', 'BACKEND_ENVIRONMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL']) vi.stubEnv(name, undefined)
   deployed.env = { AUTH_SECRET: 'made-up', SITE_URL: 'https://app.test', BILLING_ACCESS_TOKEN: 'made-up', BILLING_WEBHOOK_SECRET: 'made-up' }
   deployed.unreadable = false
+  deployed.unlisted = false
   sent = []
   vi.stubGlobal('fetch', vi.fn(async (input: Request | string | URL, init?: RequestInit) => {
     const request = new Request(input, init)
@@ -130,6 +132,17 @@ describe.each([
     deployed.unreadable = true
     await runEvery(true)
     expect(sent).toEqual([])
+  })
+
+  it.each([['dev', false], ['production', true]])('reaches nobody while the %s deployment cannot be read', { timeout: 30_000 }, async (_name, prod) => {
+    env({ BILLING_ACCESS_TOKEN: KEY })
+    if (prod) vi.stubEnv('BILLING_ACCESS_TOKEN', KEY)
+    deployed.env.BILLING_PROVIDER = provider
+    deployed.unlisted = true
+    await runEvery(prod)
+    expect(sent).toEqual([])
+    const organization = (await runDoctorChecks(rootDir, { prod, only: ['billing'] })).filter(entry => entry.id === 'billing-organization')
+    expect(organization).toEqual([expect.objectContaining({ status: 'warn', fixHint: expect.stringContaining('could not be read') })])
   })
 })
 

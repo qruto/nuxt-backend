@@ -6,6 +6,12 @@
 
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'
 
+export const CLOSED_ACCESS = 'A closed app admits fewer people by themselves'
+
+export const CUSTOMER_ADDRESS = 'On Dodo and Creem, a customer belongs to a confirmed address'
+
+export const KEY_MODE = 'A Stripe or Creem key has to match where billing runs'
+
 export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'
 
 export const ENDED_SESSIONS = 'A session that was ended is refused at once'
@@ -15,6 +21,8 @@ export const CONTENT_CHECKS = 'A content check follows your policy for every pro
 export const JOB_CANCEL = 'A canceled job pays for what it made'
 
 export const COPY_REMOVAL = 'You choose when an intimate image\'s copies are deleted'
+
+export const PASSWORD_ADDRESS = 'An account made with a password confirms its address'
 
 export const JOB_ARGUMENTS = 'A job carries 64 KiB of arguments'
 

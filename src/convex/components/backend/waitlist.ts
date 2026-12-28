@@ -2,6 +2,7 @@ import { DirectAggregate } from '@convex-dev/aggregate'
 import { vOnCompleteArgs, Workpool } from '@convex-dev/workpool'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
+import { ADMISSION_TTL_MS } from '../../access/tickets.js'
 import { undeliverableReason } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
 import { LAUNCH_NEWS_KIND, LAUNCH_NEWS_VERSION } from '../../auth/account/consent.js'
@@ -59,9 +60,6 @@ export const WAITLIST_MIRROR_RETRY_MS = 60 * 60 * 1000
 
 /** How many contacts one maintenance pass writes again. */
 const MIRROR_RETRY_BATCH = 50
-
-/** How long an admission by waitlist lasts, matching an invitation by address: 30 days. */
-const ADMISSION_TTL_MS = 30 * DAY_MS
 
 /** The name of the segment and the topic the mirror finds or makes at the provider. */
 const SEGMENT_NAME = 'Waitlist'
@@ -550,21 +548,24 @@ export async function accountExists(ctx: MutationCtx, email: string): Promise<bo
   return await ctx.db.query('user').withIndex('email_name', q => q.eq('email', email)).first() !== null
 }
 
+/** The address's ticket that still admits it, an invitation by address among them. */
+const openTicket = async (ctx: MutationCtx, email: string, now: number) =>
+  (await ctx.db.query('accessAdmissions').withIndex('email', q => q.eq('email', email)).order('desc').take(20)).find(row => row.usedAt === undefined && row.expiresAt > now)
+
 /** Give an address a `waitlist` ticket: a live one is extended, else one is made. */
 async function giveTicket(ctx: MutationCtx, email: string, input: { label: string | undefined, createdBy: string | undefined, now: number }): Promise<void> {
   const { label, createdBy, now } = input
-  const open = (await ctx.db.query('accessAdmissions').withIndex('email', q => q.eq('email', email)).order('desc').take(20))
-    .find(row => row.usedAt === undefined && row.expiresAt > now)
+  const open = await openTicket(ctx, email, now)
   if (open) await ctx.db.patch('accessAdmissions', open._id, { expiresAt: now + ADMISSION_TTL_MS })
   else await ctx.db.insert('accessAdmissions', { email, source: 'waitlist', ...(label ? { label } : {}), expiresAt: now + ADMISSION_TTL_MS, ...(createdBy ? { createdBy } : {}), createdAt: now })
 }
 
 /**
  * Admit waiting entries: each gets a `waitlist` ticket (30 days), so the
- * address signs up while the app is closed. An address that has an account
+ * address signs up while the app is closed. An entry admitted before whose
+ * ticket ran out unused gets a new one. An address that has an account
  * already is joined instead. Answers the addresses admitted, in the order
- * given, for the emails the app sends; entries that are not waiting are
- * skipped.
+ * given, for the emails the app sends; any other entry is skipped.
  */
 export const admit = mutation({
   args: { ids: v.array(v.string()), max: v.optional(v.number()), label: v.optional(v.string()), createdBy: v.optional(v.string()) },
@@ -575,7 +576,7 @@ export const admit = mutation({
     for (const id of new Set(ids)) {
       if (max !== undefined && admitted.length >= max) break
       const entry = await entryById(ctx, id)
-      if (entry?.status !== 'waiting') continue
+      if (!entry || (entry.status !== 'waiting' && (entry.status !== 'admitted' || await openTicket(ctx, entry.email, now)))) continue
       await leaveQueue(ctx, entry)
       if (await accountExists(ctx, entry.email)) {
         await setStatus(ctx, entry, 'joined', { joinedAt: now })

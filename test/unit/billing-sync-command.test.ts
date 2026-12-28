@@ -401,6 +401,7 @@ describe('billing sync — the deployment written', () => {
   })
 
   it('takes --prod, never --yes alone, on a dev deployment that bills in production', async () => {
+    vi.stubEnv('BILLING_PROVIDER', 'polar')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await runCommand(billingSync, { rawArgs: ['--cwd', rootDir, '--env', 'production', '--webhook', 'off', '--yes'] })
     expect(process.exitCode).toBe(2)

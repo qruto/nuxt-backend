@@ -1661,6 +1661,7 @@
       "signInToSend": "Anmelden, um ein Geschenk zu senden",
       "payHint": "Sie bezahlen jetzt. Bis das Geschenk empfangen wird, können Sie Datum oder Adresse ändern oder es gegen volle Erstattung stornieren.",
       "sentBack": "Bezahlt. Das Geschenk wird am gewählten Tag verschickt; Sie finden es unter „Gesendet“.",
+      "paymentFailed": "Ihre Zahlung ist nicht durchgegangen. Ihnen wurde nichts berechnet, und Sie können es erneut versuchen.",
       "nothingToGive": "Noch gibt es nichts zu verschenken.",
       "sendFailed": "Das Geschenk konnte nicht gesendet werden",
       "soon": "Die Tarife starten in Kürze, und mit ihnen die Geschenke.",
@@ -2734,6 +2735,7 @@
       "forbidden_two_factor_required": "Geben Sie den Code aus Ihrer Authenticator-App ein, um die Anmeldung abzuschließen.",
       "forbidden_age_required": "Geben Sie Ihr Alter an, um fortzufahren.",
       "forbidden_under_age": "Wir können kein Konto für Sie erstellen.",
+      "forbidden_email_unverified": "Bestätigen Sie zuerst Ihre E-Mail-Adresse: Melden Sie sich mit einem Code an, den wir Ihnen dorthin senden.",
       "forbidden_sole_owner": "Sie sind der einzige Inhaber eines Workspaces, dem noch andere angehören. Machen Sie zuerst ein anderes Mitglied zum Inhaber.",
       "forbidden_paid_subscription": "Dieser Workspace hat einen kostenpflichtigen Tarif. Kündigen Sie ihn, bevor Sie den Workspace löschen.",
       "forbidden_cannot_share": "Sie können das nicht teilen.",
@@ -3043,7 +3045,7 @@
       },
       "waitlistAdmitted": {
         "subject": "Sie sind dabei",
-        "intro": "Sie sind dabei. Registrieren Sie sich mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.",
+        "intro": "Sie sind dabei. Registrieren Sie sich innerhalb von 30 Tagen mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.",
         "action": "Registrieren"
       },
       "noticeReceived": {

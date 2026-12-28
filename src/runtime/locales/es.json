@@ -1661,6 +1661,7 @@
       "signInToSend": "Inicia sesión para enviar un regalo",
       "payHint": "Pagas ahora. Hasta que lo reciban, puedes cambiar la fecha o la dirección, o cancelarlo con reembolso completo.",
       "sentBack": "Pagado. El regalo sale el día que elegiste; lo verás en Enviados.",
+      "paymentFailed": "Tu pago no se completó. No se te ha cobrado nada y puedes intentarlo de nuevo.",
       "nothingToGive": "Todavía no hay nada a la venta para regalar.",
       "sendFailed": "No se pudo enviar el regalo",
       "soon": "Los planes llegan pronto, y con ellos los regalos.",
@@ -2734,6 +2735,7 @@
       "forbidden_two_factor_required": "Introduce el código de tu app de autenticación para terminar de iniciar sesión.",
       "forbidden_age_required": "Indícanos tu edad para continuar.",
       "forbidden_under_age": "No podemos crearte una cuenta.",
+      "forbidden_email_unverified": "Primero confirma tu dirección de correo: inicia sesión con un código enviado a ella.",
       "forbidden_sole_owner": "Eres el único propietario de un espacio de trabajo al que pertenecen otras personas. Primero haz propietario a otro miembro.",
       "forbidden_paid_subscription": "Este espacio de trabajo tiene un plan de pago. Cancélalo antes de eliminar el espacio de trabajo.",
       "forbidden_cannot_share": "No puedes compartir esto.",
@@ -3043,7 +3045,7 @@
       },
       "waitlistAdmitted": {
         "subject": "Ya tienes acceso",
-        "intro": "Ya tienes acceso. Regístrate con la dirección de correo con la que te uniste.",
+        "intro": "Ya tienes acceso. Regístrate en un plazo de 30 días con la dirección de correo con la que te uniste.",
         "action": "Registrarte"
       },
       "noticeReceived": {

@@ -233,6 +233,7 @@ interface BillingProvider {
     delete: (customerId: string) => Promise<void>
     deleteByEntity?: (entityId: string) => Promise<void>
     known?: (customerId: string) => Promise<boolean>
+    emailOf?: (customerId: string) => Promise<string | null>
   }
   // A subscription as the provider holds it now
   getSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
@@ -980,7 +981,7 @@ interface Gift {
   months?: number
   deliverAt?: number // The date the purchaser chose for the notice
   deliveredAt?: number
-  noticedAt?: number // The last notice sent, and how many
+  noticedAt?: number // The last notice sent
   noticeCount?: number
   recipientChanges?: number // How many times the purchaser changed the address
   remindedAt?: number // The one reminder, a week after delivery

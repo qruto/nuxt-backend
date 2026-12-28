@@ -1,12 +1,14 @@
 import { stage } from 'nuxt-backend/app'
 import { backendError, defineBackend } from 'nuxt-backend/server'
 import { v } from 'convex/values'
-import { components, internal } from './_generated/api'
+import { internal } from './_generated/api'
+import type { Id } from './_generated/dataModel'
 import { internalAction } from './_generated/server'
 import { activation } from './activation'
 import catalog from './billing.catalog'
 import { products } from './billing.generated'
 import { config } from './config.generated'
+import { isMember } from './members'
 import { routes } from './routes'
 
 // Every function the package ships, deployed under this file's name: a page
@@ -68,6 +70,11 @@ export const backend = defineBackend({
     'user:created': (ctx, user) => backend.workflows.start(ctx, internal.backend.onSignup, { userId: user.id, email: user.email, name: user.name }),
     // The strips of a deleted workspace go with it. The package erases what it keeps itself.
     'workspace:deleted': (ctx, { workspace }) => ctx.scheduler.runAfter(0, internal.strips.eraseFor, { workspaceId: workspace.id }),
+    // A strip is drawn whole or not at all: a job that failed gave its credits back, so the panels it drew go too.
+    'job:ended': async (ctx, { jobId, kind, status, args }) => {
+      if (kind !== 'strips:draw' || status === 'done') return
+      await ctx.runMutation(internal.strips.dropPanels, { ...(args as { stripId: Id<'strips'> }), jobId })
+    },
     // A member who was removed, or left, stops showing up on the workspace's strips (presence.ts).
     'member:removed': (ctx, { workspace, userId }) => ctx.runMutation(internal.presence.leaveWorkspace, { workspaceId: workspace.id, userId }),
   },
@@ -85,27 +92,31 @@ export const backend = defineBackend({
   // Who else has a strip open, live (app/components/StripViewers.vue). A
   // strip's room is `strip:<id>`, and it lets in the members of the strip's
   // workspace only: the same people who may open the strip. Membership is read
-  // fresh from the member table, as `member` functions read it, because a
-  // removed member's sign-in can still name the workspace for a while.
+  // fresh, because a removed member's sign-in can still name the workspace
+  // for a while.
   presence: {
     canJoin: async ({ roomId, userId, claims }, ctx) => {
       const id = roomId.startsWith('strip:') ? ctx.db.normalizeId('strips', roomId.slice('strip:'.length)) : null
       const strip = id ? await ctx.db.get(id) : null
       if (strip === null || strip.hidden || strip.workspaceId !== claims.activeOrganizationId) return false
-      const member = await ctx.runQuery(components.backend.adapter.findOne, {
-        model: 'member',
-        where: [{ field: 'organizationId', value: String(strip.workspaceId) }, { field: 'userId', value: userId }],
-      })
-      return member !== null
+      return isMember(ctx, strip.workspaceId, userId)
     },
   },
   // The Reports tab: how to describe a reported strip, and how to hide one.
+  // `files` are what a removed intimate image takes with it: the photo and
+  // the panels drawn from it, but not the demo's own, which every copy of a
+  // canned idea shows.
   admin: {
     reports: {
       describe: async (ctx, { table, id }) => {
         if (table !== 'strips') return null
         const strip = await ctx.db.get('strips', id)
-        return strip && { title: strip.idea, url: routes.strip(id), authorId: strip.authorId, files: strip.photoId ? [strip.photoId] : [] }
+        return strip && {
+          title: strip.idea,
+          url: routes.strip(id),
+          authorId: strip.authorId,
+          files: [strip.photoId, ...(strip.cached ? [] : strip.panels.map(panel => panel.imageId))].filter(file => file !== undefined),
+        }
       },
       hide: async (ctx, { table, id }) => {
         if (table !== 'strips') return
@@ -205,11 +216,12 @@ export const { user, member, admin } = backend.functions
 
 // A finished strip can be shared by a link: a long random token in a URL
 // under routes.share (/s). Anyone with it reads the strip, without an
-// account, until the author turns the link off. The public demo shares
-// nothing: a link there would publish whatever anyone drew.
+// account, until the author turns the link off or leaves the workspace the
+// strip belongs to (strips.shared). The public demo shares nothing: a link
+// there would publish whatever anyone drew.
 backend.storage.shareable('strips', {
   path: routes.share,
-  canShare: (ctx, strip) => !isDemo() && strip.authorId === ctx.user.id && strip.status === 'ready',
+  canShare: async (ctx, strip) => !isDemo() && strip.authorId === ctx.user.id && strip.status === 'ready' && !strip.hidden && await isMember(ctx, strip.workspaceId, ctx.user.id),
 })
 
 // Runs once on signup: a durable follow-up after the packaged welcome email.

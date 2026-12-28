@@ -48,8 +48,8 @@ export const BILLING_FINDINGS = {
   'billing-promotion-portal': { title: 'Promotions and plan changes' },
   // Each paid plan price and pack has its id in billing.generated.ts, under the provider sold with and shaped as its own (on Polar, only the shape: Polar's organization checks say the rest).
   'billing-adapter-ids': { title: 'Provider product ids', prod: 'fail' },
-  // Stripe, Creem: BILLING_ACCESS_TOKEN is a key of the environment billed (test or live). Dev only: production's key is not read.
-  'billing-adapter-token': { title: 'Provider key' },
+  // Stripe, Creem: BILLING_ACCESS_TOKEN is a key of the environment billed (test or live); under --prod the shell's, since production's own is not read.
+  'billing-adapter-token': { title: 'Provider key', prod: 'fail' },
   // Stripe, Dodo, Creem: the catalog's promotions are Polar's, refused there.
   'billing-adapter-promotions': { title: 'Promotions on the provider' },
   // Stripe, Dodo, Creem: a plan's usage prices are Polar's, billed nowhere there.

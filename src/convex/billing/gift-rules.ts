@@ -9,6 +9,11 @@ export const DELIVER_AHEAD_DAYS = 366
 /** A date this close to now (or past) is no date: the gift is delivered at once. */
 const IMMEDIATE_MS = 60 * 1000
 
+/** The most notices a gift ever sends, whoever it is addressed to: the first, the reminder and a few resends. */
+export const NOTICE_LIMIT = 6
+/** How often a purchaser may change an unclaimed gift's recipient: enough to correct a mistyped address. */
+export const RECIPIENT_CHANGES = 3
+
 /** The longest sender name a gift email shows. */
 const SENDER_NAME_LENGTH = 40
 /** The longest message a purchaser may write; it shows only inside the app. */

@@ -172,6 +172,7 @@ describe('env rotate AUTH_SECRET', () => {
 
 describe('env rotate BILLING_WEBHOOK_SECRET', () => {
   it('resets it at the provider, writes `new,old`, then the new one alone', async () => {
+    vi.stubEnv('BILLING_PROVIDER', 'polar')
     const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
     d.deps.resetBillingSecret = async () => ({ secret: 'whsec_new' })
     const { exitCode } = await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)

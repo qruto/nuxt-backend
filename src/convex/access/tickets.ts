@@ -22,11 +22,18 @@ export const ACCESS_PHASES = ['early-access', 'invite-only', 'public'] as const 
  * - `invitation`: an administrator invited the address (`access.admit`, the Access tab).
  * - `waitlist`: an administrator admitted the address's waitlist entry.
  * - `workspace-invitation`: a pending, unexpired invitation to a workspace.
- * - `gift`: a paid, unclaimed gift addressed to it.
+ * - `gift`: a paid, unclaimed gift addressed to it that admitted nobody yet.
  * - `domain`: its domain is one of the `access.domains` key.
  * - `administrator`: an administrator created the account.
  */
 export type AccessTicket = 'invite-code' | 'access-link' | 'member-ticket' | 'invitation' | 'waitlist' | 'workspace-invitation' | 'gift' | 'domain' | 'administrator'
+
+/** The tickets a member hands out. An account one of them admitted brings in nobody itself, unless the app sets `memberTickets.chain`. */
+const MEMBER_BROUGHT: ReadonlySet<string> = new Set<AccessTicket>(['member-ticket', 'workspace-invitation'])
+
+/** Whether an account admitted by `ticket` (none for one that needed none) may bring in others while the app is closed. */
+export const bringsOthers = (ticket: string | undefined, chain: boolean | undefined): boolean =>
+  chain === true || ticket === undefined || !MEMBER_BROUGHT.has(ticket)
 
 /** A context the gate reads in. */
 type GateReadCtx = Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>
@@ -197,10 +204,10 @@ export interface WaitlistRecord {
  * it.
  */
 export interface AccessGate {
-  /** The phase now, and the ticket the address holds (or the valid code given); never a write. */
-  admission: (ctx: GateReadCtx, input: { email: string, code?: string }) => Promise<{ phase: AccessPhase, ticket: AccessTicket | null, invite: InviteStatus | null }>
-  /** Take the ticket for the account about to be created, in one transaction; `refused` while none admits it. */
-  redeem: (ctx: GateWriteCtx, input: { email: string, code?: string, ticket: AccessTicket }) => Promise<{ ticket: AccessTicket, label?: string } | { refused: InviteStatus }>
+  /** The phase now, and the ticket the address holds (or the valid code given); never a write. For an `unproven` address, which anyone may have typed, only the code counts. */
+  admission: (ctx: GateReadCtx, input: { email: string, code?: string, unproven?: boolean }) => Promise<{ phase: AccessPhase, ticket: AccessTicket | null, invite: InviteStatus | null }>
+  /** Take the ticket for the account about to be created, in one transaction; `refused` while none admits it. For an `unproven` address, only the code is taken. */
+  redeem: (ctx: GateWriteCtx, input: { email: string, code?: string, ticket: AccessTicket, unproven?: boolean }) => Promise<{ ticket: AccessTicket, label?: string } | { refused: InviteStatus }>
   /** Name the new account on its ledger row. */
   attach: (ctx: GateWriteCtx, input: { email: string, userId: string }) => Promise<{ ticket: AccessTicket, label?: string } | null>
   /**

@@ -1,6 +1,7 @@
 import { type Catalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { meterUsageFindings } from './doctor'
 import { billingProviderName } from '../../convex/billing/providers/index'
+import { keyMismatch } from '../../convex/billing/providers/keys'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
 import { finding, type PreflightFinding } from '../../diagnostics/findings'
 import { loadGenerated } from './generated'
@@ -63,20 +64,22 @@ export function adapterProductKeys(catalog: Catalog): string[] {
   return [...plans, ...Object.keys(catalog.packs ?? {})]
 }
 
-/** How a provider's key says its environment: Stripe's and Creem's say test or live; Dodo's say nothing. */
-const KEY_SHAPE: Partial<Record<AdapterName, { valid: RegExp, what: string, test: (token: string) => boolean }>> = {
-  stripe: { valid: /^(?:sk|rk)_(?:test|live)_/, what: 'a Stripe secret or restricted key (sk_… or rk_…)', test: token => token.includes('_test_') },
-  creem: { valid: /^creem_/, what: 'a Creem API key (creem_…)', test: token => token.startsWith('creem_test_') },
+/** What a provider's key looks like: Dodo's have no shape of their own. */
+const KEY_SHAPE: Partial<Record<AdapterName, { valid: RegExp, what: string }>> = {
+  stripe: { valid: /^(?:sk|rk)_(?:test|live)_/, what: 'a Stripe secret or restricted key (sk_… or rk_…)' },
+  creem: { valid: /^creem_/, what: 'a Creem API key (creem_…)' },
 }
 
-/** What is wrong with the token for the environment billed, if anything. */
-function tokenProblem(name: AdapterName, token: string, environment: 'sandbox' | 'production'): string | undefined {
+/** What is wrong with the token for the environment billed, if anything: `.env.local`'s in development, the shell's under --prod. */
+export function adapterTokenFindings(name: AdapterName, token: string | undefined, environment: 'sandbox' | 'production', { prod = false }: { prod?: boolean } = {}): PreflightFinding[] {
+  if (!token) return []
   const shape = KEY_SHAPE[name]
-  if (!shape) return undefined
-  if (!shape.valid.test(token)) return `is not ${shape.what}`
-  const test = shape.test(token)
-  if (test === (environment === 'production')) return `is a ${test ? 'test' : 'live'} key, but this deployment bills in ${environment === 'production' ? 'production' : 'the sandbox'}`
-  return undefined
+  const problem = shape && !shape.valid.test(token) ? `is not ${shape.what}` : keyMismatch(name, token, environment)
+  if (!problem) return []
+  const key = `${environment === 'production' ? 'live' : 'test-mode'} ${PROVIDER_LABEL[name]} key`
+  return [finding('billing-adapter-token', 'fail', `BILLING_ACCESS_TOKEN ${problem}.`, prod
+    ? `Put the ${key} in this shell, and set it on production too if this one is there: \`npx convex env set --prod BILLING_ACCESS_TOKEN\`.`
+    : `Put the ${key} in .env.local and run \`npx nuxt-backend env push --force BILLING_ACCESS_TOKEN\`.`)]
 }
 
 /**
@@ -86,17 +89,14 @@ function tokenProblem(name: AdapterName, token: string, environment: 'sandbox' |
  * has an id in the environment billed, shaped as the provider's; the token
  * is the environment's; the catalog's promotions and a plan's usage
  * prices, which are Polar's, are named as not sold there. Under --prod neither local check runs: the
- * production checks read production's ids, and production's key is not
- * read at all.
+ * production checks read production's ids, and the shell's key.
  *
  * @internal
  */
 export async function adapterBillingFindings(rootDir: string, catalog: Catalog, env: Record<string, string | undefined>, name: AdapterName, environment: 'sandbox' | 'production', { prod = false }: { prod?: boolean } = {}): Promise<PreflightFinding[]> {
   const label = PROVIDER_LABEL[name]
   const findings = [...meterUsageFindings(catalog), ...prod ? [] : await adapterIdFindings(rootDir, catalog, name, environment)]
-  const token = env.BILLING_ACCESS_TOKEN
-  const problem = token && !prod ? tokenProblem(name, token, environment) : undefined
-  if (problem) findings.push(finding('billing-adapter-token', 'fail', `BILLING_ACCESS_TOKEN ${problem}.`, `Put the ${environment === 'production' ? 'live' : 'test-mode'} ${label} key in .env.local and run \`npx nuxt-backend env push${environment === 'production' ? ' --prod --force BILLING_ACCESS_TOKEN' : ''}\`.`))
+  if (!prod) findings.push(...adapterTokenFindings(name, env.BILLING_ACCESS_TOKEN, environment))
   const promotions = Object.entries(catalog.discounts ?? {}).filter(([, discount]) => !discount.retired).map(([key]) => key)
   if (promotions.length > 0) {
     findings.push(finding(

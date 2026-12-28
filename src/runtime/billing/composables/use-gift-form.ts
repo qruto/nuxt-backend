@@ -6,6 +6,7 @@ import { useAuthSession } from '../../auth/utils/auth-session'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { failureOf, type BackendError } from '../../core/utils/backend-error'
 import { giftDeliveryTime, useGiftDays } from '../utils/gift-days'
+import { failedCheckout, paymentFailed } from '../utils/checkout-return'
 import { onSite } from '../utils/pricing-bindings'
 import { formatMoney } from '../../core/utils/format'
 import { usePagePath } from '../../core/composables/use-page-path'
@@ -99,6 +100,8 @@ export interface UseGiftFormReturn {
   invalidField: ComputedRef<GiftField | null>
   /** `true` after the purchaser came back paid (`?sent=1`, taken off the address), until the next send. */
   sent: Ref<boolean>
+  /** `true` after the purchaser came back with a payment that failed (Dodo sends a declined card back), until the next send: nothing was bought. */
+  failed: Ref<boolean>
   /**
    * Send the gift: a visitor goes to the sign-in page and back to this form
    * with the choice kept (`?pack=`, or `?plan=` and `?months=`); a signed-in
@@ -116,7 +119,8 @@ export interface UseGiftFormReturn {
  * recipient, a note and a delivery day, and the send, which signs a
  * visitor in and brings them back, then opens the purchaser's checkout
  * over `useGifts().send`. The purchaser comes back with `?sent=1`, read as
- * `sent`. What `<GiftForm>` renders, and the packaged `/gifts` page shows.
+ * `sent`, or as `failed` when the provider says the payment did not go
+ * through. What `<GiftForm>` renders, and the packaged `/gifts` page shows.
  *
  * @experimental
  *
@@ -180,6 +184,7 @@ export function useGiftForm(options: UseGiftFormOptions = {}): UseGiftFormReturn
   const message = ref('')
   const deliverOn = ref('')
   const sent = ref(false)
+  const failed = ref(false)
   const failure = ref<BackendError | null>(null)
   const pending = ref(false)
 
@@ -204,10 +209,13 @@ export function useGiftForm(options: UseGiftFormOptions = {}): UseGiftFormReturn
   // Today in the purchaser's own calendar once the page is on screen, and a year from it.
   const { firstDay, lastDay } = useGiftDays()
 
-  // Back from a paid checkout: say so once, and take the flag off the address.
+  // Back from the checkout: say once whether it was paid, and take the flag
+  // off the address. The checkout-return plugin may have read the provider's
+  // status and taken it off already.
   onMounted(() => {
     if (route.query.sent === undefined) return
-    sent.value = true
+    failed.value = failedCheckout.value || paymentFailed(route.query)
+    sent.value = !failed.value
     const { sent: _sent, ...rest } = route.query
     void router.replace({ path: route.path, query: rest, hash: route.hash })
   })
@@ -241,6 +249,7 @@ export function useGiftForm(options: UseGiftFormOptions = {}): UseGiftFormReturn
     pending.value = true
     failure.value = null
     sent.value = false
+    failed.value = false
     try {
       const note = message.value.trim()
       const returnTo = successUrl()
@@ -290,6 +299,7 @@ export function useGiftForm(options: UseGiftFormOptions = {}): UseGiftFormReturn
       return field === 'recipientEmail' || field === 'message' || field === 'deliverAt' ? field : null
     }),
     sent,
+    failed,
     send,
   }
 }

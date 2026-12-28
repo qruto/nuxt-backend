@@ -176,6 +176,30 @@ agent files and skills.
 |---|---|---|---|
 | `useReauthentication({ prompt: true })` | `useReauthentication({ prompt: true })` | reshaped | only in a dialog of your own: `step` can be `two-factor`, for an account with an authenticator app. Show a field for `twoFactorCode` there and call `verifyTwoFactor()` |
 
+## [A closed app admits fewer people by themselves](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-closed-app-admits-fewer-people-by-themselves)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `memberTickets.chain` | `memberTickets.chain` | reshaped | without it, an account a member brought in brings in nobody, by a link or by a workspace invitation; 0.7 stopped only a chain of one kind |
+
+## [An account made with a password confirms its address](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-account-made-with-a-password-confirms-its-address)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `emailAndPassword.requireEmailVerification` | `emailAndPassword.requireEmailVerification` | reshaped | true unless the app sets it: an account made with a password signs in once a code confirms its address |
+
+## [On Dodo and Creem, a customer belongs to a confirmed address](https://nuxt-backend.dev/docs/operate/releases/upgrade#on-dodo-and-creem-a-customer-belongs-to-a-confirmed-address)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `prefill.email` | `the account's confirmed address` | reshaped | on Dodo and Creem, which find a customer by the address: the checkout starts with the account's own, and `prefill.email` is not sent. Polar and Stripe take it as before |
+
+## [A Stripe or Creem key has to match where billing runs](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-stripe-or-creem-key-has-to-match-where-billing-runs)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `BILLING_ACCESS_TOKEN` | `BILLING_ACCESS_TOKEN of the mode billed` | reshaped | on Stripe and Creem: a live key is refused unless `BACKEND_ENVIRONMENT` is `production`, and a test key is refused where it is |
+
 ## [A chat's reply can take 4,000 tokens, and Vercel's gateway checks images](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-chats-reply-can-take-4000-tokens-and-vercels-gateway-checks-images)
 
 | Was | Now | Change | Note |

@@ -210,7 +210,7 @@ export const FINDING_DOCS = {
     fix: 'Put the key back in `defineBackend`, or, to drop the domain for good, delete the table\'s one row in the backend component\'s data (`npx convex dashboard`). Nothing removes it for you.',
   },
   'billing-organization': {
-    checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not (the process env alone under `--prod`): the provider checks were skipped then, and it says how to run them. It warns too when the provider the token is for is not settled, since doctor sends it to none: `BILLING_PROVIDER` is a name the package does not know, the deployment\'s cannot be read, or only `.env.local` names one for a production token.',
+    checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not (the process env alone under `--prod`): the provider checks were skipped then, and it says how to run them. It warns too when the provider the token is for is not settled, since doctor sends it to none: `BILLING_PROVIDER` is a name the package does not know, it is not set beside the token and the deployment cannot be read, or only `.env.local` names one for a production token.',
     why: 'The cross-checks of the provider\'s settings below need it; they are skipped without it.',
     fix: 'Create a token for the environment you sync (an expired one, or one from the other environment, is refused). For a token kept on the deployment only, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`. For a provider that is not settled, set `BILLING_PROVIDER` beside the token.',
   },
@@ -545,11 +545,10 @@ export const FINDING_DOCS = {
     fix: 'Run `npx nuxt-backend billing sync` against the provider (with `--prod` for production): it creates or updates each product and writes its id to `billing.generated.ts` ([Stripe, Dodo and Creem](/docs/build/billing/providers)).',
   },
   'billing-adapter-token': {
-    checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Not under `--prod`: the key that bills there is production\'s own, which doctor does not read.',
+    checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Under `--prod` it reads the shell\'s key, for the environment production bills in; production\'s own is not read.',
     fails: 'the key is another environment\'s, or not a Stripe key',
-    devOnly: true,
-    why: 'A live key in development charges real cards, and a test key in production sells nothing.',
-    fix: 'Put the key of the environment billed in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
+    why: 'A deployment refuses to bill with a key of the other mode: a live key in development would charge real cards, and a test key in production would sell to a test card.',
+    fix: 'Put the test-mode key in `.env.local` and run `npx nuxt-backend env push --force BILLING_ACCESS_TOKEN`. Set the live one with `npx convex env set --prod BILLING_ACCESS_TOKEN`.',
   },
   'billing-adapter-promotions': {
     checks: 'On Stripe, Dodo or Creem, the catalog declares promotions (`discounts`) still running. Those are Polar\'s: a checkout that names one is refused there, and the pricing page offers none. No finding without one.',

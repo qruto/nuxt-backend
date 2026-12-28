@@ -14,7 +14,8 @@ import type { BillingProviderName } from './types.js'
  * the customer's external id where the provider has one (Polar
  * `external_customer_id`) and as the `entity_id` metadata key everywhere.
  * `email` is the address the provider's customer is created with: Stripe,
- * Dodo and Creem require one, and Creem identifies a customer by it.
+ * Dodo and Creem find a customer by it, so it is one the payer confirmed, or
+ * empty for the buyer to type.
  */
 export interface ProviderEntity {
   id: string

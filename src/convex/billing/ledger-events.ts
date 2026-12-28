@@ -15,6 +15,7 @@ import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
 import { type BillingAdapter, catalogProductsById } from './adapter.js'
 import { createLedgerMirror } from './ledger-mirror.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
+import { createPayers } from './payer.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
 import { namedEntity } from './pipeline/apply.js'
 import { resyncReads } from './pipeline/deliver.js'
@@ -134,6 +135,7 @@ const CLOCK_SKEW_MS = 5 * 60_000
 export function createLedgerEvents(context: BillingContext, adapter: BillingAdapter, kit: LedgerEventKit) {
   const { components, recordEvent, reads, webhookLog, accessToken, freePlan, fn } = context
   const { pipeline, records, ledger } = components.backend
+  const payers = createPayers(context)
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   const catalog = deliveryCatalogOf(adapter, freePlan?.productId)
   const cycle = createLedgerCycle(context, adapter, kit.entitlements.refreshEntitlements)
@@ -547,7 +549,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const linked = await ctx.runQuery(records.customerOf, { entityId, provider: adapter.name })
     if (linked) return linked
     const contact = await ctx.runQuery(records.entityContact, { entityId })
-    return contact ? (await client.customers.find({ id: entityId, ...contact }))?.id ?? null : null
+    // Found by the address there, a customer is this person's only once they confirmed it.
+    if (!contact || (payers.byAddress && !contact.emailVerified)) return null
+    return (await client.customers.find({ id: entityId, kind: contact.kind, email: contact.email }))?.id ?? null
   }
 
   /** The products the catalog sells at the provider. */
@@ -619,18 +623,20 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * A customer's subscriptions and paid orders as the provider holds them
    * now, those of `entityId` alone. A Dodo or Creem customer may pay for
    * several entities: what names another one is left to that one's own
-   * resync, and what names none keeps no entity, for the records to tell.
+   * resync, and what names none keeps no entity, for the records to tell,
+   * as it does where nobody of the entity confirmed the customer's address.
    * A Creem transaction names none: it goes by its subscription.
    */
   const readCustomer = async (ctx: RunWriteCtx, entityId: string, customerId: string): Promise<{ subscriptions: ProviderSubscription[], orders: ProviderOrder[] }> => {
     const client = adapter.client()
     const linked = (await ctx.runQuery(records.customerEntities, { provider: adapter.name, customerId })).map(link => link.entityId)
-    const named = <Item extends { entityId: string | null }>(item: Item): Item => ({ ...item, entityId: namedEntity(item, entityId, linked) })
+    const holds = await payers.holds(ctx, entityId, customerId)
+    const named = <Item extends { entityId: string | null }>(item: Item): Item => ({ ...item, entityId: holds ? namedEntity(item, entityId, linked) : item.entityId })
     const ours = (item: { entityId: string | null }): boolean => item.entityId === null || item.entityId === entityId
     const subscriptions = (await listAll(cursor => client.listSubscriptions(customerId, cursor))).map(named)
-    const payers = new Map(subscriptions.map(subscription => [subscription.id, subscription.entityId]))
+    const entities = new Map(subscriptions.map(subscription => [subscription.id, subscription.entityId]))
     const orders = (await listAll(cursor => client.listOrders(customerId, cursor)))
-      .map(order => named({ ...order, entityId: order.entityId ?? (order.subscriptionId ? payers.get(order.subscriptionId) ?? null : null) }))
+      .map(order => named({ ...order, entityId: order.entityId ?? (order.subscriptionId ? entities.get(order.subscriptionId) ?? null : null) }))
     return { subscriptions: subscriptions.filter(ours), orders: orders.filter(ours) }
   }
 
