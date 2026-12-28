@@ -224,7 +224,7 @@ export function useWorkspace(): UseWorkspaceReturn {
 
   // The session is one for every tab: a switch in another moves this one too,
   // or its header would name one workspace and its queries answer for the other.
-  const movedTo = useActiveWorkspace(auth, () => Promise.all([refetch(), refreshWorkspaceClaim()]))
+  const movedTo = useActiveWorkspace(auth, { refetch, refreshClaim: refreshWorkspaceClaim })
 
   const switchTo = async (workspaceId: string): Promise<void> => {
     unwrapAuth(await client.organization.setActive({ organizationId: workspaceId }))

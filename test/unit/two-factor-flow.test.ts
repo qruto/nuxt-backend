@@ -222,6 +222,25 @@ describe('the authenticator app', () => {
     expect(verified.headers.getSetCookie().some(entry => /session_token=[^;]+/.test(entry) && !/max-age=0/i.test(entry))).toBe(false)
   })
 
+  it('is turned on and off without leaving the workspace the person is in, unless they no longer belong to it', async () => {
+    const flow = await authFlow()
+    const { cookie, userId } = await flow.signInWithCode(ADA)
+    const personal = flow.db.organization![0]!.id
+    flow.db.organization!.push({ id: 'team-1', name: 'Team', slug: 'team', createdAt: new Date() })
+    flow.db.member!.push({ id: 'member-team-1', organizationId: 'team-1', userId, role: 'admin', createdAt: new Date() })
+    flow.db.session![0]!.activeOrganizationId = 'team-1'
+    const actives = () => flow.db.session!.map(row => row.activeOrganizationId)
+
+    const on = await turnOn(flow, cookie)
+    expect(actives()).toEqual(['team-1'])
+    const off = await flow.post('/two-factor/disable', {}, { cookie: on.cookie })
+    expect(actives()).toEqual(['team-1'])
+
+    flow.db.member = flow.db.member!.filter(row => row.id !== 'member-team-1')
+    await turnOn(flow, cookiesOf(off, on.cookie))
+    expect(actives()).toEqual([personal])
+  })
+
   it('turned off, a sign-in code opens the session on its own again', async () => {
     const flow = await authFlow()
     const { cookie } = await flow.signInWithCode(ADA)

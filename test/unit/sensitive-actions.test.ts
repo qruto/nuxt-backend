@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RECENT_SIGN_IN_TTL, REAUTHENTICATE_HEADER } from '#hub/constants'
 import { sessionClaims } from '../../src/convex/auth/better-auth-options'
-import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revokeSuperseded } from '../../src/convex/auth/guards'
+import { assertReauthentication, disabledRoutes, keptWorkspace, revokeSuperseded } from '../../src/convex/auth/guards'
 import { getBackendError } from '#hub/errors'
 import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/core/sensitive-actions'
@@ -269,17 +269,17 @@ describe('re-authentication', () => {
       body: {},
       context: { session: { user: { id: 'u1', email: 'ada@example.com' }, session: { id: 's1', token: 'old-token', createdAt: STALE, activeOrganizationId: 'org-1' } } },
     } as never)
-    await expect(reauthenticatedWorkspace({ userId: 'u2' }, hookCtx)).rejects.toMatchObject({ body: { code: 'forbidden', reason: 'other_account' } })
-    expect(await reauthenticatedWorkspace({ userId: 'u1' }, hookCtx)).toBe('org-1')
+    await expect(keptWorkspace({ userId: 'u2' }, hookCtx)).rejects.toMatchObject({ body: { code: 'forbidden', reason: 'other_account' } })
+    expect(await keptWorkspace({ userId: 'u1' }, hookCtx)).toBe('org-1')
     findOne.mockResolvedValueOnce(null as never)
-    expect(await reauthenticatedWorkspace({ userId: 'u1' }, hookCtx)).toBeUndefined()
+    expect(await keptWorkspace({ userId: 'u1' }, hookCtx)).toBeUndefined()
 
     // A marked sign-in the before-hook recorded nothing for fails closed: never
     // an ordinary sign-in of whichever account answered.
     const unrecorded = new Request(`${ORIGIN}/api/auth/sign-in/email`, { method: 'POST', headers: marked })
-    await expect(reauthenticatedWorkspace({ userId: 'u1' }, { request: unrecorded, context: { adapter: { findOne } } })).rejects.toMatchObject({ body: { code: 'forbidden', reason: 'other_account' } })
+    await expect(keptWorkspace({ userId: 'u1' }, { request: unrecorded, context: { adapter: { findOne } } })).rejects.toMatchObject({ body: { code: 'forbidden', reason: 'other_account' } })
     // An unmarked sign-in is an ordinary one.
-    expect(await reauthenticatedWorkspace({ userId: 'u1' }, { request: new Request(`${ORIGIN}/api/auth/sign-in/email`, { method: 'POST' }) })).toBeUndefined()
+    expect(await keptWorkspace({ userId: 'u1' }, { request: new Request(`${ORIGIN}/api/auth/sign-in/email`, { method: 'POST' }) })).toBeUndefined()
 
     // Once the new session is open, the old one goes; a refused sign-in opened none.
     const deleteSession = vi.fn(async () => {})
