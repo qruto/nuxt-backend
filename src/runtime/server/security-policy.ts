@@ -1,5 +1,6 @@
 import { useRuntimeConfig } from 'nuxt/server'
-import { allowPackageSources, appPolicy, type PolicyExceptions, prerenderedPolicy, type RenderNitroApp, type SecurityNitroApp, urlOrigin } from './csp'
+import { runtimeUrls } from './backend-url'
+import { allowPackageSources, appPolicy, type DeploymentUrls, pointAtDeployment, type PolicyExceptions, prerenderedPolicy, type RenderNitroApp, type SecurityNitroApp, urlOrigin } from './csp'
 
 /**
  * Gives each page rendered at build time a policy its own scripts can start
@@ -24,7 +25,8 @@ export function trustPrerenderedScripts(nitroApp: RenderNitroApp): void {
  * route rules hook, the app-wide policy lets in what the package's features
  * load (`allowPackageSources`). The module adds it once every module has set
  * up, so it runs after the base module's plugin and finds `connect-src`
- * narrowed. While the build prerenders, it also drops `'strict-dynamic'`
+ * narrowed to the build's deployment; one the server's env names instead
+ * takes its place (`pointAtDeployment`). While the build prerenders, it also drops `'strict-dynamic'`
  * from the pages it writes ({@link trustPrerenderedScripts}); a page rendered
  * on request keeps it, beside its nonce. `nuxt/server` is its only server
  * import, so the same file runs on Nitro 2 and Nitro 3.
@@ -34,7 +36,10 @@ export default function securityPolicyPlugin(nitroApp: SecurityNitroApp): void {
   nitroApp.hooks.hook('nuxt-security:routeRules', (rules) => {
     const csp = appPolicy(rules)
     if (!csp) return
-    const config = useRuntimeConfig() as { backendPolicy?: Partial<PolicyExceptions>, public: { backend?: { challengeSiteKey?: string, monitoring?: { dsn?: string } } } }
+    const config = useRuntimeConfig() as { backendPolicy?: Partial<PolicyExceptions>, public: { convex?: DeploymentUrls, backend?: { challengeSiteKey?: string, monitoring?: { dsn?: string } } } }
+    const built = { url: config.public.convex?.url, siteUrl: config.public.convex?.siteUrl }
+    const { url = built.url, siteUrl = built.siteUrl } = runtimeUrls()
+    if (config.backendPolicy?.deployment && (url !== built.url || siteUrl !== built.siteUrl)) pointAtDeployment(csp, built, { url, siteUrl }, { connect: !import.meta.dev })
     const backend = config.public.backend
     allowPackageSources(csp, config.backendPolicy ?? {}, { challengeSiteKey: backend?.challengeSiteKey, dsn: backend?.monitoring?.dsn })
   })
