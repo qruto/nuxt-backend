@@ -390,7 +390,7 @@ What `jobs.cancel` takes.
 
 ```ts
 interface CancelOptions {
-  refund?: boolean // Give a running job's charged credits back as well. Default `false`
+  refund?: boolean // Give a running job's credits back as well. Default `false`
 }
 ```
 

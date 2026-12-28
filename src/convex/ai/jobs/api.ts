@@ -36,8 +36,8 @@ export { vJobEnd } from './queue.js'
 export function defineJobQueue(components: JobQueueComponents, options: QueueOptions): JobQueue {
   const core = createQueueCore(components, options)
   const { enqueue, countBudget, holdCredits } = joinLine(core)
-  const { billStep, requireRefundableMeter, billJob } = createBilling(core)
-  const { define, step, runQueue, afterEnd, cancelRunning } = createRun(core, { billStep, requireRefundableMeter })
+  const { billStep, chargeMade, requireRefundableMeter, billJob } = createBilling(core)
+  const { define, step, runQueue, afterEnd, cancelRunning } = createRun(core, { billStep, chargeMade, requireRefundableMeter })
   const { getJob, get, cancelJob, cancel, getQueue, listJobs, setQueue, retryJob, discardJob } = createApi(core, { countBudget, holdCredits, afterEnd, cancelRunning })
 
   return {
@@ -132,7 +132,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
 
   // Stopping a job is a way out: it spends no `write`, so a drained bucket never keeps a spend running.
   const cancelJob = fn.mutation('jobs.cancelJob', {
-    // Cancelling forfeits what a running job was charged: the person's own act, never a visit's.
+    // Cancelling forfeits what a running job was charged, or charges what it made: the person's own act, never a visit's.
     policy: { access: 'user', sensitive: true },
     limit: false,
     args: { jobId: v.string(), refund: v.optional(v.boolean()) },

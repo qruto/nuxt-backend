@@ -7,7 +7,7 @@ import { BILLING_METERS } from '../../billing/context.js'
 import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput } from '../moderation.js'
 import { settledAmount } from '../metering.js'
-import { BILL_JOB, HOLD_MS, REFUND_ATTEMPTS, billBackoff, BILL_WAITS, billWait, CATALOG_MARK, type ActionCtx, type JobRow, payloadOf, failure, defined, errorText, released, holdData, reservationOf, type QueueCore } from './queue.js'
+import { BILL_JOB, HOLD_MS, REFUND_ATTEMPTS, billBackoff, BILL_WAITS, billWait, CATALOG_MARK, type ActionCtx, type Ctx, type JobRow, payloadOf, failure, defined, errorText, released, holdData, reservationOf, type QueueCore } from './queue.js'
 
 /** The queue's billing: each job's hold, charge, refund and safety check, as its workflow's steps and `billJob`. */
 export function createBilling(core: QueueCore) {
@@ -136,6 +136,27 @@ export function createBilling(core: QueueCore) {
   }
 
   /**
+   * Charge a canceled job's hold `price`, in the transaction that settles
+   * it, and answer what was charged. A hold that lapsed is taken again; one
+   * whose credits are gone by then goes back whole, and nothing is charged:
+   * the cancel stands either way.
+   */
+  const chargeMade = async (ctx: Ctx, job: JobRow, hold: Reservation, price: number): Promise<number> => {
+    try {
+      if (price > 0) {
+        const held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price, externalId: hold.externalId, hold: HOLD_MS, allowRefresh: false })
+        await billing.settleSpend(ctx as never, held, { finalAmount: price, metadata: chargeTags(job, undefined) })
+        return price
+      }
+    }
+    catch (error) {
+      logBackend('error', 'ai.job_cancel_uncharged', `Job ${job._id} was canceled after it made something worth ${price} credits, which could not be charged: nothing was.`, error)
+    }
+    await billing.releaseSpend(ctx as never, released(hold))
+    return 0
+  }
+
+  /**
    * A refused charge: waited out with its hold still taken, for billing not
    * synced yet, so no other spend takes its credits meanwhile; else its
    * hold let go and the refusal recorded, the job failed
@@ -247,7 +268,7 @@ export function createBilling(core: QueueCore) {
     },
   })
 
-  return { billStep, requireRefundableMeter, billJob }
+  return { billStep, chargeMade, requireRefundableMeter, billJob }
 }
 
 /** The billing provider's limits on a usage event's metadata: 50 keys, each of 40 characters at most, and string values of 500. */

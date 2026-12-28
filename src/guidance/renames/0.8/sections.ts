@@ -12,6 +12,8 @@ export const ENDED_SESSIONS = 'A session that was ended is refused at once'
 
 export const CONTENT_CHECKS = 'A content check follows your policy for every provider'
 
+export const JOB_CANCEL = 'A canceled job pays for what it made'
+
 export const JOB_ARGUMENTS = 'A job carries 64 KiB of arguments'
 
 export const STREAM_TEXT = 'An AI stream\'s text is kept for 30 days'

@@ -7,6 +7,7 @@ import {
   DEFAULT_MODEL_LIMIT,
   dedicatedInEffect,
   erred,
+  madeAfter,
   type ModelLimit,
   chargeInFlight,
   pickStarts,
@@ -148,6 +149,24 @@ function addUsage(sum: JobUsage | undefined, usage: JobUsage): JobUsage {
     models: [...new Set([...(sum?.models ?? []), ...usage.models])],
   }
 }
+
+/** What a job's steps made once a sign of life is counted in: an attempt that begins while the job runs, one that is over, or a progress to count from. */
+function stepsAfter(job: Doc<'jobs'>, { attempt, made, progress }: { attempt?: boolean, made?: boolean, progress?: { total: number } }): Doc<'jobs'>['made'] {
+  const running = job.status === 'running'
+  return madeAfter(job.made, {
+    began: attempt === true && running && !job.cancel,
+    ended: made === undefined ? undefined : { made },
+    reported: running && progress !== undefined && progress.total > 0,
+  })
+}
+
+/** What a sign of life writes on a running job: its lease, its attempts, and what its last one said. */
+const signOfLife = (job: Doc<'jobs'>, { until, attempt, lastError, progress }: { until: number, attempt?: boolean, lastError?: string, progress?: Doc<'jobs'>['progress'] }) => ({
+  leaseUntil: Math.max(job.leaseUntil ?? 0, until),
+  attempts: attempt ? job.attempts + 1 : undefined,
+  lastError: lastError?.slice(0, 500),
+  progress,
+})
 
 /** A finished job's length folded into the queue's average. */
 async function recordLength(ctx: MutationCtx, length: number): Promise<void> {
@@ -658,7 +677,9 @@ export const attachWorkflow = mutation({
  * account): what its calls cost counts all the same, as they were paid for.
  * Answers who the job is for, its owner and who started it, while it is a
  * job at all: what a step's `ctx.job` names. `ended` says that it no longer
- * runs, or was canceled, so nothing more should start for it.
+ * runs, or was canceled, so nothing more should start for it; `settle` that
+ * the last attempt under way in a canceled job is over, so what the job
+ * made is known.
  */
 export const touch = mutation({
   args: {
@@ -668,27 +689,31 @@ export const touch = mutation({
     lastError: v.optional(v.string()),
     usage: v.optional(vJobUsage),
     progress: v.optional(v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })),
+    /** An attempt of a step is over, and whether it made something. */
+    made: v.optional(v.boolean()),
     /** The app's daily AI spend limit, in US dollars (`defineBackend({ ai: { spendLimit } })`), checked once the usage is added. */
     spendLimitUsd: v.optional(v.number()),
     /** The app's `'event:recorded'` hook, by its handle, for the event a reached limit records. */
     forward: v.optional(v.string()),
   },
-  returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()), ended: v.optional(v.boolean()) })),
-  handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, spendLimitUsd, forward }) => {
+  returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()), ended: v.optional(v.boolean()), settle: v.optional(v.boolean()) })),
+  handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, made, spendLimitUsd, forward }) => {
     const job = await jobOf(ctx, jobId)
     // A deleted job's step counts against the app: whose it was is no longer known.
     if (usage) await addAiCost(ctx, job ?? { owner: 'app' }, Date.now(), { usage, spendLimitUsd, forward })
     if (!job) return null
     const running = job.status === 'running'
-    if (running || usage) {
+    const ended = !running || job.cancel !== undefined
+    const steps = stepsAfter(job, { attempt, made, progress })
+    if (running || usage || steps) {
       await ctx.db.patch('jobs', job._id, defined({
         usage: usage && addUsage(job.usage, usage),
-        ...(running
-          ? { leaseUntil: Math.max(job.leaseUntil ?? 0, until), attempts: attempt ? job.attempts + 1 : undefined, lastError: lastError?.slice(0, 500), progress }
-          : {}),
+        made: steps,
+        ...(running ? signOfLife(job, { until, attempt, lastError, progress }) : {}),
       }))
     }
-    return defined({ owner: job.owner, userId: job.userId, ended: !running || job.cancel !== undefined || undefined }) as { owner: string, userId?: string, ended?: boolean }
+    const settle = job.status === 'canceled' && made !== undefined && steps?.running === 0
+    return defined({ owner: job.owner, userId: job.userId, ended: ended || undefined, settle: settle || undefined }) as { owner: string, userId?: string, ended?: boolean, settle?: boolean }
   },
 })
 
@@ -1111,6 +1136,7 @@ export const requeue = mutation({
       deadLetter: undefined,
       cancel: undefined,
       progress: undefined,
+      made: undefined,
       retries: job.retries + 1,
     })
     await armSweep(ctx)

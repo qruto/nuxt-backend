@@ -387,6 +387,44 @@ export function refundInFlight(job: { refundOwed?: 'pending' | 'given_up', refun
   return job.refundOwed === 'pending' && (job.refundAt ?? 0) > now - REFUND_STALE_MS
 }
 
+/**
+ * What a job's steps made so far: the attempts under way (`running`), the
+ * steps that made something (`steps`), and, since the job last reported its
+ * progress, how many had by then (`reported`) and the most that were under
+ * way at once (`width`).
+ */
+export interface JobMade { running: number, steps: number, reported: number, width: number }
+
+/** A job's {@link JobMade} once an attempt began or ended, or its progress was reported; `undefined` when nothing of it changed. */
+export function madeAfter(made: JobMade | undefined, now: { began?: boolean, ended?: { made: boolean }, reported?: boolean }): JobMade | undefined {
+  if (!now.began && !now.ended && !(now.reported && made)) return undefined
+  const { running: before, steps, reported, width } = made ?? { running: 0, steps: 0, reported: 0, width: 0 }
+  const running = Math.max(0, before + (now.began ? 1 : 0) - (now.ended ? 1 : 0))
+  return {
+    running,
+    steps: steps + (now.ended?.made ? 1 : 0),
+    reported: now.reported ? steps : reported,
+    width: now.reported ? running : Math.max(width, running),
+  }
+}
+
+/**
+ * What a canceled job that charges by output pays: nothing when no step
+ * made anything; else the share of `cost` its last progress tells, and one
+ * more of its `total` for what was made since. Steps that ran at once count
+ * one each: steps one after another may all be about the same piece. A job
+ * that never told its progress pays its whole `cost`: how much of it was
+ * made is not known.
+ */
+export function madeCost({ cost, made, progress }: { cost: number, made?: JobMade, progress?: { done: number, total: number } }): number {
+  if (!made || made.steps === 0) return 0
+  if (!progress || !(progress.total > 0)) return cost
+  const since = Math.min(made.steps - made.reported, Math.max(1, made.width))
+  const share = Math.min(1, (progress.done + since) / progress.total)
+  // Float noise off the balance: 30 credits' third is 10.
+  return Math.min(cost, Math.round(cost * share * 1e9) / 1e9)
+}
+
 /** How long after a job ended its charge may still land: the action that charges runs ten minutes at most. */
 const CHARGE_SETTLE_MS = 15 * 60 * 1000
 

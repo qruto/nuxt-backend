@@ -1,7 +1,7 @@
 import type { WorkflowCtx } from '@convex-dev/workflow'
 import { createFunctionHandle, type FunctionReference, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
-import { bucketOf, retryDelay, STEP_ATTEMPTS } from '../jobs-policy.js'
+import { bucketOf, madeCost, retryDelay, STEP_ATTEMPTS } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
 import { BILLING_TO } from '../../billing/context.js'
 import { requireCreditAmount } from '../../billing/credits.js'
@@ -18,7 +18,7 @@ import { checkedMetadata, type QueueBilling } from './billing.js'
 const PICK_READS = 4 * 1024 * 1024
 
 /** Running jobs: kinds and steps as durable workflows, and `runQueue` (the pick, the stall sweep, progress, each workflow's end and the claim at sign-up). */
-export function createRun(core: QueueCore, { billStep, requireRefundableMeter }: Pick<QueueBilling, 'billStep' | 'requireRefundableMeter'>) {
+export function createRun(core: QueueCore, { billStep, chargeMade, requireRefundableMeter }: Pick<QueueBilling, 'billStep' | 'chargeMade' | 'requireRefundableMeter'>) {
   const { spendLimit } = core.context
   const { options, billing, rateLimiter, paused, aiConfig, routing, workflow, backend, queue, provenanceRows, policy, fn, schedulePick, scheduleRefund, defaultsOf, lease } = core
 
@@ -113,13 +113,19 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
     return { wait }
   }
 
+  /** An attempt of a step is over: what it used and whether it made something. The last one of a canceled job settles what the job pays. */
+  const endAttempt = async (ctx: ActionCtx, jobId: string, attempt: { made: boolean, usage: ReturnType<typeof usageOf>, lastError?: string }): Promise<void> => {
+    const job = await ctx.runMutation(queue.touch, defined({ jobId, until: lease(), ...attempt, ...await spendLimit() }))
+    if (job?.settle) await ctx.runMutation(RUN_QUEUE, { op: 'settle', jobId })
+  }
+
   /** What a failed attempt hands `job.run`: wait and try again, or fail the job with a catalog error it recorded. */
   const failedAttempt = async (ctx: ActionCtx, attempt: { jobId: string, attempt: number, modelId?: string }, error: unknown, calls: ModelCall[]): Promise<StepOutcome> => {
     const { jobId, modelId } = attempt
     const failed = classifyStepError(error, calls)
     const text = errorText(error)
     logBackend('warn', 'ai.job_step_failed', `Job ${jobId}, attempt ${attempt.attempt}: a step failed (${failed.kind}).`, error)
-    await ctx.runMutation(queue.touch, defined({ jobId, until: lease(), lastError: text, usage: usageOf(calls), ...await spendLimit() }))
+    await endAttempt(ctx, jobId, { made: false, lastError: text, usage: usageOf(calls) })
     const outcome = modelOutcomeOf(failed)
     if (modelId && outcome) await ctx.runMutation(queue.recordModel, { model: modelId, outcome, ...defaultsOf(modelId) })
     // An empty image answer is tried once more at most: each try bills the prompt again.
@@ -183,7 +189,9 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
           clearTimeout(timer)
         }
         const usage = usageOf(calls)
-        await ctx.runMutation(queue.touch, defined({ jobId, until: lease(), usage, ...await spendLimit() }))
+        // A step that calls its provider itself says so by naming its `model`.
+        const made = calls.length > 0 ? calls.some(call => call.state !== 'failed') : modelId !== undefined
+        await endAttempt(ctx, jobId, { made, usage })
         for (const model of usage?.models ?? []) await ctx.runMutation(queue.recordModel, { model, outcome: 'ok', ...defaultsOf(model) })
         return { ok: true, value }
       },
@@ -207,11 +215,35 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
     }
   }
 
+  /** Whether a job was canceled with its credits kept once a step of it had begun, before anything was charged: only a kind charged by output is. */
+  const paysForMade = (job: JobRow): boolean => job.status === 'canceled' && job.cancel?.refund === false && job.made !== undefined
+
+  /**
+   * Charge a canceled job for what it made, and tell the app it ended. While
+   * a step is still under way the hold stays: the step settles it as it
+   * ends, or this does by itself once its lease is over.
+   */
+  const settleCanceled = async (ctx: Ctx, job: JobRow): Promise<void> => {
+    const hold = reservationOf(job)
+    if (!hold || job.charged || !paysForMade(job)) return
+    const left = (job.endedAt ?? 0) + policy.stallAfter - Date.now()
+    if (job.made!.running > 0 && left > 0) {
+      await ctx.scheduler.runAfter(left, RUN_QUEUE, { op: 'settle', jobId: job._id })
+      return
+    }
+    const price = await chargeMade(ctx, job, hold, madeCost(job))
+    await ctx.runMutation(queue.mark, { jobId: job._id, charged: true as const, price })
+    await announceEnd(ctx, { ...job, charged: true, price })
+  }
+
   /** After a job ended: its hold let go, its credits refunded, as its end asks, and the app told. */
   const afterEnd = async (ctx: Ctx, job: JobRow): Promise<void> => {
     const hold = reservationOf(job)
     // A charge on its way settles the hold, or lets it go, itself.
-    if (hold && !job.charged && job.charging === undefined) await billing.releaseSpend(ctx as never, released(hold))
+    if (hold && !job.charged && job.charging === undefined) {
+      if (paysForMade(job)) return await settleCanceled(ctx, job)
+      await billing.releaseSpend(ctx as never, released(hold))
+    }
     if (job.refundOwed === 'pending') await scheduleRefund(ctx, job._id)
     await announceEnd(ctx, job)
   }
@@ -317,7 +349,7 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
   const runQueue = fn.mutation('jobs.runQueue', {
     policy: { access: 'internal' },
     args: {
-      op: v.optional(v.union(v.literal('pick'), v.literal('progress'), v.literal('claim'), v.literal('ended'))),
+      op: v.optional(v.union(v.literal('pick'), v.literal('progress'), v.literal('claim'), v.literal('ended'), v.literal('settle'))),
       jobId: v.optional(v.string()),
       // A claim at sign-up: the account, and how many times it looked for its workspace.
       userId: v.optional(v.string()),
@@ -342,6 +374,11 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
       }
       if (args.op === 'ended') {
         if (args.end) await options.onJobEnd?.(ctx, args.end)
+        return null
+      }
+      if (args.op === 'settle') {
+        const job = await ctx.runQuery(queue.get, { jobId: args.jobId! }) as JobRow | null
+        if (job) await settleCanceled(ctx, job)
         return null
       }
       if (args.op === 'claim') {

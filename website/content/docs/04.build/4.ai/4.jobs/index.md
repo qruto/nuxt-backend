@@ -184,7 +184,7 @@ Every member of the workspace can see its jobs. The person who started one, and 
 | Starts | `running` | Charged |
 | Ends | `done` | Stay charged |
 | Is canceled while it waits | `canceled` | Given back |
-| Is canceled while it runs | `canceled` | Stay charged. It stops after the current step |
+| Is canceled while it runs | `canceled` | Stay charged, or [pay for what it made](/docs/build/ai/jobs/credits#charge-for-what-a-job-made). It stops after the current step |
 | Fails | `failed` | Given back, also if some steps worked |
 
 `error` says why a job failed:

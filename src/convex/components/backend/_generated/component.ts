@@ -5583,6 +5583,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           forward?: string;
           jobId: string;
           lastError?: string;
+          made?: boolean;
           progress?: { done: number; label?: string; total: number };
           spendLimitUsd?: number;
           until: number;
@@ -5594,7 +5595,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             usd?: number;
           };
         },
-        null | { ended?: boolean; owner: string; userId?: string },
+        null | {
+          ended?: boolean;
+          owner: string;
+          settle?: boolean;
+          userId?: string;
+        },
         Name
       >;
       visitorJobs: FunctionReference<

@@ -350,6 +350,14 @@ export const vJobStatus = v.union(v.literal('queued'), v.literal('running'), v.l
 /** How far a running job is: steps done of the total, and what it does now. */
 export const vJobProgress = v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })
 
+/** What a running job's steps made (`JobMade` in `ai/jobs-policy.ts`): what a cancel charges a kind charged by output for. */
+export const vJobMade = v.object({
+  running: v.number(),
+  steps: v.number(),
+  reported: v.number(),
+  width: v.number(),
+})
+
 /** A queued job's credit hold: the reservation `reserveCredits({ hold })` made, as plain data. */
 export const vJobHold = v.object({
   externalId: v.string(),
@@ -440,6 +448,8 @@ export const jobTables = {
     /** Attempts of its steps, the throttled ones included. */
     attempts: v.number(),
     progress: v.optional(vJobProgress),
+    /** What its steps made so far. Absent until its first one starts. */
+    made: v.optional(vJobMade),
     result: v.optional(v.any()),
     /** Why it failed, as a catalog error payload: what the person sees. */
     error: v.optional(v.any()),

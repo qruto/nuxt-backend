@@ -6,7 +6,7 @@ import { generateText } from 'ai'
 import { asUser, backendTest, drain, fixtures, seedBilling, stubBilling } from 'nuxt-backend/test'
 import type { TestBillingProvider } from '../../src/convex/billing/test-billing'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import type { StepJob } from '../../src/convex/ai/jobs/queue'
+import type { JobEnd, StepJob } from '../../src/convex/ai/jobs/queue'
 import { defineJobQueue, setupAi } from '#hub/ai'
 import { setupBilling } from '#hub/billing'
 import { setupRateLimiter } from '#hub/rate-limit'
@@ -28,7 +28,8 @@ const billing = setupBilling(components as never, {
 })
 const rateLimiter = setupRateLimiter(components as never)
 const ai = setupAi(components as never, { billing, rateLimiter })
-const jobs = defineJobQueue(components as never, { ai })
+const ends: JobEnd[] = []
+const jobs = defineJobQueue(components as never, { ai, onJobEnd: (_ctx, end) => void ends.push(end) })
 
 const appSchema = defineSchema({
   steps: defineTable({ job: v.any() }),
@@ -37,12 +38,16 @@ const appSchema = defineSchema({
 /** Whether a page's step checks its page with the safety classifier, marked unsafe. */
 const check = { page: false }
 
+/** What happens while a page is drawn, before its model answers: the comic canceled from under it, or the model down. */
+let whileDrawing: ((ctx: { runMutation: unknown }, page: number) => Promise<void>) | undefined
+
 const drawPage = jobs.step({
   model: 'test/image',
   args: { comicId: v.string(), page: v.number() },
   handler: async (ctx, { comicId, page }) => {
     await ctx.runMutation(makeFunctionReference<'mutation'>('comics:sawJob'), { job: ctx.job })
     if (check.page) await ai.moderate(ctx, { text: `Page ${page} ${fixtures.unsafe('S7')}` }, { subject: comicId, stage: `output:${page}` })
+    await whileDrawing?.(ctx as never, page)
     const { text } = await generateText({ model: ctx.model(), prompt: `Page ${page}` })
     return text
   },
@@ -60,6 +65,39 @@ const print = jobs.define({
     }
     await job.charge(pages, { metadata: { comicId } })
     return { comicId }
+  },
+})
+
+const page = makeFunctionReference<'action'>('comics:drawPage') as unknown as FunctionReference<'action', 'internal'>
+
+/** A comic that tells how many of its pages are printed, and is charged at the end: three credits a page. */
+const serial = jobs.define({
+  meter: 'credits',
+  charge: 'output',
+  cost: ({ pages }) => pages * 3,
+  args: { comicId: v.string(), pages: v.number() },
+  handler: async (job, { comicId, pages }) => {
+    for (let done = 0; done < pages; done++) {
+      await job.progress({ done, total: pages })
+      await job.run(page, { comicId, page: done + 1 })
+    }
+    await job.charge(pages * 3)
+  },
+})
+
+/** A comic whose pages are printed all at once, each one told as it is done. */
+const sheet = jobs.define({
+  meter: 'credits',
+  charge: 'output',
+  cost: ({ pages }) => pages,
+  args: { comicId: v.string(), pages: v.number() },
+  handler: async (job, { comicId, pages }) => {
+    let done = 0
+    await Promise.all(Array.from({ length: pages }, async (_, index) => {
+      await job.run(page, { comicId, page: index + 1 })
+      await job.progress({ done: ++done, total: pages })
+    }))
+    await job.charge(pages)
   },
 })
 
@@ -92,6 +130,7 @@ const start = mutationGeneric({
     return jobId
   },
 })
+const stop = mutationGeneric({ args: { jobId: v.string(), refund: v.optional(v.boolean()) }, handler: async (ctx, { jobId, refund }) => jobs.cancel(ctx, jobId, { refund }) })
 const read = queryGeneric({ args: { jobId: v.string() }, handler: async (ctx, { jobId }) => jobs.get(ctx, jobId) })
 const sawJob = mutationGeneric({ args: { job: v.any() }, handler: async (ctx, { job }) => void await ctx.db.insert('steps', { job }) })
 
@@ -99,12 +138,13 @@ const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
   './jobs.js': () => Promise.resolve(jobs),
-  './comics.js': () => Promise.resolve({ drawPage, print, misprint, start, read, sawJob }),
+  './comics.js': () => Promise.resolve({ drawPage, print, misprint, serial, sheet, start, stop, read, sawJob }),
 })
 type App = ReturnType<typeof testApp>
 
 const ref = {
-  start: makeFunctionReference<'mutation', { kind: 'print' | 'misprint', comicId: string, pages?: number }, string>('comics:start'),
+  start: makeFunctionReference<'mutation', { kind: 'print' | 'misprint' | 'serial' | 'sheet', comicId: string, pages?: number }, string>('comics:start'),
+  stop: makeFunctionReference<'mutation', { jobId: string, refund?: boolean }, string | null>('comics:stop'),
   read: makeFunctionReference<'query', { jobId: string }, Record<string, unknown> | null>('comics:read'),
   listAdminModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<Record<string, unknown>> }>('ai:listAdminModerationFlags'),
 }
@@ -123,6 +163,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   provider = stubBilling()
   check.page = false
+  whileDrawing = undefined
+  ends.length = 0
 })
 
 afterEach(() => {
@@ -177,5 +219,76 @@ describe('a step', () => {
     expect(seen!.job as StepJob).toEqual({ id: jobId, attempt: 1, owner: ada.workspaceId, userId: ada.userId })
     const flags = await admin.query(ref.listAdminModerationFlags, { paginationOpts: { numItems: 10, cursor: null } })
     expect(flags.page).toEqual([expect.objectContaining({ userId: ada.userId, owner: ada.workspaceId, subject: 'comic-5', stage: 'output:1', codes: ['S7'] })])
+  })
+})
+
+describe('a cancel before `job.charge`', () => {
+  /** A comic put in line on ten credits, canceled while `at` is drawn: what it was charged, and the balance left. */
+  const canceledAt = async (kind: 'print' | 'serial' | 'sheet', pages: number, at: number, options: { refund?: boolean, broken?: boolean } = {}) => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await seedBilling(t, ada.workspaceId!, { customer: true, credits: { [METER_ID]: 10 } })
+    let jobId = ''
+    let canceled = false
+    whileDrawing = async (ctx, drawing) => {
+      if (drawing !== at || canceled) return
+      canceled = true
+      await (ctx as unknown as { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }).runMutation(ref.stop, { jobId, refund: options.refund })
+      if (options.broken) throw new Error('The model is down.')
+    }
+    jobId = await ada.mutation(ref.start, { kind, comicId: 'comic-1', pages })
+    await drain(t, vi)
+    return { job: await job(t, jobId), balance: await balanceOf(t, ada.workspaceId!), drawn: (await rows(t, 'steps')).length }
+  }
+
+  test('pays for the pages made, the one under way included, by the progress the job told', async () => {
+    const { job, balance, drawn } = await canceledAt('serial', 3, 2)
+    expect(drawn).toBe(2)
+    expect(job).toMatchObject({ status: 'canceled', charged: 6 })
+    expect(balance).toBe(4)
+  })
+
+  test('pays in full while its last page is made', async () => {
+    const { job, balance } = await canceledAt('serial', 3, 3)
+    expect(job).toMatchObject({ status: 'canceled', charged: 9 })
+    // The app hears of the end once, with what the job paid.
+    expect(ends).toEqual([expect.objectContaining({ status: 'canceled', charged: 9 })])
+    expect(balance).toBe(1)
+  })
+
+  test('pays for every page made, for pages made at once', async () => {
+    const { job, balance, drawn } = await canceledAt('sheet', 4, 4)
+    expect(drawn).toBe(4)
+    expect(job).toMatchObject({ status: 'canceled', charged: 4 })
+    expect(balance).toBe(6)
+  })
+
+  test('pays its whole cost when the job never told its progress', async () => {
+    const { job, balance } = await canceledAt('print', 4, 2)
+    expect(job).toMatchObject({ status: 'canceled', charged: 4 })
+    expect(balance).toBe(6)
+  })
+
+  test('costs nothing when the only page under way was never made', async () => {
+    const { job, balance } = await canceledAt('print', 4, 1, { broken: true })
+    expect(job).toMatchObject({ status: 'canceled', charged: 0 })
+    expect(balance).toBe(10)
+  })
+
+  test('costs nothing with a refund, whatever was made', async () => {
+    const { job, balance } = await canceledAt('serial', 3, 3, { refund: true })
+    expect(job).toMatchObject({ status: 'canceled', charged: 0 })
+    expect(balance).toBe(10)
+  })
+
+  test('costs nothing while the job waits', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await seedBilling(t, ada.workspaceId!, { customer: true, credits: { [METER_ID]: 10 } })
+    const jobId = await ada.mutation(ref.start, { kind: 'serial', comicId: 'comic-1', pages: 3 })
+    expect(await t.mutation(ref.stop, { jobId })).toBe('queued')
+    await drain(t, vi)
+    expect(await job(t, jobId)).toMatchObject({ status: 'canceled', charged: 0 })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(10)
   })
 })

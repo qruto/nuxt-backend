@@ -189,6 +189,12 @@ agent files and skills.
 | `moderation.secondOpinion` | `moderation.secondOpinion, with its key on every deployment` | reshaped | it is now asked about an image Azure rates one step under a threshold: set `SECOND_OPINION_KEY` on every deployment, or those images are refused as unchecked |
 | `moderation.block` | `moderation.block, without the codes images may have` | reshaped | a code in `block` or `escalate`, such as `S12`, now also covers what an image provider finds as `sexual`: leave out a code you did not mean for images |
 
+## [A canceled job pays for what it made](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-canceled-job-pays-for-what-it-made)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `charge: 'output'` | `charge: 'output', with job.progress() after each thing made` | reshaped | a job canceled before `job.charge` now pays the share its last `job.progress({ done, total })` tells, and its whole `cost` without one: report the progress after each thing the job makes |
+
 ## [A job carries 64 KiB of arguments](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-job-carries-64-kib-of-arguments)
 
 | Was | Now | Change | Note |
