@@ -31,7 +31,7 @@ const REPORT_LABELS = {
   contactHint: 'We email you a receipt and our decision. For child sexual abuse material you may leave both out.',
   signature: 'Your full name, as your signature',
   signatureHint: 'Signing confirms that you are the person shown, or may act for them.',
-  intimateNote: 'We decide a request to remove an intimate image shared without consent within 48 hours, and remove identical copies too.',
+  intimateNote: 'We decide a request to remove an intimate image shared without consent within 48 hours. When we accept it, we remove identical copies too.',
   goodFaith: 'I believe in good faith that this report is accurate and complete.',
   send: 'Send report',
   sending: 'Sending…',

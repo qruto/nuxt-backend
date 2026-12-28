@@ -195,6 +195,12 @@ agent files and skills.
 |---|---|---|---|
 | `charge: 'output'` | `charge: 'output', with job.progress() after each thing made` | reshaped | a job canceled before `job.charge` now pays the share its last `job.progress({ done, total })` tells, and its whole `cost` without one: report the progress after each thing the job makes |
 
+## [You choose when an intimate image's copies are deleted](https://nuxt-backend.dev/docs/operate/releases/upgrade#you-choose-when-an-intimate-images-copies-are-deleted)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `decideReport` | `decideReport({ …, removeCopies: true }) to delete the copies too` | reshaped | hiding no longer deletes the files identical to an intimate image: pass `removeCopies: true` when an administrator chooses it on a signed request |
+
 ## [A job carries 64 KiB of arguments](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-job-carries-64-kib-of-arguments)
 
 | Was | Now | Change | Note |

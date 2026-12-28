@@ -20,15 +20,21 @@ type Subject = { table: string, id: string }
 /** The report functions `backend/backend.ts` deploys. */
 interface ReportsAdminRefs {
   getAdminReports?: FunctionReference<'query', 'public', Record<string, never>, AdminReports>
-  decideReport?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, null>
+  decideReport?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms', removeCopies?: boolean }, null>
   flagCrime?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, note?: string }, null>
   decideAppeal?: FunctionReference<'mutation', 'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, null>
 }
 
-/** What one decision form holds: the reason written for it, and its ground. */
+/** What one decision form holds: the reason written for it, its ground, and whether hiding also deletes every identical copy. */
 interface Draft {
   reason: string
   ground: 'terms' | 'illegal'
+  removeCopies: boolean
+}
+
+/** Whether hiding a thing may also delete its files with every identical copy: it shows files, and a signed intimate-image removal request is among its notices. */
+export function offersCopyRemoval({ described, notices }: Pick<ReportedSubject, 'described' | 'notices'>): boolean {
+  return !!described?.files?.length && notices.some(notice => notice.kind === 'notice' && notice.reason === 'intimate')
 }
 
 /** One entry of the queue: a reported thing, or an intimate-image request the app could not place, which keeps its own deadline. */
@@ -58,7 +64,8 @@ const keyOf = (target: { subject?: Subject, notice?: string }): string => target
 
 /**
  * The Reports tab, as state and actions. `confirm` asks before a suspected
- * crime is flagged (the app's, read when asking; default: the tab's `<ConfirmDialog>`).
+ * crime is flagged and before identical copies are deleted (the app's, read
+ * when asking; default: the tab's `<ConfirmDialog>`).
  *
  * @internal
  */
@@ -78,7 +85,7 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
   /** The form of a subject or a notice, made the first time it is read. */
   const draft = (target: { subject?: Subject, notice?: string }): Draft => {
     const key = keyOf(target)
-    if (!drafts.has(key)) drafts.set(key, { reason: '', ground: 'terms' })
+    if (!drafts.has(key)) drafts.set(key, { reason: '', ground: 'terms', removeCopies: false })
     return drafts.get(key)!
   }
 
@@ -87,10 +94,12 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
   async function decide(target: { subject?: Subject, notice?: string }, action: 'hide' | 'dismiss') {
     const form = draft(target)
     if (!form.reason.trim()) return
+    const removeCopies = action === 'hide' && form.removeCopies
+    if (removeCopies && !(await confirmed(t('reports.removeCopiesConfirm')))) return
     const key = `${action}:${keyOf(target)}`
     await change(key, async () => {
       if (!decideReport) throw missing('decideReport')
-      await decideReport({ ...target, action, reason: form.reason, ground: form.ground })
+      await decideReport({ ...target, action, reason: form.reason, ground: form.ground, ...(removeCopies ? { removeCopies } : {}) })
       drafts.delete(keyOf(target))
     }, () => t(action === 'dismiss' ? 'reports.dismissed' : target.subject ? 'reports.hidden' : 'reports.markedHandled'))
   }

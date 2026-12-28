@@ -100,6 +100,38 @@ describe('the Reports tab', () => {
     expect(tab.text()).toContain('Marked handled. Its sender was told you acted on it.')
   })
 
+  it('offers to delete every identical copy only on a signed request, never ticked, and asks first', async () => {
+    const backend = mockBackend({ user: { role: 'admin' } })
+    const [first] = reports.subjects
+    const withFiles = { ...first, described: { ...first!.described, files: ['f1'] } }
+    const oneClick = { ...withFiles, subject: { table: 'strips', id: 's4' }, notices: [] }
+    backend.stub('backend:getAdminReports', () => ({ ...reports, appeals: [], subjects: [withFiles, { ...first, subject: { table: 'strips', id: 's5' } }, oneClick] }))
+    backend.stub('backend:decideReport', () => null)
+    let answer = false
+    const asked: string[] = []
+    const tab = await mountSuspended(AdminReports, { props: { confirm: (text: string) => {
+      asked.push(text)
+      return answer
+    } } })
+    await flushPromises()
+
+    // Not without files, nor for one-click reports alone.
+    expect(tab.findAll('[data-admin="reports-copies"]')).toHaveLength(1)
+    const form = tab.find('[data-admin="reports-decision"]')
+    const box = form.find('[data-admin="reports-copies"] input')
+    expect((box.element as HTMLInputElement).checked).toBe(false)
+    await form.find('textarea').setValue('Shared without consent.')
+    await box.setValue(true)
+    await form.trigger('submit')
+    await flushPromises()
+    expect(asked).toEqual([expect.stringContaining('every identical one in every account')])
+    expect(backend.callsTo('backend:decideReport')).toEqual([])
+    answer = true
+    await form.trigger('submit')
+    await flushPromises()
+    expect(backend.callsTo('backend:decideReport')).toEqual([{ subject: { table: 'strips', id: 's1' }, action: 'hide', reason: 'Shared without consent.', ground: 'terms', removeCopies: true }])
+  })
+
   it('links an author to their account in the Users tab', async () => {
     const backend = mockBackend({ user: { role: 'admin' } })
     backend.stub('backend:getAdminReports', () => reports)

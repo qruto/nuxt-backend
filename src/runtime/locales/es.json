@@ -1275,6 +1275,9 @@
           "terms": "Incumple nuestras condiciones",
           "illegal": "Ilegal"
         },
+        "removeCopies": "Eliminar también todas las copias idénticas",
+        "removeCopiesHint": "Para una solicitud de retirada válida. Los archivos y todos los que sean idénticos se eliminan de todas las cuentas y no se pueden volver a subir.",
+        "removeCopiesConfirm": "¿Ocultar esto y eliminar estos archivos y todos los idénticos en todas las cuentas? No se podrán restaurar, ni siquiera tras un recurso.",
         "hide": "Ocultar",
         "dismiss": "Desestimar",
         "flag": "Marcar un posible delito",
@@ -1794,7 +1797,7 @@
       "contactHint": "Te enviamos por correo un acuse de recibo y nuestra decisión. En el caso de material de abuso sexual infantil, puedes dejar ambos campos en blanco.",
       "signature": "Tu nombre completo, como firma",
       "signatureHint": "Al firmar confirmas que eres la persona que aparece o que puedes actuar en su nombre.",
-      "intimateNote": "Resolvemos las solicitudes de retirada de una imagen íntima compartida sin consentimiento en un plazo de 48 horas, y también retiramos las copias idénticas.",
+      "intimateNote": "Resolvemos las solicitudes de retirada de una imagen íntima compartida sin consentimiento en un plazo de 48 horas. Si la aceptamos, también retiramos las copias idénticas.",
       "goodFaith": "Declaro de buena fe que esta denuncia es exacta y completa.",
       "send": "Enviar denuncia",
       "sending": "Enviando…",

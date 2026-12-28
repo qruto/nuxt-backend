@@ -12,7 +12,7 @@
 import type { ReportedSubject } from '../../../../convex/ai/reports/index'
 import AdminReportsDecision from './AdminReportsDecision.vue'
 import AdminReportsNotice from './AdminReportsNotice.vue'
-import type { ReportsTab } from './admin-reports-tab'
+import { offersCopyRemoval, type ReportsTab } from './admin-reports-tab'
 
 const props = defineProps<{ tab: ReportsTab, subject: ReportedSubject }>()
 const { t } = props.tab
@@ -81,6 +81,7 @@ const { t } = props.tab
     <AdminReportsDecision
       :tab="tab"
       :target="{ subject: subject.subject }"
+      :copies="offersCopyRemoval(subject)"
     />
   </article>
 </template>

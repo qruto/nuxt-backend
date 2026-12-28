@@ -160,11 +160,11 @@ async function unplacedRows(ctx: QueryCtx): Promise<Doc<'reports'>[]> {
   return [...intimate, ...newest.filter(row => !seen.has(row._id))]
 }
 
-/** The links of the open notices on their own, for the app's `locate` to place on the subject it decides. */
+/** The open notices on their own, with the link and the subject each names, for the app to place on the subject it decides. */
 export const unplacedNotices = query({
   args: {},
-  returns: v.array(v.object({ id: v.string(), url: v.union(v.string(), v.null()) })),
-  handler: async ctx => (await unplacedRows(ctx)).map(row => ({ id: row._id as string, url: row.url ?? null })),
+  returns: v.array(v.object({ id: v.string(), url: v.union(v.string(), v.null()), hint: v.union(vSubject, v.null()) })),
+  handler: async ctx => (await unplacedRows(ctx)).map(row => ({ id: row._id as string, url: row.url ?? null, hint: row.hint ?? null })),
 })
 
 /** A subject's open reports, newest first, and the reasons they give, tallied. */
@@ -231,21 +231,26 @@ export const reportsConsole = query({
   },
 })
 
-/** What a decision's emails need: each notifier with an address, and whether an intimate-image request was among them. */
+/** What the app acts on after a decision: each notifier with an address, whether an intimate-image removal request was among them, and whether any notice was. */
 const vDecided = v.object({
   decisionId: v.string(),
   reports: v.number(),
   notifiers: v.array(v.object({ email: v.string(), name: v.optional(v.string()), locale: v.optional(v.string()), url: v.optional(v.string()) })),
-  intimate: v.boolean(),
+  removal: v.boolean(),
   notice: v.boolean(),
 })
+
+/** Whether it is an intimate-image removal request: the public form's notice, which it takes only signed. A one-click report asks for no removal. */
+function isRemovalRequest(row: Doc<'reports'>): boolean {
+  return row.kind === 'notice' && row.reason === 'intimate'
+}
 
 /** Close a list of open reports with an outcome; answers what their emails need. */
 async function closeReports(ctx: MutationCtx, rows: Doc<'reports'>[], outcome: 'hidden' | 'dismissed', at: number) {
   for (const row of rows) await ctx.db.patch('reports', row._id, { status: 'closed', outcome, closedAt: at })
   return {
     notifiers: rows.flatMap(notifierOf),
-    intimate: rows.some(row => row.reason === 'intimate'),
+    removal: rows.some(isRemovalRequest),
     notice: rows.some(row => row.kind === 'notice'),
   }
 }
@@ -269,11 +274,11 @@ type DecisionFields = Pick<Doc<'reportDecisions'>, 'action' | 'reason' | 'ground
 
 /**
  * Decide a subject: close its open reports, the notices on their own that
- * name it and the ones the app placed on it, keep the decision, and mark
- * the subject decided.
+ * name it (`hinted`) and the ones the app placed on it, keep the decision,
+ * and mark the subject decided.
  */
-async function decideSubject(ctx: MutationCtx, subject: { table: string, id: string }, notices: string[], decision: DecisionFields) {
-  const placed = (await hintedNotices(ctx, subject)).filter(row => !row.subject)
+async function decideSubject(ctx: MutationCtx, subject: { table: string, id: string }, { hinted, notices }: { hinted: boolean, notices: string[] }, decision: DecisionFields) {
+  const placed = hinted ? (await hintedNotices(ctx, subject)).filter(row => !row.subject) : []
   for (const id of notices.slice(0, 100)) {
     const found = await unplacedNotice(ctx, id)
     if (found && !placed.some(row => row._id === found._id)) placed.push(found)
@@ -300,7 +305,9 @@ export const decide = mutation({
   args: {
     subject: v.optional(vSubject),
     notice: v.optional(v.string()),
-    /** Open notices sent without their thing that the app placed on this one: closed with it. */
+    /** Whether the notices on their own that name the subject close with it: the app knows the subject, so the Reports tab files them there. */
+    hinted: v.optional(v.boolean()),
+    /** Open notices on their own that the app placed on this subject: closed with it. */
     notices: v.optional(v.array(v.string())),
     action: vDecisionAction,
     reason: v.string(),
@@ -310,9 +317,9 @@ export const decide = mutation({
     appealTokenHash: v.optional(v.string()),
   },
   returns: v.union(vDecided, v.null()),
-  handler: async (ctx, { subject, notice, notices, action, reason, ground, by, authorId, appealTokenHash }) => {
+  handler: async (ctx, { subject, notice, hinted, notices, action, reason, ground, by, authorId, appealTokenHash }) => {
     const at = Date.now()
-    if (subject) return decideSubject(ctx, subject, notices ?? [], { action, reason, ground, by, at, ...(authorId ? { authorId } : {}), ...(appealTokenHash ? { appealTokenHash } : {}) })
+    if (subject) return decideSubject(ctx, subject, { hinted: hinted ?? false, notices: notices ?? [] }, { action, reason, ground, by, at, ...(authorId ? { authorId } : {}), ...(appealTokenHash ? { appealTokenHash } : {}) })
     const row = notice ? await unplacedNotice(ctx, notice) : null
     if (!row) return null
     const closed = await closeReports(ctx, [row], action, at)

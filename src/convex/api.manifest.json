@@ -295,7 +295,7 @@
       "domain": "admin",
       "kind": "mutation",
       "visibility": "public",
-      "args": "07a1ec19b65e3905",
+      "args": "6cc0cc871a044ea6",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "admin",

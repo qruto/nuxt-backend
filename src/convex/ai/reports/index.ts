@@ -58,9 +58,10 @@ export interface DescribedSubject {
   /** Whose it is: the account that gets the statement of reasons when it is hidden. */
   authorId?: string
   /**
-   * The ids of the files it shows (the storage domain uploads). When it is
-   * hidden on an intimate-image removal request, every identical copy of
-   * them is removed too, and the same bytes are never kept again.
+   * The ids of the files it shows (the storage domain uploads). An
+   * administrator who hides it on a signed intimate-image removal request
+   * may also choose to delete them with every identical copy, in every
+   * account; the same bytes are then never kept again.
    */
   files?: string[]
 }
@@ -204,8 +205,14 @@ export interface ReportsApi {
   appealDecision: RegisteredMutation<'public', { token: string, text: string }, Promise<null>>
   /** The Reports tab. Refused (`forbidden`) to anyone who is not an administrator now. */
   getAdminReports: RegisteredQuery<'public', Record<string, never>, Promise<AdminReports>>
-  /** Hide a thing or dismiss its reports, with the reason: an administrator's, in person, with a recent sign-in. */
-  decideReport: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, Promise<null>>
+  /**
+   * Hide a thing or dismiss its reports, with the reason: an administrator's,
+   * in person, with a recent sign-in. `removeCopies`, with `hide` alone,
+   * also deletes the thing's files and every identical copy of them, in
+   * every account, for good: refused (`invalid_input`) unless a signed
+   * intimate-image removal request is open on the thing.
+   */
+  decideReport: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms', removeCopies?: boolean }, Promise<null>>
   /** Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. */
   flagCrime: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, note?: string }, Promise<null>>
   /** Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. */
@@ -223,12 +230,12 @@ interface ReportRefs {
     notices: Array<NoticeRow & { hint: { table: string, id: string } | null }>
     appeals: Array<{ id: string, text: string, createdAt: number, decision: { action: 'hidden' | 'dismissed', reason: string, at: number, authorId: string | null }, subject: { table: string, id: string } | null }>
   }>
-  unplacedNotices: FunctionReference<'query', 'internal', Record<string, never>, Array<{ id: string, url: string | null }>>
-  decide: FunctionReference<'mutation', 'internal', { subject?: { table: string, id: string }, notice?: string, notices?: string[], action: 'hidden' | 'dismissed', reason: string, ground: 'illegal' | 'terms', by: string, authorId?: string, appealTokenHash?: string }, {
+  unplacedNotices: FunctionReference<'query', 'internal', Record<string, never>, Array<{ id: string, url: string | null, hint: { table: string, id: string } | null }>>
+  decide: FunctionReference<'mutation', 'internal', { subject?: { table: string, id: string }, notice?: string, hinted?: boolean, notices?: string[], action: 'hidden' | 'dismissed', reason: string, ground: 'illegal' | 'terms', by: string, authorId?: string, appealTokenHash?: string }, {
     decisionId: string
     reports: number
     notifiers: Array<{ email: string, name?: string, locale?: string, url?: string }>
-    intimate: boolean
+    removal: boolean
     notice: boolean
   } | null>
   flagCrime: FunctionReference<'mutation', 'internal', { subject?: { table: string, id: string }, notice?: string, by: string, note?: string }, boolean>
@@ -594,36 +601,68 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   }
 
   /**
-   * File each notice on its own under the thing it names, else the thing
-   * `locate` says its link points at: either only once `describe` knows it,
-   * since both come from whoever sent the notice. Answers the notices left
+   * The thing a notice on its own belongs under: the one it names, else the
+   * one `locate` says its link points at, either only once `describe` knows
+   * it, since both come from whoever sent the notice. The Reports tab lists
+   * it there, and that thing's decision closes it.
+   */
+  async function placeOf(ctx: GenericQueryCtx<GenericDataModel>, { hint, url }: Pick<ConsoleRows['notices'][number], 'hint' | 'url'>, described: ReturnType<typeof describedOnce>): Promise<{ table: string, id: string } | null> {
+    if (hint && await described(hint)) return hint
+    const located = await locate(ctx, url)
+    return located && await described(located) ? located : null
+  }
+
+  /**
+   * File each notice on its own under its thing. Answers the notices left
    * on their own, intimate-image removal requests first by their deadline.
    */
   async function placeNotices(ctx: GenericQueryCtx<GenericDataModel>, rows: ConsoleRows['notices'], subjects: ReportedSubject[], described: ReturnType<typeof describedOnce>): Promise<ReportNotice[]> {
     const notices: ReportNotice[] = []
     for (const { hint, ...notice } of rows) {
-      const located = hint && await described(hint) ? hint : await locate(ctx, notice.url)
-      const at = located && await described(located) ? located : null
+      const at = await placeOf(ctx, { hint, url: notice.url }, described)
       if (at) placeNotice(subjects, at, notice)
       else notices.push({ ...notice, deadline: notice.reason === 'intimate' ? notice.createdAt + REMOVAL_DEADLINE_MS : null })
     }
     return notices.sort((a, b) => (a.deadline ?? Infinity) - (b.deadline ?? Infinity) || b.createdAt - a.createdAt)
   }
 
-  /** The open notices sent without their thing whose link `locate` places on it: closed with its decision. */
-  const locatedNotices = async (ctx: GenericQueryCtx<GenericDataModel>, subject: { table: string, id: string }): Promise<string[]> => {
-    if (!options.locate) return []
+  /** The open notices on their own that the Reports tab files under a thing: closed with its decision. */
+  const noticesOn = async (ctx: GenericQueryCtx<GenericDataModel>, subject: { table: string, id: string }): Promise<string[]> => {
+    const described = describedOnce(ctx)
     const ids: string[] = []
     for (const notice of await ctx.runQuery(refs.unplacedNotices, {})) {
-      const at = await locate(ctx, notice.url)
+      const at = await placeOf(ctx, notice, described)
       if (at?.table === subject.table && at.id === subject.id) ids.push(notice.id)
     }
     return ids
   }
 
+  /** The target of a decision as the component takes it: a notice on its own, or a thing with the notices filed under it, none once `describe` no longer knows it. */
+  const targetOf = async (ctx: GenericQueryCtx<GenericDataModel>, subject: { table: string, id: string } | undefined, notice: string | undefined, known: boolean) => {
+    if (!subject) return { notice: notice! }
+    return known ? { subject, hinted: true, notices: await noticesOn(ctx, subject) } : { subject }
+  }
+
+  /** The refusal of `removeCopies` where nothing asks for it: it deletes other people's files, for good. */
+  const copiesRefused = (why: string) => backendError('invalid_input', { field: 'removeCopies' }, `[nuxt-backend] decideReport: ${why}`)
+
+  /** The files a decision deletes with every identical copy; none unless the administrator chose it, refused where it hides nothing or the thing shows no files. */
+  const filesToRemove = (chosen: boolean | undefined, action: 'hidden' | 'dismissed', described: DescribedSubject | null): string[] => {
+    if (!chosen) return []
+    if (action !== 'hidden' || !described?.files?.length) throw copiesRefused('`removeCopies` goes with `hide`, on a subject whose `reports.describe` names its `files`.')
+    return described.files
+  }
+
+  /** Delete the files a decision names with every identical copy, on a signed request alone: the refusal takes the whole decision back, `hide` included. */
+  const removeFiles = async (ctx: GenericMutationCtx<GenericDataModel>, storageIds: string[], decided: Decided): Promise<void> => {
+    if (!storageIds.length) return
+    if (!decided.removal) throw copiesRefused('`removeCopies` needs a signed intimate-image removal request on the subject. Hide it without, or wait for one.')
+    await ctx.runMutation(backend.storage.removeCopies, { storageIds, decision: decided.decisionId })
+  }
+
   const decideReport = fn.mutation('decideReport', {
     policy: { access: 'admin', recentSignIn: true },
-    args: { subject: v.optional(vSubject), notice: v.optional(v.string()), action: v.union(v.literal('hide'), v.literal('dismiss')), reason: v.string(), ground: v.optional(v.union(v.literal('illegal'), v.literal('terms'))) },
+    args: { subject: v.optional(vSubject), notice: v.optional(v.string()), action: v.union(v.literal('hide'), v.literal('dismiss')), reason: v.string(), ground: v.optional(v.union(v.literal('illegal'), v.literal('terms'))), removeCopies: v.optional(v.boolean()) },
     returns: v.null(),
     handler: async (ctx, args) => {
       const adminId = await callerId(ctx)
@@ -633,17 +672,15 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
       const action = args.action === 'hide' ? 'hidden' as const : 'dismissed' as const
       const subject = args.subject ? checkedSubject(args.subject) : undefined
       const described = subject ? await describe(ctx, subject) : null
+      const files = filesToRemove(args.removeCopies, action, described)
       if (subject && action === 'hidden') await hideSubject(ctx, subject, described)
       // The author may appeal a decision that hid their content: the link's token, its hash kept.
       const appealToken = action === 'hidden' && described?.authorId ? randomToken() : undefined
-      const target = subject ? { subject, notices: await locatedNotices(ctx, subject) } : { notice: args.notice! }
+      const target = await targetOf(ctx, subject, args.notice, described !== null)
       const decided = await ctx.runMutation(refs.decide, { ...target, action, reason, ground, by: adminId, ...await appealFields(described, appealToken) })
       if (!decided) throw backendError('invalid_input', { field: subject ? 'subject' : 'notice' }, '[nuxt-backend] decideReport: nothing open to decide there.')
+      await removeFiles(ctx, files, decided)
       await tellDecision(ctx, { decided, described, action, reason, ground, appealToken })
-      // An intimate image shared without consent: its identical copies go too, and never come back.
-      if (action === 'hidden' && decided.intimate && described?.files?.length) {
-        await ctx.runMutation(backend.storage.removeCopies, { storageIds: described.files, decision: decided.decisionId })
-      }
       await record(ctx, decidedEvent(subject, described, { action, ground, reports: decided.reports, reason }))
       return null
     },

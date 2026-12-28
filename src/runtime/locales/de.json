@@ -1275,6 +1275,9 @@
           "terms": "Verstößt gegen unsere Bedingungen",
           "illegal": "Rechtswidrig"
         },
+        "removeCopies": "Auch jede identische Kopie löschen",
+        "removeCopiesHint": "Für einen gültigen Entfernungsantrag. Die Dateien und alle mit ihnen identischen Dateien werden aus jedem Konto gelöscht und können nicht erneut hochgeladen werden.",
+        "removeCopiesConfirm": "Dies ausblenden und diese Dateien sowie jede identische Datei in jedem Konto löschen? Sie können nicht wiederhergestellt werden, auch nicht nach einem Einspruch.",
         "hide": "Ausblenden",
         "dismiss": "Zurückweisen",
         "flag": "Verdacht auf Straftat markieren",
@@ -1794,7 +1797,7 @@
       "contactHint": "Wir senden Ihnen eine Eingangsbestätigung und unsere Entscheidung per E-Mail. Bei Darstellungen sexuellen Missbrauchs von Kindern dürfen Sie beides weglassen.",
       "signature": "Ihr vollständiger Name als Unterschrift",
       "signatureHint": "Mit Ihrer Unterschrift bestätigen Sie, dass Sie die abgebildete Person sind oder in ihrem Namen handeln dürfen.",
-      "intimateNote": "Über einen Antrag auf Entfernung eines ohne Einwilligung geteilten intimen Bildes entscheiden wir innerhalb von 48 Stunden und entfernen auch identische Kopien.",
+      "intimateNote": "Über einen Antrag auf Entfernung eines ohne Einwilligung geteilten intimen Bildes entscheiden wir innerhalb von 48 Stunden. Geben wir ihm statt, entfernen wir auch identische Kopien.",
       "goodFaith": "Ich bin in gutem Glauben davon überzeugt, dass diese Meldung zutreffend und vollständig ist.",
       "send": "Meldung senden",
       "sending": "Wird gesendet…",

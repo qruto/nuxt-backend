@@ -7451,6 +7451,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           authorId?: string;
           by: string;
           ground: "illegal" | "terms";
+          hinted?: boolean;
           notice?: string;
           notices?: Array<string>;
           reason: string;
@@ -7458,7 +7459,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         {
           decisionId: string;
-          intimate: boolean;
           notice: boolean;
           notifiers: Array<{
             email: string;
@@ -7466,6 +7466,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             name?: string;
             url?: string;
           }>;
+          removal: boolean;
           reports: number;
         } | null,
         Name
@@ -7620,7 +7621,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         {},
-        Array<{ id: string; url: string | null }>,
+        Array<{
+          hint: { id: string; table: string } | null;
+          id: string;
+          url: string | null;
+        }>,
         Name
       >;
     };

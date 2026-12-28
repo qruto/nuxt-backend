@@ -1275,6 +1275,9 @@
           "terms": "Enfreint nos conditions",
           "illegal": "Illégal"
         },
+        "removeCopies": "Supprimer aussi toutes les copies identiques",
+        "removeCopiesHint": "Pour une demande de retrait valable. Les fichiers et tous ceux qui leur sont identiques sont supprimés de tous les comptes et ne peuvent plus être importés.",
+        "removeCopiesConfirm": "Masquer ceci et supprimer ces fichiers ainsi que tous les fichiers identiques, dans tous les comptes ? Ils ne pourront pas être restaurés, même après un recours.",
         "hide": "Masquer",
         "dismiss": "Rejeter",
         "flag": "Signaler une infraction présumée",
@@ -1794,7 +1797,7 @@
       "contactHint": "Nous vous envoyons par e-mail un accusé de réception et notre décision. Pour du contenu pédopornographique, vous pouvez laisser ces deux champs vides.",
       "signature": "Votre nom complet, en guise de signature",
       "signatureHint": "En signant, vous confirmez être la personne représentée ou pouvoir agir en son nom.",
-      "intimateNote": "Nous statuons dans les 48 heures sur toute demande de retrait d’une image intime partagée sans consentement, et retirons aussi les copies identiques.",
+      "intimateNote": "Nous statuons dans les 48 heures sur toute demande de retrait d’une image intime partagée sans consentement. Si nous l’acceptons, nous retirons aussi les copies identiques.",
       "goodFaith": "Je déclare de bonne foi que ce signalement est exact et complet.",
       "send": "Envoyer le signalement",
       "sending": "Envoi…",
