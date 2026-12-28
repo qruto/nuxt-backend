@@ -243,10 +243,10 @@ const passkeys = {
 
 const sessions = {
   sessions: ref([
-    { id: 's-current', userAgent: 'Chrome Mac OS X', createdAt: Date.parse('2026-01-01'), current: true },
-    { id: 's-other', userAgent: 'Firefox Windows', createdAt: Date.parse('2026-01-02'), current: false },
+    { id: 's-current', userAgent: 'Chrome/142.0 Mac OS X', createdAt: Date.parse('2026-01-01'), current: true },
+    { id: 's-other', userAgent: 'Firefox/142.0 Windows', createdAt: Date.parse('2026-01-02'), current: false },
   ]),
-  current: computed(() => ({ id: 's-current', userAgent: 'Chrome Mac OS X', createdAt: Date.parse('2026-01-01'), current: true })),
+  current: computed(() => ({ id: 's-current', userAgent: 'Chrome/142.0 Mac OS X', createdAt: Date.parse('2026-01-01'), current: true })),
   isLoading: ref(false),
   isPending: computed(() => false),
   error: ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null),
@@ -2454,7 +2454,7 @@ describe('SecuritySettings', () => {
 
   it('moves focus on to the next button of its section once a revoked session\'s row goes', async () => {
     const rows = sessions.sessions.value
-    const extra = { id: 's-third', userAgent: 'Safari iPhone OS', createdAt: Date.parse('2026-01-03'), current: false }
+    const extra = { id: 's-third', userAgent: 'iPhone Version/18.0 Safari/604.1', createdAt: Date.parse('2026-01-03'), current: false }
     sessions.sessions.value = [...rows, extra]
     sessions.revoke.mockImplementationOnce(async () => {
       sessions.sessions.value = [rows[0]!, extra]

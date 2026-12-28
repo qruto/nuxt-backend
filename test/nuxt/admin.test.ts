@@ -146,7 +146,7 @@ const firstPage = (search?: string, numItems = 20) => ({ ...(search ? { search }
 const detail = (user: AdminUser, fields: Partial<AdminUserDetail> = {}): AdminUserDetail => ({
   user,
   workspaces: [{ workspaceId: 'w1', name: 'Acme', slug: 'acme', role: 'owner', joinedAt: AT }],
-  sessions: [{ id: 'ses1', userAgent: 'Firefox Windows', createdAt: AT, updatedAt: AT, expiresAt: Date.now() + 3_600_000, impersonated: false }],
+  sessions: [{ id: 'ses1', userAgent: 'Firefox/142.0 Windows', createdAt: AT, updatedAt: AT, expiresAt: Date.now() + 3_600_000, impersonated: false }],
   truncated: false,
   ticket: null,
   ...fields,

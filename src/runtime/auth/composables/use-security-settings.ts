@@ -8,7 +8,8 @@ import { useAuthSession } from '../utils/auth-session'
 import { type SettingsMessage, useSettingsMessage } from '../utils/settings-message'
 import { type Passkey, usePasskeys, type UsePasskeysReturn } from './use-passkeys'
 import { useReauthentication } from './use-reauthentication'
-import { parseUserAgent, type SessionInfo, useSessions, type UseSessionsReturn } from './use-sessions'
+import { parseUserAgent } from '../../../convex/core/user-agent'
+import { type SessionInfo, useSessions, type UseSessionsReturn } from './use-sessions'
 import { useTwoFactor, type UseTwoFactorReturn } from './use-two-factor'
 
 export interface UseSecuritySettingsOptions {
