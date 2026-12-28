@@ -1873,8 +1873,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect((await features(ada))?.plans).toEqual([fixture.ids.pro])
         // Past the paid period: the wake the pause scheduled writes the plan again: the free one.
         vi.advanceTimersByTime(31 * 24 * 3600_000)
+        // Only what is due by now: the free plan's monthly credits schedule the next month, without an end.
         await t.finishInProgressScheduledFunctions()
-        await t.finishAllScheduledFunctions(() => vi.runOnlyPendingTimers())
         expect((await features(ada))?.plans).toEqual(['local:plan:free'])
         // Its paid month lapsed with its features: the free plan's monthly credits run until it resumes.
         expect(await credits(ada)).toBe(30)
