@@ -502,9 +502,10 @@ export async function syncBillingCatalog(
   if (packKeys.length > 0) ids.packs = packKeys
 
   // --- Discounts (the catalog's promotions), on the products' ids ---
-  // Only read for a catalog that declares any, so a token without the
-  // discounts scope keeps working for one that does not.
-  if (catalog.discounts) {
+  // Only read for a catalog that declares any, or did at the last sync (what
+  // it left behind stays redeemable, and is reported), so a token without
+  // the discounts scope keeps working for one that never did.
+  if (catalog.discounts || Object.keys(previous?.discounts ?? {}).length > 0) {
     await syncDiscounts(catalog, {
       provider,
       ids,

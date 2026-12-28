@@ -286,8 +286,8 @@ export interface DiscountSyncContext {
  * Push the catalog's discounts: retire, then find or create, patch, set the
  * per-customer limit; record their terms in `ids.discounts`; report managed
  * discounts whose key left the catalog. Only called for a catalog that
- * declares discounts, so a token without the discounts scope keeps working
- * for one that does not.
+ * declares discounts, or did at the last sync, so a token without the
+ * discounts scope keeps working for one that never did.
  *
  * @internal
  */
@@ -302,7 +302,7 @@ export async function syncDiscounts(catalog: Catalog, context: DiscountSyncConte
   // Retired first: a retired discount frees the code a new key may take over.
   const entries = Object.entries(catalog.discounts ?? {}).sort(([, a], [, b]) => Number(Boolean(b.retired)) - Number(Boolean(a.retired)))
   for (const [key, discount] of entries) {
-    if (discount.retired) await retireDiscount(key, live(key), context, now)
+    if (discount.retired) await retireDiscount(key, [...live(key), ...listed.filter(item => item.id === adopt[key] && !item.managed)], context, now)
     else if (adopt[key]) adoptDiscount(key, listed, recorded, { ...context, adopt })
     else await syncDiscount(key, discount, live(key), catalog, recorded, context, now)
   }
@@ -341,7 +341,7 @@ async function syncDiscount(key: string, discount: CatalogDiscount, found: HeldD
   const synced = existing ? await updateDiscount(key, existing, wanted, context, now) : await createDiscount(key, wanted, context)
   if (!synced) return
   recorded[key] = discountTerms(synced)
-  await alignPerCustomer(key, synced.id, wanted.perCustomer, context)
+  await alignPerCustomer(key, synced.id, wanted, !existing, context)
 }
 
 /** Report each managed discount whose key left the catalog: it stays redeemable, and nothing ends it but a retirement. */
@@ -423,21 +423,30 @@ async function retireDiscount(key: string, found: HeldDiscount[], { provider, dr
 
 /**
  * Set the per-customer limit, a read and a write of its own, when it differs (on a
- * dry run, only say so); a failure is said, not thrown.
+ * dry run, only say so). A failure is said, not thrown, and ends the run
+ * with an error where a public code is known to be out without its limit:
+ * on a discount this run made, or once a write did not take.
  */
-async function alignPerCustomer(key: string, id: string, wanted: number | null, { provider, dryRun, log }: DiscountSyncContext): Promise<void> {
+async function alignPerCustomer(key: string, id: string, { perCustomer: wanted, code }: WantedDiscount, created: boolean, { provider, dryRun, log }: DiscountSyncContext): Promise<void> {
+  let unlimited = created
+  const failed = (why: string) => log.push({ action: unlimited && code !== null && wanted !== null ? 'failed' : 'warn', kind: 'discount', key, id, note: `${why}: set it in the provider's dashboard` })
   try {
     const current = await provider.discounts.customerLimit(id)
     if (current === wanted) return
+    unlimited = true
     if (dryRun) {
       log.push({ action: 'would-update', kind: 'discount', key, id, note: `per-customer limit ${current ?? 'none'} → ${wanted ?? 'none'}` })
       return
     }
-    await provider.discounts.setCustomerLimit(id, wanted)
+    const held = await provider.discounts.setCustomerLimit(id, wanted)
+    if (held !== wanted) {
+      failed(`the provider holds the per-customer limit at ${held ?? 'none'}, not ${wanted ?? 'none'}`)
+      return
+    }
     log.push({ action: 'updated', kind: 'discount', key, id, note: wanted === null ? 'per-customer limit lifted' : `at most ${wanted} per customer` })
   }
   catch (error) {
-    log.push({ action: 'warn', kind: 'discount', key, id, note: `the per-customer limit could not be read or set (${error instanceof BillingHttpError && error.statusCode > 0 ? `the provider answered ${error.statusCode}` : 'the provider did not answer'}): set it in the provider's dashboard` })
+    failed(`the per-customer limit could not be read or set (${error instanceof BillingHttpError && error.statusCode > 0 ? `the provider answered ${error.statusCode}` : 'the provider did not answer'})`)
   }
 }
 

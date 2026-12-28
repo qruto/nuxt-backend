@@ -460,7 +460,7 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
   const generated = dryRun ? null : await writeIds(rootDir, inputs, result.ids, print)
   return {
     data: { environment, log: result.log, generated, webhook },
-    errors: webhook.secret === 'not-stored' ? [{ code: 'billing-webhook-secret', message: `the webhook endpoint's ${webhook.note}.`, fix: `npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET` }] : [],
+    errors: [...result.log.filter(entry => entry.action === 'failed').map(entry => ({ code: 'billing-incomplete', message: `${entry.kind} ${entry.key}: ${entry.note}.` })), ...webhook.secret === 'not-stored' ? [{ code: 'billing-webhook-secret', message: `the webhook endpoint's ${webhook.note}.`, fix: `npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET` }] : []],
   }
 }
 
@@ -470,7 +470,7 @@ export const billingSync = withContract('billing sync', {
   data: '`{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value',
   exitCodes: {
     0: 'synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal',
-    1: 'a product was refused, or the webhook\'s secret could not be stored',
+    1: 'a product was refused, a discount\'s per-customer limit did not take, or the webhook\'s secret could not be stored',
     2: 'on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first',
     3: 'no `BILLING_ACCESS_TOKEN` here',
     4: 'the provider did not answer, or, on Polar, the deployment whose credit balances are checked first',
