@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { reloadNuxtApp } from '#imports'
 
 /**
  * One click signs in as a persona (dev only, `pnpm try`): the owner, the
@@ -22,30 +23,22 @@ const open = computed(() => toggled.value ?? props.onLogin())
 const pending = ref<string | null>(null)
 const error = ref('')
 
-async function post<T>(url: string, body: object): Promise<T> {
-  // fallow-ignore-next-line security-sink -- the dev server's own same-origin routes; verified 2026-12-28
-  const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  const answer = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(answer?.message ?? answer?.statusMessage ?? `${url} answered ${response.status}`)
-  return answer
-}
-
 async function signInAs(email: string) {
   if (pending.value) return
   pending.value = email
   error.value = ''
   try {
     // The session before ends, so the account's list of sessions stays short.
-    await post('/api/auth/sign-out', {}).catch(() => {})
+    await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }).catch(() => {})
     const since = Date.now()
-    await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })
-    const { code } = await post<{ code: string }>(props.endpoint, { email, since })
-    await post('/api/auth/sign-in/email-otp', { email, otp: code })
-    // fallow-ignore-next-line security-sink -- a path of this site, through resolveAuthRedirect; verified 2026-12-28
-    location.assign(props.destination())
+    await $fetch('/api/auth/email-otp/send-verification-otp', { method: 'POST', body: { email, type: 'sign-in' } })
+    const { code } = await $fetch<{ code: string }>(props.endpoint, { method: 'POST', body: { email, since } })
+    await $fetch('/api/auth/sign-in/email-otp', { method: 'POST', body: { email, otp: code } })
+    reloadNuxtApp({ path: props.destination(), force: true })
   }
   catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    const { data, message } = cause as { data?: { message?: string }, message?: string }
+    error.value = data?.message ?? message ?? String(cause)
     pending.value = null
   }
 }
