@@ -63,18 +63,18 @@ const empty = computed(() => !firstLoad.value && props.rows !== undefined && pro
     </template>
     <slot v-else-if="rows && rows.length > 0" />
     <template v-else-if="empty">
+      <VNodes
+        v-if="slot('empty')"
+        :nodes="slot('empty')!(view.context.value) as never"
+      />
       <p
-        v-if="admin.hasMore.value"
+        v-else-if="admin.hasMore.value"
         data-admin="empty"
         role="status"
         aria-live="polite"
       >
         {{ t('noneSoFar', { older: t('older') }) }}
       </p>
-      <VNodes
-        v-else-if="slot('empty')"
-        :nodes="slot('empty')!(view.context.value) as never"
-      />
       <p
         v-else
         data-admin="empty"
