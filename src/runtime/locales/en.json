@@ -846,6 +846,10 @@
         "open": "Read",
         "close": "Close",
         "answered": "Answered",
+        "unverified": "Sender not verified",
+        "unverifiedHint": "Nothing proves that this mail came from this address. Check before you share anything about an account.",
+        "replyTo": "Your reply goes to {address}.",
+        "replyToUnknown": "Where the reply goes was not stored: look at your email provider before you answer.",
         "replyLabel": "Your reply",
         "replyHint": "It goes out from the support address and stays on the thread.",
         "send": "Send reply",
@@ -2115,7 +2119,7 @@
           "kept": "A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased."
         },
         "inbound": {
-          "holds": "The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.",
+          "holds": "The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the addresses to answer at, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.",
           "kept": "A message 90 days; a reply address a year after the last email it went out in."
         },
         "reports": {

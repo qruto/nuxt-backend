@@ -846,6 +846,10 @@
         "open": "Leer",
         "close": "Cerrar",
         "answered": "Respondido",
+        "unverified": "Remitente sin verificar",
+        "unverifiedHint": "Nada demuestra que este correo venga de esa dirección. Compruébalo antes de dar datos de una cuenta.",
+        "replyTo": "Tu respuesta va a {address}.",
+        "replyToUnknown": "No se guardó adónde va la respuesta: míralo en tu proveedor de correo antes de responder.",
         "replyLabel": "Tu respuesta",
         "replyHint": "Se envía desde la dirección de soporte y queda en el hilo.",
         "send": "Enviar respuesta",
@@ -2115,7 +2119,7 @@
           "kept": "Una ejecución terminada de un flujo que puede repetirse, 90 días después de la fecha prevista; el registro de un flujo que se envía una sola vez, hasta que se suprima la cuenta."
         },
         "inbound": {
-          "holds": "Los mensajes que la cuenta envió mediante el formulario de contacto, y el correo que ella (o su dirección) envió a la aplicación: el nombre y la dirección del remitente, el asunto, el texto, los nombres y tamaños de los adjuntos; y las direcciones de respuesta creadas para ella, cada una un token aleatorio con el hilo al que responde.",
+          "holds": "Los mensajes que la cuenta envió mediante el formulario de contacto, y el correo que ella (o su dirección) envió a la aplicación: el nombre y la dirección del remitente, las direcciones a las que pide respuesta, el asunto, el texto, los nombres y tamaños de los adjuntos; y las direcciones de respuesta creadas para ella, cada una un token aleatorio con el hilo al que responde.",
           "kept": "Un mensaje, 90 días; una dirección de respuesta, un año después del último correo en el que se usó."
         },
         "reports": {

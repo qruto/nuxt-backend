@@ -18,9 +18,11 @@ import {
   type ContactInput,
   type InboundAuthentication,
   type InboundRoute,
+  namesOneMailbox,
   parseAddress,
   type ParsedAddress,
   replyAddressFor,
+  replyRecipients,
   routeOf,
 } from './rules.js'
 import { logBackend } from '../../core/log.js'
@@ -100,7 +102,9 @@ export interface InboundOptions {
   onReply?: (ctx: HookCtx, event: { userId: string, thread: string, message: InboundMessage }) => Promise<void>
   /**
    * Called when mail arrives at a workspace's own address on the receiving
-   * domain (its slug), once the sender passed the DMARC check.
+   * domain (its slug), unless the sender failed the DMARC check. That
+   * proves no sender: many domains publish no rules to check. Trust
+   * `message.from` only when `message.authentication?.dmarc` is `'pass'`.
    *
    * @guarantee
    * - Runs: in the webhook's HTTP action, after the message is verified and stored
@@ -135,6 +139,8 @@ export interface InboxRow {
   /** The sender's address. */
   from: string | null
   name: string | null
+  /** Whether the sender's address is proven: a mail that passed DMARC. `false` for any other mail, whose sender may be forged, and for mail stored before 0.8; `null` for the contact form, where an address is only typed. */
+  verified: boolean | null
   /** The account that sent it, when it was one. */
   account: { id: string, name: string, email: string } | null
   subject: string | null
@@ -146,6 +152,8 @@ export interface InboxRow {
   thread: string | null
   /** Whether an administrator can answer it here: it sits in the support inbox. */
   canReply: boolean
+  /** Where a reply goes: the addresses the message asks to be answered at, which may differ from `from`. `null` when it was not stored (a message from before 0.8, a contact message without an address). */
+  replyTo: string[] | null
   repliedAt: number | null
 }
 
@@ -205,6 +213,8 @@ interface StoredInbound {
   to: string
   from: string
   fromName?: string
+  dmarc?: string
+  replyTo: string[]
   subject: string
   text?: string
   attachments: Array<{ name: string, size?: number }>
@@ -217,7 +227,7 @@ interface StoredInbound {
 }
 
 /** A received email as the provider returns it: what the file reads of it. `authentication` is in its API and not in the SDK's type. */
-type ReceivedMail = { authentication?: InboundAuthentication | null, text?: string | null, html?: string | null, subject?: string | null, created_at: string, headers?: Record<string, string> | null, attachments?: Array<{ id?: string, filename?: string | null, size?: number | null }> }
+type ReceivedMail = { authentication?: InboundAuthentication | null, text?: string | null, html?: string | null, subject?: string | null, reply_to?: string[] | null, created_at: string, headers?: Record<string, string> | null, attachments?: Array<{ id?: string, filename?: string | null, size?: number | null }> }
 
 /** The webhook event data this file reads (`email.received`, `inbox.email.received`). */
 interface ReceivedData {
@@ -280,6 +290,11 @@ const refused = (error: { message: string } | null | undefined): Error => backen
 
 /** The inbox ids of support addresses, for the isolate's life: an address keeps its id. */
 const inboxIds = new Map<string, string>()
+
+/** Whether a received email's sender is authentic enough ({@link authenticSender}): a `From` that lists several mailboxes never is. */
+function authentic(mail: ReceivedMail, options: { strict: boolean }): boolean {
+  return namesOneMailbox(mail.headers?.from ?? '') && authenticSender(mail.authentication, options)
+}
 
 /** Each attachment as the hooks and the console see it. */
 function attachmentsOf(list: ReceivedData['attachments']): Array<{ name: string, size?: number }> {
@@ -558,7 +573,8 @@ export function createInbound(deps: InboundDeps) {
         route: target.kind,
         to: target.recipient,
         from: sender.address,
-        ...defined({ fromName: name?.slice(0, 200), text: text ?? undefined }),
+        ...defined({ fromName: name?.slice(0, 200), text: text ?? undefined, dmarc: mail.authentication?.dmarc ?? undefined }),
+        replyTo: replyRecipients(mail.reply_to, sender.address),
         subject: subject.slice(0, 500),
         attachments,
         receivedAt,
@@ -569,9 +585,8 @@ export function createInbound(deps: InboundDeps) {
 
   /** One recipient's part of a received email: its sender checked, the message stored and its hook run. */
   async function receiveFor(ctx: HookCtx, emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): Promise<void> {
-    const { authentication } = mail
-    if (!authenticSender(authentication, { strict: target.kind === 'reply' })) return reject('dmarc')
-    if (!target.stored && !await withinLimits(ctx, target.kind, sender.address, authentication)) return reject('rate_limited')
+    if (!authentic(mail, { strict: target.kind === 'reply' })) return reject('dmarc')
+    if (!target.stored && !await withinLimits(ctx, target.kind, sender.address, mail.authentication)) return reject('rate_limited')
     const { message, stored } = received(emailId, sender, target, mail)
     const hook = target.kind === 'reply'
       ? inbound?.onReply && (() => inbound.onReply!(ctx, { userId: target.userId, thread: target.thread, message }))
@@ -630,21 +645,23 @@ export function createInbound(deps: InboundDeps) {
   async function senderAccount(ctx: HookCtx, client: Resend, emailId: string, sender: string): Promise<{ rejected: boolean, authentication?: InboundAuthentication, userId?: string }> {
     const received = await client.emails.receiving.get(emailId)
     if (!received.data && !isNotFound(received.error)) readOr(received, 'A support inbox email')
-    const authentication = (received.data as { authentication?: InboundAuthentication | null } | null)?.authentication ?? undefined
-    if (received.data && !authenticSender(authentication, { strict: false })) return { rejected: true }
+    const mail: ReceivedMail | null = received.data
+    if (mail && !authentic(mail, { strict: false })) return { rejected: true }
+    const authentication = mail?.authentication ?? undefined
     const person = authentication?.dmarc === 'pass' ? await findUser(ctx, 'email', sender) : null
     return { rejected: false, ...defined({ authentication, userId: person?._id }) }
   }
 
   /** A support inbox email as it is stored. */
-  function supportMessage(data: SupportEvent, sender: ParsedAddress, text: string | null, userId: string | undefined): StoredInbound {
+  function supportMessage(data: SupportEvent, sender: ParsedAddress, body: { text: string | null, reply_to?: string[] | null }, checked: { authentication?: InboundAuthentication, userId?: string }): StoredInbound {
     const { email } = data
     return {
       emailId: email.id,
       route: 'support',
       to: support!,
       from: sender.address,
-      ...defined({ fromName: sender.name?.slice(0, 200), text: text ?? undefined, userId }),
+      ...defined({ fromName: sender.name?.slice(0, 200), text: body.text ?? undefined, userId: checked.userId, dmarc: checked.authentication?.dmarc ?? undefined }),
+      replyTo: replyRecipients(body.reply_to ?? email.reply_to, sender.address),
       subject: (data.thread?.subject ?? email.subject ?? '').slice(0, 500),
       attachments: attachmentsOf(email.attachments),
       receivedAt: Date.parse(email.received_at ?? '') || Date.now(),
@@ -681,7 +698,7 @@ export function createInbound(deps: InboundDeps) {
     const ref = sender.address === parseAddress(readEnv('EMAIL_FROM'))?.address ? contactRefOf(text) : null
     if (ref && await ctx.runMutation(component().linkContact, { ref, threadId, inboxEmailId: email.id })) return
     if (!stored && !await withinLimits(ctx, 'support', sender.address, checked.authentication)) return reject('rate_limited')
-    await deliver(ctx, supportMessage(data, sender, text, checked.userId), undefined)
+    await deliver(ctx, supportMessage(data, sender, { ...body, text }, checked), undefined)
   }
 
   /**

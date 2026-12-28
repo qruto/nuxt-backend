@@ -169,6 +169,8 @@ const vInbound = v.object({
   to: v.string(),
   from: v.string(),
   fromName: v.optional(v.string()),
+  dmarc: v.optional(v.string()),
+  replyTo: v.optional(v.array(v.string())),
   subject: v.string(),
   text: v.optional(v.string()),
   attachments: v.array(v.object({ name: v.string(), size: v.optional(v.number()) })),
@@ -276,6 +278,7 @@ export const consoleRows = query({
         at: row.sentAt,
         from: row.email ?? null,
         name: row.name ?? null,
+        verified: null,
         subject: null,
         text: row.message,
         attachments: [],
@@ -285,6 +288,8 @@ export const consoleRows = query({
         thread: null,
         threadId: row.threadId ?? null,
         canReply: Boolean(row.threadId && row.inboxEmailId),
+        // The copy's Reply-To is the visitor's address.
+        replyTo: row.email ? [row.email] : null,
         repliedAt: row.repliedAt ?? null,
       })),
       ...inbound.map(row => ({
@@ -293,6 +298,8 @@ export const consoleRows = query({
         at: row.receivedAt,
         from: row.from,
         name: row.fromName ?? null,
+        // A reply is stored only once its sender passed.
+        verified: row.route === 'reply' || row.dmarc === 'pass',
         subject: row.subject,
         text: row.text ?? '',
         attachments: row.attachments,
@@ -302,6 +309,7 @@ export const consoleRows = query({
         thread: row.thread ?? null,
         threadId: row.threadId ?? null,
         canReply: row.route === 'support' && Boolean(row.threadId && row.inboxEmailId),
+        replyTo: row.replyTo ?? null,
         repliedAt: row.repliedAt ?? null,
       })),
     ]

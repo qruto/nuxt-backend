@@ -464,7 +464,7 @@ describe('receiving', () => {
     expect(event).toMatchObject({ workspaceId, slug })
     expect(event.message).toMatchObject({ from: 'receipts@vendor.example', text: 'Your receipt.' })
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'workspace', workspaceId })])
+    expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'workspace', workspaceId, verified: false })])
   })
 
   test('tells onWorkspaceMail what the sender\'s checks answered, since mail that merely did not fail DMARC gets through', async () => {
@@ -650,6 +650,43 @@ describe('receiving', () => {
       expect(logged(info, 'email.inbox_other')).toHaveLength(1)
     })
 
+    test('says which sender is proven, and where a reply goes', async () => {
+      await asUser(t, { email: 'cfo@customer.example' })
+      threadBody('Send me the last invoices, please.')
+      const event = (id: string, replyTo: string[]) => {
+        const base = inboxEvent({ from: 'CFO <cfo@customer.example>', id, thread: `thread_${id}` })
+        return { ...base, email: { ...base.email, reply_to: replyTo } }
+      }
+      readAs(PASS, { headers: { from: 'CFO <cfo@customer.example>' } })
+      await post('inbox.email.received', event('ie_1', []))
+      vi.setSystemTime(NOW + 1000)
+      // A domain without DMARC rules: the name is a claim, and the answer would go elsewhere.
+      readAs({ spf: 'pass', dkim: 'pass', dmarc: 'gray' }, { headers: { from: 'CFO <cfo@customer.example>' } })
+      await post('inbox.email.received', event('ie_2', ['Desk <desk@elsewhere.example>']))
+      // The provider has no copy to ask for the results.
+      sdk.received.mockResolvedValue({ data: null, error: { name: 'not_found', message: 'gone', statusCode: 404 } })
+      await post('inbox.email.received', event('ie_3', []))
+      const admin = await asUser(t, { role: 'admin' })
+      const rows = (await admin.query(inboxOf, {})).rows
+      const seen = rows.map(({ verified, replyTo, account }) => ({ verified, replyTo, tied: account !== null }))
+      expect(seen).toHaveLength(3)
+      expect(seen).toEqual(expect.arrayContaining([
+        { verified: true, replyTo: ['cfo@customer.example'], tied: true },
+        { verified: false, replyTo: ['desk@elsewhere.example'], tied: false },
+        { verified: false, replyTo: ['cfo@customer.example'], tied: false },
+      ]))
+    })
+
+    test('drops mail that names several senders, whatever its checks answered', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      threadBody('Hello.')
+      readAs(PASS, { headers: { from: 'Mo <mo@evil.example>, CFO <cfo@customer.example>' } })
+      await post('inbox.email.received', inboxEvent({ from: 'CFO <cfo@customer.example>' }))
+      const admin = await asUser(t, { role: 'admin' })
+      expect((await admin.query(inboxOf, {})).rows).toEqual([])
+      expect(logged(warn, 'email.inbound_rejected')).toEqual([expect.stringContaining('reason dmarc')])
+    })
+
     test('hands the thread of a contact message back to its row, which an administrator can answer', async () => {
       const { ref } = await t.mutation(components.backend.inbound.storeContact, { name: 'Mo', email: 'mo@example.com', message: 'Where do I find my invoices?' })
       const { text } = contactEmail({ name: 'Mo', email: 'mo@example.com', body: 'Where do I find my invoices?', ref })
@@ -657,7 +694,7 @@ describe('receiving', () => {
       await post('inbox.email.received', inboxEvent({ from: 'Panels <hello@panels.example>', subject: 'Message from Mo' }))
       const admin = await asUser(t, { role: 'admin' })
       const rows = (await admin.query(inboxOf, {}))!.rows
-      expect(rows).toEqual([expect.objectContaining({ kind: 'contact', from: 'mo@example.com', canReply: true })])
+      expect(rows).toEqual([expect.objectContaining({ kind: 'contact', from: 'mo@example.com', canReply: true, verified: null, replyTo: ['mo@example.com'] })])
       await admin.action(replyTo, { kind: 'contact', id: rows[0]!.id, text: 'Under Billing, then Invoices.' })
       expect(sdk.reply).toHaveBeenCalledWith({ emailAddress: 'support@panels.example', threadId: 'thread_1', emailId: 'ie_1', text: 'Under Billing, then Invoices.' }, { idempotencyKey: expect.stringMatching(/^nuxt-backend:inbox-reply:contact:/) })
       expect((await admin.query(inboxOf, {}))!.rows[0]!.repliedAt).toBeGreaterThanOrEqual(NOW)
@@ -825,6 +862,17 @@ describe('what the component keeps', () => {
 
   const message = (extra: Record<string, unknown> = {}) => ({
     emailId: 'em_1', route: 'support' as const, to: 'support@panels.example', from: 'steve@example.com', subject: 'Hi', attachments: [], receivedAt: NOW, threadId: 'th', inboxEmailId: 'em_1', ...extra,
+  })
+
+  test('lists a message from before the check and the reply address were stored, as not proven', async () => {
+    await root.mutation(api.inbound.recordInbound, { message: message() })
+    await root.mutation(api.inbound.recordInbound, { message: message({ emailId: 'em_2', route: 'reply', to: 'reply-aaaaaaaaaaaaaaaa@in.panels.example' }) })
+    const rows = await root.query(api.inbound.consoleRows, {})
+    expect(rows.map(({ kind, verified, replyTo }) => ({ kind, verified, replyTo }))).toEqual(expect.arrayContaining([
+      { kind: 'support', verified: false, replyTo: null },
+      // A reply is stored only once its sender passed DMARC.
+      { kind: 'reply', verified: true, replyTo: null },
+    ]))
   })
 
   test('stores a received email once for each recipient', async () => {

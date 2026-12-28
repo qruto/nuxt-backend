@@ -5101,11 +5101,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           kind: "contact" | "reply" | "workspace" | "support";
           name: string | null;
           repliedAt: number | null;
+          replyTo: Array<string> | null;
           subject: string | null;
           text: string;
           thread: string | null;
           threadId: string | null;
           userId: string | null;
+          verified: boolean | null;
           workspaceId: string | null;
         }>,
         Name
@@ -5137,11 +5139,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           message: {
             attachments: Array<{ name: string; size?: number }>;
+            dmarc?: string;
             emailId: string;
             from: string;
             fromName?: string;
             inboxEmailId?: string;
             receivedAt: number;
+            replyTo?: Array<string>;
             route: "reply" | "workspace" | "support";
             subject: string;
             text?: string;

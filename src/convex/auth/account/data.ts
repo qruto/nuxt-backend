@@ -339,7 +339,7 @@ export const ACCOUNT_DATA_SOURCES = {
     capability: 'email',
     where: 'component',
     tables: ['contactMessages', 'inboundMessages', 'replyAddresses'],
-    holds: 'The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender\'s name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.',
+    holds: 'The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender\'s name and address, the addresses to answer at, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
     erasureNote: 'Every message of the account and every message from its address is removed, and so are its reply addresses. The copy a message left in the team\'s own mailbox or support inbox is the team\'s: delete it there.',

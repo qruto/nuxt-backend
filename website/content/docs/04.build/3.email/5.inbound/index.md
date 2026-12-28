@@ -116,6 +116,8 @@ email: {
 
 `npx nuxt-backend email sync` creates the inbox at Resend. Mail to the address starts a conversation there, and so does each message from your contact form. Your team answers in Resend, or in the **Inbox** tab of the admin console. The person gets the answer from your support address.
 
+An email can ask for its answer to go to another address (`Reply-To`), and a sender can use a false name. So the console shows two things before you answer: a message whose sender isn't proven says **Sender not verified**, and the reply form names the address your answer goes to. Check both before you write anything about somebody's account.
+
 ## Good to know
 
 ::warning

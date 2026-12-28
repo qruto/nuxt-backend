@@ -846,6 +846,10 @@
         "open": "Lire",
         "close": "Fermer",
         "answered": "Répondu",
+        "unverified": "Expéditeur non vérifié",
+        "unverifiedHint": "Rien ne prouve que cet e-mail vient de cette adresse. Vérifiez avant de donner des informations sur un compte.",
+        "replyTo": "Votre réponse part vers {address}.",
+        "replyToUnknown": "La destination de la réponse n’a pas été enregistrée : regardez chez votre prestataire d’e-mail avant de répondre.",
         "replyLabel": "Votre réponse",
         "replyHint": "Elle part de l’adresse de support et reste dans le fil.",
         "send": "Envoyer la réponse",
@@ -2115,7 +2119,7 @@
           "kept": "Une exécution terminée d’une séquence susceptible de se répéter, 90 jours après sa date prévue ; l’enregistrement d’une séquence envoyée une seule fois, jusqu’à l’effacement du compte."
         },
         "inbound": {
-          "holds": "Les messages envoyés par le compte via le formulaire de contact, et les e-mails qu’il (ou son adresse) a envoyés à l’application : le nom et l’adresse de l’expéditeur, l’objet, le texte, les noms et tailles des pièces jointes ; et les adresses de réponse créées pour lui, chacune un jeton aléatoire associé au fil auquel elle répond.",
+          "holds": "Les messages envoyés par le compte via le formulaire de contact, et les e-mails qu’il (ou son adresse) a envoyés à l’application : le nom et l’adresse de l’expéditeur, les adresses où lui répondre, l’objet, le texte, les noms et tailles des pièces jointes ; et les adresses de réponse créées pour lui, chacune un jeton aléatoire associé au fil auquel elle répond.",
           "kept": "Un message, 90 jours ; une adresse de réponse, un an après le dernier e-mail dans lequel elle a été envoyée."
         },
         "reports": {
