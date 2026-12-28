@@ -279,6 +279,34 @@ describe('useConsents', () => {
       expect(calls.choose).not.toHaveBeenCalled()
     })
 
+    it('shows no choice until the page has hydrated, as the server did, and tells integrations at once', async () => {
+      purposes.value = ['analytics']
+      authenticated.value = false
+      document.cookie = `${STORAGE_COOKIE}=analytics; path=/`
+      const app = useNuxtApp()
+      const heard = vi.fn()
+      app.hook('backend:storage', heard)
+      const rendered: unknown[] = []
+      app.isHydrating = true
+      try {
+        mounted.push(mount(defineComponent({
+          setup() {
+            const { storage, isAsking } = useConsents()
+            return () => {
+              rendered.push([storage.value.analytics, isAsking.value])
+              return h('div')
+            }
+          },
+        }), { global: { provide: provide() } }) as VueWrapper)
+        await nextTick()
+      }
+      finally {
+        app.isHydrating = false
+      }
+      expect(heard.mock.calls).toEqual([[{ preferences: false, analytics: true }]])
+      expect(rendered).toEqual([[false, false], [true, false]])
+    })
+
     it('tells integrations the choice through the backend:storage hook', async () => {
       purposes.value = ['analytics']
       const heard = vi.fn()

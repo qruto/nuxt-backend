@@ -1,13 +1,14 @@
 import { ref, type Ref } from 'vue'
-import { tryUseNuxtApp, useCookie, useState } from '#imports'
+import { tryUseNuxtApp, useState } from '#imports'
 import { LAST_SIGN_IN_COOKIE, type SignInMethod } from '../../../convex/core/constants.js'
 import { parseStorage, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import { authRoute } from '../../core/utils/auth-route'
 
 // What this browser chose for optional storage (the consent manager): a
-// first-party cookie the page and the auth route both read. The server
-// render reads the request's cookie, the browser `document.cookie`, once;
-// `writeStorageChoice` then updates both the cookie and the shared state. The
+// first-party cookie the page and the auth route both read. The browser reads
+// `document.cookie` once; `writeStorageChoice` then updates both the cookie
+// and the shared state. The server render never reads it: a page may be kept
+// in a cache and served to other people, so it carries nobody's choice. The
 // cookie is not strictly necessary itself, and it is exempt only because it
 // stores the choice the person made about the rest.
 
@@ -25,8 +26,9 @@ let detachedRead = false
 
 /**
  * The raw value of this browser's choice (`preferences,replay`, `none`), or
- * `undefined` when it never chose. Reactive: a choice written through
- * {@link writeStorageChoice} updates it.
+ * `undefined` when it never chose, and always on the server. Reactive: a
+ * choice written through {@link writeStorageChoice} updates it. What a page
+ * renders from it waits for `useHydrated`, as the server had none.
  */
 export function useStorageChoice(): Ref<string | undefined> {
   if (!tryUseNuxtApp()) {
@@ -36,9 +38,7 @@ export function useStorageChoice(): Ref<string | undefined> {
     }
     return detached
   }
-  return useState<string | undefined>(STORAGE_CHOICE_STATE, () => (
-    import.meta.server ? useCookie(STORAGE_COOKIE, { readonly: true }).value ?? undefined : browserCookie()
-  ))
+  return useState<string | undefined>(STORAGE_CHOICE_STATE, browserCookie)
 }
 
 /** How many choices made on this page the ledger has not answered yet: until then it still says the choice before. */

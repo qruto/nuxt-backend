@@ -1,5 +1,5 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, watch, type ComputedRef } from 'vue'
+import { computed, getCurrentInstance, inject, ref, watch, type ComputedRef } from 'vue'
 import { tryUseNuxtApp } from '#imports'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
@@ -7,6 +7,7 @@ import { AGE_KIND, encodeStorage, STORAGE_PURPOSES, type CookieChoice, type Stor
 import type { Consents, ConsentTerms } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
+import { useHydrated } from '../../core/utils/hydrated'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace } from '../../core/utils/namespace'
@@ -105,7 +106,9 @@ export interface UseConsentsReturn {
    * necessary storage (`appConfig.backend.consent.purposes` is empty), when
    * the consent manager is off and nothing renders. A signed-in person's
    * choice follows them from the ledger to a browser that has none, and
-   * what they withdraw stops in every browser they are signed in to.
+   * what they withdraw stops in every browser they are signed in to. Every
+   * purpose reads `false` on the server and until the page has hydrated, so a
+   * page kept in a cache shows nobody's choice.
    */
   storage: ComputedRef<CookieChoice>
   /**
@@ -118,8 +121,9 @@ export interface UseConsentsReturn {
   allowStorage: (choice: CookieChoice) => Promise<void>
   /**
    * `true` while the consent manager is on and this browser has not chosen
-   * yet. Never while an administrator visits an account: the choice is the
-   * account's own, and they cannot make it.
+   * yet. Never on the server or before the page has hydrated, and never while
+   * an administrator visits an account: the choice is the account's own, and
+   * they cannot make it.
    */
   isAsking: ComputedRef<boolean>
 }
@@ -229,8 +233,13 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   /** What this browser allows: the cookie, else (signed in) the ledger's choice from another browser. */
   const allowed = computed<StoragePurpose[] | null>(() => allowedBy(cookie.value) ?? (view.value?.storage as StoragePurpose[] | null | undefined) ?? null)
 
-  const storage = computed<CookieChoice>(() => Object.fromEntries(asked.value.map(purpose => [purpose, allowed.value?.includes(purpose) ?? false])))
-  const isAsking = computed(() => asked.value.length > 0 && allowed.value === null && !visiting.value)
+  const choiceOf = (purposes: StoragePurpose[] | null): CookieChoice => Object.fromEntries(asked.value.map(purpose => [purpose, purposes?.includes(purpose) ?? false]))
+  const chosen = computed<CookieChoice>(() => choiceOf(allowed.value))
+  const unanswered = computed(() => asked.value.length > 0 && allowed.value === null && !visiting.value)
+  // What a page renders: the server knows no choice, so neither does the render that hydrates its page.
+  const hydrated = getCurrentInstance() ? useHydrated() : ref(import.meta.client)
+  const storage = computed<CookieChoice>(() => (hydrated.value ? chosen.value : choiceOf(null)))
+  const isAsking = computed(() => hydrated.value && unanswered.value)
 
   // A choice made in another browser reaches this one, and a choice made
   // signed out reaches the ledger once the person signs in. Where both
@@ -252,14 +261,14 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
 
   // Integrations hear the choice: the client only.
   if (import.meta.client && nuxtApp) {
-    watch(storage, (choice) => {
+    watch(chosen, (choice) => {
       if (allowed.value !== null) void nuxtApp.callHook('backend:storage', choice)
     }, { immediate: true })
   }
 
   const allowStorage = (choice: CookieChoice): Promise<void> => {
-    const source = isAsking.value ? 'prompt' : 'settings'
-    const next = STORAGE_PURPOSES.filter(purpose => asked.value.includes(purpose) && (purpose in choice ? choice[purpose] === true : storage.value[purpose] === true))
+    const source = unanswered.value ? 'prompt' : 'settings'
+    const next = STORAGE_PURPOSES.filter(purpose => asked.value.includes(purpose) && (purpose in choice ? choice[purpose] === true : chosen.value[purpose] === true))
     const save = !signedOut.value && chooseCall
     if (save) saving.value += 1
     writeStorageChoice(cookie, encodeStorage(next), next, lastSignIn)
