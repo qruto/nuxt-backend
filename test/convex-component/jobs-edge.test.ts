@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
-import { v } from 'convex/values'
+import { getConvexSize, v } from 'convex/values'
 import { generateImage, generateText } from 'ai'
 import { MockImageModelV4 } from 'ai/test'
 import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
@@ -14,6 +14,12 @@ import type { BillingDomain as Billing } from '../../src/convex/billing/types/su
 import { setupRateLimiter } from '#hub/rate-limit'
 import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 import { withoutJobSweep } from '../helpers/job-sweep'
+
+// Every transaction under Convex's own limits: what the queue reads around a large job counts here.
+vi.mock('convex-test', async (original) => {
+  const real = await original<typeof import('convex-test')>()
+  return { ...real, convexTest: (schema: never, modules: never) => real.convexTest({ schema, modules, transactionLimits: true }) }
+})
 
 // defineJobQueue where it refuses and where a job goes wrong, the way
 // backend/jobs.ts and a strips module use it: a queue it cannot build, a job
@@ -249,7 +255,7 @@ const testApp = backendTest(appSchema, {
 })
 type App = ReturnType<typeof testApp>
 
-/** Test-only component functions: the sweep, a job's workflow set by hand, and the sweep's own state. */
+/** Test-only component functions: the sweep, a job's workflow or its run set by hand, and the sweep's own state. */
 const testing = {
   sweep,
   sweeps: queryGeneric({
@@ -264,6 +270,10 @@ const testing = {
   setWorkflow: mutationGeneric({
     args: { jobId: v.string(), workflowId: v.string() },
     handler: async (ctx, { jobId, workflowId }) => ctx.db.patch(jobId as never, { workflowId } as never),
+  }),
+  setRunning: mutationGeneric({
+    args: { jobId: v.string() },
+    handler: async (ctx, { jobId }) => ctx.db.patch(jobId as never, { status: 'running', startedAt: Date.now(), leaseUntil: Date.now() } as never),
   }),
 }
 const backendTesting = (componentsGeneric() as unknown as { backend: { testing: Record<Exclude<keyof typeof testing, 'sweeps'>, FunctionReference<'mutation', 'internal'>> & { sweeps: FunctionReference<'query', 'internal'> } } }).backend.testing
@@ -430,6 +440,26 @@ describe('jobs.enqueue', () => {
     await ada.mutation(ref.create, { idea: 'Fits', panels: 6 })
     expect(await balanceOf(t, ada.workspaceId!)).toBe(470)
   })
+
+  test('refuses arguments past 64 KiB as oversized, by their bytes, whoever the job is for', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const units = 64 * 1024
+    // 40,000 characters of three bytes each: a string's length would let it by.
+    const idea = '漫'.repeat(40_000)
+    const oversized = { code: 'invalid_input', data: { field: 'args', reason: 'oversized', need: getConvexSize({ idea }), units } }
+    expect(await refusal(ada.mutation(ref.start, { kind: 'covered', args: { idea } }))).toMatchObject(oversized)
+    expect(await refusal(ada.mutation(ref.start, { kind: 'covered', args: { idea }, billTo: 'app' }))).toMatchObject(oversized)
+    expect(await refusal(t.mutation(ref.start, { kind: 'covered', args: { idea } }))).toMatchObject(oversized)
+    expect(await refusal(ada.mutation(ref.create, { idea, panels: 1 }))).toMatchObject({ code: 'invalid_input', data: { field: 'args', reason: 'oversized' } })
+    // Nothing held, nothing in line; the largest that fits joins and keeps every byte.
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    const fits = 'x'.repeat(units - getConvexSize({ idea: '' }))
+    const { jobId } = await ada.mutation(ref.start, { kind: 'covered', args: { idea: fits } }) as { jobId: string }
+    expect(await t.query(ref.peek, { jobId })).toMatchObject({ args: { idea: fits } })
+    expect((await (await asUser(t, { role: 'admin' })).query(ref.listJobs, { paginationOpts: firstPage })).page).toHaveLength(1)
+  })
 })
 
 describe('a step', () => {
@@ -533,6 +563,28 @@ describe('a running job', () => {
     expect(await row(t, lone)).toMatchObject({ status: 'failed', error: { reason: 'stalled' } })
     expect(await row(t, orphan)).toMatchObject({ status: 'failed', error: { reason: 'stalled' } })
     expect(logged('warn')).toContain('ai.job_cancel_failed')
+  })
+
+  test('queued before arguments had a limit never stops the line: stalled, or of a kind a deploy removed', async () => {
+    const t = withTesting(testApp())
+    const policy = { concurrency: 3, perOwner: 1, stallAfter: 5 * MINUTE, tiers: [] }
+    const call = (name: string, args: Record<string, unknown>) => t.mutation((backend.jobs as Record<string, unknown>)[name] as FunctionReference<'mutation'>, args)
+    const large = { mode: 'none', document: 'x'.repeat(980 * 1024) }
+    const join = (owner: string, kind = 'misfire', args: Record<string, unknown> = large) => call('join', { kind: `strips:${kind}`, args, owner, cost: 0, budgetCounted: 0, policy }) as Promise<string>
+    // Three that stopped showing signs of life, started when nothing bounded them.
+    const stalled = [await join('workspace-a'), await join('workspace-b'), await join('workspace-c')]
+    for (const jobId of stalled) {
+      await t.mutation(backendTesting.setRunning, { jobId })
+    }
+    const removed = [await join('workspace-d', 'removed'), await join('workspace-e', 'removed')]
+    const waiting = await Promise.all(Array.from({ length: 12 }, (_, index) => join(`workspace-f${index}`)))
+    const small = await join('workspace-g', 'misfire', { mode: 'none' })
+    vi.setSystemTime(Date.now() + MINUTE)
+    await t.mutation(ref.runQueue, { op: 'pick' })
+    await drain(t)
+    for (const jobId of stalled) expect(await row(t, jobId)).toMatchObject({ status: 'failed', error: { reason: 'stalled' } })
+    for (const jobId of removed) expect(await row(t, jobId)).toMatchObject({ status: 'failed', error: { reason: 'job_failed' } })
+    for (const jobId of [...waiting, small]) expect(await row(t, jobId)).toMatchObject({ status: 'done' })
   })
 
   test('whose workflow a deploy removed fails alone when its turn comes, and the line moves on', async () => {

@@ -133,6 +133,8 @@ export const create = member.mutation({
 
 `enqueue` checks the same things as a [metered action](/docs/build/ai/metered-actions#what-happens-on-each-call), and then the plan's [daily budget](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day). If it refuses, the whole mutation is undone: there is no strip, no job, and nothing is spent. A long line never refuses a job. It waits.
 
+A job carries at most 64 KiB of arguments, about ten thousand words. Past that, `enqueue` throws `invalid_input` with `reason: 'oversized'`. Save a longer text or a file first, pass its id, and read it in a step.
+
 ### Jobs the app pays for
 
 For content that belongs to everyone, such as examples on a demo page, add `{ billTo: 'app' }` as the last argument. The job must be one with `meter: false`. It needs nobody signed in, so your mutation decides who may start it. Its pictures belong to the app, not to a person.

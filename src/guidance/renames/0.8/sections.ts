@@ -8,6 +8,8 @@ export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticat
 
 export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'
 
+export const JOB_ARGUMENTS = 'A job carries 64 KiB of arguments'
+
 export const DEVTOOLS_4 = 'The backend tab needs Nuxt DevTools 4'
 
 export const OWN_RATE_LIMIT = '`useRateLimit` is the package\'s own'

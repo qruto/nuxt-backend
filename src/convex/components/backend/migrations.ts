@@ -211,6 +211,8 @@ export const polarCustomers = migrations.define({
  */
 export const jobHolds = migrations.define({
   table: 'jobs',
+  // A job may hold a document's whole 1 MiB, and a transaction reads 16.
+  batchSize: 10,
   migrateOne: async (ctx, job) => {
     if (job.chargeOwed === undefined && job.chargeAt === undefined && job.chargeMetadata === undefined) return
     if (job.chargeOwed === 'pending' && job.hold?.reserved && !job.charged) await releaseReservation(ctx, job.owner, job.hold.externalId)

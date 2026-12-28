@@ -86,8 +86,9 @@ const ERROR_LABELS = {
   invalid_input_has_account: 'This address belongs to an account. Delete the account instead.',
   // A file storage refused: `invalid_input` on `file`, and why.
   invalid_input_file: 'That file can\'t be kept. Try another one.',
-  // A job the queue refused: bigger than any budget, or content a model refused.
+  // A job the queue refused: bigger than any budget, more input than a job carries, or content a model refused.
   invalid_input_over_budget: 'This is bigger than any plan allows in a day. Make it smaller.',
+  invalid_input_oversized: 'This is too much at once. Shorten it and try again.',
   invalid_input_content_blocked: 'This content isn\'t allowed here. Try something else.',
   invalid_input_too_large: 'That file is too large. Pick a smaller one.',
   invalid_input_unsupported_type: 'That type of file isn\'t accepted. Pick another one.',

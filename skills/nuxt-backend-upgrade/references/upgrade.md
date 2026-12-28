@@ -182,6 +182,12 @@ agent files and skills.
 |---|---|---|---|
 | `maxOutputTokens` | `maxOutputTokens: 1000` | reshaped | the default of a chat that leaves it out is 4000, up from 1000: raise the chat's `cost.estimate`, or set 1000 to keep the old cap |
 
+## [A job carries 64 KiB of arguments](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-job-carries-64-kib-of-arguments)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `jobs.enqueue()` | `jobs.enqueue() with at most 64 KiB of arguments` | reshaped | larger arguments are refused as `invalid_input` with reason `oversized`: save a long text or a file first, pass its id, and read it in a step |
+
 ## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
 
 | Was | Now | Change | Note |

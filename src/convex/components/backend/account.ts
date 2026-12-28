@@ -12,6 +12,7 @@ import { ERASURE_BATCH, forgetBatch, pseudonym } from './audit.js'
 import { forgetConsents } from './consents.js'
 import { EXPORT_LISTS } from './exports.js'
 import { forgetInbound } from './inbound.js'
+import { bytesOf, readJobs } from './jobs.js'
 import { eraseReports } from './reports.js'
 import { forgetAccess } from './access.js'
 import { exportReferral, forgetReferrals } from './referrals.js'
@@ -83,6 +84,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** The most memberships an erasure reads to decide which workspaces go: far more than a person holds. */
 const MEMBERSHIPS_MAX = 500
 
+/** The most bytes of jobs one batch of an erasure reads: taking each out reads it again, in a batch of 8 MiB. */
+const ERASURE_JOB_BYTES = 2 * 1024 * 1024
+
 /** The step after the last participant: the erasure's own row goes. */
 const DONE = 'done'
 
@@ -95,8 +99,16 @@ type Participant = (ctx: MutationCtx, erasure: Erasure) => Promise<boolean>
 /** A budget of rows one batch writes, shared by the reads it makes. */
 class Budget {
   left = ERASURE_BATCH
+  private bytes = ERASURE_JOB_BYTES
   get spent(): boolean {
-    return this.left <= 0
+    return this.left <= 0 || this.bytes <= 0
+  }
+
+  /** The jobs a read yields while the budget lasts, its bytes too: a job's arguments and result may be large. */
+  async jobs(rows: AsyncIterable<Doc<'jobs'>>): Promise<Doc<'jobs'>[]> {
+    const jobs = await readJobs(rows, this.left, this.bytes)
+    this.bytes -= bytesOf(jobs)
+    return jobs
   }
 
   /** Delete each row a read yields while the budget lasts. */
@@ -409,11 +421,11 @@ export const ERASURE_PARTICIPANTS = {
     const { userId, alias } = erasure
     const budget = new Budget()
     for (const entityId of entitiesOf(erasure)) {
-      await budget.remove(ctx, 'jobs', () => ctx.db.query('jobs').withIndex('by_owner_and_status', q => q.eq('owner', entityId)).take(budget.left))
+      await budget.remove(ctx, 'jobs', () => budget.jobs(ctx.db.query('jobs').withIndex('by_owner_and_status', q => q.eq('owner', entityId))))
       await budget.remove(ctx, 'jobBudgets', () => ctx.db.query('jobBudgets').withIndex('by_owner_and_windowStart', q => q.eq('owner', entityId)).take(budget.left))
     }
     if (userId && !budget.spent) {
-      for (const job of await ctx.db.query('jobs').withIndex('by_userId', q => q.eq('userId', userId)).take(budget.left)) {
+      for (const job of await budget.jobs(ctx.db.query('jobs').withIndex('by_userId', q => q.eq('userId', userId)))) {
         await ctx.db.patch('jobs', job._id, { userId: alias })
         budget.left--
       }

@@ -2767,6 +2767,7 @@
       "invalid_input_has_account": "Zu dieser Adresse gehört ein Konto. Löschen Sie stattdessen das Konto.",
       "invalid_input_file": "Diese Datei kann nicht gespeichert werden. Versuchen Sie eine andere.",
       "invalid_input_over_budget": "Das ist mehr, als irgendein Tarif an einem Tag erlaubt. Verkleinern Sie es.",
+      "invalid_input_oversized": "Das ist zu viel auf einmal. Kürzen Sie es und versuchen Sie es noch einmal.",
       "invalid_input_content_blocked": "Dieser Inhalt ist hier nicht erlaubt. Versuchen Sie etwas anderes.",
       "invalid_input_too_large": "Diese Datei ist zu groß. Wählen Sie eine kleinere.",
       "invalid_input_unsupported_type": "Dieser Dateityp wird nicht akzeptiert. Wählen Sie eine andere Datei.",

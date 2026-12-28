@@ -489,6 +489,8 @@ export const jobTables = {
     wake: v.optional(v.string()),
     /** When the queue's next sweep is due. Past or absent: none is on its way, and the next job arms one. */
     sweepAt: v.optional(v.number()),
+    /** The owner at whom the last pick ran out of reads, going owner by owner past a long line: the next goes on from there. */
+    walked: v.optional(v.string()),
   }),
   // The next starts of the line, one row a pick writes: everyone who waits
   // reads their place from it, never the line itself.
