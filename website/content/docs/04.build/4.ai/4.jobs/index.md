@@ -39,7 +39,7 @@ It needs the [`ai` key](/docs/build/ai#turn-it-on) in `defineBackend`. Keep the 
 
 ## Define a job
 
-A job is a list of steps. Each step makes one model call:
+A job is a list of steps. This one draws a strip, one panel at a time:
 
 ```ts [backend/strips.ts]
 import { generateText } from 'ai'
@@ -61,7 +61,11 @@ export const render = jobs.define({
     }
   },
 })
+```
 
+A step makes one model call. `ctx.storeImage` keeps the picture and [marks it as AI-made](/docs/build/ai/provenance), so it needs `provenance` in the `ai` key:
+
+```ts [backend/strips.ts]
 export const drawPanel = jobs.step({
   model: 'google/gemini-2.5-flash-image',
   args: { stripId: v.id('strips'), idea: v.string(), panel: v.number() },
@@ -77,7 +81,11 @@ export const drawPanel = jobs.step({
     await ctx.runMutation(internal.strips.savePanel, { stripId, panel, imageId })
   },
 })
+```
 
+`savePanel` writes to a table of yours. A step can run more than once, so it replaces a panel instead of adding a second one:
+
+```ts [backend/strips.ts]
 export const savePanel = internalMutation({
   args: { stripId: v.id('strips'), panel: v.number(), imageId: v.string() },
   returns: v.null(),
@@ -97,8 +105,6 @@ export const savePanel = internalMutation({
 })
 ```
 
-`savePanel` writes to a table of yours. A step can run more than once, so it replaces a panel instead of adding a second one. `ctx.storeImage` keeps the picture and [marks it as AI-made](/docs/build/ai/provenance), so it needs `provenance` in the `ai` key.
-
 **In the job:**
 
 - `job.run(step, args)` runs a step and gives you its result. A step that fails for a passing reason is [tried again](/docs/build/ai/jobs/operate#when-a-step-is-tried-again).
@@ -106,7 +112,7 @@ export const savePanel = internalMutation({
 - What you return is the job's `result`. Keep it small, such as an id.
 
 ::warning
-In the job itself, only start steps and report progress. Read data and call models in the steps. After a restart, the job's code runs again from the top and skips the steps that are done. So it must always ask for the same steps in the same order. If you change the steps and deploy, jobs of that kind that are running fail. To avoid that, add the new version under a new name, such as `renderV2`.
+In the job itself, only start steps and report progress. Read data and call models in the steps. After a restart, the job's code runs again from the top and skips the finished steps, so it must always ask for the same steps in the same order. If you change the steps and deploy, the jobs of that kind that are running fail. To avoid that, add the new version under a new name, such as `renderV2`.
 ::
 
 **In a step:**

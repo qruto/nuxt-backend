@@ -651,6 +651,9 @@ contract:
 - **Sentence case** for titles and h1–h3 headings, with proper nouns, acronyms and code kept as
   they are. `pnpm docs:style` (part of `pnpm generate`) applies it; add a name to
   `PROPER_NOUNS` in `scripts/docs-style.mjs` when it lowercases one.
+- **A piece at a time:** a sentence has at most 30 words, a paragraph 5 sentences and a code
+  sample 35 lines (`LIMITS` in the same script), without filler such as "easy" or "just".
+  `pnpm docs:style` lists what is over. Split a long sample with a sentence between its parts.
 - **A kind** on every page, and the chip exactly where the surface is experimental.
 - **A short sidebar:** at most seven entries in a group, order prefixes of one width per folder,
   routes of plain words, and no provider's name in a navigation title.

@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { headingAnchor } from '../../scripts/agent-guidance.mjs'
-import { sentenceCase, styled, styledFiles } from '../../scripts/docs-style.mjs'
+import { sentenceCase, styled, styledFiles, wordy } from '../../scripts/docs-style.mjs'
 import { LABELS } from '#hub/labels'
 import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, withoutOldNames } from './helpers'
 
@@ -24,6 +24,22 @@ describe('house style', () => {
     const text = read(file)
     expect(styled(file, text), `run pnpm docs:style`).toBe(text)
     expect(text, 'a NUL byte: a placeholder the restyle never restored').not.toContain('\0')
+  })
+
+  it.each(handWritten)('%s can be read a piece at a time: sentences, paragraphs and samples within the limits (pnpm docs:style)', (file) => {
+    expect(wordy(file, read(file))).toEqual([])
+  })
+
+  it('measures the prose and the samples, not the code spans, the links, the tables or what is generated', () => {
+    const page = (...body: string[]) => ['---', 'title: A page', '---', ...body].join('\n')
+    const words = (count: number) => `${'word '.repeat(count - 1)}end.`
+    const fence = (lines: number) => ['```ts', ...Array.from({ length: lines }, () => 'x()'), '```']
+    expect(wordy('a.md', page(words(30), `One [link](/docs/a-long-route) and \`a very quick span\`.`, `| ${words(40)} |`))).toEqual([])
+    expect(wordy('a.md', page(words(31)))).toEqual(['4: a sentence of 31 words'])
+    expect(wordy('a.md', page('One. '.repeat(6).trim(), `- ${'One. '.repeat(6).trim()}`))).toEqual(['4: a paragraph of 6 sentences'])
+    expect(wordy('a.md', page('It is very fast, and the law says "simple means".'))).toEqual(['4: "very"'])
+    expect(wordy('a.md', page(...fence(35), ...fence(36)))).toEqual(['41: a sample of 36 lines'])
+    expect(wordy('a.md', page('<!-- generated:x (y) -->', words(31), ...fence(36), '<!-- /generated:x -->'))).toEqual([])
   })
 
   it('restores a code span inside a quote', () => {

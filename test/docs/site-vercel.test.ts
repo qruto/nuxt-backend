@@ -655,7 +655,8 @@ describe('the page for apps', () => {
 
   // An app copies the code blocks: each must behave as the site's own does.
   it('gives a middleware that is safe to copy: fails open, ignores a trailing slash, forwards no credentials', () => {
-    const middleware = page.slice(page.indexOf('```ts [server/middleware/0.firewall.ts]'), page.indexOf('```', page.indexOf('```ts [server/middleware/0.firewall.ts]') + 3))
+    // The file comes in parts, with a sentence between them.
+    const middleware = [...page.matchAll(/^```ts \[server\/middleware\/0\.firewall\.ts\]\n([\s\S]*?)^```/gm)].map(([, part]) => part).join('\n')
     expect(middleware).toContain('const onVercel = Boolean(process.env.VERCEL) && process.env.VERCEL_ENV !== \'development\'')
     expect(middleware).toContain('.replace(/\\/+$/, \'\') || \'/\'')
     expect(middleware).toMatch(/try \{\n\s+verdict = await checkRateLimit\(id, \{ headers \}\)\n\s+\}\n\s+catch \{/)
