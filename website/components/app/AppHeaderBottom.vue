@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from '@nuxt/content'
-import type { NavBadge } from '~/utils/nav-badges'
+import type { NavBadge } from '../../utils/nav-badges'
 
 // Docus 5.15.0's AppHeaderBottom (test/docs/docus-copies.test.ts pins the
 // source), changed: a tab whose every page carries the same badge
