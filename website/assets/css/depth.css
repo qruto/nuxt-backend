@@ -60,33 +60,6 @@
   }
 }
 
-/* A raised line that parts the ground itself into the panels of one device:
-   the frame and every line between two panels are one moulding, and each child
-   is the ground again, a hair lower. No panel is a card, so what stands in one
-   is one step deep. Its columns and rows are the grid's. */
-@utility ridge {
-  display: grid;
-  gap: var(--ridge, 8px);
-  padding: var(--ridge, 8px);
-  border-radius: calc(var(--r-lg) + var(--ridge, 8px));
-  background: linear-gradient(180deg, light-dark(#ffffff, #2b352f), light-dark(#ffffff, #1f2722));
-  box-shadow:
-    inset 0 1px 0 light-dark(#fff, rgb(190 255 214 / 0.22)),
-    0 0 0 1px light-dark(rgb(13 38 32 / 0.10), rgb(2 12 7 / 0.60)),
-    0 2px 2px light-dark(rgb(13 38 32 / 0.12), rgb(2 12 7 / 0.60)),
-    0 8px 18px light-dark(rgb(13 38 32 / 0.05), rgb(2 12 7 / 0.40));
-
-  & > * {
-    border-radius: var(--r-lg);
-    background: var(--bg);
-    box-shadow:
-      inset 0 2px 3px light-dark(rgb(13 38 32 / 0.16), rgb(2 12 7 / 0.70)),
-      inset 0 0 0 1px light-dark(rgb(13 38 32 / 0.10), rgb(2 12 7 / 0.45)),
-      inset 0 0 6px light-dark(rgb(13 38 32 / 0.06), transparent),
-      0 1px 0 light-dark(#fff, rgb(190 255 214 / 0.16));
-  }
-}
-
 /* ── Wells ──────────────────────────────────────────────────────── */
 
 /* A milled well: inputs, readouts, code. A code block that scrolls takes

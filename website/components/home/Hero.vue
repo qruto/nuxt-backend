@@ -8,12 +8,12 @@ import { SITE } from '~~/shared/site'
  * its own with wide glass around it: the title across the whole glass, with
  * the capabilities coming on one light at a time in the corner its first line
  * leaves free, each in the colour of its group (Capabilities.vue) and the
- * colours mixed; what to do, which is the install line with the key that
- * copies it and the page's one GO key next to it; and at the foot what the
- * package brings and what it is, two lines of names parted by a pixel. The
- * install line is written for the package manager picked in the header
- * (PmMenu.vue). Every size is a share of the glass, so the corner stays free
- * at any width. Nothing here is live:
+ * colours mixed; the install line across the glass, with the key that copies
+ * it; and at the foot what the package brings and what it is, in a measure
+ * that makes two lines of one length of it, with the page's one GO key and
+ * the playground's beside them. The install line is written for the package
+ * manager picked in the header (PmMenu.vue). Every size is a share of the
+ * glass, so the corner stays free at any width. Nothing here is live:
  * the homepage never loads the backend client (test/docs/homepage.test.ts),
  * and its playground key prefetches on intent.
  *
@@ -54,14 +54,23 @@ const [first, second] = SITE.title.split(', ')
           </ul>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-8 gap-y-5">
-          <HomeCommandLine
-            :command="SITE.install"
-            name="install command"
-            class="grow text-[7.8cqw] sm:text-[4.6cqw] xl:text-[3.5cqw]"
-            large
-          />
-          <div class="flex flex-wrap items-center gap-3">
+        <HomeCommandLine
+          :command="SITE.install"
+          name="install command"
+          class="text-[7.8cqw] sm:text-[4.6cqw]"
+          large
+        />
+
+        <div class="grid items-center gap-x-10 gap-y-8 @5xl:grid-cols-[minmax(0,1fr)_auto]">
+          <ul class="series gap-y-1! text-(--lcd-ink) sm:text-lg @3xl:max-w-[44rem]">
+            <li
+              v-for="name in SITE.names"
+              :key="name"
+            >
+              {{ name }}
+            </li>
+          </ul>
+          <div class="flex flex-wrap items-center gap-3 max-sm:*:grow">
             <Key
               to="/docs/start/quickstart"
               signal="go"
@@ -77,25 +86,6 @@ const [first, second] = SITE.title.split(', ')
               Open the playground
             </Key>
           </div>
-        </div>
-
-        <div class="grid gap-5 text-(--lcd-ink) sm:gap-3 sm:text-lg">
-          <ul class="series font-semibold">
-            <li
-              v-for="name in SITE.brings"
-              :key="name"
-            >
-              {{ name }}
-            </li>
-          </ul>
-          <ul class="series">
-            <li
-              v-for="name in SITE.is"
-              :key="name"
-            >
-              {{ name }}
-            </li>
-          </ul>
         </div>
       </div>
     </div>

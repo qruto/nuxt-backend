@@ -35,7 +35,10 @@ function decide(yes: boolean) {
 </script>
 
 <template>
-  <div class="grid h-full grid-rows-[1fr_auto] gap-4">
+  <div
+    class="socket h-full grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto]"
+    :class="state.tone"
+  >
     <div
       class="lcd grid min-h-56 content-between gap-5 p-5"
       :class="state.tone"
@@ -68,7 +71,7 @@ function decide(yes: boolean) {
     </div>
     <div
       ref="keys"
-      class="flex content-start flex-wrap gap-2 px-1 pt-1"
+      class="bank grid-flow-row! grid-cols-3 [--bank-h:50px]"
       role="group"
       aria-label="Tools to call"
     >
@@ -76,8 +79,7 @@ function decide(yes: boolean) {
         v-for="name in TOOLS"
         :key="name"
         type="button"
-        class="k k-xs normal-case"
-        :class="{ 'k-down': name === tool }"
+        class="k flex-col gap-2! normal-case! tracking-normal! [--k-fs:10px]! [--k-px:2px]!"
         :aria-pressed="name === tool"
         @click="call(name)"
       >

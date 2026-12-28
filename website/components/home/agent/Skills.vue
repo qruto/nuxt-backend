@@ -5,8 +5,9 @@ import { CAPABILITY_ICONS, SKILL_ICONS } from '~~/shared/pixels'
 /**
  * The skills as a game draws them, a tree: the core one at its root, a wire
  * from it to each task's, and the wire to the one picked lit all the way.
- * Point at a task, or press it, and the signal runs out to it; under the
- * glass is what an agent knows once it has read that skill.
+ * Point at a task, or press it, and the signal runs out to it; the glass
+ * under it, in the same socket, says what an agent knows once it has read
+ * that skill.
  */
 const NEAR = 4
 const skills = LISTS.skills.map((skill, index) => {
@@ -28,7 +29,7 @@ const picked = computed(() => skills[at.value]!)
 </script>
 
 <template>
-  <div class="grid h-full grid-rows-[auto_1fr] gap-4">
+  <div class="socket h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
     <div
       class="lcd relative h-60"
       role="group"
@@ -86,11 +87,11 @@ const picked = computed(() => skills[at.value]!)
       </button>
       <span class="px absolute inset-x-0 bottom-2.5 mx-auto w-fit rounded-lg bg-linear-to-b from-(--go-hi) to-(--go-lo) px-3.5 py-1.5 text-lg leading-none shadow-[inset_0_1px_0_var(--go-rim),0_2px_0_var(--go-wall)] [--glyph:var(--go-ink)] [--px-glow:none]">nuxt-backend</span>
     </div>
-    <div class="grid content-start gap-1.5 px-1 pt-2">
+    <div class="lcd grid content-start gap-1.5 p-5">
       <p class="font-mono text-sm font-semibold wrap-anywhere">
         {{ picked.name }}
       </p>
-      <p class="line-clamp-4 min-h-[4lh] text-sm leading-snug text-(--ink-dim) first-letter:uppercase">
+      <p class="line-clamp-4 min-h-[4lh] text-sm leading-snug text-(--lcd-ink) first-letter:uppercase">
         {{ picked.covers }}.
       </p>
     </div>

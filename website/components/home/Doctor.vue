@@ -170,126 +170,134 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <div class="grid justify-items-start gap-5">
       <div
-        class="rise lcd w-full"
+        class="rise socket w-full"
         :class="clean(run) ? 'led-ok' : 'lcd-warn'"
       >
-        <fieldset
-          class="relative grid min-w-0 grid-cols-3 gap-1 p-2 sm:grid-cols-6 sm:gap-2"
-          :aria-controls="lcdId"
-        >
-          <legend class="sr-only">
-            Capability to check
-          </legend>
-          <label
-            v-for="entry in CONSOLE_RUNS"
-            :key="entry.capability"
-            class="group grid cursor-pointer justify-items-center gap-1.5 rounded-(--r) px-1 pt-4 pb-3 text-center has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-(--c) sm:pt-6 sm:pb-4"
-            :class="entry.capability === capability ? 'bg-(--sink) shadow-(--slot)' : 'hover:bg-(--sink)/50'"
-          >
-            <input
-              v-model="capability"
-              type="radio"
-              name="capability"
-              class="sr-only"
-              :value="entry.capability"
-            >
-            <span
-              class="relative mb-1.5 grid size-20 place-items-center sm:size-24 lg:size-30"
-              aria-hidden="true"
-            >
-              <svg
-                viewBox="0 0 100 100"
-                class="absolute inset-0 size-full -rotate-90 overflow-visible"
-              >
-                <circle
-                  v-for="(line, index) in entry.lines"
-                  :key="line.id"
-                  cx="50"
-                  cy="50"
-                  r="44"
-                  fill="none"
-                  stroke="var(--c)"
-                  stroke-width="9"
-                  v-bind="arc(index, entry.lines.length)"
-                  class="transition-opacity duration-200"
-                  :class="line.status !== 'pass' ? 'opacity-10' : entry.capability !== capability ? 'opacity-45 group-hover:opacity-75' : index < reached ? '' : 'opacity-15'"
-                />
-              </svg>
-              <HomePixels
-                :icon="CAPABILITY_ICONS[entry.capability]!"
-                class="size-8 sm:size-9 lg:size-12"
-              />
-            </span>
-            <span class="px text-xl leading-none lg:text-2xl">{{ entry.label }}</span>
-            <span class="text-xs text-(--lcd-ink)">{{ clean(entry) ? `${entry.lines.length} checks` : `${entry.lines.filter(line => line.status !== 'pass').length} to do` }}</span>
-          </label>
-        </fieldset>
         <div
-          :id="lcdId"
-          ref="lcd"
-          class="overflow-clip border-t border-(--c)/20 font-mono"
-          role="group"
-          aria-label="Doctor output"
+          class="lcd"
+          :class="clean(run) ? 'led-ok' : 'lcd-warn'"
         >
-          <div class="grid p-5 pt-4 sm:p-8 sm:pt-6 lg:px-10">
-            <template
-              v-for="(row, index) in rows"
-              :key="`${capability}-${index}`"
+          <fieldset
+            class="relative grid min-w-0 grid-cols-3 gap-1 p-2 sm:grid-cols-6 sm:gap-2"
+            :aria-controls="lcdId"
+          >
+            <legend class="sr-only">
+              Capability to check
+            </legend>
+            <label
+              v-for="entry in CONSOLE_RUNS"
+              :key="entry.capability"
+              class="group grid cursor-pointer justify-items-center gap-1.5 rounded-(--r) px-1 pt-4 pb-3 text-center has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-(--c) sm:pt-6 sm:pb-4"
+              :class="entry.capability === capability ? 'bg-(--sink) shadow-(--slot)' : 'hover:bg-(--sink)/50'"
             >
-              <!-- Where a phone folds the transcript: the rows it leaves out. -->
-              <div
-                v-if="foldable && !expanded && index === rows.length - 1"
-                class="lcd-row py-1 sm:hidden"
+              <input
+                v-model="capability"
+                type="radio"
+                name="capability"
+                class="sr-only"
+                :value="entry.capability"
+              >
+              <span
+                class="relative mb-1.5 grid size-20 place-items-center sm:size-24 lg:size-30"
                 aria-hidden="true"
               >
-                <span class="px text-base leading-snug">…</span>
-              </div>
-              <div
-                class="lcd-row items-baseline gap-x-8! py-1.5"
-                :class="{
-                  'max-sm:hidden': !expanded && foldsOnPhone(index, rows.length),
-                  'border-t border-(--c)/12': index && !row.tone.startsWith('hint'),
-                  '-mx-4 rounded-t-(--r) bg-(--sink) px-4 pt-3': row.tone === 'warn',
-                  '-mx-4 mb-2 rounded-b-(--r) bg-(--sink) px-4 pb-3 lg:ps-[calc(24rem+3rem)]': row.tone === 'hint',
-                  'pb-3': !index,
-                  'max-lg:flex-wrap': index,
-                }"
-                aria-hidden="true"
+                <svg
+                  viewBox="0 0 100 100"
+                  class="absolute inset-0 size-full -rotate-90 overflow-visible"
+                >
+                  <circle
+                    v-for="(line, index) in entry.lines"
+                    :key="line.id"
+                    cx="50"
+                    cy="50"
+                    r="44"
+                    fill="none"
+                    stroke="var(--c)"
+                    stroke-width="9"
+                    v-bind="arc(index, entry.lines.length)"
+                    class="transition-opacity duration-200"
+                    :class="line.status !== 'pass' ? 'opacity-10' : entry.capability !== capability ? 'opacity-45 group-hover:opacity-75' : index < reached ? '' : 'opacity-15'"
+                  />
+                </svg>
+                <HomePixels
+                  :icon="CAPABILITY_ICONS[entry.capability]!"
+                  class="size-8 sm:size-9 lg:size-12"
+                />
+              </span>
+              <span class="px text-xl leading-none lg:text-2xl">{{ entry.label }}</span>
+              <span class="text-xs text-(--lcd-ink)">{{ clean(entry) ? `${entry.lines.length} checks` : `${entry.lines.filter(line => line.status !== 'pass').length} to do` }}</span>
+            </label>
+          </fieldset>
+          <div
+            :id="lcdId"
+            ref="lcd"
+            class="overflow-clip border-t border-(--c)/20 font-mono"
+            role="group"
+            aria-label="Doctor output"
+          >
+            <div class="grid p-5 pt-4 sm:p-8 sm:pt-6 lg:px-10">
+              <template
+                v-for="(row, index) in rows"
+                :key="`${capability}-${index}`"
               >
-                <span
-                  v-for="(column, at) in columns(index)"
-                  :key="at"
-                  class="px leading-snug wrap-anywhere"
-                  :class="[index && index < rows.length - 1 ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl', { 'lg:w-96 lg:shrink-0': row.cut && !at, 'max-lg:-mt-1 max-lg:w-full max-lg:opacity-85': row.cut && at }]"
-                >{{ column.shown }}<span class="invisible">{{ column.rest }}</span></span>
-                <span
-                  v-if="!index"
-                  class="px ms-auto text-3xl leading-none transition-opacity duration-150 sm:text-5xl"
-                  :class="{ 'opacity-0': !finished }"
-                >{{ passed }}/{{ run.lines.length }}</span>
-              </div>
-            </template>
+                <!-- Where a phone folds the transcript: the rows it leaves out. -->
+                <div
+                  v-if="foldable && !expanded && index === rows.length - 1"
+                  class="lcd-row py-1 sm:hidden"
+                  aria-hidden="true"
+                >
+                  <span class="px text-base leading-snug">…</span>
+                </div>
+                <div
+                  class="lcd-row items-baseline gap-x-8! py-1.5"
+                  :class="{
+                    'max-sm:hidden': !expanded && foldsOnPhone(index, rows.length),
+                    'border-t border-(--c)/12': index && !row.tone.startsWith('hint'),
+                    '-mx-4 rounded-t-(--r) bg-(--sink) px-4 pt-3': row.tone === 'warn',
+                    '-mx-4 mb-2 rounded-b-(--r) bg-(--sink) px-4 pb-3 lg:ps-[calc(24rem+3rem)]': row.tone === 'hint',
+                    'pb-3': !index,
+                    'max-lg:flex-wrap': index,
+                  }"
+                  aria-hidden="true"
+                >
+                  <span
+                    v-for="(column, at) in columns(index)"
+                    :key="at"
+                    class="px leading-snug wrap-anywhere"
+                    :class="[index && index < rows.length - 1 ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl', { 'lg:w-96 lg:shrink-0': row.cut && !at, 'max-lg:-mt-1 max-lg:w-full max-lg:opacity-85': row.cut && at }]"
+                  >{{ column.shown }}<span class="invisible">{{ column.rest }}</span></span>
+                  <span
+                    v-if="!index"
+                    class="px ms-auto text-3xl leading-none transition-opacity duration-150 sm:text-5xl"
+                    :class="{ 'opacity-0': !finished }"
+                  >{{ passed }}/{{ run.lines.length }}</span>
+                </div>
+              </template>
+            </div>
+            <ol class="sr-only">
+              <li>$ {{ command }}</li>
+              <li
+                v-for="(line, index) in transcript"
+                :key="index"
+              >
+                {{ line }}
+              </li>
+            </ol>
           </div>
-          <ol class="sr-only">
-            <li>$ {{ command }}</li>
-            <li
-              v-for="(line, index) in transcript"
-              :key="index"
-            >
-              {{ line }}
-            </li>
-          </ol>
+        </div>
+        <div
+          v-if="foldable"
+          class="bank sm:hidden"
+        >
+          <Key
+            :pressed="expanded"
+            :aria-controls="lcdId"
+            @click="expanded = !expanded"
+          >
+            Show all {{ rows.length }} lines
+          </Key>
         </div>
       </div>
-      <Key
-        v-if="foldable"
-        class="sm:hidden"
-        :pressed="expanded"
-        :aria-controls="lcdId"
-        @click="expanded = !expanded"
-      >
-        Show all {{ rows.length }} lines
-      </Key>
       <p
         class="sr-only"
         role="status"

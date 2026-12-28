@@ -16,46 +16,50 @@ const turned = ref(false)
 </script>
 
 <template>
-  <div class="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-4">
-    <button
-      type="button"
-      class="slot flex min-h-11 cursor-pointer items-center gap-0.5 px-4 text-start font-mono text-xs hover:text-(--ok) sm:text-[13px]"
-      :aria-pressed="turned"
-      aria-label="Read the page as Markdown"
-      @click="turned = !turned"
-    >
-      <span class="min-w-0 truncate">{{ PAGE }}</span><span
-        class="rounded px-1 py-0.5 font-semibold transition-colors duration-200"
-        :class="turned ? 'bg-(--ok) text-(--on-ok)' : 'text-(--ok)'"
-      >.md</span>
-      <UIcon
-        name="i-lucide-refresh-cw"
-        class="ms-auto size-4 shrink-0 transition-transform duration-500"
-        :class="{ 'rotate-180': turned }"
-      />
-    </button>
+  <div class="socket h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
+    <div class="bank">
+      <button
+        type="button"
+        class="k justify-start! gap-0.5! font-medium! tracking-normal! normal-case! [--k-fs:12px] [--k-px:18px]!"
+        :aria-pressed="turned"
+        aria-label="Read the page as Markdown"
+        @click="turned = !turned"
+      >
+        <span class="min-w-0 truncate py-1">{{ PAGE }}</span><span
+          class="rounded px-1 py-1 font-semibold transition-colors duration-200"
+          :class="turned ? 'bg-(--ok) text-(--on-ok)' : 'text-(--ok)'"
+        >.md</span>
+        <UIcon
+          name="i-lucide-refresh-cw"
+          class="ms-auto size-4 shrink-0 transition-transform duration-500"
+          :class="{ 'rotate-180': turned }"
+        />
+      </button>
+    </div>
     <div class="[perspective:1100px]">
       <div
         class="grid h-full min-h-48 grid-cols-[minmax(0,1fr)] transition-transform duration-600 ease-(--ease-out) [transform-style:preserve-3d] *:transition-[visibility] *:delay-100 *:duration-0 *:[backface-visibility:hidden] *:[grid-area:1/1]"
         :class="{ '[transform:rotateY(180deg)]': turned }"
       >
         <div
-          class="grid grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-[18px] bg-(--surface-hi) p-5 shadow-(--elev-1)"
+          class="bank"
           :class="{ invisible: turned }"
           :aria-hidden="turned"
         >
-          <p class="font-display text-xl leading-tight font-bold [font-stretch:112%]">
-            {{ TITLE }}
-          </p>
-          <p class="text-sm leading-snug text-(--ink-dim)">
-            {{ LEAD }}
-          </p>
-          <code class="slot block px-3 py-2 text-xs [--slot-r:var(--r-sm)]">{{ CODE }}</code>
-          <!-- The rest of the page, too small to read, down to the sheet's foot. -->
-          <span
-            class="mt-1 block bg-[repeating-linear-gradient(180deg,var(--ink-dim)_0_5px,transparent_5px_17px)] opacity-20 [mask:linear-gradient(#000,transparent_82%)]"
-            aria-hidden="true"
-          />
+          <div class="grid grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 p-5">
+            <p class="font-display text-xl leading-tight font-bold [font-stretch:112%]">
+              {{ TITLE }}
+            </p>
+            <p class="text-sm leading-snug text-(--ink-dim)">
+              {{ LEAD }}
+            </p>
+            <code class="slot block px-3 py-2 text-xs [--slot-r:var(--r-sm)]">{{ CODE }}</code>
+            <!-- The rest of the page, too small to read, down to the sheet's foot. -->
+            <span
+              class="mt-1 block bg-[repeating-linear-gradient(180deg,var(--ink-dim)_0_5px,transparent_5px_17px)] opacity-20 [mask:linear-gradient(#000,transparent_82%)]"
+              aria-hidden="true"
+            />
+          </div>
         </div>
         <div
           class="lcd grid content-start gap-3 p-4 font-mono text-xs leading-relaxed text-(--lcd-ink) [transform:rotateY(180deg)]"
@@ -73,13 +77,13 @@ const turned = ref(false)
         </div>
       </div>
     </div>
-    <p class="flex flex-wrap gap-x-4 gap-y-1.5 px-1 font-mono text-xs">
+    <div class="bank auto-cols-auto!">
       <a
         v-for="list in LISTS"
         :key="list"
         :href="list"
-        class="text-(--ok) underline-offset-4 hover:underline"
+        class="k tracking-normal! normal-case! [--k-fs:10px]! [--k-ink:var(--ok)] [--k-px:2px]!"
       >{{ list }}</a>
-    </p>
+    </div>
   </div>
 </template>

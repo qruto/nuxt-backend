@@ -3,8 +3,8 @@ import { GROUP_HUES, HOME_CAPABILITIES, HOME_FEATURES, isExperimental } from '~~
 
 /**
  * The features at work. Each stands free on the ground, and only distance
- * parts them: its screen and the keys joined under it
- * (components/home/instrument) are one device, the words about it stand
+ * parts them: its screen and the keys that work it, level in one socket
+ * (components/home/instrument), are one device, the words about it stand
  * close by, and the next feature is three times as far away. Every one is
  * built the same way, so two of a row share every line. A screen is lit in
  * the colour of its group, as its icon is on the first screen and its
@@ -31,7 +31,7 @@ const panels = ORDER.map(capability => ({
       <article
         v-for="panel in panels"
         :key="panel.capability"
-        class="rise grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] gap-(--space-part) [--gap:8px]"
+        class="rise grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
       >
         <HomeInstrument
           :capability="panel.capability"

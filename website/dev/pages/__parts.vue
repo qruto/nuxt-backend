@@ -374,27 +374,23 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           <span class="lcd px lcd-hue hue-red p-4">Problems</span>
           <span class="cap size-14 [--cap:#635bff]" />
         </div>
-        <div class="ridge sm:grid-cols-2">
-          <div class="grid gap-2 p-(--gap) [--gap:8px]">
-            <span class="lcd px lcd-hue hue-orange p-4">A screen in its panel</span>
-            <div class="bank">
-              <button
-                type="button"
-                class="k"
-              >
-                One
-              </button>
-              <button
-                type="button"
-                class="k"
-              >
-                Two
-              </button>
-            </div>
+        <div class="socket hue-orange max-w-sm">
+          <span class="lcd px lcd-hue p-6">A screen and its keys, level</span>
+          <div class="bank grid-flow-row! grid-cols-3">
+            <p class="col-span-3 px-5 py-3 text-sm">
+              What is no key has the same face.
+            </p>
+            <button
+              v-for="key in ['One', 'Two', 'Off']"
+              :key="key"
+              type="button"
+              class="k"
+              :aria-pressed="key === 'Two'"
+              :disabled="key === 'Off'"
+            >
+              {{ key }}
+            </button>
           </div>
-          <p class="p-6 text-sm">
-            The ground again, a hair lower than the line around it.
-          </p>
         </div>
         <div class="lcd max-w-sm p-5">
           <ul class="menu grid">

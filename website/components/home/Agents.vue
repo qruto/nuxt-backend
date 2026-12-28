@@ -47,11 +47,11 @@ import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/ho
       <LazyHomeAgentSession :hydrate-on-visible="{ rootMargin: '300px' }" />
     </div>
 
-    <ul class="grid gap-x-14 gap-y-(--space-item) lg:grid-cols-3">
+    <ul class="grid gap-x-8 gap-y-(--space-item) lg:grid-cols-3 xl:gap-x-14">
       <li
         v-for="(tool, index) in HOME_AGENT_TOOLS"
         :key="tool.title"
-        class="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] gap-(--space-part) [--gap:8px]"
+        class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
       >
         <LazyHomeAgentSkills
           v-if="index === 0"

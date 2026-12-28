@@ -286,7 +286,7 @@ of what it does:
 | --- | --- | --- |
 | **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
 | **0** the ground | the page, a place to go | nothing |
-| **1** a plate, a screen | `unit`, `plaque`, `ridge`, `lcd` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour: its upper wall in shade, and a lit lip under its lower one. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
+| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour: its upper wall in shade, and a lit lip under its lower one. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
 | **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 2px wall under its face, whatever its size |
 
 A part takes the material it stands on. A `slot` on the glass is cut in the
@@ -305,8 +305,16 @@ inside it, 14px (`--r`) for a well or a lit row, 10px (`--r-sm`) for a key and
 
 **Nothing nests three deep.** A plate holds screens and wells, a screen holds
 wells and keys, and that is the end of it. What needs one more box needs a
-hairline. Blocks that belong together share one `ridge`: a raised line parts the
-ground into panels, and no panel is a card of its own.
+hairline.
+
+**What belongs to a screen lies in its socket, level with it.** The recess is
+cut longer (`socket`) and takes the screen and, beside it, the keys that work it
+(`bank`), the list it is chosen from, or a second glass that reads it out. The
+pieces stand at one height: a strip of keys has no wall and no cast there, only
+the lit top edge and the shaded foot the glass has, and a key of it goes down
+when it is pressed. The socket's floor is one width around them and between
+them. Two things stay out: the words about the screen, and a control that
+changes one line on the glass, which stands on the glass beside that line.
 
 **One colour to a screen.** A screen is lit in one hue, its group's: green for
 access, cyan for data and AI, orange for customers, pink for operations. What
@@ -361,8 +369,7 @@ properties its part reads, so parts and modifiers compose in any order
 | --- | --- | --- |
 | `plaque` | the raised panel; a link or button plaque lifts on hover and rings green on focus | — |
 | `unit` | the console slab, with a bevelled rim | — |
-| `ridge` | a raised line that parts the ground into the panels of one device, such as an editor's folder, file and readout: each child is a panel, and a screen in one stands in a `--gap` of its own. Things that only stand beside each other are parted by distance (§8) | — |
-| `bank` | the keys under a screen as one strip, a hairline between two, `--bank-h` high | — |
+| `bank` | the keys that work a screen as one strip, a hairline between two, `--bank-h` high, level with the glass beside it in a `socket`; what is no key in it (a fader, a folder's list) has the same face | — |
 | `slot` | a milled well: inputs, readouts, code; rings green on focus (a code block that scrolls takes focus) | `slot-pill` (fully round), `slot-xs` (shallow, small radius) |
 | `carved` | the slot's shadow alone, for a tinted well | — |
 | `field` | a text field: a shallow well with room for its text, on an input, a textarea or a select; a faint placeholder, and a green ring on focus | — |
@@ -374,6 +381,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `led` | an LED | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
 | `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (read line by line: near-white glass by day), `lcd-cast` (the widest glow, on the first screen only), `lcd-bare` (no socket, edge to edge) |
+| `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around and between them. A hue is set on it, and a signal on it and on the glass | — |
 | `lcd-row` | one line of the LCD | — |
 | `dots` | the unlit dots of a matrix display, `--dot` apart | — |
 | `px` | Handjet glyphs in each signal's `--glyph`, which glow. Never code or a small figure: its zero reads as an eight | the LED signals (`px led-warn`), `px-big` (from 24px up, in the brighter green), `px-soft` (large too, a tone lighter: a command under a title), `px-ghost` (a segment that is not lit, never words) |
@@ -467,7 +475,7 @@ nothing in between:
 
 - Inside a thing the gaps are always smaller than the gap to the next one.
   When a block feels dense, move its neighbours away before shrinking it.
-- Distance comes before a frame. A border, a card or a `ridge` is for the
+- Distance comes before a frame. A border, a card or a `socket` is for the
   parts of one device, never for telling two features apart.
 - One large thing to a group. A title, a command and a list of names at one
   size compete; the hero's title is about three times its command.

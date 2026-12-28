@@ -62,19 +62,19 @@ const said = ref('')
       </ul>
     </div>
     <template #keys>
-      <div class="px-2 py-1.5">
-        <input
-          v-model.number="share"
-          type="range"
-          min="0"
-          :max="PEOPLE"
-          class="fader block"
-          aria-label="How many people get the new editor"
-          :aria-valuetext="`${share} of ${PEOPLE} people`"
-          :style="{ '--level': share / PEOPLE }"
-        >
-      </div>
-      <div class="bank">
+      <div class="bank grid-flow-row! grid-cols-3">
+        <div class="col-span-3 px-5 py-3.5 sm:px-7">
+          <input
+            v-model.number="share"
+            type="range"
+            min="0"
+            :max="PEOPLE"
+            class="fader block"
+            aria-label="How many people get the new editor"
+            :aria-valuetext="`${share} of ${PEOPLE} people`"
+            :style="{ '--level': share / PEOPLE }"
+          >
+        </div>
         <label
           v-for="service in services"
           :key="service.name"

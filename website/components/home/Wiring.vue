@@ -46,60 +46,62 @@ watch(at, light, { flush: 'post' })
       This is all of it. Pick a line to see what it brings, or open the files the package keeps for you.
     </HomeSectionHead>
 
-    <div class="ridge [--gap:8px] md:grid-cols-[13rem_minmax(0,1fr)] xl:h-[41rem] xl:grid-cols-[13rem_minmax(0,1fr)_25rem] xl:grid-rows-[minmax(0,1fr)]">
+    <div class="socket md:grid-cols-[14rem_minmax(0,1fr)] xl:h-[41rem] xl:grid-cols-[14rem_minmax(0,1fr)_25rem] xl:grid-rows-[minmax(0,1fr)]">
       <!-- The folder, by who writes each file after init. -->
-      <div
-        class="grid content-start gap-8 p-7"
-        role="group"
-        aria-label="The backend folder"
-      >
-        <p class="flex items-center gap-2.5 font-mono text-sm font-semibold">
-          <UIcon
-            name="i-lucide-folder-open"
-            class="size-4"
-          />backend
-        </p>
-        <dl class="grid gap-5 max-md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
-          <div
-            v-for="group in HOME_FILES"
-            :key="group.owner"
-            class="grid content-start gap-1.5"
-          >
-            <dt class="flex items-center gap-2 text-xs text-(--ink-dim)">
-              <Led :tone="group.owner === 'Yours' ? 'ok' : 'off'" />{{ group.owner }}
-            </dt>
-            <dd
-              v-for="file in group.files"
-              :key="file"
+      <div class="bank">
+        <div
+          class="grid content-start gap-8 p-7"
+          role="group"
+          aria-label="The backend folder"
+        >
+          <p class="flex items-center gap-2.5 font-mono text-sm font-semibold">
+            <UIcon
+              name="i-lucide-folder-open"
+              class="size-4"
+            />backend
+          </p>
+          <dl class="grid gap-5 max-md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
+            <div
+              v-for="group in HOME_FILES"
+              :key="group.owner"
+              class="grid content-start gap-1.5"
             >
-              <button
-                type="button"
-                class="-mx-2.5 w-[calc(100%+1.25rem)] cursor-pointer rounded-(--r-sm) px-2.5 py-2 text-start font-mono text-xs hover:text-(--ok) active:bg-(--sink)"
-                :class="file === open ? 'slot font-semibold [--slot-r:var(--r-sm)]' : 'hover:bg-(--sink)/60'"
-                :aria-pressed="file === open"
-                @click="open = file"
+              <dt class="flex items-center gap-2 text-xs text-(--ink-dim)">
+                <Led :tone="group.owner === 'Yours' ? 'ok' : 'off'" />{{ group.owner }}
+              </dt>
+              <dd
+                v-for="file in group.files"
+                :key="file"
               >
-                {{ file }}
-              </button>
-            </dd>
-          </div>
-        </dl>
-        <DocsLink
-          to="/docs/reference/configuration/project-files"
-          about="the backend folder"
-          class="text-sm"
-        />
+                <button
+                  type="button"
+                  class="-mx-2.5 w-[calc(100%+1.25rem)] cursor-pointer rounded-(--r-sm) px-2.5 py-2 text-start font-mono text-xs hover:text-(--ok) active:bg-(--sink)"
+                  :class="file === open ? 'slot font-semibold [--slot-r:var(--r-sm)]' : 'hover:bg-(--sink)/60'"
+                  :aria-pressed="file === open"
+                  @click="open = file"
+                >
+                  {{ file }}
+                </button>
+              </dd>
+            </div>
+          </dl>
+          <DocsLink
+            to="/docs/reference/configuration/project-files"
+            about="the backend folder"
+            class="text-sm"
+          />
+        </div>
       </div>
 
       <div
         ref="code"
-        class="lines grid min-h-0 min-w-0 p-(--gap) [--r:18px] [&_.fence>div]:my-0 [&_.fence>div]:flex [&_.fence>div]:h-full [&_.fence>div]:flex-col [&_.fence]:min-h-0 [&_.fence]:min-w-0 [&_[data-wire]]:cursor-pointer [&_pre]:min-h-0 [&_pre]:grow [&_pre]:overflow-auto [&_pre]:text-xs [&_pre]:leading-[1.9] max-xl:[&_pre]:max-h-[36rem] xl:[&_pre]:text-[13px]"
+        class="lines grid min-h-0 min-w-0 [--r:18px] [&_pre]:[--lcd-rim:0px]! [&_.fence>div]:my-0 [&_.fence>div]:flex [&_.fence>div]:h-full [&_.fence>div]:flex-col [&_.fence]:min-h-0 [&_.fence]:min-w-0 [&_[data-wire]]:cursor-pointer [&_pre]:min-h-0 [&_pre]:grow [&_pre]:overflow-auto [&_pre]:text-xs [&_pre]:leading-[1.9] max-xl:[&_pre]:max-h-[36rem] xl:[&_pre]:text-[13px]"
         @click="pick"
       >
         <Fences />
       </div>
 
-      <div class="grid min-h-0 grid-cols-[minmax(0,1fr)] p-(--gap) md:max-xl:col-span-2">
+      <div class="grid min-h-0 grid-cols-[minmax(0,1fr)] md:max-xl:col-span-2">
         <div
           class="lcd grid min-h-0 gap-7 p-6"
           :class="own ? 'grid-rows-[auto_minmax(0,1fr)]' : 'content-start'"

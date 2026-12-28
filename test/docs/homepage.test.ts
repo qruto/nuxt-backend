@@ -181,7 +181,8 @@ describe('the console on a phone', () => {
     const key = html.match(/<button[^>]*aria-controls="([^"]+)"[^>]*>((?:<!--[^>]*-->|[^<])*)<\/button>/)
     expect(withoutComments(key![2]!).trim()).toBe(`Show all ${lcdRowCount('billing')} lines`)
     expect(key?.[0]).toContain('aria-pressed="false"')
-    expect(key?.[0]).toMatch(/class="[^"]*\bsm:hidden\b/)
+    // The strip it is on goes with it, or a wide screen would keep an empty one.
+    expect(html).toMatch(/<div class="bank sm:hidden"><button[^>]*aria-controls="[^"]+"[^>]*>(?:<!--.*?-->)*\s*Show all/)
     const lcd = html.match(new RegExp(`<div[^>]*\\bid="${key![1]}"[^>]*>`))?.[0]
     expect(lcd).toContain('aria-label="Doctor output"')
   })
@@ -563,15 +564,12 @@ describe('the homepage title', () => {
   })
 
   // The hero sets the paragraph the homepage's Markdown for agents opens with
-  // as two lines of names, so the two say the same things in the same order.
+  // as a list of names, so the two say the same things in the same order.
   it('is followed by the names in the paragraph of shared/site.ts', () => {
     const hero = read('website/components/home/Hero.vue')
-    expect(hero).toContain('v-for="name in SITE.brings"')
-    expect(hero).toContain('v-for="name in SITE.is"')
+    expect(hero).toContain('v-for="name in SITE.names"')
     const names = (sentence: string) => sentence.replace(/\.$/, '').split(/, | and an /).map(name => name.toLowerCase())
-    const [brings, is] = SITE.lead.split(' for your client app. ')
-    expect(names(brings!)).toEqual(SITE.brings.map(name => name.toLowerCase()))
-    expect(names(is!)).toEqual(SITE.is.map(name => name.toLowerCase()))
+    expect(SITE.lead.split(' for your client app. ').flatMap(names)).toEqual(SITE.names.map(name => name.toLowerCase()))
   })
 
   it('reads as one title: what it does, what it runs on, the name once', () => {

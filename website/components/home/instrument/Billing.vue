@@ -60,10 +60,12 @@ function refill() {
 </script>
 
 <template>
-  <HomeInstrumentShell :said="said">
+  <HomeInstrumentShell
+    :said="said"
+    :class="{ 'hue-red': broken }"
+  >
     <div
       class="lcd lcd-hue grid grid-rows-[auto_1fr_auto] gap-6 p-6 sm:p-8"
-      :class="{ 'hue-red': broken }"
       :style="{ '--drawn': drawn / STROKES }"
       role="group"
       aria-label="Credits"

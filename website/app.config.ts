@@ -92,7 +92,7 @@ export default defineAppConfig({
       twMergeConfig: {
         extend: {
           classGroups: {
-            'depth': ['k', 'unit', 'plaque', 'ridge', 'bank', 'slot', 'lcd', 'bar', 'code-plate', 'digit'],
+            'depth': ['k', 'unit', 'plaque', 'bank', 'slot', 'lcd', 'socket', 'bar', 'code-plate', 'digit'],
             'depth-edge': ['carved', 'seam'],
             'relief': ['emb', 'emb-sm', 'engr', 'engr-lt'],
             'label': ['stamp'],
