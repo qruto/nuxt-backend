@@ -5199,6 +5199,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      storedInbound: FunctionReference<
+        "query",
+        "internal",
+        { emailId: string },
+        Array<{ handled: boolean; to: string }>,
+        Name
+      >;
     };
     jobs: {
       attachWorkflow: FunctionReference<

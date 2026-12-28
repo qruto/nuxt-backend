@@ -359,6 +359,45 @@ describe('receiving', () => {
     expect((await admin.query(inboxOf, {}))!.rows).toHaveLength(1)
   })
 
+  // The app's hook is down for a moment while a sender writes several times: every message stored then still reaches it.
+  test('runs the hook of a message it stored on every delivery, whatever the limits say by then', async () => {
+    const ana = await asUser(t, { email: 'ana@example.com' })
+    const address = await t.mutation(addressOf, { userId: ana.userId, thread: 'strip:1' })
+    readAs(PASS)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    hooks.onReply.mockRejectedValue(new Error('the comment table is down'))
+    const sent = Array.from({ length: 10 }, () => mail([address], 'ana@example.com'))
+    for (const data of sent) await expect(post('email.received', data)).rejects.toThrow('the comment table is down')
+    // The sender's burst of ten is spent.
+    hooks.onReply.mockReset()
+    for (const data of sent) accepted(await post('email.received', data))
+    expect(hooks.onReply.mock.calls.map(call => (call[1] as { message: InboundMessage }).message.id)).toEqual(sent.map(data => data.email_id))
+    const reads = sdk.received.mock.calls.length
+    // Once handled, a delivery of the event again is not even read at the provider.
+    accepted(await post('email.received', sent[0]!))
+    expect(hooks.onReply).toHaveBeenCalledTimes(10)
+    expect(sdk.received).toHaveBeenCalledTimes(reads)
+  })
+
+  test('hands a message to each recipient, though the hook of one keeps failing', async () => {
+    const addresses = await Promise.all(['One', 'Two'].map(async (name) => {
+      const workspaceId = await seedWorkspace(t, { name })
+      const { slug } = await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] }) as { slug: string }
+      return { workspaceId, address: `${slug}@in.panels.example` }
+    }))
+    readAs(PASS)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    hooks.onWorkspaceMail.mockImplementation(async (_ctx: unknown, event: { workspaceId: string }) => {
+      if (event.workspaceId === addresses[0]!.workspaceId) throw new Error('no such ledger')
+    })
+    const data = mail(addresses.map(entry => entry.address), 'receipts@vendor.example')
+    await expect(post('email.received', data)).rejects.toThrow('no such ledger')
+    await expect(post('email.received', data)).rejects.toThrow('no such ledger')
+    const heard = hooks.onWorkspaceMail.mock.calls.map(call => (call[1] as { workspaceId: string }).workspaceId)
+    // The one that failed is asked again, and the one that did not is done.
+    expect(heard).toEqual([addresses[0]!.workspaceId, addresses[1]!.workspaceId, addresses[0]!.workspaceId])
+  })
+
   test('drops a reply answered by someone else, a leaked address gives no one the person\'s voice', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const ana = await asUser(t, { email: 'ana@example.com' })
