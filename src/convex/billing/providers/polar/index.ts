@@ -156,7 +156,8 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       const checkout = { id: readAs('checkout', str(created?.id)), url: providerUrl('polar', 'checkout', created?.url), expiresAt: millis(created?.expires_at) }
       const secret = str(created?.client_secret)
       // A code is applied as the buyer would type it: Polar checks it, and a refusal fails the call.
-      if (input.discountCode && secret) await call('checkout discount', { method: 'PATCH', path: `checkouts/client/${id(secret)}`, body: { discount_code: input.discountCode } })
+      // A discount by id is on the session already, its limit per customer unchecked until the buyer pays: an update that changes nothing has Polar check it now.
+      if ((input.discountCode || input.discountId) && secret) await call('checkout discount', { method: 'PATCH', path: `checkouts/client/${id(secret)}`, body: input.discountCode ? { discount_code: input.discountCode } : {} })
       return checkout
     },
     getCheckout: async (checkoutId) => {

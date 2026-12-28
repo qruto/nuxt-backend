@@ -75,6 +75,8 @@ export interface World {
   refund: Refund
   /** Whether the provider already has a customer of the entity. */
   customerExists: boolean
+  /** Whether Polar refuses the checkout's discount: its customer redeemed it as often as it allows. */
+  discountUsedUp?: boolean
   /** How many pages each list has, one item a page. */
   pages: number
   invoiceReady: boolean
