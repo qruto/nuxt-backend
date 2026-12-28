@@ -5569,7 +5569,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             usd?: number;
           };
         },
-        null | { owner: string; userId?: string },
+        null | { ended?: boolean; owner: string; userId?: string },
         Name
       >;
       visitorJobs: FunctionReference<

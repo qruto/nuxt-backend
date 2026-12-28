@@ -654,8 +654,11 @@ export const attachWorkflow = mutation({
  * A sign of life from a running job: its lease, and what its last attempt
  * did. `attempt` counts one attempt of a step; `usage` adds what its model
  * calls used; `lastError` keeps the provider's own text for administrators.
+ * A step may outlive its job (canceled, stalled, or deleted with its owner's
+ * account): what its calls cost counts all the same, as they were paid for.
  * Answers who the job is for, its owner and who started it, while it is a
- * job at all: what a step's `ctx.job` names.
+ * job at all: what a step's `ctx.job` names. `ended` says that it no longer
+ * runs, or was canceled, so nothing more should start for it.
  */
 export const touch = mutation({
   args: {
@@ -670,21 +673,22 @@ export const touch = mutation({
     /** The app's `'event:recorded'` hook, by its handle, for the event a reached limit records. */
     forward: v.optional(v.string()),
   },
-  returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()) })),
+  returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()), ended: v.optional(v.boolean()) })),
   handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, spendLimitUsd, forward }) => {
     const job = await jobOf(ctx, jobId)
+    // A deleted job's step counts against the app: whose it was is no longer known.
+    if (usage) await addAiCost(ctx, job ?? { owner: 'app' }, Date.now(), { usage, spendLimitUsd, forward })
     if (!job) return null
-    const whose = job.userId === undefined ? { owner: job.owner } : { owner: job.owner, userId: job.userId }
-    if (job.status !== 'running') return whose
-    await ctx.db.patch('jobs', job._id, defined({
-      leaseUntil: Math.max(job.leaseUntil ?? 0, until),
-      attempts: attempt ? job.attempts + 1 : undefined,
-      lastError: lastError?.slice(0, 500),
-      usage: usage && addUsage(job.usage, usage),
-      progress,
-    }))
-    if (usage) await addAiCost(ctx, job, Date.now(), { usage, spendLimitUsd, forward })
-    return whose
+    const running = job.status === 'running'
+    if (running || usage) {
+      await ctx.db.patch('jobs', job._id, defined({
+        usage: usage && addUsage(job.usage, usage),
+        ...(running
+          ? { leaseUntil: Math.max(job.leaseUntil ?? 0, until), attempts: attempt ? job.attempts + 1 : undefined, lastError: lastError?.slice(0, 500), progress }
+          : {}),
+      }))
+    }
+    return defined({ owner: job.owner, userId: job.userId, ended: !running || job.cancel !== undefined || undefined }) as { owner: string, userId?: string, ended?: boolean }
   },
 })
 
