@@ -9,7 +9,7 @@ navigation:
   icon: i-lucide-zap
 ---
 
-Plans, credits, gifts and invoices need no code of yours. When something of your own should happen after a payment, add a hook:
+Plans, credits, gifts and invoices need no code of yours. To make something of your own happen after a payment, add a hook:
 
 ```ts [backend/backend.ts]
 import { defineBackend } from 'nuxt-backend/server'
@@ -40,14 +40,14 @@ export const backend = defineBackend({
 | `event.type` | When |
 |---|---|
 | `order.paid` | A plan, a renewal or a pack was paid |
-| `order.refunded` | Money went back |
-| `order.disputed` | Someone disputed the payment with their bank |
+| `order.refunded` | Money went back, or a refund failed later (`event.change` is `order.refund_failed`) |
+| `order.disputed` | Someone disputed the payment with their bank, or the dispute was won or lost |
 | `subscription.updated` | A plan started, changed, renewed, paused, was cancelled or ended |
 
-`event.change` says exactly what happened, such as `subscription.renewed`. `event.entityId` is the workspace that pays. It is the same on every provider.
+`event.change` says exactly what happened, such as `subscription.renewed` or `order.dispute_won`. `event.entityId` is who pays: the workspace, or the person when you [bill each person](/docs/build/billing/setup#bill-each-person).
 
 ::warning
-Your hook may run twice for one event. If it throws, it runs again after 30 seconds, 2 minutes, 10 minutes and an hour. So save `event.id` with what you do, and skip an id you have already seen.
+Your hook may run twice for one event. If it throws, it runs again after 30 seconds, 2 minutes, 10 minutes and an hour. Save `event.id` with what you do, and skip an id you have already seen.
 ::
 
 [Hooks](/docs/reference/backend/hooks) has the exact rules.
@@ -101,10 +101,10 @@ The provider sells to your customer, so it writes to them about money. Your app 
 | Credits run low, a plan changed, a gift was claimed | Your app, in its [inbox](/docs/build/email/notifications), never by email |
 
 ::warning
-Check that your provider sends its emails, and keep them on. For failed payments, Stripe and Dodo have a switch to turn on, and Creem needs a question to its support. Each provider's page has the step: [Polar](/docs/build/billing/providers/polar#customer-emails), [Stripe](/docs/build/billing/providers/stripe#customer-emails), [Dodo](/docs/build/billing/providers/dodo#customer-emails), [Creem](/docs/build/billing/providers/creem#customer-emails). Without the emails people get no receipt, and no warning before they pay again. Which reminders the law asks for depends on where your customers live ([Follow subscription law](/docs/ship/compliance/subscriptions)). This is not legal advice.
+Check that your provider sends its emails, and keep them on. Without them people get no receipt, and no warning before they pay again. For failed payments, Stripe and Dodo have a switch to turn on, and Creem needs a question to its support. Each provider's page has the step: [Polar](/docs/build/billing/providers/polar#customer-emails), [Stripe](/docs/build/billing/providers/stripe#customer-emails), [Dodo](/docs/build/billing/providers/dodo#customer-emails), [Creem](/docs/build/billing/providers/creem#customer-emails). Which reminders the law asks for depends on where your customers live ([Follow subscription law](/docs/ship/compliance/subscriptions)). This is not legal advice.
 ::
 
-The gift notice carries no offers, and neither does any other message about a purchase. For marketing, use [announcements](/docs/build/growth/engage/announcements), which go only to people who agreed. You can restyle what your app sends with [email templates](/docs/build/email/templates), and what the provider sends in its dashboard.
+The gift notice includes no offers, and neither does any other message about a purchase. For marketing, use [announcements](/docs/build/growth/engage/announcements), which go only to people who agreed. You can restyle what your app sends with [email templates](/docs/build/email/templates), and what the provider sends in its dashboard.
 
 ## On the activity trail
 
@@ -120,7 +120,7 @@ Billing writes what happened to the workspace's [activity trail](/docs/build/aut
 | A checkout is left, or a trial without a card starts | `billing.checkout_abandoned`, `billing.trial_pass_started` |
 | Someone gets or takes a save offer, or withdraws | `billing.save_offer_made`, `billing.save_offer_accepted`, `billing.contract_withdrawn` |
 
-The owner and admins of the workspace can read it, and so can your app's administrators. It holds ids and amounts, never an address or a name. Things that cost nothing, such as the free plan, aren't recorded. [All events](/docs/reference/backend/events#backend-events) lists what each carries.
+The owner and admins of the workspace can read it, and so can your app's administrators. It holds ids and amounts, never an address or a name. Things that cost nothing, such as the free plan, aren't recorded. [All events](/docs/reference/backend/events#backend-events) lists what each includes.
 
 ## When webhooks don't arrive
 
@@ -135,7 +135,7 @@ The owner and admins of the workspace can read it, and so can your app's adminis
 
 ## Good to know
 
-- **The hook hears your app's words, not the provider's.** So it stays the same if you change provider.
+- **Events have the same names on every provider.** So your hook stays the same if you change provider.
 - **An event your app has no use for** is answered `200`, logged as `ok`, and changes nothing.
 
 ## Test it

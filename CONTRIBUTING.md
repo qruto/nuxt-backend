@@ -814,20 +814,26 @@ A local deployment gets no webhooks from Polar or Resend, so the rows that wait 
 
 ### Personas
 
-Each signs in with a sign-in code: type the address on the sign-in page, and the code prints in the `pnpm try` terminal, where a `development` deployment echoes every code. Every workspace starts on Panels' free plan, through the package's own start.
+One click signs in as the owner, the member or the admin: the **Sign in as** key in the corner of every page, open on the sign-in page. It is the ordinary sign-in by code with the code read for you, from the local deployment's log, so the kit offers it only where it serves this machine alone: not with `--lan` or `--tailscale`.
+
+Everyone signs in with a sign-in code too: type the address on the sign-in page, and the code prints in the `pnpm try` terminal, where a `development` deployment echoes every code. Every workspace starts on Panels' free plan, through the package's own start.
 
 | Persona | Sign in with | What it has |
 |---|---|---|
 | Admin | `delivered+tryplaygroundadmin@resend.dev` | The app-wide admin role: the admin console with its Reports, Queue, Costs, Flags, Analytics and Demo tabs. The dev inbox never shows an administrator's mail. |
 | Passkey-only admin | `delivered+trypasskeyonlyadmin@resend.dev` | An administrator who signs in with a passkey only, as the public demo requires of its admins. It has no passkey here, so nobody signs in as it: a code asked for it is never sent. |
 | Owner on Studio | `delivered+tryworkspaceowner@resend.dev` | Owns the Acme workspace, on the free plan until you subscribe it to Studio (see below): 400 credits a month and the queue's head start. Its strip "Two pigeons open a café" is drawn, and its "Your strip is ready" notification waits unread. |
-| Member | `delivered+tryworkspacemember@resend.dev` | A member of Acme: its plan, credits and strips, no billing or member management. Its strip "The office plant plots a takeover" reads `queued`. |
+| Member | `delivered+tryworkspacemember@resend.dev` | A member of Acme: its plan, credits and strips, no billing or member management. Its strip "The office plant plots a takeover" stopped before it was drawn. |
 | Free user | `delivered+tryfreeplanpersona@resend.dev` | A personal workspace on the free plan, with 30 credits a month: one strip. Its drawn strip "A snail enters a marathon" has an open report from the owner. It answered "How did you hear about us?" with a podcast. |
 | Gift purchaser | `delivered+trygiftpurchaser@resend.dev` | Buys a credit pack, then gives one to the gift recipient. |
 | Gift recipient | `delivered+trygiftrecipient@resend.dev` | A credit pack gift waiting once the purchaser has paid for it, unclaimed. Reads German: the emails the package writes her are in German. |
 | Leaving user | `delivered+tryleavingpersona@resend.dev` | A personal workspace and nothing else, there to be deleted. Seeding again (`pnpm try`) brings it back. |
 
-The drawn strips' panels are three small fixture images (`scripts/try/fixtures/`), stored as a drawing job stores its images: the workspace's files, with a provenance record. The queued strip has no job behind it: only a signed-in member puts a metered job in line, so its page shows no place in line until you draw a strip of your own.
+The drawn strips' panels are three small fixture images (`scripts/try/fixtures/`), stored as a drawing job stores its images: the workspace's files, with a provenance record. The stopped strip has no job behind it: only a signed-in member puts a metered job in line.
+
+#### Draw without a key
+
+With no `AI_GATEWAY_API_KEY` in the root `.env.local`, prepared models stand in for the real ones on the kit's local deployment (`website/backend/tryModels.ts`): three captions, three of the fixture images, two seconds a call, nothing spent. The rest is the real thing: the line, the progress, the credits, the provenance record and the "Your strip is ready" notification. A photo is always found safe. Add a gateway key and start again for real drawings.
 
 #### Buy the paid states once
 
@@ -835,7 +841,7 @@ Polar's sandbox takes a payment at its checkout only, so the seeding pays for no
 
 | As | Buy | Gives |
 |---|---|---|
-| Owner on Studio | Subscribe Acme to Studio on `/playground/pricing` | The paid plan with its monthly credits and the `priority_queue` feature, for the owner and the member |
+| Owner on Studio | Subscribe Acme to Studio on `/playground/pricing`: **14-day free trial**, with nothing to pay today | The plan with its monthly credits and the `priority_queue` feature, for the owner and the member |
 | Gift purchaser | Buy 100 credits on `/playground/pricing`, then give a pack to `delivered+trygiftrecipient@resend.dev` on `/playground/gifts` | The orders, their invoices and the gift the recipient finds waiting |
 
 A local deployment gets no webhooks from Polar, so each return from checkout refreshes the state once. `pnpm try:reset` empties the deployment but not Polar's sandbox, so a second run finds the customers it keeps.
@@ -849,7 +855,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Feature | Try it | As | Expected |
 |---|---|---|---|
 | Sign-in by code | `/login` | Any persona | Type the address and send the code: it prints in the `pnpm try` terminal, and entering it signs you in. The form offers to add a passkey (**Skip for now** goes on), then you land on the playground's first page, or on the page that asked you to sign in. In a persona's first day it opens the first run (`/playground/welcome`) instead, until that is finished or skipped. |
-| Strips by workspace | `/playground/strips` | Owner on Studio, then Member, then Free user | The owner and the member both list Acme's two strips, "Two pigeons open a café · ready" and "The office plant plots a takeover · queued"; the free user lists only "A snail enters a marathon". Opening an Acme strip's address as the free user says "This strip is not in your workspace." |
+| Strips by workspace | `/playground/strips` | Owner on Studio, then Member, then Free user | The owner and the member both see Acme's two strips as cards, "Two pigeons open a café" with its three panels and **Ready**, and "The office plant plots a takeover" with three empty frames and **Not ready yet**; the free user sees only "A snail enters a marathon". Opening an Acme strip's address as the free user, or an address with a mistake in it, says "No strip here". |
 | Workspaces | `/playground/settings` | Owner on Studio, then Member | The shell's switcher holds Acme and the owner's other workspaces, and switching changes every page. The owner sees Milo among Acme's members and can invite a sandbox address, which appears as pending; the member sees the members and manages none. |
 | Accept an invitation | `/playground/accept-invitation` | Owner on Studio, then Leaving user | Invite `delivered+tryleavingpersona@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
 | First run | `/playground/welcome` | Owner on Studio, then Free user | Panels' own first run in place of the packaged page: name, workspace and team, then "How did you hear about us?". The free user answered it already, so that question is not asked again. |
@@ -865,16 +871,18 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Landing | `/playground` | Anyone | Panels' landing: **Open your strips** once signed in, and a link to the tutorial that builds it. |
+| Landing | `/playground` | Anyone | Panels' landing: **Open your strips** once signed in, the launch offer (see Billing), and a link to the tutorial that builds it. |
+| First steps | `/playground/strips` | Owner on Studio | **Get started** reads "1 of 3 done": the seed drew a strip, so "Have a strip drawn" is ticked. Starting a strip ticks the first task; a passkey, added on the security page, ticks the second and completes the list. **Dismiss**, pressed before that, hides the list for good. |
 | Live strips | `/playground/strips` | Owner on Studio and Member | Start a strip in one browser as the owner: the member's list, open in another, shows it at once, and its status changes live as it draws. |
+| Find a strip | `/playground/strips` | Owner on Studio, then Free user | Type "pigeons" under **Find a strip**: Acme's "Two pigeons open a café" is left. The same word as the free user says "No strip has these words." |
 | Who else is looking | `/playground/strips` | Owner on Studio and Member | Open "Two pigeons open a café" as the owner in one browser and as the member in another: under the drawing, each page reads "Also looking:" with the other's name, and the line goes away a moment after one of them closes the tab. |
 
 #### Jobs
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Draw a strip | `/playground/strips` | Free user | Start a strip from an idea of your own, then **Draw this strip for 30 credits**: it reads "Number 1 in line", then a progress bar with each caption as its panel is drawn, then three panels with the AI label. **Cancel** while it runs gives the credits back. The header's credits read 0 after it, and drawing another sends you to pricing. |
-| Waiting in line | `/playground/strips` | Member | "The office plant plots a takeover" reads `queued` with no place in line: the kit seeded it with no job behind it. A strip the member draws joins Acme's line for real, one at a time per workspace. |
+| Draw a strip | `/playground/strips` | Free user | Start a strip from an idea of your own, then **Draw this strip for 30 credits**: it reads "Number 1 in line", then a progress bar as each of the three empty frames gets its panel, then "Your strip is ready" under the bell. The finished strip is three panels in a row (one under the other on a phone) with the AI label. **Cancel** while it runs gives the credits back. The header's credits read 0 after it, and drawing another sends you to pricing. |
+| Waiting in line | `/playground/strips` | Member | Draw two strips one after the other: a workspace draws one at a time, so the second says that it starts after the other. "The office plant plots a takeover" says it stopped before it was drawn; **Try again** makes it a draft. |
 | Queue tab | `/playground/admin` › **Queue** | Admin | The jobs in line and running, the canned ideas' among them, owned by the app. Pausing the queue holds every waiting job until it resumes. |
 | Demo tab | `/playground/admin/demo` | Admin | "This deployment is not a sandbox, so the demo's limits are off.", then how many of the four canned ideas are drawn. The kit queued them when it found a gateway key; **Draw the canned strips** queues the ones not drawn yet, as one free job each that the app runs for itself. |
 
@@ -883,8 +891,11 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Feature | Try it | As | Expected |
 |---|---|---|---|
 | Pricing | `/playground/pricing` | Free user | Free and Studio, with a **Monthly** / **Yearly** switch, and the two packs, 100 and 500 credits, with their price per credit. Free is marked current, with its 30 credits. |
-| Studio | `/playground/pricing` | Owner on Studio, then Member | Subscribe Acme to Studio with the test card: back on the strips, the header reads 400 credits more, and a draft's page says "Studio: your strip starts first." The member reads the same plan and credits, and the same head start. |
+| Studio | `/playground/pricing` | Owner on Studio, then Member | Tick the consent and press **14-day free trial**: Polar's checkout says "14 days free" and "Due today $0". Paid with the test card, the settings read "On trial" with its last day, the header 400 credits, and a draft's page says "Studio: your strip starts first." The member reads the same plan and credits, and the same head start. |
+| Launch offer | `/playground` | Anyone, then Free user | **Studio, paid monthly, is 20% off for the first 3 months** opens the pricing page with the code `PANELS20`: Studio's card reads "Launch offer 20% off for 3 months, then $12/mo", and the free user's checkout starts with the code in its field. |
 | Plan and credits | `/playground/settings` | Owner on Studio, then Member | Acme's plan and balance; the owner can change or cancel the plan, the member reads them and manages nothing. |
+| An offer to stay | `/playground/settings` | Owner on Studio | **Cancel plan** asks for the reason. On a trial, and in the 14 days a purchase can be withdrawn, it then cancels with no offer. To see one, end the trial in Polar's sandbox dashboard, set `withdrawal: false` in `website/backend/backend.ts` (`pnpm panels:sync` puts it back), and in `website/` run `npx convex run backend:resyncEntitlements '{"entityId":"<workspace id>"}'` with Acme's id, from the `workspace` table of the `backend` component (`npx convex dashboard`). "Too expensive" then offers 30% off for 3 months. An offer is made once in 12 months, taken or not, so the other one, a pause of 2 months for "Not using it enough", needs another workspace or `pnpm try:reset`. |
+| Invite friends | `/playground/invite-friends` | Owner on Studio, then Anyone | Olive's link and what each side gets: 100 credits for her, 20% off the first payment for the friend. Opened signed out, the link says "Olive invited you." with **Sign up to claim**. The admin console's **Referrals** tab counts each one, and holds the reward for 30 days after the payment. |
 | Out of credits | `/playground/strips` | Free user | With the month's 30 credits spent, **Draw** sends you to pricing, where a pack tops the balance up. |
 | Gifts | `/playground/gifts` | Gift purchaser, then Gift recipient | The purchaser's **Sent** list holds the pack with its state, with resend, change and cancel until it is claimed; the recipient's **Received** list offers to receive it, and claiming adds its 100 credits. |
 
@@ -897,6 +908,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Email language | `/playground/gifts` | Gift purchaser, then Gift recipient | The gift email the purchase sends her is in German: her account reads German (`user.locale`). |
 | Email topics | `/playground/settings` | Anyone | The email topics a person can leave; leaving one stops its mail. |
 | Unsubscribe | `/playground/unsubscribe` | Anyone | Where a topic email's unsubscribe link lands: one press leaves the topic. Opened bare, it says the link is not valid. |
+| Contact form | `/playground/contact` | Owner on Studio, then Admin | A message of 10 characters or more is thanked, and is in the admin console's **Inbox** tab with who wrote it. The tab also says there is no support inbox to answer from: Panels has no receiving domain. |
 | Announcements and suppressions | `/playground/admin` › **Announcements** | Admin | Publish a notice: it shows at once on every page, Panels' included. The Suppressions tab lists the addresses Resend stopped delivering to, each with **Lift**. |
 
 #### Notifications
@@ -911,8 +923,8 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Feature | Try it | As | Expected |
 |---|---|---|---|
 | Canned ideas | `/playground/admin/demo` | Admin, then Free user | Once the canned ideas' jobs finish, the Demo tab reads "4 of 4 canned ideas drawn." As the free user, each idea under "Start from an idea" on the strips page then reads "(free)", and a strip started from one is copied ready at once, with no model call and no credits. |
-| Photo upload | `/playground/strips` | Free user | On a strip's page, a JPEG, PNG or WebP photo under 8 MB is checked, stripped of its location data and shown; another type is refused. The drawing uses it. |
-| Reports | `/playground/admin` › **Reports** | Admin, then Free user | "A snail enters a marathon" with Olive's open report; hiding it takes it off the free user's list. A reason picked and **Report this strip** pressed on any strip's page thanks the reporter and adds a report here. |
+| Photo upload | `/playground/strips` | Free user | On the page of a strip not drawn yet, a JPEG, PNG or WebP photo under 8 MB is checked, stripped of its location data and shown; another type is refused. The drawing uses it. |
+| Reports | `/playground/admin` › **Reports** | Admin, then Free user, then Member | "A snail enters a marathon" with Olive's open report; hiding it takes it off the free user's list. As the member, **Report this strip** on "Two pigeons open a café" opens the reasons, and sending one thanks the reporter and adds a report here. A strip of one's own has no such line. |
 | Report form | `/playground/report` | Anyone | The public notice form, for people without an account too: a link, a reason and why. |
 | Spend limit | `/playground/admin` › **Costs** | Admin | What each person's model calls cost today. Panels caps a UTC day at 5 dollars: past it, `pause_ai` turns on until midnight UTC, and the Flags tab says the spend limit set it. |
 
@@ -933,6 +945,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Feature | Try it | As | Expected |
 |---|---|---|---|
 | Flags and kill switches | `/playground/admin` › **Flags** | Admin, then Free user | **Pause AI** asks first, then the free user's **Draw** is refused while every page still reads; turn it back off. |
+| A flag of the app's own | `/playground/admin` › **Flags** | Admin, then Free user | **Edit** `ideaExamples` and set it to **On**: the free user's strips page gains three more ideas to start from at once, with no reload. |
 
 #### Analytics
 

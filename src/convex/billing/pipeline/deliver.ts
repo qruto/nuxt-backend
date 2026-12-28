@@ -286,7 +286,7 @@ function namedOf(provider: BillingProviderName, event: Exclude<ProviderEvent, { 
 function deliveredOf(provider: BillingProviderName, event: Exclude<ProviderEvent, { type: 'ignored' | 'unreadable' }>): DeliveredEvent {
   if (event.type === 'customer.deleted') return { type: event.type, provider, customerId: event.customerId }
   if (event.type === 'checkout.expired') return { type: event.type, provider, checkoutId: event.checkoutId, ...(event.amount === undefined ? {} : { amount: event.amount }) }
-  if (event.type === 'checkout.completed') return { type: event.type, provider, checkoutId: event.checkoutId, orderId: event.orderId }
+  if (event.type === 'checkout.completed') return { type: event.type, provider, checkoutId: event.checkoutId, orderId: event.orderId, subscriptionId: event.subscriptionId }
   if (event.version === null) return namedOf(provider, event)
   const stated = { provider, version: event.version, source: 'delivery' as const }
   if (event.type === 'subscription.updated') return { type: event.type, subscription: event.subscription, entityId: event.subscription.entityId, ...stated }

@@ -35,7 +35,7 @@ cd my-app
 npm run dev
 ```
 
-The [Quickstart](/docs/start/quickstart) goes on from here, to a signed-in app in a few minutes.
+The [Quickstart](/docs/start/quickstart) starts with these commands and ends with an app that sells credits.
 :::
 
 :::tabs-item{label="CLI" icon="i-lucide-terminal"}
@@ -57,9 +57,9 @@ Before you have an account anywhere, your app has:
 - **Sign-in** at `/login`, with a passkey or a code. In development, the code prints in your terminal.
 - **Settings** at `/settings`, `/profile` and `/security`: the workspace and its members, the profile, passkeys and devices.
 - **An admin console** at `/admin`, for the people who run the app.
-- **A check of it all,** in DevTools and from `npx nuxt-backend doctor`.
+- **A check of your setup**, in DevTools and from `npx nuxt-backend doctor`.
 
-With a sandbox token from your billing provider you also sell: you write plans and credit packs in a file, and `/pricing` shows them.
+To sell as well, add a sandbox token from your billing provider and write your plans and credit packs in a file. `/pricing` then shows them.
 
 ## Is it for you
 
@@ -68,7 +68,7 @@ It is made for a Nuxt developer or a small team with a product to sell: a tool t
 | Use it when | Pick something else when |
 |---|---|
 | You build on Nuxt 4, and want sign-in, plans and credits working from the start | You need passwords or social sign-in |
-| Your data can live in Convex | Your data has to live in Postgres, MySQL or another database |
+| Your data can be in Convex | Your data has to be in Postgres, MySQL or another database |
 | You sell plans, credits or paid AI features | You charge per seat |
 | You want the pages too, and to restyle them | Your app is React or Next, or is on Nuxt 5 already |
 
@@ -81,20 +81,22 @@ It is made for a Nuxt developer or a small team with a product to sell: a tool t
 | **nuxt-backend** | Sign-in, workspaces, billing with credits, email, notifications, AI, the pages for them and a live database | Your product |
 | **A Nuxt auth module and a payments SDK** | Sessions, passwords and social sign-in, and payments | The database, workspaces, webhooks, credits, email and the pages |
 | **Supabase** | Postgres with auth, storage and live data | Billing, workspaces, most email and the pages |
-| **Hosted sign-in, such as Clerk** | Sign-in, user management and organizations, with their UI | The database, credits, email. Your users live with the service |
+| **Hosted sign-in, such as Clerk** | Sign-in, user management and organizations, with their UI | The database, credits and email. The accounts of your users are at the service |
 | **[nuxt-convex-module](https://github.com/qruto/nuxt-convex-module) alone** | The same live database and queries in Nuxt | Everything that this package adds |
 
 ### What you commit to
 
 - **Convex** is the one service you can't replace. Your data is in your own account there, and `npx convex export` gives you a copy of all of it.
-- **Billing** goes through a merchant of record. It sells in its own name, handles the sales tax and keeps a share of each sale: 5% + 50¢ at Polar. Customers, subscriptions and invoices are records at the provider.
+- **Billing** goes through a merchant of record: a company that sells to your customers in its own name and handles the sales tax. It keeps a share of each sale, 5% + 50¢ at Polar. Customers, subscriptions and invoices are records at the provider.
 - **Email, AI, hosting and error reports** each have a service behind them, and most start free.
 
 You need none of these accounts to start. Add each one when you turn on what it powers: [What powers each](/docs/reference/capabilities#what-powers-each) has the list, and says what works without an account.
 
 ### Replacing a provider
 
-Your code never names a provider. It calls `useCredits` or `email.send`, so a change of provider is not a change in your app. Billing is the one where you can choose: [Polar, Stripe, Dodo or Creem](/docs/build/billing/providers). The other parts are each built on one service. Existing subscriptions and customers stay with the provider you leave.
+You can choose the provider for billing: [Polar, Stripe, Dodo or Creem](/docs/build/billing/providers). Every other part is built on one service.
+
+Your code calls `useCredits` or `email.send` and never names a provider, so it stays the same when the provider changes. Existing subscriptions and customers stay with the provider you leave.
 
 ## What it is not
 
@@ -119,7 +121,7 @@ Your code never names a provider. It calls `useCredits` or `email.send`, so a ch
   :::
 
   :::card{icon="i-lucide-network" title="How it works" to="/docs/start/concepts/how-it-works"}
-  The two halves of the package, and how a request travels between them.
+  The two halves of the package, and the path of a request between them.
   :::
 
   :::card{icon="i-lucide-list-checks" title="Feature map" to="/docs/start/feature-map"}
@@ -139,4 +141,4 @@ These docs describe the `0.7.x` line.
 
 <!-- /generated:docs-line -->
 
-A patch release never changes the public API. A minor release can, after a deprecation, and the [Upgrade page](/docs/operate/releases/upgrade) has each change. [Stability](/docs/operate/releases/stability) says what is covered, and what is still experimental.
+A patch release never changes the public API. A minor release can, after a deprecation, and the [Upgrade page](/docs/operate/releases/upgrade) lists each change. [Stability](/docs/operate/releases/stability) says what is covered, and what is still experimental.

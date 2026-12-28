@@ -3,6 +3,7 @@ import { useConvex } from 'nuxt-convex-module/client'
 import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf, getBackendError } from '../../core/utils/backend-error'
+import { useAccountReads } from '../utils/account-reads'
 import { useAuthRead } from '../utils/auth-read'
 import { useAuthSession } from '../utils/auth-session'
 import { useLabels } from '../../core/composables/use-labels'
@@ -188,6 +189,7 @@ export function useWorkspace(): UseWorkspaceReturn {
   const list = useAuthRead(client, 'useListOrganizations')
   const active = useAuthRead(client, 'useActiveOrganization')
   const activeMember = useAuthRead(client, 'useActiveMember')
+  const { own, isReading } = useAccountReads(auth, () => Promise.all([list.value.refetch(), active.value.refetch(), activeMember.value.refetch()]))
 
   const signedOut = computed(() => !auth.isLoading.value && !auth.isAuthenticated.value)
   const actions = useActions({ signedOut: () => signedOut.value })
@@ -223,23 +225,23 @@ export function useWorkspace(): UseWorkspaceReturn {
   }
 
   const current = computed((): ActiveWorkspace | null => {
-    const data = active.value.data as (Workspace & { members?: Array<WorkspaceMember & UpstreamRow>, invitations?: Array<WorkspaceInvitation & UpstreamRow> }) | null | undefined
+    const data = own(active.value) as (Workspace & { members?: Array<WorkspaceMember & UpstreamRow>, invitations?: Array<WorkspaceInvitation & UpstreamRow> }) | null | undefined
     if (!data) return null
     return { ...data, members: (data.members ?? []).map(memberOf), invitations: (data.invitations ?? []).map(row => invitationOf(row)) }
   })
 
   return {
-    workspaces: computed(() => [...(list.value.data ?? [])]),
+    workspaces: computed(() => [...(own(list.value) ?? [])]),
     current,
     member: computed(() => {
-      const data = activeMember.value.data as (WorkspaceMember & UpstreamRow) | null | undefined
+      const data = own(activeMember.value) as (WorkspaceMember & UpstreamRow) | null | undefined
       return data ? memberOf(data) : null
     }),
-    role: computed(() => activeMember.value.data?.role ?? null),
+    role: computed(() => own(activeMember.value)?.role ?? null),
     members: computed(() => [...(current.value?.members ?? [])]),
     invitations: computed(() => (current.value?.invitations ?? []).filter(invitation => invitation.status === 'pending')),
-    isLoading: computed(() => list.value.isPending || active.value.isPending),
-    isReady: computed(() => signedOut.value || (!auth.isLoading.value && !list.value.isPending && !active.value.isPending && readFailure.value === null)),
+    isLoading: computed(() => isReading() || list.value.isPending || active.value.isPending),
+    isReady: computed(() => signedOut.value || (!auth.isLoading.value && !isReading() && !list.value.isPending && !active.value.isPending && readFailure.value === null)),
     isPending,
     error: computed(() => (signedOut.value ? null : failure.value ?? readFailure.value)),
     setActive: workspaceId => run(() => switchTo(workspaceId)),

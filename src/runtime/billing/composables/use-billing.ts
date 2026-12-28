@@ -70,12 +70,14 @@ export type UsageEvent = {
 } & Record<string, unknown>
 
 /**
- * A page of provider records. The provider paginates by page number (not
- * cursor), so `pagination` carries the totals rather than a next token.
+ * A page of billing history. The packaged functions page by cursor:
+ * `nextCursor` starts the next page, and is absent on the last. A function
+ * of your own may page by number instead, with its totals in `pagination`.
  */
 export interface BillingPage<Item> {
   items: Item[]
   pagination?: { totalCount: number, maxPage: number }
+  nextCursor?: string
 }
 
 /**
@@ -193,9 +195,10 @@ export interface Credits {
 }
 
 /**
- * Pre-filled customer details for a checkout session, all still editable.
- * The email goes to every provider's checkout; the name where its checkout
- * takes one (`capabilities.prefillName`: Polar and Dodo).
+ * Pre-filled customer details for a checkout session.
+ * The email goes to every provider's checkout, except on Polar where people
+ * pay for themselves: there it is their account's. The name goes where the
+ * checkout takes one (`capabilities.prefillName`: Polar and Dodo).
  */
 export interface CheckoutPrefill {
   name?: string
@@ -270,8 +273,8 @@ export interface BillingApi {
   cancelGift?: FunctionReference<'action', 'public', { giftId: string }, null>
 }
 
-/** Args of the `listOrders` action — provider page numbers start at 1. */
-export type OrdersArgs = { page?: number, limit?: number }
+/** Args of the `listOrders` action: `cursor` is the `nextCursor` of the page before; `page` counts from 1, for a function that pages by number. */
+export type OrdersArgs = { page?: number, limit?: number, cursor?: string }
 
 /** Args of the `listUsageEvents` action (provider event history for one meter). */
 export type UsageArgs = {
@@ -279,6 +282,8 @@ export type UsageArgs = {
   meter?: string
   page?: number
   limit?: number
+  /** The `nextCursor` of the page before. */
+  cursor?: string
   /** Epoch milliseconds — only events at or after this moment. */
   startTimestamp?: number
   /** Epoch milliseconds — only events at or before this moment. */
@@ -688,17 +693,17 @@ export interface UseBillingReturn {
 }
 
 /** Fetches one page from a provider-history action. */
-export type PageFetcher<Item> = (args: { page: number, limit?: number }) => Promise<BillingPage<Item> | Item[] | null>
+export type PageFetcher<Item> = (args: { page: number, limit?: number, cursor?: string }) => Promise<BillingPage<Item> | Item[] | null>
 
 /** Reactive paging over a provider history endpoint (see {@link createProviderPager}). */
 export interface ProviderPager<Item> {
   /** The current page's records — `undefined` until the first load resolves. */
   items: Ref<Item[] | undefined>
-  /** The page being shown; provider page numbers start at 1. */
+  /** The page being shown, from 1. */
   page: Ref<number>
-  /** Total records across all pages, when the provider reported it. */
+  /** Total records across all pages, once it is known: at the last page, or from the start where the function pages by number. */
   total: ComputedRef<number | undefined>
-  /** Number of pages, when the provider reported it. */
+  /** Number of pages, once it is known: at the last page, or from the start where the function pages by number. */
   pageCount: ComputedRef<number | undefined>
   /** Whether a further page exists. */
   hasMore: ComputedRef<boolean>
@@ -716,7 +721,7 @@ export interface ProviderPager<Item> {
   next: () => Promise<void>
   /** Load the previous page (no-op on page 1). */
   previous: () => Promise<void>
-  /** Jump to a page number. */
+  /** Jump to a page: by cursor, as far as the one after the last page read. */
   goTo: (page: number) => Promise<void>
 }
 

@@ -1,8 +1,9 @@
 ---
 title: Keep people engaged
-description: "Lead new people to their first result with a welcome and a checklist, write to them at the right moment, tell them what's new, and let them go cleanly when they want to."
+description: "Lead new people to their first result with a welcome and a checklist, write to them at the right moment, tell them what's new, and let them cancel in one step."
 kind: how-to
 capability: auth
+playground: /playground/strips
 navigation:
   title: Overview
   icon: i-lucide-megaphone
@@ -20,7 +21,7 @@ Some messages answer what a person did: a code, a receipt, a strip that is ready
   :::
 
   :::card{icon="i-lucide-door-open" title="Handle cancellations" to="/docs/build/growth/engage/cancel-flow"}
-  One question, one offer, and a clean way out.
+  One question, one offer to stay, and the cancellation.
   :::
 ::
 
@@ -78,13 +79,13 @@ People see "2 of 4 done", a link for each open task, and a button to dismiss the
 |---|---|
 | `key` | The task's name in code. |
 | `label` | What people read. For [other languages](/docs/build/ui/customize/labels), give a label key such as `activation.photo`. |
-| `done` | The event that completes it: [one you record](/docs/build/auth/admin/audit-log#record-your-own-events), or [one of ours](/docs/reference/backend/events#backend-events). |
+| `done` | The event that completes it: [one you record](/docs/build/auth/admin/audit-log#record-your-own-events), or [one of the package's](/docs/reference/backend/events#backend-events). |
 | `to` | Where the link goes: a page of your app, or an `https:` address. |
 | `scope` | `'workspace'` counts the event for everyone in the workspace. Without it, each person does the task themselves. |
 
-Make the first task take a minute, and the last one the moment your app is worth it. Keep the list short: with each task more, fewer people finish.
+Make the first task one that takes a minute, and the last one the moment your app becomes useful. Keep the list short: with each task more, fewer people finish.
 
-A click never completes a task. Only an event that your server recorded does. A task whose event was never recorded stays open, so check the spelling of your own events. We check only the names of ours.
+A click never completes a task. Only an event that your server recorded does. A task whose event was never recorded stays open, so check the spelling of your own events. The package checks only the names of its own.
 
 The second `activation`, under `events`, names the event that counts as [activated in the funnel](/docs/build/growth/measure#name-your-activation-event).
 
@@ -121,9 +122,13 @@ const back = useReturnPath()
 </template>
 ```
 
-A step of yours is a slot with the same name. A slot named like one of ours replaces it. For full control, use `useOnboarding()`.
+A step of yours is a slot with the same name. A slot named like one of the four steps above replaces that step. For full control, use `useOnboarding()`.
 
-People see the welcome once, on the first day of their account. They can leave it at any time, and once they finish or skip it, it doesn't come back. If you require a [consent](/docs/build/auth/accounts/consents), that comes first. Someone who is accepting an invitation isn't interrupted. To turn the page off, set `backend.pages.welcome` to `false`.
+People see the welcome once, on the first day of their account. They can leave it at any time, and once they finish or skip it, it doesn't come back.
+
+- If you require a [consent](/docs/build/auth/accounts/consents), that comes first.
+- Someone who is accepting an invitation isn't interrupted.
+- To turn the page off, set `backend.pages.welcome` to `false`.
 
 ### Test the checklist
 
@@ -150,12 +155,12 @@ test('publishing a strip ticks the task', async () => {
 The ready-made emails and announcements keep these rules for you. If you send marketing in your own code, keep them yourself:
 
 - **Ask first.** Only write to people who opted into the [topic](/docs/build/email/preferences). Keep a record of when they did.
-- **Give a way out.** Every email has an unsubscribe link that works, the one-click header, and your postal address.
+- **Let people unsubscribe.** Every email has an unsubscribe link that works, the one-click header, and your postal address.
 - **Keep offers out of other mail.** A sign-in code, an invitation or a receipt never has an offer in it. After a payment or a cancellation, only people who opted in get marketing.
 - **Send less.** Set a weekly limit and quiet hours, and stop after six months without a click or a visit.
 - **Never write for a user.** People can share your app with friends themselves. The app doesn't email someone who didn't ask.
 
-[Follow email law](/docs/ship/compliance/email-law) names the laws behind these rules. It isn't legal advice. [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features) explains why they are our defaults.
+[Follow email law](/docs/ship/compliance/email-law) names the laws behind these rules. It isn't legal advice. [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features) explains why they are the defaults.
 
 ## Good to know
 
@@ -166,15 +171,15 @@ The ready-made emails and announcements keep these rules for you. If you send ma
 - The [tip after a day](/docs/build/growth/engage/lifecycle-emails#tell-it-what-happened) is an email of its own. It doesn't read this list.
 - People can even get a first result [before they sign up](/docs/build/ai/jobs/priority#guests).
 
+## Not included
+
+- **A contact list in the package.** Contacts and topics are at Resend, which handles unsubscribes too.
+- **A copy of your billing provider's emails.** The provider sends [receipts, renewals and failed payments](/docs/build/billing/events#who-emails-the-customer).
+- **A "best time to send".** Quiet hours keep mail out of the night. We know of no proof that guessing a perfect hour does more.
+
 ## Related
 
 - [Measure growth](/docs/build/growth/measure): how many people get to their first result.
 - [Send lifecycle emails](/docs/build/growth/engage/lifecycle-emails): a nudge for those who don't.
 - [Record and review activity](/docs/build/auth/admin/audit-log): record the events your tasks wait for.
 - [Replace a page](/docs/build/ui/customize/parts#replace-a-page): how a page of yours replaces the welcome.
-
-## Not included
-
-- **A contact list of our own.** Contacts and topics live at Resend, which handles unsubscribes too.
-- **A copy of your billing provider's emails.** [Receipts, renewals and failed payments](/docs/build/billing/events#who-emails-the-customer) stay there.
-- **A "best time to send".** Quiet hours keep mail out of the night. We know of no proof that guessing a perfect hour does more.

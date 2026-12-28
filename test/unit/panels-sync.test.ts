@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MOUNT, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MODELS, SITE_MOUNT, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
 import { routes as siteRoutes } from '../../website/backend/routes'
 import { MODULE_PAGES } from '../../website/shared/module-pages'
@@ -43,7 +43,7 @@ describe('the sync', () => {
   })
 
   it('keeps the site\'s own files in place, and writes none of them', () => {
-    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/personas.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
+    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/personas.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
     for (const file of own) {
       expect(existsSync(join(TARGET, file)), file).toBe(true)
       expect(OWNED.some(pattern => pattern.test(file)), file).toBe(true)
@@ -83,6 +83,13 @@ describe('the mount', () => {
     expect(site.split('\n').filter(line => line.startsWith('app.use(')).at(-1)).toBe(`app.use(${SITE_MOUNT.local})`)
     expect(read('website/backend/counter.ts')).toContain(`components.${SITE_MOUNT.local}`)
     expect(() => mountSiteComponents('export default 1\n')).toThrow(/app\.use/)
+  })
+
+  it('loads the try kit\'s prepared models beside Panels\' jobs, which have none', () => {
+    const template = read('templates/panels/backend/jobs.ts')
+    expect(template).not.toContain('tryModels')
+    expect(read('website/backend/jobs.ts')).toBe(addTryModels(template))
+    expect(addTryModels(template)).toContain(SITE_MODELS)
   })
 
   it('moves Panels\' pages and leaves the site\'s own where they are', () => {

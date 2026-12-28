@@ -35,7 +35,7 @@
  * - `strips`: its strips, in its workspace: `{ idea, status, captions,
  *   reportedBy }`. A `ready` one is drawn with the fixture panels
  *   (`fixtures/`) and announced through Panels' `app.strip_ready`
- *   notification; a `queued` one waits in line; `reportedBy` names the
+ *   notification; a `queued` one has no job, as one whose job is gone; `reportedBy` names the
  *   persona who reported it;
  * - `source`: its answer to "How did you hear about us?" (`friend`,
  *   `search`, `ai-assistant`, `social`, `podcast` or `other`).
@@ -75,7 +75,7 @@ export const PERSONAS = [
     label: 'Member',
     name: 'Milo Member',
     email: 'delivered+tryworkspacemember@resend.dev',
-    summary: 'A member of Acme: shares its plan, credits and strips, and cannot manage its billing or its members. Its strip waits in line.',
+    summary: 'A member of Acme: shares its plan, credits and strips, and cannot manage its billing or its members. Its strip stopped before it was drawn: Try again makes it a draft.',
     joins: { persona: 'owner', role: 'member' },
     strips: [{ idea: 'The office plant plots a takeover', status: 'queued' }],
   },

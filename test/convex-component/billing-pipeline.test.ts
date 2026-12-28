@@ -366,6 +366,129 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     expect(await balance()).toBe(100)
   })
 
+  describe('a plan left and taken again while its paid time runs', () => {
+    const plans = { ...catalog, credits: [...catalog.credits, { productId: 'prod_basic', meterId: 'credits', units: 20, source: 'plan' as const, rollover: false }] }
+    const spend = (units: number) => t.run(async (ctx) => {
+      const row = (await ctx.db.query('billingEntitlements').first())!
+      await ctx.db.patch('billingEntitlements', row._id, { meters: row.meters.map((meter: { balance: number, consumedUnits: number }) => ({ ...meter, consumedUnits: meter.consumedUnits + units, balance: meter.balance - units })) })
+    })
+    /** The subscription on `productId` from `at`, with the charge of the difference. `period`: a provider that starts a new period with the change. */
+    const change = async (id: string, productId: string, at: number, period: { currentPeriodStart: number, currentPeriodEnd: number } = { currentPeriodStart: T0, currentPeriodEnd: T0 + 30 * DAY }) => {
+      vi.setSystemTime(at)
+      await apply(`wh_${id}`, [
+        updated(subscription({ productId, ...period, updatedAt: at }), at),
+        paid(order({ id, productId, reason: 'subscription_update', amount: 10, periodStart: at, periodEnd: period.currentPeriodEnd, paidAt: at, updatedAt: at }), at),
+      ], { catalog: plans })
+      return balance()
+    }
+
+    test('comes back with what was left of its credits, however often the plan is switched', async () => {
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      await spend(70)
+      expect(await change('ord_a', 'prod_basic', T0 + 2 * DAY)).toBe(20)
+      expect(await change('ord_b', 'prod_pro', T0 + 3 * DAY)).toBe(30)
+      await spend(30)
+      expect(await change('ord_c', 'prod_basic', T0 + 4 * DAY)).toBe(20)
+      await spend(20)
+      for (const [flip, productId] of ['prod_pro', 'prod_basic', 'prod_pro', 'prod_basic'].entries()) expect(await change(`ord_flip_${flip}`, productId, T0 + (5 + flip) * DAY)).toBe(0)
+    })
+
+    test('grants nothing for its own charge landing after the next plan\'s: the plan the subscription is on keeps its credits', async () => {
+      await known('wh_1', subscription(), T0)
+      expect(await change('ord_a', 'prod_basic', T0 + 2 * DAY)).toBe(20)
+      await spend(5)
+      // The provider is asked first, and says the subscription is on the next plan.
+      const now = asRead(updated(subscription({ productId: 'prod_basic', updatedAt: T0 + 2 * DAY }), T0 + 2 * DAY))
+      expect((await apply('wh_late', [paid(order(), T0)], { catalog: plans, reads: [now] })).outcomes).toEqual(['applied'])
+      expect([await balance(), await openGrants()]).toEqual([15, [['order:polar:ord_a:credits', 20]]])
+    })
+
+    test('does so after a plan that has no credits of its own, which leaves the balance as it is', async () => {
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      await spend(100)
+      for (const [flip, productId] of ['prod_plain', 'prod_pro', 'prod_plain', 'prod_pro'].entries()) expect(await change(`ord_flip_${flip}`, productId, T0 + (2 + flip) * DAY)).toBe(0)
+      expect((await openGrants()).map(([, units]) => units)).toEqual([100])
+    })
+
+    test('leaves none of the credits of the plan in between, where its own roll over and so are still there', async () => {
+      const rolling = { ...plans, credits: plans.credits.map(credit => credit.productId === 'prod_pro' ? { ...credit, rollover: true } : credit) }
+      await apply('wh_1', [updated(subscription(), T0), paid(order(), T0)], { catalog: rolling, reads: [asRead(updated(subscription(), T0))] })
+      expect(await balance()).toBe(100)
+      const to = async (id: string, productId: string, day: number) => {
+        const at = T0 + day * DAY
+        vi.setSystemTime(at)
+        await apply(`wh_${id}`, [updated(subscription({ productId, updatedAt: at }), at), paid(order({ id, productId, reason: 'subscription_update', amount: 10, periodStart: at, paidAt: at, updatedAt: at }), at)], { catalog: rolling })
+        return balance()
+      }
+      expect(await to('ord_a', 'prod_basic', 2)).toBe(120)
+      expect(await to('ord_b', 'prod_pro', 3)).toBe(100)
+      expect(await to('ord_c', 'prod_basic', 4)).toBe(120)
+      expect(await to('ord_d', 'prod_pro', 5)).toBe(100)
+    })
+
+    test('does so where the change starts a new period too, and is granted whole once the time it was paid for is over', async () => {
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      await spend(100)
+      const from = (day: number) => ({ currentPeriodStart: T0 + day * DAY, currentPeriodEnd: T0 + (day + 30) * DAY })
+      expect(await change('ord_a', 'prod_basic', T0 + 2 * DAY, from(2))).toBe(20)
+      expect(await change('ord_b', 'prod_pro', T0 + 3 * DAY, from(3))).toBe(0)
+      expect(await change('ord_c', 'prod_basic', T0 + 4 * DAY, from(4))).toBe(20)
+      expect(await change('ord_d', 'prod_pro', T0 + 33 * DAY, from(33))).toBe(100)
+    })
+
+    test('is granted whole by the renewal after it', async () => {
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      await spend(100)
+      await change('ord_a', 'prod_basic', T0 + 2 * DAY)
+      expect(await change('ord_b', 'prod_pro', T0 + 3 * DAY)).toBe(0)
+      const at = T0 + 30 * DAY
+      vi.setSystemTime(at)
+      const next = { currentPeriodStart: at, currentPeriodEnd: at + 30 * DAY }
+      await apply('wh_next', [updated(subscription({ ...next, updatedAt: at }), at), paid(order({ id: 'ord_next', reason: 'subscription_cycle', periodStart: at, periodEnd: at + 30 * DAY, paidAt: at, updatedAt: at }), at)], { catalog: plans })
+      expect(await balance()).toBe(100)
+    })
+
+    test('gives its credits back with a refund of the order that paid for them', async () => {
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      await spend(40)
+      await change('ord_a', 'prod_basic', T0 + 2 * DAY)
+      expect(await change('ord_b', 'prod_pro', T0 + 3 * DAY)).toBe(60)
+      await apply('wh_refund', [refunded(refund(), T0 + 4 * DAY)], { catalog: plans })
+      expect(await balance()).toBe(0)
+      // Refunded, the plan has nothing left to come back with.
+      await change('ord_c', 'prod_basic', T0 + 5 * DAY)
+      expect(await change('ord_d', 'prod_pro', T0 + 6 * DAY)).toBe(0)
+    })
+
+    test('gives back the same share with a refund in part, whether it comes before the plan is left or after it is back', async () => {
+      const half = (at: number) => apply(`wh_half_${at}`, [refunded(refund({ amount: 500 }), at)], { catalog: plans })
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      await spend(40)
+      await change('ord_a', 'prod_basic', T0 + 2 * DAY)
+      expect(await change('ord_b', 'prod_pro', T0 + 3 * DAY)).toBe(60)
+      // Half of the 100 the order bought, not of the 60 that were left.
+      await half(T0 + 4 * DAY)
+      expect(await balance()).toBe(10)
+      // Left and taken again once more, the share stays what it was.
+      await change('ord_c', 'prod_basic', T0 + 5 * DAY)
+      expect(await change('ord_d', 'prod_pro', T0 + 6 * DAY)).toBe(10)
+    })
+
+    test('a trial that ends early is no such change: its first payment grants the plan whole', async () => {
+      await known('wh_1', subscription({ status: 'trialing', trialEnd: T0 + 14 * DAY, currentPeriodEnd: T0 + 14 * DAY }), T0, [paid(order({ amount: 0, periodEnd: T0 + 14 * DAY }), T0)])
+      await spend(100)
+      expect(await change('ord_paid', 'prod_pro', T0 + 3 * DAY, { currentPeriodStart: T0 + 3 * DAY, currentPeriodEnd: T0 + 33 * DAY })).toBe(100)
+    })
+  })
+
+  test('a renewal that also bills the month that ended grants the new month', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const at = T0 + 30 * DAY
+    // Its lines: the new month, and the last one's usage past the balance.
+    await apply('wh_2', [updated(subscription({ currentPeriodStart: at, currentPeriodEnd: at + 30 * DAY, updatedAt: at }), at), paid(order({ id: 'ord_2', reason: 'subscription_cycle', amount: 1500, periodStart: T0, periodEnd: at + 30 * DAY, paidAt: at }), at)])
+    expect(await openGrants()).toEqual([['order:polar:ord_2:credits', 100]])
+  })
+
   // Decided 2026-12-08: a prorated change from the month to the year grants the year's credits in full, and what is left of the month's lapses, on every provider.
   test.each(['polar', 'stripe', 'dodo', 'creem'] as const)('%s: a prorated upgrade to the year grants the year\'s credits in full; the month\'s leftover lapses', async (provider) => {
     await known('wh_1', subscription(), T0, [paid(order(), T0, provider)], provider)

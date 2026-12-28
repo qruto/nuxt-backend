@@ -1,5 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ auth: true })
+useSeoMeta({ title: 'Notifications' })
 </script>
 
 <template>

@@ -201,6 +201,20 @@ function localAdminKey(deployment) {
 }
 
 /**
+ * What the dev server needs to sign in as a persona in one click: the local
+ * deployment's log, which echoes each sign-in code, and the key that reads
+ * it. Nothing where the app is served beyond this machine (`--lan`,
+ * `--tailscale`), or where the key is not in the checkout: an
+ * administrator's code then stays in the terminal.
+ */
+export function signInEnv(served, env = websiteEnv(), key = localAdminKey(env.CONVEX_DEPLOYMENT ?? '')) {
+  const { hostname } = new URL(served)
+  const ports = localPorts(env)
+  if (!key || !ports || !(hostname === 'localhost' || hostname.endsWith('.localhost'))) return {}
+  return { TRY_KIT_DEPLOYMENT_URL: `http://127.0.0.1:${ports.cloud}`, TRY_KIT_ADMIN_KEY: key }
+}
+
+/**
  * What answers on the local deployment's port: `'ours'`, `'down'`
  * (nothing), or `'foreign'`, another local deployment that refuses this
  * one's admin key. Two checkouts each given an anonymous deployment on the

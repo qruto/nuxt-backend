@@ -202,9 +202,12 @@ describe('the fake provider\'s discounts, as the provider keeps them', () => {
     const first = await checkoutsCreate({ products: [product('credits500')], externalCustomerId: 'org_1', discountId })
     expect(first.ok && first.value.discountAmount).toBe(500)
     await fake.handle(new Request(`${first.ok ? first.value.url : ''}/pay`, { method: 'POST', headers: { 'origin': BASE, 'content-type': 'application/x-www-form-urlencoded' } }))
-    // The same customer again: refused at checkout, as the provider does.
+    // The same customer again: the checkout opens, as the provider's does, and is refused at its next update or its payment.
     const second = await checkoutsCreate({ products: [product('credits500')], externalCustomerId: 'org_1', discountId })
-    expect(second.ok).toBe(false)
+    expect(second.ok).toBe(true)
+    const { clientSecret } = Object.values(fake.state.checkouts).at(-1)!
+    const update = await polarCall('PATCH', `checkouts/client/${clientSecret}`, {})
+    expect(update).toMatchObject({ ok: false, error: { statusCode: 422 } })
     // Another customer, in a currency the discount names no amount in: refused too.
     fake.state.discounts[discountId]!.maxRedemptionsPerCustomer = null
     fake.state.discounts[discountId]!.amounts = { eur: 400 }

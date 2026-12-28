@@ -171,6 +171,23 @@ describe('a flow a billing event starts', () => {
     expect(await runsOf(keen.userId)).toEqual(['winBack#0:stopped(billing.subscription_created)', 'winBack#1:stopped(billing.subscription_created)'])
   })
 
+  // An app with `billTo: 'user'` records an account's billing with the account as the event's subject, and no flow heard of it.
+  test('reaches an account billed on its own, whose events name it as their subject', async () => {
+    const keen = await account('keen')
+    await join(keen, 'offers')
+    const record = (type: string, data: Record<string, string | number>) => t.mutation(api.audit.record, { event: { type, subjectId: keen.userId, targetId: 'sub_1', data } })
+    for (let paid = 0; paid < 3; paid++) {
+      expect(await runsOf(keen.userId)).toEqual([])
+      await record('billing.order_paid', { amount: 900, currency: 'usd', interval: 'month' })
+    }
+    expect(await runsOf(keen.userId)).toEqual([expect.stringContaining('annualSwitch#0')])
+    await record('billing.subscription_canceled', { productId: 'p', reason: 'too_expensive' })
+    await record('billing.subscription_revoked', { productId: 'p' })
+    await after(7 * DAY)
+    expect(sent).toContain(`lifecycle.win_back → ${keen.email}`)
+    expect(payloads).toContainEqual({ reason: 'too_expensive' })
+  })
+
   test('a win-back carries the cancellation reason to its automation', async () => {
     const keen = await account('keen')
     await join(keen, 'offers')

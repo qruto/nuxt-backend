@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, queryGeneric, type FunctionReference, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
@@ -254,8 +255,61 @@ describe('templates/panels/backend', () => {
     expect(await strip(ada, id)).toMatchObject({ idea: 'A cat learns to surf', status: 'draft' })
     expect(await strip(grace, id)).toBeNull()
     expect(await grace.query(fn<'query'>('strips:list'), {})).toEqual([])
+    // An address with a mistake in it reads as no strip, not as an error.
+    expect(await strip(ada, 'not-a-strip')).toBeNull()
     // Nor can another workspace start it.
     expect(await refusal(grace.mutation(fn<'mutation'>('strips:generate'), { id }))).toMatchObject({ code: 'forbidden' })
+  })
+
+  test('a search finds a strip by the words of its idea, in its own workspace, and never a hidden one', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const surf = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'The last bus on the moon' })
+    await grace.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat bakes bread' })
+    const find = async (as: typeof ada, query: string) => (await as.query(fn<'query'>('strips:find'), { query }) as { idea: string }[]).map(each => each.idea)
+    expect(await find(ada, 'cat')).toEqual(['A cat learns to surf'])
+    expect(await find(grace, 'cat')).toEqual(['A cat bakes bread'])
+    expect(await find(grace, 'moon')).toEqual([])
+    await t.run(async ctx => await ctx.db.patch(surf as never, { hidden: true } as never))
+    expect(await find(ada, 'cat')).toEqual([])
+  })
+
+  test('hidden strips take no place among a search\'s results', async () => {
+    const ada = await asUser(t)
+    const seen = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await t.run(async (ctx) => {
+      const { _id, _creationTime, ...row } = await ctx.db.get(seen as never) as Record<string, unknown>
+      for (let i = 0; i < 60; i++) await ctx.db.insert('strips' as never, { ...row, hidden: true } as never)
+    })
+    const found = await ada.query(fn<'query'>('strips:find'), { query: 'cat' }) as { _id: string }[]
+    expect(found.map(each => each._id)).toEqual([seen])
+  })
+
+  test('the launch offer\'s code takes 20% off Studio\'s monthly price for 3 months, and leaves the yearly one', async () => {
+    const ada = await asUser(t)
+    const { promotion, plans } = await ada.query(fn<'query'>('backend:getPricing'), { discount: 'PANELS20' }) as { promotion?: unknown, plans: Array<{ key: string, prices: Record<string, { promotion?: unknown }> }> }
+    expect(promotion).toMatchObject({ percentOff: 20, months: 3 })
+    const studio = plans.find(plan => plan.key === 'studio')
+    expect(studio?.prices.month?.promotion).toEqual({ amount: 960, off: 240 })
+    expect(studio?.prices.year?.promotion).toBeUndefined()
+  })
+
+  test('every discount the backend gives by itself is in the catalog', () => {
+    // backend.ts names them for the offers to stay and the invited friend; a name the catalog lacks gives nothing, silently.
+    const given = [...readFileSync('templates/panels/backend/backend.ts', 'utf8').matchAll(/discount: '(\w+)'/g)].map(([, key]) => key!)
+    expect(given.length).toBeGreaterThan(1)
+    expect(Object.keys(catalogDefinition.discounts ?? {})).toEqual(expect.arrayContaining(given))
+  })
+
+  test('the first strip ticks the checklist\'s first task, for the one who started it', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const done = async (as: typeof ada) => (await as.query(fn<'query'>('backend:getActivation'), {}) as { tasks: { key: string, done: boolean }[] }).tasks.filter(task => task.done).map(task => task.key)
+    expect(await done(ada)).toEqual([])
+    await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' })
+    expect(await done(ada)).toEqual(['start'])
+    expect(await done(grace)).toEqual([])
   })
 
   test('an idea of the wrong length is refused on its field', async () => {
@@ -341,6 +395,24 @@ describe('templates/panels/backend', () => {
     expect(await stored(panel)).toBe(false)
     // A draft has no job to retry.
     expect(await refusal(ada.mutation(fn<'mutation'>('strips:retry'), { id }))).toMatchObject({ code: 'invalid_input', data: { reason: 'not_stopped' } })
+  })
+
+  test('a queued strip with no job at all can be drawn again', async () => {
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'queued' } as never))
+    await ada.mutation(fn<'mutation'>('strips:retry'), { id })
+    expect(await strip(ada, id)).toMatchObject({ status: 'draft', panels: [] })
+  })
+
+  test('the list and the search show each strip\'s pictures', async () => {
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const imageId = await storeImage(ada.workspaceId)
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready', panels: [{ imageId, caption: 'Surf' }] } as never))
+    const shown = [{ _id: id, panels: [{ caption: 'Surf', url: expect.stringMatching(/^https?:/) }] }]
+    expect(await ada.query(fn<'query'>('strips:list'), {})).toMatchObject(shown)
+    expect(await ada.query(fn<'query'>('strips:find'), { query: 'cat' })).toMatchObject(shown)
   })
 
   test('a panel saved twice is one panel, and one announcement', async () => {

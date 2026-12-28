@@ -1,6 +1,6 @@
 ---
 title: Accounts
-description: "What people manage about their own account at /profile and /security: name, language and email choices, a new email address, passkeys, signed-in devices, alerts about new devices and an authenticator app."
+description: "Let people manage their own account at /profile and /security. They change their name, language, email choices and address, and look after their passkeys, signed-in devices, sign-in alerts and authenticator app."
 kind: how-to
 capability: auth
 playground: /playground/profile
@@ -32,7 +32,7 @@ definePageMeta({ auth: true })
 
 ### Name and avatar
 
-To save them from a form of your own, call `updateProfile` with the fields that changed:
+To save a name or an avatar from a form of your own, call `updateProfile` with the fields that changed:
 
 ```vue [app/components/NameField.vue]
 <script setup lang="ts">
@@ -50,19 +50,19 @@ const name = ref(user.value?.name ?? '')
 </template>
 ```
 
-It takes `name`, `image` and `locale`. It never changes the email address, which needs [proof of both mailboxes](#a-new-email-address).
+`updateProfile` takes `name`, `image` and `locale`. It never changes the email address, which needs [proof of both mailboxes](#a-new-email-address).
 
 ### Language
 
-Each account has a language, and the package writes its emails in it. Sign-up takes it from the sign-in page. If your app uses `@nuxtjs/i18n` with two or more languages, `/profile` shows a language picker, and switching language anywhere in the app updates the account. Without it, save one yourself with `updateProfile({ locale: 'de' })` ([Email languages](/docs/build/email/templates#the-recipients-language)).
+Each account has a language, and the package writes its emails in it. Sign-up takes it from the sign-in page. If your app uses `@nuxtjs/i18n` with two or more languages, `/profile` shows a language picker, and switching language anywhere in the app updates the account. Without `@nuxtjs/i18n`, save the language yourself with `updateProfile({ locale: 'de' })` ([Email languages](/docs/build/email/templates#the-recipients-language)).
 
 ### Email choices
 
-`/profile` also lists the kinds of email and notification your app sends, each with a checkbox. It appears once your app has any to choose from ([Let people choose their emails](/docs/build/email/preferences)).
+`/profile` also lists the kinds of email and notification your app sends, each with a checkbox. The list appears once your app has any to choose from ([Let people choose their emails](/docs/build/email/preferences)).
 
 ### A new email address
 
-The person enters a code from their current address, then one from the new address. So nobody can move an account by getting into just one of the mailboxes. `<ProfileSettings>` does this already. For a form of your own, `useEmailChange()` takes you through it:
+The person enters a code from their current address, then one from the new address. So nobody can move an account by getting into only one of the mailboxes. `<ProfileSettings>` does this already. For a form of your own, `useEmailChange()` runs the same steps:
 
 ```ts
 const change = useEmailChange({ onChanged: email => console.info(`Now ${email}`) })
@@ -107,7 +107,7 @@ definePageMeta({ auth: true })
 
 The sections are `passkeys`, `two-factor`, `sessions`, `alerts` and `danger`, which signs this browser out. The full page also shows the account's last year of activity, and lets people [export or delete their account](/docs/build/auth/accounts/data).
 
-Behind each section is a composable:
+For markup of your own, use the composable behind each section.
 
 ### Signed-in devices
 
@@ -130,11 +130,11 @@ const { sessions, current, revoke, revokeOthers } = useSessions()
 </template>
 ```
 
-`session.device` is a label such as `Chrome · macOS`. The list holds up to 100 sessions, and `sessions` is `undefined` while it loads. Signing out a device never asks for a recent sign-in, so it works even when the person is in a hurry.
+`session.device` is a label such as `Chrome · macOS`. The list holds up to 100 sessions, and `sessions` is `undefined` while it loads. Signing out a device never asks for a recent sign-in, so a worried person can do it at once.
 
 ### Sign-in alerts
 
-When an account signs in from a device it hasn't used before, the person gets an email and an [in-app notification](/docs/build/email/notifications), and it shows on `/security` with a button to sign that device out. It is on by default and needs no setup.
+When an account signs in from a device it hasn't used before, the person gets an email and an [in-app notification](/docs/build/email/notifications). The sign-in also shows on `/security`, with a button to sign that device out. Alerts are on by default and need no setup.
 
 - **The first device sends nothing,** and neither does an administrator's visit.
 - **A device counts as known for a year** after it was last used, even if its session expired. Someone who comes back after a longer break gets an alert.
@@ -145,7 +145,7 @@ When an account signs in from a device it hasn't used before, the person gets an
 The package recognizes a device by its browser, system and network, and stores only a keyed hash of them. A browser update or a new network can make a known device look new, and a careful attacker can imitate one. So an alert is a reason to look, not proof.
 ::
 
-`useSignInAlerts()` gives you the alerts for your own markup. `bind` carries the attributes, and `sentence(alert)` the translated text:
+`useSignInAlerts()` gives you the alerts for your own markup. `bind` holds the attributes of each element, and `sentence(alert)` returns the translated text:
 
 ```vue [app/components/SignInAlerts.vue]
 <script setup lang="ts">
@@ -162,7 +162,7 @@ const { alerts, bind, sentence, canSignOut, labels } = useSignInAlerts()
 </template>
 ```
 
-Your own code can react too. Each alert is the event `auth.new_device` on the activity trail, and the `event:recorded` hook hears of it ([Hear of every event](/docs/build/auth/admin/audit-log#hear-of-every-event)).
+Your own code can react too. Each alert is the event `auth.new_device` on the activity trail, and the `event:recorded` hook runs for it ([Hear of every event](/docs/build/auth/admin/audit-log#hear-of-every-event)).
 
 ### Passkeys
 
@@ -186,7 +186,7 @@ const { withReauthentication } = useReauthentication()
 </template>
 ```
 
-`<AppShell>` brings the dialog that asks. On a page outside it, add `<ReauthenticateDialog />` ([Ask in the UI](/docs/build/auth/access/step-up#ask-in-the-ui)). The actions reject when they fail, and also when the person closes the browser's passkey prompt.
+`<AppShell>` includes the dialog that asks. On a page outside it, add `<ReauthenticateDialog />` ([Ask in the UI](/docs/build/auth/access/step-up#ask-in-the-ui)). The actions reject when they fail, and also when the person closes the browser's passkey prompt.
 
 `capabilities` says what this browser can do with passkeys. Use it to hide a button that can't work: `capabilities?.passkeyPlatformAuthenticator !== false`.
 
@@ -208,9 +208,13 @@ Show the recovery code and tell the person to save it. It appears once, and the 
 
 People can add a second step after the email code: a six-digit code from an authenticator app. Signing in with a passkey skips it, because a passkey already checks both the device and the person. `useTwoFactor()` runs the setup:
 
-1. `start()` fills `pendingSetup` with a `totpURI` to show as a QR code, the `secret` to type by hand, and ten `backupCodes`, which are shown once. The link holds the secret, so draw the QR code in the browser, as `<SecuritySettings>` does, and never send the link to a service that draws one.
+1. `start()` fills `pendingSetup` with a `totpURI` to show as a QR code, the `secret` to type by hand, and ten `backupCodes`, which are shown once.
 2. `confirm(code)` checks the first code from the app and turns the step on. Until then, sign-in doesn't change.
 3. `disable()` turns it off, and `regenerateBackupCodes()` replaces the backup codes.
+
+::warning
+`totpURI` contains the secret. Draw the QR code in the browser, as `<SecuritySettings>` does, and never send the link to a service that draws one.
+::
 
 `enabled` says whether it is on. `start`, `disable` and `regenerateBackupCodes` need a recent sign-in. The secret and the backup codes are stored encrypted.
 
@@ -218,7 +222,7 @@ At sign-in, the person has ten minutes to enter the code, and can skip this step
 
 ### Change the security page
 
-`<SecuritySettings>` has slots for every section (`passkeys`, `two-factor`, `sessions`, `alerts`, `danger`, `footer`) and for one row (`passkey`, `session`). Pass `confirm` to use your own "are you sure" dialog before a passkey is removed. Its words are the `security` [labels](/docs/build/ui/customize/labels), and each section is a [part you can swap](/docs/build/ui/customize/parts). [Account components](/docs/reference/components/account#securitysettings) lists its events.
+`<SecuritySettings>` has slots for every section (`passkeys`, `two-factor`, `sessions`, `alerts`, `danger`, `footer`) and for one row (`passkey`, `session`). Pass `confirm` to use your own "are you sure" dialog before a passkey is removed. The component's words are the `security` [labels](/docs/build/ui/customize/labels), and each section is a [part you can swap](/docs/build/ui/customize/parts). [Account components](/docs/reference/components/account#securitysettings) lists its events.
 
 ### What the security page refuses
 

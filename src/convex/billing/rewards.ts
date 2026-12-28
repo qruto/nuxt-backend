@@ -40,8 +40,8 @@ export interface BillingRewards {
   fn: PackagedBuilders
   /** The billing entity that owns an order's customer: the workspace's owner, or the account itself. */
   ownerOf: (ctx: RunQueryCtx, entityId: string) => Promise<string | null>
-  /** Where a person's rewards land: their own billing entity (their personal workspace, or the account itself) and the address it is billed to. `null` for an account that is gone or banned. */
-  recipientOf: (ctx: RunQueryCtx, userId: string) => Promise<RewardRecipient | null>
+  /** Where a person's rewards land: their own billing entity (their personal workspace, else one they own, or the account itself) and the address it is billed to. `null` for an account that is gone or banned, `no_workspace` for one that owns none now. */
+  recipientOf: (ctx: RunQueryCtx, userId: string) => Promise<RewardRecipient | 'no_workspace' | null>
   /** Whether an order is paid and has no refund against it, by the records. */
   orderIsSound: (ctx: RunQueryCtx, orderId: string) => Promise<boolean>
   /** Grant a credit pack's credits at no cost, from the ledger, once per referral. */
@@ -78,8 +78,8 @@ export function createRewards(
     const user = await ctx.runQuery(findOne, { model: 'user', where: [{ field: '_id', value: userId }] }) as { email?: string, banned?: boolean | null } | null
     if (!user?.email || user.banned) return null
     if (billTo === 'user') return { userId, entityId: userId, email: user.email.toLowerCase() }
-    const entityId = await ctx.runQuery(components.backend.gifts.personalEntity, { userId })
-    return entityId ? { userId, entityId, email: user.email.toLowerCase() } : null
+    const entityId = await ctx.runQuery(components.backend.gifts.personalEntity, { userId, orOwned: true })
+    return entityId ? { userId, entityId, email: user.email.toLowerCase() } : 'no_workspace'
   }
 
   const orderIsSound: BillingRewards['orderIsSound'] = async (ctx, orderId) => {

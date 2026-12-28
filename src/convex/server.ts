@@ -19,7 +19,7 @@ import type { Ai, AiComponents, SetupAiConfig } from './ai/config.js'
 import { defineJobQueue, type JobEnd, type JobQueue, type JobQueueOptions } from './ai/jobs/api.js'
 import type { QueueOptions } from './ai/jobs/queue.js'
 import { setupAi } from './ai/setup.js'
-import { type Account, type AccountComponents, setupAccount } from './auth/account/index.js'
+import { type Account, type AccountComponents, setupAccount, type SetupAccountOptions } from './auth/account/index.js'
 import { moderationProcessorsOf } from './auth/account/legal.js'
 import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index.js'
 import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
@@ -108,14 +108,15 @@ export interface BackendHooks {
    */
   'user:created'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
   /**
-   * After an account is deleted. Make what it erases safe to run again.
+   * After an account is deleted, whoever deletes it: the person, once the
+   * grace period ends, an administrator, or your own server code.
    *
    * @guarantee
-   * - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete`
-   * - Delivery: once per deletion
-   * - Order: after the account is deleted
-   * - When it throws: the deletion request fails; the account is already deleted
-   * - Idempotency: make the erasure safe to run again, by `user.id`
+   * - Runs: in the account's erasure, in the background (an action ctx)
+   * - Delivery: once per deletion, and again when it throws
+   * - Order: after the providers' records and your own `account.sources` are erased
+   * - When it throws: retried five times with a growing wait, then logged as `account.erasure_failed` and tried again hours later, with no `name`; the deletion stands
+   * - Idempotency: make it safe to run again, by `user.id`
    */
   'user:deleted'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
   /**
@@ -491,10 +492,9 @@ function inWorkspaceRoom<Event extends { workspace: { id: string } }>(
 }
 
 /** The hooks auth calls in its own requests; one left out leaves auth its default. */
-function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onUserDeleted' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
+function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
   const named: Record<string, unknown> = {
     onUserCreated: heard(hooks['user:created']),
-    onUserDeleted: heard(hooks['user:deleted']),
     onWorkspaceCreated: heard(hooks['workspace:created']),
     onMemberAdded: heard(hooks['member:added']),
     onWorkspaceDeleted: inWorkspaceRoom(presence, hooks['workspace:deleted'], (ctx, room) => presence!.removeRoom(ctx, room)),
@@ -620,7 +620,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(hooks) } as SetupBillingConfig) : undefined
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
-  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter })
+  const onUserDeleted = heard(hooks['user:deleted']) as SetupAccountOptions['onUserDeleted']
+  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...(onUserDeleted ? { onUserDeleted } : {}) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
   const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })

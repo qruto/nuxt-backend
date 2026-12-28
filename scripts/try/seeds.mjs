@@ -146,13 +146,14 @@ export const SEEDS = [
 /**
  * Fill Panels' canned-idea cache through its internal entry, as the admin
  * console's Demo tab does: a free job per idea not drawn yet, the app's own.
- * Its models are real, so it runs only when the deployment holds an AI
- * gateway key; a refusal (the `pause_ai` switch, the spend limit) is said
- * and leaves the rest seeded.
+ * It runs only when the deployment holds an AI gateway key, so the cache
+ * never keeps the prepared pictures (website/backend/tryModels.ts) unasked.
+ * A refusal (the `pause_ai` switch, the spend limit) is said and leaves the
+ * rest seeded.
  */
 async function fillCannedCache(context) {
   if (!context.ai) {
-    context.log('Canned ideas: not drawn, with no AI_GATEWAY_API_KEY. Add one to the root .env.local, or draw them later from the admin console\'s Demo tab.')
+    context.log('Canned ideas: not drawn, with no AI_GATEWAY_API_KEY. The admin console\'s Demo tab draws them, with prepared pictures until the root .env.local has a key.')
     return
   }
   try {

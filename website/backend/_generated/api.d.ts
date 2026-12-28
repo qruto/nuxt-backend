@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as activation from "../activation.js";
 import type * as backend from "../backend.js";
 import type * as counter from "../counter.js";
 import type * as crons from "../crons.js";
@@ -18,6 +19,7 @@ import type * as personas from "../personas.js";
 import type * as presence from "../presence.js";
 import type * as routes from "../routes.js";
 import type * as strips from "../strips.js";
+import type * as tryModels from "../tryModels.js";
 
 import type {
   ApiFromModules,
@@ -26,6 +28,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  activation: typeof activation;
   backend: typeof backend;
   counter: typeof counter;
   crons: typeof crons;
@@ -36,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   presence: typeof presence;
   routes: typeof routes;
   strips: typeof strips;
+  tryModels: typeof tryModels;
 }>;
 
 /**

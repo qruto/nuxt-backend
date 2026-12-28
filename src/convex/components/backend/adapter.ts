@@ -7,7 +7,7 @@ import { mutationGeneric, type RegisteredMutation, type RegisteredQuery } from '
 import { ACCOUNT_FIELDS, PASSKEY_ONLY_PLUGIN, SESSION_FIELDS } from '../../auth/plugins.js'
 import { CLIENT_ADDRESS_PLUGIN_ID } from '../../auth/client-address.js'
 import { SECRET_ROTATION_PLUGIN_ID } from '../../auth/secret-rotation.js'
-import { TWO_FACTOR_STEP_PLUGIN_ID } from '../../auth/two-factor.js'
+import { REAUTHENTICATION_PLUGIN_ID, TWO_FACTOR_STEP_PLUGIN_ID } from '../../auth/two-factor.js'
 import type { MutationCtx } from './_generated/server.js'
 import { signingKey } from './keys.js'
 import { authSchema as schema } from './schema.js'
@@ -43,6 +43,8 @@ const options: BetterAuthOptions = {
     twoFactor(),
     // Its second step after a sign-in code: no tables.
     { id: TWO_FACTOR_STEP_PLUGIN_ID },
+    // The same step when it confirms a session: no tables.
+    { id: REAUTHENTICATION_PLUGIN_ID },
     // Passkey-only accounts: the account's switch and recovery code, the recovery session's mark.
     { id: PASSKEY_ONLY_PLUGIN.id, schema: PASSKEY_ONLY_PLUGIN.schema },
     // The AUTH_SECRET rotation's cookie re-signing: no tables.

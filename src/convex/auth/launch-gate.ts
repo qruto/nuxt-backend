@@ -160,13 +160,16 @@ export async function codeRequestBudget<DM extends GenericDataModel>(runtime: Au
  * The address a code check is for, when it is a sign-in code check of an
  * address with no account (the only one the launch phase and the minimum
  * age ask anything of), with the code typed; `null` for any other request.
+ * The address is spelled as the route and its limit spell it, lower-cased
+ * and no more: trimmed here alone, a padded one would have its code checked
+ * by an answer that spends no attempt.
  */
 export async function newAddressCheck<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, request: AuthHookCtx): Promise<{ address: string, otp: unknown } | null> {
   const ctx = asMutationCtx(runtime?.ctx)
   if (request.path !== SIGN_IN_PATH || !ctx) return null
   const { email, otp } = bodyOf(request)
   if (typeof email !== 'string' || !email) return null
-  const address = email.trim().toLowerCase()
+  const address = email.toLowerCase()
   return runtime?.userExists && await runtime.userExists(ctx, address) ? null : { address, otp }
 }
 

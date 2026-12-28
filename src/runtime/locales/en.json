@@ -211,6 +211,12 @@
       "code": "Verification code",
       "verify": "Confirm",
       "verifying": "Confirming…",
+      "twoFactorIntro": "Enter the 6-digit code from your authenticator app.",
+      "twoFactorBackupIntro": "Enter one of the backup codes you saved when you turned on the authenticator app. Each works once.",
+      "twoFactorCode": "Authentication code",
+      "twoFactorBackupCode": "Backup code",
+      "twoFactorUseBackup": "Use a backup code instead",
+      "twoFactorUseApp": "Use the authenticator app instead",
       "back": "Back",
       "cancel": "Cancel"
     },

@@ -21,9 +21,9 @@
     /* Package default: the three-signal vocabulary, not a brand colour. Green
        is "go", so it is both the accent (primary actions, focus rings) and the
        ok tone; yellow warns; red is the error. Each fixed colour is a
-       `light-dark()` pair lifted from the website's house ramps (green; amber,
-       which carries the yellow; red) at 500 for light pages and 400 for dark
-       ones, so the same signal reads as text on either background.
+       `light-dark()` pair: a deep shade for light pages, and the lit signal
+       the website shows too for dark ones, so the same signal reads as text
+       on either background.
 
        The components never set `color-scheme`: the app owns it. Declare
        `color-scheme: light dark` (or `dark`) on the app root and every pair

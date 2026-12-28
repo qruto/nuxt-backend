@@ -34,7 +34,7 @@ You need none of this on the first day. Take each part when its moment comes: a 
   :::
 
   :::card{icon="i-lucide-gift" title="Send, receive and manage gifts" to="/docs/build/growth/offers/gifts"}
-  Credits that one person buys for another.
+  Credits or a plan that one person buys for another.
   :::
 
   :::card{icon="i-lucide-calendar-heart" title="Gift a plan as a pass" to="/docs/build/growth/offers/plan-passes"}
@@ -62,7 +62,7 @@ You need none of this on the first day. Take each part when its moment comes: a 
   :::
 
   :::card{icon="i-lucide-door-closed" title="Handle cancellations" to="/docs/build/growth/engage/cancel-flow"}
-  One question, one offer, and a clean way out.
+  One question, one offer to stay, and the cancellation.
   :::
 ::
 
@@ -77,10 +77,4 @@ You need none of this on the first day. Take each part when its moment comes: a 
 
 ## The rules they keep
 
-- **Offers** show their real end date and the regular price.
-- **Sharing** says openly that the sharer gains from it. Your app never emails a stranger for a user.
-- **Marketing email** goes only to people who opted in, has a way out, and stops after six months of silence.
-- **Cancelling** takes one step. An offer to stay is one extra step that people can skip.
-- **Gifts and rewards** are credits or time, never money.
-
-[Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features) says why. [Subscription law](/docs/ship/compliance/subscriptions) and [email law](/docs/ship/compliance/email-law) name the laws behind them. This is not legal advice: check what applies where you sell.
+Offers show their real end date, marketing goes only to people who asked for it, and cancelling takes one step. [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features) has the whole list. [Subscription law](/docs/ship/compliance/subscriptions) and [email law](/docs/ship/compliance/email-law) name the laws behind them. This is not legal advice: check what applies where you sell.

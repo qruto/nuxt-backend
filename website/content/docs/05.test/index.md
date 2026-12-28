@@ -1,6 +1,6 @@
 ---
 title: Test your app
-description: "Which test fits which change: functions in memory, pages over a mock backend, the real app in a browser, and a load test before launch."
+description: "Pick the test that fits your change, from functions in memory to the real app in a browser and a load test before launch."
 kind: how-to
 capability: tools
 related:
@@ -30,7 +30,7 @@ Two commands check what is not code: [`doctor`](/docs/test/doctor) finds what is
 
 ## One Vitest config for both
 
-Functions run in Convex's edge runtime, and pages in a Nuxt app. So each gets its own project in one file, and `npx vitest run` runs both:
+Functions run in an edge runtime and pages in a Nuxt app, so each needs a Vitest project of its own. One file holds both, and `npx vitest run` runs them:
 
 ```ts [vitest.config.ts]
 import { defineConfig } from 'vitest/config'
@@ -68,11 +68,11 @@ Install what both need:
 npm install -D vitest convex-test @edge-runtime/vm @nuxt/test-utils @vue/test-utils happy-dom
 ```
 
-Playwright keeps a config of its own, and runs with `npx playwright test`.
+Playwright has its own config, and runs with `npx playwright test`.
 
 ## Good to know
 
-- **Why most tests call no provider.** A test that does is slow, needs a key, and can fail for reasons outside your code. Only the browser tests do, and test mode keeps them from sending real mail or taking real money.
+- **Why most tests call no provider.** A test that calls one is slow, needs a key, and can fail for reasons outside your code. Only the browser tests do it, and test mode keeps them from sending real mail or taking real money.
 - **The test helpers are experimental** ([Stability](/docs/operate/releases/stability#the-experimental-tier)). They follow the sign-in and billing flows, which may still change.
 
 ## Related

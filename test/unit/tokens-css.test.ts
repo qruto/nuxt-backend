@@ -52,10 +52,17 @@ describe('component tokens', () => {
     expect(defaults['--bk-error']).toBe('light-dark(#a1302d, #f87171)')
   })
 
-  it('takes each signal pair from the website house ramps (500 on light, 400 on dark)', () => {
+  it('shares its lit signals with the website, and keeps the light ones readable on white', () => {
+    // The site draws on its own light grounds, with inks of its own
+    // (website/app.css maps every --bk-* token onto them).
+    const channel = (hex: string, at: number) => {
+      const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    }
     for (const token of ['--bk-accent', '--bk-warn', '--bk-error']) {
       const [, light, dark] = defaults[token]!.match(LIGHT_DARK_PAIR)!
-      expect(site, `${token} light`).toMatch(new RegExp(`--color-[a-z]+-500:\\s*${light}\\b`))
+      const luminance = 0.2126 * channel(light!, 1) + 0.7152 * channel(light!, 3) + 0.0722 * channel(light!, 5)
+      expect(1.05 / (luminance + 0.05), `${token} on white`).toBeGreaterThanOrEqual(4.5)
       expect(site, `${token} dark`).toMatch(new RegExp(`--color-[a-z]+-400:\\s*${dark}\\b`))
     }
   })

@@ -11,7 +11,8 @@
  *   afresh at each write of the secret, whose versions its URL names
  *   (src/convex/auth.config.ts), so it knows a new key before it meets it.
  *   A later run retires the old one once the window passed; `--retire`
- *   retires it at once.
+ *   retires it at once. Authenticator apps move to the new one first
+ *   (./reseal.ts).
  * - `EMAIL_WEBHOOK_SECRET` rotates at the email provider, which signs with
  *   the new and the old secret for 24 hours; the deployment takes the new.
  * - `BILLING_WEBHOOK_SECRET` is reset at the billing provider, through the
@@ -21,7 +22,7 @@
  *   secret in its dashboard only (Stripe, Dodo, Creem), the command says
  *   how and exits 3: it needs a person.
  */
-import { runConvex } from '../convex-cli'
+import { ConvexCliError, runConvex } from '../convex-cli'
 import { AUTH_SECRET_WINDOW_MS, formatAuthSecret, parseAuthSecret, retirementDue, type AuthSecretEntry, type AuthSecrets } from '../convex/core/secrets'
 import { parseSecretList } from '../convex/core/webhook-guard'
 import { deploymentEnvNames, deploymentFlags, generateAuthSecret, setDeploymentEnv } from '../env-push'
@@ -34,6 +35,7 @@ import { billingProviderTarget, keyOwner, readDeployedProvider } from './billing
 import { type Outcome, withContract } from './contract'
 import { noEmailSync, runEmailSync } from './email'
 import { type Failure, refusal } from './failure'
+import { type AuthenticatorStore, authenticatorStore, resealAuthenticators } from './reseal'
 import { targetKeyRefusal } from './target'
 
 /** The secrets `env rotate` rotates. */
@@ -76,6 +78,8 @@ export interface RotateDeps {
   runKeys?: (rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean) => Promise<{ expired?: number, removed?: number }>
   /** The open invite codes and links still hashed under an `AUTH_SECRET` older than `keyVersion` (`access:staleInvites`). */
   staleInvites?: (rootDir: string, keyVersion: number, now: number, prod: boolean) => Promise<{ count: number, more: boolean }>
+  /** Where people's authenticator keys and backup codes are kept, encrypted (`keys:sealed`, `keys:reseal`). */
+  authenticators?: (rootDir: string, prod: boolean) => AuthenticatorStore
   emailSync?: typeof runEmailSync
   /** The provider the deployment sells through: `BILLING_PROVIDER` in the local env for dev and the process env under `--prod`, else the deployment's own. */
   billingProvider?: (rootDir: string, prod: boolean) => Promise<BillingProviderName>
@@ -193,6 +197,26 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
         print('  Warning: the open invite codes under the old AUTH_SECRET could not be counted. Any not used since the rotation stop working when it retires.')
       }
     },
+    /**
+     * Before a retirement: authenticator apps and their backup codes move to
+     * the current secret. Without it their accounts could never sign in
+     * again, so a failure stops the retirement; after a leak (`leaked`) it
+     * warns instead, since that secret must not wait.
+     */
+    moveAuthenticators: async (entries: readonly AuthSecretEntry[], leaked: boolean) => {
+      const description = 'encrypt authenticator apps and backup codes with the current AUTH_SECRET (keys:reseal)'
+      if (dryRun) return step({ step: description, outcome: 'planned' })
+      try {
+        const { moved, unreadable } = await resealAuthenticators(deps.authenticators(rootDir, prod), entries)
+        step({ step: description, outcome: 'done', note: `${moved} moved${unreadable > 0 ? `, ${unreadable} no live secret opens` : ''}` })
+      }
+      catch (error) {
+        const why = error instanceof ConvexCliError && error.missingFunction ? 'the deployment runs an older nuxt-backend: push your backend, then run this again' : error instanceof Error ? error.message : String(error)
+        if (!leaked) throw refusal(`The old AUTH_SECRET was not retired, since accounts with an authenticator app would be locked out: ${why}.`)
+        step({ step: description, outcome: 'skipped', note: why })
+        print('  Warning: people who set up an authenticator app before this rotation can\'t sign in with it any more. A passkey still works.')
+      }
+    },
     rotateKeys: (keyVersion: number) => keys('rotate', keyVersion, 'expire the session signing keys (keys:rotate): the next token is signed with a new key, the old keys stay published'),
     retireKeys: (keyVersion: number) => keys('retire', keyVersion, 'remove the session signing keys the rotation expired (keys:retire)'),
   }
@@ -205,6 +229,7 @@ async function retirePrevious(current: AuthSecrets, steps: ReturnType<typeof aut
     throw refusal(`A rotation is under way: the previous AUTH_SECRET verifies until ${new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()}. Run \`env rotate AUTH_SECRET\` again then to retire it, or now with --retire.`)
   }
   await steps.countStaleInvites(signing.version)
+  await steps.moveAuthenticators(current.entries!, retire)
   // The keys first: none is left encrypted with the secret about to go, and
   // the set Convex reads after the write holds the current one alone.
   await steps.retireKeys(signing.version)
@@ -233,6 +258,7 @@ async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>,
   if (retire) {
     // After a leak: the old value stops now. Sessions and links it signed stop with it.
     await steps.countStaleInvites(signing.version)
+    await steps.moveAuthenticators([signing, kept], true)
     await steps.retireKeys(signing.version)
     await steps.write('retire the old AUTH_SECRET at once (--retire): sessions and links it signed stop working', formatAuthSecret([signing]))
     return { ...output, state: finished }
@@ -323,6 +349,7 @@ function resolveDeps(deps: RotateDeps): Required<RotateDeps> {
     setEnv: deps.setEnv ?? ((dir, envName, value, isProd) => setDeploymentEnv(dir, envName, value, { prod: isProd })),
     runKeys: deps.runKeys ?? runKeys,
     staleInvites: deps.staleInvites ?? staleInvites,
+    authenticators: deps.authenticators ?? authenticatorStore,
     emailSync: deps.emailSync ?? runEmailSync,
     billingProvider: deps.billingProvider ?? billingProvider,
     resetBillingSecret: deps.resetBillingSecret ?? resetBillingSecret,

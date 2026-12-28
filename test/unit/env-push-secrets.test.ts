@@ -183,6 +183,8 @@ describe('a failing convex env set', () => {
   it('billing sync --prod writes production, on stdin too', async () => {
     vi.stubEnv('FAKE_CONVEX_MODE', '')
     vi.stubEnv('FAKE_CONVEX_NAMES', 'BILLING_ACCESS_TOKEN,BACKEND_ENVIRONMENT')
+    // Production's key comes from the shell: the one in .env.local is development's.
+    vi.stubEnv('BILLING_ACCESS_TOKEN', TOKEN)
     const lines: string[] = []
     const { exitCode } = await ended(runBillingSync(rootDir, { environment: 'production' }, {
       sync: async (_catalog, options) => ({

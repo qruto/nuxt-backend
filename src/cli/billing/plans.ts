@@ -269,8 +269,8 @@ export function recordPlanProduct(ids: ProviderIds, key: string, interval: Catal
 }
 
 /**
- * Managed plan products whose interval the catalog no longer prices: kept
- * and still sold, and so reported, never archived on their own — retiring
+ * Managed plan products whose interval the catalog no longer prices: kept,
+ * for their subscribers, and reported, never archived on their own — retiring
  * the whole plan, or the dashboard, does that. A retired plan's are
  * archived with it, so none is reported.
  */
@@ -283,7 +283,7 @@ export function unpricedPlanProducts(catalog: Catalog, products: ProviderProduct
       .flatMap((interval) => {
         const product = findPlanProduct(products, key, interval)
         return product && !product.archived
-          ? [{ action: 'drift' as const, kind: 'product' as const, key: planProductKey(key, interval), id: product.id, note: `the catalog no longer prices ${key} by the ${interval}, but this product still sells — retire the plan, or archive it in the provider dashboard` }]
+          ? [{ action: 'drift' as const, kind: 'product' as const, key: planProductKey(key, interval), id: product.id, note: `the catalog no longer prices ${key} by the ${interval}, but this product is still for sale at the provider: archive it in the provider dashboard. Its subscribers keep ${key}` }]
           : []
       })
   })

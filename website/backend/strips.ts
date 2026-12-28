@@ -22,36 +22,52 @@ const DRAW_COST = 30
 // answers (`returns`): the page reads its type from there, and Convex
 // checks every answer against it.
 
-/** A strip as stored: the table's fields and the document's own. */
-const strip = v.object({ ...schema.tables.strips.validator.fields, _id: v.id('strips'), _creationTime: v.number() })
-
-/** A strip as its page reads it: each panel with its image's URL, and what drawing it costs (`null`: not yet). */
+/** A strip as the pages read it: the stored fields, and each panel with its image's URL. */
 const stripView = v.object({
-  ...strip.fields,
+  ...schema.tables.strips.validator.fields,
+  _id: v.id('strips'),
+  _creationTime: v.number(),
   panels: v.array(v.object({ imageId: v.string(), caption: v.string(), url: v.union(v.string(), v.null()) })),
-  cost: v.union(v.number(), v.null()),
 })
 
 export const list = member.query({
   args: {},
-  returns: v.array(strip),
+  returns: v.array(stripView),
   handler: async (ctx) => {
     const strips = await ctx.db
       .query('strips')
       .withIndex('by_workspace', q => q.eq('workspaceId', ctx.workspace.id))
       .order('desc')
       .take(50)
-    return strips.filter(strip => !strip.hidden)
+    return await withPanels(ctx, strips.filter(strip => !strip.hidden))
   },
 })
 
+// One strip and what drawing it costs (`null`: not yet). The id is what the
+// address says, so any text may come: one that is no strip's reads as none.
 export const get = member.query({
-  args: { id: v.id('strips') },
-  returns: v.union(stripView, v.null()),
+  args: { id: v.string() },
+  returns: v.union(v.object({ ...stripView.fields, cost: v.union(v.number(), v.null()) }), v.null()),
   handler: async (ctx, { id }) => {
-    const strip = await ctx.db.get('strips', id)
+    const known = ctx.db.normalizeId('strips', id)
+    const strip = known && await ctx.db.get('strips', known)
     if (strip?.workspaceId !== ctx.workspace.id || strip.hidden) return null
     return { ...strip, panels: await withUrls(ctx, strip.panels), cost: await costOf(ctx, strip) }
+  },
+})
+
+// The strips whose idea has the words typed, best match first, as you type:
+// the page reads it with `useSearch`. The index is searched within the
+// caller's workspace, so no one finds another workspace's strip.
+export const find = member.query({
+  args: { query: v.string() },
+  returns: v.array(stripView),
+  handler: async (ctx, { query }) => {
+    const strips = await ctx.db
+      .query('strips')
+      .withSearchIndex('search_idea', q => q.search('idea', query).eq('workspaceId', ctx.workspace.id).eq('hidden', undefined))
+      .take(50)
+    return await withPanels(ctx, strips)
   },
 })
 
@@ -75,11 +91,16 @@ function ownStrip(strip: Doc<'strips'> | null, workspaceId: string): Doc<'strips
 /**
  * The panels with their images' URLs. The images are in the package's
  * storage, and `storage.fileUrl` is the app's own read: it reads any file,
- * so call it once the query decided who may see the strip, as `get` and
- * `shared` do. A canned strip's images are the app's, never the reader's.
+ * so call it once the query decided who may see the strip, as every query
+ * here does. A canned strip's images are the app's, never the reader's.
  */
 async function withUrls(ctx: QueryCtx, panels: Doc<'strips'>['panels']) {
   return await Promise.all(panels.map(async panel => ({ ...panel, url: await storage.fileUrl(ctx, panel.imageId) })))
+}
+
+/** The strips a list shows, each with its panels' URLs. */
+async function withPanels(ctx: QueryCtx, strips: Doc<'strips'>[]) {
+  return await Promise.all(strips.map(async strip => ({ ...strip, panels: await withUrls(ctx, strip.panels) })))
 }
 
 // A strip starts from an idea of the author's own, or from one of the
@@ -102,7 +123,7 @@ export const create = member.mutation({
       text = idea!.trim()
       if (text.length < 3 || text.length > 200) throw backendError('invalid_input', { field: 'idea', reason: 'idea_length' })
     }
-    return ctx.db.insert('strips', {
+    const id = await ctx.db.insert('strips', {
       workspaceId: ctx.workspace.id,
       authorId: ctx.user.id,
       authorEmail: ctx.user.email,
@@ -111,6 +132,9 @@ export const create = member.mutation({
       status: 'draft',
       panels: [],
     })
+    // Ticks the first task of the checklist (activation.ts).
+    await events.recordBackendEvent(ctx, { type: 'app.strip_started', subjectId: ctx.user.id, entityId: ctx.workspace.id, targetId: id })
+    return id
   },
 })
 
@@ -179,7 +203,7 @@ export const draw = jobs.define({
     for (const [index, caption] of captions.entries()) {
       const last = index === captions.length - 1
       await job.run(internal.strips.drawPanel, { stripId, caption, index, last })
-      await job.progress({ done: index + 1, total: captions.length, label: caption })
+      await job.progress({ done: index + 1, total: captions.length, label: `${index + 1} of ${captions.length} panels drawn` })
     }
   },
 })
@@ -320,8 +344,8 @@ export const retry = member.mutation({
   returns: v.null(),
   handler: async (ctx, { id }) => {
     const strip = ownStrip(await ctx.db.get('strips', id), ctx.workspace.id)
-    if (strip.status !== 'queued' || !strip.jobId) throw backendError('invalid_input', { field: 'id', reason: 'not_stopped' })
-    const job = await ctx.runQuery(api.jobs.getJob, { jobId: strip.jobId })
+    if (strip.status !== 'queued') throw backendError('invalid_input', { field: 'id', reason: 'not_stopped' })
+    const job = strip.jobId ? await ctx.runQuery(api.jobs.getJob, { jobId: strip.jobId }) : null
     if (job && job.status !== 'failed' && job.status !== 'canceled') throw backendError('invalid_input', { field: 'id', reason: 'not_stopped' })
     for (const panel of strip.panels) await storage.release(ctx, panel.imageId)
     await ctx.db.patch('strips', id, { status: 'draft', panels: [], jobId: undefined })

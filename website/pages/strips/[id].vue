@@ -1,46 +1,59 @@
 <script setup lang="ts">
 import { api } from '#backend/api'
-import type { Id } from '#backend/dataModel'
 
 definePageMeta({ auth: true })
 
 const route = useRoute()
-const id = computed(() => route.params.id as Id<'strips'>)
-// Asked once the backend holds the session's token (useAuth().isAuthenticated).
-const { isAuthenticated } = useAuth()
-const strip = useQuery(api.strips.get, () => (isAuthenticated.value ? { id: id.value } : 'skip'))
+// Read on the server as the signed-in person, then live in the browser.
+const { data: strip, error } = await useAsyncQuery(api.strips.get, () => ({ id: route.params.id as string }))
+useSeoMeta({ title: () => strip.value?.idea ?? 'Strip' })
+const { errorMessage } = useLabels('errors')
+// Nobody reports a strip of their own: they can leave it undrawn or unshared.
+const { user } = useAuth()
 // On the demo a canned idea is a copy of panels drawn once (backend/demo.ts).
 const demo = useQuery(api.demo.status, {})
 </script>
 
 <template>
-  <div
-    v-if="strip"
-    class="page"
-  >
-    <h1>{{ strip.idea }}</h1>
-    <StripPhoto
-      :strip-id="strip._id"
-      :photo-id="strip.photoId"
-    />
-    <p
-      v-if="demo?.demo && strip.ideaId"
-      class="muted"
-    >
-      On the demo, this idea is copied from panels drawn once: a photo you add is not used.
-    </p>
-    <StripDrawing :strip="strip" />
-    <ShareStrip
-      v-if="strip.status === 'ready'"
-      :strip-id="strip._id"
-    />
-    <StripViewers :strip-id="strip._id" />
-    <ReportStrip :strip-id="strip._id" />
-  </div>
-  <div
-    v-else-if="strip === null"
-    class="page"
-  >
-    <p>This strip is not in your workspace.</p>
+  <div class="page">
+    <template v-if="strip">
+      <h1>{{ strip.idea }}</h1>
+      <StripPhoto
+        v-if="strip.status === 'draft'"
+        :strip-id="strip._id"
+        :photo-id="strip.photoId"
+      />
+      <p
+        v-if="strip.status === 'draft' && demo?.demo && strip.ideaId"
+        class="muted"
+      >
+        On the demo, this idea is copied from panels drawn once: a photo you add is not used.
+      </p>
+      <StripDrawing :strip="strip" />
+      <ShareStrip
+        v-if="strip.status === 'ready'"
+        :strip-id="strip._id"
+      />
+      <StripViewers :strip-id="strip._id" />
+      <ReportStrip
+        v-if="user && user.id !== strip.authorId"
+        :strip-id="strip._id"
+      />
+    </template>
+    <template v-else-if="error">
+      <h1>Strip</h1>
+      <p role="alert">
+        {{ errorMessage(error) }}
+      </p>
+    </template>
+    <template v-else>
+      <h1>No strip here</h1>
+      <p>This strip is not in your workspace. It may be in another one of yours, or the link is wrong.</p>
+      <p>
+        <NuxtLink :to="{ name: 'strips' }">
+          Back to your strips
+        </NuxtLink>
+      </p>
+    </template>
   </div>
 </template>

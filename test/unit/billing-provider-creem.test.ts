@@ -382,7 +382,7 @@ describe('creem, reading what Creem sends', () => {
   it('Creem: checkout.completed for a subscription completes its checkout alone; the order is subscription.paid\'s', async () => {
     const subscribing = { ...checkoutData(orderState()), subscription: { ...store.plain, product: STUDIO, customer: READ.plain.customerId } }
     // The charge names no checkout: this is the word the checkout was paid (A3b2a review: else it was called abandoned a day on).
-    expect(await read('checkout.completed', subscribing)).toEqual([{ type: 'checkout.completed', providerType: 'checkout.completed', checkoutId: 'ch_1', orderId: orderState().id }])
+    expect(await read('checkout.completed', subscribing)).toEqual([{ type: 'checkout.completed', providerType: 'checkout.completed', checkoutId: 'ch_1', orderId: orderState().id, subscriptionId: READ.plain.id }])
     // A one-time checkout is the order itself, under its transaction's id.
     const pack = orderState({ id: 'tran_9', subscriptionId: null, checkoutId: 'ch_9', reason: 'purchase', periodStart: null, periodEnd: null, metadata: { gift: 'yes' } })
     expect(await read('checkout.completed', checkoutData(pack))).toEqual([{ type: 'order.paid', providerType: 'checkout.completed', version: pack.updatedAt, order: { ...pack, paidAt: pack.updatedAt, metadata: { gift: 'yes', entity_id: 'entity_1' } } }])

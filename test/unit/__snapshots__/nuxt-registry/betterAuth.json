@@ -168,6 +168,13 @@
   },
   {
     "addComponent": {
+      "name": "ReauthenticateTwoFactor",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/ReauthenticateTwoFactor.vue"
+    }
+  },
+  {
+    "addComponent": {
       "name": "ProfileSettings",
       "export": "default",
       "filePath": "<src>/runtime/auth/components/account/ProfileSettings.vue"

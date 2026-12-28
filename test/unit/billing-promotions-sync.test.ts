@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBillingCatalog } from '../../src/cli/billing'
 import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
+import type { ProviderIds } from '../../src/cli/billing/provider'
 import type { Catalog, CatalogDiscount } from '#hub/catalog'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
@@ -46,8 +47,8 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (shape: Catalog, options: { dryRun?: boolean, adopt?: Record<string, string> } = {}) =>
-  syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: options.adopt ?? {} })
+const sync = (shape: Catalog, options: { dryRun?: boolean, adopt?: Record<string, string>, previous?: ProviderIds } = {}) =>
+  syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: options.adopt ?? {}, ...(options.previous ? { previous: options.previous } : {}) })
 
 const discountOf = (key: string) => Object.values(fake.state.discounts).find(discount => discount.metadata.key === key)
 const discountLog = (result: Awaited<ReturnType<typeof sync>>) => result.log.filter(entry => entry.kind === 'discount')
@@ -111,6 +112,16 @@ describe('billing sync — adopted discounts and the per-customer limit', () => 
     expect(discountLog(result)).toContainEqual({ action: 'adopted', kind: 'discount', key: 'spring', id: made.id, note: 'left as it is' })
     expect(result.ids.discounts?.spring).toMatchObject({ id: made.id, name: 'Quarter', percentOff: 20, months: 3 })
     expect(discountOf('quarter')).toMatchObject({ name: 'Quarter', basisPoints: 2000 })
+  })
+
+  it('keeps a discount made in the dashboard adopted on the next run, and makes no second one', async () => {
+    await sync(catalog({ quarter }))
+    const made = discountOf('quarter')!
+    made.metadata = {}
+    const first = await sync(catalog({ spring: quarter }), { adopt: { spring: made.id } })
+    const next = await sync(catalog({ spring: quarter }), { previous: first.ids })
+    expect(next.ids.discounts?.spring?.id).toBe(made.id)
+    expect(Object.keys(fake.state.discounts)).toEqual([made.id])
   })
 
   it('warns of an adopted id the provider has no discount for, and records nothing for the key', async () => {

@@ -5,7 +5,7 @@ import { createApp, toWebHandler } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { notesMarkdown, parseNotes } from '../../scripts/try/notes.mjs'
 import { createNotesHandler, fromOwnPage, NOTES_FILE_LIMIT, notesRefusal, parseReviewNote } from '../../website/dev/modules/try-kit/runtime/notes'
-import { NOTES_ROUTE } from '../../website/dev/modules/try-kit/runtime/route'
+import { CODE_ROUTE, NOTES_ROUTE } from '../../website/dev/modules/try-kit/runtime/route'
 
 // The try kit's review notes: the dev server takes them, a production
 // server never does, and `pnpm try:notes` turns them into Markdown.
@@ -122,6 +122,21 @@ describe('the try-kit module', () => {
     // The module resolves with forward slashes on every platform.
     expect(tryKit.notesFile.replaceAll('\\', '/')).toBe(join(import.meta.dirname, '../../.review/notes.jsonl').replaceAll('\\', '/'))
     expect(tryKit.origin).toBe('')
+  })
+
+  it('registers one-click sign-in only where the kit says which log holds the codes', async () => {
+    const module = (await import('../../website/dev/modules/try-kit/index')).default as unknown as (options: object, nuxt: unknown) => Promise<unknown>
+    const dev = () => module({}, { options: { dev: true, runtimeConfig: {} }, hook: vi.fn(), hooks: { addHooks: vi.fn() } })
+    const routes = () => kit.addServerHandler.mock.calls.map(([handler]) => handler.route)
+    vi.stubEnv('TRY_KIT_DEPLOYMENT_URL', '')
+    vi.stubEnv('TRY_KIT_ADMIN_KEY', '')
+    await dev()
+    expect(routes()).toEqual([NOTES_ROUTE])
+    kit.addServerHandler.mockClear()
+    vi.stubEnv('TRY_KIT_DEPLOYMENT_URL', 'http://127.0.0.1:3210')
+    vi.stubEnv('TRY_KIT_ADMIN_KEY', 'local|key')
+    await dev()
+    expect(routes()).toEqual([NOTES_ROUTE, CODE_ROUTE])
   })
 })
 

@@ -237,6 +237,21 @@ describe('an account\'s erasure', () => {
     expect(await cacheOf(ada.userId)).toBeNull()
   })
 
+  // Two first checkouts at once each made a customer: the second kept its subscription, and went on billing.
+  test('deletes every customer an entity has at the provider, and names one left at a provider the app sells through no more', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const first = seedCustomer({ externalId: ada.workspaceId!, email: 'ada@example.com' })
+    const second = seedCustomer({ email: 'ada@example.com' })
+    await seedRecordCustomer(t, ada.workspaceId!, first.id)
+    await seedRecordCustomer(t, ada.workspaceId!, second.id)
+    await seedRecordCustomer(t, ada.workspaceId!, 'cus_at_stripe', 'stripe')
+    vi.mocked(console.warn).mockClear()
+    await t.action(internalFn('billing:forget'), { userId: ada.userId, deleted: [ada.workspaceId!], left: [] })
+    expect([first.deletedAt, second.deletedAt]).toEqual([expect.any(Number), expect.any(Number)])
+    const warned = vi.mocked(console.warn).mock.calls.map(call => call.join(' ')).filter(line => line.includes('billing.customer_left'))
+    expect(warned).toEqual([expect.stringContaining('cus_at_stripe')])
+  })
+
   test('without an access token erases the cache alone, and asks the provider nothing', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const own = seedCustomer({ externalId: ada.workspaceId!, email: 'ada@example.com' })

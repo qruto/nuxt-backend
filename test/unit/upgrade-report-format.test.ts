@@ -56,6 +56,10 @@ describe('upgrade at a terminal', () => {
     ])
   })
 
+  it('names the new version alone when the app does not say which one it had', () => {
+    expect(formatUpgrade(report({ from: null }))[0]).toBe('nuxt-backend upgrade: to 0.2.0')
+  })
+
   it('says what a run wrote, and that a scaffold already right needs nothing', () => {
     const wrote = formatUpgrade(report({ scaffold: { written: ['backend/billing.ts'], changes: ['restored backend/email.ts'] } }))
     expect(wrote[0]).toBe('nuxt-backend upgrade: 0.1.0 → 0.2.0')

@@ -12,7 +12,7 @@ navigation:
   icon: i-lucide-compass
 ---
 
-Every call to an AI model costs you money. So AI features here are paid for with credits: your users buy them, each call spends some, and a call that fails gives them back. You write the prompt and what happens with the answer:
+Every call to an AI model costs you money, so your users pay for AI features with credits. They buy credits, each call spends some, and a call that fails gives them back. You write the prompt and what happens with the answer:
 
 ```ts [backend/captions.ts]
 import { generateText } from 'ai'
@@ -32,7 +32,7 @@ export const write = backend.ai.meteredAction({
 })
 ```
 
-Only members of a workspace with enough credits get through. The balance on the page changes as it happens.
+The call runs only for a member of a workspace that has enough credits. The balance on the page updates live.
 
 ::note
 AI is [experimental](/docs/operate/releases/stability): how calls are metered may still change in a minor release.
@@ -63,7 +63,7 @@ export const backend = defineBackend({
 export const { user, member, admin } = backend.functions
 ```
 
-On a paid Convex plan there is no key to set: models are reached through Convex. Otherwise you need a key for the [Vercel AI Gateway](/docs/build/ai/models/gateway). `npx nuxt-backend doctor` tells you whether your models can be reached.
+On a paid Convex plan there is no key to set, because calls go through Convex's own gateway. On any other plan you need a key for the [Vercel AI Gateway](/docs/build/ai/models/gateway). `npx nuxt-backend doctor` tells you whether your models can be reached.
 
 ## Pick what you build
 
@@ -90,9 +90,9 @@ In development you call the same models as in production, at their real price. O
 - Push your catalog to production: `npx nuxt-backend billing sync --prod --yes`.
 - Set a spending limit [at the gateway](/docs/build/ai/models/gateway#cap-what-the-gateway-spends) and one [for each day](/docs/build/ai/models#cap-the-daily-spend).
 - Decide how you [check content](/docs/build/ai/content-safety) and what you do about [reports](/docs/ship/compliance/moderation).
-- [Label what a model made](/docs/build/ai/provenance). EU law asks for it from 2 August 2026 ([what it says](/docs/ship/compliance/ai-transparency), which is not legal advice).
+- [Label what a model made](/docs/build/ai/provenance). EU law has asked for it since 2026-08-02 ([what it says](/docs/ship/compliance/ai-transparency), which is not legal advice).
 - Run `npx nuxt-backend doctor --prod`.
-- Know where the [switch](/docs/build/ai/models#pause-ai) is that stops all AI at once.
+- Find the [switch](/docs/build/ai/models#pause-ai) that stops all AI at once.
 
 ## What you get
 
@@ -136,4 +136,4 @@ Generated from the code, each name linked to its reference:
 ## Not included
 
 - **Agents that use your app.** An endpoint for your users' own AI agents is on the [roadmap](/docs/start/roadmap#service-app-features). For agents that help you build, see [Build with a coding agent](/docs/start/agents).
-- **Your prices.** The package knows what a call cost you. What you charge for it is up to you.
+- **Your prices.** The package records what a call cost you. You decide what to charge for it.

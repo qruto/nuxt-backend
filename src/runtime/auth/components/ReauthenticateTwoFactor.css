@@ -1,0 +1,50 @@
+/*
+ * ReauthenticateTwoFactor's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-reauthenticate='two-factor-note'] {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--bk-muted);
+  }
+
+  [data-reauthenticate='label-two-factor-code'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--bk-muted);
+  }
+
+  [data-reauthenticate='input-two-factor-code'] {
+    padding: 0.55rem 0.7rem;
+    border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--reauthenticate-edge);
+    border-radius: var(--bk-radius-control);
+    background: transparent;
+    color: var(--bk-ink);
+    font: inherit;
+  }
+
+  /* Six digits from the app: the digits in columns. */
+  [data-reauthenticate='input-two-factor-code'][inputmode='numeric'] {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.15em;
+  }
+
+  /* The way to a backup code and back: quieter than the code itself. Its step ahead of the hook, over the dialog's button rule. */
+  [data-reauthenticate='step-two-factor'] [data-reauthenticate='two-factor-switch'] {
+    align-self: center;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    translate: none;
+    font-weight: 500;
+    font-size: 0.85rem;
+    color: var(--bk-muted);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}

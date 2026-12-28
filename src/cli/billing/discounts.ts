@@ -3,7 +3,7 @@ import type { Discount } from '../../convex/billing/types/records'
 import type { DiscountTerms, HeldDiscount } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import { BillingHttpError } from '../../convex/billing/providers/types'
-import type { ProviderIds, SyncLogEntry } from './provider'
+import { type ProviderIds, stillAdopted, type SyncLogEntry } from './provider'
 
 // The catalog's promotions against the provider's discounts, for `billing
 // sync`. Each discount is found by its managed tag, reading the whole list
@@ -277,6 +277,8 @@ export interface DiscountSyncContext {
   currency: string | undefined
   dryRun: boolean
   adopt: Record<string, string>
+  /** The discounts the last sync wrote: one an earlier run adopted stays adopted. */
+  previous?: Record<string, Discount>
   log: SyncLogEntry[]
 }
 
@@ -290,9 +292,10 @@ export interface DiscountSyncContext {
  * @internal
  */
 export async function syncDiscounts(catalog: Catalog, context: DiscountSyncContext): Promise<void> {
-  const { provider, ids } = context
+  const { provider, ids, previous = {} } = context
   const now = Date.now()
   const listed = await provider.discounts.list()
+  const adopt = { ...stillAdopted(Object.fromEntries(Object.entries(previous).map(([key, { id }]) => [key, id])), listed), ...context.adopt }
   const managed = listed.filter(discount => discount.managed)
   const live = (key: string) => managed.filter(discount => discount.key === key && !isRetired(discount))
   const recorded: Record<string, Discount> = {}
@@ -300,7 +303,7 @@ export async function syncDiscounts(catalog: Catalog, context: DiscountSyncConte
   const entries = Object.entries(catalog.discounts ?? {}).sort(([, a], [, b]) => Number(Boolean(b.retired)) - Number(Boolean(a.retired)))
   for (const [key, discount] of entries) {
     if (discount.retired) await retireDiscount(key, live(key), context, now)
-    else if (context.adopt[key]) adoptDiscount(key, listed, recorded, context)
+    else if (adopt[key]) adoptDiscount(key, listed, recorded, { ...context, adopt })
     else await syncDiscount(key, discount, live(key), catalog, recorded, context, now)
   }
   if (Object.keys(recorded).length > 0) ids.discounts = recorded

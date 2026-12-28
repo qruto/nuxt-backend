@@ -20,6 +20,7 @@ const photo = ref<string | null>(null)
   <UploadField
     v-model="photo"
     accept="image/jpeg,image/png,image/webp"
+    :labels="{ label: 'Photo to draw from (optional)' }"
     :claim="id => attach({ id: props.stripId, photoId: id })"
   />
 </template>

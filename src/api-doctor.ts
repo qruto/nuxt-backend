@@ -59,7 +59,7 @@ function backendFileFinding(rootDir: string, file: Awaited<ReturnType<typeof rea
   if (!file.defines) return [finding('backend-file', 'fail', `${name} does not call defineBackend: every packaged function refuses with \`unavailable\`, reason \`unconfigured\`.`, 'Export `const backend = defineBackend(config)` from it, as `npx nuxt-backend init` writes it in a new app.')]
   if (!file.star && file.listed.length === 0) return [finding('backend-file', 'fail', `${name} exports no packaged function, so the pages and the CLI find none on the deployment.`, `Add \`export * from '${PACKAGED_API}'\` to it.`)]
   if (leftover.length > 0) {
-    return [finding('backend-file', 'warn', `0.6 files remain beside ${name}: ${leftover.join(', ')}. Their functions deploy beside the packaged ones, and each still builds its domain a second time.`, 'Move each file\'s options into defineBackend (https://nuxt-backend.dev/docs/reference/configuration/project-files#from-06), then delete it.')]
+    return [finding('backend-file', 'warn', `0.6 files remain beside ${name}: ${leftover.join(', ')}. Their functions deploy beside the packaged ones, and each still builds its domain a second time.`, 'Move each file\'s options into defineBackend (https://nuxt-backend.dev/docs/operate/releases/upgrade#where-the-06-files-went), then delete it.')]
   }
   return [finding('backend-file', 'pass', `${name} calls defineBackend and exports ${file.star ? 'every packaged function' : `${file.listed.length} packaged functions by name`}.`)]
 }

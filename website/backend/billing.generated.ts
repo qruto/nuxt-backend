@@ -18,6 +18,7 @@ export const products: Partial<Record<'sandbox' | 'production', Partial<Record<B
           property: 'amount',
         },
       },
+      currency: 'usd',
       plans: {
         free: {
           month: '7e57bd5d-52dc-47c6-9521-1de92771493c',
@@ -29,6 +30,32 @@ export const products: Partial<Record<'sandbox' | 'production', Partial<Record<B
       },
       free: 'free',
       packs: ['credits100', 'credits500'],
+      discounts: {
+        launch: {
+          id: 'fc9b7a88-e888-4169-a2d2-2d8d49d6e62f',
+          name: 'Launch offer',
+          code: 'PANELS20',
+          percentOff: 20,
+          duration: 'repeating',
+          months: 3,
+          productIds: ['498851d1-0c19-4df0-8ea9-c822f8c76653'],
+        },
+        stay30: {
+          id: '7e078f94-c97c-4ee5-af23-718b43232e6f',
+          name: 'Stay with us',
+          percentOff: 30,
+          duration: 'repeating',
+          months: 3,
+          productIds: ['498851d1-0c19-4df0-8ea9-c822f8c76653'],
+        },
+        friend: {
+          id: 'e0a06bd4-3e22-48cd-b7ca-989037542603',
+          name: '20% off',
+          percentOff: 20,
+          duration: 'once',
+          productIds: ['0313cfbe-b321-4fde-873a-00e27748682f', '498851d1-0c19-4df0-8ea9-c822f8c76653', '8eb269bd-5f98-4a3f-9850-ff5f44d03da7', 'c76f0091-dda3-4e50-8809-ad9a12059952'],
+        },
+      },
     },
   },
 }

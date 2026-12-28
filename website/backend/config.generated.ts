@@ -24,6 +24,14 @@ export const config = {
         body: 'Open it to read and share it.',
       },
     },
+    audit: {
+      events: {
+        app: {
+          strip_started: '{actor} started a strip',
+          strip_ready: 'A strip started by {subject} is ready',
+        },
+      },
+    },
     errors: {
       forbidden_passkey_required: 'On the public demo, an idea of your own needs a passkey sign-in. Add a passkey on your security page, sign in with it, or start from one of the ideas above.',
       forbidden_hidden: 'An administrator hid this strip after a report. It can no longer be drawn or changed.',

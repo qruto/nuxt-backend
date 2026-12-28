@@ -1,6 +1,6 @@
 ---
 title: Background work
-description: "Run work after the request is over: once and later, on a schedule, many jobs a few at a time, or not at all because the answer is already cached. And see what the package runs by itself."
+description: "Run work after the request is over: once and later, on a schedule, or many jobs a few at a time. Also cache a slow call, and see what the package runs by itself."
 kind: how-to
 capability: jobs
 navigation:
@@ -97,7 +97,7 @@ export const setHour = user.mutation({
 })
 ```
 
-Ask people for an hour or a day, as here, and never for the text of a schedule: a very long one uses up the memory.
+Ask people for an hour or a day, as here, and never for the text of a schedule: one that is too long uses up the memory.
 
 Delete a person's schedule when their account is deleted, in the [`user:deleted`](/docs/reference/backend/hooks) hook.
 
@@ -111,6 +111,8 @@ The package uses one pool itself. Give your work its own, so that neither waits 
 // `workpool` is imported here already.
 app.use(workpool, { name: 'feedImports' })
 ```
+
+Then create the pool, and add jobs to it from a mutation:
 
 ```ts [backend/imports.ts]
 import { Workpool } from '@convex-dev/workpool'
@@ -217,7 +219,16 @@ Everyone who sends the same arguments gets the same answer. If the answer belong
 
 ## What runs by itself
 
-The package cleans up after itself, on every deployment. You schedule nothing. A cleanup starts every hour and deletes, in small batches, what is past its time in the package's own tables: expired sessions and codes, old email and AI records, unanswered invitations, old activity, finished exports, and [uploads nobody kept](/docs/build/data/files#what-is-cleaned-up-for-you). It never touches your tables. [Limits and retention](/docs/reference/backend/limits#windows-and-lifetimes) says how long each kind of record is kept.
+The package cleans up after itself, on every deployment. You schedule nothing. A cleanup starts every hour and deletes, in small batches, what is past its time in the package's own tables:
+
+- expired sessions and codes
+- old email and AI records
+- unanswered invitations
+- old activity
+- finished exports
+- [uploads nobody kept](/docs/build/data/files#what-is-cleaned-up-for-you)
+
+It never touches your tables. [Limits and retention](/docs/reference/backend/limits#windows-and-lifetimes) says how long each kind of record is kept.
 
 To see the last cleanup, open the [Overview tab](/docs/start/dev-loop#the-overview-tab) of DevTools, or run:
 
