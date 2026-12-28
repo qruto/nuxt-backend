@@ -1063,7 +1063,7 @@ jobs:
       # A run whose tests failed may have written no report.
       - name: Upload coverage reports to Codecov
         if: ${{ hashFiles('coverage/lcov.info') != '' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: true
           slug: qruto/nuxt-backend
@@ -1079,7 +1079,7 @@ jobs:
       # runners are already force-upgrading.
       - name: Upload test results to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: true
           report_type: test_results
