@@ -16,6 +16,7 @@ import { assertNoPluginFields, hideSessionTokens, readSessionHandle } from './ad
 import { type AuthHookCtx, type RequestCarrier, requestKey, requestSession, type RequestSession, rewrittenHeaders } from './request-session.js'
 import { authRefusal, withRefusals } from './refusals.js'
 import { settleSecondStep } from './second-step.js'
+import { holdSessionEnds } from './session-end.js'
 import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
 import { announceLeaving, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
@@ -25,7 +26,7 @@ import type { Administrators } from '../core/policy.js'
 import { logBackend } from '../core/log.js'
 import { pausedData } from '../flags/pauses.js'
 import { deploymentAudience, PROOF_HEADER, PROTECTED_AUTH_ROUTES, requestSubject, verifyProof } from '../core/proof.js'
-import { REAUTHENTICATE_HEADER } from '../core/constants.js'
+import { IMPERSONATION_TTL, REAUTHENTICATE_HEADER } from '../core/constants.js'
 import { type SensitiveAction, type SensitiveLimit, sensitiveRoute } from '../core/sensitive-actions.js'
 import { clientAddressKey } from '../core/tokens.js'
 
@@ -146,6 +147,8 @@ export interface RequestPolicy {
   disabled: readonly string[]
   /** The app's administrators: `/get-session` says whether the session is one's own. */
   administrators: Administrators
+  /** How long an administrator's visit to an account lasts, in seconds, by the admin plugin in use. */
+  visitSeconds: number
   /**
    * The secret the bot check's proofs are signed with, when no package
    * challenge checks the protected routes (`PROTECTION_PROOF_SECRET`, and
@@ -155,7 +158,7 @@ export interface RequestPolicy {
   proof?: string
 }
 
-const DEFAULT_POLICY: RequestPolicy = { codes: true, invitations: true, passwords: false, disabled: [], administrators: { roles: [], userIds: [] } }
+const DEFAULT_POLICY: RequestPolicy = { codes: true, invitations: true, passwords: false, disabled: [], administrators: { roles: [], userIds: [] }, visitSeconds: IMPERSONATION_TTL / 1000 }
 
 /** A request the guards look at: the hook's context, and the function ctx they spend limits with. */
 interface Guarded<DM extends GenericDataModel> {
@@ -945,6 +948,8 @@ export function makeRequestHooks<DM extends GenericDataModel>(
   return {
     ...consumer,
     before: createAuthMiddleware(withRefusals(async (ctx) => {
+      // Before anything reads the session: a visit's and a recovery's end is fixed.
+      holdSessionEnds(ctx.context, policy.visitSeconds)
       // A server-only endpoint has no path, and no route of the package's.
       if (typeof ctx.path === 'string') {
         if (policy.disabled.includes(ctx.path)) throw new APIError('NOT_FOUND', { message: 'Not found.' })

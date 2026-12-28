@@ -5,6 +5,7 @@ import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/ac
 import { IMPERSONATION_TTL } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import { administratorsOf, impersonationSeconds } from '../../src/convex/auth/plugins'
+import type { AuthBuildOptions } from '../../src/convex/auth/types'
 import { isAdministrator } from '../../src/convex/core/policy'
 import { authFlow } from '../helpers/auth-flow'
 
@@ -61,6 +62,73 @@ describe('an impersonation', () => {
     const lasts = new Date(session.expiresAt).getTime() - started
     expect(lasts).toBeLessThanOrEqual(IMPERSONATION_TTL + 5_000)
     expect(lasts).toBeGreaterThan(IMPERSONATION_TTL - 60_000)
+  })
+
+  describe('ends when it was to end, counted from its start', () => {
+    const MINUTE = 60_000
+    afterEach(() => vi.useRealTimers())
+
+    /** A visit opened now, and its credential as a script sends it: the session token alone, with none of the visit's cookies. */
+    async function visit(build: AuthBuildOptions = {}) {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const flow = await authFlow({ build })
+      const ada = await flow.signedIn('ada@example.com')
+      const root = await flow.signedIn('root@example.com', { role: 'admin' })
+      const start = Date.now()
+      const response = await flow.post('/admin/impersonate-user', { userId: ada.userId }, { cookie: root.cookie })
+      const { session: { token } } = await response.json() as { session: { token: string } }
+      const row = () => flow.db.session!.find(session => session.token === token)
+      const read = async () => (await (await flow.get('/get-session', { bearer: token })).json() as { session: { expiresAt: string } } | null)
+      return { flow, start, token, row, read }
+    }
+
+    it.each([
+      ['the package\'s thirty minutes', {}, 30],
+      ['the app\'s own ten', { admin: { impersonationSessionDuration: 600 } }, 10],
+      ['the app\'s own admin plugin\'s forty', { authOptions: { plugins: [admin({ impersonationSessionDuration: 2400 })] } }, 40],
+    ])('after %s, however often it is read', async (_name, build, minutes) => {
+      const { flow, start, token, row, read } = await visit(build as AuthBuildOptions)
+      const end = start + minutes * MINUTE
+      for (const at of [1, minutes / 2, minutes - 1]) {
+        vi.setSystemTime(start + at * MINUTE)
+        expect(new Date((await read())!.session.expiresAt).getTime()).toBe(end)
+        expect((await flow.get('/convex/token', { bearer: token })).status).toBe(200)
+        expect(new Date(row()!.expiresAt as Date).getTime()).toBe(end)
+      }
+      vi.setSystemTime(end + 1000)
+      expect(await read()).toBeNull()
+      expect((await flow.get('/convex/token', { bearer: token })).status).toBe(401)
+    })
+
+    it('also where its row was already moved further', async () => {
+      const { flow, start, token, row, read } = await visit()
+      row()!.expiresAt = new Date(start + 7 * 24 * 60 * MINUTE)
+      vi.setSystemTime(start + 31 * MINUTE)
+      expect((await flow.get('/organization/list', { bearer: token })).status).toBe(401)
+      expect(await read()).toBeNull()
+    })
+
+    it('in a function too: its token never outlives it', async () => {
+      const { flow, start, token } = await visit()
+      const expires = async () => {
+        const { token: jwt } = await (await flow.get('/convex/token', { bearer: token })).json() as { token: string }
+        return (JSON.parse(atob(jwt.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))) as { exp: number }).exp * 1000
+      }
+      expect(await expires()).toBeLessThanOrEqual(start + 15 * MINUTE)
+      vi.setSystemTime(start + 25 * MINUTE)
+      expect(await expires()).toBeLessThanOrEqual(start + 30 * MINUTE)
+      expect(await expires()).toBeGreaterThan(start + 29 * MINUTE)
+    })
+
+    it('while a person\'s own session is renewed as before', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const flow = await authFlow()
+      const ada = await flow.signedIn('ada@example.com')
+      const before = new Date(flow.db.session![0]!.expiresAt as Date).getTime()
+      vi.setSystemTime(Date.now() + 2 * 24 * 60 * MINUTE)
+      expect((await flow.get('/get-session', { bearer: ada.token })).status).toBe(200)
+      expect(new Date(flow.db.session![0]!.expiresAt as Date).getTime()).toBeGreaterThan(before)
+    })
   })
 
   it('takes an administrator role Better Auth\'s roles leave undefined, and lets it use the admin routes', async () => {

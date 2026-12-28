@@ -326,6 +326,24 @@ describe('a passkey-only account', () => {
     expect((await flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode: answer.recoveryCode })).status).toBe(200)
   })
 
+  it('has fifteen minutes to save it, however often its session is read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const flow = await authFlow()
+      const { recoveryCode } = await passkeyOnly(flow)
+      const opened = Date.now()
+      const { token } = await (await flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode })).json() as { token: string }
+      const read = async () => (await flow.get('/get-session', { bearer: token })).json()
+      vi.setSystemTime(opened + 14 * 60_000)
+      expect(await read()).toMatchObject({ session: { expiresAt: new Date(opened + 15 * 60_000).toISOString() } })
+      vi.setSystemTime(opened + 16 * 60_000)
+      expect(await read()).toBeNull()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('becomes an ordinary session once its passkey is saved', async () => {
     const updateSession = vi.fn(async () => null)
     await releaseRecoverySession({

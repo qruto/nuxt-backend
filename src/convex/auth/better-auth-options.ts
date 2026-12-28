@@ -21,7 +21,7 @@ import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, rea
 import { authRefusal, withRefusals } from './refusals.js'
 import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
-import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod } from './plugins.js'
+import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod, visitSeconds } from './plugins.js'
 import { afterSecondStep } from './second-step.js'
 import { defaultTwoFactor, twoFactorAfterCode } from './two-factor.js'
 import { type Administrators, isAdministrator } from '../core/policy.js'
@@ -47,6 +47,15 @@ import { authLibrarySecretOptions, authSecrets, oldestSecret } from '../core/sec
  */
 const CODE_SESSION_PATHS = new Set(['/sign-in/email-otp', '/email-otp/verify-email', '/email-otp/reset-password', '/sign-in/email'])
 
+/** How long a session's token lasts, in seconds. A session that ends sooner gets one that ends with it. */
+const TOKEN_SECONDS = 15 * 60
+
+/** The `exp` of a token whose session ends before the token would, in epoch seconds; `undefined` for any other. */
+function endsWithSession(expiresAt: unknown): number | undefined {
+  const end = expiresAt == null ? Number.NaN : Math.floor(new Date(expiresAt as Date).getTime() / 1000)
+  return end < Math.floor(Date.now() / 1000) + TOKEN_SECONDS ? end : undefined
+}
+
 /**
  * A session token's claims: the user's fields but its id, its image, how it
  * last signed in and the app shell's two marks (`onboardedAt`,
@@ -58,7 +67,8 @@ const CODE_SESSION_PATHS = new Set(['/sign-in/email-otp', '/email-otp/verify-ema
  * `administrators`' own sessions (`administrator`, for what the app shows
  * and never for what a function allows) and, while an admin impersonates
  * the user, that admin — Convex functions read them straight from identity
- * claims. A user field never writes a claim only the package writes
+ * claims. A token never outlives its session: near the session's end, it
+ * expires with it. A user field never writes a claim only the package writes
  * (`RESERVED_CLAIMS`): an app's own field named `impersonatedBy`,
  * `authTime` must not make a session read as an impersonation or a
  * recent sign-in.
@@ -77,10 +87,12 @@ export function sessionClaims({ user, session }: { user: Record<string, unknown>
   // The package's own `locale` field is the standard claim of that name,
   // as a language tag only: no other value reaches it.
   const locale = normalizeLocale(user.locale)
-  const { activeOrganizationId, impersonatedBy, createdAt, signInMethod } = session as { activeOrganizationId?: string | null, impersonatedBy?: string | null, createdAt?: Date | string | number | null, signInMethod?: unknown }
+  const { activeOrganizationId, impersonatedBy, createdAt, expiresAt, signInMethod } = session as { activeOrganizationId?: string | null, impersonatedBy?: string | null, createdAt?: Date | string | number | null, expiresAt?: unknown, signInMethod?: unknown }
+  const exp = endsWithSession(expiresAt)
   const authTime = createdAt == null ? Number.NaN : new Date(createdAt).getTime()
   return {
     ...claims,
+    ...(exp === undefined ? {} : { exp }),
     ...(locale ? { locale } : {}),
     ...(activeOrganizationId ? { activeOrganizationId } : {}),
     ...(impersonatedBy ? { [IMPERSONATED_BY_CLAIM]: impersonatedBy } : {}),
@@ -219,7 +231,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     // How each sign-in was made: on the account, and in a cookie the sign-in
     // form reads to mark the method "Last used".
     defaultLastLoginMethod(),
-    // Impersonations last at most thirty minutes (IMPERSONATION_TTL).
+    // Impersonations last at most thirty minutes (IMPERSONATION_TTL), counted from their start (holdSessionEnds).
     defaultAdmin(options.admin),
     // Passkey-only accounts: the switch, the recovery code and its session.
     passkeyOnlyPlugin({ administrators, runtime }) as DefaultAuthPlugin,
@@ -410,6 +422,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     passwords: resolvedAuthOptions.emailAndPassword?.enabled === true,
     disabled,
     administrators,
+    visitSeconds: visitSeconds(adminPlugin, options.admin),
     ...(protection.proofSecret && !challenge ? { proof: protection.proofSecret } : {}),
   })
 
@@ -475,6 +488,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
           basePath: resolvedBasePath,
         },
         jwt: {
+          expirationSeconds: TOKEN_SECONDS,
           definePayload: claimed => sessionClaims(claimed, administrators),
         },
       }),

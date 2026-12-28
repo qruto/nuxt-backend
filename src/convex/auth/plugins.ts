@@ -193,6 +193,15 @@ export function impersonationSeconds(options: AdminPluginOptions | undefined): n
 }
 
 /**
+ * How long a visit lasts with the admin plugin in use, in seconds: an app's
+ * own `admin(...)` keeps its own duration (Better Auth's hour without one),
+ * the package's keeps {@link impersonationSeconds}.
+ */
+export function visitSeconds(own: { options?: AdminPluginOptions } | undefined, options: AdminPluginOptions | undefined): number {
+  return own ? own.options?.impersonationSessionDuration || 60 * 60 : impersonationSeconds(options)
+}
+
+/**
  * Better Auth's admin plugin with the app's options, its impersonations
  * held to {@link impersonationSeconds}. Who counts as an administrator stays
  * the plugin's (`adminRoles`, `adminUserIds`); the session hook refuses a
