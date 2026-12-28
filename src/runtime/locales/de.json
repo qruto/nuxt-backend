@@ -2261,7 +2261,7 @@
           "lasts": "Den Besuch, höchstens 30 Minuten."
         },
         "storageChoice": {
-          "why": "Merkt sich, was die Person erlaubt hat, damit nichts Optionales ungefragt gespeichert wird.",
+          "why": "Merkt sich, was die Person erlaubt hat und für welches Konto, damit nichts Optionales ungefragt gespeichert wird.",
           "lasts": "6 Monate, dann wird erneut gefragt."
         },
         "lastSignIn": {

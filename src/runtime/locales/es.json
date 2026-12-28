@@ -2261,7 +2261,7 @@
           "lasts": "La visita, como máximo 30 minutos."
         },
         "storageChoice": {
-          "why": "Recuerda lo que se permitió, para que no se almacene nada opcional sin preguntar.",
+          "why": "Recuerda lo que se permitió y para qué cuenta, para que no se almacene nada opcional sin preguntar.",
           "lasts": "6 meses; después se vuelve a preguntar."
         },
         "lastSignIn": {

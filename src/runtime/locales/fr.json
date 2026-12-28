@@ -2261,7 +2261,7 @@
           "lasts": "La durée de la visite, 30 minutes au plus."
         },
         "storageChoice": {
-          "why": "Mémorise ce que la personne a autorisé, afin que rien de facultatif ne soit stocké sans son accord.",
+          "why": "Mémorise ce que la personne a autorisé et pour quel compte, afin que rien de facultatif ne soit stocké sans son accord.",
           "lasts": "6 mois, puis la question est reposée."
         },
         "lastSignIn": {

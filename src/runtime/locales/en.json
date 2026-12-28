@@ -2261,7 +2261,7 @@
           "lasts": "The visit, 30 minutes at most."
         },
         "storageChoice": {
-          "why": "Remembers what they allowed, so nothing optional is stored unasked.",
+          "why": "Remembers what they allowed and for which account, so nothing optional is stored unasked.",
           "lasts": "6 months, then the prompt asks again."
         },
         "lastSignIn": {

@@ -335,7 +335,7 @@ export const BROWSER_STORAGE = {
     kind: 'cookie',
     httpOnly: false,
     set: 'A person answers the prompt about optional storage.',
-    why: 'Remembers what they allowed, so nothing optional is stored unasked.',
+    why: 'Remembers what they allowed and for which account, so nothing optional is stored unasked.',
     lasts: '6 months, then the prompt asks again.',
     consent: 'necessary',
   },

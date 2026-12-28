@@ -98,11 +98,18 @@ export const STORAGE_COOKIE_MAX_AGE = 60 * 60 * 24 * 182
 /** What a choice that allows nothing reads as, in the cookie and the ledger's `version`: asked, and declined. */
 export const STORAGE_NONE = 'none'
 
+/** What parts the choice in the cookie from whose it is: `preferences,replay@visitor`. */
+const OWNER_SIGN = '@'
+
+/** Whose a choice made signed out is: it goes to the account the person signs in to next. */
+const VISITOR = 'visitor'
+
 /** The purposes a value of the cookie or of a ledger row allows, or `null` when it holds no choice. */
 export function parseStorage(value: unknown): StoragePurpose[] | null {
   if (typeof value !== 'string' || !value) return null
-  if (value === STORAGE_NONE) return []
-  const allowed = value.split(',').filter((part): part is StoragePurpose => (STORAGE_PURPOSES as readonly string[]).includes(part))
+  const [choice = ''] = value.split(OWNER_SIGN)
+  if (choice === STORAGE_NONE) return []
+  const allowed = choice.split(',').filter((part): part is StoragePurpose => (STORAGE_PURPOSES as readonly string[]).includes(part))
   return allowed.length > 0 ? STORAGE_PURPOSES.filter(purpose => allowed.includes(purpose)) : null
 }
 
@@ -112,9 +119,45 @@ export function encodeStorage(allowed: readonly StoragePurpose[]): string {
   return ordered.length > 0 ? ordered.join(',') : STORAGE_NONE
 }
 
-/** Whether a purpose is allowed by a cookie header's value of the choice. */
-export function storageAllows(value: unknown, purpose: StoragePurpose): boolean {
-  return parseStorage(value)?.includes(purpose) ?? false
+/**
+ * An account as the cookie names it: a short hash (FNV-1a), which tells two
+ * accounts apart on one browser and leaves no id behind after a sign-out.
+ */
+function ownerMark(userId: string): string {
+  let hash = 0x811C9DC5
+  for (const char of userId) hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193)
+  return (hash >>> 0).toString(36)
+}
+
+/** The cookie's value for a choice: the purposes allowed, and whose it is (`null` for one made signed out). */
+export function encodeChoice(allowed: readonly StoragePurpose[], userId: string | null): string {
+  return [encodeStorage(allowed), userId === null ? VISITOR : ownerMark(userId)].join(OWNER_SIGN)
+}
+
+/** Whose choice a value of the cookie holds: anybody's until they sign in, one account's, or not said (written by 0.7). */
+export function choiceOwner(value: string): 'visitor' | 'account' | null {
+  const owner = value.split(OWNER_SIGN)[1]
+  if (!owner) return null
+  return owner === VISITOR ? 'visitor' : 'account'
+}
+
+/**
+ * The purposes the cookie allows for the person looking, or `null` when it
+ * holds no choice of theirs. `userId` is the account signed in, `null` signed
+ * out, `undefined` while that is not known. A choice made signed out counts
+ * for whoever looks, one made signed in for that account alone, and one that
+ * does not say whose it is only while nobody is signed in.
+ */
+export function allowedFor(value: string | undefined, userId: string | null | undefined): StoragePurpose[] | null {
+  if (!value) return null
+  const owner = choiceOwner(value)
+  const isTheirs = owner === 'visitor' || (owner === null ? userId === null : Boolean(userId) && value.endsWith(OWNER_SIGN + ownerMark(userId!)))
+  return isTheirs ? parseStorage(value) : null
+}
+
+/** Whether the cookie's value allows a purpose for the person looking, as {@link allowedFor} reads it. */
+export function storageAllows(value: string | undefined, purpose: StoragePurpose, userId: string | null | undefined): boolean {
+  return allowedFor(value, userId)?.includes(purpose) ?? false
 }
 
 /** The cookie's value in a `Cookie` request header, or `undefined`. */

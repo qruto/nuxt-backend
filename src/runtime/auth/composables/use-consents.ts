@@ -1,9 +1,9 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, getCurrentInstance, inject, ref, watch, type ComputedRef } from 'vue'
-import { tryUseNuxtApp } from '#imports'
+import { computed, getCurrentInstance, inject, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vue'
+import { tryUseNuxtApp, useState } from '#imports'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { AGE_KIND, encodeStorage, STORAGE_PURPOSES, type CookieChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import { AGE_KIND, allowedFor, choiceOwner, encodeChoice, encodeStorage, parseStorage, STORAGE_PURPOSES, type CookieChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import type { Consents, ConsentTerms } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -12,7 +12,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { useLastSignInState } from '../utils/last-sign-in'
-import { allowedBy, useStorageChoice, useStorageSaving, writeStorageChoice } from '../utils/storage-choice'
+import { storageReader, useStorageChoice, useStorageSaving, writeStorageChoice } from '../utils/storage-choice'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
@@ -106,7 +106,9 @@ export interface UseConsentsReturn {
    * necessary storage (`appConfig.backend.consent.purposes` is empty), when
    * the consent manager is off and nothing renders. A signed-in person's
    * choice follows them from the ledger to a browser that has none, and
-   * what they withdraw stops in every browser they are signed in to. Every
+   * what they withdraw stops in every browser they are signed in to. A choice
+   * made signed in is that account's alone: once they sign out, the browser
+   * has none. One made signed out goes to the account signed in to next. Every
    * purpose reads `false` on the server and until the page has hydrated, so a
    * page kept in a cache shows nobody's choice.
    */
@@ -133,7 +135,8 @@ declare module '#app' {
     /**
      * The browser's choice of optional storage was set or read back: start an
      * integration that needs a purpose when it is `true`, and stop it when
-     * it turns `false`. Runs on the client only.
+     * it turns `false`, as every purpose does when the person who allowed it
+     * signs out. Runs on the client only.
      */
     'backend:storage': (choice: CookieChoice) => void | Promise<void>
   }
@@ -142,6 +145,22 @@ declare module '#app' {
 /** A kind's name when nothing else names it: `gallery-rules` reads "gallery rules". */
 function plain(kind: string): string {
   return kind.replace(/[-_]+/g, ' ')
+}
+
+/**
+ * Whether a read's data is for the account signed in: a live query keeps the
+ * last account's answer from the moment another signs in until its own
+ * arrives. `account` names the one signed in, `null` while it is not known.
+ */
+function useOwnRead(data: Ref<unknown>, account: () => string | null): ComputedRef<boolean> {
+  const heldBy = shallowRef<string | null>(null)
+  watch(account, (now) => {
+    heldBy.value ??= now
+  }, { immediate: true, flush: 'sync' })
+  watch(data, () => {
+    heldBy.value = account()
+  }, { flush: 'sync' })
+  return computed(() => heldBy.value === null || account() === null || heldBy.value === account())
 }
 
 /**
@@ -185,7 +204,11 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   const { isPending, run } = actions
   const failure = actions.error
 
-  const view = computed(() => (signedOut.value ? null : read.data.value ?? null))
+  /** Whose browser this is: a choice of optional storage counts for them alone. */
+  const reader = computed(() => storageReader(session?.value))
+  const isOwn = useOwnRead(read.data, () => (reader.value === undefined ? null : [reader.value, visiting.value].join()))
+
+  const view = computed(() => (signedOut.value || !isOwn.value ? null : read.data.value ?? null))
   const reading = combineState({ reads: [read, termsRead], session: { isLoading: computed(() => state != null && state.isLoading.value) } })
 
   const titleOf = (kind: string, title?: string): string => {
@@ -230,39 +253,54 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   const cookie = useStorageChoice()
   const saving = useStorageSaving()
   const lastSignIn = useLastSignInState()
-  /** What this browser allows: the cookie, else (signed in) the ledger's choice from another browser. */
-  const allowed = computed<StoragePurpose[] | null>(() => allowedBy(cookie.value) ?? (view.value?.storage as StoragePurpose[] | null | undefined) ?? null)
+  /** What the person allows here: their choice in the cookie, else (signed in) the ledger's choice from another browser. */
+  const allowed = computed<StoragePurpose[] | null>(() => allowedFor(cookie.value, reader.value) ?? (visiting.value ? null : (view.value?.storage as StoragePurpose[] | null | undefined) ?? null))
+  /** Whether a choice may still turn up: the session is not known yet, or its ledger is on the way. */
+  const isUnsettled = computed(() => allowed.value === null && (reader.value === undefined
+    || (reader.value !== null && !view.value && (state?.isLoading.value === true || read.isLoading.value))))
 
   const choiceOf = (purposes: StoragePurpose[] | null): CookieChoice => Object.fromEntries(asked.value.map(purpose => [purpose, purposes?.includes(purpose) ?? false]))
   const chosen = computed<CookieChoice>(() => choiceOf(allowed.value))
-  const unanswered = computed(() => asked.value.length > 0 && allowed.value === null && !visiting.value)
+  const unanswered = computed(() => asked.value.length > 0 && allowed.value === null && !visiting.value && !isUnsettled.value)
   // What a page renders: the server knows no choice, so neither does the render that hydrates its page.
   const hydrated = getCurrentInstance() ? useHydrated() : ref(import.meta.client)
   const storage = computed<CookieChoice>(() => (hydrated.value ? chosen.value : choiceOf(null)))
   const isAsking = computed(() => hydrated.value && unanswered.value)
 
   // A choice made in another browser reaches this one, and a choice made
-  // signed out reaches the ledger once the person signs in. Where both
-  // exist, only what both allow stays: a purpose withdrawn elsewhere stops
-  // here too, and none this browser declined, or somebody else allowed on
-  // it, is turned on. Never an administrator's browser, visiting.
-  watch([view, cookie, saving, visiting], ([current, value, unsaved, isVisiting], [, , unsavedBefore]) => {
-    if (!current || asked.value.length === 0 || unsaved > 0 || isVisiting) return
+  // signed out reaches the ledger once the person signs in, and is that
+  // account's from then on. Another account's choice reaches nobody. Where
+  // both exist, only what both allow stays: a purpose withdrawn elsewhere
+  // stops here too, and none declined here is turned on. Never an
+  // administrator's browser, visiting.
+  watch([view, cookie, saving, visiting, reader], ([current, value, unsaved, isVisiting, userId], [, , unsavedBefore]) => {
+    if (!current || !userId || asked.value.length === 0 || unsaved > 0 || isVisiting) return
     const fromLedger = current.storage as StoragePurpose[] | null
-    const here = allowedBy(value)
+    const theirs = allowedFor(value, userId)
     if (fromLedger === null) {
       // One made here, signed in, was sent as it was made.
-      if (here !== null && chooseCall && !unsavedBefore) void chooseCall({ purposes: here, source: 'prompt' }).catch(() => {})
+      if (theirs === null || !chooseCall || unsavedBefore) return
+      saving.value += 1
+      writeStorageChoice(cookie, theirs, userId, lastSignIn)
+      void chooseCall({ purposes: theirs, source: 'prompt' }).catch(() => {}).finally(() => {
+        saving.value -= 1
+      })
       return
     }
+    // A choice that does not say whose it is may still only take away.
+    const here = value && choiceOwner(value) === null ? parseStorage(value) : theirs
     const both = here === null ? fromLedger : here.filter(purpose => fromLedger.includes(purpose))
-    if (both.length !== here?.length) writeStorageChoice(cookie, encodeStorage(both), both, lastSignIn)
+    if (value !== encodeChoice(both, userId)) writeStorageChoice(cookie, both, userId, lastSignIn)
   }, { immediate: true })
 
   // Integrations hear the choice: the client only.
   if (import.meta.client && nuxtApp) {
-    watch(chosen, (choice) => {
-      if (allowed.value !== null) void nuxtApp.callHook('backend:storage', choice)
+    // Whether a choice was told on this page: without one, there is nothing to stop.
+    const told = useState('backend:storage-told', () => false)
+    watch(() => (isUnsettled.value ? undefined : allowed.value && encodeStorage(allowed.value)), (now) => {
+      if (now === undefined || (now === null && !told.value)) return
+      told.value = true
+      void nuxtApp.callHook('backend:storage', chosen.value)
     }, { immediate: true })
   }
 
@@ -271,7 +309,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
     const next = STORAGE_PURPOSES.filter(purpose => asked.value.includes(purpose) && (purpose in choice ? choice[purpose] === true : chosen.value[purpose] === true))
     const save = !signedOut.value && chooseCall
     if (save) saving.value += 1
-    writeStorageChoice(cookie, encodeStorage(next), next, lastSignIn)
+    writeStorageChoice(cookie, next, reader.value ?? null, lastSignIn)
     if (!save) return Promise.resolve()
     return run(async () => {
       await save({ purposes: next, source })

@@ -1,7 +1,8 @@
-import { ref, type Ref } from 'vue'
-import { tryUseNuxtApp, useState } from '#imports'
+import { whenever } from '@vueuse/core'
+import { ref, shallowRef, watch, type Ref } from 'vue'
+import { tryUseNuxtApp, useNuxtApp, useState } from '#imports'
 import { LAST_SIGN_IN_COOKIE, type SignInMethod } from '../../../convex/core/constants.js'
-import { parseStorage, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import { choiceOwner, encodeChoice, parseStorage, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import { authRoute } from '../../core/utils/auth-route'
 
 // What this browser chose for optional storage (the consent manager): a
@@ -25,8 +26,8 @@ const detached = ref<string | undefined>(undefined)
 let detachedRead = false
 
 /**
- * The raw value of this browser's choice (`preferences,replay`, `none`), or
- * `undefined` when it never chose, and always on the server. Reactive: a
+ * The raw value of this browser's choice, with whose it is
+ * (`preferences,replay@visitor`; `allowedFor` reads it), or `undefined` when it never chose, and always on the server. Reactive: a
  * choice written through {@link writeStorageChoice} updates it. What a page
  * renders from it waits for `useHydrated`, as the server had none.
  */
@@ -47,9 +48,38 @@ export function useStorageSaving(): Ref<number> {
   return tryUseNuxtApp() ? useState<number>('backend:storage-saving', () => 0) : detachedSaving
 }
 
-/** The purposes a stored value allows, or `null` when nothing was chosen. */
-export function allowedBy(value: string | undefined): StoragePurpose[] | null {
-  return parseStorage(value)
+/**
+ * Whose browser this is, from the Better Auth session: the account signed
+ * in, `null` signed out, `undefined` until the session is known. On an
+ * administrator's visit it is the administrator, whose browser it stays.
+ */
+export function storageReader(state: { isPending: boolean, data: unknown } | undefined): string | null | undefined {
+  const { session, user } = (state?.data ?? {}) as { session?: { userId?: string, impersonatedBy?: string | null }, user?: { id?: string } }
+  return session?.impersonatedBy ?? user?.id ?? session?.userId ?? (state?.isPending ? undefined : null)
+}
+
+/**
+ * {@link storageReader} for a plugin that runs on every page. The auth client
+ * loads only for a choice that allows something and that no visitor made: the
+ * others read the same whoever looks.
+ */
+export function useStorageReader(choice: Ref<string | undefined>): Ref<string | null | undefined> {
+  const nuxtApp = useNuxtApp()
+  const reader = shallowRef<string | null>()
+  whenever(() => Boolean(choice.value && parseStorage(choice.value)?.length && choiceOwner(choice.value) !== 'visitor'), () => {
+    import('./auth-session')
+      .then(({ useAuthSession }) => nuxtApp.runWithContext(() => {
+        const { session } = useAuthSession()
+        watch(() => storageReader(session.value), (now) => {
+          reader.value = now
+        }, { immediate: true })
+      }))
+      .catch((cause: unknown) => {
+        // Unknown stays unknown: nothing optional runs.
+        if (import.meta.dev) console.error('[nuxt-backend] the session could not be read for the storage choice:', cause)
+      })
+  }, { immediate: true, once: true })
+  return reader
 }
 
 /** A cookie as `document.cookie` takes it: its pair, then its attributes. */
@@ -68,13 +98,15 @@ export function deleteBrowserCookie(name: string): void {
 }
 
 /**
- * Keep the browser's choice: the cookie, readable by the page and by the
- * auth route (never HttpOnly), for six months, and the state `choice` holds
- * (read in setup: a call after an `await` has no app to find it in).
+ * Keep the choice `userId` made (`null` signed out): the cookie, readable by
+ * the page and by the auth route (never HttpOnly), for six months, and the
+ * state `choice` holds (read in setup: a call after an `await` has no app to
+ * find it in).
  * Withdrawing a purpose deletes what it stored: the last-sign-in-method
  * cookie, for `preferences`, which `lastMethod` holds the state of.
  */
-export function writeStorageChoice(choice: Ref<string | undefined>, value: string, allowed: readonly StoragePurpose[], lastMethod?: Ref<SignInMethod | null>): void {
+export function writeStorageChoice(choice: Ref<string | undefined>, allowed: readonly StoragePurpose[], userId: string | null, lastMethod?: Ref<SignInMethod | null>): void {
+  const value = encodeChoice(allowed, userId)
   choice.value = value
   if (typeof document === 'undefined') return
   const secure = typeof location !== 'undefined' && location.protocol === 'https:'

@@ -12,6 +12,7 @@ import type { Consents, ConsentTerms } from 'nuxt-backend/auth'
 // <AuthForm>.
 
 const authenticated = ref(true)
+const account = ref('u1')
 const visiting = ref(false)
 const view = ref<Consents | null | undefined>(undefined)
 const terms = ref<ConsentTerms | undefined>(undefined)
@@ -25,8 +26,12 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     isAuthenticated: computed(() => authenticated.value),
     fetchAccessToken: vi.fn(async () => 'token'),
     client: {},
-    session: ref({ data: visiting.value ? { session: { impersonatedBy: 'admin-1' } } : null, isPending: false, refetch: vi.fn(async () => {}) }),
-    user: computed(() => (authenticated.value ? { id: 'u1', email: 'ada@example.com' } : null)),
+    session: computed(() => ({
+      data: authenticated.value ? { session: { userId: account.value, ...(visiting.value ? { impersonatedBy: 'admin-1' } : {}) } } : null,
+      isPending: false,
+      refetch: vi.fn(async () => {}),
+    })),
+    user: computed(() => (authenticated.value ? { id: account.value, email: 'ada@example.com' } : null)),
     authVersion: computed(() => null),
   }),
 }))
@@ -50,6 +55,7 @@ const { registerComponents } = await import('../helpers/register-components')
 const { ConsentPrompt, AuthForm } = await registerComponents('ConsentPrompt', 'AuthForm') as Record<'ConsentPrompt' | 'AuthForm', Component>
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
+const { encodeChoice } = await import('../../src/convex/auth/account/consent')
 
 const api = {
   getConsents: 'account:getConsents',
@@ -86,6 +92,10 @@ const GALLERY = { kind: 'gallery', version: '2026-10-01', url: '/gallery-rules',
 const viewOf = (overrides: Partial<Consents> = {}): Consents => ({ consents: [TERMS, PRIVACY, GALLERY], missing: ['terms'], storage: null, minimumAge: null, ...overrides })
 
 const STORAGE_COOKIE = 'backend.storage'
+/** The browser holds a choice `userId` made there (`null` signed out). */
+const chose = (purposes: Parameters<typeof encodeChoice>[0], userId: string | null) => {
+  document.cookie = `${STORAGE_COOKIE}=${encodeURIComponent(encodeChoice(purposes, userId))}; path=/`
+}
 const clearCookie = () => {
   document.cookie = `${STORAGE_COOKIE}=; max-age=0; path=/`
   document.cookie = 'better-auth.last_used_login_method=; max-age=0; path=/'
@@ -94,12 +104,14 @@ const clearCookie = () => {
 beforeEach(() => {
   vi.clearAllMocks()
   authenticated.value = true
+  account.value = 'u1'
   visiting.value = false
   view.value = viewOf()
   terms.value = { terms: [{ kind: 'terms', version: '2026-10-01', url: '/terms' }, { kind: 'privacy', version: '2026-10-01', url: '/privacy' }], documents: [], minimumAge: null }
   purposes.value = []
   clearCookie()
   clearNuxtState('backend:storage-choice')
+  clearNuxtState('backend:storage-told')
   clearNuxtState('backend:last-sign-in-method')
 })
 afterEach(() => {
@@ -210,10 +222,96 @@ describe('useConsents', () => {
       clearCookie()
       clearNuxtState('backend:storage-choice')
       view.value = viewOf({ storage: null })
-      document.cookie = `${STORAGE_COOKIE}=preferences; path=/`
+      chose(['preferences'], null)
+      inSetup(() => useConsents())
       inSetup(() => useConsents())
       await flushPromises()
-      expect(calls.choose).toHaveBeenCalledWith({ purposes: ['preferences'], source: 'prompt' })
+      expect(calls.choose.mock.calls).toEqual([[{ purposes: ['preferences'], source: 'prompt' }]])
+    })
+
+    it('asks the next person on a shared browser, and records nothing of the last one\'s choice as theirs', async () => {
+      purposes.value = ['analytics']
+      view.value = viewOf({ missing: [] })
+      const heard = vi.fn()
+      useNuxtApp().hook('backend:storage', heard)
+      const { storage, isAsking, allowStorage } = inSetup(() => useConsents())
+      await allowStorage({ analytics: true })
+      view.value = viewOf({ missing: [], storage: ['analytics'] })
+      await flushPromises()
+      expect(calls.choose).toHaveBeenCalledTimes(1)
+      expect(heard).toHaveBeenLastCalledWith({ preferences: false, analytics: true })
+
+      // They sign out: what they allowed stops, and whoever comes next is asked.
+      authenticated.value = false
+      await flushPromises()
+      expect(storage.value).toEqual({ preferences: false, analytics: false })
+      expect(isAsking.value).toBe(true)
+      expect(heard).toHaveBeenLastCalledWith({ preferences: false, analytics: false })
+
+      // Another person signs in: nothing is asked before their ledger says they never chose.
+      view.value = undefined
+      account.value = 'u2'
+      authenticated.value = true
+      await flushPromises()
+      expect(isAsking.value).toBe(false)
+      view.value = viewOf({ missing: [] })
+      await flushPromises()
+      expect(isAsking.value).toBe(true)
+      expect(calls.choose).toHaveBeenCalledTimes(1)
+
+      // The first one comes back, and finds what their account says.
+      account.value = 'u1'
+      view.value = viewOf({ missing: [], storage: ['analytics'] })
+      await flushPromises()
+      expect(storage.value.analytics).toBe(true)
+      expect(isAsking.value).toBe(false)
+    })
+
+    it('never reads the last person\'s ledger as the next one\'s, when an account takes the place of another', async () => {
+      purposes.value = ['analytics']
+      view.value = viewOf({ storage: ['analytics'] })
+      const { storage, consents } = inSetup(() => useConsents())
+      await flushPromises()
+      expect(storage.value.analytics).toBe(true)
+      const before = document.cookie
+      account.value = 'u2'
+      await flushPromises()
+      expect(storage.value.analytics).toBe(false)
+      expect(consents.value).toEqual({})
+      expect(document.cookie).toBe(before)
+      view.value = viewOf()
+      await flushPromises()
+      expect(calls.choose).not.toHaveBeenCalled()
+      expect(consents.value.privacy).toBeDefined()
+    })
+
+    it('gives a signed-out choice to the first account that signs in, and to no other after it', async () => {
+      purposes.value = ['analytics']
+      chose(['analytics'], null)
+      view.value = viewOf({ missing: [] })
+      const { isAsking } = inSetup(() => useConsents())
+      await flushPromises()
+      expect(calls.choose).toHaveBeenCalledTimes(1)
+      account.value = 'u2'
+      view.value = viewOf({ missing: [] })
+      await flushPromises()
+      expect(calls.choose).toHaveBeenCalledTimes(1)
+      expect(isAsking.value).toBe(true)
+    })
+
+    it('reads a choice that does not say whose it is for a visitor alone, and never lets it add to an account', async () => {
+      purposes.value = ['analytics', 'replay']
+      document.cookie = `${STORAGE_COOKIE}=analytics; path=/`
+      authenticated.value = false
+      const { storage, isAsking } = inSetup(() => useConsents())
+      expect(storage.value.analytics).toBe(true)
+      authenticated.value = true
+      await flushPromises()
+      expect(calls.choose).not.toHaveBeenCalled()
+      expect(isAsking.value).toBe(true)
+      view.value = viewOf({ storage: ['replay'] })
+      await flushPromises()
+      expect(storage.value).toEqual({ preferences: false, analytics: false, replay: false })
     })
 
     // The other browser's own cookie won, so analytics and replay ran on there for up to six months.
@@ -274,6 +372,7 @@ describe('useConsents', () => {
       inSetup(() => useConsents())
       await flushPromises()
       expect(document.cookie).toContain(`${STORAGE_COOKIE}=analytics`)
+      expect(document.cookie).not.toContain('%40')
       view.value = viewOf({ storage: null })
       await flushPromises()
       expect(calls.choose).not.toHaveBeenCalled()

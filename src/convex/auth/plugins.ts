@@ -151,13 +151,13 @@ export function defaultPasskey(): DefaultAuthPlugin {
  * Whether the browser that signs in allowed the `preferences` purpose of
  * optional storage: its choice rides in a first-party cookie of the consent
  * manager (`backend.storage`), which the request carries. Without that
- * cookie, nothing was allowed. The `beforeStoreCookie` of the package's
+ * cookie, or with the choice of another account, nothing was allowed. The `beforeStoreCookie` of the package's
  * `lastLoginMethod`; pass it to one of your own to tie the cookie to the
  * same choice.
  */
-export function storesLastSignInCookie(ctx: { headers?: Headers | null, request?: { headers: Headers } | null }): boolean {
+export function storesLastSignInCookie(ctx: { headers?: Headers | null, request?: { headers: Headers } | null, context?: { newSession?: { user: { id: string } } | null } }): boolean {
   const header = ctx.headers?.get('cookie') ?? ctx.request?.headers.get('cookie')
-  return storageAllows(storageFromCookieHeader(header), 'preferences')
+  return storageAllows(storageFromCookieHeader(header), 'preferences', ctx.context?.newSession?.user.id)
 }
 
 /**

@@ -5,6 +5,7 @@ import { clearNuxtData, useRuntimeConfig } from '#imports'
 import { HEALTH_ROUTE } from '#hub/constants'
 import { LABELS } from '#hub/labels'
 import { BROWSER_STORAGE } from '../../src/convex/auth/account/legal'
+import { encodeChoice } from '../../src/convex/auth/account/consent'
 import { coolDown, coolingDown } from '../../src/runtime/billing/components/upgrade-prompt'
 import LegalContactPoints from '../../src/runtime/shell/components/LegalContactPoints.vue'
 import LegalDetail from '../../src/runtime/shell/components/LegalDetail.vue'
@@ -355,13 +356,16 @@ describe('a dismissed upgrade prompt', () => {
 
   it('is kept for the tab alone until the person allows preferences, as the privacy page says', () => {
     expect(BROWSER_STORAGE.upgradeDismissed.consent).toBe('preferences')
-    coolDown('hd_export', 1000)
+    coolDown('hd_export', 'u1', 1000)
     expect(sessionStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toContain('hd_export')
     expect(localStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toBeNull()
     expect(coolingDown('hd_export', 5000, 2000)).toBe(true)
 
-    document.cookie = 'backend.storage=preferences; Path=/'
-    coolDown('ai_video', 1000)
+    document.cookie = `backend.storage=${encodeURIComponent(encodeChoice(['preferences'], 'u1'))}; Path=/`
+    // Another account on this browser allowed nothing.
+    coolDown('hd_export', 'u2', 1000)
+    expect(localStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toBeNull()
+    coolDown('ai_video', 'u1', 1000)
     expect(localStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toContain('ai_video')
     expect(coolingDown('ai_video', 5000, 2000)).toBe(true)
     expect(coolingDown('ai_video', 500, 2000)).toBe(false)
