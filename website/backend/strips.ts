@@ -53,7 +53,7 @@ export const get = member.query({
     const known = ctx.db.normalizeId('strips', id)
     const strip = known && await ctx.db.get('strips', known)
     if (strip?.workspaceId !== ctx.workspace.id || strip.hidden) return null
-    return { ...strip, panels: await withUrls(ctx, strip.panels), cost: await costOf(ctx, strip) }
+    return { ...strip, panels: await withUrls(ctx, strip), cost: await costOf(ctx, strip) }
   },
 })
 
@@ -102,13 +102,14 @@ function ownDraft(row: Doc<'strips'> | null, workspaceId: string): Doc<'strips'>
  * so call it once the query decided who may see the strip, as every query
  * here does. A canned strip's images are the app's, never the reader's.
  */
-async function withUrls(ctx: QueryCtx, panels: Doc<'strips'>['panels']) {
-  return await Promise.all(panels.map(async panel => ({ ...panel, url: await storage.fileUrl(ctx, panel.imageId) })))
+async function withUrls(ctx: QueryCtx, strip: Doc<'strips'>) {
+  if (strip.status !== 'ready') return []
+  return await Promise.all(strip.panels.map(async panel => ({ ...panel, url: await storage.fileUrl(ctx, panel.imageId) })))
 }
 
 /** The strips a list shows, each with its panels' URLs. */
 async function withPanels(ctx: QueryCtx, strips: Doc<'strips'>[]) {
-  return await Promise.all(strips.map(async strip => ({ ...strip, panels: await withUrls(ctx, strip.panels) })))
+  return await Promise.all(strips.map(async strip => ({ ...strip, panels: await withUrls(ctx, strip) })))
 }
 
 // A strip starts from an idea of the author's own, or from one of the
@@ -303,13 +304,12 @@ export const savePanel = internalMutation({
   handler: async (ctx, { stripId, jobId, imageId, caption, index, last }) => {
     const strip = await ctx.db.get('strips', stripId)
     // Deleted while it drew (the demo's nightly reset), drawn by a job the
-    // strip let go of (strips.retry), or a panel saved already: this image
-    // is no panel of the strip's.
-    if (strip?.jobId !== jobId || strip.status !== 'queued' || index < strip.panels.length) {
+    // strip let go of (strips.retry), a panel saved already, or one that
+    // came after its job was stopped: this image is no panel of the strip's.
+    if (strip?.jobId !== jobId || strip.status !== 'queued' || index !== strip.panels.length) {
       await storage.release(ctx, imageId)
       return
     }
-    if (index > strip.panels.length) throw new Error(`Panel ${index} came before panel ${strip.panels.length}`)
     await ctx.db.patch('strips', stripId, { panels: [...strip.panels, { imageId, caption }], status: last ? 'ready' : 'queued' })
     if (last) await announceReady(ctx, strip)
   },
@@ -342,7 +342,7 @@ export const generate = member.mutation({
 // A job that failed or was canceled leaves its strip queued: this lets the
 // strip go back to a draft, to be drawn again. The package refunded a
 // failed job's credits, and gave back a canceled job's hold. The panels the
-// job drew before it stopped go with it. A job the queue no longer keeps (it
+// job drew before it stopped went when it ended (dropPanels). A job the queue no longer keeps (it
 // deletes a finished one after 30 days) stopped long ago. While the job
 // still runs, or once it is done, there is nothing to retry
 // (`invalid_input`, reason `not_stopped`).
@@ -359,6 +359,19 @@ export const retry = member.mutation({
   },
 })
 
+// What a job that failed or was canceled leaves (the `'job:ended'` hook of
+// backend.ts): the panels it drew are deleted. The strip stays queued, with
+// the job that says why it stopped, until its author tries again.
+export const dropPanels = internalMutation({
+  args: { stripId: v.id('strips'), jobId: v.string() },
+  handler: async (ctx, { stripId, jobId }) => {
+    const strip = await ctx.db.get('strips', stripId)
+    if (strip?.jobId !== jobId || strip.status !== 'queued') return
+    for (const panel of strip.panels) await storage.release(ctx, panel.imageId)
+    await ctx.db.patch('strips', stripId, { panels: [] })
+  },
+})
+
 // The public page's read: a strip by its share link's token. It runs without
 // a signed-in user, and returns only what the page shows. A strip is its
 // workspace's, so the link reads nothing once its author is no longer a
@@ -371,7 +384,7 @@ export const shared = query({
     const strip = id ? await ctx.db.get('strips', id) : null
     if (!strip || strip.status !== 'ready' || strip.hidden) return null
     if (!await isMember(ctx, strip.workspaceId, strip.authorId)) return null
-    const panels = await withUrls(ctx, strip.panels)
+    const panels = await withUrls(ctx, strip)
     return { idea: strip.idea, panels: panels.map(({ caption, url }) => ({ caption, url })) }
   },
 })

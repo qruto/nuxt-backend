@@ -2,6 +2,7 @@ import { stage } from 'nuxt-backend/app'
 import { backendError, defineBackend } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
+import type { Id } from './_generated/dataModel'
 import { internalAction } from './_generated/server'
 import { activation } from './activation'
 import catalog from './billing.catalog'
@@ -69,6 +70,11 @@ export const backend = defineBackend({
     'user:created': (ctx, user) => backend.workflows.start(ctx, internal.backend.onSignup, { userId: user.id, email: user.email, name: user.name }),
     // The strips of a deleted workspace go with it. The package erases what it keeps itself.
     'workspace:deleted': (ctx, { workspace }) => ctx.scheduler.runAfter(0, internal.strips.eraseFor, { workspaceId: workspace.id }),
+    // A strip is drawn whole or not at all: a job that failed gave its credits back, so the panels it drew go too.
+    'job:ended': async (ctx, { jobId, kind, status, args }) => {
+      if (kind !== 'strips:draw' || status === 'done') return
+      await ctx.runMutation(internal.strips.dropPanels, { ...(args as { stripId: Id<'strips'> }), jobId })
+    },
     // A member who was removed, or left, stops showing up on the workspace's strips (presence.ts).
     'member:removed': (ctx, { workspace, userId }) => ctx.runMutation(internal.presence.leaveWorkspace, { workspaceId: workspace.id, userId }),
   },

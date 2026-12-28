@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A strip's panels, read as a comic is: three in a row, one under the other
-// on a narrow screen. While the strip is not finished, the frames still to
-// come stand empty, so the page keeps its place as each panel lands.
+// on a narrow screen. While the strip is not finished, empty frames stand
+// for its panels, so the page keeps its place when they come.
 const props = defineProps<{ panels: Array<{ caption: string, url: string | null }>, unfinished?: boolean }>()
 const empty = computed(() => (props.unfinished ? Math.max(0, 3 - props.panels.length) : 0))
 </script>
