@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lastLoginMethod } from 'better-auth/plugins'
 import { defaultLastLoginMethod } from '../../src/convex/auth/plugins'
-import { STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
+import { encodeChoice, STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 import { CLIENT_ADDRESS_HEADER, CLIENT_IP_HEADER, signClientAddress } from '../../src/convex/core/proof'
@@ -31,7 +31,7 @@ const sha256 = (value: string) => createHash('sha256').update(value).digest('hex
 const addressKey = (address: string) => createHmac('sha256', SECRET).update(`client-address:${address}`).digest('hex')
 
 /** The consent manager's cookie, as a browser that allowed optional storage for `preferences` sends it. */
-const ALLOWED = `${STORAGE_COOKIE}=preferences%2Creplay`
+const ALLOWED = `${STORAGE_COOKIE}=${encodeURIComponent(encodeChoice(['preferences', 'replay'], null))}`
 
 describe('the last sign-in method', () => {
   it('records a code sign-in, a sign-up included, on the account and, once the browser allowed it, in a cookie the page reads', async () => {
@@ -50,14 +50,23 @@ describe('the last sign-in method', () => {
     expect(session.user.lastLoginMethod).toBe('email-otp')
   })
 
-  it('sets the cookie only for a browser that allowed it: not asked, declined, or allowed for another purpose', async () => {
-    for (const cookie of [undefined, `${STORAGE_COOKIE}=none`, `${STORAGE_COOKIE}=analytics`, `${STORAGE_COOKIE}=garbage`]) {
+  it('sets the cookie only for a browser that allowed it: not asked, declined, allowed for another purpose, or allowed by somebody else', async () => {
+    const refused = [encodeChoice([], null), encodeChoice(['analytics'], null), encodeChoice(['preferences'], 'someone-else'), 'preferences', 'garbage']
+    for (const cookie of [undefined, ...refused.map(value => `${STORAGE_COOKIE}=${encodeURIComponent(value)}`)]) {
       const flow = await authFlow()
       const { response, userId } = await flow.signInWithCode(ADA, 'Ada', cookie ? { cookie } : {})
       expect(setCookie(response, LAST_SIGN_IN_COOKIE), cookie).toBeUndefined()
       // The account still records how it signed in; only the browser's cookie waits for a yes.
       expect(flow.db.user!.find(row => row.id === userId)).toMatchObject({ lastLoginMethod: 'email-otp' })
     }
+  })
+
+  it('sets it again for the account that allowed it in this browser', async () => {
+    const flow = await authFlow()
+    const { userId } = await flow.signInWithCode(ADA)
+    const own = `${STORAGE_COOKIE}=${encodeURIComponent(encodeChoice(['preferences'], userId))}`
+    const { response } = await flow.signInWithCode(ADA, undefined, { cookie: own })
+    expect(setCookie(response, LAST_SIGN_IN_COOKIE)).toMatch(/=email-otp;/)
   })
 
   it('records nothing for a session an administrator opened as someone else', async () => {

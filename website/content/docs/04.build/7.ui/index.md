@@ -113,9 +113,11 @@ To change a page instead, [customize it](/docs/build/ui/customize), or [replace 
 Every packaged page has the same frame:
 
 - The page's heading, which is also the title of the browser tab. Both come from the page's [labels](/docs/build/ui/customize/labels#the-groups).
-- [Notices](/docs/build/ui/app-shell#notices) above the content.
+- [Notices](/docs/build/ui/app-shell#notices) above the content. They come and go without touching the page, so a half-filled form stays as it is.
 - A `<main>` landmark with `data-backend-page`, so that your CSS can find the page.
 - [`<ConnectionStatus>`](/docs/build/data/read-write#when-the-connection-drops) at the end, for when the connection drops.
+
+The page's outermost element is a plain `<div>` around the notices and the `<main>`, so a page transition always has one element to move.
 
 Inside a layout with [`<AppShell>`](/docs/build/ui/app-shell), the shell already has the notices, the landmark and the connection status, so the page leaves them out.
 

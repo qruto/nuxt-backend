@@ -28,6 +28,8 @@ export const JOB_ARGUMENTS = 'A job carries 64 KiB of arguments'
 
 export const STREAM_TEXT = 'An AI stream\'s text is kept for 30 days'
 
+export const RETENTION_TIME = 'A retention rule\'s time is a number'
+
 export const DEVTOOLS_4 = 'The backend tab needs Nuxt DevTools 4'
 
 export const OWN_RATE_LIMIT = '`useRateLimit` is the package\'s own'

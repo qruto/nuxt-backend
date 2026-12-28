@@ -290,6 +290,12 @@ agent files and skills.
 |---|---|---|---|
 | `t.withIdentity({ subject })` | `asUser(t)` | reshaped | in tests: a write, and every `member` and `admin` function, refuses an identity with no live session as `unauthenticated`; `asUser` from `nuxt-backend/test` makes the account and the session |
 
+## [A retention rule's time is a number](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-retention-rules-time-is-a-number)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `backend.retention.define({ index })` | `backend.retention.define({ index })` | reshaped | only a rule whose index ends with a field that can hold `null`, a string or a `v.int64()`: make the field `v.number()` or `v.optional(v.number())`; `match` names every field before it |
+
 ## [The backend tab needs Nuxt DevTools 4](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-backend-tab-needs-nuxt-devtools-4)
 
 | Was | Now | Change | Note |

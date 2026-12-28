@@ -308,7 +308,7 @@ export const ACCOUNT_DATA_SOURCES = {
     keyedBy: ['account'],
     erasure: 'deleted',
     erasureNote: 'Every device of the account is removed, so nothing more reaches it.',
-    retention: 'Until the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account.',
+    retention: 'Until the session it was turned on in ends, the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account.',
     exported: true,
     leftOut: 'The push address and its keys, which would let their holder send to the device.',
   },

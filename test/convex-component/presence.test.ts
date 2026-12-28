@@ -9,9 +9,10 @@ import { setupPresence } from '#hub/presence'
 // Who is here, behind the backend's sign-in: a heartbeat counts the signed-in
 // account, the room may refuse it, and the room lists its people by name.
 
-const components = componentsGeneric() as never
+const components = componentsGeneric() as any
 const open = setupPresence(components)
 const guarded = setupPresence(components, {
+  // By the claims alone, which outlive a removal.
   canJoin: ({ roomId, claims }) => !roomId.startsWith('workspace:') || roomId === `workspace:${String(claims.activeOrganizationId)}`,
 })
 
@@ -116,6 +117,22 @@ describe('presence behind the sign-in', () => {
     await expect(ada.mutation(refs.guarded, { roomId: 'workspace:elsewhere', userId: ada.userId, sessionId: 's', interval: 10_000 })).rejects.toThrow(/does not let this account in/)
     const own = await ada.mutation(refs.guarded, { roomId: `workspace:${ada.workspaceId}`, userId: ada.userId, sessionId: 's', interval: 10_000 })
     expect(own.roomToken).toEqual(expect.any(String))
+  })
+
+  test.each([['no `canJoin`', refs.heartbeat], ['a `canJoin` that trusts the claims', refs.guarded]])('keeps a removed member out of the workspace\'s own room, with %s', async (_name, heartbeat) => {
+    const ada = await asUser(t, { workspace: true })
+    const grace = await asUser(t, { workspace: ada.workspaceId })
+    const beat = (person: typeof ada, sessionId: string) => person.mutation(heartbeat, { roomId: `workspace:${ada.workspaceId}`, userId: person.userId, sessionId, interval: 10_000 })
+    const { roomToken } = await beat(ada, 'a')
+    await beat(grace, 'g')
+    expect(await grace.query(refs.list, { roomToken })).toHaveLength(2)
+    await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'member', where: [{ field: 'userId', value: grace.userId }] } })
+    await t.mutation(refs.remove, { roomId: `workspace:${ada.workspaceId}`, userId: grace.userId })
+    // The tab is still open, and so is the sign-in.
+    await expect(beat(grace, 'g')).rejects.toThrow(/does not let this account in/)
+    await expect(grace.query(refs.list, { roomToken })).rejects.toThrow(/not in this room/)
+    // A room of the app's own is the app's to guard.
+    await expect(grace.mutation(refs.heartbeat, { roomId: `workspace:${ada.workspaceId}:board`, userId: grace.userId, sessionId: 'g', interval: 10_000 })).resolves.toMatchObject({ roomToken: expect.any(String) })
   })
 
   test('refuses a room id it cannot keep', async () => {

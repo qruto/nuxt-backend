@@ -45,8 +45,8 @@ export interface UpgradePromptSlots {
 const COOLDOWN_STORE = 'nuxt-backend:upgrade-dismissed'
 
 /** The store a dismissal is written to: local storage only with `preferences` allowed. */
-function store(): Storage | undefined {
-  const lasting = typeof document !== 'undefined' && storageAllows(storageFromCookieHeader(document.cookie), 'preferences')
+function store(userId: string | null): Storage | undefined {
+  const lasting = typeof document !== 'undefined' && storageAllows(storageFromCookieHeader(document.cookie), 'preferences', userId)
   return lasting ? globalThis.localStorage : globalThis.sessionStorage
 }
 
@@ -73,10 +73,10 @@ export function coolingDown(key: string, cooldown: number, now = Date.now()): bo
   return typeof at === 'number' && now - at < cooldown
 }
 
-/** Keep that a prompt was dismissed under `key` now; a cool-down past a year is dropped as it is written. */
-export function coolDown(key: string, now = Date.now()): void {
+/** Keep that a prompt was dismissed under `key` now, by the account signed in (`null` for a visitor); a cool-down past a year is dropped as it is written. */
+export function coolDown(key: string, userId: string | null, now = Date.now()): void {
   try {
-    const target = store()
+    const target = store(userId)
     const fresh = Object.fromEntries(Object.entries(kept(target)).filter(([, at]) => now - at < 365 * 24 * 60 * 60 * 1000))
     target?.setItem(COOLDOWN_STORE, JSON.stringify({ ...fresh, [key]: now }))
   }

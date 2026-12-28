@@ -2111,7 +2111,7 @@
         },
         "pushSubscriptions": {
           "holds": "Each device the account allowed web push on: the push service's address for it and the keys messages to it are encrypted with.",
-          "kept": "Until the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account."
+          "kept": "Until the session it was turned on in ends, the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account."
         },
         "announcements": {
           "holds": "Which announcements the account dismissed, and, for an administrator, the announcements they published or sent, by account id.",
@@ -2268,7 +2268,7 @@
           "lasts": "The visit, 30 minutes at most."
         },
         "storageChoice": {
-          "why": "Remembers what they allowed, so nothing optional is stored unasked.",
+          "why": "Remembers what they allowed and for which account, so nothing optional is stored unasked.",
           "lasts": "6 months, then the prompt asks again."
         },
         "lastSignIn": {
@@ -2298,6 +2298,10 @@
         "pushSubscription": {
           "why": "The push subscription lets the app send that device notifications. The service worker, where the browser needs one, shows them and opens the app on a click; it caches nothing.",
           "lasts": "Until the person turns notifications off on the device or takes back the site's permission."
+        },
+        "pushOwner": {
+          "why": "Remembers whose notifications the device gets: they come back when that person signs in again, and stop when somebody else does.",
+          "lasts": "Until the person turns notifications off on the device, or somebody else signs in there."
         },
         "replay": {
           "why": "Records, masked, the minute before an error and the rest of that visit, to find what went wrong.",

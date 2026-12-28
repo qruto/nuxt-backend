@@ -276,7 +276,7 @@ describe('a packaged page inside the shell', () => {
 
   it('is its own main landmark outside the shell', async () => {
     const frame = await mountSuspended(PageFrame, { props: { page: 'profile', family: 'profile', title: 'Profile' } })
-    expect(frame.element.tagName).toBe('MAIN')
+    expect(frame.findAll('main')).toHaveLength(1)
     frame.unmount()
   })
 })

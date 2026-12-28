@@ -6,8 +6,8 @@ import { defineNuxtPlugin } from '#imports'
  * as engagement, and quiet hours fall in the person's own time zone
  * (`defineBackend({ email: { caps } })`). Calls `recordTimeZone` of `backend/backend.ts`,
  * and nothing while the app's api is not generated; a failure is left for the
- * next day. Also drops this device's web push subscription when the
- * session signs out, so a shared computer stops notifying the last person.
+ * next day. Also keeps this device's web push with the person who turned it
+ * on: on again when they sign in, dropped when somebody else does.
  * Loads its code only after the app mounted.
  */
 export default defineNuxtPlugin({
@@ -21,9 +21,9 @@ export default defineNuxtPlugin({
         })
       // Watched only where this device holds a subscription, which loads the session's client.
       import('../email/utils/push-device')
-        .then(({ watchDevicePushSignOut }) => watchDevicePushSignOut(watch => nuxtApp.vueApp.runWithContext(watch)))
+        .then(({ watchDevicePush }) => watchDevicePush(run => nuxtApp.vueApp.runWithContext(run)))
         .catch((cause: unknown) => {
-          if (import.meta.dev) console.warn('[nuxt-backend] the push sign-out watch could not start:', cause)
+          if (import.meta.dev) console.warn('[nuxt-backend] the push device watch could not start:', cause)
         })
     })
   },

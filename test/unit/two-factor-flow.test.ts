@@ -137,6 +137,80 @@ describe('the authenticator app', () => {
     expect(elsewhere).toMatchObject({ twoFactorRedirect: true })
   })
 
+  describe('forgets the browsers the person trusted', () => {
+    type Flow = Awaited<ReturnType<typeof authFlow>>
+
+    /** Ada at home, signed in with the app on, and another browser she trusted once. */
+    async function trustedElsewhere() {
+      const flow = await authFlow()
+      const { cookie, userId } = await flow.signInWithCode(ADA)
+      const { secret, cookie: home } = await turnOn(flow, cookie)
+      const first = await flow.post('/sign-in/email-otp', { email: ADA, otp: (await flow.sendCode(ADA)).code })
+      const trusted = await flow.post('/two-factor/verify-totp', { code: appCode(secret), trustDevice: true }, { cookie: cookiesOf(first) })
+      const { token } = await trusted.json() as { token: string }
+      const browser = cookiesOf(trusted).split('; ').filter(pair => pair.includes('trust_device')).join('; ')
+      return { flow, userId, home, browser, token }
+    }
+    const trustedBrowsers = (flow: Flow) => flow.db.verification!.filter(row => String(row.identifier).startsWith('trust-device-'))
+    /** What the other browser gets for an emailed code alone. */
+    const signInThere = async (flow: Flow, browser: string) => (await flow.post('/sign-in/email-otp', { email: ADA, otp: (await flow.sendCode(ADA)).code }, { cookie: browser })).json()
+
+    it.each([
+      ['signs that device out', '/revoke-session'],
+      ['signs every other device out', '/revoke-other-sessions'],
+      ['signs out everywhere', '/revoke-sessions'],
+    ])('when the person %s', async (_name, path) => {
+      const { flow, home, browser, token } = await trustedElsewhere()
+      expect((await flow.post(path, path === '/revoke-session' ? { token } : {}, { cookie: home })).status).toBe(200)
+      expect(await signInThere(flow, browser)).toMatchObject({ twoFactorRedirect: true })
+    })
+
+    it('when the person turns the app off and sets it up again', async () => {
+      const { flow, home, browser } = await trustedElsewhere()
+      const off = await flow.post('/two-factor/disable', {}, { cookie: home })
+      expect(off.status).toBe(200)
+      expect(trustedBrowsers(flow)).toEqual([])
+      await turnOn(flow, cookiesOf(off, home))
+      expect(await signInThere(flow, browser)).toMatchObject({ twoFactorRedirect: true })
+    })
+
+    it('when the person makes the account passkey-only', async () => {
+      const { flow, userId, home } = await trustedElsewhere()
+      flow.db.passkey!.push({ id: 'pk-1', userId, name: 'Laptop', publicKey: 'key', credentialID: 'cred-1', counter: 0, deviceType: 'multiDevice', backedUp: true, createdAt: new Date() })
+      expect((await flow.post('/passkey-only/set', { enabled: true }, { cookie: home })).status).toBe(200)
+      expect(trustedBrowsers(flow)).toEqual([])
+    })
+
+    it('and leaves the account\'s other codes and links', async () => {
+      const { flow, userId, home } = await trustedElsewhere()
+      flow.db.verification!.push({ id: 'v-1', identifier: 'delete-account-abc', value: userId, expiresAt: new Date(Date.now() + 60_000), createdAt: new Date(), updatedAt: new Date() })
+      expect((await flow.post('/revoke-sessions', {}, { cookie: home })).status).toBe(200)
+      expect(trustedBrowsers(flow)).toEqual([])
+      expect(flow.db.verification!.map(row => row.id)).toContain('v-1')
+    })
+
+    it.each([
+      ['signs one of their devices out', '/admin/revoke-user-session'],
+      ['signs all of their devices out', '/admin/revoke-user-sessions'],
+      ['bans them', '/admin/ban-user'],
+    ])('when an administrator %s', async (_name, path) => {
+      const { flow, userId, browser, token } = await trustedElsewhere()
+      const root = await flow.signInWithCode('root@example.com', 'Root')
+      for (const row of flow.db.user!) if (row.id === root.userId) row.role = 'admin'
+      expect((await flow.post(path, path === '/admin/revoke-user-session' ? { sessionToken: token } : { userId }, { cookie: root.cookie })).status).toBe(200)
+      for (const row of flow.db.user!) if (row.id === userId) row.banned = false
+      expect(await signInThere(flow, browser)).toMatchObject({ twoFactorRedirect: true })
+    })
+
+    it('and never on an ordinary sign-out, nor when someone else signs a device out', async () => {
+      const { flow, browser, token } = await trustedElsewhere()
+      const bob = await flow.signInWithCode('bob@example.com', 'Bob')
+      expect((await flow.post('/revoke-other-sessions', {}, { cookie: bob.cookie })).status).toBe(200)
+      expect((await flow.post('/sign-out', {}, { bearer: token })).status).toBe(200)
+      expect(await signInThere(flow, browser)).toMatchObject({ token: expect.any(String) })
+    })
+  })
+
   it('asks for the app\'s code when verifying the address signs the person in', async () => {
     const flow = await authFlow({ build: { authOptions: { emailVerification: { autoSignInAfterVerification: true } } } })
     const { cookie, userId } = await flow.signInWithCode(ADA)
@@ -146,6 +220,25 @@ describe('the authenticator app', () => {
     const verified = await flow.post('/email-otp/verify-email', { email: ADA, otp: code })
     expect(await verified.json()).toMatchObject({ twoFactorRedirect: true })
     expect(verified.headers.getSetCookie().some(entry => /session_token=[^;]+/.test(entry) && !/max-age=0/i.test(entry))).toBe(false)
+  })
+
+  it('is turned on and off without leaving the workspace the person is in, unless they no longer belong to it', async () => {
+    const flow = await authFlow()
+    const { cookie, userId } = await flow.signInWithCode(ADA)
+    const personal = flow.db.organization![0]!.id
+    flow.db.organization!.push({ id: 'team-1', name: 'Team', slug: 'team', createdAt: new Date() })
+    flow.db.member!.push({ id: 'member-team-1', organizationId: 'team-1', userId, role: 'admin', createdAt: new Date() })
+    flow.db.session![0]!.activeOrganizationId = 'team-1'
+    const actives = () => flow.db.session!.map(row => row.activeOrganizationId)
+
+    const on = await turnOn(flow, cookie)
+    expect(actives()).toEqual(['team-1'])
+    const off = await flow.post('/two-factor/disable', {}, { cookie: on.cookie })
+    expect(actives()).toEqual(['team-1'])
+
+    flow.db.member = flow.db.member!.filter(row => row.id !== 'member-team-1')
+    await turnOn(flow, cookiesOf(off, on.cookie))
+    expect(actives()).toEqual([personal])
   })
 
   it('turned off, a sign-in code opens the session on its own again', async () => {

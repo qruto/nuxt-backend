@@ -18,6 +18,7 @@ import { type AuthHookCtx, type RequestCarrier, requestKey, requestSession, type
 import { authRefusal, withRefusals } from './refusals.js'
 import { settleSecondStep } from './second-step.js'
 import { holdSessionEnds } from './session-end.js'
+import { endTrustAfterRoute } from './trusted-devices.js'
 import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
 import { announceLeaving, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
@@ -745,7 +746,7 @@ function marked(ctx: RequestCarrier): boolean {
  * visit, and as `forbidden` (reason `other_account`) for a code to any
  * address but the account's own. The header on any other route is ignored
  * here, and a session such a route opens is refused before it is written
- * ({@link reauthenticatedWorkspace}).
+ * ({@link keptWorkspace}).
  */
 export async function assertReauthentication(ctx: AuthHookCtx): Promise<void> {
   if (!marked(ctx) || !Object.hasOwn(REAUTHENTICATION_ROUTES, ctx.path)) return
@@ -772,25 +773,23 @@ export async function assertReauthentication(ctx: AuthHookCtx): Promise<void> {
  * for (a route that is not one of the re-authentication's, or a request
  * this hook cannot tie to the one the before-hook saw): it fails closed,
  * never as an ordinary sign-in of whichever account answered. Answers the
- * workspace the new session keeps: the old session's active one, while the
- * account still belongs to it; `undefined` for any other sign-in, or when
- * it no longer belongs.
+ * workspace the new session keeps: the active one of the session it takes
+ * the place of, here or where Better Auth copied it into the new one (the
+ * authenticator app turned on or off), while the account still belongs to
+ * it; `undefined` for any other sign-in, or when it no longer belongs.
  */
-export async function reauthenticatedWorkspace(session: { userId: string }, hookCtx: unknown): Promise<string | undefined> {
+export async function keptWorkspace(session: { userId: string, activeOrganizationId?: unknown }, hookCtx: unknown): Promise<string | undefined> {
   const carrier = (hookCtx ?? {}) as RequestCarrier
   const key = requestKey(carrier)
   const replaced = key ? superseding.get(key) : undefined
-  if (!replaced) {
-    if (marked(carrier)) throw authRefusal('forbidden', { reason: 'other_account' })
-    return undefined
-  }
-  if (replaced.userId !== session.userId) throw authRefusal('forbidden', { reason: 'other_account' })
-  if (!replaced.activeOrganizationId) return undefined
+  if (replaced ? replaced.userId !== session.userId : marked(carrier)) throw authRefusal('forbidden', { reason: 'other_account' })
+  const workspace = replaced ? replaced.activeOrganizationId : session.activeOrganizationId
+  if (typeof workspace !== 'string' || !workspace) return undefined
   const member = await hookAdapter(hookCtx)?.findOne({
     model: 'member',
-    where: [{ field: 'organizationId', value: replaced.activeOrganizationId }, { field: 'userId', value: session.userId }],
+    where: [{ field: 'organizationId', value: workspace }, { field: 'userId', value: session.userId }],
   })
-  return member ? replaced.activeOrganizationId : undefined
+  return member ? workspace : undefined
 }
 
 /** Whether a hook runs for a sign-in that re-authenticates the session its request carries. */
@@ -1041,6 +1040,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         markAdministrator(ctx as never, policy.administrators)
         hideSessionTokens(ctx as never)
         await releaseRecoverySession(ctx as never)
+        await endTrustAfterRoute(ctx as never)
         await recordRouteEvent(runtime, ctx)
         await announceLeaving(runtime, ctx)
         await reopenWorkspace(runtime, ctx)

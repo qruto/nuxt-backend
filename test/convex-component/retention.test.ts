@@ -21,6 +21,9 @@ const schema = defineSchema({
     .index('by_status_and_updatedAt', ['status', 'updatedAt'])
     .index('by_expiresAt', ['expiresAt']),
   released: defineTable({ title: v.string() }),
+  // What an app without the types' help may have pointed a rule at: `null` for "never".
+  keys: defineTable({ title: v.string(), expiresAt: v.optional(v.union(v.number(), v.null(), v.int64(), v.string())) })
+    .index('by_expiresAt', ['expiresAt']),
 })
 
 const released: string[] = []
@@ -43,6 +46,13 @@ const pruneExpired = defineRetention(internalMutationGeneric, {
   index: 'by_expiresAt',
   ttl: 0,
 })
+const pruneKeys = defineRetention(internalMutationGeneric, {
+  fn: 'retention:pruneKeys',
+  table: 'keys',
+  index: 'by_expiresAt',
+  ttl: 0,
+  batch: 2,
+})
 const pruneOld = defineRetention(internalMutationGeneric, {
   fn: 'retention:pruneOld',
   table: 'strips',
@@ -62,11 +72,12 @@ const pruneStubborn = defineRetention(internalMutationGeneric, {
 
 const testApp = backendTest(schema, {
   './_generated/api.js': () => Promise.resolve({}),
-  './retention.js': () => Promise.resolve({ pruneDrafts, pruneExpired, pruneOld, pruneStubborn }),
+  './retention.js': () => Promise.resolve({ pruneDrafts, pruneExpired, pruneKeys, pruneOld, pruneStubborn }),
 })
 const refs = {
   pruneDrafts: makeFunctionReference<'mutation'>('retention:pruneDrafts'),
   pruneExpired: makeFunctionReference<'mutation'>('retention:pruneExpired'),
+  pruneKeys: makeFunctionReference<'mutation'>('retention:pruneKeys'),
   pruneOld: makeFunctionReference<'mutation'>('retention:pruneOld'),
   pruneStubborn: makeFunctionReference<'mutation'>('retention:pruneStubborn'),
 }
@@ -140,6 +151,25 @@ describe('a pass', () => {
     })
     await t.mutation(refs.pruneExpired, { now: 2000 })
     expect(await titles(t)).toEqual(['live'])
+  })
+
+  test('never deletes a row whose time is null, a bigint or a string: none of them is a time', async () => {
+    vi.useFakeTimers()
+    const t = testApp()
+    await t.run(async (ctx) => {
+      await ctx.db.insert('keys', { title: 'never expires', expiresAt: null })
+      await ctx.db.insert('keys', { title: 'bigint', expiresAt: 1n })
+      await ctx.db.insert('keys', { title: 'string', expiresAt: '1970-01-01' })
+      await ctx.db.insert('keys', { title: 'live', expiresAt: 5000 })
+      await ctx.db.insert('keys', { title: 'missing' })
+      await ctx.db.insert('keys', { title: 'missing too' })
+      await ctx.db.insert('keys', { title: 'before 1970', expiresAt: -1 })
+      await ctx.db.insert('keys', { title: 'lapsed', expiresAt: 1000 })
+    })
+    // Rows without the field and lapsed ones share the batches.
+    await expect(t.mutation(refs.pruneKeys, { now: 2000 })).resolves.toEqual({ deleted: 2, more: true })
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect((await t.run(ctx => ctx.db.query('keys').collect())).map(row => row.title)).toEqual(['never expires', 'bigint', 'string', 'live'])
   })
 
   test('reads by_creation_time through _creationTime', async () => {

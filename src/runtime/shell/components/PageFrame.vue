@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Comment, computed, inject, useSlots, type VNode } from 'vue'
+import { Comment, computed, inject, useAttrs, useSlots, type VNode } from 'vue'
 import { useHead } from '#imports'
 import type { BackendPageKey } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
@@ -24,7 +24,7 @@ import FrameMain from './FrameMain.vue'
  *
  * @internal
  */
-defineOptions({ name: 'BackendPageFrame' })
+defineOptions({ name: 'BackendPageFrame', inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
   /** The page's key, as `data-backend-page`. */
@@ -49,6 +49,7 @@ defineSlots<{
   status: () => unknown
 }>()
 const slots = useSlots()
+const attrs = useAttrs()
 const inShell = inject(IN_APP_SHELL, false)
 
 // The document's language is the language the page's words are in: the
@@ -63,31 +64,22 @@ useHead({
 
 /** Whether a slot rendered something a person sees: a `v-if` that is off renders only a comment. */
 const filled = (name: 'banner' | 'nav' | 'status'): boolean => Boolean((slots[name]?.() as VNode[] | undefined)?.some(node => node.type !== Comment))
-/** Whether a region comes before <main>: the notices, or a nav a page filled. */
-const before = () => !inShell && (filled('banner') || notices.value || filled('nav'))
+/** What the page's `<main>` gets, attributes included. */
+const main = computed(() => ({ page: props.page, family: props.family, title: props.title, heading: props.heading, shell: inShell, ...attrs }))
 
-// In the template: With nothing before it, the frame is the <main> alone: one
-// root element, which a page transition needs.
+// In the template: <main> keeps one place, so a notice that comes or goes
+// leaves the page mounted, with what a person typed into it. The <div> is the
+// one root element a page transition needs.
 </script>
 
 <template>
   <FrameMain
-    v-if="!before()"
-    :page="page"
-    :family="family"
-    :title="title"
-    :heading="heading"
-    :shell="inShell"
+    v-if="inShell"
+    v-bind="main"
   >
     <slot />
-    <template
-      v-if="slots.status"
-      #status
-    >
-      <slot name="status" />
-    </template>
   </FrameMain>
-  <template v-else>
+  <div v-else>
     <div
       v-if="filled('banner') || notices"
       data-backend-region="banner"
@@ -102,13 +94,7 @@ const before = () => !inShell && (filled('banner') || notices.value || filled('n
     >
       <slot name="nav" />
     </div>
-    <FrameMain
-      :page="page"
-      :family="family"
-      :title="title"
-      :heading="heading"
-      :shell="inShell"
-    >
+    <FrameMain v-bind="main">
       <slot />
       <template
         v-if="slots.status"
@@ -117,5 +103,5 @@ const before = () => !inShell && (filled('banner') || notices.value || filled('n
         <slot name="status" />
       </template>
     </FrameMain>
-  </template>
+  </div>
 </template>

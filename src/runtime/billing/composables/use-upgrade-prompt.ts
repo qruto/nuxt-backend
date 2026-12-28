@@ -74,7 +74,7 @@ export function useUpgradePrompt(options: UseUpgradePromptOptions = {}): UseUpgr
     hidden.value = cooldown !== undefined && coolingDown(coolKey(), cooldown)
   })
   function dismiss(): void {
-    coolDown(coolKey())
+    coolDown(coolKey(), auth.user.value?.id ?? null)
     hidden.value = true
     options.onDismissed?.()
   }

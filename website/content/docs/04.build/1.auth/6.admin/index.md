@@ -240,6 +240,8 @@ export const backend = defineBackend({
 
 Everyone named there can open `/admin`, use the actions above and call your own `admin` functions. In your own pages, `auth: { admin: true }` and `useAuth().isAdmin` ask the same question. Don't check `role: 'admin'` instead: it misses everyone else on this list.
 
+If you leave `admin` out, as in `adminRoles: ['operator']`, accounts that still have the `admin` role become ordinary ones: they can't list, change, ban or visit accounts, or give anyone a role. If you pass `roles` of your own in `auth.admin`, those say what each role may do.
+
 ## Administrators of a public demo
 
 On a `sandbox` deployment, anyone can read sign-in codes in the dev inbox. So an administrator there must use a passkey: save one, turn on passkey-only at `/security`, and sign in again with it. Until then, everything on this page is refused as `forbidden`, reason `passkey_only_admin` ([What a demo refuses](/docs/ship/deploy/previews#what-a-demo-refuses)).

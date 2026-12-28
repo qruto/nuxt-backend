@@ -17,13 +17,14 @@ import { normalizeLocale } from '../core/locale.js'
 import { auditDatabaseHooks, recordSignedUp } from './audit.js'
 import { checkNewDevice } from './devices.js'
 import { clientAddressPlugin } from './client-address.js'
-import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, reauthenticatedWorkspace, reauthenticating, reauthenticationPlugin, signInSettled } from './guards.js'
+import { assertCanSignIn, challengePlugin, disabledRoutes, keptWorkspace, makeRequestHooks, reauthenticating, reauthenticationPlugin, signInSettled } from './guards.js'
 import { authRefusal, withRefusals } from './refusals.js'
 import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
 import { FIRST_PROOF_HOOKS } from './proven-email.js'
 import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod, visitSeconds } from './plugins.js'
 import { afterSecondStep } from './second-step.js'
+import { endTrustWithSession } from './trusted-devices.js'
 import { defaultTwoFactor, twoFactorAfterCode } from './two-factor.js'
 import { type Administrators, isAdministrator } from '../core/policy.js'
 import { CLIENT_IP_HEADER, protectionEnv } from '../core/proof.js'
@@ -326,7 +327,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     // admin plugin's ban check) ahead of the app's, and the gate runs first
     // here. A re-authentication refuses another account's sign-in before
     // anything: the browser keeps the session it re-authenticates.
-    const restored = await reauthenticatedWorkspace(session, hookCtx)
+    const kept = await keptWorkspace(session, hookCtx)
     const user = await hookAdapter(hookCtx)?.findOne({
       model: 'user',
       where: [{ field: 'id', value: session.userId }],
@@ -350,10 +351,10 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       await gate({ email: user.email, isNewUser: false, purpose: 'session', ticket: null })
     }
     // Every new session gets an active workspace: the one the session it
-    // re-authenticates had, else the user's first membership, or their
+    // takes the place of had, else the user's first membership, or their
     // personal workspace.
     // Made for this sign-in, it is told to the app's hooks and to billing's free plan, as the create route's are.
-    const activeOrganizationId = restored ?? await ensureActiveWorkspace(session.userId, hookCtx, user?.name, (workspace, created) => announcePersonalWorkspace(runtime, workspace, created, session.userId))
+    const activeOrganizationId = kept ?? await ensureActiveWorkspace(session.userId, hookCtx, user?.name, (workspace, created) => announcePersonalWorkspace(runtime, workspace, created, session.userId))
     return openedSession(session, activeOrganizationId, hookCtx)
   }
   // Once an account is deleted — by its owner or an administrator —
@@ -380,7 +381,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       update: FIRST_PROOF_HOOKS,
       ...(deleteAfterHook ? { delete: { after: deleteAfterHook } } : {}),
     },
-    session: { create: { before: sessionBeforeHook } },
+    session: { create: { before: sessionBeforeHook }, delete: { after: endTrustWithSession as never } },
     // A new code replaces every earlier one for its address and purpose.
     verification: { create: { before: replaceEarlierCodes } },
   }

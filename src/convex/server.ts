@@ -471,9 +471,6 @@ function heard<Ctx, Event>(hook: ((ctx: Ctx, event: Event) => unknown) | undefin
   return hook && (async (ctx, event) => void await hook(ctx, event))
 }
 
-/** The most rooms of a person read to tell whether they are in their workspace's. */
-const MEMBER_ROOMS_MAX = 1000
-
 /**
  * A workspace hook that first takes who lost access out of the workspace's
  * own presence room, `workspace:<id>`, where the app turned presence on.
@@ -498,11 +495,7 @@ function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): 
     onWorkspaceCreated: heard(hooks['workspace:created']),
     onMemberAdded: heard(hooks['member:added']),
     onWorkspaceDeleted: inWorkspaceRoom(presence, hooks['workspace:deleted'], (ctx, room) => presence!.removeRoom(ctx, room)),
-    onMemberRemoved: inWorkspaceRoom(presence, hooks['member:removed'], async (ctx, room, { userId }) => {
-      // Asked first, as the component warns with both ids when the person is not in the room.
-      const rooms = await presence!.listUser(ctx, userId, false, MEMBER_ROOMS_MAX)
-      if (rooms.some(({ roomId }) => roomId === room)) await presence!.removeRoomUser(ctx, room, userId)
-    }),
+    onMemberRemoved: inWorkspaceRoom(presence, hooks['member:removed'], (ctx, room, { userId }) => presence!.removeRoomUser(ctx, room, userId)),
   }
   return Object.fromEntries(Object.entries(named).filter(([, hook]) => hook))
 }

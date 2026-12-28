@@ -83,7 +83,7 @@ export function asMutationCtx<DM extends GenericDataModel>(
   return ctx && 'runMutation' in ctx ? ctx : undefined
 }
 
-type AdapterWhere = Array<{ field: string, value: unknown }>
+type AdapterWhere = Array<{ field: string, value: unknown, operator?: 'starts_with' }>
 
 /** The part of the Better Auth adapter the package's database hooks use. */
 export interface AuthHookAdapter {

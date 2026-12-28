@@ -1,5 +1,7 @@
 import { type Administrators, isAdministrator } from '../core/policy.js'
 import { RECOVERY_SESSION_SECONDS } from './passkey-only.js'
+import type { AuthHookAdapter } from './runtime.js'
+import { forgetTrustedDevices } from './trusted-devices.js'
 
 // Two kinds of session end at a fixed time, counted from when they opened:
 // an administrator's visit to an account, and a recovery's, which saves a
@@ -53,11 +55,12 @@ const held = new WeakSet<object>()
  * Hold every visit and every recovery session to its end, on the store one
  * auth instance reads and renews its sessions through: a session read past
  * its end has expired, whatever its row says, and a renewal moves none.
- * Saving the passkey makes a recovery session an ordinary one, and lets it
- * go ({@link releaseRecoverySession}).
+ * Once the passkey is saved, an ordinary session takes a recovery's place
+ * ({@link releaseRecoverySession}).
  *
  * An administrator's visits end when their own sessions are all ended (a
- * ban, a deletion, a sign-out everywhere) and when they stop being one.
+ * ban, a deletion, a sign-out everywhere) and when they stop being one. The
+ * browsers any account trusted end with all its sessions too.
  */
 export function holdSessionEnds(context: SessionContext | undefined, visitSeconds: number, administrators: Administrators): void {
   const store = context?.internalAdapter as SessionStore | undefined
@@ -73,7 +76,7 @@ export function holdSessionEnds(context: SessionContext | undefined, visitSecond
     return { ...found, session: { ...found.session, expiresAt: new Date(Math.min(new Date(found.session.expiresAt).getTime(), end)) } }
   }
   store.updateSession = async (token, data) => {
-    const end = data.passkeyRecovery === false ? undefined : ends.get(token)
+    const end = ends.get(token)
     return updateSession(token, end === undefined || !data.expiresAt ? data : { ...data, expiresAt: new Date(Math.min(new Date(data.expiresAt as Date).getTime(), end)) })
   }
   const endVisitsOf = async (administratorId: string) => {
@@ -83,6 +86,7 @@ export function holdSessionEnds(context: SessionContext | undefined, visitSecond
   store.deleteUserSessions = async (userId) => {
     const ended = await deleteUserSessions(userId)
     await endVisitsOf(userId)
+    await forgetTrustedDevices(context?.adapter as AuthHookAdapter | undefined, userId)
     return ended
   }
   store.updateUser = async (userId, data) => {

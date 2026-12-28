@@ -27,7 +27,9 @@ async function hasApp(hookCtx: unknown, userId: unknown): Promise<boolean> {
 /**
  * The hooks that run once a session is created, held until the second step
  * answered ({@link settleSecondStep}) where one may follow: run then when
- * the session stands (a trusted browser), dropped when it was ended.
+ * the session stands (a trusted browser), dropped when it was ended. The
+ * session that takes a recovery's place once a passkey is saved is that
+ * same sign-in, told of already.
  *
  * @internal
  */
@@ -41,6 +43,7 @@ export function afterSecondStep(hooks: DatabaseHooks | undefined): DatabaseHooks
       create: {
         ...hooks.session?.create,
         after: async (session, hookCtx) => {
+          if (session.passkeyRecovery === false) return
           const carrier = (hookCtx ?? {}) as RequestCarrier
           const key = requestKey(carrier)
           if (!key || !FIRST_FACTOR_ROUTES.has(carrier.path ?? '') || !await hasApp(hookCtx, session.userId)) return created(session, hookCtx)

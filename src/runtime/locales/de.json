@@ -2111,7 +2111,7 @@
         },
         "pushSubscriptions": {
           "holds": "Jedes Gerät, auf dem das Konto Web-Push erlaubt hat: die Adresse des Push-Dienstes dafür und die Schlüssel, mit denen Nachrichten an das Gerät verschlüsselt werden.",
-          "kept": "Bis der Push-Dienst meldet, dass das Gerät nicht mehr existiert, das Konto über zwanzig hinaus ein neueres abonniert oder das Gerät von einem anderen Konto abonniert wird."
+          "kept": "Bis die Sitzung endet, in der es eingeschaltet wurde, der Push-Dienst meldet, dass das Gerät nicht mehr existiert, das Konto über zwanzig hinaus ein neueres abonniert oder das Gerät von einem anderen Konto abonniert wird."
         },
         "announcements": {
           "holds": "Welche Ankündigungen das Konto ausgeblendet hat und, bei einem Administrator, die Ankündigungen, die er veröffentlicht oder gesendet hat, nach Konto-ID.",
@@ -2268,7 +2268,7 @@
           "lasts": "Den Besuch, höchstens 30 Minuten."
         },
         "storageChoice": {
-          "why": "Merkt sich, was die Person erlaubt hat, damit nichts Optionales ungefragt gespeichert wird.",
+          "why": "Merkt sich, was die Person erlaubt hat und für welches Konto, damit nichts Optionales ungefragt gespeichert wird.",
           "lasts": "6 Monate, dann wird erneut gefragt."
         },
         "lastSignIn": {
@@ -2298,6 +2298,10 @@
         "pushSubscription": {
           "why": "Über das Push-Abonnement kann die App diesem Gerät Benachrichtigungen senden. Der Service Worker, wo der Browser einen braucht, zeigt sie an und öffnet die App bei einem Klick; er speichert nichts im Cache.",
           "lasts": "Bis die Person Benachrichtigungen auf dem Gerät ausschaltet oder der Website die Berechtigung entzieht."
+        },
+        "pushOwner": {
+          "why": "Merkt sich, wessen Benachrichtigungen das Gerät erhält: Sie kommen wieder, wenn diese Person sich erneut anmeldet, und hören auf, wenn sich jemand anderes anmeldet.",
+          "lasts": "Bis die Person Benachrichtigungen auf dem Gerät ausschaltet oder sich dort jemand anderes anmeldet."
         },
         "replay": {
           "why": "Zeichnet maskiert die Minute vor einem Fehler und den Rest dieses Besuchs auf, um die Ursache zu finden.",

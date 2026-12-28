@@ -168,6 +168,33 @@ describe('an impersonation', () => {
     expect((await flow.get('/admin/list-users', { cookie: member.cookie })).status).toBe(403)
   })
 
+  it('leaves the `admin` role no use of the admin routes once `adminRoles` leaves it out', async () => {
+    const flow = await authFlow({ build: { admin: { adminRoles: ['support'] } } })
+    const support = await flow.signedIn('support@example.com', { role: 'support' })
+    const former = await flow.signedIn('former@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@example.com')
+    expect((await flow.get('/admin/list-users', { cookie: former.cookie })).status).toBe(403)
+    expect((await flow.post('/admin/set-role', { userId: former.userId, role: 'support' }, { cookie: former.cookie })).status).toBe(403)
+    expect((await flow.post('/admin/impersonate-user', { userId: ada.userId }, { cookie: former.cookie })).status).toBe(403)
+    expect(flow.db.user!.find(user => user.id === former.userId)).toMatchObject({ role: 'admin' })
+    // The administrators the app names keep all of them.
+    expect((await flow.get('/admin/list-users', { cookie: support.cookie })).status).toBe(200)
+    expect((await flow.post('/admin/set-role', { userId: former.userId, role: 'user' }, { cookie: support.cookie })).status).toBe(200)
+    expect((await flow.post('/admin/impersonate-user', { userId: ada.userId }, { cookie: support.cookie })).status).toBe(200)
+  })
+
+  it('keeps the admin routes for an administrator named by id, and for a role the app defines itself', async () => {
+    const first = await authFlow()
+    const ada = await first.signedIn('ada@example.com', { role: 'admin' })
+    const byId = await authFlow({ db: first.db, build: { admin: { adminRoles: [], adminUserIds: [ada.userId] } } })
+    expect((await byId.get('/admin/list-users', { cookie: ada.cookie })).status).toBe(200)
+    // An app's own `roles` say what each may do, an `admin` outside `adminRoles` included.
+    const { ac, roles } = permissiveRoles()
+    const own = await authFlow({ build: { admin: { ac, roles: { ...roles, owner: roles.admin }, adminRoles: ['owner'] } } })
+    const helper = await own.signedIn('helper@example.com', { role: 'admin' })
+    expect((await own.get('/admin/list-users', { cookie: helper.cookie })).status).toBe(200)
+  })
+
   it('keeps an app\'s shorter duration, and holds a longer or missing one to the package\'s', () => {
     expect(impersonationSeconds({ impersonationSessionDuration: 600 })).toBe(600)
     expect(impersonationSeconds({ impersonationSessionDuration: 86_400 })).toBe(IMPERSONATION_TTL / 1000)

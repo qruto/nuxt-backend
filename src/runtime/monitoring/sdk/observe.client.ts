@@ -9,7 +9,9 @@
 import { watch } from 'vue'
 import { defineNuxtPlugin, useNuxtApp } from '#imports'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
-import { allowedBy, useStorageChoice } from '../../auth/utils/storage-choice'
+import { storageAllows } from '../../../convex/auth/account/consent.js'
+import { useStorageChoice } from '../../auth/utils/storage-choice'
+import { useStorageReader } from '../../auth/utils/storage-reader'
 import { REPLAY } from './preset'
 import { withSdk } from './handoff'
 
@@ -62,7 +64,7 @@ export async function applyReplay(allowed: boolean, sdk: ReplayControls): Promis
  *
  * - **Session replay,** when the app lists `replay` in
  *   `appConfig.backend.consent.purposes`: `<ConsentPrompt>` asks for it, and
- *   replay runs only while this browser allows it: after an error, the
+ *   replay runs only while the person on this browser allows it: after an error, the
  *   minute before it and the rest of that visit, with every text, input and
  *   medium masked.
  * - **The user feedback widget,** when `appConfig.backend.monitoring.feedback`
@@ -76,8 +78,9 @@ export default defineNuxtPlugin({
     const config = useBackendConfig()
     if (config.consent?.purposes?.includes('replay')) {
       const choice = useStorageChoice()
+      const reader = useStorageReader(choice)
       // Each answer once the SDK may be used (it may start at idle), in the order given.
-      watch(choice, value => withSdk(sdk => void applyReplay(allowedBy(value)?.includes('replay') ?? false, replayControls(sdk))), { immediate: true })
+      watch(() => storageAllows(choice.value, 'replay', reader.value), allowed => withSdk(sdk => void applyReplay(allowed, replayControls(sdk))), { immediate: true })
     }
     if (config.monitoring?.feedback) {
       const nuxtApp = useNuxtApp()

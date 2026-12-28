@@ -62,7 +62,8 @@ change follows.
 - Add `transactional: true` only to a kind people wait for: it skips the weekly limit and quiet hours.
 - When you delete what a notification points at, call `backend.notifications.forget(ctx, { kind, target })`.
 - Push: `npx nuxt-backend env push` creates the keys. Never replace them later. Call
-  `usePushSubscription().subscribe` from a click. On iPhone and iPad the app must be installed first:
+  `usePushSubscription().subscribe` from a click. A device gets push while that person is signed in there;
+  it resumes by itself when they sign in again. On iPhone and iPad the app must be installed first:
   set `backend.brand.name` and add `icon-192.png` and `icon-512.png` to `public/`.
 
 ## Delivery

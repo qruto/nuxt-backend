@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { releaseRecoverySession, userHandleOf } from '../../src/convex/auth/passkey-only'
+import { userHandleOf } from '../../src/convex/auth/passkey-only'
 import { requestOrigin } from '../../src/convex/auth/request-origin'
 import { CLIENT_ADDRESS_HEADER, CLIENT_IP_HEADER, signClientAddress } from '../../src/convex/core/proof'
 import { describeOrigin } from '../../src/convex/email/helpers'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
+import { newPasskey } from '../helpers/authenticator'
 
 // Sign-in security against real Better Auth on a memory database
 // (test/helpers/auth-flow.ts): a code works only in the browser that asked
@@ -344,16 +345,42 @@ describe('a passkey-only account', () => {
     }
   })
 
-  it('becomes an ordinary session once its passkey is saved', async () => {
-    const updateSession = vi.fn(async () => null)
-    await releaseRecoverySession({
-      path: '/passkey/verify-registration',
-      context: { returned: { id: 'pk-2' }, session: { session: { token: 't', passkeyRecovery: true } }, options: { session: { expiresIn: 60 } }, internalAdapter: { updateSession } } as never,
-    })
-    expect(updateSession).toHaveBeenCalledWith('t', { passkeyRecovery: false, expiresAt: expect.any(Date) })
-    updateSession.mockClear()
-    await releaseRecoverySession({ path: '/passkey/verify-registration', context: { returned: new Error('no'), session: { session: { token: 't', passkeyRecovery: true } }, internalAdapter: { updateSession } } as never })
-    expect(updateSession).not.toHaveBeenCalled()
+  it.each([
+    ['a new session', {}],
+    ['the session the request asks the route for', { createSession: true }],
+  ])('gives its place to %s once its passkey is saved, which gets the Convex token it was refused', async (_name, asked) => {
+    const told: string[] = []
+    const audit = { recordBackendEvent: vi.fn(async (_ctx: unknown, event: { type: string }) => {
+      told.push(event.type)
+      return { id: 'evt', deliveries: { inApp: false, email: false } }
+    }) }
+    const flow = await authFlow({ runtime: { audit } as never })
+    const { recoveryCode, userId } = await passkeyOnly(flow)
+    const recovered = await flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode })
+    const cookiesOf = (response: Response) => response.headers.getSetCookie().filter(entry => !/max-age=0/i.test(entry)).map(entry => entry.split(';')[0]).join('; ')
+    const cookie = cookiesOf(recovered)
+    const recovery = { ...flow.db.session!.find(row => row.passkeyRecovery === true)! }
+    expect((await flow.get('/convex/token', { cookie })).status).toBe(403)
+
+    // A ceremony that fails leaves the recovery session as it was.
+    const options = await flow.get('/passkey/generate-register-options', { cookie })
+    const ceremony = [cookie, cookiesOf(options)].join('; ')
+    expect((await flow.post('/passkey/verify-registration', { response: {} }, { cookie: ceremony })).ok).toBe(false)
+    expect(flow.db.session!.map(row => row.token)).toContain(recovery.token)
+    told.length = 0
+
+    const again = await flow.get('/passkey/generate-register-options', { cookie })
+    const saved = await flow.post('/passkey/verify-registration', { response: newPasskey(await again.json(), ORIGIN), ...asked }, { cookie: [cookie, cookiesOf(again)].join('; ') })
+    expect(saved.status).toBe(200)
+    const mine = flow.db.session!.filter(row => row.userId === userId && row.token !== recovery.token && !row.passkeyRecovery)
+    expect(flow.db.session!.map(row => row.token)).not.toContain(recovery.token)
+    const session = await (await flow.get('/get-session', { cookie: cookiesOf(saved) })).json() as { session: { id: string, expiresAt: string } }
+    expect(mine.map(row => row.id)).toContain(session.session.id)
+    expect(session.session.id).not.toBe(recovery.id)
+    expect(new Date(session.session.expiresAt).getTime() - Date.now()).toBeGreaterThan(24 * 60 * 60_000)
+    expect((await flow.get('/convex/token', { cookie: cookiesOf(saved) })).status).toBe(200)
+    // One sign-in, told of when the code was used.
+    if (!('createSession' in asked)) expect(told).toEqual(['auth.passkey_added'])
   })
 
   it('is turned off by an administrator, after a recent sign-in, and by nobody else', async () => {
