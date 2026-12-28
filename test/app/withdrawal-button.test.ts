@@ -33,7 +33,7 @@ function manager(endsAt = Date.now() + 10 * DAY): MockBackend {
     user: {},
     queries: {
       'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' })]),
-      'backend:getWithdrawal': { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now() - 4 * DAY, endsAt } },
+      'backend:getWithdrawal': { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now() - 4 * DAY, endsAt }] },
     },
   })
 }
@@ -52,20 +52,20 @@ describe('<WithdrawalButton>', () => {
     const wrapper = await button()
     expect(wrapper.html()).not.toContain('data-withdrawal')
 
-    for (const answer of [null, { period: null }, { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() - DAY } }]) {
+    for (const answer of [null, { periods: [] }, { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() - DAY }] }]) {
       backend.state.queries['backend:getWithdrawal'] = answer
       await flushPromises()
       expect(wrapper.html(), JSON.stringify(answer)).not.toContain('data-withdrawal')
     }
 
-    backend.state.queries['backend:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY } }
+    backend.state.queries['backend:getWithdrawal'] = { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY }] }
     await flushPromises()
     expect(part(wrapper, 'root').exists()).toBe(true)
     // A period that cannot be read offers nothing: the server decides who may withdraw.
     backend.fail('backend:getWithdrawal', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     await flushPromises()
     expect(wrapper.html()).not.toContain('data-withdrawal')
-    backend.stub('backend:getWithdrawal', () => ({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY } }))
+    backend.stub('backend:getWithdrawal', () => ({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY }] }))
     await flushPromises()
     expect(part(wrapper, 'root').exists()).toBe(true)
     backend.signOut()
@@ -130,7 +130,7 @@ describe('<WithdrawalButton>', () => {
     expect(wrapper.emitted('withdrawn')).toEqual([[at]])
 
     // The receipt stays on screen though the period is over now.
-    backend.state.queries['backend:getWithdrawal'] = { period: null }
+    backend.state.queries['backend:getWithdrawal'] = { periods: [] }
     await flushPromises()
     expect(part(wrapper, 'done').exists()).toBe(true)
   })
@@ -188,6 +188,93 @@ describe('<WithdrawalButton>', () => {
   })
 })
 
+describe('<WithdrawalButton> of a credit pack', () => {
+  const pack = (over: Record<string, unknown> = {}) => ({ kind: 'pack', orderId: 'ord_1', pack: 'coins', credits: { total: 60, unused: 45 }, refund: 1125, currency: 'eur', startedAt: Date.now() - DAY, endsAt: Date.now() + 10 * DAY, ...over })
+  const plan = { kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now() - 4 * DAY, endsAt: Date.now() + 8 * DAY }
+  const holds = (...periods: unknown[]) => mockBackend({
+    user: {},
+    queries: {
+      'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' })]),
+      'backend:getWithdrawal': { periods },
+    },
+  })
+
+  it('says how many credits are left and what goes back for them, and withdraws by its order', async () => {
+    const backend = holds(pack())
+    backend.stub('backend:withdraw', () => ({ withdrawnAt: Date.now() }))
+    const wrapper = await button()
+    await part(wrapper, 'button').trigger('click')
+    expect(part(wrapper, 'choices').exists()).toBe(false)
+    expect(part(wrapper, 'confirm-text').text()).toBe('You haven\'t used 45 of 60 credits. They leave your balance now, and €11.25 goes back to your original payment method. We email you a receipt.')
+    await part(wrapper, 'confirm-button').trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:withdraw')).toEqual([{ orderId: 'ord_1' }])
+    expect(part(wrapper, 'done').exists()).toBe(true)
+  })
+
+  it('names no amount where an administrator works it out', async () => {
+    holds(pack({ refund: null }))
+    const wrapper = await button()
+    await part(wrapper, 'button').trigger('click')
+    expect(part(wrapper, 'confirm-text').text()).toBe('Your unused credits leave your balance now. We email you a receipt, and refund what is due within 14 days.')
+  })
+
+  it('lets a person with several purchases choose which, the newest at first', async () => {
+    const backend = holds(pack(), plan)
+    backend.stub('backend:withdraw', () => ({ withdrawnAt: Date.now() }))
+    const wrapper = await button()
+    expect(part(wrapper, 'period').text()).toBe('You can still withdraw from 2 purchases.')
+    await part(wrapper, 'button').trigger('click')
+    const radios = wrapper.findAll<HTMLInputElement>('[data-withdrawal="choice"] input')
+    expect(radios.map(radio => radio.element.checked)).toEqual([true, false])
+    expect(wrapper.findAll('[data-withdrawal="choice"]')[1]!.text()).toBe(`Pro, until ${lastDay(plan.endsAt)}`)
+    await radios[1]!.setValue()
+    expect(part(wrapper, 'confirm-title').text()).toBe('Withdraw from your Pro purchase?')
+    await part(wrapper, 'confirm-button').trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:withdraw')).toEqual([{ subscriptionId: 'sub_1' }])
+    // The receipt shows, and the other purchase can still be withdrawn from.
+    expect(part(wrapper, 'done').exists()).toBe(true)
+    expect(part(wrapper, 'button').exists()).toBe(true)
+    expect(part(wrapper, 'period').text()).not.toContain('2 purchases')
+  })
+
+  it('never confirms another purchase than the one it named: the step closes once that one is gone', async () => {
+    const backend = holds(pack(), plan)
+    backend.stub('backend:withdraw', () => ({ withdrawnAt: Date.now() }))
+    const wrapper = await button()
+    await part(wrapper, 'button').trigger('click')
+    // Withdrawn from in another tab.
+    backend.state.queries['backend:getWithdrawal'] = { periods: [plan] }
+    await flushPromises()
+    expect(part(wrapper, 'confirm-button').exists()).toBe(false)
+    await part(wrapper, 'button').trigger('click')
+    expect(part(wrapper, 'confirm-title').text()).toBe('Withdraw from your Pro purchase?')
+    // A newer purchase doesn't take its place either.
+    backend.state.queries['backend:getWithdrawal'] = { periods: [pack(), plan] }
+    await flushPromises()
+    expect(part(wrapper, 'confirm-title').text()).toBe('Withdraw from your Pro purchase?')
+    expect(backend.callsTo('backend:withdraw')).toEqual([])
+  })
+
+  it('keeps naming the purchase it withdraws from while the read already dropped it', async () => {
+    const backend = holds(pack(), plan)
+    let answer!: (receipt: { withdrawnAt: number }) => void
+    backend.stub('backend:withdraw', () => new Promise(resolve => (answer = resolve)))
+    const wrapper = await button()
+    await part(wrapper, 'button').trigger('click')
+    const title = part(wrapper, 'confirm-title').text()
+    await part(wrapper, 'confirm-button').trigger('click')
+    backend.state.queries['backend:getWithdrawal'] = { periods: [plan] }
+    await flushPromises()
+    expect(part(wrapper, 'confirm-title').text()).toBe(title)
+    answer({ withdrawnAt: Date.now() })
+    await flushPromises()
+    expect(part(wrapper, 'done').exists()).toBe(true)
+    expect(part(wrapper, 'period').text()).toContain('Pro')
+  })
+})
+
 describe('useWithdrawal', () => {
   async function withdrawal(): Promise<UseWithdrawalReturn> {
     let state!: UseWithdrawalReturn
@@ -212,7 +299,7 @@ describe('useWithdrawal', () => {
   })
 
   it('is closed without a period, signed out, and once the read failed', async () => {
-    const backend = mockBackend({ user: {}, queries: { 'backend:getWithdrawal': { period: null } } })
+    const backend = mockBackend({ user: {}, queries: { 'backend:getWithdrawal': { periods: [] } } })
     const state = await withdrawal()
     expect(state.isOpen.value).toBe(false)
     expect(state.endsAt.value).toBeNull()

@@ -6,9 +6,11 @@ import type { BackendError } from '../../core/utils/backend-error'
 /**
  * The EU withdrawal button (Consumer Rights Directive Art. 11a,
  * from 2026-06-19): "Withdraw from contract here", for a purchase inside its
- * withdrawal period, then a confirm step, "Confirm withdrawal". The server ends the
- * plan at once and emails a receipt with the date and time; the refund is
- * an administrator's. Nothing renders outside the period, for a member who
+ * withdrawal period, a plan or a credit pack, then a confirm step, "Confirm
+ * withdrawal", where a person with several of them chooses one. The server
+ * emails a receipt with the date and time. It ends a plan at once, and the
+ * refund is an administrator's; it takes a pack's unused credits back and
+ * refunds them itself. Nothing renders outside the period, for a member who
  * manages no billing, or while `billing.lifecycle.withdrawal`
  * is off. Its words are the `withdrawal` labels.
  * The logic is `useWithdrawalButton`, so markup of your own can do the same.
@@ -44,7 +46,7 @@ const { t } = withdrawal.labels
     v-if="withdrawal.period.value || withdrawal.withdrawnAt.value !== null || withdrawal.errorText.value"
     data-backend
     data-withdrawal="root"
-    :data-state="withdrawal.withdrawnAt.value !== null ? 'done' : withdrawal.confirming.value ? 'confirming' : 'idle'"
+    :data-state="withdrawal.confirming.value ? 'confirming' : withdrawal.withdrawnAt.value !== null ? 'done' : 'idle'"
   >
     <p
       v-if="withdrawal.withdrawnAt.value !== null"
@@ -53,9 +55,10 @@ const { t } = withdrawal.labels
     >
       {{ t('done', { at: withdrawal.text.value.at }) }}
     </p>
-    <template v-else-if="withdrawal.period.value">
+    <!-- Beside the receipt too: another purchase may still be withdrawn from. -->
+    <template v-if="withdrawal.period.value">
       <p data-withdrawal="period">
-        {{ t('period', { plan: withdrawal.text.value.plan, date: withdrawal.text.value.until }) }}
+        {{ withdrawal.choices.value.length > 1 ? t('periods', { count: withdrawal.choices.value.length }) : t('period', { plan: withdrawal.text.value.plan, date: withdrawal.text.value.until }) }}
       </p>
       <button
         v-if="!withdrawal.confirming.value"
@@ -75,6 +78,29 @@ const { t } = withdrawal.labels
         :aria-labelledby="withdrawal.id('title')"
         @keydown.esc.stop="withdrawal.back()"
       >
+        <fieldset
+          v-if="withdrawal.choices.value.length > 1"
+          data-withdrawal="choices"
+        >
+          <legend data-withdrawal="choices-legend">
+            {{ t('choose') }}
+          </legend>
+          <label
+            v-for="choice in withdrawal.choices.value"
+            :key="choice.id"
+            data-withdrawal="choice"
+          >
+            <input
+              v-model="withdrawal.chosen.value"
+              data-withdrawal="choice-input"
+              type="radio"
+              :name="withdrawal.id('choice')"
+              :value="choice.id"
+              :disabled="withdrawal.isPending.value"
+            >
+            <span data-withdrawal="choice-text">{{ choice.text }}</span>
+          </label>
+        </fieldset>
         <p
           :id="withdrawal.id('title')"
           data-withdrawal="confirm-title"
@@ -82,7 +108,7 @@ const { t } = withdrawal.labels
           {{ t('confirmTitle', { plan: withdrawal.text.value.plan }) }}
         </p>
         <p data-withdrawal="confirm-text">
-          {{ t('confirmText') }}
+          {{ withdrawal.text.value.confirm }}
         </p>
         <div data-withdrawal="actions">
           <button

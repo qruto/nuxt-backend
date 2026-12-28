@@ -7805,8 +7805,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           withdrawals: Array<{
             at: number;
             entityId: string;
+            orderId?: string;
             productId: string;
-            subscriptionId: string;
+            refund?: { currency: string; due: number | null; sent: boolean };
+            subscriptionId?: string;
             userId: string;
           }>;
         },
@@ -7912,11 +7914,50 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         } | null,
         Name
       >;
+      withdrawablePacks: FunctionReference<
+        "query",
+        "internal",
+        {
+          entityId: string;
+          orderId?: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        Array<{
+          credits: { total: number; unused: number };
+          currency: string;
+          due: number | null;
+          dueAtOnce: number | null;
+          metadata: Record<string, string>;
+          orderId: string;
+          paidAt: number;
+          productId: null | string;
+        }>,
+        Name
+      >;
       withdrawalOf: FunctionReference<
         "query",
         "internal",
         { subscriptionId: string },
         { at: number; userId: string } | null,
+        Name
+      >;
+      withdrawPack: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          askedAtOnce: boolean;
+          entityId: string;
+          orderId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          userId: string;
+        },
+        null | {
+          at: number;
+          currency: string;
+          due: number | null;
+          productId: string;
+          whole: boolean;
+        },
         Name
       >;
     };

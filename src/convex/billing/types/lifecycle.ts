@@ -34,7 +34,10 @@ export interface BillingLifecycle {
   /**
    * The EU withdrawal button (Art. 11a of the Consumer Rights Directive):
    * `getWithdrawal` and `withdraw`, which `<WithdrawalButton>` calls, and
-   * the `withdrawalReceipt` email. For where the provider does not offer it.
+   * the `withdrawalReceipt` email. A plan ends at once, and its refund is
+   * yours to send. A credit pack's unused credits leave the balance, and
+   * their share of the price is refunded by itself. For where the provider
+   * does not offer it.
    */
   withdrawal?: boolean
 }
@@ -97,12 +100,14 @@ export interface CancelFlow {
   reasons: CancellationReason[]
 }
 
-/** A purchase and its withdrawal period, as `getWithdrawal` reads it: what `<WithdrawalButton>` shows until `endsAt`. */
-export interface Withdrawal {
-  subscriptionId: string
-  /** The plan's catalog key, `null` for a product the catalog does not name. */
-  plan: string | null
-  /** When the plan was bought, epoch ms: its checkout's confirmed renewal consent, else the subscription's start. */
+/**
+ * A purchase and its withdrawal period, as `getWithdrawal` reads it: what
+ * `<WithdrawalButton>` shows until `endsAt`. A plan has a
+ * `subscriptionId`; a credit pack an `orderId`, its credits and what is
+ * owed for the ones not used.
+ */
+export type Withdrawal = {
+  /** When it was bought, epoch ms: when a pack's order was paid; of a plan, its checkout's confirmed renewal consent, else the subscription's start. */
   startedAt: number
   /**
    * When the withdrawal period ends, epoch ms: the period is open until then.
@@ -111,7 +116,26 @@ export interface Withdrawal {
    * there: `{ timeZone: 'Etc/GMT+12' }`, with `endsAt - 1`.
    */
   endsAt: number
-}
+} & ({
+  kind: 'plan'
+  subscriptionId: string
+  /** The plan's catalog key, `null` for a product the catalog does not name. */
+  plan: string | null
+} | {
+  kind: 'pack'
+  orderId: string
+  /** The pack's catalog key, `null` for a product the catalog does not name. */
+  pack: string | null
+  /** The credits it came with, and how many of them are left. */
+  credits: { total: number, unused: number }
+  /**
+   * What goes back for the credits left, in the currency's smallest unit,
+   * tax included. `null` where an administrator has to say: the buyer
+   * used some of them, and its checkout recorded no `digitalConsent`.
+   */
+  refund: number | null
+  currency: string
+})
 
 /**
  * The billing lifecycle's records as the admin console's Billing tab
@@ -138,8 +162,20 @@ export interface AdminBilling {
     /** When the person took it; `null` when they cancelled past it or left. */
     acceptedAt: number | null
   }>
-  /** The EU withdrawals: who withdrew from which plan, and when. */
-  withdrawals: Array<{ entityId: string, subscriptionId: string, userId: string, plan: string, at: number }>
+  /** The EU withdrawals: who withdrew from which purchase, and when. */
+  withdrawals: Array<{
+    entityId: string
+    /** Of a plan. */
+    subscriptionId: string | null
+    /** Of a credit pack. */
+    orderId: string | null
+    userId: string
+    /** The name of the plan or the pack. */
+    plan: string
+    at: number
+    /** Of a pack: what is owed (`null` where it is yours to say), and whether it was refunded since. `null` for a plan, whose refund you work out. */
+    refund: { due: number | null, currency: string, sent: boolean } | null
+  }>
   /** The confirmed renewal consent proofs: what the checkout showed (the plan, the price and its interval, the terms version), who agreed and when. */
   consents: Array<{
     entityId: string

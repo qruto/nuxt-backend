@@ -146,9 +146,9 @@ describe('useWithdrawalButton', () => {
     const button = await setup(() => useWithdrawalButton())
     expect(button.period.value).toBeUndefined()
     expect([button.isLoading.value, button.isReady.value]).toEqual([true, false])
-    backend.state.queries['backend:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + 86_400_000 } }
+    backend.state.queries['backend:getWithdrawal'] = { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + 86_400_000 }] }
     await flushPromises()
-    expect(button.period.value?.plan).toBe('pro')
+    expect(button.period.value).toMatchObject({ plan: 'pro' })
     expect([button.isLoading.value, button.isReady.value]).toEqual([false, true])
     backend.fail('backend:withdraw', unavailable())
     button.open()

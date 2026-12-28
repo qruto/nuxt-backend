@@ -156,7 +156,7 @@ export interface UsePricingTableReturn {
   confirm: CancelConfirm
   /** A subscriber's one-step switch to another price. */
   change: PlanChangeConfirm
-  /** The digital-content box (`<PricingDigitalConsent>`) above the packs, unticked at first: while it shows, a pack is sold only once it is ticked. */
+  /** The consent box (`<PricingDigitalConsent>`) above the packs, unticked at first: while it shows, a pack is sold only once it is ticked. */
   digitalConsent: Ref<boolean>
   /** Whether that box shows: there is a pack the caller may buy, and `appConfig.backend.billing.digitalConsent` is on. */
   showsDigitalConsent: ComputedRef<boolean>

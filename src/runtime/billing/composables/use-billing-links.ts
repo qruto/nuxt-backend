@@ -54,7 +54,7 @@ export interface UseBillingCheckoutLinkReturn {
   softOptIn: ComputedRef<boolean>
   /** The opt-out box's value, sent with the checkout while `softOptIn` is on. */
   emailOptOut: Ref<boolean>
-  /** The digital-content box (`<PricingDigitalConsent>`), unticked at first: while it shows, a pack is sold only once it is ticked. */
+  /** The consent box (`<PricingDigitalConsent>`), unticked at first: while it shows, a pack is sold only once it is ticked. */
   digitalConsent: Ref<boolean>
   /** Whether that box shows: the link sells a pack, `appConfig.backend.billing.digitalConsent` is on, and the checkout's options say nothing of the consent themselves. */
   showsDigitalConsent: ComputedRef<boolean>

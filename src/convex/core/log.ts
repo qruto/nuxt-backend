@@ -74,6 +74,7 @@ export const LOG_CODES = {
   'referrals.sweep_task_failed': 'One reward of the referral sweep failed; the next sweep tries it again.',
   'billing.gift_sweep_task_failed': 'One step of the gift sweep (a delivery, the reminder or a plan pass step) failed; the next sweep tries it again.',
   'billing.withdrawal_receipt_failed': 'An EU withdrawal went through at the provider, but its receipt email could not be sent; the activity trail holds its date and time.',
+  'billing.withdrawal_refund_failed': 'A withdrawal from a credit pack went through and its credits left the balance, but its refund did not go out: send it by hand within 14 days. The Billing tab of the admin console has the amount.',
   'billing.consent_unrecorded': 'A renewing checkout was created, but the proof of its renewal consent could not be kept.',
   'billing.customer_left': 'An account\'s erasure left its customer at a payment provider the app no longer sells through: cancel its subscriptions and delete it in that provider\'s dashboard.',
   'billing.reverse_trial_failed': 'A new workspace stayed on the free plan: its reverse trial could not start.',

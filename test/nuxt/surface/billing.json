@@ -8,6 +8,7 @@
     "BillingHttpError",
     "BillingUnsupportedError",
     "DIGITAL_CONSENT",
+    "DIGITAL_CONTENT_CONSENT",
     "defineCatalog"
   ],
   "types": [

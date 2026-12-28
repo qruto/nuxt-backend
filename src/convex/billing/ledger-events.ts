@@ -239,7 +239,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   }
 
   const confirmConsent = withOrder((ctx, order) => kit.lifecycle.confirmConsent(ctx, { subscriptionId: order.subscriptionId, checkoutId: order.checkoutId, at: order.paidAt }))
-  /** The digital-content consent confirmed to the buyer, late too: it is owed. */
+  /** The `digitalConsent` confirmed to the buyer, late too: it is owed. */
   const confirmPurchase = withOrder((ctx, order) => kit.lifecycle.confirmPurchase(ctx, order))
   /** The soft opt-in's topics joined. Late, none: the buyer may have left one since, and is not joined again. */
   const joinTopics = withOrder((ctx, order) => kit.lifecycle.softOptIn(ctx, order))

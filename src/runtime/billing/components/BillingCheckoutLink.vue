@@ -19,7 +19,7 @@ import type { BillingLinkSlots } from './billing-links'
  * (`useBilling().softOptIn`), the soft opt-in's notice and its "Don't
  * email me" box (`PricingEmailOptOut`) follow the link, and its checkout
  * says whether the box was ticked. A link that sells a pack has the
- * digital-content box before it (`PricingDigitalConsent`), unless
+ * consent box before it (`PricingDigitalConsent`), unless
  * `appConfig.backend.billing.digitalConsent` is `false` or `digital-consent`
  * carries the answer of a box of your own.
  * The logic is `useBillingCheckoutLink`, so markup of your own can do the same.
@@ -40,8 +40,8 @@ const props = withDefaults(defineProps<{
   interval?: CatalogInterval
   /** The credit pack to sell instead, by its catalog key (`'credits500'`). */
   pack?: string
-  /** For a one-time purchase of digital content: whether the buyer ticked the box labelled `DIGITAL_CONSENT.text`. `false` is refused. */
-  digitalConsent?: boolean
+  /** For a credit pack: whether the buyer ticked the box labelled `DIGITAL_CONSENT.text`, or `'content'` for one labelled `DIGITAL_CONTENT_CONSENT.text`. `false` is refused. */
+  digitalConsent?: boolean | 'content'
   /** Your own metadata keys; the server refuses the ones the package reads back. */
   metadata?: Record<string, string>
   locale?: string

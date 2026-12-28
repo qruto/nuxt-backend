@@ -110,7 +110,7 @@ const preselected = computed(() => {
   return pricing.packFor(Math.max(1, (props.need ?? threshold.value) - balance), props.meter)
 })
 const consent = useDigitalConsent(() => billing.canManage.value && (props.pack ?? preselected.value) !== undefined)
-// The notice is on every page, so its digital-content box waits for someone to buy: the first press shows it, with the focus on it.
+// The notice is on every page, so its consent box waits for someone to buy: the first press shows it, with the focus on it.
 const asked = ref(false)
 async function topUp(): Promise<void> {
   const pack = props.pack ?? preselected.value?.key

@@ -183,14 +183,18 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         },
       },
       withdrawalReceipt: {
-        subject: 'Мы получили ваш отказ от тарифа {plan}',
-        intro: 'Мы получили ваш отказ от договора на тариф {plan} {at} (UTC).',
+        subject: 'Мы получили ваш отказ от покупки: {plan}',
+        intro: 'Мы получили ваш отказ от договора ({plan}) {at} (UTC).',
         next: 'Тариф прекращён. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
+        nextPack: 'Кредиты, которые вы не использовали, списаны с баланса. Мы вернём {amount} на исходный способ оплаты в течение 14 дней.',
+        nextPackOpen: 'Кредиты, которые вы не использовали, списаны с баланса. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
       },
       purchaseConfirmation: {
         subject: 'Ваша покупка: {item}',
         intro: 'Вы купили {item} {at} (UTC).',
         consent: 'При оформлении вы попросили открыть доступ сразу и подтвердили, что с его началом теряете право отказаться от этой покупки.',
+        credits: 'При оформлении вы попросили начислить кредиты сразу. Вы можете отказаться от этой покупки до {date} включительно и вернуть деньги за неиспользованные кредиты. Использованные кредиты вы оплачиваете, а когда использованы все, отказаться уже нельзя.',
+        action: 'Открыть настройки оплаты',
         receipt: 'Чек об оплате придёт отдельным письмом.',
       },
       waitlistConfirmation: {
@@ -681,11 +685,15 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         subject: 'Wir haben Ihren Widerruf für {plan} erhalten',
         intro: 'Wir haben Ihren Widerruf des Vertrags über {plan} am {at} (UTC) erhalten.',
         next: 'Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
+        nextPack: 'Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.',
+        nextPackOpen: 'Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
       },
       purchaseConfirmation: {
         subject: 'Ihr Kauf: {item}',
         intro: 'Sie haben {item} am {at} (UTC) gekauft.',
         consent: 'Beim Bezahlen haben Sie verlangt, dass der Zugang sofort beginnt, und bestätigt, dass Sie damit Ihr Widerrufsrecht für diesen Kauf verlieren.',
+        credits: 'Beim Bezahlen haben Sie Ihre Credits sofort verlangt. Sie können diesen Kauf bis einschließlich {date} widerrufen und bekommen Ihr Geld für die nicht genutzten Credits zurück. Genutzte Credits bezahlen Sie, und wenn alle genutzt sind, können Sie nicht mehr widerrufen.',
+        action: 'Abrechnungseinstellungen öffnen',
         receipt: 'Der Zahlungsbeleg kommt in einer eigenen E-Mail.',
       },
       waitlistConfirmation: {
@@ -1176,11 +1184,15 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         subject: 'Recibimos tu desistimiento de {plan}',
         intro: 'Recibimos tu desistimiento del contrato de {plan} el {at} (UTC).',
         next: 'El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
+        nextPack: 'Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.',
+        nextPackOpen: 'Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
       },
       purchaseConfirmation: {
         subject: 'Tu compra: {item}',
         intro: 'Compraste {item} el {at} (UTC).',
         consent: 'Al pagar pediste que el acceso empezara de inmediato y confirmaste que, en cuanto empieza, pierdes el derecho a desistir de esta compra.',
+        credits: 'Al pagar pediste tus créditos de inmediato. Puedes desistir de esta compra hasta el {date} inclusive y recuperar el dinero de los créditos que no hayas usado. Pagas los que usaste y, cuando se han usado todos, ya no puedes desistir.',
+        action: 'Abrir los ajustes de facturación',
         receipt: 'El recibo del pago llega en un correo aparte.',
       },
       waitlistConfirmation: {
@@ -1668,14 +1680,18 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         },
       },
       withdrawalReceipt: {
-        subject: 'Nous avons reçu votre rétractation du forfait {plan}',
+        subject: 'Nous avons reçu votre rétractation : {plan}',
         intro: 'Nous avons reçu votre rétractation du contrat {plan} le {at} (UTC).',
         next: 'Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
+        nextPack: 'Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.',
+        nextPackOpen: 'Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
       },
       purchaseConfirmation: {
         subject: 'Votre achat : {item}',
         intro: 'Vous avez acheté {item} le {at} (UTC).',
         consent: 'Au moment de payer, vous avez demandé que l’accès commence immédiatement et confirmé que vous perdez alors votre droit de rétractation pour cet achat.',
+        credits: 'Au moment de payer, vous avez demandé vos crédits immédiatement. Vous pouvez vous rétracter de cet achat jusqu’au {date} inclus et être remboursé des crédits que vous n’avez pas utilisés. Vous payez ceux que vous avez utilisés et, une fois tous utilisés, vous ne pouvez plus vous rétracter.',
+        action: 'Ouvrir les paramètres de facturation',
         receipt: 'Le reçu de votre paiement arrive dans un e-mail séparé.',
       },
       waitlistConfirmation: {

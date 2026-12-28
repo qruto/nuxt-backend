@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/billing"
-description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, BillingUnsupportedError, BillingHttpError and 63 more."
+description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, BillingUnsupportedError, BillingHttpError and 64 more."
 kind: reference
 navigation:
   title: "nuxt-backend/billing"
@@ -59,10 +59,21 @@ Uses [`BillingProviderName`](#billingprovidername).
 
 ### DIGITAL_CONSENT
 
-**Experimental.** The checkbox for digital content delivered at once.
+**Experimental.** The checkbox for a credit pack whose credits arrive at once.
 
 ```ts
 const DIGITAL_CONSENT: {
+  text: 'I want my credits right away. I can withdraw within 14 days and get my money back for the credits I haven\'t used. I pay for the ones I use, and once I\'ve used them all I can no longer withdraw.'
+  version: '2026-12-28'
+}
+```
+
+### DIGITAL_CONTENT_CONSENT
+
+**Experimental.** The checkbox for digital content delivered at once, such as an e-book.
+
+```ts
+const DIGITAL_CONTENT_CONSENT: {
   text: 'I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts.'
   version: '2026-11-24'
 }
@@ -654,10 +665,12 @@ interface AdminBilling {
   // The EU withdrawals
   withdrawals: {
     entityId: string
-    subscriptionId: string
+    subscriptionId: string | null
+    orderId: string | null
     userId: string
     plan: string
     at: number
+    refund: { … } | null
   }[]
   // The confirmed renewal consent proofs
   consents: {
