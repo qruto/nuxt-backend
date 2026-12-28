@@ -54,13 +54,15 @@ function idsIn(ids: ProviderIds | undefined): Set<string> {
 }
 
 /**
- * The provider's products, those the last sync wrote an id for first: the
- * sync finds a product by its catalog key, which another app in the same
- * account may use too, and takes the first that carries it.
+ * The provider's products, those the last sync wrote an id for first, and
+ * of either, those on sale before the archived: the sync finds a product by
+ * its catalog key, which another app in the same account may use too, and
+ * takes the first that carries it.
  */
 export function ownFirst(products: readonly ProviderProduct[], previous: ProviderIds | undefined): { products: ProviderProduct[], own: ReadonlySet<string> } {
   const own = idsIn(previous)
-  return { products: [...products.filter(product => own.has(product.id)), ...products.filter(product => !own.has(product.id))], own }
+  const rank = ({ id, archived }: ProviderProduct) => (own.has(id) ? 0 : 2) + (archived ? 1 : 0)
+  return { products: [...products].sort((a, b) => rank(a) - rank(b)), own }
 }
 
 /**

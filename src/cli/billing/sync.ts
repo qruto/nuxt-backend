@@ -327,6 +327,13 @@ export async function syncBillingCatalog(
     for (const [featureKey, { id }] of missing) log.push({ action: dryRun ? 'would-attach' : 'attached', kind: 'feature', key: featureKey, id, note: `to product ${key}` })
   }
 
+  /** Put a product the catalog sells back on sale, where it is archived: a plan no longer `retired`, or one archived in the dashboard. A checkout would fail on it. */
+  const sellAgain = async (key: string, product: ProviderProduct): Promise<void> => {
+    if (!product.archived) return
+    if (!dryRun) await provider.catalog.update(product.id, { archived: false })
+    log.push({ action: dryRun ? 'would-update' : 'updated', kind: 'product', key, id: product.id, note: 'archived at the provider, and the catalog sells it: put back on sale' })
+  }
+
   /**
    * Find or create one product. `existing` is the managed product the
    * caller found for it; `record` keeps its id (in `products` by default).
@@ -361,6 +368,7 @@ export async function syncBillingCatalog(
         describeProductDrift(existing, create()),
         'a created product is never rewritten; rename the catalog key to publish a new one',
       ))
+      await sellAgain(key, existing)
       await attachMissingFeatures(key, existing, features)
       return existing
     }

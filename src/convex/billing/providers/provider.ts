@@ -372,8 +372,8 @@ export interface BillingProvider {
     list: () => Promise<ProviderProduct[]>
     /** Create the product of a catalog key, or bring the one that has it in line. Throws `BillingUnsupportedError` where `capabilities.catalog` is `false`. */
     upsert: (product: ProductWrite) => Promise<ProviderProduct>
-    /** Change the trial of a product that exists, or price it in more currencies, and nothing else of it: what it is sold at already stays, with whoever bought it. Polar, which never rewrites a product. */
-    update?: (productId: string, change: { trial?: ProductTrial | null, addPrices?: ProductPriceWrite[] }) => Promise<ProviderProduct>
+    /** Change the trial of a product that exists, price it in more currencies, or put an archived one back on sale (`archived: false`), and nothing else of it: what it is sold at already stays, with whoever bought it. Polar, which never rewrites a product. */
+    update?: (productId: string, change: { trial?: ProductTrial | null, addPrices?: ProductPriceWrite[], archived?: false }) => Promise<ProviderProduct>
     archive: (productId: string) => Promise<void>
   }
 
