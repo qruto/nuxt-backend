@@ -19,7 +19,7 @@ import { settleSecondStep } from './second-step.js'
 import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
 import { announceLeaving, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
-import { logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
+import { canReceive, logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
 import type { Administrators } from '../core/policy.js'
 import { logBackend } from '../core/log.js'
@@ -247,11 +247,14 @@ const UNDELIVERABLE_KINDS = {
  * in the background and answers success whatever they throw, so a failure
  * there leaves a person waiting for an email that never comes. The cause
  * goes to the logs for the operator; the person reads the `errors` label
- * for the reason, and no code, invitation or deletion token is created.
+ * for the reason, and no code, invitation or deletion token is created. An
+ * invitation to an address no email can go to is `invalid_input` on `email`.
  */
 function assertDeliverable(runtime: Pick<AuthRuntime, 'email'>, address: string, kind: keyof typeof UNDELIVERABLE_KINDS): void {
   // the auth domain requires the email instance; without one there is no send to refuse.
   if (!runtime.email) return
+  // An invitation to an address the provider refuses: its sender's to correct, not the operator's.
+  if (kind === 'invitation' && !canReceive(address)) throw authRefusal('invalid_input', { field: 'email' })
   // Only a sign-in code is ever echoed to the logs.
   const reason = undeliverableReason(address, { echo: kind === 'code' && logsOtp() })
   if (!reason) return

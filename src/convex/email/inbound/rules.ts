@@ -3,14 +3,14 @@
 // the app's email domain and the tests read the same names, limits and
 // checks.
 
+import { addressProblem, EMAIL_ADDRESS_MAX } from '../../core/address.js'
+
 /** The shortest message the contact form takes, in characters (after trimming). */
 export const CONTACT_MESSAGE_MIN = 10
 /** The longest message the contact form takes, in characters. */
 export const CONTACT_MESSAGE_MAX = 2000
 /** The longest name the contact form takes, in characters. */
 export const CONTACT_NAME_MAX = 100
-/** The longest address an email can have (RFC 5321). */
-export const EMAIL_ADDRESS_MAX = 254
 
 /** How long a contact message and an inbound message are kept: 90 days. */
 export const INBOUND_RETENTION_MS = 90 * 24 * 60 * 60 * 1000
@@ -156,7 +156,7 @@ export function contactProblem(input: ContactInput, { signedIn }: { signedIn: bo
   if (!signedIn) {
     if (!input.name?.trim()) return { field: 'name', reason: 'required' }
     if (!input.email?.trim()) return { field: 'email', reason: 'required' }
-    if (!parseAddress(input.email) || /<|>/.test(input.email)) return { field: 'email', reason: 'malformed' }
+    if (addressProblem(input.email.trim()) === 'malformed') return { field: 'email', reason: 'malformed' }
   }
   return null
 }

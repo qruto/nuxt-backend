@@ -11,7 +11,7 @@ import type {
 } from 'convex/server'
 import { type GenericId, v } from 'convex/values'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
-import { readEnv } from '../../core/delivery.js'
+import { canReceive, readEnv } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
 import { EVENT_VALUE_MAX } from '../../events/catalog.js'
 import { logBackend } from '../../core/log.js'
@@ -215,9 +215,6 @@ export interface ReportsApi {
 /** The longest text each field keeps. */
 const MAX = { url: 2048, details: REPORT_DETAILS_MAX, name: 200, email: 320, signature: 200, reason: 2000, note: 500, appeal: 4000, table: 64, id: 128 } as const
 
-/** An address's shape, as the form checks it. */
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
-
 interface ReportRefs {
   fileReport: FunctionReference<'mutation', 'internal', { subject: { table: string, id: string }, reporterId: string, reason: ReportReason, details?: string }, null>
   fileNotice: FunctionReference<'mutation', 'internal', { subject?: { table: string, id: string }, url: string, reason: ReportReason, details: string, notifier: { name?: string, email?: string, locale?: string }, signature?: string }, string>
@@ -297,7 +294,7 @@ function checkedNotice(input: NoticeInput) {
   const anonymous = input.reason === 'child_abuse'
   const name = text(input.name, 'name', !anonymous)
   const email = text(input.email, 'email', !anonymous)?.toLowerCase()
-  if (email && !EMAIL_SHAPE.test(email)) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] That is not an email address.')
+  if (email && !canReceive(email)) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] That is not an email address.')
   if (input.goodFaith !== true) throw backendError('invalid_input', { field: 'goodFaith' }, '[nuxt-backend] A notice states that it is accurate and made in good faith.')
   // The TAKE IT DOWN Act's request: signed with the person's name.
   const signature = text(input.signature, 'signature', input.reason === 'intimate')

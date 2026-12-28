@@ -49,6 +49,7 @@ const ERROR_LABELS = {
   // `invalid_input_<field>`: the sentence for one field, used over the code's own;
   // `invalid_input_<reason>` for one reason, used over both.
   invalid_input_email: 'Enter a valid email address.',
+  invalid_input_recipientEmail: 'Enter a valid email address.',
   invalid_input_required: 'Fill in this field.',
   invalid_input_too_short: 'That message is too short. Write at least 10 characters.',
   invalid_input_too_long: 'That is too long. Keep a message to 2,000 characters and a name to 100.',

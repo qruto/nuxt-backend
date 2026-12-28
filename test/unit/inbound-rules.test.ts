@@ -100,6 +100,8 @@ describe('the contact message', () => {
     expect(contactProblem({ name: 'Mo', message }, { signedIn: false })).toEqual({ field: 'email', reason: 'required' })
     expect(contactProblem({ name: 'Mo', email: 'nope', message }, { signedIn: false })).toEqual({ field: 'email', reason: 'malformed' })
     expect(contactProblem({ name: 'Mo', email: 'Mo <mo@example.com>', message }, { signedIn: false })).toEqual({ field: 'email', reason: 'malformed' })
+    // One "@" and nothing a provider would refuse: such an address is the copy's Reply-To.
+    expect(contactProblem({ name: 'Mo', email: 'mo@acme..dev', message }, { signedIn: false })).toEqual({ field: 'email', reason: 'malformed' })
     expect(contactProblem({ message }, { signedIn: true })).toBeNull()
     expect(contactProblem({ name: 'x'.repeat(101), message }, { signedIn: true })).toEqual({ field: 'name', reason: 'too_long' })
   })

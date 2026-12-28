@@ -5,6 +5,7 @@
 // same names.
 
 import type { GenericActionCtx, GenericDataModel } from 'convex/server'
+import { addressProblem } from '../core/address.js'
 
 /** A launch phase, in the order an app goes through them. */
 export type AccessPhase = 'early-access' | 'invite-only' | 'public'
@@ -136,18 +137,6 @@ export function admissionEmail(address: string): string {
   return address.trim().toLowerCase()
 }
 
-/** An address shape check, before anything is stored for it. */
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/
-
-/** The domains no invitation by address is stored for: reserved for documentation and tests (RFC 2606, RFC 6761). */
-const RESERVED_DOMAINS = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/
-
-/** Why an address takes no admission, or `null` when it does. */
-export function admissionProblem(address: string): 'malformed' | 'reserved' | null {
-  if (address.length > 254 || !EMAIL_SHAPE.test(address)) return 'malformed'
-  return RESERVED_DOMAINS.test(address.slice(address.lastIndexOf('@') + 1)) ? 'reserved' : null
-}
-
 /**
  * A pasted list as admissions take it: each address trimmed and
  * lower-cased, the ones that take none set aside with why. The admin
@@ -157,7 +146,7 @@ export function cleanAddresses(emails: readonly string[]): { clean: string[], sk
   const clean: string[] = []
   const skipped: Array<{ email: string, reason: 'malformed' | 'reserved' }> = []
   for (const email of emails.map(admissionEmail).filter(Boolean)) {
-    const problem = admissionProblem(email)
+    const problem = addressProblem(email)
     if (problem) skipped.push({ email, reason: problem })
     else clean.push(email)
   }

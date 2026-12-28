@@ -57,7 +57,7 @@ async function json<T>(response: Response): Promise<T> {
 describe('sessions', () => {
   it('records a sign-in with its method, and a sign-out', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signInWithCode('ada@example.com')
+    const ada = await flow.signInWithCode('ada@acme.dev')
     const session = flow.db.session!.find(row => row.token === ada.token)!
     expect(trail.of('auth.signed_in')).toEqual([{ type: 'auth.signed_in', actor: { userId: ada.userId }, targetId: session.id, data: { method: 'email-otp' } }])
 
@@ -67,7 +67,7 @@ describe('sessions', () => {
 
   it('records the sessions signed out from elsewhere, by whoever did it', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signedIn('ada@example.com')
+    const ada = await flow.signedIn('ada@acme.dev')
     const laptop = await flow.helpers.login({ userId: ada.userId })
     const laptopId = flow.db.session!.find(row => row.token === laptop.token)!.id
     await json(await flow.post('/revoke-other-sessions', {}, { cookie: ada.cookie }))
@@ -76,7 +76,7 @@ describe('sessions', () => {
 
   it('records every session its owner signs out at once, each by its owner', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signedIn('ada@example.com')
+    const ada = await flow.signedIn('ada@acme.dev')
     await flow.helpers.login({ userId: ada.userId })
     const sessions = flow.db.session!.filter(row => row.userId === ada.userId).map(row => row.id as string)
     await json(await flow.post('/revoke-sessions', {}, { cookie: ada.cookie }))
@@ -85,9 +85,9 @@ describe('sessions', () => {
 
   it('records the sessions an administrator signs out, by the administrator, one row per session', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signedIn('ada@example.com')
+    const ada = await flow.signedIn('ada@acme.dev')
     const laptop = await flow.helpers.login({ userId: ada.userId })
-    const admin = await flow.signedIn('root@example.com', { role: 'admin' })
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
     const laptopId = flow.db.session!.find(row => row.token === laptop.token)!.id as string
     await json(await flow.post('/admin/revoke-user-session', { sessionToken: laptop.token }, { cookie: admin.cookie }))
     expect(trail.of('auth.session_revoked')).toEqual([{ type: 'auth.session_revoked', actor: { userId: admin.userId }, subjectId: ada.userId, targetId: laptopId }])
@@ -101,20 +101,20 @@ describe('sessions', () => {
 
   it('records a sign-up as the growth funnel\'s `account.created`, by the new account', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signedIn('ada@example.com')
+    const ada = await flow.signedIn('ada@acme.dev')
     expect(trail.of('account.created')).toEqual([{ type: 'account.created', actor: { userId: ada.userId }, subjectId: ada.userId, data: {} }])
   })
 
   it('records a re-authentication as one, and not the session it replaces as signed out', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signInWithCode('ada@example.com', 'Ada')
+    const ada = await flow.signInWithCode('ada@acme.dev', 'Ada')
     const marked = (path: string, body: Record<string, unknown>) => flow.auth.handler(new Request(`${ORIGIN}/api/auth${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'origin': ORIGIN, 'cookie': ada.cookie, [REAUTHENTICATE_HEADER]: '1' },
       body: JSON.stringify(body),
     }))
-    await json(await marked('/email-otp/send-verification-otp', { email: 'ada@example.com', type: 'sign-in' }))
-    await json(await marked('/sign-in/email-otp', { email: 'ada@example.com', otp: flow.codeFor('ada@example.com') }))
+    await json(await marked('/email-otp/send-verification-otp', { email: 'ada@acme.dev', type: 'sign-in' }))
+    await json(await marked('/sign-in/email-otp', { email: 'ada@acme.dev', otp: flow.codeFor('ada@acme.dev') }))
     expect(trail.of('auth.reauthenticated')).toEqual([expect.objectContaining({ actor: { userId: ada.userId }, data: { method: 'email-otp' } })])
     expect(trail.of('auth.signed_in')).toHaveLength(1)
     expect(trail.of('auth.signed_out')).toEqual([])
@@ -122,8 +122,8 @@ describe('sessions', () => {
 
   it('records an administrator\'s visit when it starts and when it stops, by the administrator', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signedIn('ada@example.com')
-    const admin = await flow.signedIn('root@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@acme.dev')
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
     const visit = await flow.post('/admin/impersonate-user', { userId: ada.userId }, { cookie: admin.cookie })
     const { session } = await json<{ session: { id: string, token: string } }>(visit)
     expect(trail.of('admin.impersonation_started')).toEqual([{ type: 'admin.impersonation_started', actor: { userId: admin.userId }, subjectId: ada.userId, targetId: session.id }])
@@ -139,7 +139,7 @@ describe('sessions', () => {
 describe('the account', () => {
   it('records a passkey removed, by its id', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signedIn('ada@example.com')
+    const ada = await flow.signedIn('ada@acme.dev')
     flow.db.passkey!.push({ id: 'pk_1', userId: ada.userId, publicKey: 'key', credentialID: 'cred', counter: 0, deviceType: 'singleDevice', backedUp: false, createdAt: new Date() })
     await json(await flow.post('/passkey/delete-passkey', { id: 'pk_1' }, { cookie: ada.cookie }))
     expect(trail.of('auth.passkey_removed')).toEqual([{ type: 'auth.passkey_removed', actor: { userId: ada.userId }, targetId: 'pk_1' }])
@@ -170,10 +170,10 @@ describe('the account', () => {
     const trail = recorder(false)
     const forget = vi.fn(async () => ({ deleted: [], left: [] }))
     const flow = await authFlow({ runtime: { audit: trail.audit as never, account: { forget, soleOwnerships: async () => [] } } })
-    const ada = await flow.signedIn('ada@example.com')
-    const admin = await flow.signedIn('root@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@acme.dev')
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
     await json(await flow.post('/admin/remove-user', { userId: ada.userId }, { cookie: admin.cookie }))
-    expect(forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com', name: expect.any(String) })
+    expect(forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@acme.dev', name: expect.any(String) })
     expect(trail.audit.forgetSubject).not.toHaveBeenCalled()
   })
 })
@@ -181,12 +181,12 @@ describe('the account', () => {
 describe('workspaces', () => {
   it('records a workspace created, an invitation sent and accepted, a role changed and a member removed', async () => {
     const { flow, trail } = await flowWithAudit()
-    const grace = await flow.signedIn('grace@example.com')
-    const ada = await flow.signedIn('ada@example.com')
+    const grace = await flow.signedIn('grace@acme.dev')
+    const ada = await flow.signedIn('ada@acme.dev')
     const workspace = await json<{ id: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie }))
     expect(trail.of('workspace.created')).toEqual([{ type: 'workspace.created', actor: { userId: grace.userId }, entityId: workspace.id }])
 
-    const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@example.com', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
+    const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@acme.dev', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
     expect(trail.of('workspace.member_invited')).toEqual([{ type: 'workspace.member_invited', actor: { userId: grace.userId }, entityId: workspace.id, targetId: invitation.id, data: { role: 'member' } }])
 
     const { member } = await json<{ member: { id: string } }>(await flow.post('/organization/accept-invitation', { invitationId: invitation.id }, { cookie: ada.cookie }))
@@ -205,10 +205,10 @@ describe('workspaces', () => {
 
   it('records a member who leaves as a removal by their own hand, without the app\'s hook', async () => {
     const { flow, trail } = await flowWithAudit()
-    const grace = await flow.signedIn('grace@example.com')
-    const ada = await flow.signedIn('ada@example.com')
+    const grace = await flow.signedIn('grace@acme.dev')
+    const ada = await flow.signedIn('ada@acme.dev')
     const workspace = await json<{ id: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie }))
-    const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@example.com', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
+    const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@acme.dev', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
     const { member } = await json<{ member: { id: string } }>(await flow.post('/organization/accept-invitation', { invitationId: invitation.id }, { cookie: ada.cookie }))
     await json(await flow.post('/organization/leave', { organizationId: workspace.id }, { cookie: ada.cookie }))
     expect(trail.of('workspace.member_removed')).toEqual([{ type: 'workspace.member_removed', actor: { userId: ada.userId }, subjectId: ada.userId, entityId: workspace.id, targetId: member.id }])
@@ -219,10 +219,10 @@ describe('workspaces', () => {
 
   it('records nothing for a route that refused', async () => {
     const { flow, trail } = await flowWithAudit()
-    const grace = await flow.signedIn('grace@example.com')
-    const stranger = await flow.signedIn('mallory@example.com')
+    const grace = await flow.signedIn('grace@acme.dev')
+    const stranger = await flow.signedIn('mallory@acme.dev')
     const workspace = await json<{ id: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie }))
-    const refused = await flow.post('/organization/invite-member', { email: 'eve@example.com', role: 'member', organizationId: workspace.id }, { cookie: stranger.cookie })
+    const refused = await flow.post('/organization/invite-member', { email: 'eve@acme.dev', role: 'member', organizationId: workspace.id }, { cookie: stranger.cookie })
     expect(refused.status).toBeGreaterThanOrEqual(400)
     expect(trail.of('workspace.member_invited')).toEqual([])
   })
@@ -231,8 +231,8 @@ describe('workspaces', () => {
 describe('administration', () => {
   it('records an app-wide role change by the administrator, and nothing for the role already held', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signedIn('ada@example.com')
-    const admin = await flow.signedIn('root@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@acme.dev')
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
     await json(await flow.post('/admin/set-role', { userId: ada.userId, role: 'admin' }, { cookie: admin.cookie }))
     await json(await flow.post('/admin/set-role', { userId: ada.userId, role: 'admin' }, { cookie: admin.cookie }))
     expect(trail.of('admin.role_changed')).toEqual([{ type: 'admin.role_changed', actor: { userId: admin.userId }, subjectId: ada.userId, data: { role: 'admin' } }])
@@ -240,8 +240,8 @@ describe('administration', () => {
 
   it('reads the same roles in another order as the role already held', async () => {
     const { flow, trail } = await flowWithAudit()
-    const ada = await flow.signedIn('ada@example.com')
-    const admin = await flow.signedIn('root@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@acme.dev')
+    const admin = await flow.signedIn('root@acme.dev', { role: 'admin' })
     await json(await flow.post('/admin/set-role', { userId: ada.userId, role: ['user', 'admin'] }, { cookie: admin.cookie }))
     await json(await flow.post('/admin/set-role', { userId: ada.userId, role: ['admin', 'user'] }, { cookie: admin.cookie }))
     expect(trail.of('admin.role_changed')).toEqual([{ type: 'admin.role_changed', actor: { userId: admin.userId }, subjectId: ada.userId, data: { role: 'admin,user' } }])
@@ -273,7 +273,7 @@ describe('a trail that fails', () => {
   it('never fails what it records: the route answers, and the failure is logged', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { flow } = await flowWithAudit(true)
-    const grace = await flow.signedIn('grace@example.com')
+    const grace = await flow.signedIn('grace@acme.dev')
     const answer = await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie })
     expect(answer.status).toBe(200)
     expect(warn.mock.calls.flat().join(' ')).toContain('audit.record_failed')

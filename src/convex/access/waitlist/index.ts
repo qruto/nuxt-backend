@@ -2,7 +2,8 @@ import { RateLimiter } from '@convex-dev/rate-limiter'
 import { Resend } from 'resend'
 import type { FunctionReference, RegisteredAction, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
-import { admissionEmail, admissionProblem, type AccessPhase } from '../tickets.js'
+import { admissionEmail, type AccessPhase } from '../tickets.js'
+import { addressProblem } from '../../core/address.js'
 import { firstVerified } from '../../core/secrets.js'
 import { readEnv } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
@@ -302,7 +303,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
 
   /** What a join is checked for before anything is spent on it: the address, the phase, the answers and the source. Answers the source to keep. */
   async function checkedJoin(ctx: Pick<AccessCtx, 'runQuery'>, input: { answers?: Record<string, string>, source?: string }, address: string): Promise<string> {
-    if (admissionProblem(address) === 'malformed') throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] joinWaitlist: not an email address.')
+    if (addressProblem(address) === 'malformed') throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] joinWaitlist: not an email address.')
     const phase: AccessPhase = await access.phase(ctx)
     if (phase !== 'early-access') throw backendError('forbidden', { reason: 'waitlist_closed', phase }, `[nuxt-backend] joinWaitlist: the app is ${phase}, not in early access.`)
     const problem = answersProblem(questions, input.answers)

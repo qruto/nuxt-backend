@@ -2731,6 +2731,7 @@
       "quota_exceeded": "Das Limit Ihres Tarifs ist erreicht. Mit einem Upgrade erhalten Sie mehr.",
       "invalid_input": "Diese Eingabe ist ungültig. Prüfen Sie sie und versuchen Sie es erneut.",
       "invalid_input_email": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "invalid_input_recipientEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
       "invalid_input_required": "Füllen Sie dieses Feld aus.",
       "invalid_input_too_short": "Diese Nachricht ist zu kurz. Schreiben Sie mindestens 10 Zeichen.",
       "invalid_input_too_long": "Das ist zu lang. Eine Nachricht darf höchstens 2.000 Zeichen haben, ein Name höchstens 100.",

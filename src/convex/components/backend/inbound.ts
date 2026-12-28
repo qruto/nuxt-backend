@@ -11,7 +11,7 @@ import { logBackend } from '../../core/log.js'
 import { inboxRowFields, vContactDelivery } from '../../email/inbound/validators.js'
 import type { Doc } from './_generated/dataModel.js'
 import { env, mutation, type MutationCtx, query } from './_generated/server.js'
-import { resendClient } from './email.js'
+import { enqueue } from './email.js'
 
 /**
  * The contact form and inbound mail: the component's half. The app layer
@@ -99,15 +99,15 @@ async function queueCopy(ctx: MutationCtx, message: { ref: string, name?: string
   }
   const { subject, text } = contactEmail({ ...(message.name ? { name: message.name } : {}), ...(message.email ? { email: message.email } : {}), ...(message.userId ? { accountId: message.userId } : {}), body: message.body, ref: message.ref })
   try {
-    const emailId = await resendClient().sendEmail(ctx, {
-      from: env.EMAIL_FROM ?? 'onboarding@resend.dev',
+    const emailId = await enqueue(ctx, {
       to: target,
       ...(message.email ? { replyTo: [message.email] } : {}),
       subject,
       text,
       // One copy per message, whatever retries it.
       idempotencyKey: `nuxt-backend:contact:${message.ref}`,
-    })
+    }, env.EMAIL_FROM ?? 'onboarding@resend.dev')
+    if (emailId === null) return { delivery: 'failed', error: 'The address contact messages go to is not one the email provider sends to.' }
     return { delivery: destination.support ? 'support' : 'copy', emailId }
   }
   catch (cause) {

@@ -1,12 +1,13 @@
 import { type EmailId, Resend, type SendEmailOptions, type vStatus } from '@convex-dev/resend'
 import { type Infer, v } from 'convex/values'
+import { addressProblem } from '../../core/address.js'
 import { isSandboxAddress } from '../../core/delivery.js'
 import { isLive } from '../../core/environment.js'
 import { sendArgs, vSandboxMessage } from '../../email/validators.js'
 import { deliveryFields, vEmailStatus } from '../../email/status.js'
 import { backendError } from '../../core/errors.js'
 import { components, internal } from './_generated/api.js'
-import { action, env, internalAction, internalMutation, internalQuery, type MutationCtx, mutation, query } from './_generated/server.js'
+import { action, type ActionCtx, env, internalAction, internalMutation, internalQuery, type MutationCtx, mutation, query } from './_generated/server.js'
 import { logBackend } from '../../core/log.js'
 import { inTopic } from './preferences.js'
 import { createSandboxInboxCache, readSandboxMail, SandboxInboxError } from '../../email/sandbox-inbox.js'
@@ -66,12 +67,35 @@ async function recordRetention(ctx: MutationCtx, retention: Infer<typeof vEmailR
   else await ctx.db.insert('emailSettings', wanted)
 }
 
+/** Whether the provider can send to an address, a bare one or `Name <address>`. In test mode a reserved domain passes here: it is no test address, which is refused as such. */
+function sendable(address: string): boolean {
+  const problem = addressProblem((/^[^<>\r\n]*<([^<>]+)>$/.exec(address.trim())?.[1] ?? address).trim())
+  return problem === null || (problem === 'reserved' && !isLive(env.BACKEND_ENVIRONMENT))
+}
+
+/**
+ * A message without the addresses the provider would refuse, or `null` when
+ * nobody is left to send it to. One address it refuses makes it refuse the
+ * whole request, so none gets that far; a log line and no throw, so a bad
+ * address never undoes the write that sends the email.
+ */
+function withSendableAddresses(args: Infer<typeof vSendArgs>): Infer<typeof vSendArgs> | null {
+  const all = [args.to, args.cc ?? [], args.bcc ?? [], args.replyTo ?? []].flat()
+  if (all.every(sendable)) return args
+  // No address: logs are kept, and it can name a person.
+  logBackend('error', 'email.invalid_address', 'An email named an address the email provider refuses (not an address, or a domain kept for examples and tests): it goes without that address, or not at all when nobody else is left to send it to.')
+  const { to, cc, bcc, replyTo, ...message } = args
+  const kept = (field: string | string[] | undefined) => (field === undefined ? [] : [field].flat().filter(sendable))
+  if (kept(to).length === 0) return null
+  return { ...message, to: kept(to), ...(kept(cc).length ? { cc: kept(cc) } : {}), ...(kept(bcc).length ? { bcc: kept(bcc) } : {}), ...(kept(replyTo).length ? { replyTo: kept(replyTo) } : {}) }
+}
+
 /**
  * A send mutation: it takes what `send` takes, plus the app's retention
  * and, read by a secret email only, when its secret stops working (`send`
  * ignores it: a record outlives its secret). It first picks
- * the sender and stops without an API key (returning `null`). `deliver` hands the message on and returns the
- * email's id, or `null` for one with no record.
+ * the sender and stops without an API key (returning `null`). `deliver` hands
+ * the message on and returns the email's id, or `null` for one with no record.
  */
 function sendMutation(deliver: (ctx: MutationCtx, args: Infer<typeof vSendArgs>, from: string, expiresAt: number | undefined) => Promise<string | null>) {
   return mutation({
@@ -108,8 +132,15 @@ function sendMutation(deliver: (ctx: MutationCtx, args: Infer<typeof vSendArgs>,
  */
 export const send = sendMutation((ctx, args, from) => enqueue(ctx, args, from))
 
-/** Hand a message to the nested provider component, which sends it and tracks its delivery. */
-async function enqueue(ctx: MutationCtx, args: Infer<typeof vSendArgs>, from: string): Promise<string> {
+/**
+ * Hand a message to the nested provider component, which sends it in a batch
+ * and tracks its delivery, and check afterwards that the batch was not
+ * refused (`checkBatch`). Every email with a record passes here. `null` when
+ * the provider takes none of its recipients' addresses.
+ */
+export async function enqueue(ctx: MutationCtx, message: Infer<typeof vSendArgs>, from: string): Promise<string | null> {
+  const args = withSendableAddresses(message)
+  if (!args) return null
   const common = {
     from,
     to: args.to,
@@ -123,7 +154,9 @@ async function enqueue(ctx: MutationCtx, args: Infer<typeof vSendArgs>, from: st
   const options = (args.template
     ? { ...common, subject: args.subject, template: args.template }
     : { ...common, subject: args.subject ?? '', html: args.html, text: args.text }) as SendEmailOptions
-  return resendClient().sendEmail(ctx, options)
+  const emailId = await resendClient().sendEmail(ctx, options)
+  await ctx.scheduler.runAfter(BATCH_CHECK_MS, internal.email.checkBatch, { emailId, check: 1 })
+  return emailId
 }
 
 /** The address a held send is erased by: its first recipient, as accounts write it. */
@@ -156,6 +189,88 @@ export const sendHeld = internalMutation({
       }
     }
     await enqueue(ctx, args, from)
+    return null
+  },
+})
+
+// --- Refused batches -------------------------------------------------------------
+//
+// The provider component sends up to a hundred waiting emails, whoever they
+// are for, in one request, which the provider refuses whole when it refuses
+// one email of it; the component then marks every one of them failed and
+// tries none again. So each email is looked at a few seconds after it was
+// queued, and one that failed with its batch is sent once more in a request
+// of its own, under the same record: only the refused email stays failed.
+
+/** When an email's batch is first checked, long enough for it to have been sent; each next check waits twice as long. */
+const BATCH_CHECK_MS = 5000
+
+/** The most checks of one email: about six hours, past every retry the provider component makes. */
+const BATCH_CHECKS = 12
+
+/** What the provider component notes on each email of a batch refused for its content, rather than for the key, a limit or an outage. A 451 it tries again first, and then notes by its body. */
+const BATCH_REFUSED = /^Resend API error: (?:(?:400|403|413|422) |\{.*"statusCode":451\b)/s
+
+/** Where a queued email stands: still to be sent, failed with its batch, or neither. */
+async function batchState(ctx: MutationCtx | ActionCtx, emailId: string): Promise<'waiting' | 'refused' | 'settled'> {
+  const email = await resendClient().status(ctx, emailId as EmailId)
+  if (email?.status === 'waiting' || email?.status === 'queued') return 'waiting'
+  return email?.status === 'failed' && BATCH_REFUSED.test(email.errorMessage ?? '') ? 'refused' : 'settled'
+}
+
+/** Look at an email's batch: refused, the email goes on its own, at a moment before the next check, so a hundred of them do not go at once. */
+export const checkBatch = internalMutation({
+  args: { emailId: v.string(), check: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { emailId, check }) => {
+    const state = await batchState(ctx, emailId)
+    if (state === 'settled') return null
+    const next = BATCH_CHECK_MS * 2 ** check
+    if (state === 'refused') await ctx.scheduler.runAfter(Math.random() * next, internal.email.sendAlone, { emailId })
+    if (check < BATCH_CHECKS) await ctx.scheduler.runAfter(next, internal.email.checkBatch, { emailId, check: check + 1 })
+    return null
+  },
+})
+
+/** Send an email that failed with its batch, on its own. A try worth repeating is left to the next check; the key keeps two from sending twice. */
+export const sendAlone = internalAction({
+  args: { emailId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { emailId }) => {
+    if (!env.EMAIL_API_KEY || await batchState(ctx, emailId) !== 'refused') return null
+    const email = await resendClient().get(ctx, emailId as EmailId)
+    if (!email) return null
+    const response = await postEmail(`alone:${emailId}`, email)
+    if (!response || isPassing(response.status)) return null
+    const answer = await response.text()
+    await ctx.runMutation(internal.email.settleAlone, { emailId, ...(response.ok ? { resendId: providerId(answer) } : { refusal: `${response.status} ${answer}` }) })
+    return null
+  },
+})
+
+/** The id in the provider's answer to a send. */
+function providerId(answer: string): string | undefined {
+  try {
+    const { id } = JSON.parse(answer) as { id?: unknown }
+    return typeof id === 'string' ? id : undefined
+  }
+  catch {
+    return undefined
+  }
+}
+
+/** Write what came of an email sent on its own to its record, unless an earlier try already did. */
+export const settleAlone = internalMutation({
+  args: { emailId: v.string(), resendId: v.optional(v.string()), refusal: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { emailId, resendId, refusal }) => {
+    if (await batchState(ctx, emailId) !== 'refused') return null
+    if (refusal === undefined) {
+      await ctx.runMutation(components.resend.lib.updateManualEmail, { emailId, status: 'sent', ...(resendId ? { resendId } : {}) })
+      return null
+    }
+    await ctx.runMutation(components.resend.lib.updateManualEmail, { emailId, status: 'failed', errorMessage: `The email provider refused it: ${refusal}` })
+    logBackend('warn', 'email.refused', 'The email provider refused an email; the others of its batch were sent without it. Its delivery status holds the provider\'s answer.')
     return null
   },
 })
@@ -262,8 +377,11 @@ export const secretInOutbox = internalQuery({
   },
 })
 
+/** What a request to the provider reads of a message: one to send, or a queued email's record. */
+type ProviderMessage = Pick<Infer<typeof vSendArgs>, 'from' | 'to' | 'cc' | 'bcc' | 'subject' | 'html' | 'text' | 'template' | 'replyTo' | 'headers'>
+
 /** The provider API's request body for one message. */
-function providerPayload(message: Infer<typeof vSendArgs>): Record<string, unknown> {
+function providerPayload(message: ProviderMessage): Record<string, unknown> {
   return Object.fromEntries(Object.entries({
     from: message.from,
     to: message.to,
@@ -281,23 +399,32 @@ function providerPayload(message: Infer<typeof vSendArgs>): Record<string, unkno
 /** One attempt's outcome: sent, refused for good, or worth another try after `delay` ms. */
 type Attempt = { outcome: 'sent' } | { outcome: 'refused', reason: string } | { outcome: 'retry', reason: string, delay: number }
 
-/** Post one message to the provider. A rate limit, a conflicting request with the same key, a server error or a network failure is worth another try. */
-async function attemptSecret(id: string, message: Infer<typeof vSendArgs>, attempts: number): Promise<Attempt> {
-  let response: Response
+/** Post one message to the provider under an idempotency key; `null` when the request itself failed. */
+async function postEmail(key: string, message: ProviderMessage): Promise<Response | null> {
   try {
-    response = await fetch(PROVIDER_SEND_URL, {
+    return await fetch(PROVIDER_SEND_URL, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${env.EMAIL_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': id },
+      headers: { 'Authorization': `Bearer ${env.EMAIL_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
       body: JSON.stringify(providerPayload(message)),
     })
   }
   catch {
-    return { outcome: 'retry', reason: 'the request failed', delay: secretRetryDelay(attempts + 1, null) }
+    return null
   }
+}
+
+/** Whether an answer may be another one on a later try: a rate limit, a conflicting request with the same key (the provider is still handling it), a server error. */
+function isPassing(status: number): boolean {
+  return status === 409 || status === 429 || status >= 500
+}
+
+/** One attempt at a secret email. A passing answer or a network failure is worth another try. */
+async function attemptSecret(id: string, message: Infer<typeof vSendArgs>, attempts: number): Promise<Attempt> {
+  const response = await postEmail(id, message)
+  if (!response) return { outcome: 'retry', reason: 'the request failed', delay: secretRetryDelay(attempts + 1, null) }
   if (response.ok) return { outcome: 'sent' }
   const reason = `the provider answered ${response.status}`
-  // 409: the provider is still handling a request with this key.
-  if (response.status === 409 || response.status === 429 || response.status >= 500) {
+  if (isPassing(response.status)) {
     return { outcome: 'retry', reason, delay: secretRetryDelay(attempts + 1, response.headers.get('retry-after')) }
   }
   return { outcome: 'refused', reason }

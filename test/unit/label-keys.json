@@ -768,6 +768,7 @@
   "errors.quota_exceeded": [],
   "errors.invalid_input": [],
   "errors.invalid_input_email": [],
+  "errors.invalid_input_recipientEmail": [],
   "errors.invalid_input_sessionId": [],
   "errors.invalid_input_otp": [],
   "errors.invalid_input_otp_expired": [],

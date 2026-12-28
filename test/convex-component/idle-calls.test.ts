@@ -66,6 +66,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
 
   // Tried again, so many times.
   'email.deliverSecret': { idle: 'never', ends: 'when the code is sent, or 15 minutes old' },
+  'email.checkBatch': { idle: 'never', ends: 'when the email was sent or refused, or after its checks' },
   'email.watchSecret': { idle: 'never', ends: 'when the code is sent, or 15 minutes old' },
   'lifecycle.deliver': { idle: 'never', ends: 'after its attempts' },
   'lifecycle.sendEvent': { idle: 'never', ends: 'after its attempts' },

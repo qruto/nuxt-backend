@@ -49,6 +49,8 @@ export const LOG_CODES = {
   'auth.new_device_unsent': 'A new-device alert email was not sent; the sign-in went through, and the alert is in the app and on the activity trail.',
   'auth.ban_unsent': 'A banned person was not told of the ban and its reason by email; the ban went through.',
   'email.announcement_refused': 'The email provider refused to create, send or cancel an announcement\'s broadcast; the administrator sees the refusal, and the provider\'s words are in the log.',
+  'email.invalid_address': 'An email named an address the email provider refuses: not an address, or a domain kept for examples and tests (`example.com`, `test.com`). It went without that address, or not at all when nobody else was left to send it to. Check the address before you call `email.send`.',
+  'email.refused': 'The email provider refused an email on its own, after refusing the batch it was in; the others of the batch were sent. The email\'s delivery status (`email.status`) holds the provider\'s answer.',
   'email.secret_failed': 'A secret email (a sign-in code) was not delivered: the provider refused it, it kept failing until its code expired, or it was never sent. It leaves no record.',
   'maintenance.task_failed': 'A maintenance task failed, or could not delete one row: the row is skipped, or the task\'s pass ends and the next one, an hour later, tries again.',
   'retention.batch_failed': 'A batch of a `backend.retention` rule threw (in onDelete or the delete) and rolled back: its pass ends, and the next one retries from the same oldest rows.',

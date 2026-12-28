@@ -101,6 +101,8 @@ const OTHER_PLAN = 'prod_probe_starter'
 // A catalog key the app's catalog does not have.
 const OFF_CATALOG = 'off-catalog'
 const CUSTOMER = 'cus_probe'
+// An address the provider can send to: none goes out to an example domain.
+const PRINCIPAL = 'principal@acme.dev'
 
 /** What the principal owns, for the probes that pass someone else's ids. */
 interface Owned {
@@ -242,7 +244,7 @@ async function probeWorld(policy: Policy, probe: Probe | 'principal', surface: S
   const impersonatedBy = probe === 'impersonated' ? (await asUser(t, { role: 'admin', workspace: false })).userId : undefined
   // A sign-in a minute past the window a sensitive action takes.
   const signedInAt = probe === 'stale' ? Date.now() - (RECENT_SIGN_IN_TTL + 60_000) : undefined
-  const principal = await withDeletion(t, await asUser(t, { role, impersonatedBy, signedInAt, ...sandbox }))
+  const principal = await withDeletion(t, await asUser(t, { email: PRINCIPAL, role, impersonatedBy, signedInAt, ...sandbox }))
   const seeded = await seedOwned(t, principal)
   const owned = surface.seed ? await surface.seed(t, principal, seeded) : seeded
   switch (probe) {
@@ -766,7 +768,7 @@ describe.each(USER_BILLING)('%s with billTo: \'user\'', (path, policy) => {
     const kind = (await publicFunctions()).get(path)!
     const t = userBillingApp()
     const impersonatedBy = probe === 'impersonated' ? (await asUser(t, { role: 'admin', workspace: false })).userId : undefined
-    const principal = await asUser(t, { impersonatedBy })
+    const principal = await asUser(t, { email: PRINCIPAL, impersonatedBy })
     const owned = await seedOwned(t as unknown as App, principal, principal.userId)
     // Banned after the token was minted: the token still says otherwise.
     if (probe === 'banned') {
@@ -819,7 +821,7 @@ describe('a gift\'s workspace', () => {
     ['a former member, through a resolver that ignores its rule', 'former', 'not_member'],
   ] as const)('is refused to %s', async (_, kind, reason) => {
     const t = olderResolverApp()
-    const principal = await asUser(t)
+    const principal = await asUser(t, { email: PRINCIPAL })
     await seedOwned(t as unknown as App, principal)
     const caller = kind === 'member'
       ? await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' })
@@ -831,7 +833,7 @@ describe('a gift\'s workspace', () => {
   test('is refused to a former member whose stale token names it, with the default resolver', async () => {
     // No personal workspace of their own: the token's workspace is all they have.
     const t = testApp()
-    const principal = await asUser(t)
+    const principal = await asUser(t, { email: PRINCIPAL })
     await seedOwned(t, principal)
     const caller = await formerMember(t, principal, undefined)
     const refusal = await caller.action(makeFunctionReference<'action'>('backend:createGiftCheckout'), ARGS['backend:createGiftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
