@@ -377,6 +377,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `sendEmailPreview` | `backend:sendEmailPreview`: an internal mutation of email. |
 | `sendHeartbeat` | `backend:sendHeartbeat`: a public mutation of presence, with the `presence` key. |
 | `sendNotice` | `backend:sendNotice`: a public action of admin, with the `admin.reports` key. |
+| `sendSequenceEmail` | `backend:sendSequenceEmail`: an internal mutation of email. |
 | `setAccessPhase` | `backend:setAccessPhase`: a public mutation of access. |
 | `setEmailTopic` | `backend:setEmailTopic`: a public mutation of email. |
 | `setFlag` | `backend:setFlag`: a public mutation of flags. |
@@ -386,6 +387,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
 | `submitContactMessage` | `backend:submitContactMessage`: a public action of email, with the `email.contact` key. |
 | `subscribePush` | `backend:subscribePush`: a public mutation of notifications. |
+| `sweepSequence` | `backend:sweepSequence`: an internal mutation of email. |
 | `syncEmail` | `backend:syncEmail`: an internal action of email. |
 | `syncEntitlements` | `backend:syncEntitlements`: a public action of billing, with the `billing` key. |
 | `syncInbound` | `backend:syncInbound`: an internal action of email. |
@@ -1006,7 +1008,7 @@ Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentU
 
 - auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
 - billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
-- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
+- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `sendSequenceEmail`, `sweepSequence`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`

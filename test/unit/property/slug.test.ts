@@ -1,6 +1,7 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { slugify, workspaceSlug } from '../../../src/runtime/auth/utils/slug'
+import { slugify } from '../../../src/convex/core/slug'
+import { workspaceSlug } from '../../../src/runtime/auth/utils/slug'
 
 // Property tests (fast-check) for the slug <WorkspaceSettings> makes from a
 // new workspace's name. A slug is a workspace's unique handle, so whatever a

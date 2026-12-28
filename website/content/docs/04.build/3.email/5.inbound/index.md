@@ -51,7 +51,7 @@ For everything below, your app needs a domain that receives mail:
 
 1. In Resend, add a subdomain such as `in.panels.app`, turn on receiving, and add the MX record it shows you. If the subdomain has other MX records, give this one the lowest number.
 2. Name it in your backend, as `inbound.domain`.
-3. Run `npx nuxt-backend email sync`. It connects the events and tells you what is still missing.
+3. Run `npx nuxt-backend email sync`. It connects the events and tells you what is still missing. Each deployment has a webhook of its own at Resend, and the command never changes another one's.
 
 In development you can skip the DNS. Resend gives every account an address like `<id>.resend.app`: use that as the domain.
 
@@ -87,7 +87,7 @@ You can trust `userId` and `thread`. The package lets a reply through only if it
 
 ## Give a workspace an address
 
-Mail to `<slug>@in.panels.app` belongs to the workspace with that slug:
+Mail to `<slug>@in.panels.app` belongs to the workspace with that slug. Mail to a slug it had before still reaches it, and no other workspace can take that slug:
 
 ```ts [backend/backend.ts]
 email: {
@@ -116,6 +116,8 @@ email: {
 
 `npx nuxt-backend email sync` creates the inbox at Resend. Mail to the address starts a conversation there, and so does each message from your contact form. Your team answers in Resend, or in the **Inbox** tab of the admin console. The person gets the answer from your support address.
 
+An email can ask for its answer to go to another address (`Reply-To`), and a sender can use a false name. So the console shows two things before you answer: a message whose sender isn't proven says **Sender not verified**, and the reply form names the address your answer goes to. Check both before you write anything about somebody's account.
+
 ## Good to know
 
 ::warning
@@ -124,13 +126,15 @@ The text of an email can hold anything, including instructions meant for an AI. 
 
 - Messages are personal data. They are deleted after 90 days, or earlier with the account that sent them.
 - The deployment keeps up to 20,000 characters of text and never the HTML.
-- If your function throws, Resend delivers the mail again. Write it so that running twice does no harm.
+- If your function throws, Resend delivers the mail again, for about a day. No limit drops it then, and a mail to several addresses still reaches the others. Write the function so that running twice does no harm.
+
+- Mail has [limits](/docs/reference/backend/limits): 30 an hour from one sender, 1,000 to one address, and 3,000 each for replies, workspace mail and support mail. Mail whose sender isn't proven is counted apart, so a flood of it never takes the place of real mail. If a proven sender's mail comes past the last limit, it isn't lost: Resend delivers it again later.
 
 | In the log | Why the mail was dropped |
 |---|---|
 | `dmarc` | It didn't prove who sent it. |
 | `sender_mismatch` | A reply from somebody else, or from a banned account. |
-| `rate_limited` | Too much mail at once. |
+| `rate_limited` | Too much mail from one sender, or to one address. |
 | `unknown_recipient` | Nobody has that address. |
 
 ## Test it

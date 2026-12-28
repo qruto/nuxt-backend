@@ -88,7 +88,7 @@ export interface UseWorkspaceReturn {
    * browser's other tabs share the session and follow.
    */
   setActive: (workspaceId: string) => Promise<void>
-  /** Create a workspace (users can own several); it becomes the active one. Resolves with it. */
+  /** Create a workspace (users can own several); it becomes the active one. Resolves with it: its `slug` is stored in lower case with hyphens, and one another workspace has or had is refused. */
   create: (args: { name: string, slug: string, logo?: string }) => Promise<Workspace>
   /**
    * Rename a workspace (the active one unless `workspaceId` names another),

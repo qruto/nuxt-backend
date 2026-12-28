@@ -38,6 +38,9 @@ const FORGET_BATCH = 200
  */
 const FORGET_BYTES_RESERVE = 4 * 1024 * 1024
 
+/** The most recipients of one received email that are looked up: more than the provider takes on one message (50). */
+const STORED_RECIPIENTS_MAX = 200
+
 /** How old a reply address's clock may get before handing the address out again moves it to now: a day, so the year it is kept counts from about its last email, without a write for every email. */
 const REPLY_ADDRESS_REFRESH_MS = 24 * 60 * 60 * 1000
 
@@ -166,6 +169,8 @@ const vInbound = v.object({
   to: v.string(),
   from: v.string(),
   fromName: v.optional(v.string()),
+  dmarc: v.optional(v.string()),
+  replyTo: v.optional(v.array(v.string())),
   subject: v.string(),
   text: v.optional(v.string()),
   attachments: v.array(v.object({ name: v.string(), size: v.optional(v.number()) })),
@@ -175,6 +180,17 @@ const vInbound = v.object({
   workspaceId: v.optional(v.string()),
   threadId: v.optional(v.string()),
   inboxEmailId: v.optional(v.string()),
+})
+
+/** The recipients a received email is stored for already, each with whether the app's hook finished with it: what a delivery of the same event again has left to do. */
+export const storedInbound = query({
+  args: { emailId: v.string() },
+  returns: v.array(v.object({ to: v.string(), handled: v.boolean() })),
+  handler: async (ctx, { emailId }) => {
+    // As many as the recipients of one email that something here claims.
+    const rows = await ctx.db.query('inboundMessages').withIndex('emailId_to', q => q.eq('emailId', emailId)).take(STORED_RECIPIENTS_MAX)
+    return rows.map(row => ({ to: row.to, handled: row.handledAt !== undefined }))
+  },
 })
 
 /**
@@ -262,6 +278,7 @@ export const consoleRows = query({
         at: row.sentAt,
         from: row.email ?? null,
         name: row.name ?? null,
+        verified: null,
         subject: null,
         text: row.message,
         attachments: [],
@@ -271,6 +288,8 @@ export const consoleRows = query({
         thread: null,
         threadId: row.threadId ?? null,
         canReply: Boolean(row.threadId && row.inboxEmailId),
+        // The copy's Reply-To is the visitor's address.
+        replyTo: row.email ? [row.email] : null,
         repliedAt: row.repliedAt ?? null,
       })),
       ...inbound.map(row => ({
@@ -279,6 +298,8 @@ export const consoleRows = query({
         at: row.receivedAt,
         from: row.from,
         name: row.fromName ?? null,
+        // A reply is stored only once its sender passed.
+        verified: row.route === 'reply' || row.dmarc === 'pass',
         subject: row.subject,
         text: row.text ?? '',
         attachments: row.attachments,
@@ -288,6 +309,7 @@ export const consoleRows = query({
         thread: row.thread ?? null,
         threadId: row.threadId ?? null,
         canReply: row.route === 'support' && Boolean(row.threadId && row.inboxEmailId),
+        replyTo: row.replyTo ?? null,
         repliedAt: row.repliedAt ?? null,
       })),
     ]

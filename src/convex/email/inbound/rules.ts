@@ -67,9 +67,19 @@ export interface ParsedAddress {
   name?: string
 }
 
-/** `Name <local@domain>` or a bare `local@domain`, taken apart; `null` for anything else. */
+/**
+ * Whether a `From` names one mailbox: a message may list several, and then
+ * no check vouches for the one that is shown. Commas in a quoted name, a
+ * comment or a bare one (`Doe, Ana <ana@example.com>`) name no other.
+ */
+export function namesOneMailbox(from: string): boolean {
+  const bare = from.replace(/"(?:[^"\\]|\\.)*"|\([^()]*\)/g, '')
+  return bare.split(/[,;]/).filter(part => part.includes('@')).length <= 1
+}
+
+/** `Name <local@domain>` or a bare `local@domain`, taken apart; `null` for anything else, a list of addresses included. */
 export function parseAddress(value: unknown): ParsedAddress | null {
-  if (typeof value !== 'string') return null
+  if (typeof value !== 'string' || !namesOneMailbox(value)) return null
   const text = value.trim()
   const angle = /^(.*)<([^<>]+)>\s*$/.exec(text)
   const raw = (angle ? angle[2]! : text).trim()
@@ -138,6 +148,15 @@ export function authenticSender(authentication: InboundAuthentication | null | u
   const dmarc = authentication?.dmarc
   if (dmarc === 'fail') return false
   return strict ? dmarc === 'pass' : true
+}
+
+/** The most addresses of a `Reply-To` that are kept: more than any mail program writes. */
+const REPLY_TO_MAX = 20
+
+/** Where an answer to a message goes: the addresses of its `Reply-To`, else its sender. One that reads as no address is kept as written. */
+export function replyRecipients(replyTo: readonly string[] | null | undefined, sender: string): string[] {
+  const named = [...new Set((replyTo ?? []).map(value => parseAddress(value)?.address ?? value.trim().slice(0, EMAIL_ADDRESS_MAX)).filter(Boolean))]
+  return named.length ? named.slice(0, REPLY_TO_MAX) : [sender]
 }
 
 /** What the contact form sends, as the deployment checks it. */

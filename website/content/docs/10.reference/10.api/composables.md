@@ -618,7 +618,7 @@ interface AdmitResult {
   admitted: string[]
   skipped: {
     email: string
-    reason: 'account' | 'malformed' | 'reserved'
+    reason: 'account' | 'malformed' | 'reserved' | 'unsubscribed'
   }[]
 }
 

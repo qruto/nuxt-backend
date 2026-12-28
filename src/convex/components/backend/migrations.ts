@@ -12,6 +12,7 @@ import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server.js'
 import { clearExperimentCounts } from './funnel.js'
 import schema from './schema.js'
+import { reserveSlug } from './slugs.js'
 
 /**
  * The package's own data migrations (`PACKAGE_MIGRATIONS` lists them), on
@@ -261,6 +262,23 @@ export const quotaCounters = migrations.define({
   },
 })
 
+/**
+ * 0.8.0: 0.7 stored a slug as it was sent, and mail is routed by its
+ * lower-case form. This keeps that form for the workspace, which reads its
+ * mail from then on, and no other can take it. The slug itself stays as it
+ * is. A workspace whose slug already is that form keeps it, and one that two
+ * others share leads to neither.
+ */
+export const workspaceSlugs = migrations.define({
+  table: 'organization',
+  migrateOne: async (ctx, workspace) => {
+    const slug = workspace.slug.toLowerCase()
+    if (slug === workspace.slug) return
+    const holder = await ctx.db.query('organization').withIndex('slug', q => q.eq('slug', slug)).first()
+    if (!holder) await reserveSlug(ctx, slug, workspace._id)
+  },
+})
+
 /** Each package migration's definition, by its registry name. */
 const DEFINED = {
   personalWorkspaces: internal.migrations.personalWorkspaces,
@@ -279,6 +297,7 @@ const DEFINED = {
   creditHolds: internal.migrations.creditHolds,
   benefitMetadata: internal.migrations.benefitMetadata,
   quotaCounters: internal.migrations.quotaCounters,
+  workspaceSlugs: internal.migrations.workspaceSlugs,
 } satisfies Record<PackageMigrationName, unknown>
 
 const ORDER = PACKAGE_MIGRATIONS.map(migration => DEFINED[migration.name])

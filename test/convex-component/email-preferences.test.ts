@@ -4,7 +4,7 @@ import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, 
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
+import { ALL_TOPICS, confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { getBackendError } from '#hub/errors'
 import type { EmailLink, EmailTopicPreference } from 'nuxt-backend/email'
 import { setupEmail } from '#hub/email'
@@ -52,6 +52,10 @@ const saveIds = mutationGeneric({
   args: { topics: v.any() },
   handler: async (ctx, { topics }) => ctx.runMutation(components.backend.preferences.saveProviderIds, { ids: topics }),
 })
+const leaveAll = mutationGeneric({
+  args: { contactId: v.string() },
+  handler: async (ctx, { contactId }) => ctx.runMutation(components.backend.preferences.unsubscribe, { contactId, topic: ALL_TOPICS, topics: [], source: 'one-click' }),
+})
 const readAs = mutationGeneric({
   args: { email: v.string() },
   handler: async (ctx, args) => ctx.runQuery(components.backend.preferences.read, { email: args.email, topics: [{ key: 'productNews', subscribedByDefault: false }, { key: 'stripTips', subscribedByDefault: false }, { key: 'updates', subscribedByDefault: true }] }),
@@ -70,7 +74,7 @@ const consentsOf = mutationGeneric({
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
-  './test.js': () => Promise.resolve({ sendUnder, oneClick, providerChange, providerContact, saveIds, readAs, changeAddress, consentsOf }),
+  './test.js': () => Promise.resolve({ sendUnder, leaveAll, oneClick, providerChange, providerContact, saveIds, readAs, changeAddress, consentsOf }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -87,6 +91,7 @@ const oneClickRef = makeFunctionReference<'action', { method: string, token: str
 const providerRef = makeFunctionReference<'mutation', { data: unknown, at?: number }, null>('test:providerChange')
 const providerContactRef = makeFunctionReference<'mutation', { data: unknown, at?: number }, null>('test:providerContact')
 const saveIdsRef = makeFunctionReference<'mutation', { topics: unknown }, null>('test:saveIds')
+const leaveAllRef = makeFunctionReference<'mutation', { contactId: string }>('test:leaveAll')
 const readRef = makeFunctionReference<'mutation', { email: string }, { contactId: string | null, topics: Array<{ key: string, state: string }> }>('test:readAs')
 const changeAddressRef = makeFunctionReference<'mutation', { userId: string, email: string }, null>('test:changeAddress')
 const consentsRef = makeFunctionReference<'mutation', { userId: string }, Array<{ kind: string, granted: boolean, source: string, version: string, text?: string }>>('test:consentsOf')
@@ -188,6 +193,38 @@ describe('the profile', () => {
     await ada.mutation(setTopic, { topic: 'stripTips', subscribed: true })
     await ada.mutation(unsubscribeAll, {})
     expect(await states('ada@example.com')).toEqual({ productNews: 'unsubscribed', stripTips: 'unsubscribed', updates: 'unsubscribed' })
+  })
+
+  test('leaves every topic for an account that has no contact yet, and the next send skips it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    expect((await t.mutation(readRef, { email: 'ada@example.com' })).contactId).toBeNull()
+    await ada.mutation(unsubscribeAll, {})
+    expect(await states('ada@example.com')).toMatchObject({ updates: 'unsubscribed' })
+    vi.mocked(console.info).mockClear()
+    expect(await t.mutation(sendRef, { to: 'ada@example.com', topic: 'updates' })).toBeNull()
+    expect(vi.mocked(console.info).mock.calls.flat().map(String)).toContainEqual(expect.stringContaining('email.skipped_unsubscribed'))
+  })
+
+  test('counts for a topic declared later too, until the person joins it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.mutation(sendRef, { to: 'ada@example.com', topic: 'updates' })
+    const { contactId } = await t.mutation(readRef, { email: 'ada@example.com' })
+    // Before the app had any topic.
+    await t.mutation(leaveAllRef, { contactId: contactId! })
+    expect(await states('ada@example.com')).toMatchObject({ updates: 'unsubscribed' })
+    expect(await t.mutation(sendRef, { to: 'ada@example.com', topic: 'updates' })).toBeNull()
+    await ada.mutation(setTopic, { topic: 'updates', subscribed: true })
+    expect(await states('ada@example.com')).toMatchObject({ updates: 'subscribed', stripTips: 'unsubscribed' })
+  })
+
+  test('leaves a topic the address joined before it had an account', async () => {
+    const providerId = 'top_updates'
+    await t.mutation(saveIdsRef, { topics: [{ kind: 'topic', key: 'stripTips', providerId, version: 'v1' }] })
+    await t.mutation(sendRef, { to: 'lead@example.com', topic: 'updates' })
+    await t.mutation(providerRef, { data: { email: 'lead@example.com', topics: [{ id: providerId, subscription: 'opt_in' }] } })
+    const lead = await asUser(t, { email: 'lead@example.com' })
+    await lead.mutation(unsubscribeAll, {})
+    expect(await states('lead@example.com')).toEqual({ productNews: 'unsubscribed', stripTips: 'unsubscribed', updates: 'unsubscribed' })
   })
 })
 
@@ -406,7 +443,7 @@ describe('the quiet hours', () => {
       await ada.mutation(setTopic, { topic: 'stripTips', subscribed: false })
       vi.mocked(console.info).mockClear()
       await t.finishAllScheduledFunctions(() => vi.runAllTimers())
-      expect(console.info).toHaveBeenCalledWith(expect.stringContaining('held by the quiet hours, was not sent'))
+      expect(console.info).toHaveBeenCalledWith(expect.stringContaining('that waited for its time was not sent'))
     }
     finally {
       vi.unstubAllGlobals()
@@ -454,6 +491,14 @@ describe('one-click unsubscribe (RFC 8058)', () => {
 
     expect(await t.action(oneClickRef, { method: 'POST', token })).toEqual({ status: 200, location: null, body: '' })
     expect(await states('ada@example.com')).toMatchObject({ stripTips: 'unsubscribed' })
+  })
+
+  test('a HEAD, as link checkers send, changes nothing either', async () => {
+    await t.mutation(sendRef, { to: 'ana@example.com', topic: 'updates' })
+    const { contactId } = await t.mutation(readRef, { email: 'ana@example.com' })
+    const probed = await t.action(oneClickRef, { method: 'HEAD', token: await unsubscribeToken(SECRET, contactId!, 'updates') })
+    expect(probed.status).toBe(302)
+    expect(await states('ana@example.com')).toMatchObject({ updates: 'subscribed' })
   })
 
   test('answers 200 for a token that names nobody, so the status reveals nothing', async () => {

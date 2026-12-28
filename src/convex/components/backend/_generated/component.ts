@@ -57,6 +57,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           createdBy?: string;
+          emailed?: boolean;
           emails: Array<string>;
           expiresAt: number;
           label?: string;
@@ -65,7 +66,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           admitted: Array<string>;
           ids: Array<string>;
-          skipped: Array<{ email: string; reason: string }>;
+          skipped: Array<{ email: string; reason: "account" | "unsubscribed" }>;
         },
         Name
       >;
@@ -4256,6 +4257,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
+      noteSequence: FunctionReference<
+        "mutation",
+        "internal",
+        { name: string; sweepAt: number },
+        boolean,
+        Name
+      >;
       send: FunctionReference<
         "mutation",
         "internal",
@@ -4268,7 +4276,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           headers?: Array<{ name: string; value: string }>;
           hold?: {
             contactId: string;
-            topic: { key: string; subscribedByDefault: boolean };
+            topic?: { key: string; subscribedByDefault: boolean };
           };
           html?: string;
           idempotencyKey?: string;
@@ -4297,7 +4305,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           headers?: Array<{ name: string; value: string }>;
           hold?: {
             contactId: string;
-            topic: { key: string; subscribedByDefault: boolean };
+            topic?: { key: string; subscribedByDefault: boolean };
           };
           html?: string;
           idempotencyKey?: string;
@@ -4312,6 +4320,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           to: string | Array<string>;
         },
         string | null,
+        Name
+      >;
+      sequences: FunctionReference<
+        "query",
+        "internal",
+        {},
+        Array<string>,
         Name
       >;
       status: FunctionReference<
@@ -5112,11 +5127,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           kind: "contact" | "reply" | "workspace" | "support";
           name: string | null;
           repliedAt: number | null;
+          replyTo: Array<string> | null;
           subject: string | null;
           text: string;
           thread: string | null;
           threadId: string | null;
           userId: string | null;
+          verified: boolean | null;
           workspaceId: string | null;
         }>,
         Name
@@ -5148,11 +5165,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           message: {
             attachments: Array<{ name: string; size?: number }>;
+            dmarc?: string;
             emailId: string;
             from: string;
             fromName?: string;
             inboxEmailId?: string;
             receivedAt: number;
+            replyTo?: Array<string>;
             route: "reply" | "workspace" | "support";
             subject: string;
             text?: string;
@@ -5208,6 +5227,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           id: string;
           ref: string;
         },
+        Name
+      >;
+      storedInbound: FunctionReference<
+        "query",
+        "internal",
+        { emailId: string },
+        Array<{ handled: boolean; to: string }>,
         Name
       >;
     };
@@ -6575,6 +6601,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           email: string;
           sunset?: boolean;
           topic?: { key: string; subscribedByDefault: boolean };
+          unsubscribeAll?: boolean;
           userId?: string;
         },
         | { at: number | null; contactId: string; outcome: "send" }
@@ -6651,10 +6678,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           contactId: string;
           topics: Array<{ key: string; subscribedByDefault: boolean }>;
         },
-        null | Array<{
-          key: string;
-          state: "subscribed" | "unsubscribed" | "pending";
-        }>,
+        null | {
+          optedOut: boolean;
+          topics: Array<{
+            key: string;
+            state: "subscribed" | "unsubscribed" | "pending";
+          }>;
+        },
         Name
       >;
       saveProviderIds: FunctionReference<
@@ -6683,6 +6713,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           contactId?: string;
+          email?: string;
           source: string;
           topic: string;
           topics: Array<{
@@ -7688,6 +7719,22 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           id: string;
           url: string | null;
         }>,
+        Name
+      >;
+    };
+    slugs: {
+      accept: FunctionReference<
+        "query",
+        "internal",
+        { slug: string; workspaceId?: string },
+        string | null,
+        Name
+      >;
+      resolve: FunctionReference<
+        "query",
+        "internal",
+        { slug: string },
+        { slug: string; workspaceId: string } | null,
         Name
       >;
     };

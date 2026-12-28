@@ -28,9 +28,9 @@ export type ErasureKey = 'account' | 'email' | 'entity'
 export interface AccountDataRecord {
   /** The app capability it belongs to (one of those `nuxt-backend doctor` lists): the data map lists it while the app uses that capability. */
   capability: 'auth' | 'data' | 'jobs' | 'billing' | 'email' | 'notifications' | 'ai' | 'protection' | 'monitoring' | 'flags' | 'analytics' | 'hosting'
-  /** Where it lives: the backend component's own tables, or a provider's records. */
-  where: 'component' | 'provider'
-  /** The component tables it covers, or the provider record it names. */
+  /** Where it lives: the backend component's own tables, the workflow component's, or a provider's records. */
+  where: 'component' | 'workflow' | 'provider'
+  /** The component's tables it covers, or the provider record it names. */
   tables: readonly string[]
   /** What it holds of a person, in a sentence. */
   holds: string
@@ -335,11 +335,23 @@ export const ACCOUNT_DATA_SOURCES = {
     retention: 'A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased.',
     exported: true,
   },
+  emailSequences: {
+    capability: 'email',
+    where: 'workflow',
+    tables: ['workflows', 'steps'],
+    holds: 'Each series of emails the app started for the account: what it was started with (its id, address and name, as the app passes them) and the emails it has written.',
+    keyedBy: ['account', 'email'],
+    erasure: 'deleted',
+    erasureNote: 'Every series of the account is stopped and removed, the emails it wrote with it.',
+    retention: 'Up to a day after the series ended.',
+    exported: false,
+    leftOut: 'It repeats the account\'s own address and name, and the emails it was sent.',
+  },
   inbound: {
     capability: 'email',
     where: 'component',
     tables: ['contactMessages', 'inboundMessages', 'replyAddresses'],
-    holds: 'The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender\'s name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.',
+    holds: 'The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender\'s name and address, the addresses to answer at, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
     erasureNote: 'Every message of the account and every message from its address is removed, and so are its reply addresses. The copy a message left in the team\'s own mailbox or support inbox is the team\'s: delete it there.',
@@ -410,7 +422,7 @@ export const ACCOUNT_DATA_SOURCES = {
     capability: 'email',
     where: 'component',
     tables: ['emailContacts', 'emailTopicChoices', 'emailContactAliases'],
-    holds: 'The address\'s choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.',
+    holds: 'The address\'s choice for each email topic and how it was made, when it left all email, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
     erasureNote: 'The contact and every choice of it are removed; the consents it gave stay on the consent ledger until the ledger\'s own erasure.',
@@ -513,10 +525,11 @@ export type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES
 export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   jwks: 'The keys the session tokens are signed with.',
   billingBenefitMetadata: '0.6\'s copy of a benefit\'s metadata and name, the same for every customer; a 0.7.0 data migration deletes them.',
+  workspaceSlugs: 'The slugs no other workspace may take: those given up, and the lower-case form of 0.7\'s. An account\'s personal one is never kept, and one whose workspace is deleted no longer says whose it was.',
   webhookDeliveries: 'Delivery ids, event types and outcomes: the payload is never kept.',
   webhookTallies: 'Counts of refused deliveries, by service and outcome.',
   webhookTrims: 'When the delivery log is next trimmed.',
-  emailSettings: 'The app\'s email retention windows.',
+  emailSettings: 'The app\'s email retention windows, and the names of its email sequences.',
   emailProviderIds: 'The email provider\'s ids of the topics and the accounts\' segment.',
   lifecycleSettings: 'The lifecycle flows\' settings and the sending rules, as `email sync` kept them.',
   maintenanceTasks: 'Each maintenance task\'s latest pass.',

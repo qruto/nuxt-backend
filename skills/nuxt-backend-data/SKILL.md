@@ -112,6 +112,8 @@ Several of these are Convex components the app mounts itself: install it, delete
   per person: `@convex-dev/crons`. Every run is a billed function call: don't poll.
 - Steps that must all happen: `backend.workflows.define` and `.start`, each effect in a step. Actions
   are retried only with `{ retry: true }`: ask only when running one twice is safe.
+- A finished run keeps its arguments and what each step returned: return only the fields you need, and
+  call `backend.workflows.cleanup(ctx, id)` once nobody reads it, and in your `forget` function.
 - Many jobs a few at a time: a `@convex-dev/workpool` mount of your own, with a `name`.
 - The same expensive call again: `@convex-dev/action-cache`. The arguments are the whole key: put the
   person's id among them when the result is theirs.

@@ -20,7 +20,7 @@ import { settleSecondStep } from './second-step.js'
 import { holdSessionEnds } from './session-end.js'
 import { endTrustAfterRoute } from './trusted-devices.js'
 import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
-import { announceLeaving, reopenWorkspace } from './workspaces.js'
+import { announceLeaving, checkSlug, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 import { canReceive, logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
@@ -1042,6 +1042,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await releaseRecoverySession(ctx as never)
         await endTrustAfterRoute(ctx as never)
         await recordRouteEvent(runtime, ctx)
+        await checkSlug(runtime, ctx)
         await announceLeaving(runtime, ctx)
         await reopenWorkspace(runtime, ctx)
       }

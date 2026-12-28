@@ -846,6 +846,10 @@
         "open": "Read",
         "close": "Close",
         "answered": "Answered",
+        "unverified": "Sender not verified",
+        "unverifiedHint": "Nothing proves that this mail came from this address. Check before you share anything about an account.",
+        "replyTo": "Your reply goes to {address}.",
+        "replyToUnknown": "Where the reply goes was not stored: look at your email provider before you answer.",
         "replyLabel": "Your reply",
         "replyHint": "It goes out from the support address and stays on the thread.",
         "send": "Send reply",
@@ -1134,7 +1138,8 @@
         "skipReasons": {
           "malformed": "not an address",
           "reserved": "a reserved domain",
-          "account": "already has an account"
+          "account": "already has an account",
+          "unsubscribed": "unsubscribed from your email"
         },
         "admissionsTitle": "Invited addresses",
         "noAdmissions": "No addresses invited yet.",
@@ -2121,8 +2126,12 @@
           "holds": "Each lifecycle email flow the account is in: which email, when it is due, its address, and whether it was sent, skipped by a sending rule or stopped.",
           "kept": "A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased."
         },
+        "emailSequences": {
+          "holds": "Each series of emails the app started for the account: what it was started with (its id, address and name, as the app passes them) and the emails it has written.",
+          "kept": "Up to a day after the series ended."
+        },
         "inbound": {
-          "holds": "The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.",
+          "holds": "The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the addresses to answer at, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.",
           "kept": "A message 90 days; a reply address a year after the last email it went out in."
         },
         "reports": {
@@ -2146,7 +2155,7 @@
           "kept": "7 days after a final status, 30 days without one."
         },
         "emailPreferences": {
-          "holds": "The address's choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.",
+          "holds": "The address's choice for each email topic and how it was made, when it left all email, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.",
           "kept": "Until the account is erased."
         },
         "emailContact": {

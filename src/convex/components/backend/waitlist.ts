@@ -1,5 +1,5 @@
 import { DirectAggregate } from '@convex-dev/aggregate'
-import { vOnCompleteArgs, Workpool } from '@convex-dev/workpool'
+import { vOnCompleteArgs } from '@convex-dev/workpool'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
 import { ADMISSION_TTL_MS } from '../../access/tickets.js'
@@ -28,6 +28,7 @@ import { components, internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { recordForAddress } from './consents.js'
 import { dropEntryCode, ensureCode, handCodeToAccount, ownerOfCode, peekOwnerCode } from './referrals.js'
+import { providerPool } from './providerPool.js'
 import { type ActionCtx, env, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 
 /**
@@ -67,13 +68,6 @@ const TOPIC_NAME = 'Launch news'
 
 // Unnamed, as it was made: a name given now would start an empty ranking.
 const rank = new DirectAggregate<{ Key: number, Id: string }>(components.waitlistRank, { name: undefined })
-
-const pool = new Workpool(components.waitlistMirror, {
-  // The provider allows ten requests a second across the team: two at a time stays far under it.
-  maxParallelism: 2,
-  retryActionsByDefault: true,
-  defaultRetryBehavior: { maxAttempts: 6, initialBackoffMs: 2000, base: 2 },
-})
 
 const vAnswers = v.record(v.string(), v.string())
 
@@ -193,7 +187,7 @@ async function sharerFor(ctx: MutationCtx, ref: string | undefined, email: strin
 /** Ask the mirror to write an entry's contact (or write it again). */
 async function enqueueMirror(ctx: MutationCtx, entry: Entry): Promise<void> {
   await ctx.db.patch('waitlistEntries', entry._id, { mirror: 'pending', mirrorError: undefined, mirrorAt: Date.now() })
-  await pool.enqueueAction(ctx, internal.waitlist.mirrorOne, { entryId: entry._id }, { onComplete: internal.waitlist.mirrored, context: { entryId: entry._id } })
+  await providerPool.enqueueAction(ctx, internal.waitlist.mirrorOne, { entryId: entry._id }, { onComplete: internal.waitlist.mirrored, context: { entryId: entry._id } })
 }
 
 /** The sharer a new entry credited, while they wait: whom to tell, and where they stand now. */
@@ -536,7 +530,7 @@ export const leave = mutation({
     await withdrawTickets(ctx, email)
     await removeEntry(ctx, entry)
     if (news) {
-      await pool.enqueueAction(ctx, internal.waitlist.removeContact, { email })
+      await providerPool.enqueueAction(ctx, internal.waitlist.removeContact, { email })
       await recordForAddress(ctx, email, [{ kind: LAUNCH_NEWS_KIND, version: LAUNCH_NEWS_VERSION, granted: false, source: 'waitlist' }])
     }
     return true
@@ -783,7 +777,7 @@ export const removeContact = internalAction({
 async function removeLateContact(ctx: MutationCtx, email: string | undefined): Promise<void> {
   if (!email) return
   const entries = await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', email)).take(50)
-  if (!entries.some(wantsNews)) await pool.enqueueAction(ctx, internal.waitlist.removeContact, { email })
+  if (!entries.some(wantsNews)) await providerPool.enqueueAction(ctx, internal.waitlist.removeContact, { email })
 }
 
 /** A mirror job ended: the entry says whether its contact is written, skipped, or has drifted. */

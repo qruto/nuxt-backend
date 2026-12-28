@@ -1,7 +1,8 @@
-import { v } from 'convex/values'
+import { vOnCompleteArgs } from '@convex-dev/workpool'
+import { type Infer, v } from 'convex/values'
 import { Resend } from 'resend'
 import { undeliverableReason } from '../../core/delivery.js'
-import { DAY_MS, vResolvedCaps } from '../../email/preferences/rules.js'
+import { DAY_MS, quietHoursEnd, vResolvedCaps } from '../../email/preferences/rules.js'
 import { ANNUAL_SWITCH_AFTER_PAYMENTS, type FlowSettings, TRIAL_ENDING_MIN_DAYS, vFlowSettings } from '../../email/lifecycle/flows.js'
 import { logBackend } from '../../core/log.js'
 import { normalizeEmail } from '../../core/tokens.js'
@@ -9,6 +10,7 @@ import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { env, internalAction, internalMutation, mutation, type MutationCtx, query } from './_generated/server.js'
 import { contactFor, decideSend, inTopic, queueProviderSync } from './preferences.js'
+import { providerPool } from './providerPool.js'
 
 /**
  * Lifecycle email: the component's half of `defineBackend({ email: { lifecycle } })` and
@@ -16,7 +18,9 @@ import { contactFor, decideSend, inTopic, queueProviderSync } from './preference
  * automation at the email provider, started by an event the package sends
  * it; here each person's run of a flow waits for its step, is checked
  * against their topic and the sending rules when it is due (never when it
- * starts), and is stopped by the event that makes it moot. The flows'
+ * starts), and is stopped by the event that makes it moot. The events wait
+ * in one queue (`providerPool.ts`), so a batch due at the same minute goes
+ * out at the pace the provider allows. The flows'
  * settings come from `email sync`, so a flow starts only once its template
  * and automation exist.
  */
@@ -27,8 +31,17 @@ type Settings = Doc<'lifecycleSettings'>
 /** The most due runs one sweep takes; the sweep comes back for the rest. */
 const SWEEP_BATCH = 50
 
-/** How many times an event the provider rate-limited is sent before it is given up on. */
-const SEND_ATTEMPTS = 5
+/** How many times an event the provider rate-limited is sent in a row, over about five minutes. */
+const SEND_ATTEMPTS = 8
+
+/** A step still rate-limited after those comes due again this much later. */
+const LIMITED_RETRY_MS = 15 * 60 * 1000
+
+/** How long a step is put back so: the provider's daily quota is over by then, and later the email is stale. */
+const LIMITED_GIVE_UP_MS = DAY_MS
+
+/** The wait before the next try after `attempt` rate-limited ones: doubling, with up to as much again at random, so events refused together do not come back together. */
+const backoffMs = (attempt: number) => 2 ** attempt * 1000 * (1 + Math.random())
 
 /**
  * Whether the provider surely took nothing of an event and asks for it
@@ -112,10 +125,10 @@ async function recipientsOf(ctx: MutationCtx, signal: LifecycleSignal): Promise<
   return email ? [{ userId: signal.userId, email: normalizeEmail(email) }] : []
 }
 
-/** Stop a person's waiting runs of a flow. */
+/** Stop a person's runs of a flow that have not gone yet. */
 async function stopRuns(ctx: MutationCtx, userId: string, flow: string, reason: string): Promise<void> {
   for (const run of await ctx.db.query('lifecycleRuns').withIndex('userId_flow', q => q.eq('userId', userId).eq('flow', flow)).take(20)) {
-    if (run.state === 'waiting' || run.state === 'held') await ctx.db.patch('lifecycleRuns', run._id, { state: 'stopped', reason })
+    if (run.state === 'waiting' || run.state === 'held' || run.state === 'sending') await ctx.db.patch('lifecycleRuns', run._id, { state: 'stopped', reason })
   }
 }
 
@@ -209,8 +222,8 @@ export const signal = mutation({
 /**
  * Send one event of the app's own to the email provider for an address's
  * contact (`email.automations.track`): the contact is made when the
- * deployment has none, and the provider gets the event by a job right
- * after, so the call returns at once. The flows it starts and stops follow.
+ * deployment has none, and the provider gets the event through the queue,
+ * so the call returns at once. The flows it starts and stops follow.
  */
 export const track = mutation({
   args: { event: v.string(), email: v.string(), userId: v.optional(v.string()), payload: v.optional(v.record(v.string(), v.any())) },
@@ -218,35 +231,41 @@ export const track = mutation({
   handler: async (ctx, { event, email, userId, payload }) => {
     const contact = await contactFor(ctx, email, userId)
     if (contact.pendingSync !== false) await queueProviderSync(ctx, contact._id)
-    await ctx.scheduler.runAfter(0, internal.lifecycle.sendEvent, { event, email: contact.email, ...(payload ? { payload } : {}), attempt: 1 })
+    await providerPool.enqueueAction(ctx, internal.lifecycle.sendEvent, { event, email: contact.email, ...(payload ? { payload } : {}), attempt: 1 }, { retry: false })
     if (userId) await onLifecycleSignal(ctx, { type: event, userId, email: contact.email })
     return null
   },
 })
 
-/**
- * Send one event to the email provider. Answers `true` when a rate limit
- * asks for another try, with attempts left; any other failure is logged
- * with what not sending it again means (`unsent`), and not tried again.
- */
-async function sendProviderEvent(key: string | undefined, args: { event: string, email: string, payload?: Record<string, unknown>, attempt: number }, unsent: string): Promise<boolean> {
-  const { error } = await new Resend(key).events.send({ event: args.event, email: args.email, ...(args.payload ? { payload: args.payload } : {}) })
-  if (!error) return false
-  if (rateLimited(error) && args.attempt < SEND_ATTEMPTS) return true
-  logBackend('warn', 'email.event_unsent', `The ${args.event} event failed at the email provider; it is not sent again, so ${unsent}.`, error)
-  return false
+/** Log an event that is not sent again, and what that means (`unsent`). */
+function logUnsent(event: string, unsent: string, error?: unknown): void {
+  logBackend('warn', 'email.event_unsent', `The ${event} event failed at the email provider; it is not sent again, so ${unsent}.`, error)
 }
 
-/** One event to the provider; a rate limit is waited out with backoff, a few times, and any other failure is not tried again. */
+/** What a lifecycle email's event that is not sent again means. */
+const FLOW_UNSENT = 'its lifecycle email goes at most once'
+
+/** Send one event to the email provider: `limited` when it took nothing and asks for it later, `unsent` for any other failure, with its error. */
+async function sendProviderEvent(key: string | undefined, args: { event: string, email: string, payload?: Record<string, unknown> }): Promise<{ outcome: 'sent' } | { outcome: 'limited' | 'unsent', error: unknown }> {
+  const { error } = await new Resend(key).events.send({ event: args.event, email: args.email, ...(args.payload ? { payload: args.payload } : {}) })
+  if (!error) return { outcome: 'sent' }
+  return { outcome: rateLimited(error) ? 'limited' : 'unsent', error }
+}
+
+/** One event of the app's own to the provider; a rate limit is waited out with backoff, a few times, and any other failure is not tried again. */
 export const sendEvent = internalAction({
   args: { event: v.string(), email: v.string(), payload: v.optional(v.record(v.string(), v.any())), attempt: v.number() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const key = env.EMAIL_API_KEY
     if (!key) return null
-    if (await sendProviderEvent(key, args, 'the automations listening for it start at most once')) {
-      await ctx.scheduler.runAfter(2 ** args.attempt * 1000, internal.lifecycle.sendEvent, { ...args, attempt: args.attempt + 1 })
+    const answer = await sendProviderEvent(key, args)
+    if (answer.outcome === 'sent') return null
+    if (answer.outcome === 'limited' && args.attempt < SEND_ATTEMPTS) {
+      await providerPool.enqueueAction(ctx, internal.lifecycle.sendEvent, { ...args, attempt: args.attempt + 1 }, { retry: false, runAfter: backoffMs(args.attempt) })
+      return null
     }
+    logUnsent(args.event, 'the automations listening for it start at most once', answer.error)
     return null
   },
 })
@@ -254,15 +273,20 @@ export const sendEvent = internalAction({
 /**
  * What the sending rules make of a lifecycle or marketing step as it comes
  * due: skipped, held to the quiet hours' end, or `null` when it goes. A
- * held step was counted already: as it goes it asks only the topic again,
- * so a person who left it meanwhile gets nothing.
+ * step that was held, or waited in the queue, was counted already: as it
+ * goes it asks only the topic and the quiet hours again, so a person who
+ * left the topic meanwhile gets nothing, and nobody is written to at night.
  */
 async function holdOrSkip(ctx: MutationCtx, run: Run, flow: Settings['flows'][number], caps: Settings['caps'], email: string): Promise<Partial<Run> | null> {
   if (flow.kind === 'transactional') return null
-  if (run.state === 'held') {
-    if (!flow.topic || await inTopic(ctx, (await contactFor(ctx, email, run.userId))._id, flow.topic, flow.explicit)) return null
-    logSkipped('unsubscribed', flow.flow)
-    return { state: 'skipped', reason: 'unsubscribed' }
+  if (run.state !== 'waiting') {
+    const contact = await contactFor(ctx, email, run.userId)
+    if (flow.topic && !await inTopic(ctx, contact, flow.topic, flow.explicit)) {
+      logSkipped('unsubscribed', flow.flow)
+      return { state: 'skipped', reason: 'unsubscribed' }
+    }
+    const until = quietHoursEnd(Date.now(), contact.timeZone, caps.quietHours)
+    return until === null ? null : { state: 'held', dueAt: until }
   }
   const decision = await decideSend(ctx, { email, userId: run.userId, ...(flow.topic ? { topic: flow.topic } : {}), caps, explicit: flow.explicit })
   if (decision.outcome === 'skipped') {
@@ -272,24 +296,41 @@ async function holdOrSkip(ctx: MutationCtx, run: Run, flow: Settings['flows'][nu
   return decision.at !== null && decision.at > Date.now() ? { state: 'held', dueAt: decision.at } : null
 }
 
+/** Write what became of a step that does not go now. */
+async function endStep(ctx: MutationCtx, run: Run, fields: Partial<Run>): Promise<null> {
+  await ctx.db.patch('lifecycleRuns', run._id, fields)
+  return null
+}
+
 /**
- * One due step of a run: transactional email goes; lifecycle and marketing
- * email passes the person's topic, the sunset rule, the weekly cap and the
- * quiet hours first, as it stands now. A send the quiet hours hold waits,
- * counted already, for their end, and asks the topic again then.
+ * The event of a step that may go, as everything stands now, or `null`
+ * when it may not, with the reason kept on its row: transactional email
+ * goes; lifecycle and marketing email passes the person's topic, the sunset
+ * rule, the weekly cap and the quiet hours first.
  */
-async function processRun(ctx: MutationCtx, run: Run, row: Settings | null): Promise<void> {
+async function eventOf(ctx: MutationCtx, run: Run, row: Settings | null): Promise<{ event: string, email: string } | null> {
   const flow = row?.flows.find(entry => entry.flow === run.flow)
-  if (!row || !flow) return void await ctx.db.patch('lifecycleRuns', run._id, { state: 'stopped', reason: 'flow_off' })
+  if (!row || !flow) return endStep(ctx, run, { state: 'stopped', reason: 'flow_off' })
   // The account's address now; a deleted account is written to no more.
   const userId = ctx.db.normalizeId('user', run.userId)
   const user = userId ? await ctx.db.get('user', userId) : null
-  if (!user) return void await ctx.db.patch('lifecycleRuns', run._id, { state: 'stopped', reason: 'no_account' })
+  if (!user) return endStep(ctx, run, { state: 'stopped', reason: 'no_account' })
   const email = normalizeEmail(user.email)
   const held = await holdOrSkip(ctx, run, flow, row.caps, email)
-  if (held) return void await ctx.db.patch('lifecycleRuns', run._id, held)
-  await ctx.db.patch('lifecycleRuns', run._id, { state: 'sent', email })
-  await ctx.scheduler.runAfter(0, internal.lifecycle.deliver, { event: flow.eventName, email, ...(run.data ? { payload: run.data } : {}), attempt: 1 })
+  return held ? endStep(ctx, run, held) : { event: flow.eventName, email }
+}
+
+/** One due step of a run: queued for the provider when it may go. */
+async function processRun(ctx: MutationCtx, run: Run, row: Settings | null): Promise<void> {
+  const event = await eventOf(ctx, run, row)
+  if (!event) return
+  await ctx.db.patch('lifecycleRuns', run._id, { state: 'sending', email: event.email })
+  await queueStep(ctx, run._id, 1)
+}
+
+/** Put a step's event in the queue; after a rate limit, a while later. Not by the queue's own retries: a job lost midway may have reached the provider. */
+async function queueStep(ctx: MutationCtx, runId: Id<'lifecycleRuns'>, attempt: number): Promise<void> {
+  await providerPool.enqueueAction(ctx, internal.lifecycle.deliver, { runId }, { retry: false, onComplete: internal.lifecycle.delivered, context: { runId, attempt }, ...(attempt > 1 ? { runAfter: backoffMs(attempt - 1) } : {}) })
 }
 
 /** A step due at once: fired as it starts. */
@@ -322,20 +363,65 @@ export const sweep = internalMutation({
   },
 })
 
-/** Start a flow's automation for one address, with what its event carries: the provider sends the flow's email. Test mode keeps it to test addresses. Sent at most once, as `sendEvent`. */
+/** The event of a queued step as its turn comes, or `null` when it was stopped or erased meanwhile, or may not go any more. */
+export const take = internalMutation({
+  args: { runId: v.id('lifecycleRuns') },
+  returns: v.union(v.null(), v.object({ event: v.string(), email: v.string(), payload: v.optional(v.record(v.string(), v.string())) })),
+  handler: async (ctx, { runId }) => {
+    const run = await ctx.db.get('lifecycleRuns', runId)
+    if (run?.state !== 'sending') return null
+    const event = await eventOf(ctx, run, await settingsOf(ctx))
+    return event && { ...event, ...(run.data ? { payload: run.data } : {}) }
+  },
+})
+
+/** What became of a step's event: `null` when `take` kept it back. */
+const vDelivery = v.union(v.null(), v.literal('sent'), v.literal('limited'), v.literal('unsent'), v.literal('undeliverable'))
+
+/** Start a flow's automation for one person, with what its event carries: the provider sends the flow's email. Test mode keeps it to test addresses. */
 export const deliver = internalAction({
-  args: { event: v.string(), email: v.string(), payload: v.optional(v.record(v.string(), v.string())), attempt: v.number() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const reason = undeliverableReason(args.email)
+  args: { runId: v.id('lifecycleRuns') },
+  returns: vDelivery,
+  handler: async (ctx, { runId }): Promise<Infer<typeof vDelivery>> => {
+    const event = await ctx.runMutation(internal.lifecycle.take, { runId })
+    if (!event) return null
+    const reason = undeliverableReason(event.email)
     if (reason) {
-      logBackend('warn', 'email.undeliverable', `A lifecycle email (${args.event}) was not sent: ${reason}.`)
-      return null
+      logBackend('warn', 'email.undeliverable', `A lifecycle email (${event.event}) was not sent: ${reason}.`)
+      return 'undeliverable'
     }
-    if (await sendProviderEvent(env.EMAIL_API_KEY, args, 'its lifecycle email goes at most once')) {
-      await ctx.scheduler.runAfter(2 ** args.attempt * 1000, internal.lifecycle.deliver, { ...args, attempt: args.attempt + 1 })
-    }
-    return null
+    const answer = await sendProviderEvent(env.EMAIL_API_KEY, event)
+    if (answer.outcome === 'unsent') logUnsent(event.event, FLOW_UNSENT, answer.error)
+    return answer.outcome
+  },
+})
+
+/** A rate-limited step: tried again, a little later each time, then put back to come due again, for a day. */
+async function putBack(ctx: MutationCtx, run: Run, attempt: number): Promise<void> {
+  if (attempt < SEND_ATTEMPTS) return queueStep(ctx, run._id, attempt + 1)
+  const now = Date.now()
+  const limitedAt = run.limitedAt ?? now
+  if (now - limitedAt < LIMITED_GIVE_UP_MS) return void await ctx.db.patch('lifecycleRuns', run._id, { state: 'held', dueAt: now + LIMITED_RETRY_MS, limitedAt })
+  logUnsent(run.flow, `it was rate-limited for a day, and ${FLOW_UNSENT}`)
+  await ctx.db.patch('lifecycleRuns', run._id, { state: 'skipped', reason: 'unsent' })
+}
+
+/**
+ * A step's job ended. The step is `sent` once the provider took its event,
+ * also when it was stopped while the event was on its way. A job that was
+ * lost may have reached the provider, so it is not sent again.
+ */
+export const delivered = internalMutation({
+  args: vOnCompleteArgs(v.object({ runId: v.id('lifecycleRuns'), attempt: v.number() })),
+  handler: async (ctx, { context: { runId, attempt }, result }) => {
+    const run = await ctx.db.get('lifecycleRuns', runId)
+    if (!run) return
+    const delivery = result.kind === 'success' ? result.returnValue as Infer<typeof vDelivery> : 'unsent'
+    if (delivery === 'sent') return void await ctx.db.patch('lifecycleRuns', runId, { state: 'sent', reason: undefined })
+    if (delivery === null || run.state !== 'sending') return
+    if (delivery === 'limited') return putBack(ctx, run, attempt)
+    if (result.kind === 'failed') logUnsent(run.flow, FLOW_UNSENT, result.error)
+    await ctx.db.patch('lifecycleRuns', runId, { state: 'skipped', reason: delivery })
   },
 })
 

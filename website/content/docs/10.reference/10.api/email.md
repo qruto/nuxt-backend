@@ -94,7 +94,7 @@ One email in an `defineEmailSequence` drip.
 interface EmailSequenceStep<Data> {
   after: number // Delay before this step
   // Build the email for this step
-  email: (data: Data, context: EmailRenderContext) => EmailMessage | null
+  email: (data: Data, context: EmailRenderContext) => EmailMessage & { topic?: string } | null
 }
 ```
 

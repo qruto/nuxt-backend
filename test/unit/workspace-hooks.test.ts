@@ -39,6 +39,44 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('a workspace\'s slug', () => {
+  /** The component's answer: `mine` belongs to someone else, and anything else is lower-cased. */
+  const acceptSlug = vi.fn(async (_ctx: unknown, slug: string) => slug.toLowerCase() === 'mine' ? null : slug.toLowerCase())
+
+  it('is stored as the component accepts it, when it is made and when it changes', async () => {
+    const { flow, heard } = await heardFlow({ acceptSlug })
+    const grace = await flow.signedIn('grace@acme.dev')
+    const made = await json<{ id: string, slug: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'Acme' }, { cookie: grace.cookie }))
+    expect(made.slug).toBe('acme')
+    expect(heard).toContain(`created acme ${grace.userId}`)
+    const update = (data: Record<string, unknown>) => flow.post('/organization/update', { organizationId: made.id, data }, { cookie: grace.cookie })
+    expect(await json(await update({ slug: 'Studio' }))).toMatchObject({ slug: 'studio' })
+    expect(acceptSlug).toHaveBeenLastCalledWith(flow.runtime.ctx, 'Studio', made.id)
+    acceptSlug.mockClear()
+    expect(await json(await update({ name: 'Studio' }))).toMatchObject({ name: 'Studio', slug: 'studio' })
+    expect(acceptSlug).not.toHaveBeenCalled()
+  })
+
+  it('another workspace has or had is refused on `slug`, by the check for it too', async () => {
+    const { flow } = await heardFlow({ acceptSlug })
+    const grace = await flow.signedIn('grace@acme.dev')
+    const made = await json<{ id: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie }))
+    const refused = [
+      await flow.post('/organization/create', { name: 'Mine', slug: 'Mine' }, { cookie: grace.cookie }),
+      await flow.post('/organization/update', { organizationId: made.id, data: { slug: 'mine' } }, { cookie: grace.cookie }),
+      await flow.post('/organization/check-slug', { slug: 'mine' }, { cookie: grace.cookie }),
+    ]
+    for (const response of refused) {
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ code: 'invalid_input', field: 'slug' })
+    }
+    expect(flow.db.organization!.filter(row => row.slug === 'mine')).toEqual([])
+    expect(await json(await flow.post('/organization/check-slug', { slug: 'free' }, { cookie: grace.cookie }))).toEqual({ status: true })
+    // Who is not signed in learns nothing of it.
+    expect((await flow.post('/organization/check-slug', { slug: 'mine' })).status).toBe(401)
+  })
+})
+
 describe('the workspace hooks', () => {
   it('hear of the personal workspace a first sign-in makes, once, with its owner', async () => {
     const { flow, heard, hooks } = await heardFlow()

@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 152 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 154 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -148,6 +148,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `sendEmailPreview`: an internal mutation of email.
 - `sendHeartbeat`: a public mutation of presence, with the `presence` key.
 - `sendNotice`: a public action of admin, with the `admin.reports` key.
+- `sendSequenceEmail`: an internal mutation of email.
 - `setAccessPhase`: a public mutation of access.
 - `setEmailTopic`: a public mutation of email.
 - `setFlag`: a public mutation of flags.
@@ -157,6 +158,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `startFreePlan`: an internal action of billing, with the `billing` key.
 - `submitContactMessage`: a public action of email, with the `email.contact` key.
 - `subscribePush`: a public mutation of notifications.
+- `sweepSequence`: an internal mutation of email.
 - `syncEmail`: an internal action of email.
 - `syncEntitlements`: a public action of billing, with the `billing` key.
 - `syncInbound`: an internal action of email.

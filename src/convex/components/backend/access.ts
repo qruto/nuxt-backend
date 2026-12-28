@@ -1,8 +1,9 @@
-import { v } from 'convex/values'
+import { type Infer, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { type AccessTicket, bringsOthers, type InviteStatus } from '../../access/tickets.js'
 import { vAccessConsoleRows, vInviteStatus } from '../../access/validators.js'
+import { leftAllEmailAt } from './preferences.js'
 import { accountExists, forgetWaitlist, markJoined } from './waitlist.js'
 
 /**
@@ -352,11 +353,20 @@ export const revoke = mutation({
   },
 })
 
+/** Why an address is not admitted. */
+const vSkipped = v.union(v.literal('account'), v.literal('unsubscribed'))
+
+async function skipReason(ctx: MutationCtx, email: string, emailed: boolean): Promise<Infer<typeof vSkipped> | null> {
+  if (await accountExists(ctx, email)) return 'account'
+  return emailed && await leftAllEmailAt(ctx, email) ? 'unsubscribed' : null
+}
+
 /**
  * Admit addresses (already cleaned and lower-cased by the app): one
  * invitation by address each, valid until `expiresAt`. An address with an
- * account is skipped (`account`); one already admitted and unused gets the
- * later expiry and counts as admitted.
+ * account is skipped (`account`), and so, when the invitations are emailed
+ * (`emailed`), is one that left all email (`unsubscribed`); one already
+ * admitted and unused gets the later expiry and counts as admitted.
  */
 export const admit = mutation({
   args: {
@@ -365,16 +375,18 @@ export const admit = mutation({
     label: v.optional(v.string()),
     expiresAt: v.number(),
     createdBy: v.optional(v.string()),
+    emailed: v.optional(v.boolean()),
   },
-  returns: v.object({ admitted: v.array(v.string()), ids: v.array(v.string()), skipped: v.array(v.object({ email: v.string(), reason: v.string() })) }),
-  handler: async (ctx, { emails, source, label, expiresAt, createdBy }) => {
+  returns: v.object({ admitted: v.array(v.string()), ids: v.array(v.string()), skipped: v.array(v.object({ email: v.string(), reason: vSkipped })) }),
+  handler: async (ctx, { emails, source, label, expiresAt, createdBy, emailed }) => {
     const now = Date.now()
     const admitted: string[] = []
     const ids: string[] = []
-    const skipped: Array<{ email: string, reason: string }> = []
+    const skipped: Array<{ email: string, reason: Infer<typeof vSkipped> }> = []
     for (const email of new Set(emails)) {
-      if (await accountExists(ctx, email)) {
-        skipped.push({ email, reason: 'account' })
+      const reason = await skipReason(ctx, email, emailed === true)
+      if (reason) {
+        skipped.push({ email, reason })
         continue
       }
       const waiting = await liveAdmission(ctx, email, now)

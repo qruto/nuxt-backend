@@ -58,7 +58,7 @@ export const vAccessConsole = v.object({ ...vAccessPhaseState.fields, ...vAccess
 /** What an admission did with each address it was given. */
 export const vAdmitResult = v.object({
   admitted: v.array(v.string()),
-  skipped: v.array(v.object({ email: v.string(), reason: v.union(v.literal('malformed'), v.literal('reserved'), v.literal('account')) })),
+  skipped: v.array(v.object({ email: v.string(), reason: v.union(v.literal('malformed'), v.literal('reserved'), v.literal('account'), v.literal('unsubscribed')) })),
 })
 
 /** A member's ticket, as the member reads it. */

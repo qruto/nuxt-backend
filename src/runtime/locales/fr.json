@@ -846,6 +846,10 @@
         "open": "Lire",
         "close": "Fermer",
         "answered": "Répondu",
+        "unverified": "Expéditeur non vérifié",
+        "unverifiedHint": "Rien ne prouve que cet e-mail vient de cette adresse. Vérifiez avant de donner des informations sur un compte.",
+        "replyTo": "Votre réponse part vers {address}.",
+        "replyToUnknown": "La destination de la réponse n’a pas été enregistrée : regardez chez votre prestataire d’e-mail avant de répondre.",
         "replyLabel": "Votre réponse",
         "replyHint": "Elle part de l’adresse de support et reste dans le fil.",
         "send": "Envoyer la réponse",
@@ -1134,7 +1138,8 @@
         "skipReasons": {
           "malformed": "ce n’est pas une adresse",
           "reserved": "domaine réservé",
-          "account": "a déjà un compte"
+          "account": "a déjà un compte",
+          "unsubscribed": "s’est désinscrite de vos e-mails"
         },
         "admissionsTitle": "Adresses invitées",
         "noAdmissions": "Aucune adresse invitée pour l’instant.",
@@ -2121,8 +2126,12 @@
           "holds": "Chaque séquence d’e-mails de cycle de vie dans laquelle se trouve le compte : quel e-mail, quand il est prévu, son adresse, et s’il a été envoyé, ignoré par une règle d’envoi ou arrêté.",
           "kept": "Une exécution terminée d’une séquence susceptible de se répéter, 90 jours après sa date prévue ; l’enregistrement d’une séquence envoyée une seule fois, jusqu’à l’effacement du compte."
         },
+        "emailSequences": {
+          "holds": "Chaque série d’e-mails que l’application a lancée pour le compte : ce avec quoi elle a été lancée (son identifiant, son adresse et son nom, selon ce que l’application transmet) et les e-mails qu’elle a rédigés.",
+          "kept": "Jusqu’à un jour après la fin de la série."
+        },
         "inbound": {
-          "holds": "Les messages envoyés par le compte via le formulaire de contact, et les e-mails qu’il (ou son adresse) a envoyés à l’application : le nom et l’adresse de l’expéditeur, l’objet, le texte, les noms et tailles des pièces jointes ; et les adresses de réponse créées pour lui, chacune un jeton aléatoire associé au fil auquel elle répond.",
+          "holds": "Les messages envoyés par le compte via le formulaire de contact, et les e-mails qu’il (ou son adresse) a envoyés à l’application : le nom et l’adresse de l’expéditeur, les adresses où lui répondre, l’objet, le texte, les noms et tailles des pièces jointes ; et les adresses de réponse créées pour lui, chacune un jeton aléatoire associé au fil auquel elle répond.",
           "kept": "Un message, 90 jours ; une adresse de réponse, un an après le dernier e-mail dans lequel elle a été envoyée."
         },
         "reports": {
@@ -2146,7 +2155,7 @@
           "kept": "7 jours après un statut définitif, 30 jours sans statut définitif."
         },
         "emailPreferences": {
-          "holds": "Le choix de l’adresse pour chaque thème d’e-mail et la manière dont il a été fait, son fuseau horaire, la dernière fois qu’elle a cliqué sur un e-mail ou utilisé l’application, et quand des e-mails marketing lui ont été envoyés au cours des 7 derniers jours.",
+          "holds": "Le choix de l’adresse pour chaque thème d’e-mail et la manière dont il a été fait, quand elle s’est désinscrite de tous les e-mails, son fuseau horaire, la dernière fois qu’elle a cliqué sur un e-mail ou utilisé l’application, et quand des e-mails marketing lui ont été envoyés au cours des 7 derniers jours.",
           "kept": "Jusqu’à l’effacement du compte."
         },
         "emailContact": {

@@ -193,7 +193,7 @@ const MONITORING_TAGS: {
 The package's default rate limits.
 
 ```ts
-const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, write, upload }
+const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, write, upload }
 ```
 
 ## Types

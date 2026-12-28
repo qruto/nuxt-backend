@@ -9,7 +9,7 @@ import { backendError } from '../../core/errors.js'
 import { components, internal } from './_generated/api.js'
 import { action, type ActionCtx, env, internalAction, internalMutation, internalQuery, type MutationCtx, mutation, query } from './_generated/server.js'
 import { logBackend } from '../../core/log.js'
-import { inTopic } from './preferences.js'
+import { contactById, inTopic, leftAllEmail } from './preferences.js'
 import { createSandboxInboxCache, readSandboxMail, SandboxInboxError } from '../../email/sandbox-inbox.js'
 import { verifiedWebhookId } from '../../core/webhook-signatures.js'
 
@@ -39,8 +39,8 @@ export function resendClient(): Resend {
 
 const vSendArgs = v.object(sendArgs)
 
-/** What a send under a topic that the quiet hours hold carries, so its release asks the topic again: the contact and the topic. */
-const vHold = v.object({ contactId: v.string(), topic: v.object({ key: v.string(), subscribedByDefault: v.boolean() }) })
+/** What a send that waits carries, so its release asks the person's choice again: the contact, and the topic it goes under (none for an invitation, which asks whether they left all email). */
+const vHold = v.object({ contactId: v.string(), topic: v.optional(v.object({ key: v.string(), subscribedByDefault: v.boolean() })) })
 
 /** How long the email records are kept: see `defineBackend({ email: { retention } })`. */
 export const vEmailRetention = v.object({
@@ -63,7 +63,7 @@ async function recordRetention(ctx: MutationCtx, retention: Infer<typeof vEmailR
   const wanted = { finalizedMs: retention.finalizedMs, abandonedMs: retention.abandonedMs }
   if (current?.finalizedMs === wanted.finalizedMs && current?.abandonedMs === wanted.abandonedMs) return
   if (!current && wanted.finalizedMs === undefined && wanted.abandonedMs === undefined) return
-  if (current) await ctx.db.replace('emailSettings', current._id, wanted)
+  if (current) await ctx.db.patch('emailSettings', current._id, wanted)
   else await ctx.db.insert('emailSettings', wanted)
 }
 
@@ -167,8 +167,8 @@ function heldAddress(message: Infer<typeof vSendArgs>): string {
 
 /**
  * A send the quiet hours held, at their end: handed on as it was asked for,
- * unless its row is gone (its person was erased) or they left the topic
- * meanwhile. The row goes either way.
+ * unless its row is gone (its person was erased) or they left the topic, or
+ * for an invitation all email, meanwhile. The row goes either way.
  */
 export const sendHeld = internalMutation({
   args: { id: v.id('heldEmails') },
@@ -180,11 +180,11 @@ export const sendHeld = internalMutation({
     const { message: args, from, hold } = row
     if (!env.EMAIL_API_KEY) return null
     if (hold) {
-      const contactId = ctx.db.normalizeId('emailContacts', hold.contactId)
+      const contact = await contactById(ctx, hold.contactId)
       // An erased person's contact is gone: nothing goes.
-      if (!contactId || !await ctx.db.get('emailContacts', contactId)) return null
-      if (!await inTopic(ctx, contactId, hold.topic)) {
-        logBackend('info', 'email.skipped_unsubscribed', `An email under the ${hold.topic.key} topic, held by the quiet hours, was not sent: its recipient left the topic meanwhile.`)
+      if (!contact) return null
+      if (hold.topic ? !await inTopic(ctx, contact, hold.topic) : leftAllEmail(contact)) {
+        logBackend('info', 'email.skipped_unsubscribed', `An email${hold.topic ? ` under the ${hold.topic.key} topic` : ''} that waited for its time was not sent: its recipient unsubscribed meanwhile.`)
         return null
       }
     }
@@ -586,6 +586,35 @@ function delivery(email: ProviderDelivery) {
     clicked: Boolean(email.clicked),
   }
 }
+
+/**
+ * Note an email sequence by its workflow's name, with `sweepAt` as the next
+ * time its finished runs are removed. `false`, and nothing written, while an
+ * earlier time is still ahead: that sweep covers them.
+ */
+export const noteSequence = mutation({
+  args: { name: v.string(), sweepAt: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { name, sweepAt }) => {
+    const settings = await ctx.db.query('emailSettings').first()
+    const noted = settings?.sequences ?? []
+    if (noted.some(sequence => sequence.name === name && sequence.sweepAt > Date.now())) return false
+    const sequences = [...noted.filter(sequence => sequence.name !== name), { name, sweepAt }]
+    if (settings) await ctx.db.patch('emailSettings', settings._id, { sequences })
+    else await ctx.db.insert('emailSettings', { sequences })
+    return true
+  },
+})
+
+/** The workflow name of each email sequence the app has sent from. */
+export const sequences = query({
+  args: {},
+  returns: v.array(v.string()),
+  handler: async (ctx) => {
+    const settings = await ctx.db.query('emailSettings').first()
+    return (settings?.sequences ?? []).map(sequence => sequence.name)
+  },
+})
 
 /** Delivery status for a sent email (waiting → queued → sent → delivered/bounced/…). */
 export const status = query({

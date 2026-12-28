@@ -846,6 +846,10 @@
         "open": "Leer",
         "close": "Cerrar",
         "answered": "Respondido",
+        "unverified": "Remitente sin verificar",
+        "unverifiedHint": "Nada demuestra que este correo venga de esa dirección. Compruébalo antes de dar datos de una cuenta.",
+        "replyTo": "Tu respuesta va a {address}.",
+        "replyToUnknown": "No se guardó adónde va la respuesta: míralo en tu proveedor de correo antes de responder.",
         "replyLabel": "Tu respuesta",
         "replyHint": "Se envía desde la dirección de soporte y queda en el hilo.",
         "send": "Enviar respuesta",
@@ -1134,7 +1138,8 @@
         "skipReasons": {
           "malformed": "no es una dirección",
           "reserved": "un dominio reservado",
-          "account": "ya tiene una cuenta"
+          "account": "ya tiene una cuenta",
+          "unsubscribed": "se dio de baja de tus correos"
         },
         "admissionsTitle": "Direcciones invitadas",
         "noAdmissions": "Aún no hay direcciones invitadas.",
@@ -2121,8 +2126,12 @@
           "holds": "Cada flujo de correos de ciclo de vida en el que está la cuenta: qué correo, cuándo toca enviarlo, su dirección, y si se envió, se omitió por una regla de envío o se detuvo.",
           "kept": "Una ejecución terminada de un flujo que puede repetirse, 90 días después de la fecha prevista; el registro de un flujo que se envía una sola vez, hasta que se suprima la cuenta."
         },
+        "emailSequences": {
+          "holds": "Cada serie de correos que la aplicación inició para la cuenta: con qué se inició (su identificador, dirección y nombre, según los pase la aplicación) y los correos que ha escrito.",
+          "kept": "Hasta un día después del fin de la serie."
+        },
         "inbound": {
-          "holds": "Los mensajes que la cuenta envió mediante el formulario de contacto, y el correo que ella (o su dirección) envió a la aplicación: el nombre y la dirección del remitente, el asunto, el texto, los nombres y tamaños de los adjuntos; y las direcciones de respuesta creadas para ella, cada una un token aleatorio con el hilo al que responde.",
+          "holds": "Los mensajes que la cuenta envió mediante el formulario de contacto, y el correo que ella (o su dirección) envió a la aplicación: el nombre y la dirección del remitente, las direcciones a las que pide respuesta, el asunto, el texto, los nombres y tamaños de los adjuntos; y las direcciones de respuesta creadas para ella, cada una un token aleatorio con el hilo al que responde.",
           "kept": "Un mensaje, 90 días; una dirección de respuesta, un año después del último correo en el que se usó."
         },
         "reports": {
@@ -2146,7 +2155,7 @@
           "kept": "7 días después de un estado final; 30 días si no lo hay."
         },
         "emailPreferences": {
-          "holds": "La elección de la dirección para cada tema de correo y cómo se hizo, su zona horaria, cuándo hizo clic por última vez en un correo o usó la aplicación, y cuándo se le envió correo de marketing en los últimos 7 días.",
+          "holds": "La elección de la dirección para cada tema de correo y cómo se hizo, cuándo se dio de baja de todos los correos, su zona horaria, cuándo hizo clic por última vez en un correo o usó la aplicación, y cuándo se le envió correo de marketing en los últimos 7 días.",
           "kept": "Hasta que se suprima la cuenta."
         },
         "emailContact": {

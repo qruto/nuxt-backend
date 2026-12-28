@@ -335,7 +335,7 @@ async function syncProperties(run: SyncRun, declared: Readonly<Record<string, Em
 
 /** The webhook at `url`, with every event the deployment's copies read: found and completed, or made. The secret the deployment lacks goes back to the CLI. */
 async function syncWebhook(run: SyncRun, url: string): Promise<EmailSyncReport['webhook']> {
-  const hook = await findWebhook(run, url)
+  const hook = await findWebhook(run.resend, url)
   if (!hook) return createWebhook(run, url)
   const completed = await completeWebhook(run, url, hook)
   // Made by hand, or its secret was never stored: until the deployment has it, every event is refused.
@@ -377,7 +377,7 @@ async function completeWebhook(run: SyncRun, url: string, hook: { id: string, st
  * as they are, for the plain sync to complete. Only ever on, never off.
  */
 async function turnWebhookOn(run: SyncRun, url: string): Promise<EmailSyncReport['webhook']> {
-  const hook = await findWebhook(run, url)
+  const hook = await findWebhook(run.resend, url)
   if (!hook) return { url, action: 'missing', missingEvents: [...REQUIRED_EMAIL_WEBHOOK_EVENTS] }
   const missing = missingEvents(hook)
   if (hook.status !== 'disabled') return { url, action: 'exists', missingEvents: missing, enabled: true }
@@ -392,9 +392,9 @@ async function updateWebhook(run: SyncRun, id: string, { events, enable = false 
   if (updated.error) throw refused(enable ? 'turn the webhook back on' : 'update the webhook\'s events', updated.error)
 }
 
-/** The provider's webhook at `url`, or `null`. */
-async function findWebhook(run: SyncRun, url: string) {
-  const hooks = await listAll(options => run.resend.webhooks.list(options))
+/** The provider's webhook at `url`, on any page of the account's, or `null`; throws when the provider refuses the list. */
+export async function findWebhook(resend: Resend, url: string) {
+  const hooks = await listAll(options => resend.webhooks.list(options))
   if (hooks.error) throw refused('list the webhooks', hooks.error)
   return hooks.data?.find(entry => entry.endpoint.replace(/\/+$/, '') === url.replace(/\/+$/, '')) ?? null
 }
@@ -406,7 +406,7 @@ async function findWebhook(run: SyncRun, url: string) {
  * goes back to the CLI, which stores it and never prints it.
  */
 async function rotateWebhookSecret(run: SyncRun, url: string): Promise<EmailSyncReport['webhook']> {
-  const hook = await findWebhook(run, url)
+  const hook = await findWebhook(run.resend, url)
   if (!hook) return { url, action: 'missing', missingEvents: [...REQUIRED_EMAIL_WEBHOOK_EVENTS] }
   const enabled = hook.status !== 'disabled'
   if (run.dryRun) return { url, action: 'exists', missingEvents: [], enabled, changed: 'would-rotate' }
@@ -540,7 +540,7 @@ async function readSenders(resend: Resend, fetcher: typeof fetch): Promise<Email
 }
 
 /** The URL the webhook should point at: the deployment's `/email/events` for `auto`, `null` for `off` (or no site to point at). */
-function webhookUrl(webhook: EmailSyncArgs['webhook']): string | null {
+export function webhookUrl(webhook: EmailSyncArgs['webhook']): string | null {
   if (webhook === 'off') return null
   if (webhook !== 'auto') return webhook
   const site = (readEnv('CONVEX_SITE_URL') ?? '').replace(/\/+$/, '')

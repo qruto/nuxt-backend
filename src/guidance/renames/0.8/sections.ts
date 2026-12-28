@@ -4,6 +4,8 @@
  * entries' `section`.
  */
 
+export const SEQUENCE_RUNS = 'An email series\' finished runs are removed'
+
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'
 
 export const CLOSED_ACCESS = 'A closed app admits fewer people by themselves'
@@ -11,6 +13,8 @@ export const CLOSED_ACCESS = 'A closed app admits fewer people by themselves'
 export const CUSTOMER_ADDRESS = 'On Dodo and Creem, a customer belongs to a confirmed address'
 
 export const KEY_MODE = 'A Stripe or Creem key has to match where billing runs'
+
+export const WORKSPACE_SLUGS = 'A workspace\'s slug has one form, and stays its own'
 
 export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'
 

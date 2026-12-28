@@ -1118,9 +1118,9 @@ describe('the Inbox tab', () => {
   const inboxConsole = (fields: Partial<AdminInbox> = {}): AdminInbox => ({
     support: 'support@panels.example',
     rows: [
-      { id: 'c1', kind: 'contact', at: AT + 2000, from: 'mo@example.com', name: 'Mo', account: null, subject: null, text: 'Where do I find my invoices? <img src=x onerror=alert(1)>', attachments: [], delivery: 'held', workspaceId: null, thread: null, canReply: false, repliedAt: null },
-      { id: 's1', kind: 'support', at: AT + 1000, from: 'steve@example.com', name: 'Steve', account: { id: 'u9', name: 'Steve W', email: 'steve@example.com' }, subject: 'Question about my invoice', text: 'Why was I charged twice?', attachments: [{ name: 'invoice.pdf', size: 48213 }], delivery: null, workspaceId: null, thread: null, canReply: true, repliedAt: null },
-      { id: 'r1', kind: 'reply', at: AT, from: 'ana@example.com', name: null, account: null, subject: 'Re: a new comment', text: 'I agree.', attachments: [], delivery: null, workspaceId: null, thread: 'strip:1', canReply: false, repliedAt: null },
+      { id: 'c1', kind: 'contact', at: AT + 2000, from: 'mo@example.com', name: 'Mo', verified: null, replyTo: ['mo@example.com'], account: null, subject: null, text: 'Where do I find my invoices? <img src=x onerror=alert(1)>', attachments: [], delivery: 'held', workspaceId: null, thread: null, canReply: false, repliedAt: null },
+      { id: 's1', kind: 'support', at: AT + 1000, from: 'steve@example.com', name: 'Steve', verified: true, replyTo: ['steve@example.com'], account: { id: 'u9', name: 'Steve W', email: 'steve@example.com' }, subject: 'Question about my invoice', text: 'Why was I charged twice?', attachments: [{ name: 'invoice.pdf', size: 48213 }], delivery: null, workspaceId: null, thread: null, canReply: true, repliedAt: null },
+      { id: 'r1', kind: 'reply', at: AT, from: 'ana@example.com', name: null, verified: true, replyTo: ['ana@example.com'], account: null, subject: 'Re: a new comment', text: 'I agree.', attachments: [], delivery: null, workspaceId: null, thread: 'strip:1', canReply: false, repliedAt: null },
     ],
     ...fields,
   })
@@ -1190,6 +1190,28 @@ describe('the Inbox tab', () => {
     expect(replyCall).toHaveBeenCalledWith({ kind: 'inbound', id: 's1', text: 'Sorry about that, refunded.' })
     expect(reauthenticated).toHaveBeenCalled()
     expect(wrapper.find('[data-admin="message"]').text()).toBe('The reply was sent.')
+    wrapper.unmount()
+  })
+
+  it('marks a sender nobody vouched for, and names where the answer goes before it is sent', async () => {
+    const support = { ...inboxConsole().rows[1]!, account: null }
+    const wrapper = inboxTab(inboxConsole({ rows: [
+      { ...support, id: 's2', verified: false, replyTo: ['desk@elsewhere.example', 'cfo@elsewhere.example'] },
+      { ...support, id: 's3', verified: false, replyTo: null },
+      support,
+    ] }))
+    await flushPromises()
+    const rows = wrapper.findAll('[data-admin="inbox-row"]')
+    expect(rows.map(row => row.find('[data-admin="inbox-unverified"]').exists())).toEqual([true, true, false])
+    await rows[0]!.find('[data-admin="inbox-open"]').trigger('click')
+    expect(rows[0]!.find('[data-admin="inbox-warning"]').exists()).toBe(true)
+    const to = rows[0]!.find('[data-admin="inbox-to"]')
+    expect(to.text()).toBe('Your reply goes to desk@elsewhere.example, cfo@elsewhere.example.')
+    expect(rows[0]!.find('textarea').attributes('aria-describedby')!.split(' ')).toContain(to.attributes('id'))
+    await rows[1]!.find('[data-admin="inbox-open"]').trigger('click')
+    expect(rows[1]!.find('[data-admin="inbox-to"]').text()).toContain('was not stored')
+    await rows[2]!.find('[data-admin="inbox-open"]').trigger('click')
+    expect(rows[2]!.find('[data-admin="inbox-warning"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

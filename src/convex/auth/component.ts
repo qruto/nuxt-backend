@@ -6,7 +6,7 @@ import { setupAccount } from './account/index.js'
 import { setupAudit } from '../events/index.js'
 import { identitySessionId } from './identity.js'
 import type { AuthAccount, AuthAudit, AuthComponentApi, AuthIntegrations, AuthSetupComponents, PublicAuthComponentRef } from './types.js'
-import type { AuthRuntime, ChannelOpen, DeviceCheck, SeenDevice, SuppressionCheck, UserExists } from './runtime.js'
+import type { AcceptSlug, AuthRuntime, ChannelOpen, DeviceCheck, SeenDevice, SuppressionCheck, UserExists } from './runtime.js'
 import { pauseCheck } from '../flags/pauses.js'
 import { componentGuests } from './guest-claim.js'
 
@@ -136,6 +136,13 @@ function componentSuppressions(components: AuthSetupComponents): SuppressionChec
   return async (ctx, email) => await ctx.runQuery(isSuppressed, { email: email.trim().toLowerCase() })
 }
 
+/** The workspace slugs' check, in a backend component that keeps them. */
+function componentSlugs(components: AuthSetupComponents): AcceptSlug | undefined {
+  const accept = (components.backend as { slugs?: { accept?: FunctionReference<'query', 'internal', { slug: string, workspaceId?: string }, string | null> } } | undefined)?.slugs?.accept
+  if (!accept) return undefined
+  return async (ctx, slug, workspaceId) => await ctx.runQuery(accept, { slug, ...(workspaceId ? { workspaceId } : {}) })
+}
+
 /** The known devices' check, in a backend component that keeps them. */
 function componentDevices(components: AuthSetupComponents): DeviceCheck | undefined {
   const see = (components.backend as { devices?: { see?: FunctionReference<'mutation', 'internal', SeenDevice & Record<string, unknown>, { alert: boolean, email: boolean }> } } | undefined)?.devices?.see
@@ -160,6 +167,7 @@ export function resolveIntegrations<DM extends GenericDataModel>(
   const account = integrations.account ?? componentAccount(components)
   const guests = componentGuests(components)
   const suppressed = componentSuppressions(components)
+  const acceptSlug = componentSlugs(components)
   const devices = componentDevices(components)
   const channelOpen = componentChannelOpen(components)
   return {
@@ -169,6 +177,7 @@ export function resolveIntegrations<DM extends GenericDataModel>(
     account,
     guests,
     ...(suppressed ? { suppressed } : {}),
+    ...(acceptSlug ? { acceptSlug } : {}),
     ...(devices ? { devices } : {}),
     ...(channelOpen ? { channelOpen } : {}),
     paused: pauseCheck(components.backend),

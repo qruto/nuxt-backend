@@ -60,6 +60,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'account.sweep': { idle: 'never', ends: 'when the erasure is done, or stopped after its attempts' },
   'audit.continueForgetting': { idle: 'never', ends: 'when the account has no trail left' },
   'ai/reports/index.ts closeReportsRef': { idle: 'never', ends: 'when no report the decision covers is open' },
+  'email/sequences.ts sweepReference': { idle: 'never', ends: 'a day after nobody is in the email sequence any more: once a day until then' },
   'core/retention.ts next': { idle: 'never', ends: 'when no row is past the rule' },
   'billing/resync.ts reference': { idle: 'never', ends: 'when every entity was read again' },
   'billing/free-plan.ts reference': { idle: 'never', ends: 'the backfill: when every entity was queued' },
@@ -69,7 +70,6 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'email.deliverSecret': { idle: 'never', ends: 'when the code is sent, or 15 minutes old' },
   'email.checkBatch': { idle: 'never', ends: 'when the email was sent or refused, or after its checks' },
   'email.watchSecret': { idle: 'never', ends: 'when the code is sent, or 15 minutes old' },
-  'lifecycle.deliver': { idle: 'never', ends: 'after its attempts' },
   'lifecycle.sendEvent': { idle: 'never', ends: 'after its attempts' },
   'preferences.removeContact': { idle: 'never', ends: 'after its attempts' },
   'preferences.writeContact': { idle: 'never', ends: 'after its attempts' },
@@ -208,11 +208,11 @@ function internalFunction(node: ts.Node): string | undefined {
   return /^internal\.(\w+\.\w+)$/.exec(node.getText())?.[1]
 }
 
-/** One `scheduler.runAfter` or `runAt`: the declaration it is in, and what it schedules, as written. */
+/** One `scheduler.runAfter` or `runAt`, or a workpool's `enqueueAction`: the declaration it is in, and what it schedules, as written. */
 interface Scheduled { file: string, from: string, target: string }
 
 /**
- * Every call of the scheduler in `src/convex`, and what each declaration
+ * Every call of the scheduler or a workpool in `src/convex`, and what each declaration
  * of the component refers to (its own file's, another's it imports, a
  * function by `internal`), as `module.name`.
  */
@@ -237,7 +237,7 @@ function readSources(): { scheduled: Scheduled[], refers: Map<string, Set<string
       const [from = ''] = declared(statement)
       const found = new Set<string>()
       const visit = (node: ts.Node) => {
-        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^run(?:After|At)$/.test(node.expression.name.text)) {
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(?:run(?:After|At)|enqueueAction)$/.test(node.expression.name.text)) {
           let target = node.arguments[1]!
           while (ts.isAsExpression(target)) target = target.expression
           scheduled.push({ file, from: `${module}.${from}`, target: target.getText() })

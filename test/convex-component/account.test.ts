@@ -836,7 +836,7 @@ describe('the app\'s half', () => {
   const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
   const audit = setupAudit(components as never)
   const billing = { forgetAccount: vi.fn(async (_ctx: { runQuery: (ref: never, args: never) => Promise<unknown> }, _erasure: unknown) => {}), exportAccount: vi.fn(async (_ctx: unknown, account: { userId: string }) => [{ entityId: account.userId, subscriptions: [], orders: [] }]) }
-  const email = { forgetContact: vi.fn(async (_email: string) => {}), sendTemplate: vi.fn(async (_ctx: unknown, _name: string, _data: unknown, _options?: unknown) => null as string | null) }
+  const email = { forgetContact: vi.fn(async (_email: string) => {}), forgetSequences: vi.fn(async (_ctx: unknown, _person: unknown) => {}), sendTemplate: vi.fn(async (_ctx: unknown, _name: string, _data: unknown, _options?: unknown) => null as string | null) }
   const notesFor = vi.fn((_userId: string) => [{ text: 'a note' }])
   const onUserDeleted = vi.fn(async (_ctx: unknown, _user: unknown) => {})
   const account = setupAccount(components as never, {
@@ -949,11 +949,13 @@ describe('the app\'s half', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     onUserDeleted.mockReset().mockRejectedValueOnce(new Error('a team channel that is down')).mockResolvedValue(undefined)
     email.forgetContact.mockClear()
+    email.forgetSequences.mockClear()
     await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: bob.userId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(onUserDeleted).toHaveBeenCalledTimes(2)
     expect(onUserDeleted).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ id: bob.userId, email: 'bob@example.com' }))
     expect(email.forgetContact).toHaveBeenCalledExactlyOnceWith('bob@example.com')
+    expect(email.forgetSequences).toHaveBeenCalledExactlyOnceWith(expect.anything(), { userId: bob.userId, email: 'bob@example.com' })
     // A later round, hours on, still knows whose account it was.
     const eva = await asUser(t, { email: 'eva@example.com' })
     vi.spyOn(console, 'error').mockImplementation(() => {})
