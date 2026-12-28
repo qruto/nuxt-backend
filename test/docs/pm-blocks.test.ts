@@ -175,7 +175,7 @@ describe('<PmCode>', () => {
   // The reader picks once: in the header, or in the drawer where a phone's
   // header has no room. No command carries a picker of its own.
   it('has one picker for every command, in the header and its drawer', () => {
-    const pickers = walk('website/components', ['.vue']).filter(file => /<Pm(?:Choice|Menu)\b/.test(withoutComments(read(file)).split('<template>')[1] ?? ''))
+    const pickers = walk('website/components', ['.vue']).filter(file => /<(?:Lazy)?Pm(?:Choice|Menu)\b/.test(withoutComments(read(file)).split('<template>')[1] ?? ''))
     expect(pickers.map(file => file.slice(file.lastIndexOf('/') + 1)).sort()).toEqual(['AppHeaderBody.vue', 'AppHeaderCTA.vue'])
   })
 
