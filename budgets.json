@@ -91,15 +91,15 @@
       },
       "build": {
         "pages": 93,
-        "words": 112000
+        "words": 116000
       },
       "test": {
         "pages": 8,
-        "words": 7600
+        "words": 7880
       },
       "ship": {
         "pages": 19,
-        "words": 32700
+        "words": 34000
       },
       "operate": {
         "pages": 10,
@@ -107,7 +107,7 @@
       },
       "reference": {
         "pages": 45,
-        "words": 170000
+        "words": 172000
       }
     }
   },

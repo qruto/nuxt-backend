@@ -211,15 +211,16 @@ describe('the authenticator app', () => {
     })
   })
 
-  it('asks for the app\'s code when verifying the address signs the person in', async () => {
+  it('stays on, and opens no session, when a proven address is verified again', async () => {
     const flow = await authFlow({ build: { authOptions: { emailVerification: { autoSignInAfterVerification: true } } } })
     const { cookie, userId } = await flow.signInWithCode(ADA)
     await turnOn(flow, cookie)
-    for (const row of flow.db.user!) if (row.id === userId) row.emailVerified = false
     const { code } = await flow.sendCode(ADA, 'email-verification')
     const verified = await flow.post('/email-otp/verify-email', { email: ADA, otp: code })
-    expect(await verified.json()).toMatchObject({ twoFactorRedirect: true })
+    expect(await verified.json()).toMatchObject({ status: true, token: null })
     expect(verified.headers.getSetCookie().some(entry => /session_token=[^;]+/.test(entry) && !/max-age=0/i.test(entry))).toBe(false)
+    expect(flow.db.twoFactor).toHaveLength(1)
+    expect(flow.db.user!.find(row => row.id === userId)).toMatchObject({ twoFactorEnabled: true })
   })
 
   it('is turned on and off without leaving the workspace the person is in, unless they no longer belong to it', async () => {

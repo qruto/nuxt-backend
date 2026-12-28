@@ -218,9 +218,9 @@ const backend = () => (componentsGeneric() as unknown as { backend: {
  * `owner`'s (a workspace), or the app's without one, as a job the app runs
  * for itself stores it.
  */
-async function storeImage(owner?: string): Promise<string> {
+async function storeImage(owner?: string, image = TEST_IMAGE_PNG): Promise<string> {
   return await t.action(backend().ai.storeGeneratedImage, {
-    bytes: TEST_IMAGE_PNG.slice().buffer,
+    bytes: image.slice().buffer,
     contentType: 'image/png',
     ...(owner === undefined ? {} : { owner }),
     models: ['test/image'],
@@ -598,18 +598,21 @@ describe('templates/panels/backend', () => {
 
   test('a removed intimate image takes the panels a strip shows along, and never the panels every canned copy shares', async () => {
     const ada = await asUser(t)
-    const root = await asUser(t, { role: 'admin', signInMethod: 'passkey' })
-    const remove = async (panel: string, extra: Record<string, unknown> = {}) => {
+    const remove = async (panel: string, extra: { cached?: true, photoId?: string } = {}) => {
       const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
       await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready', panels: [{ imageId: panel, caption: 'Surf' }], ...extra } as never))
       holdTheClock()
       await t.action(fn<'action'>('backend:sendNotice'), { url: `${SITE}/strips/${id}`, subject: { table: 'strips', id }, reason: 'intimate', details: 'It shows me.', name: 'Grace Hopper', email: 'delivered+notice@resend.dev', goodFaith: true, signature: 'Grace Hopper' })
-      await root.mutation(fn<'mutation'>('backend:decideReport'), { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image.', ground: 'illegal' })
+      // Signed in anew: the decision asks for a recent sign-in, and the last removal ran the clock on.
+      const root = await asUser(t, { role: 'admin', signInMethod: 'passkey' })
+      await root.mutation(fn<'mutation'>('backend:decideReport'), { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image.', ground: 'illegal', removeCopies: true })
       await drain()
     }
     const canned = await storeImage()
-    await remove(canned, { cached: true })
-    expect(await stored(canned)).toBe(true)
+    // Another picture than the panels: a removal takes every identical file.
+    const photoId = await storeImage(ada.workspaceId, new Uint8Array([...TEST_IMAGE_PNG, 0]))
+    await remove(canned, { cached: true, photoId })
+    expect([await stored(canned), await stored(photoId)]).toEqual([true, false])
     const drawn = await storeImage(ada.workspaceId)
     await remove(drawn)
     expect(await stored(drawn)).toBe(false)

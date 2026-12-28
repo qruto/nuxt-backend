@@ -46,7 +46,7 @@ vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBac
 
 // The session, which only a choice an account made is held against.
 const session = vi.hoisted(() => ({ reads: 0, state: undefined as unknown as { value: { isPending: boolean, data: unknown } } }))
-vi.mock('../../src/runtime/auth/utils/auth-session', async () => {
+vi.mock('#hub/auth-session', async () => {
   const { ref } = await import('vue')
   session.state = ref({ isPending: true, data: null as unknown })
   return {
@@ -56,7 +56,7 @@ vi.mock('../../src/runtime/auth/utils/auth-session', async () => {
     },
   }
 })
-await import('../../src/runtime/auth/utils/auth-session')
+await import('#hub/auth-session')
 
 const { default: plugin, applyReplay, replayControls } = await import('../../src/runtime/monitoring/sdk/observe.client')
 const { handOver } = await import('../../src/runtime/monitoring/sdk/handoff')
