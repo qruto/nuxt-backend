@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { MARK_COLORS, MARK_SHAPE, MARK_SIZE, markDrawing, markFlat } from '../../website/shared/mark'
@@ -31,6 +31,14 @@ describe('the house mark', () => {
     for (const file of ['logo', 'favicon']) expect(read(`website/public/${file}.svg`)).toContain(markFlat('class="lit"'))
     expect(read('website/public/logo-mono.svg')).toContain(markFlat('fill="currentColor"'))
     expect(read('website/components/Mark.vue')).toContain(':d="MARK_SHAPE"')
+  })
+
+  it('is a picture of the size the manifest gives it', () => {
+    const { icons } = JSON.parse(read('website/public/site.webmanifest')) as { icons: { src: string, sizes: string }[] }
+    for (const { src, sizes } of [...icons, { src: '/apple-touch-icon.png', sizes: '180x180' }]) {
+      const png = readFileSync(at(`website/public${src}`))
+      expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, src).toBe(sizes)
+    }
   })
 
   it('is what the social cards draw, as an image of its own with no HTML set', () => {

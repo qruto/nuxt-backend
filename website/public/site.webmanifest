@@ -4,7 +4,7 @@
   "description": "The all-in-one backend for client apps on Nuxt and Convex — sign-in with codes and passkeys, workspaces, plans and credits, email and notifications, AI jobs, files and an admin console, from one package.",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#0c100e",
+  "theme_color": "#101512",
   "background_color": "#f6f8f7",
   "icons": [
     {

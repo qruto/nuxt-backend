@@ -39,7 +39,10 @@ const capability = ref((CONSOLE_RUNS.find(entry => !clean(entry)) ?? CONSOLE_RUN
 const run = computed(() => CONSOLE_RUNS.find(entry => entry.capability === capability.value)!)
 const passed = computed(() => run.value.lines.filter(line => line.status === 'pass').length)
 const { pm } = usePackageManager()
-const command = computed(() => runWith(pm.value, consoleCommand(run.value)))
+/** The served page says `npx`; the reader's own package manager takes over once it is mounted. */
+const mounted = ref(false)
+onMounted(() => (mounted.value = true))
+const command = computed(() => runWith(mounted.value ? pm.value : 'npm', consoleCommand(run.value)))
 
 /** What it is good for, in a reader's words, each led by what it is told by: how many findings, and the two flags. */
 const GOOD_FOR = [
@@ -84,11 +87,10 @@ const finished = computed(() => parts.value.at(-1)!.rest === '')
 /** How many checks of the run the transcript has reached: how much of its ring is lit. */
 const reached = computed(() => rows.value.filter((row, index) => CHECKED.includes(row.tone) && parts.value[index]!.shown).length)
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('qa-reduced')
 let timer: ReturnType<typeof setInterval> | undefined
 function type() {
   clearInterval(timer)
-  if (reducedMotion()) {
+  if (prefersStill()) {
     typed.value = Number.POSITIVE_INFINITY
     return
   }
@@ -109,47 +111,22 @@ const arc = (index: number, count: number) => ({ 'pathLength': count * 10, 'stro
 
 const lcdId = useId()
 const lcd = useTemplateRef<HTMLElement>('lcd')
-let observer: IntersectionObserver | undefined
-onMounted(() => {
-  const screen = lcd.value
-  if (!screen || reducedMotion()) return
-  let first = true
-  observer = new IntersectionObserver(([entry]) => {
-    const visible = entry?.isIntersecting ?? false
-    if (first) {
-      first = false
-      if (visible) {
-        observer?.disconnect()
-        return
-      }
-      // Out of sight: blank it, keeping its size, and type it in view.
-      typed.value = 0
-      return
-    }
-    if (!visible) return
-    observer?.disconnect()
-    type()
-  }, { threshold: 0.12 })
-  observer.observe(screen)
-})
+const { stop } = usePlayOnce(lcd, { blank: () => (typed.value = 0), play: type, share: 0.12 })
 
 // What a press says to assistive technology, once per press.
 const said = ref('')
 watch(capability, () => {
-  observer?.disconnect()
+  stop()
   type()
   // The glass takes the height of the new transcript, eased.
   const screen = lcd.value
-  if (screen && !reducedMotion()) {
+  if (screen && !prefersStill()) {
     const from = screen.offsetHeight
     nextTick(() => screen.animate([{ height: `${from}px` }, { height: `${screen.offsetHeight}px` }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }))
   }
   said.value = `${command.value}: ${consoleSummary(run.value.lines)}`
 })
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  clearInterval(timer)
-})
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>

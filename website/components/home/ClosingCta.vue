@@ -6,8 +6,8 @@ import { SITE } from '~~/shared/site'
  * The closing: one screen from edge to edge, the send-off in lit letters
  * (shared/site.ts) with the cursor waiting after it, the install line, and
  * at the foot of the glass a container ship that sails across, over and over,
- * a dot at a time. It moves for as long as it is in sight, so a press drops
- * its anchor. The hero holds the page's one GO key, so the key here is of the glass.
+ * a dot at a time. It moves for as long as it is in sight, so a press on the
+ * water drops its anchor and stills the sea. The hero holds the page's one GO key, so the key here is of the glass.
  */
 const anchored = ref(false)
 </script>
@@ -47,18 +47,18 @@ const anchored = ref(false)
       </div>
 
       <div class="@container relative pt-14 [--dot:clamp(5px,0.72vw,10px)] lg:pt-20">
+        <!-- Over the whole strip, which stays where it is as the ship goes by. -->
         <button
           type="button"
-          class="sail block w-[calc(var(--dot)*44)] cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-(--ok-lit)"
+          class="absolute inset-0 z-1 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-(--ok-lit) motion-reduce:hidden"
           aria-label="Stop the ship"
           :aria-pressed="anchored"
           @click="anchored = !anchored"
-        >
-          <HomePixels
-            :icon="SHIP"
-            class="block w-full"
-          />
-        </button>
+        />
+        <HomePixels
+          :icon="SHIP"
+          class="sail block w-[calc(var(--dot)*44)]"
+        />
         <!-- The sea: rows of the ship's own pixels, thinner as it deepens, each running back at its own pace. -->
         <div
           class="grid gap-[calc(var(--dot)*0.6)] pb-10 [&>*]:h-[calc(var(--dot)*0.9)]"

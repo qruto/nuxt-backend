@@ -233,9 +233,9 @@
   --ui-border: var(--edge-hi);
 }
 
-/* Bridge: make the `light-dark()` tokens follow Docus's color-mode
-   toggle (the `.dark` / `.light` class on <html>), not just the OS
-   preference, so the header switch drives the whole site. */
+/* Bridge: the `light-dark()` tokens follow the scheme Docus's color mode
+   sets on <html> (`.dark` / `.light`): the operating system's here, and
+   the one a browser test forces. */
 html.dark { color-scheme: dark; }
 html.light { color-scheme: light; }
 
@@ -348,6 +348,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -386,7 +387,7 @@ a, button, summary, [role="button"], label { touch-action: manipulation; }
    block WITH a filename the button sits on the plate, so the plate takes the
    inset; on a block without one it sits on the code, so the `pre` does. */
 div.code-plate { padding-right: 3.25rem; }
-div:not(:has(> .code-plate)) > pre.slot { padding-right: 3.25rem; }
+div:not(:has(> .code-plate)) > pre.lcd-page { padding-right: 3.25rem; }
 
 /* The docs assistant's field over a page. Docus's AssistantFloatingInput
    takes no styling from outside (test/docs/docus-copies.test.ts pins its
@@ -421,7 +422,7 @@ form.pointer-events-none {
 /* ════════════════════════════════════════════════════════════════
    The reader's package manager (shared/pm.ts)
    ----------------------------------------------------------------
-   A converted block renders npm, pnpm, yarn and bun (PmCode.vue), a
+   A converted block renders every manager's form (PmCode.vue), a
    command line its runner in all of them (PmRun.vue) and the header all the
    names (PmMenu.vue); `html[data-pm]`, which the head script sets before
    the first paint, says which one shows, and npm does while it is absent.
@@ -488,29 +489,30 @@ html.qa-contrast :is(.emb-sm, kbd) { text-shadow: none; }
    ----------------------------------------------------------------
    The docs chrome is themed NATIVELY: the parts travel through
    `app.config.ts` `ui.*` slot overrides (design.md §Chrome map: header →
-   bar, search → slot slot-pill, pre → slot, cards → plaque, callouts →
+   bar, pre → lcd lcd-page, cards → plaque, callouts →
    carved, footer → seam …). Raw CSS selectors remain ONLY where Nuxt UI
    exposes no slot: the TOC link ::before layer and kbd. (Inline code
    outside the docs prose is an element default, in the base layer.)
    ════════════════════════════════════════════════════════════════ */
 
-/* Left sidebar + right TOC links. One metaphor: ACTIVE = pressed — the
+/* The sidebar's links, in a `nav`: the assistant's panel is an aside too, and
+   the links in its answers are plain. One metaphor: ACTIVE = pressed — the
    control latches INTO the material; hover = a hairline lift. The link
    ships a `::before` background layer (inset, z-[-1], rounded) we carve.
    The green active label stays crisp on the pressed slot — a signal is
    never engraved. Beside it runs the link's `::after`, a lamp's tube: it
    lights from its middle out under the pointer, and stays lit beside the
    page the reader is on. */
-aside a { transition: color 0.18s var(--ease-out); }
-aside a:hover::before {
+aside nav a { transition: color 0.18s var(--ease-out); }
+aside nav a:hover::before {
   background: var(--surface);
   box-shadow: var(--elev-0);
 }
-aside a.text-primary::before {
+aside nav a.text-primary::before {
   background: var(--sink);
   box-shadow: var(--inset-1);
 }
-aside a::after, [data-menu-item] > a::after {
+aside nav a::after, [data-menu-item] > a::after {
   content: "";
   position: absolute;
   border-radius: 3px;
@@ -519,13 +521,13 @@ aside a::after, [data-menu-item] > a::after {
   opacity: 0;
   transition: scale 0.26s var(--ease-out), opacity 0.16s ease;
 }
-aside li li a::after {
+aside nav li li a::after {
   inset: 4px auto 4px -7px;
   width: 3px;
   scale: 1 0;
 }
-aside a:hover::after { opacity: 0.7; scale: 1 0.5; }
-aside a.text-primary::after { opacity: 1; scale: 1; }
+aside nav a:hover::after { opacity: 0.7; scale: 1 0.5; }
+aside nav a.text-primary::after { opacity: 1; scale: 1; }
 
 /* The docs' tabs, in the header: the same tube, under each. */
 [data-menu-item] > a::after {

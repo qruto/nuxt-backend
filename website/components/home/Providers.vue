@@ -95,7 +95,7 @@ const others = HOME_PROVIDERS.filter(provider => !provider.standard).map(provide
           >
             <span
               class="px text-lg leading-[0.95] sm:text-xl lg:text-2xl"
-              :class="{ 'opacity-45 [--px-glow:none]': !cell.supported }"
+              :class="{ 'opacity-85 [--px-glow:none]': !cell.supported }"
             >{{ cell.text }}</span>
           </td>
         </tr>

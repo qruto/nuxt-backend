@@ -3,7 +3,7 @@ import { START_LOCATION } from 'vue-router'
 import { scrollPlace } from '../utils/scroll-place'
 
 // Nuxt's own scrolls once the loading bar is done, a moment after the view
-// transition (`app.viewTransition`) has taken its picture of the new page: a
+// transition (`experimental.viewTransition`) has taken its picture of the new page: a
 // reader who went back saw its top first, then a jump to where they had
 // been. This one scrolls as the page is in the document, before the picture.
 export default {

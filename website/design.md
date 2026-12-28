@@ -383,7 +383,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `cap` | a maker's logo as a key cap in its own colour (`--cap`), in a socket, as high as any key | — |
 | `hue-green` | the light of a group of services, set as an LED class sets a signal's | `hue-cyan`, `hue-orange`, `hue-pink`, and `hue-red` for what went wrong |
 | `lcd-hue` | a display whose glass is the hue set on it | — |
-| `sail` | a drawing that crosses its screen, a dot at a time, over and over; `aria-pressed` holds it, and it stands still under reduced motion | — |
+| `sail` | a drawing that crosses its screen, a dot at a time, over and over; a key beside it holds it while it is down, and it stands still under reduced motion | — |
 | `swell` | a row of the sea under it, running back by `--run` in `--dots` steps every `--swell` | — |
 | `trace` | a signal that runs along an SVG wire once (`pathLength="1"`) | — |
 | `menu` | a list that opens as a screen: its rows come on one by one, and light under the pointer | — |
@@ -455,7 +455,6 @@ overrides where Nuxt UI has a slot:
 | Docus / Nuxt UI slot | Part |
 | --- | --- |
 | `header.root` | `bar` |
-| `contentSearchButton.base` | `slot` |
 | `pageHeader.title` | `font-display emb` |
 | `prose.h1` · `prose.h2` | `emb` · `emb-sm` with a carved rule |
 | `prose.pre` | `lcd lcd-page` + `code-plate`: code is on a screen, under a metal plate with its file's name |

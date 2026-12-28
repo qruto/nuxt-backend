@@ -25,7 +25,7 @@ import sharp from 'sharp'
 import { MARK_COLORS, MARK_SIZE, markDrawing, markFlat } from '../website/shared/mark.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-/** Under a picture that cannot follow the reader's scheme: the dark screens' ground (assets/css/tokens.css). */
+/** Under a picture that cannot follow the reader's scheme: a dark screen's green, between `--lcd-ground` and `--lcd-foot` (website/assets/css/tokens.css). */
 const GROUND = '#111a14'
 
 function write(file, data) {

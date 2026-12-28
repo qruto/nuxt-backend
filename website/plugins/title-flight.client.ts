@@ -3,13 +3,23 @@
  * there flies into the page's own, and back into its module on the way
  * home. This names the one that flies; Capabilities.vue and
  * assets/css/flights.css draw it. Pages change by a view transition
- * (`app.viewTransition`), so a browser without one just changes the page.
+ * (`experimental.viewTransition`), so a browser without one just changes the page.
  */
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin((nuxtApp) => {
   const flying = useState<string | undefined>('title-flight')
+  function name(path?: string) {
+    flying.value = path
+    document.documentElement.toggleAttribute('data-title-flight', path !== undefined)
+  }
+  let flights = 0
   useRouter().beforeEach(async (to, from) => {
-    flying.value = to.path === '/' ? from.path : from.path === '/' ? to.path : undefined
-    document.documentElement.toggleAttribute('data-title-flight', flying.value !== undefined)
+    flights++
+    name(to.path === '/' ? from.path : from.path === '/' ? to.path : undefined)
     await nextTick()
+  })
+  // Landed: the name comes off, unless the reader has left again since.
+  nuxtApp.hook('page:view-transition:start', ({ finished }) => {
+    const flight = flights
+    finished.catch(() => {}).finally(() => flight === flights && name())
   })
 })

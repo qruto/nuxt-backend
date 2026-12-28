@@ -8,7 +8,7 @@ import { HOME_MCP_TOOLS } from '~~/shared/home'
 type Write = typeof HOME_MCP_TOOLS.writes[number]
 const ASKS: Record<Write, string> = {
   fix: 'Add the missing files?',
-  upgrade: 'Rewrite the names this release changed?',
+  upgrade: 'Repair the setup and move your data?',
   env_push: 'Copy these variables to the deployment?',
 }
 const TOOLS = [...HOME_MCP_TOOLS.writes, ...HOME_MCP_TOOLS.reads]
@@ -26,6 +26,12 @@ function call(name: string) {
   tool.value = name
   answer.value = undefined
 }
+const keys = useTemplateRef<HTMLElement>('keys')
+/** The two answers go once one is given, so the focus returns to the tool's key. */
+function decide(yes: boolean) {
+  answer.value = yes
+  keys.value?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -33,12 +39,14 @@ function call(name: string) {
     <div
       class="lcd grid min-h-56 content-between gap-5 p-5"
       :class="state.tone"
-      role="status"
     >
       <p class="flex items-center gap-2.5 font-mono text-sm text-(--lcd-ink)">
         <span class="pxled" />{{ tool }}
       </p>
-      <p class="grid gap-2">
+      <p
+        class="grid gap-2"
+        role="status"
+      >
         <span class="px text-3xl leading-[0.95] text-balance">{{ state.title }}</span>
         <span class="text-sm text-(--lcd-ink)">{{ state.body }}</span>
       </p>
@@ -49,16 +57,17 @@ function call(name: string) {
         <button
           type="button"
           class="k k-xs k-go"
-          @click="answer = true"
+          @click="decide(true)"
         >Allow</button>
         <button
           type="button"
           class="k k-xs"
-          @click="answer = false"
+          @click="decide(false)"
         >Not now</button>
       </span>
     </div>
     <div
+      ref="keys"
       class="flex content-start flex-wrap gap-2 px-4 pt-1"
       role="group"
       aria-label="Tools to call"

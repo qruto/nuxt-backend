@@ -24,9 +24,12 @@ function clear() {
   typed.value = ''
   said.value = ''
 }
+const bank = useTemplateRef<HTMLElement>('bank')
 function signOut() {
   clear()
   said.value = 'Signed out.'
+  // Its key goes with the page it is on: the focus moves to the first digit.
+  bank.value?.querySelector('button')?.focus({ preventScroll: true })
 }
 /** Whether the code is typing itself, on the way in. */
 let playing = false
@@ -168,6 +171,7 @@ usePlayOnce(root, {
       </Lcd>
       <template #keys>
         <div
+          ref="bank"
           class="bank grid-flow-row! grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.5fr)]"
           role="group"
           aria-label="Type any code, or use a passkey"

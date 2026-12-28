@@ -82,9 +82,6 @@ export default defineNuxtConfig({
   },
   devtools: { enabled: true },
   app: {
-    // A cross-fade between pages. Nuxt skips it under
-    // `prefers-reduced-motion: reduce`.
-    viewTransition: true,
     head: {
       meta: [
         { name: 'color-scheme', content: 'light dark' },
@@ -270,6 +267,10 @@ export default defineNuxtConfig({
   // after Tailwind + Nuxt UI), so it isn't listed in `css` to avoid a double import.
   // Sonda reads source maps to report true post-minify/tree-shake sizes.
   sourcemap: { client: analyze },
+  // A cross-fade between pages, and a title's flight (plugins/title-flight.client.ts).
+  // `app.viewTransition` alone adds no plugin. Nuxt skips it under
+  // `prefers-reduced-motion: reduce`.
+  experimental: { viewTransition: true },
   compatibilityDate: '2026-10-14',
   telemetry: false,
   // The playground is Panels in its own shell (layouts/panels.vue, the

@@ -7,7 +7,9 @@
 // first search: their table of generated sections (shared/docs-routes.ts)
 // would otherwise sit in every page's initial JavaScript. It offers no
 // theme: the scheme is the operating system's. It opens as a screen, and the
-// one in the header flies into it (assets/css/flights.css).
+// one in the header flies into it (assets/css/flights.css). Nuxt UI's own
+// transition is off: a closing dialog waits for its animation to end, and
+// none runs while the browser holds the page for the flight.
 import type { ContentNavigationItem, PageCollections } from '@nuxt/content'
 import { promiseTimeout, useTimeoutFn } from '@vueuse/core'
 
@@ -99,10 +101,11 @@ const links = computed(() => useFts
     :links="links"
     :navigation="navigation"
     :color-mode="false"
+    :transition="false"
     placeholder="Search the docs"
     :ui="{
       modal: 'search-screen lcd lcd-page menu [--lcd-cast:0_24px_60px_light-dark(rgb(13_38_32/0.14),rgb(0_0_0/0.45))] fixed! top-3 -translate-y-0! origin-top will-change-transform sm:top-[9dvh] divide-(--ok-lit)/18',
-      input: 'h-16 [&>input]:h-16 [&>input]:font-(family-name:--font-lcd) [&>input]:text-2xl [&>input]:font-bold [&>input]:tracking-[0.04em] [&>input]:text-(--ok-lit) [&>input]:caret-(--ok-lit) [&>input]:placeholder:text-(--ok-lit)/55',
+      input: 'h-16 [&>input]:h-16 [&>input]:font-(family-name:--font-lcd) [&>input]:text-2xl [&>input]:font-bold [&>input]:tracking-[0.04em] [&>input]:text-(--ok-lit) [&>input]:caret-(--ok-lit) [&>input]:placeholder:text-(--ok-lit)/75',
       label: 'stamp text-(--lcd-ink)!',
       itemLabel: 'text-base',
     }"

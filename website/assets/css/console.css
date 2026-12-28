@@ -857,7 +857,8 @@
 
 /* A drawing that crosses its screen again and again, a dot at a time, in a
    parent that is a container. It starts part of the way over (`--at`), and
-   stands in the middle under reduced motion. `aria-pressed` holds it. */
+   stands in the middle under reduced motion. A key beside it holds it while
+   it is down (`aria-pressed`), and the sea with it. */
 @utility sail {
   translate: calc(50cqw - 50%) 0;
 
@@ -865,7 +866,7 @@
     animation: sail 46s steps(184) var(--at, -17s) infinite;
   }
 
-  &[aria-pressed='true'] { animation-play-state: paused; }
+  [aria-pressed='true'] ~ & { animation-play-state: paused; }
 }
 
 @keyframes sail {
@@ -879,6 +880,8 @@
   @media (prefers-reduced-motion: no-preference) {
     animation: swell var(--swell, 3s) steps(var(--dots, 7)) infinite;
   }
+
+  [aria-pressed='true'] ~ * > & { animation-play-state: paused; }
 }
 
 @keyframes swell {

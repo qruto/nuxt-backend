@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { contrast, designDoc, measure, readTokens, resolve, unscopedBridges, withTable } from '../../scripts/design-contrast.mjs'
 import { CODE_GROUND, codeInk } from '../../website/shiki-themes'
 import { THEME_COLOR } from '../../website/shared/theme-color'
+import { read } from './helpers'
 
 // The site's text contrast, measured on the values its stylesheets declare
 // (scripts/design-contrast.mjs). A token edit that drops a pair below its
@@ -36,6 +37,9 @@ describe('the browser chrome', () => {
   it('takes the page ground as its theme-color in both schemes', () => {
     expect(THEME_COLOR.light).toBe(resolve(tokens, '--bg', 'light'))
     expect(THEME_COLOR.dark).toBe(resolve(tokens, '--bg', 'dark'))
+    // An installed site has one title bar and one splash screen for both.
+    const manifest = JSON.parse(read('website/public/site.webmanifest'))
+    expect(manifest).toMatchObject({ theme_color: THEME_COLOR.dark, background_color: THEME_COLOR.light })
   })
 })
 
@@ -53,5 +57,12 @@ describe('code', () => {
         expect(contrast(ink, resolve(tokens, glass, theme)!), `${role} on ${glass}`).toBeGreaterThanOrEqual(4.5)
       }
     }
+  })
+
+  // The button is laid over the block: the glass has to be the class app.css looks for.
+  it('keeps its first line clear of the copy button', () => {
+    const glass = /^div:not\(:has\(> \.code-plate\)\) > pre\.([\w-]+) \{ padding-right/m.exec(read('website/app.css'))?.[1]
+    expect(glass).toBeDefined()
+    expect(read('website/app.config.ts')).toMatch(new RegExp(`\\bpre: \\{ slots: \\{ base: '[^']*\\b${glass}\\b[^']*', header: 'code-plate'`))
   })
 })

@@ -1,7 +1,7 @@
 // THE PACKAGE MANAGER A READER RUNS. The docs write every command the way
 // npm spells it; the build turns each bash block it can convert into one that
 // carries every other package manager's form too (shared/pm-blocks.ts),
-// and the reader picks one in the header, the drawer or on any block
+// and the reader picks one in the header or the drawer
 // (components/PmChoice.vue). What this file holds:
 //
 // - the converter: an npm-form command line to each package manager's, or

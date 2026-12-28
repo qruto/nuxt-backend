@@ -70,7 +70,7 @@ export function homeConsole(capability: string, from: readonly shared.ConsoleRun
   const quiet = (run: shared.ConsoleRun) => run.lines.every(line => line.status === 'pass')
   const runs = from.filter(run => run.capability === capability || quiet(run))
     .sort((a, b) => Number(b.capability === capability) - Number(a.capability === capability))
-  const root = component('website/components/home/Doctor.vue', { ...npm.modules, '~~/shared/console': { ...shared, CONSOLE_RUNS: runs }, '~~/shared/home': home, '~~/shared/pixels': pixels }, npm.globals)
+  const root = component('website/components/home/Doctor.vue', { ...npm.modules, '~~/shared/console': { ...shared, CONSOLE_RUNS: runs }, '~~/shared/home': home, '~~/shared/pixels': pixels }, { ...npm.globals, usePlayOnce: () => ({ stop: () => {} }), prefersStill: () => true })
   return { root, components: { ...parts(), HomeSectionHead: component('website/components/home/SectionHead.vue'), HomePixels: vue.defineComponent(() => () => vue.h('svg')), HomeCommandLine: vue.defineComponent({ props: { command: String }, setup: props => () => vue.h('code', props.command) }) } }
 }
 
