@@ -106,6 +106,12 @@ const helper = ai.chat({
 
 const moderated = ai.chat({ name: 'moderated', meter: 'credits', cost: 5, moderate: true })
 
+// A price list that forgot a model: the app's own `finalize` throws.
+const unpriced = { estimate: 20, finalize: () => {
+  throw new Error('No price for this model.')
+} }
+const unpricedChat = ai.chat({ name: 'unpriced', meter: 'credits', cost: unpriced })
+
 const guide = ai.chat({ name: 'guide', billTo: 'app', model: 'openai/gpt-5-mini', instructions: 'You answer questions about this app.' })
 
 // A metered action and a stream, each settled at what the model reported, as the job queue's steps are.
@@ -131,6 +137,13 @@ const story = ai.stream({
     return null
   },
 })
+const unpricedStory = ai.stream({
+  name: 'unpriced-story',
+  meter: 'credits',
+  cost: unpriced,
+  args: {},
+  handler: async (_ctx, _args, { append }) => append('Once upon a time'),
+})
 const http = httpRouter()
 http.route({ path: '/ai/stream', method: 'POST', handler: ai.httpHandler })
 
@@ -152,9 +165,10 @@ const testApp = backendTest(defineSchema({}), {
   './chat.js': () => Promise.resolve(helper),
   './guide.js': () => Promise.resolve(guide),
   './moderated.js': () => Promise.resolve(moderated),
+  './unpriced.js': () => Promise.resolve(unpricedChat),
   './knowledge.js': () => Promise.resolve(knowledge),
   './help.js': () => Promise.resolve({ publishArticle }),
-  './writing.js': () => Promise.resolve({ summarize, startStory: story.start }),
+  './writing.js': () => Promise.resolve({ summarize, startStory: story.start, startUnpriced: unpricedStory.start }),
   './http.js': () => Promise.resolve({ default: http }),
   './down.js': () => Promise.resolve({ failingDelete }),
 })
@@ -171,6 +185,7 @@ const chatRefs = (module: string) => ({
 const chat = chatRefs('chat')
 const app = chatRefs('guide')
 const checked = chatRefs('moderated')
+const forgotten = chatRefs('unpriced')
 const library = {
   documents: makeFunctionReference<'query', { paginationOpts: typeof firstPage }, Page<{ id: string, title: string, status: string, addedBy: string }>>('knowledge:documents'),
   add: makeFunctionReference<'mutation', { title: string, text?: string, storageId?: string, key?: string }, string>('knowledge:add'),
@@ -206,6 +221,7 @@ async function costsToday(t: App): Promise<Costs> {
 const writing = {
   summarize: makeFunctionReference<'action', { text: string, fail?: boolean }, string>('writing:summarize'),
   startStory: makeFunctionReference<'action', { prompt: string }, { streamId: string }>('writing:startStory'),
+  startUnpriced: makeFunctionReference<'action', Record<string, never>, { streamId: string }>('writing:startUnpriced'),
 }
 
 async function refusal(call: Promise<unknown>) {
@@ -447,6 +463,26 @@ describe('a chat the workspace pays for', () => {
     expect(await refusal(ada.mutation(chat.send, { text: 'Too dear' }))).toMatchObject({ code: 'insufficient_credits', data: { balance: 5, need: 20 } })
     expect(await ada.query(chat.threads, {})).toEqual([])
     expect(await balanceOf(t, ada.workspaceId!)).toBe(5)
+  })
+
+  test('a reply or a stream whose finalize throws is kept, and charged its estimate', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const threadId = await ada.mutation(forgotten.send, { text: 'A fox' })
+    await drain(t)
+    expect((await thread(ada, threadId, forgotten)).at(-1)).toMatchObject({ role: 'assistant', status: 'done' })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(80)
+
+    const { streamId } = await ada.action(writing.startUnpriced, {})
+    const response = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    expect(await response.text()).toBe('Once upon a time')
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(60)
+
+    expect(provider.charges.map(charge => charge.finalAmount)).toEqual([20, 20])
+    expect(error.mock.calls.filter(([line]) => String(line).includes('ai.cost_finalize_failed'))).toHaveLength(2)
   })
 
   test('a reply that fails releases the whole reservation and reads failed', async () => {

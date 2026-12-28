@@ -323,6 +323,27 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
     expect(error).toHaveBeenCalledWith(expect.stringContaining('is not an amount of zero or more — charging the 500 credits reserved'))
     error.mockRestore()
   })
+
+  it('returns the result and charges the reservation when finalize throws', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { billing, ai } = finalizedAi()
+    const action = ai.meteredAction({
+      meter: 'credits',
+      cost: { estimate: 500, finalize: () => { throw new Error('no price for this model') } },
+      args: {},
+      returns: v.string(),
+      handler: async () => 'done',
+    })
+    const ctx = identityCtx()
+
+    await expect(invoke(action, ctx, {})).resolves.toBe('done')
+
+    expect(finalizeCall(ctx)?.finalAmount).toBe(500)
+    expect(billing.releaseSpend).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('ai.cost_finalize_failed'), expect.objectContaining({ message: 'no price for this model' }))
+    error.mockRestore()
+  })
+
   it('clamps a final amount above the reservation — the estimate is the ceiling', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { ai } = finalizedAi()
