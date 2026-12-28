@@ -65,7 +65,7 @@ describe('<OnboardingFlow>', () => {
     await wrapper.find('[data-onboarding="input-email"]').setValue('grace@example.com')
     await wrapper.find('[data-onboarding="invite"]').trigger('submit')
     await flushPromises()
-    expect(backend.callsTo('organization.inviteMember')).toEqual([{ email: 'grace@example.com', role: 'member', organizationId: undefined }])
+    expect(backend.callsTo('organization.inviteMember')).toEqual([{ email: 'grace@example.com', role: 'member', organizationId: 'ws-1' }])
     expect(wrapper.find('[data-onboarding="invited"]').text()).toBe('grace@example.com')
     expect(wrapper.find('[data-onboarding="teammates"] [data-onboarding="status"]').text()).toBe('Invitation sent to grace@example.com.')
     expect(backend.callsTo('backend:completeOnboarding')).toEqual([])

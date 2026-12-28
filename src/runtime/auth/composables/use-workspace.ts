@@ -4,6 +4,7 @@ import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf, getBackendError } from '../../core/utils/backend-error'
 import { useAccountReads } from '../utils/account-reads'
+import { useActiveWorkspace } from '../utils/active-workspace'
 import { useAuthRead } from '../utils/auth-read'
 import { useAuthSession } from '../utils/auth-session'
 import { useLabels } from '../../core/composables/use-labels'
@@ -83,7 +84,8 @@ export interface UseWorkspaceReturn {
   /**
    * Switch the active workspace. Refreshes the backend token (the active
    * workspace rides on its claims) and re-authenticates the live connection,
-   * so all workspace-scoped queries re-run against the new workspace.
+   * so all workspace-scoped queries re-run against the new workspace. The
+   * browser's other tabs share the session and follow.
    */
   setActive: (workspaceId: string) => Promise<void>
   /** Create a workspace (users can own several); it becomes the active one. Resolves with it. */
@@ -189,7 +191,8 @@ export function useWorkspace(): UseWorkspaceReturn {
   const list = useAuthRead(client, 'useListOrganizations')
   const active = useAuthRead(client, 'useActiveOrganization')
   const activeMember = useAuthRead(client, 'useActiveMember')
-  const { own, isReading } = useAccountReads(auth, () => Promise.all([list.value.refetch(), active.value.refetch(), activeMember.value.refetch()]))
+  const refetch = () => Promise.all([list.value.refetch(), active.value.refetch(), activeMember.value.refetch()])
+  const { own, isReading } = useAccountReads(auth, refetch)
 
   const signedOut = computed(() => !auth.isLoading.value && !auth.isAuthenticated.value)
   const actions = useActions({ signedOut: () => signedOut.value })
@@ -219,8 +222,13 @@ export function useWorkspace(): UseWorkspaceReturn {
     convex.setAuth(auth.fetchAccessToken)
   }
 
+  // The session is one for every tab: a switch in another moves this one too,
+  // or its header would name one workspace and its queries answer for the other.
+  const movedTo = useActiveWorkspace(auth, () => Promise.all([refetch(), refreshWorkspaceClaim()]))
+
   const switchTo = async (workspaceId: string): Promise<void> => {
     unwrapAuth(await client.organization.setActive({ organizationId: workspaceId }))
+    movedTo(workspaceId)
     await refreshWorkspaceClaim()
   }
 
@@ -249,6 +257,7 @@ export function useWorkspace(): UseWorkspaceReturn {
     // both change the token claim, so re-authenticate like setActive does.
     create: args => run(async () => {
       const created = unwrapAuth<Workspace & { members?: unknown }>(await client.organization.create(args))
+      movedTo(created.id)
       await refreshWorkspaceClaim()
       const { members: _members, ...workspace } = created
       return workspace
@@ -258,8 +267,10 @@ export function useWorkspace(): UseWorkspaceReturn {
       if (!target) throw new Error('[nuxt-backend] No workspace to rename: pass its id, or set an active workspace.')
       unwrapAuth(await client.organization.update({ data: { name: name.trim() }, organizationId: target }))
     }),
+    // Each action names the workspace on screen: without an id the server
+    // takes the session's, which another tab may just have changed.
     invite: ({ email, role = 'member', workspaceId }) => run(async () =>
-      invitationOf(unwrapAuth<WorkspaceInvitation & UpstreamRow>(await client.organization.inviteMember({ email, role: role as 'member', organizationId: workspaceId })))),
+      invitationOf(unwrapAuth<WorkspaceInvitation & UpstreamRow>(await client.organization.inviteMember({ email, role: role as 'member', organizationId: workspaceId ?? active.value.data?.id })))),
     leave: workspaceId => run(async () => {
       const target = workspaceId ?? active.value.data?.id
       if (!target) throw new Error('[nuxt-backend] No workspace to leave: pass its id, or set an active workspace.')
@@ -267,20 +278,22 @@ export function useWorkspace(): UseWorkspaceReturn {
       await refreshWorkspaceClaim()
     }),
     updateMemberRole: (memberId, role) => run(async () => {
-      unwrapAuth(await client.organization.updateMemberRole({ memberId, role }))
+      unwrapAuth(await client.organization.updateMemberRole({ memberId, role, organizationId: active.value.data?.id }))
     }),
     removeMember: memberId => run(async () => {
-      unwrapAuth(await client.organization.removeMember({ memberIdOrEmail: memberId }))
+      unwrapAuth(await client.organization.removeMember({ memberIdOrEmail: memberId, organizationId: active.value.data?.id }))
     }),
     // Accepting adds a membership (a claim-relevant change) — refresh the
     // claim like the other membership changes do.
     acceptInvitation: (invitationId, options) => run(async () => {
       const member = memberOf(unwrapAuth<{ member: WorkspaceMember & UpstreamRow }>(await client.organization.acceptInvitation({ invitationId })).member)
+      // Better Auth makes the joined workspace the session's active one.
+      movedTo(member.workspaceId)
       await refreshWorkspaceClaim()
       if (options?.activate && member.workspaceId) {
         // The invitation is accepted either way: a failed switch is the
         // person's to retry, not a reason to report the join as failed.
-        await runAction(() => switchTo(member.workspaceId!), { background: true, silent: true }).catch(() => undefined)
+        await runAction(() => switchTo(member.workspaceId), { background: true, silent: true }).catch(() => undefined)
       }
       return member
     }),
