@@ -517,13 +517,29 @@ describe('receiving', () => {
       expect(logged(warn, 'email.inbound_rejected')).toEqual([expect.stringContaining('reason dmarc')])
     })
 
+    test('has the provider deliver forwarded mail again when it would not say whose inbox it is', async () => {
+      threadBody('Why was I charged twice?')
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      // An isolate remembers the inbox's id once it has it, so this is the file's first event that asks for it.
+      // The mail reached the inbox through a forward, so the event names the inbox by its id alone.
+      const event = inboxEvent({ to: ['inbox-1@forward.example'] })
+      sdk.inboxGet.mockResolvedValueOnce({ data: null, error: { name: 'rate_limit_exceeded', message: 'slow down', statusCode: 429 } })
+      await expect(post('inbox.email.received', event)).rejects.toThrow('slow down')
+      sdk.inboxGet.mockResolvedValue({ data: { id: 'inbox_1' }, error: null })
+      accepted(await post('inbox.email.received', event))
+      const admin = await asUser(t, { role: 'admin' })
+      expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'support', text: 'Why was I charged twice?' })])
+    })
+
     test('ignores another inbox\'s mail, and mail it sent itself', async () => {
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {})
       threadBody('Hello.')
-      sdk.inboxGet.mockResolvedValue({ data: { id: 'inbox_other' }, error: null })
-      await post('inbox.email.received', inboxEvent({ to: ['sales@panels.example'] }))
+      sdk.inboxGet.mockResolvedValue({ data: { id: 'inbox_1' }, error: null })
+      await post('inbox.email.received', { ...inboxEvent({ to: ['sales@panels.example'] }), inbox_id: 'inbox_2' })
       await post('inbox.email.received', { ...inboxEvent({ id: 'ie_3' }), email: { ...inboxEvent().email, id: 'ie_3', direction: 'outbound' } })
       const admin = await asUser(t, { role: 'admin' })
       expect((await admin.query(inboxOf, {}))!.rows).toEqual([])
+      expect(logged(info, 'email.inbox_other')).toHaveLength(1)
     })
 
     test('hands the thread of a contact message back to its row, which an administrator can answer', async () => {

@@ -265,6 +265,9 @@ function providerClient(): Resend {
 /** An error the provider answered with, as its status. */
 const isNotFound = (error: { name?: string, statusCode?: number | null } | null | undefined): boolean => error?.name === 'not_found' || error?.statusCode === 404
 
+/** The provider refused a call: thrown in the webhook, it answers 500 and the provider delivers the event again. */
+const refused = (error: { message: string } | null | undefined): Error => backendError('unavailable', { service: 'email', reason: 'provider_refused' }, `[nuxt-backend] Resend: ${error?.message ?? 'no message'}`)
+
 /** The inbox ids of support addresses, for the isolate's life: an address keeps its id. */
 const inboxIds = new Map<string, string>()
 
@@ -443,7 +446,7 @@ export function createInbound(deps: InboundDeps) {
       logBackend('warn', 'email.inbox_unread', `${what} could not be read from the email provider; it is gone.`)
       return null
     }
-    throw backendError('unavailable', { service: 'email', reason: 'provider_refused' }, `[nuxt-backend] Resend: ${answer.error?.message ?? 'no message'}`)
+    throw refused(answer.error)
   }
 
   /** A recipient a reply address leads to: its token's owner, when the sender is that person and the account may still post. */
@@ -546,13 +549,14 @@ export function createInbound(deps: InboundDeps) {
     }
   }
 
-  /** The id of the support inbox, for an event that names the inbox by id and not by address. */
+  /** The id of the support inbox, for an event that names the inbox by id and not by address; `null` when the provider holds no such inbox. Any other refusal throws, so the provider delivers the event again. */
   async function supportInboxId(client: Resend): Promise<string | null> {
     if (!support) return null
     const known = inboxIds.get(support)
     if (known) return known
-    const { data } = await client.inboxes.get(support)
+    const { data, error } = await client.inboxes.get(support)
     if (data) inboxIds.set(support, data.id)
+    else if (!isNotFound(error)) throw refused(error)
     return data?.id ?? null
   }
 
@@ -600,7 +604,7 @@ export function createInbound(deps: InboundDeps) {
     if (!support || !email?.id || !data.thread_id || email.direction !== 'inbound') return
     if (!sender) return reject('dmarc')
     const client = providerClient()
-    if (!await isOurs(client, data)) return
+    if (!await isOurs(client, data)) return logBackend('info', 'email.inbox_other', 'Mail for another inbox of the email provider\'s account was left there: it is not the support inbox this deployment names.')
     // Every message spends the deployment's limit before it costs a read at the provider, the copies this deployment sent included.
     if (!await withinDeployment(ctx, 1)) return reject('rate_limited')
     const body = readOr(await client.inboxes.threads.emails.get({ emailAddress: support, threadId: data.thread_id, emailId: email.id }), 'A support inbox email')
@@ -661,7 +665,7 @@ export function createInbound(deps: InboundDeps) {
       // The same reply to the same message goes out once, however often the call is retried: the provider answers a repeat with the first send.
       const idempotencyKey = `nuxt-backend:inbox-reply:${kind}:${id}:${await sha256Hex(reply)}`
       const { error } = await providerClient().inboxes.threads.emails.reply({ emailAddress: support, threadId: target.threadId, emailId: target.inboxEmailId, text: reply }, { idempotencyKey })
-      if (error) throw backendError('unavailable', { service: 'email', reason: 'provider_refused' }, `[nuxt-backend] Resend: ${error.message}`)
+      if (error) throw refused(error)
       await ctx.runMutation(component().markReplied, { kind, id, by: adminId })
       return null
     },

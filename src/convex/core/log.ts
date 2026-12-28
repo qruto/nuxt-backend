@@ -42,6 +42,7 @@ export const LOG_CODES = {
   'email.lifecycle_unstarted': 'A new account\'s sign-up did not reach the lifecycle flows (defineBackend({ email: { lifecycle } })): none of the sign-up flows started for it, and the packaged welcome email went instead.',
   'email.lifecycle_failed': 'A billing event did not reach the lifecycle flows (it starts or stops them); the event is recorded, and the flows it would have started do not run for it.',
   'email.event_unsent': 'An event (a lifecycle flow\'s, or one `email.automations.track` sent) failed at the email provider: refused, still rate-limited after a few tries, or its answer lost. It is not sent again, so the automation listening for it starts at most once, and may not have started.',
+  'email.inbox_other': 'Mail arrived in an inbox of the email provider\'s account that is not the support inbox this deployment names (`email.inbound.support`): it stays in that inbox, and the Inbox tab does not list it.',
   'email.suppression_refused': 'The email provider refused to lift a suppression from the admin console: the key may be restricted to sending, which cannot call its suppressions API. The provider\'s words are in the log.',
   'webhook.replay_refused': 'A provider refused to send a webhook delivery again from the admin console or DevTools; the administrator sees the refusal, and the provider\'s words are in the log.',
   'auth.new_device_unrecorded': 'A sign-in\'s device could not be checked against the account\'s known devices; the sign-in went through, and no new-device alert was recorded for it.',
