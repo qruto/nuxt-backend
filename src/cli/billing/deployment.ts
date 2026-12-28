@@ -99,8 +99,9 @@ async function deployedBillingEnvironment(rootDir: string, prod: boolean, envNam
   return environment === null ? null : billingEnvironment(environment)
 }
 
-const CLOUD_URL = /^https:\/\/([a-z0-9-]+)\.convex\.cloud\/?$/
-const CLOUD_SITE_URL = /^https:\/\/([a-z0-9-]+)\.convex\.site(?:[/?#]|$)/
+// The deployment's slug, with its region's label where the host has one (`happy-otter-123.eu-west-1`).
+const CLOUD_URL = /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)?)\.convex\.cloud\/?$/
+const CLOUD_SITE_URL = /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)?)\.convex\.site(?:[/?#]|$)/
 
 /**
  * How output names the deployment written: `deployment happy-otter-123` for

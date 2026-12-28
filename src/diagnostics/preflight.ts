@@ -110,7 +110,7 @@ export function billingWebhookSecretHint(prod?: boolean): string {
   const command = prod === undefined
     ? '`npx nuxt-backend billing sync` (with `--prod` for production)'
     : `\`npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}\``
-  return `Run ${command}: it creates the provider webhook for /billing/events and stores its secret on the deployment, never printed.`
+  return `Run ${command}: it creates the provider webhook for /billing/events and stores its secret on the deployment, never printed. Stripe shows the secret of an endpoint that exists already in its dashboard alone: copy it from there with \`npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET\`.`
 }
 
 /**

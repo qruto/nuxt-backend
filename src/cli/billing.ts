@@ -290,6 +290,7 @@ async function writeGenerated(rootDir: string, environment: Environment, provide
 type GoingAhead = Exclude<WebhookPlan, { refusal: string }>
 
 interface SecretContext {
+  provider: BillingProviderName
   force: boolean
   prod: boolean
   /** The deployment written, as output names it. */
@@ -322,8 +323,8 @@ async function settleWebhook(rootDir: string, plan: GoingAhead, { result, dryRun
     return { url: null, action: 'skipped', secret: 'none', note: plan.skip }
   }
   const entry = result.log.find(item => item.kind === 'webhook')
-  // Not created (see webhookSyncOptions): the deployment keeps its own.
-  if (entry?.action === 'warn') return { url: plan.url, action: 'skipped', secret: 'kept', note: entry.note ?? '' }
+  // Not created (see webhookSyncOptions): the deployment keeps its own. Creem's is made by hand, and none is looked for.
+  if (entry?.action === 'warn') return { url: plan.url, action: 'skipped', secret: context.provider === 'creem' ? 'none' : 'kept', note: entry.note ?? '' }
   if (dryRun) return { url: plan.url, action: entry?.action === 'exists' || entry?.action === 'would-update' ? entry.action : 'would-create', secret: 'none' }
   if (!result.webhook) return { url: plan.url, action: 'skipped', secret: 'none', note: 'the provider sync reported no endpoint' }
   return storeEndpointSecret(rootDir, plan, result.webhook, { ...context, updated: entry?.action === 'updated' }, deps, print)
@@ -333,9 +334,11 @@ async function settleWebhook(rootDir: string, plan: GoingAhead, { result, dryRun
  * Store an endpoint's secret on the deployment, through the env push engine
  * (on `convex env set`'s stdin). A deployment that already holds one keeps it
  * unless `--force` says otherwise. A secret that cannot be stored is not
- * lost: the provider reports it on every read, so the next run stores it.
+ * lost: Polar and Dodo report it to the next run, which stores it, and
+ * Stripe, which reveals it to the API only as it makes the endpoint, shows
+ * it in its dashboard.
  */
-async function storeEndpointSecret(rootDir: string, plan: { url: string, secretSet: boolean }, endpoint: ProvisionedWebhook, { force, prod, where, updated }: SecretContext & { updated: boolean }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['webhook']> {
+async function storeEndpointSecret(rootDir: string, plan: { url: string, secretSet: boolean }, endpoint: ProvisionedWebhook, { provider, force, prod, where, updated }: SecretContext & { updated: boolean }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['webhook']> {
   const { url } = plan
   const action = endpoint.created ? 'created' : updated ? 'updated' : 'exists'
   if (!endpoint.created && plan.secretSet && !force) {
@@ -349,7 +352,10 @@ async function storeEndpointSecret(rootDir: string, plan: { url: string, secretS
     return { url, action, secret: 'stored' }
   }
   const setByHand = `\`npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET\` asks for it — copy it from the provider dashboard (Webhooks → the endpoint)`
-  const note = `its secret could not be stored on ${where} (${error}). Run billing sync again once that is fixed — it finds the endpoint and stores the secret — or set it yourself: ${setByHand}`
+  const remedy = provider === 'stripe'
+    ? `Stripe reveals it to billing sync only as it makes the endpoint, so set it yourself: ${setByHand}`
+    : `Run billing sync again once that is fixed — it finds the endpoint and stores the secret — or set it yourself: ${setByHand}`
+  const note = `its secret could not be stored on ${where} (${error}). ${remedy}`
   print(`[nuxt-backend] Webhook endpoint ${endpoint.created ? 'created' : 'found'}, but ${note}.`)
   return { url, action, secret: 'not-stored', note }
 }
@@ -442,7 +448,7 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
   const dryRun = options.dryRun === true
   if (prod && !dryRun) await deps.confirm?.()
   await refuseBeforeResync(rootDir, inputs, dryRun, deps)
-  const context: SecretContext = { force: options.force === true, prod, where: deploymentLabel(deployment.url, prod) }
+  const context: SecretContext = { provider, force: options.force === true, prod, where: deploymentLabel(deployment.url, prod) }
   print(`[nuxt-backend] billing sync → ${provider} ${environment} (${deployment.url ? context.where : 'deployment not readable'})${dryRun ? ' — dry run' : ''}`)
 
   const result = await pushCatalog({ rootDir, provider, environment, accessToken, dryRun, adopt, ...webhookSyncOptions(plan, context) }, inputs, deps)

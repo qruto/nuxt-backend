@@ -171,6 +171,23 @@ describe('billing sync — the webhook secret', () => {
     expect(output()).toContain('`npx convex env set BILLING_WEBHOOK_SECRET` asks for it')
     expect(output()).toContain('Run billing sync again')
     expect(output()).not.toMatch(/BILLING_WEBHOOK_SECRET <secret>/)
+  it('sends nobody back to billing sync for a Stripe secret, which Stripe reveals only as it makes the endpoint', async () => {
+    const syncAdapter = vi.fn(async (_catalog: unknown, options: BillingSyncOptions): Promise<BillingSyncResult> =>
+      ({ log: [{ action: 'exists', kind: 'webhook', key: options.webhookUrl!, id: 'we_1' }], ids: { products: {}, meters: {} }, webhook: { id: 'we_1', secret: undefined, created: false } }))
+    const { exitCode } = await sync(rootDir, {}, deps({ syncAdapter, deployment: { billingProvider: 'stripe' } }))
+    expect(exitCode).toBe(1)
+    expect(output()).toContain('`npx convex env set BILLING_WEBHOOK_SECRET` asks for it')
+    expect(output()).not.toContain('Run billing sync again')
+  })
+
+  it('refuses an endpoint on one regional deployment whose secret would land on another', async () => {
+    const steps = deps({ deployment: { url: 'https://calm-lynx-7.eu-west-1.convex.cloud' } })
+    const refused = await sync(rootDir, { webhook: 'https://happy-otter-123.eu-west-1.convex.site/billing/events' }, steps)
+    expect(refused.exitCode).toBe(2)
+    expect(output()).toContain('is deployment happy-otter-123.eu-west-1\'s, but its secret would be stored on calm-lynx-7.eu-west-1')
+    expect(steps.sync).not.toHaveBeenCalled()
+  })
+
     expect(output()).not.toContain(SECRET)
   })
 
