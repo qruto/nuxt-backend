@@ -4,10 +4,14 @@
 // `x-vercel-ip-*`, which the auth proxy forwards). A request that reaches the
 // deployment some other way can send any header it likes, so nothing it
 // says reaches an email as it came: the device is one of a few known names,
-// the place letters only, the time zone one the runtime knows.
+// the country one the runtime names, the time zone one it knows. The city is
+// text, so it is read only from a request the app's server signed
+// (clientAddressPlugin), and only when it is shaped like a city's name.
 
 import type { RequestOrigin } from '../email/templates.js'
 import { preferredLocale } from '../core/locale.js'
+import { cityName } from '../core/place.js'
+import { CLIENT_IP_HEADER } from '../core/proof.js'
 
 /** Browsers by the token their user agent carries, most specific first: Edge and Opera also say Chrome. */
 const BROWSERS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -32,17 +36,15 @@ function firstMatch(table: ReadonlyArray<readonly [RegExp, string]>, value: stri
   return table.find(([pattern]) => pattern.test(value))?.[1]
 }
 
-/** A city as a geolocation header names it (URL-encoded on Vercel): letters, marks, spaces, dots, apostrophes and hyphens, or nothing. */
+/** A city as a geolocation header names it (URL-encoded on Vercel), or nothing. */
 function cityOf(raw: string | null): string | undefined {
   if (!raw) return undefined
-  let city: string
   try {
-    city = decodeURIComponent(raw).trim()
+    return cityName(decodeURIComponent(raw))
   }
   catch {
     return undefined
   }
-  return /^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,59}$/u.test(city) ? city : undefined
 }
 
 /** A country as an ISO 3166-1 alpha-2 code, or nothing. */
@@ -78,9 +80,13 @@ function deviceOf(agent: string): RequestOrigin['device'] {
   return browser || os ? { ...(browser ? { browser } : {}), ...(os ? { os } : {}) } : undefined
 }
 
-/** The city and country the host's geolocation names, each left out when unusable. */
+/**
+ * The city and country the host's geolocation names, each left out when
+ * unusable. The city needs the app's server behind the request:
+ * {@link CLIENT_IP_HEADER} is there only when the address it signed held.
+ */
 function placeOf(headers: Headers | undefined): RequestOrigin['place'] {
-  const city = cityOf(headers?.get('x-vercel-ip-city') ?? null)
+  const city = headers?.has(CLIENT_IP_HEADER) ? cityOf(headers.get('x-vercel-ip-city')) : undefined
   const country = countryOf(headers?.get('x-vercel-ip-country') ?? null)
   return city || country ? { ...(city ? { city } : {}), ...(country ? { country } : {}) } : undefined
 }

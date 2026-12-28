@@ -133,7 +133,7 @@ export type OtpPurpose = 'sign-in' | 'email-verification' | 'forget-password' | 
 export interface RequestOrigin {
   /** The browser and the system, `Chrome on macOS` style; absent when the user agent names neither. */
   device?: { browser?: string, os?: string }
-  /** The city and the country (an ISO 3166 code), as the host's geolocation gives them; absent off such a host. */
+  /** The city and the country (an ISO 3166 code), as the host's geolocation gives them; absent off such a host. The city only from a request the app's server signed (`PROTECTION_PROOF_SECRET`). */
   place?: { city?: string, country?: string }
   /** When, in epoch milliseconds. */
   at: number

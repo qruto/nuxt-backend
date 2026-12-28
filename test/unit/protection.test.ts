@@ -356,7 +356,7 @@ describe('on the app\'s server', () => {
     const instance = createApp()
     instance.use(gate as never)
     instance.use('/api/auth', defineEventHandler(async (event: { req: Request }) => {
-      return { forwarded: event.req.headers.get(PROOF_HEADER), client: event.req.headers.get(CLIENT_ADDRESS_HEADER), body: await event.req.text() }
+      return { forwarded: event.req.headers.get(PROOF_HEADER), client: event.req.headers.get(CLIENT_ADDRESS_HEADER), city: event.req.headers.get('x-vercel-ip-city'), country: event.req.headers.get('x-vercel-ip-country'), body: await event.req.text() }
     }) as never)
     return instance
   }
@@ -448,6 +448,13 @@ describe('on the app\'s server', () => {
       // Behind a CDN, the header it writes is the one read.
       vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'cf-connecting-ip')
       expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 104.16.0.1', 'cf-connecting-ip': '203.0.113.9' })).toBe('203.0.113.9')
+    })
+
+    it('forwards the host\'s geolocation on Vercel, and off it none a caller wrote', async () => {
+      const place = { 'x-vercel-ip-city': 'Lisbon', 'x-vercel-ip-country': 'PT' }
+      expect(await get(shape, '/api/auth/get-session', place)).toMatchObject({ city: 'Lisbon', country: 'PT' })
+      vi.stubEnv('VERCEL', '')
+      expect(await get(shape, '/api/auth/get-session', place)).toMatchObject({ city: null, country: null })
     })
 
     it('never forwards a proof the caller wrote', async () => {

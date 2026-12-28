@@ -1,5 +1,6 @@
 import type { EmailBlock } from './blocks.js'
 import type { EmailRenderContext, RequestOrigin } from './templates.js'
+import { cityName } from '../core/place.js'
 
 // What the packaged emails share beyond the blocks: where a request came
 // from and the blocks of one link, public on `nuxt-backend/email` so an
@@ -32,7 +33,9 @@ export function linkBlocks(url: string, label: string, { t }: Pick<EmailRenderCo
  * Chrome on macOS, near Lisbon, Portugal, on 27 Oct 2026, 14:02 WET.` Each
  * part the request did not give is left out; the time is always there, in
  * the requester's time zone when the host named one, else in UTC. The code
- * emails name it, so a person can tell a request that is not theirs.
+ * emails name it, so a person can tell a request that is not theirs. A
+ * city that is not shaped like a city's name, such as a domain or a
+ * sentence, is left out too.
  */
 export function describeOrigin(origin: RequestOrigin, { t, locale }: Pick<EmailRenderContext, 't' | 'locale'>): string {
   const parts: string[] = []
@@ -40,7 +43,7 @@ export function describeOrigin(origin: RequestOrigin, { t, locale }: Pick<EmailR
   if (browser && os) parts.push(t('email.origin.device', { browser, os }))
   else if (browser || os) parts.push((browser ?? os)!)
   const country = origin.place?.country ? regionName(origin.place.country, locale) : undefined
-  const place = [origin.place?.city, country].filter(Boolean).join(', ')
+  const place = [cityName(origin.place?.city), country].filter(Boolean).join(', ')
   if (place) parts.push(t('email.origin.place', { place }))
   const time = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: origin.timeZone ?? 'UTC', timeZoneName: 'short' }).format(origin.at)
   parts.push(t('email.origin.time', { time }))

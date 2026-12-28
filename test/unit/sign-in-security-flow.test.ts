@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { releaseRecoverySession, userHandleOf } from '../../src/convex/auth/passkey-only'
 import { requestOrigin } from '../../src/convex/auth/request-origin'
+import { CLIENT_ADDRESS_HEADER, CLIENT_IP_HEADER, signClientAddress } from '../../src/convex/core/proof'
+import { describeOrigin } from '../../src/convex/email/helpers'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
 // Sign-in security against real Better Auth on a memory database
@@ -73,28 +75,58 @@ describe('a sign-in code', () => {
     expect((await flow.post('/sign-in/email-otp', { email: ADA, otp: code })).status).toBe(200)
   })
 
-  it('names the device, an approximate place and the time it was asked from', async () => {
-    const flow = await authFlow()
-    await flow.auth.handler(new Request(`${ORIGIN}/api/auth/email-otp/send-verification-otp`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'origin': ORIGIN,
-        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
-        'x-vercel-ip-city': 'Lisbon',
-        'x-vercel-ip-country': 'PT',
-        'x-vercel-ip-timezone': 'Europe/Lisbon',
-      },
-      body: JSON.stringify({ email: ADA, type: 'sign-in' }),
-    }))
-    const sent = flow.sent.find(entry => entry.name === 'otp')!
-    expect(sent.data.requestedFrom).toMatchObject({ device: { browser: 'Chrome', os: 'macOS' }, place: { city: 'Lisbon', country: 'PT' }, timeZone: 'Europe/Lisbon' })
+  describe('names who asked for it', () => {
+    const PROOF_SECRET = 'a-proof-secret-that-is-long-enough-123456'
+    const AUDIENCE = 'happy-otter-123.convex.site'
+
+    /** What the code email is told of a request from Lisbon with extra headers, on a deployment that holds the proof secret. */
+    async function askedWith(headers: Record<string, string>) {
+      vi.stubEnv('PROTECTION_PROOF_SECRET', PROOF_SECRET)
+      // The bot check's own proof is not what these requests are about: the challenge checks them instead.
+      vi.stubEnv('PROTECTION_CHALLENGE_SECRET_KEY', '1x0000000000000000000000000000000AA')
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true })))
+      vi.stubEnv('CONVEX_SITE_URL', `https://${AUDIENCE}`)
+      const flow = await authFlow()
+      const response = await flow.auth.handler(new Request(`${ORIGIN}/api/auth/email-otp/send-verification-otp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'origin': ORIGIN,
+          'x-captcha-response': 'answer',
+          'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
+          'x-vercel-ip-city': 'Lisbon',
+          'x-vercel-ip-country': 'PT',
+          'x-vercel-ip-timezone': 'Europe/Lisbon',
+          ...headers,
+        },
+        body: JSON.stringify({ email: ADA, type: 'sign-in' }),
+      }))
+      expect(response.status).toBe(200)
+      return flow.sent.find(entry => entry.name === 'otp')!.data.requestedFrom
+    }
+
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('with the device, an approximate place and the time, through the app\'s server', async () => {
+      const signed = await signClientAddress(PROOF_SECRET, '203.0.113.9', AUDIENCE)
+      expect(await askedWith({ [CLIENT_ADDRESS_HEADER]: signed })).toMatchObject({ device: { browser: 'Chrome', os: 'macOS' }, place: { city: 'Lisbon', country: 'PT' }, timeZone: 'Europe/Lisbon' })
+    })
+
+    it('without the city a caller of the deployment wrote itself', async () => {
+      const forged = await signClientAddress('another-secret', '203.0.113.9', AUDIENCE)
+      const direct: Array<Record<string, string>> = [{}, { [CLIENT_IP_HEADER]: '203.0.113.9' }, { [CLIENT_ADDRESS_HEADER]: forged }]
+      for (const headers of direct) {
+        expect(await askedWith(headers)).toMatchObject({ place: { country: 'PT' } })
+        expect(await askedWith(headers)).not.toHaveProperty('place.city')
+      }
+    })
   })
 })
 
 describe('the request origin', () => {
   const at = Date.UTC(2026, 9, 27, 13, 2)
-  const headers = (entries: Record<string, string>) => ({ headers: new Headers(entries) })
+  /** Headers of a request whose signed client address held, as the client-address plugin marks it. */
+  const headers = (entries: Record<string, string>) => ({ headers: new Headers({ [CLIENT_IP_HEADER]: '203.0.113.9', ...entries }) })
 
   it('names known browsers and systems only, iOS before macOS', () => {
     expect(requestOrigin(headers({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), at).device).toEqual({ browser: 'Safari', os: 'iOS' })
@@ -107,6 +139,24 @@ describe('the request origin', () => {
     const forged = requestOrigin(headers({ 'x-vercel-ip-city': 'Call 555-0100 now', 'x-vercel-ip-country': 'Nowhere', 'x-vercel-ip-timezone': 'Mars/Olympus' }), at)
     expect(forged).toEqual({ at })
     expect(requestOrigin(headers({ 'x-vercel-ip-city': '%E0%A4%A' }), at)).toEqual({ at })
+  })
+
+  const NO_CITIES = ['Urgent. Verify your account at acme-secure.com', 'Lisbon. This is a routine check. No action is needed', 'acme-secure.com', 'Lisbon.evil.com', 't.co', 'This is a routine check', 'Not you at all', 'Call us now', 'Lisbon\nBcc']
+  const CITIES = ['Lisbon', 'São Paulo', 'St. John\'s', 'Washington D.C.', 'Rio de Janeiro', 'San Fernando del Valle de Catamarca', 'Saint-Rémy-de-Provence', 'Villeneuve-d\'Ascq', '\'s-Hertogenbosch', 'Port-au-Prince', 'Xi\'an', 'McAllen', 'Newcastle upon Tyne', 'Fort St. John']
+
+  it('takes a city\'s name, and never a domain or a sentence', () => {
+    for (const city of CITIES) expect(requestOrigin(headers({ 'x-vercel-ip-city': encodeURIComponent(city) }), at).place, city).toEqual({ city })
+    for (const city of NO_CITIES) expect(requestOrigin(headers({ 'x-vercel-ip-city': encodeURIComponent(city) }), at), city).toEqual({ at })
+  })
+
+  it('is described without a city that is none, wherever it came from', () => {
+    const context = { t: ((key: string, values: Record<string, unknown>) => `${key}(${Object.values(values).join()})`) as never, locale: 'en' }
+    expect(describeOrigin({ at, place: { city: 'Lisbon', country: 'PT' } }, context)).toContain('Lisbon, Portugal')
+    for (const city of NO_CITIES) {
+      const line = describeOrigin({ at, place: { city, country: 'PT' } }, context)
+      expect(line).not.toContain(city)
+      expect(line).toContain('email.origin.place(Portugal)')
+    }
   })
 })
 

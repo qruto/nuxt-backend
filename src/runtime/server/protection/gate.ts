@@ -114,6 +114,19 @@ async function setClientAddress(event: RequestEvent): Promise<void> {
   if (secret && address) event.req.headers.set(CLIENT_ADDRESS_HEADER, await signClientAddress(secret, address, serverAudience()))
 }
 
+/** The geolocation headers the code emails read a request's place from (src/convex/auth/request-origin.ts). */
+const PLACE_HEADERS = ['x-vercel-ip-city', 'x-vercel-ip-country', 'x-vercel-ip-timezone']
+
+/**
+ * Off Vercel, take the place headers off the request the auth proxy
+ * forwards: nothing in front of this server writes them there, so a caller
+ * did, and the address this server signs would vouch for them.
+ */
+function dropForgedPlace(event: RequestEvent): void {
+  if (process.env.VERCEL === '1') return
+  for (const name of PLACE_HEADERS) event.req.headers.delete(name)
+}
+
 /** Whether a path is under the auth proxy's route. */
 function isAuthPath(path: string, route: string): boolean {
   return path === route || path.startsWith(`${route}/`)
@@ -187,14 +200,18 @@ async function visitorOf(event: RequestEvent, secret: string, audience: string):
  * checks: Better Auth runs on the deployment's own public URL, and a
  * request that skipped this check carries none. Every request to the auth
  * routes, whatever its method, also leaves with the client's address
- * signed in (`setClientAddress`). Global middleware matched in-handler,
+ * signed in (`setClientAddress`) and, off Vercel, without a place it wrote
+ * itself (`dropForgedPlace`). Global middleware matched in-handler,
  * like the agent gate.
  */
 export default defineEventHandler(async (event) => {
   const { method } = event.req
   const path = getRequestURL(event).pathname
   const route = authRoute(useRuntimeConfig())
-  if (isAuthPath(path, route)) await setClientAddress(event)
+  if (isAuthPath(path, route)) {
+    dropForgedPlace(event)
+    await setClientAddress(event)
+  }
   if (method !== 'POST') return
   if (path === HUMAN_PROOF_ROUTE) return proofForCall(event)
   if (!isProtectedAuthPath(path, route)) return
