@@ -483,6 +483,8 @@ Run the developer MCP server over stdio: a few tools over `doctor`'s engine, eac
 
 Every tool carries the protocol's read-only and destructive annotations. `--prod` reads production, and lists no tool that writes.
 
+After you update the package, restart the server. Until then it runs the old version: `upgrade_plan` and the write tools are refused, and the others add a note to their answer.
+
 <!-- generated:cli-mcp (pnpm docs:lookups, from src/cli/contract.ts) -->
 
 **Side effects:** writes the dev deployment; writes project files; writes provider accounts; --prod: reads only. **Exit codes:** `0` the client closed the connection; `1` @modelcontextprotocol/sdk is not installed; `2` no such project directory, or with `--prod` a deploy key of another deployment.
