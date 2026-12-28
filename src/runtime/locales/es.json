@@ -2022,7 +2022,7 @@
           "kept": "Mientras exista la cuenta; una sesión, un día después de su caducidad; un código, una hora después de su caducidad."
         },
         "knownDevices": {
-          "holds": "Los dispositivos desde los que la cuenta inició sesión, para las alertas de dispositivo nuevo: un hash con clave del navegador, el sistema y el rango de red de cada dispositivo (nunca la huella en sí), los nombres del navegador y del sistema, cuándo se vio por primera y última vez, y si se alertó de su primer inicio de sesión.",
+          "holds": "Los dispositivos desde los que la cuenta inició sesión, para las alertas de dispositivo nuevo: un hash con clave del navegador, el sistema y el rango de red de cada dispositivo (nunca la huella en sí), los nombres del navegador y del sistema, cuándo se vio por primera y última vez, si se alertó de su primer inicio de sesión, y los identificadores de las sesiones que abrió un dispositivo alertado.",
           "kept": "Un año después de la última vez que se vio el dispositivo; que la cuenta ya inició sesión antes, mientras exista la cuenta."
         },
         "access": {

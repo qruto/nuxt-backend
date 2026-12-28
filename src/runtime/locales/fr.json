@@ -2022,7 +2022,7 @@
           "kept": "Aussi longtemps que le compte ; une session, un jour après son expiration ; un code, une heure après son expiration."
         },
         "knownDevices": {
-          "holds": "Les appareils depuis lesquels le compte s’est connecté, pour les alertes de nouvel appareil : un hachage à clé du navigateur, du système et de la plage réseau de chaque appareil (jamais l’empreinte elle-même), les noms du navigateur et du système, la date de première et de dernière détection, et si sa première connexion a fait l’objet d’une alerte.",
+          "holds": "Les appareils depuis lesquels le compte s’est connecté, pour les alertes de nouvel appareil : un hachage à clé du navigateur, du système et de la plage réseau de chaque appareil (jamais l’empreinte elle-même), les noms du navigateur et du système, la date de première et de dernière détection, si sa première connexion a fait l’objet d’une alerte, et les identifiants des sessions ouvertes par un appareil signalé.",
           "kept": "Un an après la dernière détection de l’appareil ; le fait que le compte s’est déjà connecté, aussi longtemps que le compte."
         },
         "access": {

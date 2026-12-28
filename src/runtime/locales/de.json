@@ -2022,7 +2022,7 @@
           "kept": "So lange wie das Konto; eine Sitzung bis einen Tag nach ihrem Ablauf, ein Code bis eine Stunde nach seinem Ablauf."
         },
         "knownDevices": {
-          "holds": "Die Geräte, von denen sich das Konto angemeldet hat, für Warnungen bei neuen Geräten: ein schlüsselbasierter Hash von Browser, System und Netzwerkbereich jedes Geräts (nie der Fingerabdruck selbst), die Namen von Browser und System, wann es zuerst und zuletzt gesehen wurde und ob bei seiner ersten Anmeldung gewarnt wurde.",
+          "holds": "Die Geräte, von denen sich das Konto angemeldet hat, für Warnungen bei neuen Geräten: ein schlüsselbasierter Hash von Browser, System und Netzwerkbereich jedes Geräts (nie der Fingerabdruck selbst), die Namen von Browser und System, wann es zuerst und zuletzt gesehen wurde, ob bei seiner ersten Anmeldung gewarnt wurde, und die Kennungen der Sitzungen, die ein gemeldetes Gerät geöffnet hat.",
           "kept": "Ein Jahr, nachdem das Gerät zuletzt gesehen wurde; dass sich das Konto schon einmal angemeldet hat, so lange wie das Konto."
         },
         "access": {
