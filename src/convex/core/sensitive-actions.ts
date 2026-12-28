@@ -307,7 +307,7 @@ const ROWS = {
   'backend:getSandboxInbox': VISIT,
 
   // Reports and appeals. A report is the person's own, under `report` and no `write`; a notice takes no account,
-  // and one without an address, which only child sexual abuse material may be, spends the ceiling alone.
+  // and one without an address, which only child sexual abuse material may be, spends its browser's `report` and a ceiling of its own, `reportAnonymousGlobal`.
   'backend:reportContent': { ...OWN, limit: { caller: 'report' } },
   'backend:sendNotice': { ...VISIT, limit: { address: 'report', global: 'reportGlobal' } },
   // The emailed link is the authorization: one appeal of one decision.

@@ -227,7 +227,7 @@ export interface SetupAdminOptions<DM extends GenericDataModel = GenericDataMode
   paths?: Partial<BackendPaths>
   /** The app's events, where `reports` records its decisions; without it, the component's own trail. */
   audit?: EventTrail
-  /** The app's one rate limiter (`defineBackend` passes it), which the report forms spend `report` and `reportGlobal` of; without it, the package's own limits on the mounted rate limiter. */
+  /** The app's one rate limiter (`defineBackend` passes it), which the report forms spend `report`, `reportGlobal` and `reportAnonymousGlobal` of; without it, the package's own limits on the mounted rate limiter. */
   rateLimiter?: ReportsRateLimiter
 }
 

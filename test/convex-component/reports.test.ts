@@ -4,7 +4,10 @@ import { componentsGeneric, defineSchema, defineTable, makeFunctionReference, mu
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { RateLimiter } from '@convex-dev/rate-limiter'
 import { getBackendError } from '#hub/errors'
+import { CALL_METHOD, deploymentAudience, signProof, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
+import { DEFAULT_LIMITS } from '../../src/convex/core/rate-limit'
 import type { Appeal, AdminReports } from 'nuxt-backend/ai'
 import { setupAdmin } from '#hub/admin'
 import { setupStorage } from '#hub/storage'
@@ -20,6 +23,9 @@ import { REPORTS_CONSOLE_ROWS } from '../../src/convex/components/backend/report
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
+
+/** The secret the app's server signs bot-check proofs with. */
+const SECRET = 'a-proof-secret-of-at-least-thirty-two-characters'
 
 /** The emails the duties sent, by template. */
 const sent: Array<{ name: string, data: Record<string, unknown> }> = []
@@ -234,6 +240,26 @@ describe('the notice form', () => {
     sent.length = 0
     await t.action(ref.sendNotice, notice({ email: 'ada@example.com', url: 'https://phish.example/login' }))
     expect(sent).toEqual([{ name: 'noticeReceived', data: { email: 'ada@example.com', intimate: false } }])
+  })
+
+  test('limits notices without an address per browser, and never lets them use up what notices with one need', async () => {
+    vi.stubEnv('PROTECTION_PROOF_SECRET', SECRET)
+    vi.stubEnv('CONVEX_SITE_URL', 'https://happy-otter-123.convex.site')
+    const t = testApp()
+    const proof = async (visitor: string) => withVisitor(await signProof(SECRET, { method: VISITOR_METHOD, path: 'report', audience: deploymentAudience(), subject: visitor }), visitor)
+    const anonymous = async (visitor: string) => t.action(ref.sendNotice, notice({ reason: 'child_abuse', name: undefined, email: undefined, human: await proof(visitor) }))
+
+    // One proof sent over and over is one browser's.
+    for (let index = 0; index < 10; index++) await anonymous('AdaAdaAdaAdaAdaAdaAda0')
+    expect(await refusal(anonymous('AdaAdaAdaAdaAdaAdaAda0'))).toMatchObject({ code: 'rate_limited', data: { limit: 'report' } })
+    await anonymous('BobBobBobBobBobBobBob0')
+
+    // Their ceiling spent, a request to remove an intimate image still comes through.
+    const limits = new RateLimiter(componentsGeneric().rateLimiter as never, DEFAULT_LIMITS)
+    await t.run(ctx => limits.limit(ctx as never, 'reportAnonymousGlobal', { count: 489 }))
+    expect(await refusal(anonymous('EveEveEveEveEveEveEve0'))).toMatchObject({ code: 'rate_limited', data: { limit: 'reportAnonymousGlobal' } })
+    const human = await signProof(SECRET, { method: CALL_METHOD, path: 'report', audience: deploymentAudience(), subject: 'grace@example.com' })
+    expect(await t.action(ref.sendNotice, notice({ reason: 'intimate', signature: 'Grace Hopper', human }))).toBeNull()
   })
 
   test('places a notice sent without its thing where locate says its link points', async () => {

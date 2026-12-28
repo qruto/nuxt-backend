@@ -19,7 +19,7 @@ export interface RateLimiterComponents {
  * `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`,
  * `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`,
  * `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`,
- * `write` and `upload` —
+ * `reportAnonymousGlobal`, `write` and `upload` —
  * guarding the flows the package itself drives.
  * Keyed per email/entity/caller at the call site (e.g. `limit(ctx,
  * 'emailOtp', { key: hash })`); the `*Global` ones are unkeyed. Extend or
@@ -289,16 +289,23 @@ export const DEFAULT_LIMITS = {
   /**
    * Content reports (`reportContent`, and each mailbox that sends notices
    * through the `report` page, `me+1@` counted as `me@`) — 10 per hour per
-   * person, so nobody floods the Reports tab.
+   * person, so nobody floods the Reports tab. A notice without an address
+   * counts for the browser its bot-check proof was made for.
    */
   report: { kind: 'fixed window', rate: 10, period: HOUR },
   /**
-   * Notices through the public `report` page across the deployment — 500 per
-   * hour: the ceiling behind {@link DEFAULT_LIMITS.report}, and with the bot
-   * check the only limit on a notice without an address, so no shared
-   * bucket can shut the anonymous channel for child sexual abuse material.
+   * Notices with an address through the public `report` page, across the
+   * deployment — 500 per hour, a fixed window: the ceiling behind
+   * {@link DEFAULT_LIMITS.report}.
    */
   reportGlobal: { kind: 'fixed window', rate: 500, period: HOUR },
+  /**
+   * Notices without an address across the deployment — 500 per hour, a fixed
+   * window of their own. Only one about child sexual abuse material may leave
+   * the address out, so anonymous notices never use up what everyone else's
+   * need, a request to remove an intimate image among them.
+   */
+  reportAnonymousGlobal: { kind: 'fixed window', rate: 500, period: HOUR },
 
   /**
    * Signed-in writes — 120 per minute per account, burst 60. Every

@@ -25,6 +25,7 @@ import { type EventTrail, setupAudit } from '../../events/index.js'
 import type { EmailData } from '../../email/templates.js'
 import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
+import { provenVisitor } from '../../core/visitor.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 
 // Content duties, the app's half (`defineBackend({ admin: { reports } })`): the
@@ -197,7 +198,7 @@ export type NoticeInput = {
 export interface ReportsApi {
   /** Report a thing, signed in: one open report per person and thing, at most 10 an hour (the `report` limit). A filled `website`, the honeypot, files nothing. */
   reportContent: RegisteredMutation<'public', { subject: { table: string, id: string }, reason: ReportReason, details?: string, website?: string }, Promise<null>>
-  /** The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal`, and a receipt by email. */
+  /** The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal` (per browser and `reportAnonymousGlobal` without an address), and a receipt by email. */
   sendNotice: RegisteredAction<'public', NoticeInput, Promise<null>>
   /** A decision by its appeal link's token; `null` for a token no decision has. */
   getAppeal: RegisteredQuery<'public', { token: string }, Promise<Appeal | null>>
@@ -381,7 +382,10 @@ const trailText = (value: string): string => {
   return `${/[\uD800-\uDBFF]$/.test(start) ? start.slice(0, -1) : start}…`
 }
 
-/** The rate limiter the report forms spend `report` and `reportGlobal` of. */
+/** The limits the report forms spend. */
+type ReportLimits = Pick<typeof DEFAULT_LIMITS, 'report' | 'reportGlobal' | 'reportAnonymousGlobal'>
+
+/** The rate limiter the report forms spend `report`, `reportGlobal` and `reportAnonymousGlobal` of. */
 export interface ReportsRateLimiter {
   limit(ctx: never, name: never, options?: never): Promise<unknown>
 }
@@ -402,8 +406,8 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   const { email, administrators } = deps
   const fn = packagedBuilders({ components: components as never, administrators })
   const audit = deps.audit ?? setupAudit(components as never)
-  const limiter = (deps.rateLimiter as RateLimiter<{ report: typeof DEFAULT_LIMITS.report, reportGlobal: typeof DEFAULT_LIMITS.reportGlobal }> | undefined) ?? (components.rateLimiter
-    ? new RateLimiter(components.rateLimiter as never, { report: DEFAULT_LIMITS.report, reportGlobal: DEFAULT_LIMITS.reportGlobal })
+  const limiter = (deps.rateLimiter as RateLimiter<ReportLimits> | undefined) ?? (components.rateLimiter
+    ? new RateLimiter(components.rateLimiter as never, { report: DEFAULT_LIMITS.report, reportGlobal: DEFAULT_LIMITS.reportGlobal, reportAnonymousGlobal: DEFAULT_LIMITS.reportAnonymousGlobal })
     : undefined)
 
   /** A subject's id as an id of its table, or `null` when it is none (or the table is not the app's). */
@@ -494,6 +498,21 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
+  /**
+   * Spend the limits of one notice: its mailbox's (`me+1@` is `me@`), or,
+   * without an address, which only child sexual abuse material may leave
+   * out, the browser's the bot check proved. Each kind has a deployment
+   * ceiling of its own, so anonymous notices never close the form to anyone
+   * who gives an address.
+   */
+  const limitNotice = async (ctx: object, address: string | undefined): Promise<void> => {
+    if (!limiter) return
+    const visitor = address ? undefined : provenVisitor(ctx)
+    const key = address ? `notice:${await addressDigest(mailboxOf(address))}` : visitor && `notice-visitor:${visitor}`
+    if (key) await limiter.limit(ctx as never, 'report', { key, throws: true })
+    await limiter.limit(ctx as never, address ? 'reportGlobal' : 'reportAnonymousGlobal', { throws: true })
+  }
+
   const sendNotice = fn.action('sendNotice', {
     policy: { access: 'public' },
     args: {
@@ -520,11 +539,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
       const address = notice.notifier.email
       // The bot check first: a refused call spends none of the limits.
       await verifyHuman(ctx, input.human, { action: 'report', ...(address ? { subject: address } : {}) })
-      if (limiter) {
-        // Per mailbox (`me+1@` is `me@`). A notice without an address, which only child sexual abuse material may be, counts against the deployment's ceiling alone: one shared bucket would let anyone shut that channel.
-        if (address) await limiter.limit(ctx as never, 'report', { key: `notice:${await addressDigest(mailboxOf(address))}`, throws: true })
-        await limiter.limit(ctx as never, 'reportGlobal', { throws: true })
-      }
+      await limitNotice(ctx, address)
       const id = await ctx.runMutation(refs.fileNotice, notice)
       if (address) {
         const locale = notice.notifier.locale
