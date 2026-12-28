@@ -4,6 +4,8 @@
  * entries' `section`.
  */
 
+export const SEQUENCE_RUNS = 'An email series\' finished runs are removed'
+
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'
 
 export const WORKSPACE_SLUGS = 'A workspace\'s slug has one form, and stays its own'

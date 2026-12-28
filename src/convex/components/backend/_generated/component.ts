@@ -4246,6 +4246,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
+      noteSequence: FunctionReference<
+        "mutation",
+        "internal",
+        { name: string; sweepAt: number },
+        boolean,
+        Name
+      >;
       send: FunctionReference<
         "mutation",
         "internal",
@@ -4302,6 +4309,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           to: string | Array<string>;
         },
         string | null,
+        Name
+      >;
+      sequences: FunctionReference<
+        "query",
+        "internal",
+        {},
+        Array<string>,
         Name
       >;
       status: FunctionReference<

@@ -357,7 +357,7 @@ export function dataInventoryTable() {
   return table(['Participant', 'Capability', 'Where', 'Holds', 'Found by', 'Erasure', 'Kept', 'Exported'], Object.entries(ACCOUNT_DATA_SOURCES).map(([key, source]) => [
     code(key),
     code(source.capability),
-    source.where === 'provider' ? `the ${source.tables.join(', ')}` : `the backend component: ${codes(source.tables)}`,
+    source.where === 'provider' ? `the ${source.tables.join(', ')}` : `the ${source.where === 'workflow' ? 'workflow' : 'backend'} component: ${codes(source.tables)}`,
     source.holds,
     source.keyedBy.map(entry => KEY_WORDS[entry]).join(', ') || 'none',
     `${ERASURE_WORDS[source.erasure]}. ${source.erasureNote}`,

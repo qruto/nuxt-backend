@@ -102,11 +102,11 @@ export interface SetupAccountOptions {
   billing?: { forgetAccount: AccountBillingErasure, exportAccount: AccountBillingExport }
   /**
    * The app's email domain: the address's contact at the email provider
-   * is removed, and the emails of a scheduled and a cancelled deletion go
+   * and the account's email sequences are removed, and the emails of a scheduled and a cancelled deletion go
    * through it. Without it a deletion is still scheduled, but nothing is
    * emailed (`account.deletion_email_unsent`).
    */
-  email?: { forgetContact: (email: string) => Promise<void>, sendTemplate?: Email['sendTemplate'] }
+  email?: Pick<Email, 'forgetContact'> & Partial<Pick<Email, 'forgetSequences' | 'sendTemplate'>>
   /**
    * How long a deletion waits before the account is erased, in
    * milliseconds, during which the person can keep it. Default 30 days. An
@@ -628,6 +628,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const { billing, email: mail } = options
     if (billing && (userId || deleted.length > 0)) participants.push(['billingCustomer', ctx => billing.forgetAccount(ctx, { ...(userId ? { userId } : {}), deleted, left })])
     if (mail && email) participants.push(['emailContact', () => mail.forgetContact(email)])
+    if (mail?.forgetSequences && !args.workspaceId) participants.push(['emailSequences', ctx => mail.forgetSequences!(ctx, { ...(userId ? { userId } : {}), ...(email ? { email } : {}) })])
     // The app's own sources are a person's: its `'workspace:deleted'` hook erases a workspace's.
     if (args.workspaceId) return participants
     for (const [key, source] of sources) {

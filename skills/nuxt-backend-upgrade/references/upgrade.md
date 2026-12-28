@@ -170,11 +170,23 @@ agent files and skills.
 | `LegalDetailView` | `UseLegalDetailReturn` |
 | `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
+## [An email series' finished runs are removed](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-email-series-finished-runs-are-removed)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `backend.email.defineSequence({ args, steps })` | `backend.email.defineSequence({ args, steps })` | reshaped | only where you read a run by its id later: a finished run is removed within a day, and an erased account's at once, so `backend.workflows.status` then throws. Remove the runs of a sequence you no longer send yourself |
+
 ## [Confirming it's you asks for the authenticator app's code](https://nuxt-backend.dev/docs/operate/releases/upgrade#confirming-its-you-asks-for-the-authenticator-apps-code)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `useReauthentication({ prompt: true })` | `useReauthentication({ prompt: true })` | reshaped | only in a dialog of your own: `step` can be `two-factor`, for an account with an authenticator app. Show a field for `twoFactorCode` there and call `verifyTwoFactor()` |
+
+## [A workspace's slug has one form, and stays its own](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-workspaces-slug-has-one-form-and-stays-its-own)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `create({ name, slug })` | `create({ name, slug })` | reshaped | only where a person types the slug: it is stored in lower case with hyphens, and one another workspace had before is refused as `invalid_input` on `slug`. Read `slug` from what the call returns |
 
 ## [A chat's reply can take 4,000 tokens, and Vercel's gateway checks images](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-chats-reply-can-take-4000-tokens-and-vercels-gateway-checks-images)
 

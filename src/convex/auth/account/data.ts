@@ -28,9 +28,9 @@ export type ErasureKey = 'account' | 'email' | 'entity'
 export interface AccountDataRecord {
   /** The app capability it belongs to (one of those `nuxt-backend doctor` lists): the data map lists it while the app uses that capability. */
   capability: 'auth' | 'data' | 'jobs' | 'billing' | 'email' | 'notifications' | 'ai' | 'protection' | 'monitoring' | 'flags' | 'analytics' | 'hosting'
-  /** Where it lives: the backend component's own tables, or a provider's records. */
-  where: 'component' | 'provider'
-  /** The component tables it covers, or the provider record it names. */
+  /** Where it lives: the backend component's own tables, the workflow component's, or a provider's records. */
+  where: 'component' | 'workflow' | 'provider'
+  /** The component's tables it covers, or the provider record it names. */
   tables: readonly string[]
   /** What it holds of a person, in a sentence. */
   holds: string
@@ -335,6 +335,18 @@ export const ACCOUNT_DATA_SOURCES = {
     retention: 'A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased.',
     exported: true,
   },
+  emailSequences: {
+    capability: 'email',
+    where: 'workflow',
+    tables: ['workflows', 'steps'],
+    holds: 'Each series of emails the app started for the account: what it was started with (its id, address and name, as the app passes them) and the emails it has written.',
+    keyedBy: ['account', 'email'],
+    erasure: 'deleted',
+    erasureNote: 'Every series of the account is stopped and removed, the emails it wrote with it.',
+    retention: 'Up to a day after the series ended.',
+    exported: false,
+    leftOut: 'It repeats the account\'s own address and name, and the emails it was sent.',
+  },
   inbound: {
     capability: 'email',
     where: 'component',
@@ -517,7 +529,7 @@ export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   webhookDeliveries: 'Delivery ids, event types and outcomes: the payload is never kept.',
   webhookTallies: 'Counts of refused deliveries, by service and outcome.',
   webhookTrims: 'When the delivery log is next trimmed.',
-  emailSettings: 'The app\'s email retention windows.',
+  emailSettings: 'The app\'s email retention windows, and the names of its email sequences.',
   emailProviderIds: 'The email provider\'s ids of the topics and the accounts\' segment.',
   lifecycleSettings: 'The lifecycle flows\' settings and the sending rules, as `email sync` kept them.',
   maintenanceTasks: 'Each maintenance task\'s latest pass.',

@@ -296,6 +296,8 @@ export const startFreePlan: PackagedApi['startFreePlan'] = /* @__PURE__ */ forwa
 export const submitContactMessage: PackagedApi['submitContactMessage'] = /* @__PURE__ */ forward('email', 'submitContactMessage', 'action', 'public', 'email.contact')
 /** `backend:subscribePush`: a public mutation of notifications. */
 export const subscribePush: PackagedApi['subscribePush'] = /* @__PURE__ */ forward('notifications', 'subscribePush', 'mutation', 'public')
+/** `backend:sweepSequence`: an internal mutation of email. */
+export const sweepSequence: PackagedApi['sweepSequence'] = /* @__PURE__ */ forward('email', 'sweepSequence', 'mutation', 'internal')
 /** `backend:syncEmail`: an internal action of email. */
 export const syncEmail: PackagedApi['syncEmail'] = /* @__PURE__ */ forward('email', 'syncEmail', 'action', 'internal')
 /** `backend:syncEntitlements`: a public action of billing, with the `billing` key. */

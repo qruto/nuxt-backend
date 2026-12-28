@@ -2119,6 +2119,10 @@
           "holds": "Jede Lifecycle-E-Mail-Strecke, in der sich das Konto befindet: welche E-Mail, wann sie fällig ist, ihre Adresse und ob sie gesendet, durch eine Versandregel übersprungen oder gestoppt wurde.",
           "kept": "Ein abgeschlossener Durchlauf einer Strecke, die erneut laufen kann, 90 Tage nach seiner Fälligkeit; der Eintrag einer einmalig gesendeten Strecke, bis das Konto gelöscht wird."
         },
+        "emailSequences": {
+          "holds": "Jede E-Mail-Serie, die die App für das Konto gestartet hat: womit sie gestartet wurde (Kennung, Adresse und Name des Kontos, soweit die App sie übergibt) und die E-Mails, die sie geschrieben hat.",
+          "kept": "Bis zu einem Tag nach dem Ende der Serie."
+        },
         "inbound": {
           "holds": "Die Nachrichten, die das Konto über das Kontaktformular gesendet hat, und die E-Mails, die es (oder seine Adresse) an die App gesendet hat: Name und Adresse des Absenders, die Adressen für eine Antwort, Betreff, Text, Namen und Größen der Anhänge; sowie die dafür erstellten Antwortadressen, jeweils ein zufälliges Token mit dem Thread, auf den es antwortet.",
           "kept": "Eine Nachricht 90 Tage; eine Antwortadresse ein Jahr nach der letzten E-Mail, in der sie verschickt wurde."

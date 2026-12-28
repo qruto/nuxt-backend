@@ -2119,6 +2119,10 @@
           "holds": "Each lifecycle email flow the account is in: which email, when it is due, its address, and whether it was sent, skipped by a sending rule or stopped.",
           "kept": "A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased."
         },
+        "emailSequences": {
+          "holds": "Each series of emails the app started for the account: what it was started with (its id, address and name, as the app passes them) and the emails it has written.",
+          "kept": "Up to a day after the series ended."
+        },
         "inbound": {
           "holds": "The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the addresses to answer at, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.",
           "kept": "A message 90 days; a reply address a year after the last email it went out in."

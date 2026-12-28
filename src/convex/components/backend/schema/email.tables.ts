@@ -56,11 +56,13 @@ export const emailTables = {
   /**
    * How long the email records are kept, as the app's `email.retention`
    * last sent it with an email. One row at most; absent, the
-   * defaults hold.
+   * defaults hold. And the email sequences the app sends: the name of each
+   * one's workflow, and when its finished runs are next removed.
    */
   emailSettings: defineTable({
     finalizedMs: v.optional(v.number()),
     abandonedMs: v.optional(v.number()),
+    sequences: v.optional(v.array(v.object({ name: v.string(), sweepAt: v.number() }))),
   }),
 }
 

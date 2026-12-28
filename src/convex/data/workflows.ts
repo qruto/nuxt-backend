@@ -91,15 +91,11 @@ export interface EmailSequenceStep<Data> {
 }
 
 /**
- * The `backend` component's parts a sequence uses, structurally: the email
- * transport, and the auth adapter a sequence with a `userId` reads the
- * account through.
+ * The `backend` component's part a sequence uses, structurally: the auth
+ * adapter a sequence with a `userId` reads the account through.
  */
 interface SequenceEmailComponents {
   backend: {
-    email: {
-      send: unknown
-    }
     adapter?: {
       findOne?: unknown
     }
@@ -113,7 +109,7 @@ interface SequenceRecipient {
   locale?: string | null
 }
 
-/** The journal's name for a step that sends: the one the workflow component gives a direct call of the component's `email.send`. */
+/** The journal's name for a step that sends. A waiting run holds it, so it never changes. */
 const SEND_STEP = 'backend/email/send'
 
 /**
@@ -124,7 +120,7 @@ const SEND_STEP = 'backend/email/send'
  * started), so nobody is written to.
  */
 async function currentRecipient<Data extends Record<string, unknown>>(
-  step: { runQuery: (query: never, args: never) => Promise<unknown> },
+  step: { runQuery: (query: never, args: never, options: { unstableArgs: true }) => Promise<unknown> },
   findUser: unknown,
   data: Data,
 ): Promise<{ data: Data, locale: string | null } | null> {
@@ -134,7 +130,9 @@ async function currentRecipient<Data extends Record<string, unknown>>(
   const user = await step.runQuery(findUser as never, {
     model: 'user',
     where: [{ field: '_id', value: userId }],
-  } as never) as SequenceRecipient | null
+    // The journal keeps what the step reads: no more of the account than an email needs.
+    select: ['email', 'name', 'locale'],
+  } as never, { unstableArgs: true }) as SequenceRecipient | null
   if (!user) return null
   return {
     data: {
@@ -149,11 +147,12 @@ async function currentRecipient<Data extends Record<string, unknown>>(
 /**
  * A durable, multi-step email sequence (onboarding drips, cancellation
  * follow-ups): each step sleeps its `after` delay durably (survives restarts
- * and deploys via the workflow component), then sends through the backend
- * component's email module — delivery-tracked like every other transactional
- * email — or, for an email with a `topic`, through the app's `email.send`.
+ * and deploys via the workflow component), then sends through the app's
+ * `email.send`, under the email's `topic` when it has one.
  * Cancel a started sequence with the workflow manager's own
- * `workflow.cancel(ctx, id)`.
+ * `workflow.cancel(ctx, id)`. A run is removed within a day of its end, with
+ * the emails it wrote, and an erased account's at once: its status is gone
+ * then.
  *
  * A sequence started with a `userId` follows the account: before each email
  * it reads the user, ends the sequence when the account is gone (deleted
@@ -197,7 +196,7 @@ export function defineEmailSequence<Args extends PropertyValidators>(
     email?: Pick<Email, 'compose'>
   },
 ) {
-  const send = components.backend.email.send
+  const send = makeFunctionReference<'mutation'>(SEND_SEQUENCE_EMAIL_FUNCTION)
   const findUser = components.backend.adapter?.findOne
   const fallback = createEmailRenderer({}, () => ({ siteUrl: readEnv('SITE_URL'), from: readEnv('EMAIL_FROM') }))
   const composer: Pick<Email, 'compose'> = options.email ?? { compose: (build, composeOptions) => fallback.compose(build, composeOptions?.locale) }
@@ -218,11 +217,7 @@ export function defineEmailSequence<Args extends PropertyValidators>(
         // runs again, so the journal checks its name and kind, not its args:
         // a new translation, a copy edit or a package release leaves a
         // running sequence alone.
-        // Both ways to send go by one name in it, so a step may gain or lose
-        // its `topic` while people are in the sequence.
-        const { topic, ...content } = message
-        if (topic === undefined) await step.runMutation(send as never, content as never, { unstableArgs: true })
-        else await step.runMutation(makeFunctionReference<'mutation'>(SEND_SEQUENCE_EMAIL_FUNCTION) as never, { ...content, topic } as never, { name: SEND_STEP, unstableArgs: true })
+        await step.runMutation(send as never, { ...message, workflowId: step.workflowId } as never, { name: SEND_STEP, unstableArgs: true })
       }
     },
   })

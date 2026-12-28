@@ -63,7 +63,7 @@ async function recordRetention(ctx: MutationCtx, retention: Infer<typeof vEmailR
   const wanted = { finalizedMs: retention.finalizedMs, abandonedMs: retention.abandonedMs }
   if (current?.finalizedMs === wanted.finalizedMs && current?.abandonedMs === wanted.abandonedMs) return
   if (!current && wanted.finalizedMs === undefined && wanted.abandonedMs === undefined) return
-  if (current) await ctx.db.replace('emailSettings', current._id, wanted)
+  if (current) await ctx.db.patch('emailSettings', current._id, wanted)
   else await ctx.db.insert('emailSettings', wanted)
 }
 
@@ -586,6 +586,35 @@ function delivery(email: ProviderDelivery) {
     clicked: Boolean(email.clicked),
   }
 }
+
+/**
+ * Note an email sequence by its workflow's name, with `sweepAt` as the next
+ * time its finished runs are removed. `false`, and nothing written, while an
+ * earlier time is still ahead: that sweep covers them.
+ */
+export const noteSequence = mutation({
+  args: { name: v.string(), sweepAt: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { name, sweepAt }) => {
+    const settings = await ctx.db.query('emailSettings').first()
+    const noted = settings?.sequences ?? []
+    if (noted.some(sequence => sequence.name === name && sequence.sweepAt > Date.now())) return false
+    const sequences = [...noted.filter(sequence => sequence.name !== name), { name, sweepAt }]
+    if (settings) await ctx.db.patch('emailSettings', settings._id, { sequences })
+    else await ctx.db.insert('emailSettings', { sequences })
+    return true
+  },
+})
+
+/** The workflow name of each email sequence the app has sent from. */
+export const sequences = query({
+  args: {},
+  returns: v.array(v.string()),
+  handler: async (ctx) => {
+    const settings = await ctx.db.query('emailSettings').first()
+    return (settings?.sequences ?? []).map(sequence => sequence.name)
+  },
+})
 
 /** Delivery status for a sent email (waiting → queued → sent → delivered/bounced/…). */
 export const status = query({

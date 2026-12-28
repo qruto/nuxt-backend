@@ -41,7 +41,7 @@ import { type AnnouncementsApi, createAnnouncements } from './announcements/inde
 import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { vEmailPreviews, vSandboxMessage } from './validators.js'
 import { vEmailStatus } from './status.js'
-import { createSequences, type SequencesApi } from './sequences.js'
+import { createSequences, type SequenceRefs, type SequencesApi } from './sequences.js'
 import { createSuppressions, followSuppressionEvent, type SuppressionRefs, type SuppressionsApi } from './suppressions.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { type AdapterFindOne, createAccessReads, isAdministrator, isAdministratorNow } from '../core/policy.js'
@@ -107,6 +107,9 @@ export interface EmailComponents {
       handleWebhook: FunctionReference<'action', 'internal', { body: string, headers: Record<string, string> }, { status: number, body: string, type?: string, deliveryId?: string }>
       /** The dev inbox: the mail a test address received, read from the provider's log of sent email (test mode only). */
       inbox: FunctionReference<'action', 'internal', { address: string }, SandboxMessage[]>
+      /** The email sequences the app sends, by their workflow's name: what removes their finished runs reads and writes it. */
+      noteSequence?: unknown
+      sequences?: unknown
     }
     webhooks: WebhookLogRefs
     /** Each person's topic choices and the sending rules' counts (`defineBackend({ email: { topics, caps } })`). */
@@ -132,6 +135,8 @@ export interface EmailComponents {
   }
   /** The rate limiter component, when the app mounts one: the contact form and inbound mail spend its limits. */
   rateLimiter?: unknown
+  /** The workflow component, which the email sequences run on. */
+  workflow?: { workflow?: unknown }
 }
 
 /**
@@ -748,6 +753,12 @@ export interface Email extends EmailMarketing {
    * refusal throws `unavailable` (reason `provider_refused`).
    */
   forgetContact: (email: string) => Promise<void>
+  /**
+   * The other email part of an erasure: each run of an email sequence
+   * started for the account (or, for someone without one, the address) is
+   * cancelled and removed, with the emails it wrote. Safe to run again.
+   */
+  forgetSequences: (ctx: AnyActionCtx, person: { userId?: string, email?: string }) => Promise<void>
 }
 
 /** The most recipients of one bounced email whose accounts a bounce is recorded for. */
@@ -1113,6 +1124,8 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     },
   })
 
+  const sequences = createSequences({ refs: { runs: components.workflow?.workflow, noteSequence: components.backend.email.noteSequence, sequences: components.backend.email.sequences } as SequenceRefs, fn, send })
+
   return {
     api: {
       getEmailStatus,
@@ -1136,7 +1149,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
       ...preferences.api,
       ...announcements,
       ...suppressions,
-      ...createSequences({ fn, send }),
+      ...sequences.api,
       ...inboundMail.api,
     },
     topics,
@@ -1157,6 +1170,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     cleanupAbandoned,
     webhookHandler,
     ...marketing,
+    forgetSequences: sequences.forget,
     forgetContact: async (address) => {
       if (readProcessEnv('EMAIL_API_KEY')) await marketing.contacts.remove(address)
     },

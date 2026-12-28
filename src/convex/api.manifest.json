@@ -1624,7 +1624,7 @@
       "domain": "email",
       "kind": "mutation",
       "visibility": "internal",
-      "args": "82210e16cd24c7fe",
+      "args": "f2c1c04d29a867e7",
       "returns": "9eb9d9bb9dd67fb0",
       "policy": {
         "access": "internal"
@@ -1736,6 +1736,17 @@
       "policy": {
         "access": "user",
         "sensitive": true
+      }
+    },
+    {
+      "name": "sweepSequence",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "3ae516b68bf7296f",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
       }
     },
     {
