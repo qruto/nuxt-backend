@@ -1,4 +1,4 @@
-/* The review-notes overlay (ReviewNotes.vue): system colours, so it reads in either colour scheme over any page. */
+/* The try kit's overlays (ReviewNotes.vue, SignInAs.vue): system colours, so it reads in either colour scheme over any page. */
 .trn {
   color-scheme: light dark;
   font: 13px/1.4 ui-sans-serif, system-ui, sans-serif;
@@ -28,6 +28,45 @@
   font: inherit;
   cursor: pointer;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+.trn-people {
+  position: fixed;
+  z-index: 2147483000;
+  left: 12px;
+  bottom: 52px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  max-width: calc(100vw - 24px);
+}
+.trn-row {
+  display: flex;
+  gap: 6px;
+}
+.trn-button {
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+  border-radius: 6px;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+.trn-button:hover,
+.trn-key:hover {
+  border-color: color-mix(in srgb, CanvasText 60%, transparent);
+}
+.trn-button::first-letter {
+  text-transform: uppercase;
+}
+.trn-people .trn-status:not(:empty) {
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: Canvas;
+  color: CanvasText;
+  opacity: 1;
 }
 .trn-key[aria-pressed='true'] {
   outline: 2px solid #d4a017;

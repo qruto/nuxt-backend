@@ -10,10 +10,11 @@
  * origin, so when the origin portless serves the app at is not the one
  * `pnpm try` set (argv[2]), the deployment's `SITE_URL` follows it first.
  * The review-notes endpoint takes notes from pages of that origin too
- * (`NUXT_TRY_KIT_ORIGIN`), beside this machine's own names.
+ * (`NUXT_TRY_KIT_ORIGIN`), beside this machine's own names. The one-click
+ * sign-in reads its codes with what `signInEnv` gives.
  */
 import { spawn } from 'node:child_process'
-import { bin, convex, root, websiteDir } from './kit.mjs'
+import { bin, convex, root, signInEnv, websiteDir } from './kit.mjs'
 
 const expected = process.argv[2]
 const served = process.env.PORTLESS_TAILSCALE_URL || process.env.PORTLESS_URL || expected
@@ -25,6 +26,6 @@ if (served && served !== expected) {
 }
 
 // fallow-ignore-next-line security-sink -- the repository's own nuxt binary, no shell, fixed arguments; verified 2026-10-19
-const nuxt = spawn(bin('nuxt'), ['dev', websiteDir, '--dotenv', '.env.local'], { cwd: root, stdio: 'inherit', env: { ...process.env, ...(served ? { NUXT_TRY_KIT_ORIGIN: served } : {}) } })
+const nuxt = spawn(bin('nuxt'), ['dev', websiteDir, '--dotenv', '.env.local'], { cwd: root, stdio: 'inherit', env: { ...process.env, ...(served ? { NUXT_TRY_KIT_ORIGIN: served, ...signInEnv(served) } : {}) } })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => nuxt.kill(signal))
 nuxt.on('exit', (code, signal) => process.exit(code ?? (signal ? 130 : 1)))

@@ -1,5 +1,6 @@
 import { MINUTE } from 'nuxt-backend/server'
 import { backend } from './backend'
+import './tryModels'
 
 // The generation queue. Each job runs on Convex's Workflow component, so a
 // deploy or a restart picks it up after its last finished step.
