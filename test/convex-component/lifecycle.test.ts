@@ -144,6 +144,19 @@ describe('the sign-up flows', () => {
   })
 })
 
+/** An entity's subscription, on trial until `trialEnd`, as the billing pipeline keeps it. */
+const trialOf = (entityId: string, trialEnd: number) => t.run(ctx => ctx.db.insert('billingSubscriptions', { provider: 'polar', subscriptionId: `sub_${entityId}`, entityId, customerId: 'c', productId: 'p', status: 'trialing', cancelAtPeriodEnd: false, currentPeriodStart: Date.now(), currentPeriodEnd: trialEnd, trialEnd, endedAt: null, amount: 900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: false, providerUpdatedAt: Date.now(), createdAt: Date.now() }))
+const startTrial = async (entityId: string, days: number) => {
+  const id = await trialOf(entityId, Date.now() + days * DAY)
+  await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_created', entityId, data: { productId: 'p', trialEndsAt: Date.now() + days * DAY, trialDays: days } })
+  return id
+}
+const workspaceOf = (owner: { userId: string }, slug: string) => t.run(async (ctx) => {
+  const id = await ctx.db.insert('organization', { name: slug, slug, createdAt: Date.now() })
+  await ctx.db.insert('member', { organizationId: id, userId: owner.userId, role: 'owner', createdAt: Date.now() })
+  return id as string
+})
+
 describe('a flow a billing event starts', () => {
   test('goes only to someone who joined its topic on purpose, 7 and 30 days after the plan ended, and stops when they subscribe again', async () => {
     const quiet = await account('quiet')
@@ -227,12 +240,60 @@ describe('a flow a billing event starts', () => {
   test('warns of a trial of 14 days or more 7 days before it ends, and of a shorter one never', async () => {
     const long = await account('long')
     const short = await account('short')
-    await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_created', entityId: long.userId, data: { productId: 'p', trialEndsAt: Date.now() + 14 * DAY, trialDays: 14 } })
-    await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_created', entityId: short.userId, data: { productId: 'p', trialEndsAt: Date.now() + 7 * DAY, trialDays: 7 } })
+    await startTrial(long.userId, 14)
+    await startTrial(short.userId, 7)
     await after(6 * DAY)
     expect(sent).toEqual([])
     await after(DAY)
     expect(sent).toEqual([`lifecycle.trial_ending → ${long.email}`])
+  })
+
+  test('asks the subscription before it warns of a trial\'s end: cancelled and taken back, cancelled for good, or moved', async () => {
+    const [back, gone, moved] = [await account('back'), await account('gone'), await account('moved')]
+    await startTrial(back.userId, 14)
+    const goneTrial = await startTrial(gone.userId, 14)
+    const movedTrial = await startTrial(moved.userId, 14)
+    for (const who of [back, gone]) await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_canceled', entityId: who.userId, data: { productId: 'p' } })
+    await t.run(async (ctx) => {
+      await ctx.db.patch('billingSubscriptions', goneTrial, { cancelAtPeriodEnd: true })
+      await ctx.db.patch('billingSubscriptions', movedTrial, { trialEnd: Date.now() + 20 * DAY })
+    })
+    await after(7 * DAY)
+    expect(sent).toEqual([`lifecycle.trial_ending → ${back.email}`])
+    expect(await runsOf(gone.userId)).toEqual(['trialEnding#0:stopped(no_trial)'])
+    await after(6 * DAY)
+    expect(sent).toEqual([`lifecycle.trial_ending → ${back.email}`, `lifecycle.trial_ending → ${moved.email}`])
+  })
+
+  test('one workspace\'s trial is left alone by what happens to another of the same owner', async () => {
+    const owner = await account('owner')
+    const [first, second] = [await workspaceOf(owner, 'first'), await workspaceOf(owner, 'second')]
+    await startTrial(first, 14)
+    await startTrial(second, 21)
+    expect(await runsOf(owner.userId)).toEqual(['trialEnding#0:waiting', 'trialEnding#0:waiting'])
+    await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_revoked', entityId: second, data: { productId: 'p' } })
+    await after(7 * DAY)
+    expect(sent).toEqual([`lifecycle.trial_ending → ${owner.email}`])
+    expect(await runsOf(owner.userId)).toContain('trialEnding#0:stopped(billing.subscription_revoked)')
+  })
+
+  test('a run kept without its entity is stopped as before', async () => {
+    const owner = await account('owner')
+    await t.run(ctx => ctx.db.insert('lifecycleRuns', { userId: owner.userId, email: owner.email, flow: 'trialEnding', step: 0, dueAt: Date.now() + DAY, state: 'waiting', once: false }))
+    await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_canceled', entityId: owner.userId, data: { productId: 'p' } })
+    expect(await runsOf(owner.userId)).toEqual(['trialEnding#0:stopped(billing.subscription_canceled)'])
+  })
+
+  test('counts the third monthly payment of a workspace, however much else it records', async () => {
+    const owner = await account('owner')
+    const workspaceId = await workspaceOf(owner, 'busy')
+    for (let paid = 0; paid < 3; paid++) {
+      await t.run(async (ctx) => {
+        for (let index = 0; index < 150; index++) await ctx.db.insert('auditEvents', { type: 'app.note_saved', entityId: workspaceId, at: Date.now() })
+      })
+      await t.mutation(api.audit.record, { event: { type: 'billing.order_paid', entityId: workspaceId, targetId: `o${paid}`, data: { amount: 900, currency: 'usd', interval: 'month' } } })
+    }
+    expect(await runsOf(owner.userId)).toEqual([expect.stringContaining('annualSwitch#0')])
   })
 
   test('writes to a workspace\'s owners, transactional email going whatever the topic', async () => {
