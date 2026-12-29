@@ -7945,6 +7945,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
+      dropWithdrawal: FunctionReference<
+        "mutation",
+        "internal",
+        { subscriptionId: string },
+        null,
+        Name
+      >;
       isMarked: FunctionReference<
         "query",
         "internal",

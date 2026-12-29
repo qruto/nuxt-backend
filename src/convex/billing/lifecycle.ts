@@ -2,7 +2,7 @@ import type { Auth, FunctionReference } from 'convex/server'
 import { resolveBackendPaths } from '../core/paths.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
-import { adapterCall } from './adapter.js'
+import { adapterFailure } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import { readEnv } from '../core/delivery.js'
 import type { CatalogDiscounts } from './discounts.js'
@@ -14,7 +14,7 @@ import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
 import { consentOfOrder } from './consent.js'
 import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX } from './subscriptions.js'
 import type { ProviderOrder } from './providers/records.js'
-import type { createRefunds } from './refunds.js'
+import { type createRefunds, outcomeUnknown } from './refunds.js'
 import type { BillingSubscription } from './reads.js'
 import type { CancellationReason, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingLifecycle, CancelFlow, CancelOutcome, AdminBilling, SaveOffer, SaveOfferRule, Withdrawal } from './types/lifecycle.js'
@@ -143,6 +143,17 @@ export function createLifecycle(
 
   // ── Save offers ────────────────────────────────────────────────────────
 
+  /** The terms of a downgrade to a plan, at the subscription's interval or else by the month: `null` for one not sold, not cheaper, or on a provider that schedules no plan change and so could not keep it. */
+  const downgradeTo = async (ctx: RunQueryCtx, subscription: BillingSubscription, plan: string) => {
+    if (!capabilities.scheduledChanges || catalogIds?.retired?.includes(plan)) return null
+    const prices = catalogIds?.plans?.[plan]
+    const productId = prices?.[(planOf(subscription.productId)?.interval ?? 'month') as 'month'] ?? prices?.month
+    if (!productId || productId === subscription.productId || await freePlan.isFreeProduct(ctx, productId)) return null
+    const target = await reads.product(ctx, productId)
+    if (!target || !await subscriptions.waitsForPeriod(ctx, subscription, target)) return null
+    return { kind: 'downgrade' as const, plan, productId }
+  }
+
   /**
    * The terms of the offer a rule makes for this subscription, or `null`
    * when it can make none: a pause needs a running period to follow, a
@@ -156,13 +167,7 @@ export function createLifecycle(
       if (capabilities.pause !== 'until-date' || periodEnd === null || subscription.status !== 'active') return null
       return { kind: 'pause' as const, months: rule.pause.months, resumesAt: addMonths(periodEnd, rule.pause.months) }
     }
-    if ('downgrade' in rule) {
-      const current = planOf(subscription.productId)
-      const prices = catalogIds?.plans?.[rule.downgrade]
-      const productId = prices?.[(current?.interval ?? 'month') as 'month'] ?? prices?.month
-      if (!productId || productId === subscription.productId || catalogIds?.retired?.includes(rule.downgrade) || await freePlan.isFreeProduct(ctx, productId)) return null
-      return { kind: 'downgrade' as const, plan: rule.downgrade, productId }
-    }
+    if ('downgrade' in rule) return await downgradeTo(ctx, subscription, rule.downgrade)
     // A provider that takes codes alone makes no discount offer.
     if (capabilities.discounts !== 'catalog') return null
     const discount = discounts.discountOf(rule.discount)
@@ -385,10 +390,34 @@ export function createLifecycle(
   }
 
   /**
+   * End a withdrawn subscription at once at the provider, whose delivery
+   * ends the plan's credits. Refused, the withdrawal is taken back and the
+   * caller may try again; so is one whose answer was lost while the
+   * subscription still runs. One nobody can read back stands, and is
+   * logged: it may have ended.
+   */
+  const endWithdrawn = async (ctx: RunWriteCtx, subscriptionId: string): Promise<void> => {
+    const client = adapter.client()
+    try {
+      await client.cancelSubscription(subscriptionId, { immediately: true })
+    }
+    catch (error) {
+      const read = outcomeUnknown(error) ? await client.getSubscription(subscriptionId).catch(() => 'unread' as const) : null
+      if (read === 'unread') {
+        logBackend('error', 'billing.withdrawal_unconfirmed', `A withdrawal from subscription ${subscriptionId} is recorded, but ${adapter.name} did not answer whether the subscription ended: end it there if it still runs.`, error)
+      }
+      else if (!read || HELD_STATUSES.has(read.status)) {
+        await ctx.runMutation(records.dropWithdrawal, { subscriptionId })
+        throw adapterFailure(error, 'withdrawal')
+      }
+    }
+  }
+
+  /**
    * Withdraw from a purchase inside its withdrawal period. A credit pack,
-   * by its `orderId`: `withdrawPack`. A plan: the subscription ends at
-   * once at the provider, the withdrawal is recorded with its date and time,
-   * and the caller gets a receipt by email. The refund is an
+   * by its `orderId`: `withdrawPack`. A plan: the withdrawal is recorded
+   * with its date and time, the subscription ends at once at the provider
+   * (`endWithdrawn`), and the caller gets a receipt by email. The refund is an
    * administrator's (`billing.refundOrder`), less what was used: the
    * `billing.contract_withdrawn` event tells them.
    */
@@ -404,10 +433,10 @@ export function createLifecycle(
     // Per caller: a legal right no one else in the entity can use up.
     await throttleCaller(ctx, 'withdrawals')
     const caller = await callerOf(ctx, entityId)
-    // The provider's own immediate cancellation; its delivery ends the plan's credits.
-    await adapterCall('withdrawal', () => adapter.client().cancelSubscription(subscription.id, { immediately: true }))
     const withdrawnAt = Date.now()
-    await ctx.runMutation(records.recordWithdrawal, { entityId, subscriptionId: subscription.id, userId: caller.userId, productId: subscription.productId, at: withdrawnAt })
+    // First: a lost answer must not leave a cancelled plan that nobody knows was withdrawn from.
+    if (!await ctx.runMutation(records.recordWithdrawal, { entityId, subscriptionId: subscription.id, userId: caller.userId, productId: subscription.productId, at: withdrawnAt })) throw withdrawalClosed('subscriptionId')
+    await endWithdrawn(ctx, subscription.id)
     await recordEvent(ctx, entityId, { type: 'billing.contract_withdrawn', targetId: subscription.id, data: { productId: subscription.productId } })
     await sendReceipt(ctx, caller, { id: subscription.id, productId: subscription.productId, withdrawnAt })
     return { withdrawnAt }
@@ -601,8 +630,9 @@ export function createLifecycle(
    * opened it ticked "Don't email me", they join every topic with
    * `softOptIn`, recorded on the consent ledger with the checkout. A sale
    * only: never a renewal, a plan change or a free order, and once per
-   * checkout. Nothing without `email.preferences`. Marked before they
-   * join: a second run would join them again to a topic they left since.
+   * checkout. Nothing without `email.preferences`. Marked once they
+   * joined: a run that fails before that is tried again, and joins nobody
+   * to a topic they chose about meanwhile.
    */
   const softOptIn = async (ctx: RunWriteCtx, order: Pick<ProviderOrder, 'checkoutId' | 'reason' | 'amount' | 'metadata'>): Promise<void> => {
     const box = order.metadata[EMAIL_OPT_OUT_METADATA]
@@ -610,9 +640,11 @@ export function createLifecycle(
     const join = config.email.preferences?.softOptIn
     if (!join || box !== 'false' || !openedBy || !order.checkoutId) return
     if ((order.reason !== 'purchase' && order.reason !== 'subscription_create') || order.amount === 0) return
+    const mark = { key: `soft-opt-in:${order.checkoutId}` }
     const email = await emailOf(ctx, openedBy)
-    if (!email || !await ctx.runMutation(records.markOnce, { key: `soft-opt-in:${order.checkoutId}` })) return
+    if (!email || await ctx.runQuery(records.isMarked, mark)) return
     await join(ctx, { email, userId: openedBy, objected: false, checkoutId: order.checkoutId })
+    await ctx.runMutation(records.markOnce, mark)
   }
 
   return { cancel, getCancelFlow, acceptOffer, getWithdrawal, withdraw, recordConsent, confirmConsent, remindRenewal, abandonCheckout, consoleOf, confirmPurchase, softOptIn }

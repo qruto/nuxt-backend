@@ -209,7 +209,7 @@ export function createSubscriptions(
   const inTrial = (subscription: BillingSubscription): boolean => subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > Date.now()
 
   /** Whether a change of the subscription to a product waits for the end of the period paid for ({@link planChangeRule}). */
-  const waitsForPeriod = async (ctx: RunWriteCtx, subscription: BillingSubscription, to: Pick<ProductView, 'interval' | 'prices'>): Promise<boolean> => {
+  const waitsForPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription, to: Pick<ProductView, 'interval' | 'prices'>): Promise<boolean> => {
     const current = await reads.product(ctx, subscription.productId)
     const own = to.prices.find(price => price.currency === subscription.currency)
     // Billed in a currency the catalog doesn't price (Dodo converts it): the catalog's own prices compare.
@@ -332,7 +332,7 @@ export function createSubscriptions(
     return updated
   }
 
-  return { discounts, applyDiscount, withChanges, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
+  return { discounts, applyDiscount, withChanges, waitsForPeriod, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
 }
 
 export type BillingSubscriptions = ReturnType<typeof createSubscriptions>

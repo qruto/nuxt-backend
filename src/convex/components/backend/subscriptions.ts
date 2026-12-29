@@ -201,6 +201,17 @@ export const recordWithdrawal = mutation({
   },
 })
 
+/** Take back the withdrawal of a subscription the provider refused to end. */
+export const dropWithdrawal = mutation({
+  args: { subscriptionId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { subscriptionId }) => {
+    const row = await ctx.db.query('billingWithdrawals').withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId)).first()
+    if (row) await ctx.db.delete('billingWithdrawals', row._id)
+    return null
+  },
+})
+
 /** The withdrawal of a subscription, if one was made: when. */
 export const withdrawalOf = query({
   args: { subscriptionId: v.string() },
