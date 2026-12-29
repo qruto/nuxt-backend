@@ -123,7 +123,7 @@ export function whatYouGet() {
     .filter(group => group.items.length > 0)]))
   const reference = kinds.map((kind) => {
     const count = all.filter(item => item.kind === kind).length
-    return { kind, items: [{ name: `${count} in all`, to: KINDS[kind], label: `${count} ${kind.toLowerCase()} in all` }] }
+    return { kind, items: [{ name: `${count} in all`, to: KINDS[kind], label: `${count} in all: ${kind.toLowerCase()}` }] }
   })
   return `${JSON.stringify({ ...byTab, reference, 'first-run': firstRun(all) }, null, 2)}\n`
 }

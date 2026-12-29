@@ -82,7 +82,10 @@ usePlayOnce(root, { blank: () => {}, play: () => ask(0, false) })
               v-if="busy"
               class="caret"
               aria-hidden="true"
-            />{{ ' ' }}<span class="px opacity-40 [--px-glow:none]">{{ old }}</span>
+            />{{ ' ' }}<span
+              class="px"
+              :class="{ 'opacity-40 [--px-glow:none]': busy }"
+            >{{ old }}</span>
           </p>
           <!-- The longest answer keeps the screen its size. -->
           <p

@@ -25,7 +25,7 @@ const groups = computed(() => {
 </script>
 
 <template>
-  <dl class="plaque my-6 grid gap-x-6 gap-y-4 rounded-xl p-5 sm:grid-cols-[11rem_1fr]">
+  <dl class="plaque my-6 grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-4 rounded-xl p-5 sm:grid-cols-[11rem_minmax(0,1fr)]">
     <template
       v-for="group in groups"
       :key="group.kind"
@@ -39,7 +39,7 @@ const groups = computed(() => {
           :key="item.name"
           :to="item.to"
           :aria-label="item.label"
-          class="font-mono text-sm text-highlighted underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 hover:decoration-solid"
+          class="font-mono text-sm wrap-anywhere text-highlighted underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 hover:decoration-solid"
         >
           {{ item.name }}
         </NuxtLink>

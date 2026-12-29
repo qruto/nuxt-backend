@@ -34,7 +34,7 @@
     "retention-time": {"title":"A retention rule's time is a number","url":"https://nuxt-backend.dev/docs/operate/releases/upgrade#a-retention-rules-time-is-a-number"},
     "devtools-4": {"title":"The backend tab needs Nuxt DevTools 4","url":"https://nuxt-backend.dev/docs/operate/releases/upgrade#the-backend-tab-needs-nuxt-devtools-4"},
     "visitor-address": {"title":"A Bun or Deno server names the header with the visitor's address","url":"https://nuxt-backend.dev/docs/operate/releases/upgrade#a-bun-or-deno-server-names-the-header-with-the-visitors-address"},
-    "production-flag": {"title":"A command writes production only with `--prod`","url":"https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with---prod"},
+    "production-flag": {"title":"A command writes production only with `--prod`","url":"https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with-prod"},
     "last-of-0-6": {"title":"The last of the move from 0.6 is gone","url":"https://nuxt-backend.dev/docs/operate/releases/upgrade#the-last-of-the-move-from-06-is-gone"}
   },
   "scopes": {

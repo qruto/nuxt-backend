@@ -217,10 +217,18 @@ export default defineAppConfig({
       tr: { base: '[&>td]:transition-colors [&:hover>td]:bg-(--ok-lit)/7 [&:last-child>td]:border-b-0' },
       th: { base: 'border-0 border-b font-display [font-stretch:108%] text-(--ink)' },
       td: { base: 'border-0 border-b' },
-      // On the colour variant, not `base`: tailwind-variants appends the
-      // variant's border and background after a `base` override, so only a
-      // variant entry lets the part replace them.
-      code: { variants: { color: { neutral: 'slot slot-xs' } } },
+      // Inline, where Nuxt UI draws a block: a line may break after a block
+      // whatever follows it, and a comma or a full stop after a name began
+      // the next line. A name cut in two has a whole chip on each line. In a
+      // table's first column on a phone a lone name stays a block, for the
+      // width app.css gives it.
+      // The part is on the colour variant, not `base`: tailwind-variants
+      // appends the variant's border and background after a `base` override,
+      // so only a variant entry lets the part replace them.
+      code: {
+        base: 'inline box-decoration-clone max-sm:[td:first-child>&:only-child]:inline-block',
+        variants: { color: { neutral: 'slot slot-xs' } },
+      },
       card: { slots: { base: 'plaque', title: 'font-display font-semibold emb-sm' } },
       // Shadow-only carve: the callout keeps its tinted ground, a pressed
       // well with a tube at its edge lit in the callout's own signal.
@@ -267,6 +275,9 @@ export default defineAppConfig({
         'nuxt.config.js': 'i-simple-icons-nuxt',
         'nuxt.schema.ts': 'i-simple-icons-nuxt',
         'package.json': 'i-simple-icons-npm',
+        'eslint.config.js': 'i-simple-icons-eslint',
+        'eslint.config.mjs': 'i-simple-icons-eslint',
+        'eslint.config.ts': 'i-simple-icons-eslint',
         'tsconfig.json': 'i-simple-icons-typescript',
         '.npmrc': 'i-lucide-sliders-horizontal',
         '.env': 'i-lucide-file-key',

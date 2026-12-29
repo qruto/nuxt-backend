@@ -266,7 +266,7 @@ agent files and skills.
 |---|---|---|---|
 | `x-forwarded-for` | `PROTECTION_CLIENT_IP_HEADER=x-forwarded-for` | reshaped | only for a server built with Nitro's `bun` or `deno-server` preset: name the header the proxy in front of it writes, or all visitors share one rate limit per address |
 
-## [A command writes production only with `--prod`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with---prod)
+## [A command writes production only with `--prod`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with-prod)
 
 | Was | Now | Change | Note |
 |---|---|---|---|

@@ -9,9 +9,11 @@
 // theme: the scheme is the operating system's. It opens as a screen, and the
 // one in the header flies into it (assets/css/flights.css). Nuxt UI's own
 // transition is off: a closing dialog waits for its animation to end, and
-// none runs while the browser holds the page for the flight.
+// none runs while the browser holds the page for the flight. The dialog takes a
+// moment to open, longer the first time, when its code loads: what the reader
+// types in it goes into the field all the same.
 import type { ContentNavigationItem, PageCollections } from '@nuxt/content'
-import { promiseTimeout, useTimeoutFn } from '@vueuse/core'
+import { promiseTimeout, useEventListener, useTimeoutFn } from '@vueuse/core'
 
 const props = defineProps<{
   navigation?: ContentNavigationItem[]
@@ -51,11 +53,35 @@ const search: Search | undefined = searchSections && (async (query, options) => 
 
 const { open } = useContentSearch()
 
+// What the reader types between asking for the search and its field taking the
+// focus: each key goes into the term, which the field then shows.
+const term = ref('')
+let stopCatching = () => {}
+function catchTyping() {
+  stopCatching()
+  const keys = useEventListener(window, 'keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+    if (event.key === 'Backspace') term.value = term.value.slice(0, -1)
+    else if (event.key.length === 1) term.value += event.key
+    else return
+    event.preventDefault()
+  }, { capture: true })
+  const focus = useEventListener(window, 'focusin', ({ target }) => {
+    if ((target as Element).matches('.search-screen input')) stopCatching()
+  })
+  stopCatching = () => {
+    keys()
+    focus()
+  }
+}
+
 // The flight between the two: every way to open or close the search sets
 // `open`, so it is caught there, put back until the browser has its picture
 // of the page as it is, and set again inside the view transition.
 let flying = false
 watch(open, (value) => {
+  if (!flying && value) catchTyping()
+  else if (!flying) stopCatching()
   if (flying || !document.startViewTransition || prefersStill()) return
   const { dataset } = document.documentElement
   flying = true
@@ -95,6 +121,7 @@ const links = computed(() => useFts
 
 <template>
   <LazyUContentSearch
+    v-model:search-term="term"
     :files="files"
     :search="search"
     :search-status="searchStatus"

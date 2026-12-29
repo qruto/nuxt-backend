@@ -8,7 +8,11 @@ import type { TocLink as ContentTocLink } from '@nuxt/content'
 // opened empty; it holds the aside's bottom block (related pages, "Was this
 // helpful?", the last-updated date) on every page. From `lg` to `xl`, where
 // the sidebar shows and the right column does not yet, the bar stays with
-// this drawer alone.
+// this drawer alone. The contents drawer answers a tap: with `no-body-styles`,
+// which keeps the page where a picked heading put it, Nuxt UI leaves out the
+// `pointer-events: auto` a drawer needs over a page that takes none, and every
+// link in it was dead (`:content`). It closes when a heading is picked, or it
+// would lie over the section the reader asked for (`pickHeading`).
 defineProps<{
   links?: ContentTocLink[]
 }>()
@@ -21,6 +25,25 @@ const contentTocVariants = useUIConfig('contentToc')
 
 const menuDrawerOpen = ref(false)
 const tocDrawerOpen = ref(false)
+
+// The heading picked in the contents drawer, until the drawer has closed.
+let picked: string | undefined
+
+function pickHeading(id: string) {
+  picked = id
+  tocDrawerOpen.value = false
+}
+
+// A closed drawer gives the focus back to its button, and the browser scrolls
+// to what it focuses: a picked heading was on screen for a moment, then the top
+// of the page. After a pick the focus goes to the heading's own link, where a
+// keyboard goes on from.
+function focusPicked(event: Event) {
+  if (!picked) return
+  event.preventDefault()
+  document.getElementById(picked)?.querySelector('a')?.focus({ preventScroll: true })
+  picked = undefined
+}
 </script>
 
 <template>
@@ -67,6 +90,7 @@ const tocDrawerOpen = ref(false)
       inset
       side="right"
       no-body-styles
+      :content="{ disableOutsidePointerEvents: true, onCloseAutoFocus: focusPicked }"
       :ui="{ content: 'w-full max-w-2/3 lg:max-w-sm' }"
     >
       <UButton
@@ -94,6 +118,7 @@ const tocDrawerOpen = ref(false)
             trailingIcon: 'hidden',
             bottom: 'flex flex-col',
           }"
+          @move="pickHeading"
         >
           <template #bottom>
             <DocsAsideRightBottom />

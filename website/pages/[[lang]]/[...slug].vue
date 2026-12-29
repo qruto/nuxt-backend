@@ -9,7 +9,9 @@ import { findPageHeadline } from '@nuxt/content/utils'
 // Source keys, always under the title; the page reaches the aside through
 // DOCS_PAGE; a page with `demo: true` says so on its root, where
 // scripts/check-website-bundle.mjs holds it to the live blocks the page
-// renders. One locale, so the i18n branches are gone.
+// renders; the line that holds the edit and report links is decoration, since
+// a separator hides what it holds from a screen reader, and the links wrap on
+// a narrow phone. One locale, so the i18n branches are gone.
 definePageMeta({
   layout: 'docs',
 })
@@ -119,9 +121,12 @@ const editLink = computed(() => {
         :value="page"
       />
 
-      <USeparator v-if="github">
+      <USeparator
+        v-if="github"
+        decorative
+      >
         <div
-          class="flex items-center gap-2 text-sm text-muted"
+          class="flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted"
         >
           <UButton
             variant="link"

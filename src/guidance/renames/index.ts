@@ -107,9 +107,15 @@ export const UPGRADE_PAGE = 'https://nuxt-backend.dev/docs/operate/releases/upgr
 /** The Upgrade page as 0.7.2 published it: every change up to 0.7.2, before 0.8.0. */
 export const ARCHIVED_UPGRADE_PAGE = 'https://github.com/qruto/nuxt-backend/blob/v0.7.2/website/content/docs/07.operate/9.releases/3.upgrade.md'
 
-/** A heading's anchor on the docs site: lowercase words joined by `-`, punctuation and code ticks dropped, `_` kept. */
+/**
+ * A heading's anchor on the docs site, as Nuxt Content writes it
+ * (`@nuxtjs/mdc`, runtime/parser/compiler.js): lowercase words joined by one
+ * `-`, punctuation and code ticks dropped, `_` kept, and a `_` before an
+ * anchor that would start with a digit. The dashes of `--prod` fold into the
+ * one before the word: "only with `--prod`" is `only-with-prod`.
+ */
 export function headingAnchor(heading: string): string {
-  return heading.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s+/g, '-')
+  return heading.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/[\s-]+/g, '-').replace(/^-|-$/g, '').replace(/^(\d)/, '_$1')
 }
 
 /** The link to the Upgrade page section a heading names. */
