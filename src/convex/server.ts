@@ -603,8 +603,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const limitNames = Object.keys({ ...DEFAULT_LIMITS, ...options.limits })
   const limiter = limits as AnyLimiter
   const workflows = setupWorkflows(components)
-  // Bound late: the events domain needs the inbox, which needs this one. Read when an event is recorded, long after this call.
-  const audit: NonNullable<SetupEmailOptions['audit']> = { recordBackendEvent: (ctx, event) => events.recordBackendEvent(ctx, event) }
+  // Bound late: the events domain needs the inbox, which needs this one. Read when an event is recorded, long after this call; every argument goes on, the package's own third included.
+  const audit: NonNullable<SetupEmailOptions['audit']> = { recordBackendEvent: (...args) => events.recordBackendEvent(...args) }
   const email = setupEmail(components, { ...options.email, ...administrators, paths, brand, labels, rateLimiter: limiter, audit, onEvent: heard(hooks['email:event']) } as SetupEmailOptions)
   const notifications = setupNotifications(components, { ...options.notifications, email, paths, rateLimiter: limiter })
   const events = setupAudit(components, { ...options.events, ...administrators, notifications, rateLimiter: limiter, onEvent: heard(hooks['event:recorded']) } as SetupAuditOptions)

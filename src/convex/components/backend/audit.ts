@@ -30,7 +30,7 @@ import { writeEvent } from './trail.js'
 const vNotifyPlan = v.object({ channels: v.array(v.union(v.literal('app'), v.literal('email'), v.literal('push'))), link: v.optional(v.string()) })
 
 /** An event recorded after the fact (`LateRecord` in the catalog). */
-const vLate = v.object({ at: v.number(), overtaken: v.boolean() })
+const vLate = v.object({ at: v.number(), overtaken: v.boolean(), once: v.optional(v.boolean()) })
 
 const vDeliveries = v.object({ inApp: v.boolean(), email: v.boolean() })
 
@@ -49,7 +49,9 @@ export const AUDIT_PAGE_MAX = 100
  * app's `runDelivery`, which email and push notifications go
  * through. An event recorded `late` is dated when it happened; one
  * `overtaken` since notifies nobody and starts or stops no lifecycle flow,
- * while the funnel counts it and the hook hears of it: it did happen.
+ * while the funnel counts it and the hook hears of it: it did happen. One
+ * recorded `once` that the trail has for its subject and time is left as it
+ * is, and sets nothing off again.
  * Returns the row's id and what the event
  * derives by the channel matrix. Run from a mutation, it commits or rolls
  * back with the caller's writes.
@@ -70,6 +72,11 @@ export const record = mutation({
   handler: async (ctx, { event, forward, notify, deliver, activation, late }) => {
     const problem = eventProblem(event)
     if (problem) throw backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] recordBackendEvent: ${problem.field} must be ${problem.reason}.`)
+    const deliveries = deriveDeliveries(event.type, event.subjectId)
+    if (late?.once) {
+      const known = await ctx.db.query('auditEvents').withIndex('subjectId_at', q => q.eq('subjectId', event.subjectId).eq('at', late.at)).filter(q => q.eq(q.field('type'), event.type)).first()
+      if (known) return { id: known._id, deliveries }
+    }
     const now = Date.now()
     const recorded = await writeEvent(ctx, event, forward, late?.at ?? now)
     const { id } = recorded
@@ -84,7 +91,7 @@ export const record = mutation({
     }
     // The growth funnel counts it.
     await beside(() => countEvent(ctx, recorded, { ...(activation ? { activation } : {}), ...(forward ? { forward } : {}) }), error => logBackend('warn', 'funnel.count_failed', `The growth funnel did not count ${event.type} ${id}; the event is recorded.`, error))
-    return { id, deliveries: deriveDeliveries(event.type, event.subjectId) }
+    return { id, deliveries }
   },
 })
 
