@@ -145,6 +145,15 @@ export interface BackendAppConfig {
      * EU may withdraw for 14 days, whatever they used.
      */
     digitalConsent: boolean | 'content'
+    /**
+     * Ask a plan's buyer to tick a box first
+     * ([Plans](/docs/ship/compliance/subscriptions#ask-before-a-plan-starts)):
+     * the plan starts as soon as it is paid, and someone who withdraws
+     * within 14 days pays for what they used. The proof is kept. Default
+     * `false`: no box shows, and a buyer in the EU who withdraws gets
+     * everything back.
+     */
+    planConsent: boolean
   }
   /** The consent manager for optional storage ([Record consents](/docs/build/auth/accounts/consents#ask-before-optional-storage)). */
   consent: {
@@ -260,7 +269,7 @@ export interface BackendAppConfig {
  * partial.
  */
 export const backendAppConfigDefaults: BackendAppConfig = {
-  billing: { plans: [], packs: [], lowCreditsThreshold: 10, digitalConsent: true },
+  billing: { plans: [], packs: [], lowCreditsThreshold: 10, digitalConsent: true, planConsent: false },
   consent: { purposes: [] },
   monitoring: { feedback: false },
   legal: {},
@@ -294,6 +303,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'billing.contact',
   'billing.lowCreditsThreshold',
   'billing.digitalConsent',
+  'billing.planConsent',
   'consent.purposes',
   'monitoring.feedback',
   'legal.company',

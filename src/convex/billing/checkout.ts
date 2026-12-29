@@ -5,7 +5,7 @@ import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pri
 import type { CheckoutInput } from './providers/provider.js'
 import type { ProviderEntity } from './providers/records.js'
 import { sha256Hex } from './providers/http.js'
-import { consentMetadata, consentVersion } from './consent.js'
+import { consentGiven, consentMetadata, consentVersion } from './consent.js'
 import { BillingHttpError } from './providers/types.js'
 import { outsideCatalog, productOfItem } from './catalog-keys.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
@@ -98,13 +98,14 @@ function checkoutMetadata(options: CheckoutOptions, openedBy: string | undefined
 }
 
 /**
- * Refuse a checkout whose buyer left the consent box unticked, and
- * a consent for a plan: a plan is withdrawn from with the withdrawal button.
+ * Refuse a checkout whose buyer left the consent box unticked, and digital
+ * content's consent for a plan: a plan is a service, which keeps its
+ * withdrawal period.
  */
 function requireConsent({ digitalConsent, pack }: CheckoutOptions): void {
   if (digitalConsent === undefined) return
   if (digitalConsent === false) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: the buyer left the consent unticked, so nothing may be delivered within their 14 days. Keep the buy button off until they tick it, and leave `digitalConsent` out where no box shows.')
-  if (pack === undefined) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: `digitalConsent` is for a one-time purchase, a credit pack. A plan keeps its withdrawal period (`billing.lifecycle.withdrawal`).')
+  if (pack === undefined && digitalConsent === 'content') throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: `digitalConsent: \'content\'` is for a credit pack that is digital content. A plan keeps its withdrawal period: pass `true`, for a box labelled `PLAN_CONSENT.text`.')
 }
 
 /** A provider's refusal of the discount or the code a checkout asked it to apply. */
@@ -284,8 +285,7 @@ export function createCheckoutFunctions(
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
     const input = checkoutInputOf(entity, options, { productId, product, profile, buyer: await buyerOf(ctx, entity, options.prefill?.email), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
-    // An unticked box was refused already.
-    const consent = options.digitalConsent || undefined
+    const consent = consentGiven(product.kind, options.digitalConsent)
     // A plan paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second plan checkout opens.
     // One open with the consent holds its proof already: the first tick's time stands.
     const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl, ...(consent ? { digitalConsent: consentVersion(consent) } : {}) }, () => requireNoHeldSubscription(ctx, userId, productId))
@@ -295,7 +295,7 @@ export function createCheckoutFunctions(
       const session = await createSession({ ...input, metadata: { ...input.metadata, ...(consent ? consentMetadata(Date.now(), consent) : {}) }, successUrl: withCheckoutReturn(options.successUrl, returnId), idempotencyKey: returnId })
       const runEffects = await createFunctionHandle(makeFunctionReference<'action'>(RUN_BILLING_EFFECTS_FUNCTION)).catch(() => undefined)
       await ctx.runMutation(components.backend.records.recordCheckout, { provider: mode.name, entityId: userId, productId, key: returnId, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt, ...(openedBy ? { openedBy } : {}), ...(runEffects ? { runEffects } : {}) })
-      await recordConsent(ctx, userId, consentOf(session.id, productId, product, options.currency))
+      await recordConsent(ctx, userId, { ...consentOf(session.id, productId, product, options.currency), ...(consent ? { startConsent: consentVersion(consent) } : {}) })
       return { url: session.url }
     }
     catch (error) {

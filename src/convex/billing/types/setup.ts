@@ -181,21 +181,21 @@ export interface BillingComponents {
       releaseOffer: FunctionReference<'mutation', 'internal', { offerId: string }, null>
       /** The save offers made in a window, and how many were accepted: the Revenue view's count (analytics). */
       offerCounts: FunctionReference<'query', 'internal', { since: number, until: number }, { made: number, accepted: number, truncated: boolean }>
-      recordConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, entityId: string, userId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string }, null>
+      recordConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, entityId: string, userId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string, startConsent?: string }, null>
       confirmConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, subscriptionId: string, at: number, provider?: BillingProviderName }, boolean>
       purchasedAt: FunctionReference<'query', 'internal', { subscriptionId: string }, number | null>
       isMarked: FunctionReference<'query', 'internal', { key: string, every?: number }, boolean>
       markOnce: FunctionReference<'mutation', 'internal', { key: string, every?: number }, boolean>
       recordWithdrawal: FunctionReference<'mutation', 'internal', { entityId: string, subscriptionId: string, userId: string, productId: string, at: number }, boolean>
       dropWithdrawal: FunctionReference<'mutation', 'internal', { subscriptionId: string }, null>
-      settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number }, { paid: number, due: number | null, currency: string, credits: { total: number, used: number } } | null>
+      settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number }, { paid: number, due: number | null, currency: string, credits: { total: number, used: number }, asked: boolean } | null>
       withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, dueAtOnce: number | null, due: number | null }>>
       withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, whole: boolean } | null>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>
       lifecycleConsole: FunctionReference<'query', 'internal', { entityId?: string }, {
         saveOffers: Array<{ id: string, entityId: string, subscriptionId: string, reason: string, offer: SaveOfferTerms, madeAt: number, acceptedAt?: number }>
         withdrawals: Array<{ entityId: string, subscriptionId?: string, orderId?: string, userId: string, productId: string, at: number, refund?: { due: number | null, currency: string, sent: boolean } }>
-        consents: Array<{ entityId: string, subscriptionId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string, userId?: string, consentedAt: number }>
+        consents: Array<{ entityId: string, subscriptionId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string, startConsent?: string, userId?: string, consentedAt: number }>
       }>
     }
     /** The consent ledger: the terms version a renewal's consent proof names. */

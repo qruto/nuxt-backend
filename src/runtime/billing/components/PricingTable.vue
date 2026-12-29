@@ -150,7 +150,7 @@ const table = usePricingTable({
   onToppedUp: pack => emit('topped-up', pack),
   onError: error => emit('error', error),
 })
-const { pricing, billing, credits, setInterval, pending, manages, digitalConsent, showsDigitalConsent, emailOptOut, showsEmailOptOut, onSale, switchesInterval, switchesCurrency, statusText } = table
+const { pricing, billing, credits, setInterval, pending, manages, digitalConsent, showsDigitalConsent, planConsent, showsPlanConsent, emailOptOut, showsEmailOptOut, onSale, switchesInterval, switchesCurrency, statusText } = table
 const { t } = table.labels
 const unit = useMeterUnit()
 const resolvedPlans = table.plans
@@ -220,6 +220,7 @@ onMounted(() => {
 const { note: formerNote, contact: formerContact } = useFormerPlanNote(billing, plan => resolvedPlans.value.find(card => card.key === plan)?.name, () => t('formerPlan'))
 const formerText = computed(() => (onSale.value && !billing.isSubscribed.value && formerNote.value?.endsAt === null ? t('formerBilled', formerNote.value.words) : null))
 const listsPacks = computed(() => onSale.value && props.showPacks && resolvedPacks.value.length > 0)
+const portalText = computed(() => t(pending.value === 'portal' ? 'openingPortal' : 'portal'))
 const busy = table.isLoading
 </script>
 
@@ -306,6 +307,11 @@ const busy = table.isLoading
       </p>
     </slot>
     <template v-else-if="pricing.plans.value !== undefined">
+      <PricingDigitalConsent
+        v-if="showsPlanConsent"
+        v-model="planConsent"
+        plan
+      />
       <slot
         v-if="resolvedPlans.length === 0 && !contactCard"
         name="empty"
@@ -427,7 +433,7 @@ const busy = table.isLoading
           v-bind="busyAttributes(pending === 'portal')"
           @click="openPortal"
         >
-          {{ pending === 'portal' ? t('openingPortal') : t('portal') }}
+          {{ portalText }}
         </button>
       </slot>
     </template>

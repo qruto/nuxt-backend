@@ -262,6 +262,7 @@
         "BillingUnsupportedError",
         "DIGITAL_CONSENT",
         "DIGITAL_CONTENT_CONSENT",
+        "PLAN_CONSENT",
         "defineCatalog"
       ],
       "types": [

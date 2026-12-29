@@ -247,6 +247,7 @@
       "emailOptOut": "No quiero recibir correos",
       "digitalConsent": "Quiero mis créditos de inmediato. Puedo desistir en un plazo de 14 días y recuperar el dinero de los créditos que no haya usado. Pago los que uso y, cuando los haya usado todos, ya no puedo desistir.",
       "digitalContentConsent": "Quiero que el acceso empiece de inmediato y entiendo que pierdo mi derecho a desistir de esta compra en cuanto empiece.",
+      "planConsent": "Quiero que mi plan empiece en cuanto pague. Si cambio de opinión en un plazo de 14 días, puedo desistir y recuperar mi dinero, menos una parte por lo que haya usado.",
       "description": "Planes y precios.",
       "period": {
         "month": "/mes",
@@ -1228,7 +1229,7 @@
         "offersHint": "Las ofertas que hizo el flujo de cancelación, según el motivo que dio la persona, y si las aceptó.",
         "offersEmpty": "Aún no hay ofertas de retención.",
         "withdrawalsTitle": "Desistimientos",
-        "withdrawalsHint": "Cada compra finalizó de inmediato. Te corresponde enviar el reembolso de un plan en un plazo de 14 días: el importe es lo que suponen los créditos no usados. Quien no pidió que el plan empezara de inmediato lo recupera todo. El de un paquete de créditos sale solo: envíalo tú donde se indique.",
+        "withdrawalsHint": "Cada compra finalizó de inmediato. Te corresponde enviar el reembolso de un plan en un plazo de 14 días: el importe es lo que suponen los créditos no usados si al pagar aceptó pagar por lo que usara, y todo si no lo aceptó. El de un paquete de créditos sale solo: envíalo tú donde se indique.",
         "withdrawalsEmpty": "No hay desistimientos.",
         "consentsTitle": "Pruebas de consentimiento de renovación",
         "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado al menos tres años.",
@@ -1245,6 +1246,7 @@
           "price": "Precio",
           "terms": "Versión de las condiciones",
           "consentedAt": "Aceptado",
+          "startConsent": "Acepta pagar el uso",
           "refund": "Reembolso"
         },
         "refunds": {
@@ -3084,8 +3086,10 @@
         "paid": "Pagó {amount}.",
         "unpaid": "No consta ningún pago. Compruébalo en tu proveedor de pagos.",
         "unknown": "No se pudo leer lo que pagó y usó. Busca el pago en tu proveedor de pagos.",
-        "used": "Usó {used} de {total} créditos, así que a los no usados les corresponden {amount}.",
-        "share": "Quédate con una parte por lo usado solo si al pagar pidió que el plan empezara de inmediato y sabía que pagaría por ello. Si no, reembolsa todo.",
+        "used": "Al pagar aceptó pagar por lo que usara. Usó {used} de {total} créditos, así que se le devuelven {amount}.",
+        "agreed": "Al pagar aceptó pagar por lo que usara. El plan no tiene créditos que contar: calcula la parte según los días que estuvo activo.",
+        "whole": "Al pagar no aceptó pagar por lo que usara, así que se le devuelve todo: {amount}.",
+        "share": "Quédate con una parte por lo usado solo si lo aceptó al pagar. Si no, reembolsa todo.",
         "next": "Envía el reembolso en tu proveedor de pagos antes de que acabe el {until}. La suscripción es {id}."
       },
       "purchaseConfirmation": {
@@ -3093,6 +3097,7 @@
         "intro": "Compraste {item} el {at} (UTC).",
         "consent": "Al pagar pediste que el acceso empezara de inmediato y confirmaste que, en cuanto empieza, pierdes el derecho a desistir de esta compra.",
         "credits": "Al pagar pediste tus créditos de inmediato. Puedes desistir de esta compra hasta el {date} inclusive y recuperar el dinero de los créditos que no hayas usado. Pagas los que usaste y, cuando se han usado todos, ya no puedes desistir.",
+        "plan": "Al pagar pediste que tu plan empezara de inmediato. Puedes desistir de él hasta el {date} inclusive y recuperar tu dinero, menos una parte por lo que hayas usado hasta entonces.",
         "action": "Abrir los ajustes de facturación",
         "receipt": "El recibo del pago llega en un correo aparte."
       },

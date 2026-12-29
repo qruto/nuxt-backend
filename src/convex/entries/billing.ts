@@ -18,7 +18,7 @@ export { BILLING_EVENTS } from '../billing/events.js'
 
 // The merchants of record billing sells through, and the checkboxes of a
 // checkout with `digitalConsent`.
-export { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT } from '../billing/consent.js'
+export { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT, PLAN_CONSENT } from '../billing/consent.js'
 export { BILLING_CAPABILITIES, BillingHttpError, BillingUnsupportedError } from '../billing/providers/index.js'
 export type { BillingCapabilities, BillingProvider, BillingProviderName } from '../billing/providers/index.js'
 // The records the billing pipeline keeps on every provider, as the `billing:event` hook hears them.

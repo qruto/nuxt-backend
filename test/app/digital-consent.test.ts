@@ -3,8 +3,8 @@ import { h, reactive } from 'vue'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { mockBackend } from 'nuxt-backend/test-utils'
-import { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT } from '../../src/convex/billing/consent'
-import { billingRead } from '../helpers/billing-reads'
+import { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT, PLAN_CONSENT } from '../../src/convex/billing/consent'
+import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { registerComponents } from '../helpers/register-components'
 
 // Where the provider's page opens: nowhere, here.
@@ -33,11 +33,13 @@ afterEach(() => {
   appConfig.backend = {}
 })
 
+const PACK = { key: 'small', productId: 'prod_small', name: 'Small', description: null, amount: 500, currency: 'usd', isBestValue: false, credits: { meter: 'credits', units: 50, rollover: true } }
+
 function buyer() {
   const backend = mockBackend({
     user: { name: 'Ada' },
     queries: {
-      'backend:getPricing': { plans: [], packs: [{ key: 'small', productId: 'prod_small', name: 'Small', description: null, amount: 500, currency: 'usd', isBestValue: false, credits: { meter: 'credits', units: 50, rollover: true } }], currency: 'usd', currencies: ['usd'] },
+      'backend:getPricing': { plans: [], packs: [PACK], currency: 'usd', currencies: ['usd'] },
       'backend:getBilling': billingRead({}),
       'backend:getCredits': { meters: [{ meterId: 'meter_1', name: 'credits', balance: 1, creditedUnits: 5, consumedUnits: 4 }] },
     },
@@ -139,5 +141,73 @@ describe('the consent box of a pack', () => {
     billing.digitalConsent = 'content'
     expect(box.agreed.value).toBe(false)
     expect(() => box.option()).toThrow()
+  })
+})
+
+// The box of a plan, which `appConfig.backend.billing.planConsent` turns on.
+describe('the consent box of a plan', () => {
+  const PRO = { key: 'pro', name: 'Pro', description: null, retired: false, prices: { month: { productId: 'prod_pro', amount: 900, currency: 'usd', monthly: 900 } }, features: [], featureKeys: [] }
+  const pass = subscriptionRead('pro', { id: 'pass:gift_1', interval: null, pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
+  function subscriber(subscription: ReturnType<typeof subscriptionRead> | null = null, packs: Array<typeof PACK> = []) {
+    const backend = mockBackend({
+      user: { name: 'Ada' },
+      queries: {
+        'backend:getPricing': { plans: [PRO], packs, currency: 'usd', currencies: ['usd'] },
+        'backend:getBilling': billingRead({ subscription }),
+        'backend:getFeatures': { plans: [], benefits: [] },
+      },
+    })
+    backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
+    return backend
+  }
+  /** Each place that sells a plan: its mount, the control that buys, and what the buyer holds. */
+  const PLAN_PLACES: Array<[string, () => Promise<VueWrapper>, string, ReturnType<typeof subscriptionRead> | null]> = [
+    ['<PricingTable>', () => mountSuspended(PricingTable), '[data-pricing="plan-action"]', null],
+    ['<WorkspaceSettings>, to keep a gifted plan', () => mountSuspended(WorkspaceSettings, { props: { sections: ['billing'] } }), '[data-settings="keep-gifted"]', pass],
+    ['<BillingCheckoutLink plan>', () => mountSuspended(BillingCheckoutLink, { props: { plan: 'pro' }, slots: { default: () => h('span', 'Buy') } }), '[data-billing="checkout-link"]', null],
+  ]
+
+  it.each(PLAN_PLACES)('%s sells a plan only once it is ticked, and its checkout says so', async (_place, mount, buy, held) => {
+    appConfig.backend = { billing: { planConsent: true } }
+    const backend = subscriber(held)
+    const wrapper = await mount()
+    await flushPromises()
+    const box = wrapper.find<HTMLInputElement>('[data-pricing="digital-consent-box"]')
+    expect(box.element.checked).toBe(false)
+    expect(wrapper.find('[data-pricing="digital-consent"]').text()).toBe(PLAN_CONSENT.text)
+    await wrapper.find(buy).trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:createCheckout')).toEqual([])
+    await box.setValue(true)
+    await wrapper.find(buy).trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', digitalConsent: true })])
+  })
+
+  it.each(PLAN_PLACES)('%s asks nothing by default', async (_place, mount, buy, held) => {
+    const backend = subscriber(held)
+    const wrapper = await mount()
+    await flushPromises()
+    expect(wrapper.find('[data-pricing="digital-consent"]').exists()).toBe(false)
+    await wrapper.find(buy).trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:createCheckout')).toHaveLength(1)
+    expect(backend.callsTo('backend:createCheckout')[0]).not.toHaveProperty('digitalConsent')
+  })
+
+  it('reads in the words the table was given, in both boxes', async () => {
+    appConfig.backend = { billing: { planConsent: true } }
+    subscriber(null, [PACK])
+    const table = await mountSuspended(PricingTable, { props: { labels: { planConsent: 'Start my plan', digitalConsent: 'Give me my coins' } } })
+    await flushPromises()
+    expect(table.findAll('[data-pricing="digital-consent"]').map(box => box.text())).toEqual(['Start my plan', 'Give me my coins'])
+  })
+
+  it('asks a subscriber nothing: they switch the plan they bought', async () => {
+    appConfig.backend = { billing: { planConsent: true } }
+    subscriber(subscriptionRead('pro'))
+    const table = await mountSuspended(PricingTable)
+    await flushPromises()
+    expect(table.find('[data-pricing="digital-consent"]').exists()).toBe(false)
   })
 })

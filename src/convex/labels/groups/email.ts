@@ -161,16 +161,20 @@ const EMAIL_LABELS = {
     paid: 'They paid {amount}.',
     unpaid: 'No payment for it is on record. Check with your billing provider.',
     unknown: 'What they paid and used could not be read. Look the payment up at your billing provider.',
-    used: 'They used {used} of {total} credits, so the unused ones come to {amount}.',
-    share: 'Keep a share for what they used only if they asked at checkout for the plan to start at once and knew they would pay for it. Otherwise, refund everything.',
+    // By the box they ticked at checkout (`PLAN_CONSENT`): `used` with credits, `agreed` without, `whole` where none is on record.
+    used: 'At checkout they agreed to pay for what they use. They used {used} of {total} credits, so {amount} goes back.',
+    agreed: 'At checkout they agreed to pay for what they use. The plan has no credits to count, so work out the share from the days it ran.',
+    whole: 'They didn\'t agree at checkout to pay for what they use, so everything goes back: {amount}.',
+    share: 'Keep a share for what they used only if they agreed to that at checkout. Otherwise, refund everything.',
     next: 'Send the refund at your billing provider by {until}. The subscription is {id}.',
   },
-  // What the buyer agreed to and their right to withdraw are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording. `credits` is for credits, `consent` for digital content.
+  // What the buyer agreed to and their right to withdraw are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording. `credits` is for credits, `plan` for a plan, `consent` for digital content.
   purchaseConfirmation: {
     subject: 'Your purchase: {item}',
     intro: 'You bought {item} on {at} (UTC).',
     consent: 'At checkout you asked for access to start right away, and you confirmed that you lose your right to withdraw from this purchase once it starts.',
     credits: 'At checkout you asked for your credits right away. You can withdraw from this purchase until {date} and get your money back for the credits you have not used. You pay for the ones you used, and once all of them are used you can no longer withdraw.',
+    plan: 'At checkout you asked for your plan to start as soon as you paid. You can withdraw from it until {date} and get your money back, minus a share for what you used by then.',
     action: 'Open billing settings',
     receipt: 'The receipt for your payment comes in a separate email.',
   },

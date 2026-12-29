@@ -225,6 +225,11 @@ const benefitsTitle = view.partId('benefits', 'title')
       </ul>
     </div>
     <!-- A gifted plan has no card to cancel: its one offer is to keep it. -->
+    <PricingDigitalConsent
+      v-if="keepOffered && view.context.value.showsPlanConsent"
+      v-model="view.context.value.planConsent.value"
+      plan
+    />
     <div
       v-if="keepOffered"
       data-settings="plan-actions"

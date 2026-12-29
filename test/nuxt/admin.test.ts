@@ -1358,7 +1358,7 @@ describe('the Billing tab', () => {
       { entityId: 'org_1', subscriptionId: null, orderId: 'ord_2', userId: 'u1', plan: '60 coins', at: AT, refund: { due: 1499, currency: 'eur', sent: true } },
       { entityId: 'org_1', subscriptionId: null, orderId: 'ord_3', userId: 'u1', plan: '60 coins', at: AT, refund: { due: null, currency: 'eur', sent: false } },
     ],
-    consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, termsVersion: '2026-10-01', consentedAt: AT }],
+    consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, termsVersion: '2026-10-01', startConsent: '2026-12-29', consentedAt: AT }],
   }
 
   function billingTab() {

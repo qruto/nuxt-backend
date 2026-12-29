@@ -40,7 +40,7 @@ const props = withDefaults(defineProps<{
   interval?: CatalogInterval
   /** The credit pack to sell instead, by its catalog key (`'credits500'`). */
   pack?: string
-  /** For a credit pack: whether the buyer ticked the box labelled `DIGITAL_CONSENT.text`, or `'content'` for one labelled `DIGITAL_CONTENT_CONSENT.text`. `false` is refused. */
+  /** Whether the buyer ticked the box labelled `DIGITAL_CONSENT.text` for a credit pack or `PLAN_CONSENT.text` for a plan, or `'content'` for a pack's labelled `DIGITAL_CONTENT_CONSENT.text`. `false` is refused. */
   digitalConsent?: boolean | 'content'
   /** Your own metadata keys; the server refuses the ones the package reads back. */
   metadata?: Record<string, string>
@@ -104,6 +104,7 @@ const link = computed(() => ({
     <PricingDigitalConsent
       v-if="showsDigitalConsent"
       v-model="agreed"
+      :plan="pack === undefined"
     />
     <a
       v-bind="{ ...$attrs, ...link }"

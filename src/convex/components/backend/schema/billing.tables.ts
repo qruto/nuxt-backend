@@ -236,6 +236,8 @@ export const vRenewalConsent = v.object({
   interval: v.string(),
   intervalCount: v.number(),
   termsVersion: v.optional(v.string()),
+  /** The version of the box the buyer ticked for the plan to start at once (`PLAN_CONSENT`); absent where none showed. */
+  startConsent: v.optional(v.string()),
   createdAt: v.number(),
   subscriptionId: v.optional(v.string()),
   consentedAt: v.optional(v.number()),
@@ -454,6 +456,8 @@ export const billingTables = {
     basis: v.optional(v.number()),
     /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again, unless a lapse it would have met since (a later plan grant, its subscription's end) cleared this. */
     revoked: v.optional(v.boolean()),
+    /** Of credits given back after a spend: how many of them only undid it. The meter counts those as not spent, so they are no credits of this grant's own. */
+    unspent: v.optional(v.number()),
     /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */
     orderId: v.optional(v.string()),
     /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */
