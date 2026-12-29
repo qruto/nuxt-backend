@@ -13,7 +13,7 @@ import {
 import { type GenericId, v } from 'convex/values'
 import { clip } from '../../core/text.js'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
-import { addressProblem } from '../../core/address.js'
+import { teamAddresses } from '../../core/address.js'
 import { canReceive, readEnv } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
 import { CLOSE_REPORTS_FUNCTION, RECEIVE_NOTICE_FUNCTION } from '../../core/function-names.js'
@@ -431,15 +431,6 @@ function onSite(url: string | undefined): string | undefined {
 const trailText = (value: string): string =>
   value.length <= EVENT_VALUE_MAX ? value : `${clip(value, EVENT_VALUE_MAX - 1)}…`
 
-/** The addresses `notify` names, checked when the backend is defined: a typo must not wait for the first report. */
-function notified(notify: ReportsOptions['notify']): string[] {
-  const addresses = (typeof notify === 'string' ? [notify] : [...notify ?? []]).map(address => String(address).trim().toLowerCase())
-  // A reserved domain is refused when the email goes out: it must not keep the backend from being defined.
-  const wrong = addresses.find(address => ![null, 'reserved'].includes(addressProblem(address)))
-  if (wrong !== undefined) throw new TypeError(`[nuxt-backend] defineBackend({ admin: { reports } }): \`notify\` holds ${JSON.stringify(wrong)}, which is not an email address.`)
-  return [...new Set(addresses)]
-}
-
 /** The reasons `holdFor` names, checked: each one a report's, with a `restore` to undo it. */
 function heldReasons({ holdFor, restore }: Pick<ReportsOptions, 'holdFor' | 'restore'>): readonly ReportReason[] {
   const wrong = holdFor?.find(reason => !REPORT_REASONS.includes(reason))
@@ -466,7 +457,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   if (typeof options?.describe !== 'function' || typeof options.hide !== 'function') {
     throw new TypeError('[nuxt-backend] defineBackend({ admin: { reports } }): `describe` and `hide` are functions: what a reported thing is, and how it is hidden.')
   }
-  const notify = notified(options.notify)
+  const notify = teamAddresses(options.notify, 'defineBackend({ admin: { reports } }): `notify`')
   const holdFor = heldReasons(options)
   const backend = components.backend as { reports: ReportRefs, storage: StorageRemoval, adapter: { findOne: AdapterFindOne } }
   const refs = backend.reports

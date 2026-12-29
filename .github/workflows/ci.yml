@@ -116,6 +116,8 @@ jobs:
               - 'templates/**'
               - 'vitest.config.ts'
               - 'build.config.ts'
+              # A unit test holds it to the preset the package ships.
+              - 'eslint.config.js'
               # The ceilings `pack` checks the package against.
               - 'budgets.json'
 

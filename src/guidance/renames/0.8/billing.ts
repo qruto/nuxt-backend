@@ -1,13 +1,14 @@
 import type { Rename } from '../index'
-import { CHEAPER_WAITS, CUSTOMER_ADDRESS, KEY_MODE, PACK_WITHDRAWAL, PORTAL_TAB, STRIPE_CATALOG } from './sections'
+import { CHEAPER_WAITS, CUSTOMER_ADDRESS, KEY_MODE, PACK_WITHDRAWAL, PLAN_WITHDRAWAL, PORTAL_TAB, STRIPE_CATALOG } from './sections'
 
 /** Where an app can sell a pack or read its withdrawal: its pages and its backend. */
 const ANYWHERE = ['app/**/*.{vue,ts}', '{app,error}.vue', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue', 'backend/**/*.ts', 'convex/**/*.ts']
 
-/** What a credit pack's buyer agrees to from 0.8.0 on: they keep their 14 days for the credits they don't use, unless the pack is digital content. */
-export const PACK_WITHDRAWAL_RENAMES: readonly Rename[] = [
+/** Withdrawals from 0.8.0 on: a credit pack's buyer keeps their 14 days for the credits they don't use, unless the pack is digital content, and a withdrawn plan's credits all leave with it. */
+export const WITHDRAWAL_RENAMES: readonly Rename[] = [
   { release: '0.8.0', kind: 'export', from: 'DIGITAL_CONSENT', to: 'DIGITAL_CONSENT', change: 'reshaped', section: PACK_WITHDRAWAL, note: 'its text, which `digitalConsent: true` records, now keeps the right to withdraw for unused credits: show that text beside a checkout of your own. For digital content, such as an e-book, use `DIGITAL_CONTENT_CONSENT` with `digitalConsent: \'content\'`', scope: ANYWHERE, match: '\\bDIGITAL_CONSENT\\b|\\bdigitalConsent:\\s*true\\b' },
   { release: '0.8.0', kind: 'function', from: 'api.backend.getWithdrawal', to: 'api.backend.getWithdrawal', change: 'reshaped', section: PACK_WITHDRAWAL, note: 'it answers `periods`, a list of plans and packs (`kind`), in place of `period`', scope: ANYWHERE, match: '\\bgetWithdrawal\\b' },
+  { release: '0.8.0', kind: 'option', from: 'lifecycle: { withdrawal: true }', to: 'lifecycle: { withdrawal: { notify: \'billing@panels.example\' } }', change: 'reshaped', section: PLAN_WITHDRAWAL, note: '`true` still works and tells nobody: `notify` names the addresses emailed about each plan you owe a refund for. Either way, a withdrawn plan\'s rollover credits now leave with it' },
 ]
 
 /** What 0.8.0 refuses in billing that 0.7 took: a key of the provider's other mode, and an address nobody confirmed. */

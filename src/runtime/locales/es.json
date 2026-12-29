@@ -1228,7 +1228,7 @@
         "offersHint": "Las ofertas que hizo el flujo de cancelación, según el motivo que dio la persona, y si las aceptó.",
         "offersEmpty": "Aún no hay ofertas de retención.",
         "withdrawalsTitle": "Desistimientos",
-        "withdrawalsHint": "Cada compra finalizó de inmediato. Te corresponde enviar el reembolso de un plan, descontando lo que la persona usó, en un plazo de 14 días. El de un paquete de créditos sale solo: envíalo tú donde se indique.",
+        "withdrawalsHint": "Cada compra finalizó de inmediato. Te corresponde enviar el reembolso de un plan en un plazo de 14 días: el importe es lo que suponen los créditos no usados. Quien no pidió que el plan empezara de inmediato lo recupera todo. El de un paquete de créditos sale solo: envíalo tú donde se indique.",
         "withdrawalsEmpty": "No hay desistimientos.",
         "consentsTitle": "Pruebas de consentimiento de renovación",
         "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado al menos tres años.",
@@ -1249,6 +1249,7 @@
         },
         "refunds": {
           "manual": "Te corresponde enviarlo",
+          "proposed": "Te corresponde enviarlo: {amount}",
           "due": "Envía {amount}",
           "sent": "Enviado",
           "none": "Nada que reembolsar"
@@ -3076,6 +3077,16 @@
         "next": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
         "nextPack": "Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
         "nextPackOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
+      },
+      "withdrawalReceived": {
+        "subject": "Reembolso pendiente: desistimiento de {plan}",
+        "intro": "Alguien desistió del plan {plan} el {at} (UTC). El plan y sus créditos han terminado.",
+        "paid": "Pagó {amount}.",
+        "unpaid": "No consta ningún pago. Compruébalo en tu proveedor de pagos.",
+        "unknown": "No se pudo leer lo que pagó y usó. Busca el pago en tu proveedor de pagos.",
+        "used": "Usó {used} de {total} créditos, así que a los no usados les corresponden {amount}.",
+        "share": "Quédate con una parte por lo usado solo si al pagar pidió que el plan empezara de inmediato y sabía que pagaría por ello. Si no, reembolsa todo.",
+        "next": "Envía el reembolso en tu proveedor de pagos antes de que acabe el {until}. La suscripción es {id}."
       },
       "purchaseConfirmation": {
         "subject": "Tu compra: {item}",

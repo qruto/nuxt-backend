@@ -154,6 +154,17 @@ const EMAIL_LABELS = {
     nextPack: 'The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.',
     nextPackOpen: 'The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.',
   },
+  // To the team, as a person withdraws from a plan: what it owes them, and until when.
+  withdrawalReceived: {
+    subject: 'Refund due: a withdrawal from {plan}',
+    intro: 'Someone withdrew from the {plan} plan on {at} (UTC). The plan and its credits have ended.',
+    paid: 'They paid {amount}.',
+    unpaid: 'No payment for it is on record. Check with your billing provider.',
+    unknown: 'What they paid and used could not be read. Look the payment up at your billing provider.',
+    used: 'They used {used} of {total} credits, so the unused ones come to {amount}.',
+    share: 'Keep a share for what they used only if they asked at checkout for the plan to start at once and knew they would pay for it. Otherwise, refund everything.',
+    next: 'Send the refund at your billing provider by {until}. The subscription is {id}.',
+  },
   // What the buyer agreed to and their right to withdraw are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording. `credits` is for credits, `consent` for digital content.
   purchaseConfirmation: {
     subject: 'Your purchase: {item}',

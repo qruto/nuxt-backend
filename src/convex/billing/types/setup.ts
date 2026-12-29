@@ -188,6 +188,7 @@ export interface BillingComponents {
       markOnce: FunctionReference<'mutation', 'internal', { key: string, every?: number }, boolean>
       recordWithdrawal: FunctionReference<'mutation', 'internal', { entityId: string, subscriptionId: string, userId: string, productId: string, at: number }, boolean>
       dropWithdrawal: FunctionReference<'mutation', 'internal', { subscriptionId: string }, null>
+      settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number }, { paid: number, due: number | null, currency: string, credits: { total: number, used: number } } | null>
       withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, dueAtOnce: number | null, due: number | null }>>
       withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, whole: boolean } | null>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>

@@ -51,11 +51,14 @@ export function useBillingTab() {
       ? t('billing.offers.downgrade', { plan: row.plan ?? '' })
       : t('billing.offers.discount', { discount: row.discount ?? '' })
   const reasonText = (reason: string) => valueLabel(reasons, 'cancelFlow', 'reasons', reason)
-  /** What is left to do for a withdrawal's refund: a plan's is the administrator's to work out, and so is a pack's without an amount. */
-  const refundState = ({ refund }: WithdrawalRow): 'manual' | 'due' | 'sent' | 'none' =>
-    refund?.sent ? (refund.due === 0 ? 'none' : 'sent') : refund?.due ? 'due' : 'manual'
+  /** What is left to do for a withdrawal's refund: a plan's is the administrator's to say, with a proposal where its credits make one, and so is a pack's without an amount. */
+  const refundState = ({ refund, subscriptionId }: WithdrawalRow): 'manual' | 'proposed' | 'due' | 'sent' | 'none' => {
+    if (refund?.sent) return refund.due === 0 && subscriptionId === null ? 'none' : 'sent'
+    if (refund?.due == null) return 'manual'
+    return subscriptionId === null ? 'due' : 'proposed'
+  }
   const refundText = (row: WithdrawalRow) =>
-    t(`billing.refunds.${refundState(row)}`, { amount: row.refund?.due ? formatMoney(row.refund.due, row.refund.currency, locale.value) : '' })
+    t(`billing.refunds.${refundState(row)}`, { amount: row.refund?.due != null ? formatMoney(row.refund.due, row.refund.currency, locale.value) : '' })
   /** A consent's price as the checkout showed it: "€9.00 every month". */
   const priceText = (row: ConsentRow) => {
     const interval = ['day', 'week', 'month', 'year'].includes(row.interval) ? row.interval : 'month'

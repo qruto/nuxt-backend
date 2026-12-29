@@ -2381,6 +2381,24 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toEqual({ periods: [] })
     })
 
+    test('takes a withdrawn plan\'s credits at once, leaves a pack\'s, and proposes the refund their unused share comes to', async () => {
+      const { ada, subscription } = await subscribedAda()
+      expect(await credits(ada)).toBe(400)
+      await deliver(events.pack(ada.workspaceId!, 'pi_pack_kept', { openedBy: ada.userId }))
+      await spend(ada, 100)
+      await ada.action(fn<'action'>('backend:withdraw'), {})
+      expect(await credits(ada)).toBe(100)
+      const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
+      const listed = async () => (await admin.query(fn<'query'>('backend:getAdminBilling'), {}) as { withdrawals: Array<Record<string, unknown>> }).withdrawals
+      // 300 of the 400 credits its $12 bought are left.
+      expect(await listed()).toMatchObject([{ subscriptionId: String(subscription.id ?? subscription.subscription_id), refund: { due: 900, currency: 'usd', sent: false } }])
+      // The end the provider reports after it takes nothing more.
+      await deliver(events.ended(subscription))
+      expect(await credits(ada)).toBe(100)
+      await deliver(events.refund('order_plan_1', 'refund_1'))
+      expect(await listed()).toMatchObject([{ refund: { due: 900, sent: true } }])
+    })
+
     describe('the withdrawal from a credit pack', () => {
       /** A pack of 100 credits at 500, bought beside the free plan's 30, with the consent `true` or `'content'` in its metadata, or none. */
       const boughtPack = async (consent?: true | 'content') => {

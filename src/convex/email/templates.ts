@@ -27,6 +27,7 @@ import { waitlistConfirmation } from './emails/waitlist-confirmation.js'
 import { waitlistFriendJoined } from './emails/waitlist-friend-joined.js'
 import { welcome } from './emails/welcome.js'
 import { withdrawalReceipt } from './emails/withdrawal-receipt.js'
+import { withdrawalReceived } from './emails/withdrawal-received.js'
 import { purchaseConfirmation } from './emails/purchase-confirmation.js'
 import { TRANSLATED_LOCALES } from '../labels/format.js'
 import { type AppLabels, findLabel, formatLabel, LABELS, type LabelParams, type LabelTree, type Translate } from '../labels/index.js'
@@ -320,6 +321,26 @@ export interface WithdrawalReceiptEmailData {
   pack?: { refund: number | null, currency: string }
 }
 
+/** Data for the `withdrawalReceived` template. */
+export interface WithdrawalReceivedEmailData {
+  /** An address `billing.lifecycle.withdrawal.notify` names. */
+  email: string
+  /** The name of the plan that was withdrawn from. */
+  plan: string
+  /** When the withdrawal was received, epoch milliseconds: the refund is owed within 14 days of it. */
+  withdrawnAt: number
+  /** The subscription at the billing provider, to find the payment by. */
+  subscriptionId: string
+  /**
+   * What was paid for the plan and is not refunded yet, in the currency's
+   * smallest unit, tax included; the credits it bought and how many of them
+   * were used; and `due`, what the others come to, less what was refunded,
+   * `null` for a plan without credits. `null` where no payment is on
+   * record, `'unknown'` where the records could not be read.
+   */
+  refund: { paid: number, due: number | null, currency: string, credits: { total: number, used: number } } | 'unknown' | null
+}
+
 /**
  * Data for the `purchaseConfirmation` template: the confirmation on a
  * durable medium of what the buyer agreed to at checkout (Consumer Rights
@@ -527,6 +548,7 @@ export interface EmailTemplates {
   renewalReminder: (data: RenewalReminderEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** The receipt of an EU withdrawal, with its date and time. */
   withdrawalReceipt: (data: WithdrawalReceiptEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  withdrawalReceived: (data: WithdrawalReceivedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** The confirmation of a purchase whose checkout recorded a `digitalConsent`. Keep its words on the consent and the withdrawal right if you replace it. */
   purchaseConfirmation: (data: PurchaseConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Sent once to a person whose sign-in code checked while the app is in early access: their place, and the link that shows it again. */
@@ -812,6 +834,7 @@ export const PACKAGED_EMAIL_TEMPLATES: { [Name in EmailTemplateName]: (data: Ema
   appealDecided: inLayout(appealDecided),
   renewalReminder: inLayout(renewalReminder),
   withdrawalReceipt: inLayout(withdrawalReceipt),
+  withdrawalReceived: inLayout(withdrawalReceived),
   purchaseConfirmation: inLayout(purchaseConfirmation),
   notification: inLayout(notification),
 }
@@ -1094,6 +1117,7 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   { key: 'gift', template: 'gift', note: 'To a gift\'s recipient, once it is delivered.', data: site => ({ recipientEmail: 'grace@example.com', purchaserName: SAMPLE_NAME, item: '500 credits', claimUrl: `${site}/` }) } satisfies PreviewSample<'gift'>,
   { key: 'renewalReminder', template: 'renewalReminder', note: 'Once a year, to the billing managers of a plan renewing every month.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, renewsAt: Date.UTC(2027, 0, 15), manageUrl: `${site}/settings` }) } satisfies PreviewSample<'renewalReminder'>,
   { key: 'withdrawalReceipt', template: 'withdrawalReceipt', note: 'To the person who pressed the withdrawal button.', data: () => ({ email: SAMPLE_EMAIL, plan: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2) }) } satisfies PreviewSample<'withdrawalReceipt'>,
+  { key: 'withdrawalReceived', template: 'withdrawalReceived', note: 'To the addresses `billing.lifecycle.withdrawal.notify` names, as a person withdraws from a plan.', data: () => ({ email: SAMPLE_EMAIL, plan: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), subscriptionId: 'sub_sample', refund: { paid: 2900, due: 2175, currency: 'usd', credits: { total: 100, used: 25 } } }) } satisfies PreviewSample<'withdrawalReceived'>,
   { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a credit pack whose checkout recorded what they agreed to.', data: site => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2), withdrawal: { until: Date.UTC(2027, 1, 2, 12), url: `${site}/settings` } }) } satisfies PreviewSample<'purchaseConfirmation'>,
   { key: 'giftPassEnding', template: 'giftPassEnding', note: 'To a workspace\'s billing managers, a week before a plan pass ends.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', workspace: 'Analytical Engines', endsAt: Date.UTC(2027, 0, 15), keepUrl: `${site}/settings` }) } satisfies PreviewSample<'giftPassEnding'>,
   {

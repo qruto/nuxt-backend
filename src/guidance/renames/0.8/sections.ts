@@ -7,6 +7,7 @@
 export const JOINED_WORKSPACE = 'Accepting an invitation switches workspaces only when asked'
 
 export const PACK_WITHDRAWAL = 'Credit packs can be withdrawn from'
+export const PLAN_WITHDRAWAL = 'A withdrawn plan\'s credits leave at once'
 
 export const STRIPE_CATALOG = 'Stripe sells in every currency you price, and takes your promotions'
 

@@ -29,3 +29,16 @@ export function addressProblem(address: string): 'malformed' | 'reserved' | null
   if (address.length > EMAIL_ADDRESS_MAX || !ADDRESS.test(address)) return 'malformed'
   return RESERVED_DOMAIN.test(address) ? 'reserved' : null
 }
+
+/**
+ * The team's addresses an option names, one or several, each once. Checked
+ * as the backend is defined: a typo must not wait for the first email.
+ * `option` is what the error calls it.
+ */
+export function teamAddresses(value: string | readonly string[] | undefined, option: string): string[] {
+  const addresses = (typeof value === 'string' ? [value] : [...value ?? []]).map(address => String(address).trim().toLowerCase())
+  // A reserved domain is refused when the email goes out: it must not keep the backend from being defined.
+  const wrong = addresses.find(address => ![null, 'reserved'].includes(addressProblem(address)))
+  if (wrong !== undefined) throw new TypeError(`[nuxt-backend] ${option} holds ${JSON.stringify(wrong)}, which is not an email address.`)
+  return [...new Set(addresses)]
+}

@@ -1228,7 +1228,7 @@
         "offersHint": "Die Angebote aus dem Kündigungsablauf, zum angegebenen Grund, und ob sie angenommen wurden.",
         "offersEmpty": "Noch keine Halteangebote.",
         "withdrawalsTitle": "Widerrufe",
-        "withdrawalsHint": "Jeder Kauf endete sofort. Die Erstattung für einen Tarif, abzüglich der genutzten Leistungen, müssen Sie innerhalb von 14 Tagen veranlassen. Die für ein Credit-Paket geht von selbst raus: Senden Sie sie dort selbst, wo es angegeben ist.",
+        "withdrawalsHint": "Jeder Kauf endete sofort. Die Erstattung für einen Tarif müssen Sie innerhalb von 14 Tagen veranlassen: Der Betrag entspricht den nicht genutzten Credits. Wer keinen sofortigen Beginn verlangt hat, bekommt alles zurück. Die für ein Credit-Paket geht von selbst raus: Senden Sie sie dort selbst, wo es angegeben ist.",
         "withdrawalsEmpty": "Keine Widerrufe.",
         "consentsTitle": "Nachweise der Verlängerungszustimmung",
         "consentsHint": "Was jeder Checkout mit Verlängerung angezeigt hat und wer zugestimmt hat, mindestens drei Jahre lang aufbewahrt.",
@@ -1249,6 +1249,7 @@
         },
         "refunds": {
           "manual": "Von Ihnen zu senden",
+          "proposed": "Von Ihnen zu senden: {amount}",
           "due": "{amount} senden",
           "sent": "Gesendet",
           "none": "Nichts fällig"
@@ -3076,6 +3077,16 @@
         "next": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.",
         "nextPack": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
         "nextPackOpen": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
+      },
+      "withdrawalReceived": {
+        "subject": "Erstattung fällig: Widerruf von {plan}",
+        "intro": "Jemand hat den Tarif {plan} am {at} (UTC) widerrufen. Der Tarif und seine Credits sind beendet.",
+        "paid": "Bezahlt wurden {amount}.",
+        "unpaid": "Dazu ist keine Zahlung erfasst. Prüfen Sie es bei Ihrem Zahlungsanbieter.",
+        "unknown": "Was bezahlt und genutzt wurde, ließ sich nicht lesen. Suchen Sie die Zahlung bei Ihrem Zahlungsanbieter.",
+        "used": "Genutzt wurden {used} von {total} Credits. Auf die nicht genutzten entfallen {amount}.",
+        "share": "Behalten Sie einen Anteil für die Nutzung nur, wenn die Person beim Kauf den sofortigen Beginn verlangt hat und wusste, dass sie dafür zahlt. Erstatten Sie sonst alles.",
+        "next": "Senden Sie die Erstattung bis {until} bei Ihrem Zahlungsanbieter. Das Abonnement ist {id}."
       },
       "purchaseConfirmation": {
         "subject": "Ihr Kauf: {item}",
