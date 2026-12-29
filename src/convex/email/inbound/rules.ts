@@ -22,6 +22,8 @@ export const REPLY_ADDRESS_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 export const INBOUND_TEXT_MAX = 20_000
 /** The most attachments of one message that are listed (name and size). */
 export const INBOUND_ATTACHMENTS_MAX = 20
+/** The most addresses on the receiving domain that one email reaches. */
+export const INBOUND_RECIPIENTS_MAX = 20
 /** The most messages the Inbox tab lists. */
 export const INBOX_CONSOLE_ROWS = 100
 /** The longest reply an administrator sends from the Inbox tab. */

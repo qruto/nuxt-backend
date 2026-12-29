@@ -14,7 +14,7 @@ import {
   defined,
   CONTACT_MESSAGE_MAX,
   type InboundRejection,
-  INBOUND_ATTACHMENTS_MAX,
+  INBOUND_ATTACHMENTS_MAX, INBOUND_RECIPIENTS_MAX,
   INBOUND_TEXT_MAX,
   type ContactInput,
   type InboundAuthentication,
@@ -431,10 +431,9 @@ export function createInbound(deps: InboundDeps) {
     logBackend('warn', 'email.inbound_rejected', `Inbound mail was dropped (reason ${reason}).`)
   }
 
-  /** A dropped message that leaves nothing to carry on with. */
-  function drop(reason: InboundRejection): null {
-    reject(reason)
-    return null
+  /** What each recipient of one message was dropped for: a line for each reason, however many addresses it names. */
+  function rejectAll(reasons: Array<InboundRejection | null>): void {
+    for (const reason of new Set(reasons)) if (reason) reject(reason)
   }
 
   /**
@@ -501,21 +500,21 @@ export function createInbound(deps: InboundDeps) {
     return new Map((await ctx.runQuery(component().storedInbound, { emailId })).map(({ to, handled }) => [to, handled]))
   }
 
-  /** What a reply address leads to: its token's owner, when the sender is that person and the account may still post. */
+  /** What a reply address leads to: its token's owner, when the sender is that person and the account may still post; else why not. */
   async function acceptReply(ctx: HookCtx, token: string, sender: string) {
     const owner = await ctx.runQuery(component().replyOf, { token })
-    if (!owner) return drop('unknown_recipient')
+    if (!owner) return 'unknown_recipient' as const
     const person = await findUser(ctx, '_id', owner.userId)
-    if (!person?.email || normalizeEmail(person.email) !== sender) return drop('sender_mismatch')
+    if (!person?.email || normalizeEmail(person.email) !== sender) return 'sender_mismatch' as const
     // A banned account is refused everywhere else: its old reply addresses carry no voice either.
-    if (person.banned === true) return drop('sender_mismatch')
+    if (person.banned === true) return 'sender_mismatch' as const
     return { kind: 'reply' as const, userId: owner.userId, thread: owner.thread }
   }
 
   /** The workspace a slug leads to: the one that has it, or had it last. */
   async function acceptWorkspace(ctx: HookCtx, slug: string) {
     const workspace = refs.slugs ? await ctx.runQuery(refs.slugs.resolve, { slug }) : null
-    return workspace ? { kind: 'workspace' as const, ...workspace } : drop('unknown_recipient')
+    return workspace ? { kind: 'workspace' as const, ...workspace } : 'unknown_recipient' as const
   }
 
   /** What a recipient's route leads to: a reply address's owner or a workspace; `null` for anything else. */
@@ -526,10 +525,10 @@ export function createInbound(deps: InboundDeps) {
   }
 
   /** Whether the event's recipients on the receiving domain are claimed by nothing: reported once, unless the support inbox has them. */
-  function unclaimed(recipients: ParsedAddress[], routes: Array<{ route: InboundRoute | null }>): boolean {
+  function unclaimed(routes: Array<{ route: InboundRoute | null }>, forSupport: boolean): boolean {
     if (routes.some(entry => entry.route && entry.route.kind !== 'support')) return false
     // The support inbox hands its own mail to its own event; anything else on the domain leads nowhere.
-    if (!routes.some(entry => entry.route?.kind === 'support') && recipients.some(recipient => recipient.domain === domain)) reject('unknown_recipient')
+    if (!forSupport && routes.length) reject('unknown_recipient')
     return true
   }
 
@@ -538,25 +537,32 @@ export function createInbound(deps: InboundDeps) {
    * the receiving domain that a reply address or a workspace claims, checked
    * as far as the event allows (what costs nothing goes first), with each
    * one's own limit spent. A recipient an earlier delivery
-   * finished with is left out, and one it stored spends no limit again.
+   * finished with is left out, and one it stored spends no limit again. Each
+   * costs reads of its own, so one message reaches at most
+   * {@link INBOUND_RECIPIENTS_MAX}, the ones it was delivered for first.
    * `null` when there is nothing to do.
    */
   async function claim(ctx: HookCtx, emailId: string, data: ReceivedData): Promise<{ sender: ParsedAddress, accepted: Accepted[] } | null> {
-    const recipients = addressesOf(data.to, data.cc, data.received_for)
-    const routes = recipients.map(recipient => ({ recipient: recipient.address, route: routeOf(recipient.address, defined({ domain: domain!, support }) as { domain: string, support?: string }) }))
-    if (unclaimed(recipients, routes)) return null
+    const named = addressesOf(data.received_for, data.to, data.cc)
+    const routes = named.filter(recipient => recipient.domain === domain).slice(0, INBOUND_RECIPIENTS_MAX).map(recipient => ({ recipient: recipient.address, route: routeOf(recipient.address, defined({ domain: domain!, support }) as { domain: string, support?: string }) }))
+    if (unclaimed(routes, named.some(recipient => recipient.address === support))) return null
     const sender = parseAddress(data.from)
-    if (!sender) return drop('dmarc')
+    if (!sender) {
+      reject('dmarc')
+      return null
+    }
     const known = await storedFor(ctx, emailId)
     const accepted: Accepted[] = []
+    const dropped: Array<InboundRejection | null> = []
     for (const { recipient, route } of routes) {
       if (known.get(recipient)) continue
       const target = await accept(ctx, route, sender.address)
-      if (!target) continue
       const stored = known.has(recipient)
-      if (stored || await withinRecipient(ctx, recipientKey(target))) accepted.push({ recipient, stored, ...target })
-      else reject('rate_limited')
+      if (target === null || typeof target === 'string') dropped.push(target)
+      else if (stored || await withinRecipient(ctx, recipientKey(target))) accepted.push({ recipient, stored, ...target })
+      else dropped.push('rate_limited')
     }
+    rejectAll(dropped)
     return accepted.length ? { sender, accepted } : null
   }
 
@@ -584,15 +590,16 @@ export function createInbound(deps: InboundDeps) {
     }
   }
 
-  /** One recipient's part of a received email: its sender checked, the message stored and its hook run. */
-  async function receiveFor(ctx: HookCtx, emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): Promise<void> {
-    if (!authentic(mail, { strict: target.kind === 'reply' })) return reject('dmarc')
-    if (!target.stored && !await withinLimits(ctx, target.kind, sender.address, mail.authentication)) return reject('rate_limited')
+  /** One recipient's part of a received email: its sender checked, the message stored and its hook run; or why it was dropped. */
+  async function receiveFor(ctx: HookCtx, emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): Promise<InboundRejection | null> {
+    if (!authentic(mail, { strict: target.kind === 'reply' })) return 'dmarc'
+    if (!target.stored && !await withinLimits(ctx, target.kind, sender.address, mail.authentication)) return 'rate_limited'
     const { message, stored } = received(emailId, sender, target, mail)
     const hook = target.kind === 'reply'
       ? inbound?.onReply && (() => inbound.onReply!(ctx, { userId: target.userId, thread: target.thread, message }))
       : inbound?.onWorkspaceMail && (() => inbound.onWorkspaceMail!(ctx, { workspaceId: target.workspaceId, slug: target.slug, message }))
     await deliver(ctx, stored, hook || undefined)
+    return null
   }
 
   /**
@@ -609,14 +616,16 @@ export function createInbound(deps: InboundDeps) {
     const mail = readOr(await providerClient().emails.receiving.get(emailId), 'A received email')
     if (!mail) return
     const failures: unknown[] = []
+    const dropped: Array<InboundRejection | null> = []
     for (const target of claimed.accepted) {
       try {
-        await receiveFor(ctx, emailId, claimed.sender, target, mail)
+        dropped.push(await receiveFor(ctx, emailId, claimed.sender, target, mail))
       }
       catch (error) {
         failures.push(error)
       }
     }
+    rejectAll(dropped)
     if (failures.length) throw failures[0]
   }
 

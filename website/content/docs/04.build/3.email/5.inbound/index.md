@@ -126,6 +126,7 @@ The text of an email can hold anything, including instructions meant for an AI. 
 
 - Messages are personal data. They are deleted after 90 days, or earlier with the account that sent them.
 - The deployment keeps up to 20,000 characters of text and never the HTML.
+- One mail reaches at most 20 of the addresses on your domain, however many it names.
 - If your function throws, Resend delivers the mail again, for about a day. No limit drops it then, and a mail to several addresses still reaches the others. Write the function so that running twice does no harm.
 
 - Mail has [limits](/docs/reference/backend/limits): 30 an hour from one sender, 1,000 to one address, and 3,000 each for replies, workspace mail and support mail. Mail whose sender isn't proven is counted apart, so a flood of it never takes the place of real mail. If a proven sender's mail comes past the last limit, it isn't lost: Resend delivers it again later.
