@@ -19,6 +19,7 @@ import type { CancelFlow, CancelOutcome, SaveOffer, Withdrawal } from '../../../
 import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
 import { usePassed } from '../../core/utils/tick'
+import { onSite } from '../utils/pricing-bindings'
 import { createCheckout, notConfigured } from './billing-provider'
 
 export type { Campaign, CancelFlow, CancelOutcome, SaveOffer, Withdrawal }
@@ -863,7 +864,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     checkout: (item, opts) => run(() => checkout(item, opts)),
     portal: (opts = {}) => run(async () => {
       if (!runPortal) notConfigured('portal')
-      const { url } = await runPortal({ returnUrl: opts.returnUrl })
+      const { url } = await runPortal({ returnUrl: opts.returnUrl === undefined ? undefined : onSite(opts.returnUrl) })
       openUrl(url, { redirect: opts.redirect })
       return url
     }),

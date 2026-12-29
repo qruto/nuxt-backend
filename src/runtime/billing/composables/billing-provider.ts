@@ -5,6 +5,7 @@ import { openUrl } from '../../core/utils/open-url'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { failedCheckout } from '../utils/checkout-return'
+import { onSite } from '../utils/pricing-bindings'
 import type { BillingApi, BillingPage, CheckoutItem, CheckoutOptions, GiftOptions, PageFetcher, ProviderPager, ProviderPagerOptions } from './use-billing'
 
 // The round trips to the billing provider that more than one composable
@@ -56,7 +57,7 @@ export function createCheckout(billing: BillingApi) {
     if (!runCheckout) notConfigured('checkout')
     // Trying again: the last payment's failure is said no more.
     failedCheckout.value = false
-    const successUrl = opts.successUrl ?? (typeof window !== 'undefined' ? window.location.href : '')
+    const successUrl = opts.successUrl === undefined ? (typeof window !== 'undefined' ? window.location.href : '') : onSite(opts.successUrl)
     const customerIpAddress = await visitorIp()
     const { url } = await runCheckout({
       ...(item.pack === undefined ? { plan: item.plan, ...(item.interval ? { interval: item.interval } : {}) } : { pack: item.pack }),
@@ -251,7 +252,7 @@ export function createGiftCheckout(billing: BillingApi) {
   const origin = usePageOrigin()
   return async (item: string, opts: GiftOptions & { recipientEmail: string, months?: number, deliverAt?: Date | number }): Promise<string> => {
     if (!runGiftCheckout) notConfigured('gift')
-    const successUrl = opts.successUrl ?? (typeof window !== 'undefined' ? window.location.href : '')
+    const successUrl = opts.successUrl === undefined ? (typeof window !== 'undefined' ? window.location.href : '') : onSite(opts.successUrl)
     const { url } = await runGiftCheckout({
       ...(opts.months === undefined ? { pack: item } : { plan: item, months: opts.months }),
       ...(opts.deliverAt === undefined ? {} : { deliverAt: new Date(opts.deliverAt).getTime() }),
