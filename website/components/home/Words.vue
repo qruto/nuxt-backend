@@ -6,20 +6,20 @@
  * their end says so without a pointer, as the same key does on a screen
  * (Manual.vue): a book always opens the docs. It lights, and the title is
  * underlined, wherever the pointer is on the words. `beside` stands in the
- * title's line, outside the link's name. The link is in no layer of its own,
- * or WebKit would paint no relief through it.
+ * title's line, outside the link's name. The relief is on the letters alone:
+ * a `filter` on the link would keep its reach to its own line.
  */
 const props = defineProps<{ to: string, title: string }>()
 </script>
 
 <template>
   <div class="group/words relative -my-3 grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-6 gap-y-(--space-near) rounded-(--r) px-3 py-3 has-focus-visible:outline-2 has-focus-visible:outline-(--focus)">
-    <h3 class="emb-sm flex flex-wrap items-center gap-x-4 gap-y-2 font-display leading-tight font-bold [font-stretch:112%]">
+    <h3 class="flex flex-wrap items-center gap-x-4 gap-y-2 font-display leading-tight font-bold [font-stretch:112%]">
       <NuxtLink
         :to="props.to"
         class="decoration-(--ok) decoration-2 underline-offset-[0.24em] outline-none group-hover/words:underline after:absolute after:inset-0"
       >
-        {{ props.title }}
+        <span class="emb block">{{ props.title }}</span>
       </NuxtLink>
       <slot name="beside" />
     </h3>

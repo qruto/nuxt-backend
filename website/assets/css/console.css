@@ -328,6 +328,20 @@
 
 /* ── The LCD ────────────────────────────────────────────────────── */
 
+/* How far the ring of a press has come over a screen, and how lit its pixels
+   are. `--glow` moves in place of `opacity`: WebKit gives a moving `opacity` a
+   layer of its own, and paints it over the words it lies under. */
+@property --ring {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: -80px;
+}
+@property --glow {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* A display in its socket, lit in both themes (tokens.css), under the page's
    one light, which comes from above.
 
@@ -372,9 +386,45 @@
     var(--lcd-frame, var(--recess-lip)),
     var(--lcd-cast, 0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
 
-  /* A screen that is a link answers the pointer with more of its light. */
-  &:is(a):hover {
-    --lcd-cast: 0 0 32px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 34%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, transparent));
+  /* A screen that can be pressed answers with its own pixels: they light up in
+     its colour round the pointer, and a press sends a ring of them out from
+     there (plugins/screen-light.client.ts says where). The lamp behind the
+     glass comes to the finger, so the glass is only ever brighter: by day the
+     pixels are its lightest tint, at night its glow. A shade over a colour is
+     dirt. They lie under what the screen says. */
+  &:is(a, button) {
+    isolation: isolate;
+    /* iOS lifts a link that is held, for its menu or to be dragged, on a plate
+       of flat white or black. Without either it selects the words instead. */
+    @media (pointer: coarse) {
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 2px 2px 3px;
+      z-index: -1;
+      border-radius: inherit;
+      --pixel: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 7%, #fff), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 46%, transparent));
+      background:
+        radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent calc(var(--ring) - 72px), var(--pixel) var(--ring), transparent calc(var(--ring) + 8px)),
+        radial-gradient(circle 14rem at var(--x, 50%) var(--y, 50%), var(--pixel), transparent);
+      mask:
+        conic-gradient(from 90deg at 2px 2px, #000 25%, transparent 0) 0 0 / 6px 6px,
+        linear-gradient(rgb(0 0 0 / 0.35) 0 0);
+      opacity: var(--glow);
+      transition: --glow 0.28s var(--ease-out);
+      pointer-events: none;
+    }
+
+    &:is(:active, :focus-visible)::before { --glow: 1; }
+    @media (hover: hover) {
+      &:hover::before { --glow: 1; }
+    }
   }
 
   /* A well in the glass: its own light, deeper. */

@@ -196,13 +196,13 @@
   background: linear-gradient(180deg, var(--emb-hi) 24%, var(--emb-lo) 90%) 0 0 / 100% 1lh;
   background-clip: text;
   filter:
-    drop-shadow(0 -0.014em 0 var(--emb-rim))
-    drop-shadow(0 0.035em 0 var(--emb-wall))
-    drop-shadow(0 0.03em 0 var(--emb-foot))
+    drop-shadow(0 -0.025em 0 var(--emb-rim))
+    drop-shadow(0 0.05em 0 var(--emb-wall))
     drop-shadow(0 0.05em 0.05em var(--emb-cast));
 }
 
-/* A small title's relief: one ink, with a wall a pixel deep. */
+/* The same relief in one ink, for a title that carries more than letters: a
+   `filter` would give its rule and its link a wall too. */
 @utility emb-sm {
   color: var(--emb-ink);
   text-shadow: var(--emb-sm);

@@ -342,22 +342,23 @@
   /* The parts' relief (depth.css): `engr` cuts a label. `emb` stands a title
      on the metal: a face lit from above (`--emb-hi` to `--emb-lo`), the wall
      under it, a little darker at its foot, and its cast, all in `em`, so a larger
-     title stands higher. From the face to the page every step is nearer to the
-     page's own tone, and the wall is one tone: a pale line and a dark one
-     under the same letter read as two shadows, not as a side. A wall as dark as
-     the face is one black shape with it, and one near the page's tone is none.
-     `emb-sm` is a small title's: one ink, on the same wall. */
-  --emb-ink:  light-dark(#29322c, #eef3ef);
-  --emb-hi:   light-dark(#56625b, #ffffff);
-  --emb-lo:   light-dark(#1f2722, #c3d0c7);
-  --emb-rim:  light-dark(transparent, #ffffff);
-  --emb-wall: light-dark(#85928a, #6b7c72);
-  --emb-foot: light-dark(#7c8981, #5d6d64);
+     title stands higher. The light comes from above, so the three tones have one
+     order in both themes: the edge along the top is the lightest, the face is
+     in the middle, and the wall is the darkest. A wall is in shade, so it is
+     never lighter than the letter. By day the face is a middle grey, which
+     leaves room on both sides of it: over a black face no edge is lit enough,
+     and no wall is deeper. `emb-sm` is the same in one ink, for a title that
+     carries more than letters (a rule, a link, code). */
+  --emb-ink:  light-dark(#47534b, #dbe4de);
+  --emb-hi:   light-dark(#5a665f, #f0f4f1);
+  --emb-lo:   light-dark(#36413a, #bac8bf);
+  --emb-rim:  light-dark(#93a098, #ffffff);
+  --emb-wall: light-dark(#141b17, #46554c);
   --emb-cast: light-dark(rgb(16 37 26 / 0.24), rgb(2 12 7 / 0.90));
   --emb-sm:
-    0 0.035em 0 var(--emb-wall),
-    0 0.07em 0 var(--emb-foot),
-    0 0.11em 0.12em var(--emb-cast);
+    0 -0.025em 0 var(--emb-rim),
+    0 0.05em 0 var(--emb-wall),
+    0 0.1em 0.08em var(--emb-cast);
   --engr:
     0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.08)),
     0 -1px 0 light-dark(rgb(16 37 26 / 0.18), rgb(2 12 7 / 0.70));

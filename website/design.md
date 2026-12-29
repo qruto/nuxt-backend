@@ -184,12 +184,12 @@ rewrites the table):
 | `--engrave-ink-sm` | ground | 5.45:1 | 5.72:1 | 4.5:1 |
 | `--engrave-ink-sm` | raised | 5.51:1 | 5.81:1 | 4.5:1 |
 | `--engrave-ink-sm` | well | 5.21:1 | 6.46:1 | 4.5:1 |
-| `--emb-ink` | ground | 12.41:1 | 14.42:1 | 4.5:1 (raised titles) |
-| `--emb-ink` | raised | 12.54:1 | 12.85:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | ground | 5.98:1 | 16.19:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | raised | 6.04:1 | 14.43:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | ground | 14.35:1 | 10.15:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | raised | 14.51:1 | 9.05:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | ground | 7.55:1 | 12.46:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | raised | 7.63:1 | 11.10:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | ground | 5.62:1 | 14.59:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | raised | 5.68:1 | 13.00:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | ground | 9.97:1 | 9.33:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | raised | 10.08:1 | 8.31:1 | 4.5:1 (raised titles) |
 | `--focus` | ground | 5.20:1 | 9.29:1 | 3:1 (focus ring) |
 | `--focus` | raised | 5.25:1 | 8.28:1 | 3:1 (focus ring) |
 | `--focus` | well | 4.66:1 | 10.90:1 | 3:1 (focus ring) |
@@ -365,6 +365,13 @@ Its light is flat and even, a tint over the whole face, with a crisp line round
 a key that stands alone. A blurred glow inside a key is a stain, by day most of
 all.
 
+**A screen answers with its pixels, and only gets brighter.** The lamp behind
+the glass comes to the pointer: the pixels round it light up, by day in the
+glass's palest tint and at night in its glow. A press sends a ring of them out
+from the finger. The words stay as they are, on top. A screen is never dimmed
+or shaded, under a pointer or a press, and it throws no colour on the page: a
+grey over a colour is dirt.
+
 **A choice changes the words, never the place of anything.** The answers a
 screen can give are laid in one cell of its grid, top edges together, so the
 longest gives it its size and the next one down never moves.
@@ -493,8 +500,8 @@ Tailwind's scan finds every part it must emit.
 
 | Part | Use | Ink |
 | --- | --- | --- |
-| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a wall about a fifteenth of an em deep and one soft cast, all in `em`. From the face to the page each step is nearer to the page's tone, and the wall is one tone: a pale line and a dark one read as two shadows. A black letter on a black wall is one shape, and a wall near the page's tone is none | `--emb-hi` to `--emb-lo` |
-| `emb-sm` | a small title: one ink, on the same wall and cast | `--emb-ink` |
+| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a lit edge along its top, a wall a twentieth of an em deep and one soft cast, all in `em`. Its three tones have one order in both themes: the edge along the top is the lightest, the face is in the middle, and the wall is the darkest, never paler than the letter. By day the face is a middle grey, to leave room on both sides | `--emb-hi` to `--emb-lo` |
+| `emb-sm` | the same relief in one ink, for a title that carries more than letters: a rule, a link, code | `--emb-ink` |
 | `engr` | an engraved label at any size | `--engrave-ink-sm` (4.5:1) |
 | `engr-lt` | the same cut in a brighter ink | `--ink-dim` |
 | `stamp` | the uppercase mono label | `--ink-dim` |
@@ -652,7 +659,8 @@ key.
 ## 11. Motion
 
 - Everything a reader can press answers the pointer and the press. What has no
-  press of its own sinks a pixel and dims (app.css); a switch's knob stretches.
+  press of its own sinks a pixel and dims (app.css), a panel only sinks, and a
+  screen lights up (§5); a switch's knob stretches.
   A fader's cap is taken hold of, so it rises a little and lights a ring.
 - Presses are fast: 120–130ms, transform and shadow only (`--press`).
 - Transitions use `--transition` (180ms, an ease-out curve).
