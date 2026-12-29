@@ -14,6 +14,7 @@ import { convexGatewayModel, convexGatewayPossible, failedRun, modelRefusal, mod
 import { embeddingReachable } from '../../src/convex/ai/embeddings'
 import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/ai/moderation'
 import { meteredImageModel, routeImage } from '../../src/convex/ai/images'
+import { usageOf } from '../../src/convex/ai/costs'
 import { priceModelCalls } from '../../src/convex/ai/pricing'
 import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/ai/test-models'
 import { unsafeMarker } from '../../src/convex/ai/test-moderation'
@@ -356,6 +357,20 @@ describe('a metered call through the gateway', () => {
 
     // 1000 fresh input, 200 cached, 80 output tokens, per thousand.
     expect(settledAt(billing)).toBeCloseTo((1000 * 2 + 200 * 0.5 + 80 * 8) / 1000, 9)
+  })
+
+  it('prices the tokens a call wrote to the prompt cache, and counts them as input', async () => {
+    vi.stubEnv('AI_GATEWAY_API_KEY', 'gateway-key-for-tests')
+    const answer = { ...gatewayAnswer(), usage: { inputTokens: { total: 1200, noCache: 100, cacheRead: 200, cacheWrite: 900 }, outputTokens: { total: 80, text: 80, reasoning: 0 } } }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(answer)))
+    const billing = makeBilling(50)
+    const ai = setupAi(components, { billing, model: 'anthropic/claude-sonnet-5.6' })
+    const prices = { 'anthropic/claude-sonnet-5.6': { input: 2, output: 8, cachedInput: 0.5, cacheWrite: 2.5, per: 1000 } }
+
+    await invoke(summarize(ai, { estimate: 50, creditsPerUsd: 1000, prices }), signedIn(), {})
+
+    expect(settledAt(billing)).toBeCloseTo((100 * 2 + 200 * 0.5 + 900 * 2.5 + 80 * 8) / 1000, 9)
+    expect(usageOf([{ model: 'm', state: 'finished', usage: { model: 'm', input: 100, output: 80, cachedInput: 200, cacheWrite: 900 } }])).toMatchObject({ input: 1000, cached: 200 })
   })
 
   it('charges the reservation, and says so, when a call reports no cost and no price covers it', async () => {

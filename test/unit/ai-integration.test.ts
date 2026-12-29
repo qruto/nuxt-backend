@@ -858,6 +858,13 @@ describe('priceTokens', () => {
     expect(priceTokens({ model: 'fast-1', input: 500_000, output: 0, cachedInput: 500_000 }, prices)).toBe(3)
   })
 
+  it('bills input written to the cache at its own rate, or as plain input when unpriced', () => {
+    const usage = { input: 100_000, output: 0, cachedInput: 200_000, cacheWrite: 400_000 }
+    const cached = { ...prices, 'deep-1': { ...prices['deep-1'], cacheWrite: 18.75 } }
+    expect(priceTokens({ model: 'deep-1', ...usage }, cached)).toBeCloseTo(1.5 + 0.3 + 7.5, 9)
+    expect(priceTokens({ model: 'deep-1', ...usage }, prices)).toBeCloseTo(1.5 + 0.3 + 6, 9)
+  })
+
   it('takes a table-wide `per` and lets an entry override it', () => {
     const table = { a: { input: 2, output: 4 }, b: { input: 2, output: 4, per: 1_000 } }
     expect(priceTokens({ model: 'a', input: 1_000_000, output: 0 }, table, { per: 1_000_000 })).toBe(2)

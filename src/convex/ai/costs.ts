@@ -28,7 +28,7 @@ export function usageOf(calls: readonly ModelCall[], estimatedUsd?: number) {
   const reported = priced.reduce((sum, call) => sum + call.usd!, 0)
   return {
     ...(priced.length > 0 || estimated !== undefined ? { usd: Math.max(reported, estimated ?? 0) } : {}),
-    input: finished.reduce((sum, call) => sum + call.usage.input, 0),
+    input: finished.reduce((sum, call) => sum + call.usage.input + (call.usage.cacheWrite ?? 0), 0),
     output: finished.reduce((sum, call) => sum + call.usage.output, 0),
     cached: finished.reduce((sum, call) => sum + (call.usage.cachedInput ?? 0), 0),
     models: [...new Set(finished.map(call => call.model))],

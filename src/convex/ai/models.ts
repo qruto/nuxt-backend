@@ -533,7 +533,7 @@ export function reportedUsd(metadata: unknown): number | undefined {
 
 /** A call's tokens, as `priceTokens` reads them. */
 interface CallUsage {
-  inputTokens: { total?: number, noCache?: number, cacheRead?: number }
+  inputTokens: { total?: number, noCache?: number, cacheRead?: number, cacheWrite?: number }
   outputTokens: { total?: number }
 }
 
@@ -546,10 +546,11 @@ function reasonOf(finishReason: unknown): Pick<ModelCall, 'finishReason'> {
 /** A call's usage and cost, as `priceTokens` and the settle read them. */
 function finishedCall(model: string, usage: CallUsage, metadata: unknown): Pick<ModelCall, 'usd' | 'usage' | 'uncounted'> {
   const cached = usage.inputTokens.cacheRead ?? 0
-  const input = usage.inputTokens.noCache ?? Math.max(0, (usage.inputTokens.total ?? 0) - cached)
+  const written = usage.inputTokens.cacheWrite ?? 0
+  const input = usage.inputTokens.noCache ?? Math.max(0, (usage.inputTokens.total ?? 0) - cached - written)
   return {
     usd: reportedUsd(metadata),
-    usage: { model, input, output: usage.outputTokens.total ?? 0, ...(cached > 0 ? { cachedInput: cached } : {}) },
+    usage: { model, input, output: usage.outputTokens.total ?? 0, ...(cached > 0 ? { cachedInput: cached } : {}), ...(written > 0 ? { cacheWrite: written } : {}) },
     ...uncountedUnless(usage.inputTokens.noCache ?? usage.inputTokens.total, usage.outputTokens.total),
   }
 }
