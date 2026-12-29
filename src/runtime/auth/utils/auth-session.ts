@@ -50,6 +50,8 @@ export interface Passkey {
   id: string
   /** The WebAuthn credential id, base64url: what the browser knows the passkey by. */
   credentialID?: string
+  /** The account it signs in to. */
+  userId?: string
   name?: string | null
   deviceType?: string
   backedUp?: boolean

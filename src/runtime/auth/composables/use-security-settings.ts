@@ -62,7 +62,7 @@ export interface UseSecuritySettingsReturn {
   removePasskey: (row: Passkey) => Promise<boolean>
   /** Turn passkey-only sign-in on or off, behind a recent sign-in: turning it on answers a recovery code. */
   setPasskeyOnly: (on: boolean) => Promise<boolean>
-  /** The recovery code turning passkey-only on answered, until the page goes. */
+  /** The recovery code turning passkey-only on answered, until the page goes or the account changes. */
   recoveryCode: Ref<string | null>
   /** Begin turning the authenticator app on, behind a recent sign-in. */
   startTwoFactor: () => Promise<boolean>
@@ -132,6 +132,7 @@ export function useSecuritySettings(options: UseSecuritySettingsOptions = {}): U
   // Codes belong to the account that asked for them: another account, or signing out, drops them.
   const accountId = () => (auth.user.value as { id?: string } | null | undefined)?.id ?? null
   watch(accountId, () => {
+    recoveryCode.value = null
     backupCodes.value = null
     twoFactorCode.value = ''
   })
@@ -211,8 +212,8 @@ export function useSecuritySettings(options: UseSecuritySettingsOptions = {}): U
       return run(key, () => withReauthentication(() => passkeys.remove(row.id)))
     },
     setPasskeyOnly: on => run('passkey-only', async () => {
-      const answer = await withReauthentication(() => passkeys.setPasskeyOnly(on))
-      recoveryCode.value = answer.recoveryCode
+      const answer = await forSameAccount(() => withReauthentication(() => passkeys.setPasskeyOnly(on)))
+      if (answer) recoveryCode.value = answer.recoveryCode
     }),
     recoveryCode,
     startTwoFactor: () => run('two-factor:start', async () => {

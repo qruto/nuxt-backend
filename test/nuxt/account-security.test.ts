@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ConvexError } from 'convex/values'
@@ -34,7 +34,10 @@ const client = {
   },
   signIn: { emailOtp: vi.fn(async () => ({})), passkey: vi.fn(async () => ({})) },
   admin: { checkRolePermission: vi.fn(() => false) },
+  // The package's own routes: passkey-only sign-in.
+  $fetch: vi.fn(async (_path: string, _options?: unknown): Promise<Answer> => ok({ recoveryCode: null })),
 }
+const refetchSession = vi.fn(async () => {})
 
 // The live session list: what the `listSessions` query returns (an Error
 // for a failed read), and the `revokeSession` mutation. Everything else in
@@ -62,7 +65,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     isAuthenticated: computed(() => user.value !== null),
     fetchAccessToken: vi.fn(async () => 'token'),
     client,
-    session: ref({ data: { session: { token: 'current-token' } }, isPending: false, refetch: vi.fn() }),
+    session: ref({ data: { session: { token: 'current-token' } }, isPending: false, refetch: refetchSession }),
     user: computed(() => user.value),
     authVersion: computed(() => null),
   }),
@@ -71,21 +74,26 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
 const { useAuthSession: useAuth } = await import('#hub/auth-session')
 const { useEmailChange } = await import('../../src/runtime/auth/composables/use-email-change')
 const { usePasskeys } = await import('../../src/runtime/auth/composables/use-passkeys')
+const { useSecuritySettings } = await import('../../src/runtime/auth/composables/use-security-settings')
 const { useTwoFactor } = await import('../../src/runtime/auth/composables/use-two-factor')
 const { useSessions, describeUserAgent } = await import('../../src/runtime/auth/composables/use-sessions')
 const { unwrapAuth } = await import('../../src/runtime/auth/utils/auth-result')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
+const mounted: Array<{ unmount: () => void }> = []
 function inSetup<T>(runner: () => T): T {
   let result: T
-  mount(defineComponent({
+  mounted.push(mount(defineComponent({
     setup() {
       result = runner()
       return () => h('div')
     },
-  }))
+  })))
   return result!
 }
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -164,6 +172,53 @@ describe('usePasskeys', () => {
     expect(passkeys.isPending.value).toBe(false)
   })
 
+  it('tells the device which passkeys stand only for the account the list is of', async () => {
+    const signal = vi.fn(async () => {})
+    vi.stubGlobal('PublicKeyCredential', Object.assign(function PublicKeyCredential() {}, { signalAllAcceptedCredentials: signal }))
+    user.value = { id: 'ada', email: 'ada@example.com' }
+    const mine = { id: 'pk1', userId: 'ada', credentialID: 'cred-ada', createdAt: '2026-01-01' }
+    const passkeys = inSetup(() => usePasskeys({ immediate: false }))
+    // Another window changed the session: the list is someone else's.
+    client.passkey.listUserPasskeys.mockResolvedValueOnce(ok([{ ...mine, userId: 'grace', credentialID: 'cred-grace' }]))
+    await passkeys.refresh()
+    client.passkey.listUserPasskeys.mockResolvedValueOnce(ok([]))
+    refetchSession.mockImplementationOnce(async () => {
+      user.value = { id: 'grace', email: 'grace@example.com' }
+    })
+    await passkeys.refresh()
+    await flushPromises()
+    expect(signal).not.toHaveBeenCalled()
+
+    user.value = { id: 'ada', email: 'ada@example.com' }
+    await nextTick()
+    // A slow first load, landing after the one that knows of a new passkey.
+    let slow!: (answer: Answer) => void
+    client.passkey.listUserPasskeys.mockImplementationOnce(() => new Promise<Answer>(resolve => (slow = resolve)))
+    const first = passkeys.refresh()
+    client.passkey.listUserPasskeys.mockResolvedValueOnce(ok([mine, { ...mine, id: 'pk2', credentialID: 'cred-new' }]))
+    await passkeys.refresh()
+    slow(ok([mine]))
+    await first
+    await flushPromises()
+    expect(passkeys.passkeys.value).toHaveLength(2)
+    expect(signal.mock.calls).toEqual([[expect.objectContaining({ allAcceptedCredentialIds: ['cred-ada', 'cred-new'] })]])
+    vi.unstubAllGlobals()
+  })
+
+  it('drops the list when the account changes, and loads the next one\'s', async () => {
+    user.value = { id: 'ada', email: 'ada@example.com' }
+    const passkeys = inSetup(() => usePasskeys())
+    await flushPromises()
+    expect(passkeys.passkeys.value).toHaveLength(1)
+    user.value = null
+    await nextTick()
+    expect(passkeys.passkeys.value).toBeUndefined()
+    client.passkey.listUserPasskeys.mockResolvedValueOnce(ok([]))
+    user.value = { id: 'grace', email: 'grace@example.com' }
+    await flushPromises()
+    expect(passkeys.passkeys.value).toEqual([])
+  })
+
   it('drops an action\'s failure on sign-out', async () => {
     const passkeys = inSetup(() => usePasskeys({ immediate: false }))
     client.passkey.deletePasskey.mockResolvedValueOnce({ data: null, error: { status: 400, message: 'nope', statusText: 'Bad Request' } })
@@ -225,6 +280,28 @@ describe('useTwoFactor', () => {
     await twoFactor.disable()
     expect(client.twoFactor.disable).toHaveBeenCalled()
     expect(await twoFactor.regenerateBackupCodes()).toEqual(['CCCCC-33333'])
+  })
+})
+
+describe('useSecuritySettings', () => {
+  it('drops a recovery code when the account changes, and one that answers for an account no longer here', async () => {
+    user.value = { ...user.value, id: 'ada' }
+    client.$fetch.mockResolvedValueOnce(ok({ recoveryCode: 'AAAAA-11111' }))
+    const settings = inSetup(() => useSecuritySettings())
+    await settings.setPasskeyOnly(true)
+    expect(settings.recoveryCode.value).toBe('AAAAA-11111')
+    user.value = { id: 'grace', email: 'grace@example.com' }
+    await nextTick()
+    expect(settings.recoveryCode.value).toBeNull()
+
+    let answer!: (value: Answer) => void
+    client.$fetch.mockImplementationOnce(() => new Promise<Answer>(resolve => (answer = resolve)))
+    const turning = settings.setPasskeyOnly(true)
+    user.value = null
+    await nextTick()
+    answer(ok({ recoveryCode: 'BBBBB-22222' }))
+    await turning.catch(() => {})
+    expect(settings.recoveryCode.value).toBeNull()
   })
 })
 
