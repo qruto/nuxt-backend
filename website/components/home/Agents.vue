@@ -13,7 +13,7 @@ import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
 
 <template>
   <section class="groove bay">
-    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-(--space-col) gap-y-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part)">
         <HomeSectionHead title="Your agent knows the way">
           Give it the install prompt. It <DocsLink
@@ -52,7 +52,7 @@ import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
       <LazyHomeAgentSession :hydrate-on-visible="{ rootMargin: '300px' }" />
     </div>
 
-    <ul class="grid gap-x-8 gap-y-(--space-item) lg:grid-cols-3 xl:gap-x-14">
+    <ul class="grid gap-x-(--space-col) gap-y-(--space-item) lg:grid-cols-3">
       <li
         v-for="(tool, index) in HOME_AGENT_TOOLS"
         :key="tool.title"

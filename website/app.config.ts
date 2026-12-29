@@ -113,11 +113,13 @@ export default defineAppConfig({
     // UI's slots rather than CSS selectors. NOTE: never override
     // `commandPalette.slots.input` or `contentNavigation.slots.*` without
     // copying Docus's own strings first — defu REPLACES same-key strings.
-    header: { slots: { root: 'bar' } },
+    header: { slots: { root: 'bar', container: 'px-(--gutter) sm:px-(--gutter) lg:px-(--gutter)' } },
+    // One margin for the whole site (tokens.css §Space), so the header stands over the page's edges.
+    container: { base: 'px-(--gutter) sm:px-(--gutter) lg:px-(--gutter)' },
     // A menu is a small screen that opens out of its key (`menu`).
     dropdownMenu: {
       slots: {
-        content: 'lcd lcd-page menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(13_38_32/0.12),rgb(0_0_0/0.45))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
+        content: 'lcd lcd-page menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(16_37_26/0.12),rgb(0_0_0/0.45))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
         viewport: 'relative divide-y divide-(--ok-lit)/18 scroll-py-1 overflow-y-auto flex-1',
         label: 'stamp w-full flex items-center text-(--lcd-ink)!',
       },

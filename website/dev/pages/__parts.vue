@@ -12,6 +12,16 @@ useSeoMeta({ title: 'Parts', robots: 'noindex, nofollow' })
 const pressed = ref(true)
 const flipped = ref(true)
 const level = ref(40)
+/** The greys, light to dark by day: one hue, so any two can stand side by side. */
+const GREYS = ['--surface', '--bg', '--sink', '--key-wall', '--seam', '--trim', '--ink-faint', '--ink-dim', '--emb-ink', '--ink']
+/** What a part can be made of. Each has its own six colours of relief, and the recipes are the same. */
+const MATERIALS = [
+  { name: 'Metal', face: 'bg-(--bg)' },
+  { name: 'Green glass', face: 'lcd lcd-bare' },
+  { name: 'Orange glass', face: 'lcd lcd-bare lcd-hue hue-orange' },
+  { name: 'Cyan glass', face: 'lcd lcd-bare lcd-hue hue-cyan' },
+] as const
+const SCREENS = ['hue-green', 'hue-cyan', 'hue-orange', 'hue-pink', 'hue-red'] as const
 const CODE = ['import { config } from \'./config.generated\'', 'export * from \'nuxt-backend/api\''] as const
 </script>
 
@@ -27,6 +37,70 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           The vocabulary every page is built from: faces, wells, chrome, relief, keys, lights and the LCD. Each is one class; modifiers set what the part reads.
         </p>
       </header>
+
+      <section class="grid gap-8">
+        <h2 class="stamp">
+          The system
+        </h2>
+        <ul class="grid grid-cols-5 overflow-clip rounded-(--r) border border-(--seam) lg:grid-cols-10">
+          <li
+            v-for="grey in GREYS"
+            :key="grey"
+            class="grid gap-2 bg-(--surface) pb-3 text-center font-mono text-[10px]"
+          >
+            <span
+              class="h-16"
+              :style="{ background: `var(${grey})` }"
+            />{{ grey }}
+          </li>
+        </ul>
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            v-for="material in MATERIALS"
+            :key="material.name"
+            class="grid gap-5 rounded-(--r) p-6"
+            :class="material.face"
+          >
+            <p class="text-sm">
+              {{ material.name }}
+            </p>
+            <span class="slot p-3 font-mono text-sm">−1 · slot</span>
+            <div class="bank">
+              <span class="p-3 text-center font-mono text-sm">1 · bank</span>
+            </div>
+            <Key>2 · key</Key>
+            <Key pressed>
+              2 · down
+            </Key>
+            <Key signal="go">
+              2 · go
+            </Key>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-5 lg:grid-cols-5">
+          <div
+            v-for="hue in SCREENS"
+            :key="hue"
+            class="socket"
+            :class="hue"
+          >
+            <span class="lcd lcd-hue px p-5 text-xl">{{ hue }}</span>
+            <div class="bank">
+              <button
+                type="button"
+                class="k"
+              >
+                Key
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-baseline gap-x-10 gap-y-4">
+          <span class="emb font-display text-5xl font-bold">Title</span>
+          <span class="emb-sm font-display text-2xl font-bold">Small title</span>
+          <span class="lcd px-5 py-3"><span class="px text-5xl">Glyphs</span></span>
+        </div>
+      </section>
 
       <section class="grid gap-4">
         <h2 class="stamp">
@@ -376,6 +450,16 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         </div>
         <div class="socket hue-orange max-w-sm">
           <span class="lcd px lcd-hue p-6">A screen and its keys, level</span>
+          <div class="bank [--bank-h:84px]">
+            <button
+              v-for="name in ['Polar', 'Stripe']"
+              :key="name"
+              type="button"
+              class="k k-name"
+            >
+              <Led tone="ok" />{{ name }}
+            </button>
+          </div>
           <div class="bank grid-flow-row! grid-cols-3">
             <p class="col-span-3 px-5 py-3 text-sm">
               What is no key has the same face.

@@ -8,7 +8,7 @@ import { runWith } from '~~/shared/pm'
  * wraps where it does not fit and never clips, between words, so an option
  * such as `--agents` stays whole. `large` is for a screen: lit lettering as
  * large as the text around it says, a tone lighter than a title, the cursor
- * after it. The well is cut in whatever it stands on, the plate or the glass.
+ * after it, raised a hair, because small letters stand low in their line. The well is cut in whatever it stands on, the plate or the glass.
  */
 const props = withDefaults(defineProps<{
   command: string
@@ -29,7 +29,7 @@ const words = computed(() => props.command.split(' '))
   >
     <code
       class="min-w-0 text-start wrap-anywhere"
-      :class="props.large ? 'px px-soft leading-[0.95]' : 'font-mono text-sm'"
+      :class="props.large ? 'px px-soft -translate-y-[0.045em] leading-[0.95]' : 'font-mono text-sm'"
     ><span
       class="select-none"
       :class="props.large ? 'opacity-55' : 'text-(--ink-dim)'"

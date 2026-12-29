@@ -15,7 +15,7 @@ const anchored = ref(false)
 <template>
   <section class="w-full">
     <div class="lcd lcd-bare">
-      <div class="relative mx-auto grid max-w-(--ui-container) justify-items-center gap-(--space-part) px-4 pt-(--space-bay) text-center sm:px-6 lg:px-8">
+      <div class="relative mx-auto grid max-w-(--ui-container) justify-items-center gap-(--space-part) px-(--gutter) pt-(--space-bay) text-center">
         <h2 class="px-big text-[clamp(2.5rem,7vw,5.75rem)] leading-[0.86] text-balance">
           <span
             v-for="(line, index) in SITE.closing"

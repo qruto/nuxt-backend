@@ -30,7 +30,7 @@ const items = computed(() => PACKAGE_MANAGERS.map(name => ({
   >
     <button
       type="button"
-      class="slot flex h-7 w-30 cursor-pointer items-center justify-between gap-2 ps-2 pe-2 font-mono text-xs font-semibold text-(--ink) [--slot-r:8px] hover:text-(--ok) data-[state=open]:outline-2 data-[state=open]:outline-offset-2 data-[state=open]:outline-(--focus) pointer-coarse:h-11"
+      class="slot relative flex h-8 w-30 cursor-pointer items-center justify-between gap-2 ps-2.5 pe-2 font-mono text-xs font-semibold text-(--ink) [--slot-r:9px] after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-(--ok) data-[state=open]:outline-2 data-[state=open]:outline-offset-2 data-[state=open]:outline-(--focus)"
       :aria-label="`Show commands for: ${pm}`"
     >
       <span

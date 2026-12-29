@@ -179,7 +179,7 @@
   background-clip: text;
   filter:
     drop-shadow(0 -0.014em 0 var(--emb-rim))
-    drop-shadow(0 0.02em 0 var(--emb-wall))
+    drop-shadow(0 0.028em 0 var(--emb-wall))
     drop-shadow(0 0.024em 0 var(--emb-foot))
     drop-shadow(0 0.05em 0.05em var(--emb-cast));
 }

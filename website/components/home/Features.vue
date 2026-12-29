@@ -27,7 +27,7 @@ const panels = ORDER.map(capability => ({
       /> runs the real ones.
     </HomeSectionHead>
 
-    <div class="grid gap-x-(--space-item) gap-y-[calc(var(--space-item)*1.35)] lg:grid-cols-2">
+    <div class="grid gap-x-(--space-col) gap-y-[calc(var(--space-item)*1.35)] lg:grid-cols-2">
       <article
         v-for="panel in panels"
         :key="panel.capability"
