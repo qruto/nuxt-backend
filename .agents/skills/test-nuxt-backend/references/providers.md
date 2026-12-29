@@ -17,7 +17,7 @@ On every provider:
 | 1 Subscription checkout | yes | yes | yes | yes, no return to the site |
 | 2 Credit purchase | yes | yes | yes | yes, no return to the site |
 | 3 Portal | yes | yes | yes | yes |
-| 4 Plan change | yes | yes | yes | up only: it schedules no change, so yearly to monthly is **refused** |
+| 4 Plan change | yes | yes | yes | yes: our backend keeps the ones that wait. None in a trial or with a discount |
 | 5 Cancel and reactivate | yes | yes | yes | yes |
 | 6 Card update in the portal | yes | yes | yes | yes |
 | 7 Failed renewal and recovery | yes | yes | yes | **unknown** how to make it fail |
@@ -72,7 +72,9 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 - **The store:** `node $P creem store` makes one without an account and keeps its key and claim token in `.env.sandbox`. It lives seven days. Until a person claims it at creem.io/claim, it has no dashboard and its buyers get no mail.
 - **Webhook:** `billing sync` does not make it. Without `CREEM_WEBHOOK_SECRET` in `.env.sandbox`, the script's `switch` does, and keeps the secret there.
 - **No return to the site:** Creem refuses a return address with a port on any host but `localhost`, so the buyer stays on its page. Open `/playground/pricing` by hand. To test the signed return, browse the dev server at `http://localhost:<port>`.
-- **Plan change** (proven): Creem refunds the whole month and charges the whole year. Expect both orders, and 4,800 plan credits. Back to monthly waits in our own records, so Creem shows nothing of it: check `pendingChange` in the settings page, then **Cancel the change**. The change itself runs in the last hour of the year, so it is not run by hand.
+- **Plan change, monthly to yearly** (proven): Creem refunds the whole month and charges the whole year. `subscription.paid` comes first and still names the old plan and period; `subscription.update` follows in two to four seconds. Our first answer is a 503, and the delivery comes again after 30 seconds: only then do the year's credits arrive. Expect both orders, and 4,800 plan credits. Back to monthly waits in our own records, so Creem shows nothing of it: check `pendingChange` in the settings page, then **Cancel the change**. The change itself runs in the last hour of the year, so it is not run by hand.
+- **Plan change at the same interval** (proven 2026-12-29): a dearer plan is charged the difference and the period stays. A cheaper one with `proration-none` charges nothing before the renewal.
+- **Plan changes Creem refuses** (proven 2026-12-29): any in a trial (`subscription_not_active`), and any with a discount on the subscription (`subscription_has_active_discount`), even one for the first payment only. The app says `trial_running` and `discount_active`.
 - **Refund** (proven): answers `pending`. The rows move when `refund.created` arrives, within seconds. A part is refused (`provider_unsupported`).
 - **A delivery that was refused** comes again after 30 seconds, 5 minutes, 30 minutes and 6 hours: fix the cause, and the purchase arrives by itself (proven).
 - **Trial** (proven, from the app's checkout): it starts with an order of 0 and the plan's credits. End it with `api POST /v1/subscriptions/<sub>/end-trial`. 403 `trial_early_end_disabled` means that Creem's support must turn it on; 409 `trial_ending_soon` means wait.

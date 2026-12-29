@@ -493,8 +493,10 @@ describe('creem, through the pipeline', () => {
   /** What Creem holds while the deliveries arrive: each subscription as its latest delivery had it. */
   const run = () => {
     const held = new Map<string, Json>()
+    const transactions = new Map<string, Json>()
     const { adapter, calls } = wire((request) => {
       const subscription = held.get(request.url.searchParams.get('subscription_id') ?? '')
+      if (request.url.pathname === '/v1/transactions') return transactions.get(request.url.searchParams.get('transaction_id') ?? '') ?? refused(404)
       return request.url.pathname === '/v1/subscriptions' && subscription ? subscription : refused(404)
     })
     const rows = memoryPipeline({ provider: 'creem', read: adapter, now: () => NOW })
@@ -504,6 +506,8 @@ describe('creem, through the pipeline', () => {
     return {
       ...rows,
       calls,
+      held,
+      transactions,
       arrive: async (eventType: string, object: Json, id = `evt_run_${++count}`): Promise<string> => {
         if (object.object === 'subscription') held.set(String(object.id), object)
         const body = envelope(eventType, object, { id, at: NOW })
@@ -532,6 +536,39 @@ describe('creem, through the pipeline', () => {
     expect(rows.planGrants().get(READ.plain.id)).toMatchObject({ orderId: 'tran_renewal', periodStart: next.start, periodEnd: next.end })
     expect(rows.effects()).toEqual(['subscription.created', 'order.paid', 'subscription.renewed', 'order.paid'])
     expect(rows.calls()).toHaveLength(1)
+  })
+
+  // What the test store sent on 2026-12-29, both ways: the charge first, with the plan and the period being left, and `subscription.update` two to four seconds later.
+  describe.each([['a month to a year', 31, 365], ['a year to a month', 365, 31]] as const)('a change from %s, charged before the subscription moves', (_name, from, to) => {
+    const start = READ.plain.currentPeriodStart
+    /** The change some time after the purchase: after seconds, only the periods' ends tell the two apart. */
+    const changed = async (after: number) => {
+      const rows = run()
+      const before = { ...store.plain, current_period_end_date: iso(start + from * DAY), last_transaction: { ...(store.plain.last_transaction as Json), period_end: start + from * DAY } }
+      expect(await rows.arrive('subscription.paid', before)).toBe('applied')
+      const at = start + after
+      const charge = { ...(store.plain.last_transaction as Json), id: 'tran_change', subscription: READ.plain.id, period_start: at, period_end: at + to * DAY, created_at: at + 3000 }
+      rows.transactions.set('tran_change', charge)
+      const leaving = { ...before, last_transaction_id: 'tran_change', last_transaction: charge }
+      const moved = { ...leaving, product: { ...(store.plain.product as Json), id: 'prod_next' }, current_period_start_date: iso(at), current_period_end_date: iso(at + to * DAY), updated_at: iso(at + 5000) }
+      return { rows, leaving, moved, at }
+    }
+    const grantsOf = (rows: ReturnType<typeof run>) => rows.ledger.filter(move => move.kind === 'order.grant' && move.orderId === 'tran_change')
+
+    it.each([['days', 2 * DAY], ['seconds', 17_000]] as const)('grants the plan that was paid for, %s after the purchase', async (_when, after) => {
+      const { rows, leaving, moved, at } = await changed(after)
+      // Read at once the subscription has not moved: the delivery fails, so Creem sends it again, and nothing is granted meanwhile.
+      await expect(rows.arrive('subscription.paid', leaving, 'evt_change')).rejects.toThrow('answered 503')
+      expect(grantsOf(rows)).toEqual([])
+      const { last_transaction: _charge, last_transaction_id: _id, ...update } = moved
+      expect(await rows.arrive('subscription.update', update)).toBe('applied')
+      // The delivery left the charge out: Creem's own answer names it.
+      rows.held.set(READ.plain.id, moved)
+      // The same delivery, sent again.
+      expect((await rows.deliver(await wire().adapter.verifyWebhook(...signedRetry(leaving, secret, 'subscription.paid', 'evt_change')))).outcomes).toContain('applied')
+      expect(rows.orders.get('tran_change')).toMatchObject({ productId: 'prod_next', periodEnd: at + to * DAY })
+      expect(grantsOf(rows)).toEqual([expect.objectContaining({ productId: 'prod_next', periodStart: at, periodEnd: at + to * DAY })])
+    })
   })
 
   it('the store\'s trial subscription: a day\'s trial, ended early, and its first charge', async () => {
@@ -582,8 +619,8 @@ describe('creem, through the pipeline', () => {
 })
 
 /** The body and headers of the delivery `evt_retried`, as Creem sends it again. */
-function signedRetry(object: Json, secret: string): [string, Headers, string[], number] {
-  const body = envelope('refund.created', object, { id: 'evt_retried', at: NOW })
+function signedRetry(object: Json, secret: string, eventType = 'refund.created', id = 'evt_retried'): [string, Headers, string[], number] {
+  const body = envelope(eventType, object, { id, at: NOW })
   return [body, new Headers({ 'creem-signature': signature(body, secret) }), [secret], NOW]
 }
 
@@ -673,11 +710,10 @@ describe('creem, on the wire', () => {
     expect(sent).toEqual([])
   })
 
-  it('charges nothing for a change in a trial, but only while Creem itself says one runs', async () => {
-    for (const [held, behavior] of [[{ ...store.plain as Json, status: 'trialing' }, 'proration-none'], [store.plain, 'proration-charge-immediately']] as const) {
-      const { adapter, bodies } = wire(request => request.method === 'GET' ? held : {})
-      await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_y', proration: 'immediately', trial: 'keep' })
-      expect(bodies()).toContainEqual({ product_id: 'prod_y', update_behavior: behavior })
+  it('says whether a discount is on the subscription, which Creem lets no change past', async () => {
+    const discount = { id: 'dis_1', discountCode: 'FIRST', type: 'percentage', amount: 50, duration: 'once' }
+    for (const [held, holds] of [[store.plain, false], [{ ...store.plain as Json, discount: null }, false], [{ ...store.plain as Json, discount }, true]] as const) {
+      expect(await wire(() => held).adapter.discountHoldsPlan!('sub_1')).toBe(holds)
     }
   })
 

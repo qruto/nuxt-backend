@@ -2838,6 +2838,8 @@
       "invalid_input_goodFaith": "Confirma que tu denuncia es exacta y que la haces de buena fe.",
       "invalid_input_cancel_scheduled": "Este plan ya está programado para cancelarse al final de su periodo.",
       "invalid_input_no_cancel_scheduled": "Este plan no está programado para cancelarse, así que no hay nada que deshacer.",
+      "invalid_input_trial_running": "Este plan no se puede cambiar durante la prueba. Cámbialo cuando termine.",
+      "invalid_input_discount_active": "Este plan no se puede cambiar mientras tenga un descuento.",
       "invalid_input_former_provider": "Este plan lo sigue cobrando nuestro proveedor de pagos anterior. Para cancelarlo o cambiarlo, usa el enlace del correo con su recibo.",
       "invalid_input_withdrawal_closed": "Ninguna compra sigue dentro de su plazo de desistimiento, así que no hay nada de lo que desistir.",
       "invalid_input_retired": "Ese plan ya no se ofrece. Elige otro.",

@@ -96,8 +96,8 @@ commerceSuite({
       const held = id ? state.subscriptions[id] : undefined
       if (!held || !action) return undefined
       // A test holds `objects.upgradeAnswer`: the status an upgrade is refused with, `made` when it went through all the same.
-      const refused = action === 'upgrade' ? state.objects.upgradeAnswer as { status: number, made?: boolean } | undefined : undefined
-      if (refused && !refused.made) return new Response(JSON.stringify({ status: refused.status, error: 'subscription_change_payment_declined' }), { status: refused.status, headers: { 'content-type': 'application/json' } })
+      const refused = action === 'upgrade' ? state.objects.upgradeAnswer as { status: number, code?: string, made?: boolean } | undefined : undefined
+      if (refused && !refused.made) return new Response(JSON.stringify({ status: refused.status, error: 'Bad Request', code: refused.code ?? 'subscription_change_payment_declined' }), { status: refused.status, headers: { 'content-type': 'application/json' } })
       if (action === 'upgrade') held.product = { ...held.product as object, id: call.body.product_id }
       else if (AFTER[action]) held.status = AFTER[action](call.body)
       held.updated_at = changedAt()

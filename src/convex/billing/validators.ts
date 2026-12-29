@@ -39,7 +39,7 @@ export const vBillingCapabilities = v.object({
   invoices: v.union(v.literal('none'), v.literal('link'), v.literal('pdf')),
   redirect: v.union(v.literal('plain'), v.literal('signed')),
   scheduledChanges: v.boolean(),
-  endsTrial: v.boolean(),
+  trialChanges: v.boolean(),
   trials: v.boolean(),
   discounts: v.union(v.literal('none'), v.literal('codes'), v.literal('catalog')),
   meters: v.boolean(),

@@ -998,7 +998,7 @@ interface BillingCapabilities {
   invoices: 'none' | 'link' | 'pdf'
   redirect: 'plain' | 'signed'
   scheduledChanges: boolean
-  endsTrial: boolean
+  trialChanges: boolean
   trials: boolean
   discounts: 'none' | 'catalog' | 'codes'
   meters: boolean
