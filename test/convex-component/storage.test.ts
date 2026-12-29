@@ -190,6 +190,14 @@ const testing = {
       await ctx.db.patch(row._id, { sha256: undefined })
     },
   }),
+  /** Records of more files identical to one. */
+  copyFile: mutationGeneric({
+    args: { id: v.string(), uploads: v.array(v.string()) },
+    handler: async (ctx, { id, uploads }) => {
+      const { _id, _creationTime, servedId, ...row } = (await ctx.db.query('files').collect()).find(file => file.storageId === id)!
+      for (const storageId of uploads) await ctx.db.insert('files', { ...row, storageId })
+    },
+  }),
 }
 const backend = (componentsGeneric() as unknown as { backend: Record<string, Record<string, FunctionReference<'query' | 'mutation' | 'action', 'internal'>>> }).backend
 
@@ -437,6 +445,19 @@ describe('removing an intimate image\'s copies', () => {
     expect(await records(t)).toEqual([])
     expect(await stored(t)).toBe(0)
     await checkedPhoto(t, other)
+    expect(await stored(t)).toBe(0)
+  })
+
+  test('every file a removal names goes, and every copy of it, however many', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const photo = await checkedPhoto(t, author)
+    await t.mutation(backend.testing!.copyFile as unknown as FunctionReference<'mutation', 'internal'>, { id: photo, uploads: await Promise.all(Array.from({ length: 250 }, () => upload(t, exifJpeg()))) })
+    // The photo is named past the files one transaction takes.
+    await removeCopies(t, [...Array.from({ length: 20 }, (_, index) => `gone_${index}`), photo])
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(await records(t)).toEqual([])
+    await checkedPhoto(t, author)
     expect(await stored(t)).toBe(0)
   })
 
