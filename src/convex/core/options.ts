@@ -23,7 +23,7 @@ export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>,
 }
 
 /** Account data, the `account` key of `defineBackend`: export, erasure, consents. */
-export type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter' | 'onUserDeleted'>
+export type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter' | 'leaveRooms' | 'onUserDeleted'>
 
 /** The admin console, the `admin` key of `defineBackend`. With `reports`, the content duties: the report functions exist once it is set. */
 export type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'audit' | 'email' | 'paths' | 'rateLimiter'>

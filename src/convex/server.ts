@@ -41,7 +41,7 @@ import type { BackendPaths } from './core/paths.js'
 import type { RegisteredDataModel } from './core/register.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
-import { type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
+import { leaveRooms, type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
 import { type BackendSearch, createSearch } from './data/search.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
 import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
@@ -501,6 +501,15 @@ function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): 
   return Object.fromEntries(Object.entries(named).filter(([, hook]) => hook))
 }
 
+/** What an account's erasure runs of the app's: the presence rooms it leaves, and the `'user:deleted'` hook; one left out has nothing to run. */
+function accountHooks(hooks: BackendHooks, presence: BackendPresence | undefined): Pick<SetupAccountOptions, 'leaveRooms' | 'onUserDeleted'> {
+  const onUserDeleted = heard(hooks['user:deleted']) as SetupAccountOptions['onUserDeleted']
+  return {
+    ...(presence ? { leaveRooms: (ctx, erased) => leaveRooms(presence, ctx, erased) } : {}),
+    ...(onUserDeleted ? { onUserDeleted } : {}),
+  }
+}
+
 /** What each hook of an optional domain needs, so a hook that could never run fails the push instead of staying silent. */
 const HOOK_DOMAINS = { 'billing:event': 'billing', 'job:ended': 'ai', 'credits:low': 'ai', 'credits:exhausted': 'ai' } as const
 
@@ -614,13 +623,12 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(hooks) } as SetupBillingConfig) : undefined
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
-  const onUserDeleted = heard(hooks['user:deleted']) as SetupAccountOptions['onUserDeleted']
-  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...(onUserDeleted ? { onUserDeleted } : {}) })
+  const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
+  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...accountHooks(hooks, presence) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
   const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
-  const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
     // Ban, impersonation and the session hook know the same administrators.
