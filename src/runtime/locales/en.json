@@ -1280,6 +1280,7 @@
         "deadline": "Decide by {date}",
         "overdue": "Overdue since {date}",
         "crime": "Flagged for the authorities on {date}",
+        "held": "Hidden since {date}, until you decide",
         "reasons": {
           "illegal": "Illegal",
           "intimate": "Intimate image without consent",
@@ -3114,6 +3115,17 @@
         "subject": "You're in",
         "intro": "You're in. Sign up within 30 days, with the email address you joined with.",
         "action": "Sign up"
+      },
+      "reportReceived": {
+        "subject": "New report to review",
+        "urgent": "Urgent: a report to decide now",
+        "intro": "Someone reported content in your app.",
+        "childAbuse": "Someone reported content in your app as child sexual abuse. Do not download, copy or forward it.",
+        "intimate": "Someone reported an intimate image shared without consent. Decide on it within 48 hours.",
+        "title": "The content: {title}.",
+        "unplaced": "The report gives a link that matches nothing in your app.",
+        "held": "It is hidden until you decide.",
+        "next": "Open the Reports tab of the admin console on {site} to decide."
       },
       "noticeReceived": {
         "subject": "We received your report",

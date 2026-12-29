@@ -8,6 +8,9 @@ export type ReportReason = 'abuse' | 'sexual' | 'violence' | 'spam' | 'intimate'
 /** Every reason, in the order the notice form lists them. */
 export const REPORT_REASONS: readonly ReportReason[] = ['illegal', 'intimate', 'child_abuse', 'abuse', 'sexual', 'violence', 'spam', 'other']
 
+/** The reasons an administrator must look at now: their email says so, and the log calls it an error. */
+export const URGENT_REASONS: readonly ReportReason[] = ['child_abuse', 'intimate']
+
 /** The longest a report's or a notice's details may be, in characters. */
 export const REPORT_DETAILS_MAX = 4000
 

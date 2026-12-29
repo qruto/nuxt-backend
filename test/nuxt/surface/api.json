@@ -115,6 +115,7 @@
     "previewAnnouncement",
     "previewEmails",
     "publishAnnouncement",
+    "receiveNotice",
     "recordSource",
     "recordTimeZone",
     "refundOrder",

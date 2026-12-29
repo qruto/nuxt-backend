@@ -114,6 +114,7 @@ const EXPECTED: Record<string, string> = {
   enableShareLink: 'user+sensitive',
   endAnnouncement: 'admin+recentSignIn',
   runErasure: 'internal',
+  receiveNotice: 'internal',
   runHooks: 'internal',
   exportAccountData: 'user+sensitive',
   flagCrime: 'admin+recentSignIn',
