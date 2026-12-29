@@ -5,7 +5,7 @@ import { everyPage } from '../listing.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
-import { creemEvents, creemOrder, creemProduct, creemRefundStatus, readCreemSubscription, creemTransactionKept } from './read.js'
+import { creemBehindCharge, creemEvents, creemOrder, creemProduct, creemRefundStatus, readCreemSubscription, creemTransactionKept } from './read.js'
 import { verifyCreemDelivery } from './webhook.js'
 
 export { CREEM_WEBHOOK_EVENTS } from './read.js'
@@ -239,16 +239,18 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
       const transaction = await transactionOf('order read', orderId)
       // A transaction names neither its product nor the entity: the subscription it paid for does.
       const subscriptionId = idOf(transaction?.subscription)
-      return readAs('order read', creemOrder(transaction, subscriptionId ? await subscriptionOf('order read', subscriptionId) : null))
+      const subscription = subscriptionId ? await subscriptionOf('order read', subscriptionId) : null
+      // Charged for a plan the subscription is still moving to: no answer yet, so the delivery is sent again.
+      if (subscription?.last_transaction_id === orderId && creemBehindCharge(subscription, transaction)) throw new BillingHttpError('creem', 'order read', 0, 'subscription_changing')
+      return readAs('order read', creemOrder(transaction, subscription))
     },
     // Transactions, the paid ones: one request a page, so none is read with its subscription, and none names a product or an entity.
     listOrders: (customerId, cursor) => searched(call, 'order list', 'transactions/search', { customer_id: customerId }, cursor, item => creemTransactionKept(item) ? creemOrder(item) : undefined),
     // Creem switches the product at once either way: it charges the difference now, or bills the new price from the renewal. A change that waits is kept by the backend, which asks for it shortly before the period ends (billing/pipeline/planned.ts).
-    // In a trial it charges nothing, and the trial runs on: Creem's docs name no charge there, and end one early only for some stores.
-    changePlan: async ({ subscriptionId, productId, proration, trial }) => {
-      const free = proration === 'next_period' || (trial !== undefined && (await getSubscription(subscriptionId)).status === 'trialing')
-      return act('plan change', subscriptionId, 'upgrade', { product_id: productId, update_behavior: free ? 'proration-none' : 'proration-charge-immediately' })
-    },
+    // It refuses any change in a trial (`trialChanges`) and while a discount is on the subscription, even one its first payment used up (sandbox, 2026-12-29).
+    changePlan: ({ subscriptionId, productId, proration }) =>
+      act('plan change', subscriptionId, 'upgrade', { product_id: productId, update_behavior: proration === 'next_period' ? 'proration-none' : 'proration-charge-immediately' }),
+    discountHoldsPlan: async subscriptionId => Boolean((await subscriptionOf('plan change', subscriptionId))?.discount),
     // Creem schedules no plan change: one that waits is the backend's own, taken back there.
     cancelPlanChange: getSubscription,
     cancelSubscription: (subscriptionId, options) => act('cancellation', subscriptionId, 'cancel', { mode: options?.immediately ? 'immediate' : 'scheduled' }),

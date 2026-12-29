@@ -1,5 +1,5 @@
 import { type Auth, createFunctionHandle, makeFunctionReference } from 'convex/server'
-import { adapterCall, applyLifecycleChange, type LifecycleChange, notOffered, type ProductView, updatedAs } from './adapter.js'
+import { adapterCall, applyLifecycleChange, discountHolds, type LifecycleChange, notOffered, type ProductView, updatedAs } from './adapter.js'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import type { BillingSubscription } from './reads.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from './context.js'
@@ -129,6 +129,8 @@ export function createSubscriptions(
     if (read.productId === productId) throw backendError('invalid_input', { field: 'plan', reason: 'current_plan' }, '[nuxt-backend] changePlan: the subscription is on this plan already.')
     if (read.cancelAtPeriodEnd) throw backendError('invalid_input', { field: 'subscriptionId', reason: 'cancel_scheduled' }, '[nuxt-backend] changePlan: this subscription is set to cancel at the end of its period, so no change can wait for it.')
     if (read.currentPeriodEnd === null) throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] changePlan: ${adapter.name} names no end of the paid period yet. Try again shortly.`)
+    // Kept, it would be refused at every try once it is due, and the old price charged again.
+    if (await adapterCall('plan change', async () => adapter.client().discountHoldsPlan?.(subscriptionId))) throw discountHolds()
     const pendingChange = { productId, appliesAt: read.currentPeriodEnd }
     const runEffects = await runnerHandle()
     await ctx.runMutation(components.backend.pipeline.planChange, { provider: adapter.name, subscriptionId, fromProductId: read.productId, ...pendingChange, ...(runEffects ? { runEffects } : {}) })
@@ -287,6 +289,9 @@ export function createSubscriptions(
       if (productId === subscription.productId) {
         throw backendError('invalid_input', { field: 'plan', reason: 'current_plan' }, `[nuxt-backend] changePlan: the subscription is on \`${plan}\` already.`)
       }
+      if (!adapter.capabilities.trialChanges && inTrial(subscription)) {
+        throw backendError('invalid_input', { field: 'subscriptionId', reason: 'trial_running' }, `[nuxt-backend] changePlan: ${adapter.name} changes no plan while its trial runs.`)
+      }
       // A product the products table has loaded: a provider product that was never synced has no interval to compare.
       const target = await reads.product(ctx, productId)
       if (!target?.interval) {
@@ -294,8 +299,8 @@ export function createSubscriptions(
       }
       // A cheaper price, or a monthly one after a yearly one: at the paid period's end, whatever proration was asked for.
       atPeriodEnd ||= await waitsForPeriod(ctx, subscription, target)
-      // A trial carries over to a plan whose own would still run; else the change ends it, where the provider can.
-      if (!atPeriodEnd && inTrial(subscription)) trial = !adapter.capabilities.endsTrial || trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'
+      // A trial carries over to a plan whose own would still run; else the change ends it.
+      if (!atPeriodEnd && inTrial(subscription)) trial = trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'
     }, true)
   }
 

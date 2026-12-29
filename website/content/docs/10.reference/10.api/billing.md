@@ -255,6 +255,8 @@ interface BillingProvider {
   // Every paid order of a customer
   listOrders: (customerId: string, cursor?: string) => Promise<ProviderPage<ProviderOrder>>
   changePlan: (input: ChangePlanInput) => Promise<ProviderSubscription> // Change the product
+  // Whether a discount on the subscription makes the provider refuse any change of its plan
+  discountHoldsPlan?: (subscriptionId: string) => Promise<boolean>
   // Take back a plan change scheduled for the period's end
   cancelPlanChange: (subscriptionId: string) => Promise<ProviderSubscription>
   // Cancel at the period's end, or now with `immediately`

@@ -9,7 +9,7 @@ import { useBilling, type CheckoutOptions, type PlanChangePreview } from '../com
 import { useCampaign } from '../composables/use-campaign'
 import { usePricing, type PricingInterval, type UsePricingReturn } from '../composables/use-pricing'
 import { CONFIRMED_PRORATION, planChangeWhen, samePrice, type PlanChangeApplies, type PlanChangeTarget } from './plan-change-confirm'
-import { previewPlanChange } from './plan-change-preview'
+import { previewPlanChange, trialHoldsPlan } from './plan-change-preview'
 import { pricingCheckout } from './pricing-checkout'
 import { shownSubscription } from './shown-subscription'
 
@@ -49,7 +49,7 @@ export interface PlanSwitch {
    * that currency, which the provider would refuse. For a gifted plan's
    * holder, whose switch is a checkout, every paid plan's price as the
    * pricing shows it. `[]` without a plan to switch from (none, the free
-   * plan, still loading); `undefined` while the prices are read.
+   * plan, one whose trial the provider lets no change into, still loading); `undefined` while the prices are read.
    */
   targets: ComputedRef<PlanSwitchTarget[] | undefined>
   /**
@@ -178,7 +178,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
       currency: price.currency,
     }
   }
-  const switches = () => enabled() && billing.isSubscribed.value
+  const switches = () => enabled() && billing.isSubscribed.value && !trialHoldsPlan(held.value, billing.capabilities.value)
 
   function targetFor(key: string, interval: PricingInterval): PlanSwitchTarget | null | undefined {
     if (!switches()) return undefined
