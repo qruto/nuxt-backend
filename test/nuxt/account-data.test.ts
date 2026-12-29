@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { useNuxtApp } from '#imports'
 import { ConvexError } from 'convex/values'
 import type { AccountDeletion, AccountExportStatus } from 'nuxt-backend/auth'
 
@@ -95,6 +96,28 @@ describe('useAccount', () => {
     authenticated.value = false
     await nextTick()
     expect([account.latestExport.value, account.exportsLeft.value, account.confirmation.value]).toEqual([null, 0, ''])
+  })
+
+  it('names no address while the browser hydrates the server\'s render, which knew none', async () => {
+    const nuxtApp = useNuxtApp()
+    nuxtApp.isHydrating = true
+    try {
+      let first: string | undefined
+      let account!: ReturnType<typeof useAccount>
+      mount(defineComponent({
+        setup() {
+          account = useAccount({ api })
+          first = account.confirmation.value
+          return () => h('div')
+        },
+      }), { global: { provide } })
+      expect(first).toBe('')
+      await nextTick()
+      expect(account.confirmation.value).toBe('Ada@Example.com')
+    }
+    finally {
+      nuxtApp.isHydrating = false
+    }
   })
 
   it('is loading until the status is read', () => {

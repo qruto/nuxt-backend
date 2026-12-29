@@ -70,7 +70,7 @@
   [data-settings='resume'],
   [data-settings='uncancel'],
   [data-settings='keep-gifted'] {
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     border-color: var(--bk-accent);
     color: var(--bk-on-accent);
   }
@@ -144,7 +144,7 @@
   [data-settings='confirm-change'],
   [data-settings='confirm-pause'] {
     align-self: flex-start;
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     border-color: var(--bk-accent);
     color: var(--bk-on-accent);
     font-weight: 600;

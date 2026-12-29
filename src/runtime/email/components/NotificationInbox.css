@@ -60,8 +60,9 @@
     min-width: 1.1rem;
     padding: 0 0.3rem;
     border-radius: 999px;
+    /* The ink is the text's own color unless a theme sets it: only the glyphs turn, or the fill would turn with them. */
     background: var(--bk-ink);
-    color: Canvas;
+    -webkit-text-fill-color: Canvas;
     font-size: 0.7rem;
     font-weight: 700;
     line-height: 1.1rem;
@@ -75,7 +76,8 @@
     top: 3.5rem;
     right: 1rem;
     margin: 0;
-    width: min(24rem, calc(100vw - 2rem));
+    --_bk-panel-size: min(24rem, calc(100vw - 2rem));
+    width: var(--_bk-panel-size);
     max-height: min(32rem, calc(100vh - 5rem));
     overflow: auto;
     padding: 0.75rem;
@@ -91,7 +93,8 @@
     [data-notifications='panel'] {
       position-anchor: --bk-notifications;
       top: anchor(bottom);
-      right: anchor(right);
+      /* Under the bell, and never past the screen's other edge: on a phone the bell may stand far from this one. */
+      right: min(anchor(right), calc(100% - var(--_bk-panel-size) - 1rem));
       margin-top: 0.4rem;
       position-try-fallbacks: flip-block, flip-inline;
     }
@@ -120,7 +123,7 @@
     box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));
     translate: var(--_bk-press-offset);
     border-radius: var(--bk-radius-control);
-    background: transparent;
+    background: var(--bk-background-control, transparent);
     color: inherit;
     font: inherit;
     font-family: var(--bk-font-control, var(--bk-font));

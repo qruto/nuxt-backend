@@ -11,7 +11,7 @@
     block-size: 1.75rem;
     overflow: hidden;
     border-radius: 9999px;
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     color: var(--bk-on-accent);
     font-size: 0.75rem;
     font-weight: 700;

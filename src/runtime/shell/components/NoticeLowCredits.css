@@ -39,7 +39,7 @@
     font-family: var(--bk-font-control, var(--bk-font));
     letter-spacing: var(--bk-tracking-control, revert-layer);
     border-radius: var(--bk-radius-control);
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     color: var(--bk-on-accent);
     font-weight: 600;
     font-size: 0.85rem;
@@ -55,6 +55,7 @@
   [data-credits='dismiss'] {
     padding: 0.15rem 0.45rem;
     border-color: transparent;
+    background: none;
     box-shadow: none;
     translate: none;
     color: var(--bk-muted);

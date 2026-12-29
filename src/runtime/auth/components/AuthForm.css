@@ -66,7 +66,7 @@
     box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));
     translate: var(--_bk-press-offset);
     border-radius: var(--auth-radius-control);
-    background: transparent;
+    background: var(--bk-background-control, transparent);
     color: inherit;
     font: inherit;
     font-family: var(--bk-font-control, var(--bk-font));
@@ -82,7 +82,7 @@
 
   [data-auth='submit'],
   [data-auth='passkey-sign-in'] {
-    background: var(--auth-accent);
+    background: var(--bk-background-accent, var(--auth-accent));
     border-color: var(--auth-accent);
     color: var(--auth-on-accent);
   }

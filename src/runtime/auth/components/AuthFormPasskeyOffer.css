@@ -6,7 +6,7 @@
 @layer nuxt-backend {
   /* Saving a passkey is the step's one action: it takes the accent, as submit does. */
   [data-auth='passkey-add'] {
-    background: var(--auth-accent);
+    background: var(--bk-background-accent, var(--auth-accent));
     border-color: var(--auth-accent);
     color: var(--auth-on-accent);
   }
