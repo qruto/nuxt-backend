@@ -1840,6 +1840,7 @@
         "title": "Contester une décision",
         "checking": "Vérification du lien…",
         "unknown": "Ce lien de recours ne fonctionne pas. Vérifiez que vous l’avez copié en entier.",
+        "error": "Nous n’avons pas pu ouvrir votre recours. Réessayez plus tard.",
         "hidden": "Le {date}, nous avons retiré « {title} ».",
         "dismissed": "Le {date}, nous avons décidé de conserver « {title} ».",
         "untitled": "votre contenu",

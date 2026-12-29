@@ -1840,6 +1840,7 @@
         "title": "Gegen eine Entscheidung Einspruch einlegen",
         "checking": "Link wird geprüft…",
         "unknown": "Dieser Link zum Einspruch funktioniert nicht. Prüfen Sie, ob Sie ihn vollständig kopiert haben.",
+        "error": "Ihr Einspruch konnte nicht geöffnet werden. Versuchen Sie es später noch einmal.",
         "hidden": "Am {date} haben wir „{title}“ entfernt.",
         "dismissed": "Am {date} haben wir entschieden, „{title}“ beizubehalten.",
         "untitled": "Ihren Inhalt",
