@@ -136,13 +136,31 @@
 /* The header: an opaque machined bar, lit along its top edge, with a
    seam and a lit lip below. Opaque, so it needs no backdrop blur. */
 @utility bar {
-  background:
-    linear-gradient(180deg, light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05)), transparent 60%),
-    var(--bg);
+  background-color: var(--bg);
   box-shadow:
-    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.07)),
     0 1px 0 var(--seam),
     0 2px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.04));
+
+  /* A phone's browser may draw the page behind the status bar, above the
+     place where the header sticks: the header's own ground goes on up there,
+     so that nothing scrolls past over it. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 100%;
+    height: 12rem;
+    background: var(--bg);
+    pointer-events: none;
+  }
+
+  /* From `lg` the bar's top edge is the window's, and it catches the light. */
+  @media (width >= 64rem) {
+    background-image: linear-gradient(180deg, light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05)), transparent 60%);
+    box-shadow:
+      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.07)),
+      0 1px 0 var(--seam),
+      0 2px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.04));
+  }
 }
 
 /* The footer: a seam cut above it. */
@@ -178,13 +196,13 @@
   background: linear-gradient(180deg, var(--emb-hi) 24%, var(--emb-lo) 90%) 0 0 / 100% 1lh;
   background-clip: text;
   filter:
-    drop-shadow(0 -0.014em 0 var(--emb-rim))
-    drop-shadow(0 0.02em 0 var(--emb-wall))
-    drop-shadow(0 0.024em 0 var(--emb-foot))
+    drop-shadow(0 -0.025em 0 var(--emb-rim))
+    drop-shadow(0 0.05em 0 var(--emb-wall))
     drop-shadow(0 0.05em 0.05em var(--emb-cast));
 }
 
-/* A small title's relief: one ink, with a wall a pixel deep. */
+/* The same relief in one ink, for a title that carries more than letters: a
+   `filter` would give its rule and its link a wall too. */
 @utility emb-sm {
   color: var(--emb-ink);
   text-shadow: var(--emb-sm);

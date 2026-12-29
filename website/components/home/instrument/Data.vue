@@ -73,7 +73,7 @@ usePlayOnce(root, {
     class="h-full"
   >
     <HomeInstrumentShell :said="said">
-      <div class="grid gap-(--gap) sm:grid-cols-2">
+      <div class="grid gap-(--split) sm:grid-cols-2">
         <div
           v-for="screen in SCREENS"
           :key="screen"

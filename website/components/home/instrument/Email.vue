@@ -113,7 +113,7 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
             v-for="(person, index) in READERS"
             :key="person.name"
             type="button"
-            class="k flex-col items-start! gap-2.5! font-sans! tracking-normal! normal-case! [--k-fs:14px] [--k-px:12px]! sm:[--k-px:20px]!"
+            class="k k-name items-start! [--k-fs:14px]! [--k-px:12px]! sm:[--k-px:20px]!"
             :aria-pressed="index === at"
             @click="at = index"
           >

@@ -8,7 +8,7 @@ import { runWith } from '~~/shared/pm'
  * wraps where it does not fit and never clips, between words, so an option
  * such as `--agents` stays whole. `large` is for a screen: lit lettering as
  * large as the text around it says, a tone lighter than a title, the cursor
- * after it. The well is cut in whatever it stands on, the plate or the glass.
+ * after it, raised a hair, because small letters stand low in their line. The well is cut in whatever it stands on, the plate or the glass.
  */
 const props = withDefaults(defineProps<{
   command: string
@@ -22,14 +22,14 @@ const words = computed(() => props.command.split(' '))
 
 <template>
   <div
-    class="slot flex max-w-full items-center justify-between gap-4 p-(--gap)"
+    class="slot flex max-w-full items-center justify-between gap-4 p-(--gap) [--slot-r:calc(var(--r-sm)+var(--gap))]"
     :class="props.large
-      ? 'ps-5 [--gap:10px] [--k-h:46px] [--slot-r:20px] sm:ps-7 sm:[--gap:12px] sm:[--k-h:50px] sm:[--slot-r:22px]'
-      : 'ps-4 [--gap:6px] [--k-h:34px] [--slot-r:14px]'"
+      ? 'ps-5 [--gap:10px] [--k-h:46px] sm:ps-7 sm:[--gap:12px] sm:[--k-h:50px]'
+      : 'ps-4 [--gap:6px] [--k-h:34px]'"
   >
     <code
       class="min-w-0 text-start wrap-anywhere"
-      :class="props.large ? 'px px-soft leading-[0.95]' : 'font-mono text-sm'"
+      :class="props.large ? 'px px-soft -translate-y-[0.045em] leading-[0.95]' : 'font-mono text-sm'"
     ><span
       class="select-none"
       :class="props.large ? 'opacity-55' : 'text-(--ink-dim)'"

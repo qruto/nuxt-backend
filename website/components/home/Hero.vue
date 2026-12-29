@@ -23,7 +23,7 @@ const [first, second] = SITE.title.split(', ')
 </script>
 
 <template>
-  <section class="mx-auto w-full max-w-(--ui-container) px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:pt-8">
+  <section class="mx-auto w-full max-w-(--ui-container) px-(--gutter) pt-5 pb-10 lg:pt-8">
     <div class="lcd lcd-cast recede px-6 py-10 [--lcd-r:32px] [--lcd-rim:8px] sm:p-12 sm:[--lcd-rim:10px] lg:px-18 lg:pt-20 lg:pb-16">
       <div
         class="dots absolute inset-0 [mask:linear-gradient(200deg,#000,transparent_62%)]"

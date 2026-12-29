@@ -6,7 +6,8 @@ import { HOME_WIRES, inWordsCapitalized } from '~~/shared/home'
  * a size that reads across a room, a screen that says one thing in one large
  * figure with a book that opens the page about it (Manual.vue), and under
  * them a key per line. Pick a line by its key or in the
- * code. The rest of the folder, and every function by name, are the docs'.
+ * code. Every line's words are laid in one place, the longest of them giving
+ * it its size, so nothing moves from one line to the next. The rest of the folder, and every function by name, are the docs'.
  * A phone shows the three lines alone, without the imports over them.
  * The code is the block's slot: the starter's `backend.ts` without its
  * comments, which `pnpm docs:lookups` writes into content/index.md, coloured
@@ -52,26 +53,27 @@ watch(at, light, { flush: 'post' })
       </div>
 
       <div
-        class="lcd grid min-h-64 *:[grid-area:1/1] lg:min-h-96 lg:[--start:var(--joint)] lg:[--top:var(--corner)]"
+        class="lcd grid min-h-64 grid-rows-[1fr_auto] *:[grid-area:1/1/3/2] lg:min-h-96 lg:[--start:var(--joint)] lg:[--top:var(--corner)]"
         role="status"
       >
         <div
           v-for="(entry, index) in HOME_WIRES"
           :key="entry.unit"
-          class="grid content-between gap-8 p-7 transition-opacity duration-200 sm:p-9"
+          class="grid grid-rows-subgrid gap-8 p-7 transition-opacity duration-200 sm:p-9"
           :class="{ 'invisible opacity-0': index !== at }"
         >
-          <p class="grid gap-2">
+          <p class="grid content-start gap-2">
             <span class="px px-big text-[clamp(6.5rem,13vw,10.5rem)] leading-[0.76]">{{ entry.count }}</span>
             <span class="px text-4xl leading-none">{{ entry.unit }}</span>
           </p>
-          <div class="flex items-end justify-between gap-6">
+          <div class="flex items-start justify-between gap-6">
             <p class="max-w-[34ch] text-base leading-snug text-(--lcd-ink) text-pretty">
               {{ entry.what }}
             </p>
             <HomeManual
               :to="entry.docs"
               :about="entry.about"
+              class="self-end"
             />
           </div>
         </div>
