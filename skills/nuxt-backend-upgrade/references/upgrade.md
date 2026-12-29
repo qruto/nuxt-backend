@@ -256,11 +256,29 @@ agent files and skills.
 |---|---|---|---|
 | `jobs.enqueue()` | `jobs.enqueue() with at most 64 KiB of arguments` | reshaped | larger arguments are refused as `invalid_input` with reason `oversized`: save a long text or a file first, pass its id, and read it in a step |
 
+## [Tokens written to a prompt cache are charged](https://nuxt-backend.dev/docs/operate/releases/upgrade#tokens-written-to-a-prompt-cache-are-charged)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `prices` | `prices, with cacheWrite` | reshaped | the tokens a model writes to its prompt cache were free and are now charged at `input`: add `cacheWrite` to a model that caches prompts, for Claude 1.25 times `input` with the 5-minute cache |
+
+## [A generated SVG is stored as a download](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-generated-svg-is-stored-as-a-download)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `ctx.storeImage()` | `ctx.storeImage() with a bitmap` | reshaped | an SVG a model drew is stored as `application/octet-stream`, which a browser downloads: turn it into a PNG first |
+
 ## [An AI stream's text is kept for 30 days](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-ai-streams-text-is-kept-for-30-days)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `ai.stream()` | `ai.stream() with its text kept for 30 days` | reshaped | the saved text of a stream is deleted after 30 days, and with its account: to keep an answer longer, save it in a table of your own at the end of the handler |
+
+## [A picture inside a received email is a reference](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-picture-inside-a-received-email-is-a-reference)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `message.html` | `message.html with cid: pictures` | reshaped | a picture inside the mail is `<img src="cid:…">`, no longer a `data:` address: ask Resend for the message's attachments and put each in place of its `cid:` |
 
 ## [A spend of credits keeps its `metadata` and its time](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-spend-of-credits-keeps-its-metadata-and-its-time)
 
