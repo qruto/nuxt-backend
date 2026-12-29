@@ -559,7 +559,10 @@ describe('<Gate workspace>', () => {
     default: (props: { workspace?: { name: string } }) => h('div', { id: 'inside' }, props.workspace?.name),
     fallback: () => h('div', { id: 'no-workspace' }),
     loading: () => h('div', { id: 'pending' }),
+    error: ({ error }: { error: { code: string } }) => h('div', { id: 'failed' }, error.code),
   }
+  const acme = { id: 'org-1', name: 'Acme', slug: 'acme', createdAt: 1, members: [], invitations: [] }
+  const down = { status: 500, message: 'Database down', statusText: 'Internal Server Error' }
 
   it('renders fallback without an active workspace and the slot with one', () => {
     user.value = { id: 'u1' }
@@ -580,6 +583,34 @@ describe('<Gate workspace>', () => {
     expect(mount(Gate, { props: { workspace: 'owner' }, slots }).find('#inside').text()).toBe('Acme')
     expect(mount(Gate, { props: { workspace: ['owner', 'admin'] }, slots }).find('#inside').exists()).toBe(true)
     expect(mount(Gate, { props: { workspace: 'admin' }, slots }).find('#no-workspace').exists()).toBe(true)
+  })
+
+  it('waits for the role in the workspace on screen, never another\'s, and tells one it could not read', async () => {
+    user.value = { id: 'u1' }
+    activeOrganization.value = { data: acme, isPending: false }
+    activeMember.value = { data: null, isPending: true }
+    const gate = mount(Gate, { props: { workspace: 'owner' }, slots })
+    expect(gate.find('#pending').exists()).toBe(true)
+    activeMember.value = { data: { id: 'm1', organizationId: 'org-1', userId: 'u1', role: 'owner' }, isPending: false }
+    await nextTick()
+    expect(gate.find('#inside').text()).toBe('Acme')
+
+    // Switched: the workspace arrives before the membership in it.
+    activeOrganization.value = { data: { ...acme, id: 'org-2', name: 'Beta' }, isPending: false }
+    await nextTick()
+    expect(gate.find('#pending').exists()).toBe(true)
+    activeMember.value = { ...activeMember.value, error: down } as never
+    await nextTick()
+    expect(gate.find('#failed').text()).toBe('unavailable')
+    activeMember.value = { data: { id: 'm2', organizationId: 'org-2', userId: 'u1', role: 'member' }, isPending: false }
+    await nextTick()
+    expect(gate.find('#no-workspace').exists()).toBe(true)
+  })
+
+  it('takes a workspace that could not be read for a failure, not for none', () => {
+    user.value = { id: 'u1' }
+    activeOrganization.value = { data: null, isPending: false, error: down }
+    expect(mount(Gate, { props: { workspace: true }, slots }).find('#failed').text()).toBe('unavailable')
   })
 
   it('renders placeholder while workspace state loads', () => {
