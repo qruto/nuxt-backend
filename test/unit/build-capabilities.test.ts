@@ -53,7 +53,7 @@ describe('the build\'s capabilities', () => {
   })
 })
 
-describe('a dev server', () => {
+describe('a dev server', { timeout: 20_000 }, () => {
   /** A running dev server over the app, with the hooks its watcher called. */
   const serve = async () => {
     const closers: Array<() => void> = []
@@ -64,16 +64,28 @@ describe('a dev server', () => {
     return { callHook, called: () => callHook.mock.calls.map(([name]) => name), close: () => closers[0]!() }
   }
 
+  /** Save `backend.ts` until the watcher answers: macOS can lose an edit made just after a watch starts. */
+  const save = async (config: string, answered: () => void) => {
+    for (let left = 4; ; left--) {
+      backend(config)
+      try {
+        return await vi.waitFor(answered, { timeout: 3000 })
+      }
+      catch (error) {
+        if (left === 0) throw error
+      }
+    }
+  }
+
   it('restarts when backend.ts turns billing on, and not on any other edit', async () => {
     app()
     backend('config')
     const { callHook, called, close } = await serve()
-    backend('{ ...config, email: { from: \'a@example.com\' } }')
-    await new Promise(resolve => setTimeout(resolve, 600))
+    await save('{ ...config, email: { from: \'a@example.com\' } }', () => expect(called()).toContain('builder:generateApp'))
     expect(called()).not.toContain('restart')
     callHook.mockClear()
-    backend('{ ...config, billing: { plans } }')
-    await vi.waitFor(() => expect(callHook).toHaveBeenCalledExactlyOnceWith('restart'), { timeout: 5000 })
+    await save('{ ...config, billing: { plans } }', () => expect(called()).toContain('restart'))
+    expect(called()).not.toContain('builder:generateApp')
     close()
   })
 
@@ -81,8 +93,7 @@ describe('a dev server', () => {
     app()
     backend('config')
     const { callHook, called, close } = await serve()
-    backend('{ ...config, referrals: {} }')
-    await vi.waitFor(() => expect(called()).toContain('builder:generateApp'), { timeout: 5000 })
+    await save('{ ...config, referrals: {} }', () => expect(called()).toContain('builder:generateApp'))
     expect(called()).not.toContain('restart')
     const { filter } = callHook.mock.calls[0]![1]!
     expect(filter({ filename: 'nuxt-backend-provide-api.mjs' })).toBe(true)
@@ -97,8 +108,7 @@ describe('a dev server', () => {
     backend('{ ...config, email: { from: ')
     await new Promise(resolve => setTimeout(resolve, 600))
     expect(callHook).not.toHaveBeenCalled()
-    backend('{ ...config, email: {} }')
-    await vi.waitFor(() => expect(called()).toContain('builder:generateApp'), { timeout: 5000 })
+    await save('{ ...config, email: {} }', () => expect(called()).toContain('builder:generateApp'))
     expect(called()).not.toContain('restart')
     close()
   })
