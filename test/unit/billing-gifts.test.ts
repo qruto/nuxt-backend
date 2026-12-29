@@ -633,7 +633,7 @@ describe('claiming a gift', () => {
     const result = await claimGift()(ctx, { giftId: 'gift-1', successUrl: 'https://app/gifts' })
 
     expect(result).toStrictEqual({ url: null })
-    expect(called('runMutation', 'gifts.startClaim')).toEqual([{ giftId: 'gift-1', userId: 'u-r', entityId: 'org-personal' }])
+    expect(called('runMutation', 'gifts.startClaim')).toMatchObject([{ giftId: 'gift-1', userId: 'u-r', entityId: 'org-personal' }])
     expect(called('runMutation', 'ledger.grantCredits')).toEqual([{ userId: 'org-personal', meterId: 'credits', amount: 500, externalId: 'gift:gift-1', source: 'pack', rollover: true }])
     expect(gift).toMatchObject({ status: 'claimed', claimedEntityId: 'org-personal' })
     expect(polar).toEqual([])

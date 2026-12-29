@@ -274,7 +274,7 @@ describe('a gift dated for later', () => {
     expect(await granted(`gift:${bought.id}`)).toBeNull()
     await t.mutation(components.backend.gifts.refuseCancel, { giftId: bought.id, until })
     // A claim the recipient started makes the gift theirs: it can be neither cancelled nor re-addressed.
-    await t.mutation(components.backend.gifts.startClaim, { giftId: bought.id, userId: recipient.userId, entityId: recipient.workspaceId! })
+    await t.mutation(components.backend.gifts.startClaim, { giftId: bought.id, userId: recipient.userId, entityId: recipient.workspaceId!, email: 'delivered+race@resend.dev', provider: 'polar' })
     expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(await refusal(ada.action(fn<'action'>('backend:changeGiftRecipient'), { giftId: bought.id, recipientEmail: 'delivered+other@resend.dev' }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(Object.values(fake.state.refunds)).toEqual([])
@@ -330,7 +330,7 @@ describe('a plan pass', { timeout: 30_000 }, () => {
     const recipient = await onFree('delivered+held@resend.dev')
     // A claim into another workspace holds the gift right now.
     const elsewhere = { giftId: bought.id, userId: recipient.userId, entityId: 'org-elsewhere', until: Date.now() + 60_000 }
-    expect(await t.mutation(components.backend.gifts.reservePass, elsewhere)).toBe('reserved')
+    expect(await t.mutation(components.backend.gifts.reservePass, { ...elsewhere, email: 'delivered+held@resend.dev', provider: 'polar' })).toBe('reserved')
     expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(await current(recipient)).toBeNull()

@@ -202,7 +202,7 @@ const claim = (caller: Caller, giftId: string) => caller.action(fn<'action'>('ba
 const granted = (externalId: string) => t.query(components.backend.ledger.grantedTo, { externalId })
 /** A claim's hold on a pass gift, into `entityId`, as a claim takes it from the component. */
 const hold = (giftId: string, userId: string, entityId: string) => ({ giftId, userId, entityId, until: Date.now() + 60_000 })
-const reserve = (held: ReturnType<typeof hold>) => t.mutation(components.backend.gifts.reservePass, held)
+const reserve = async (held: ReturnType<typeof hold>) => t.mutation(components.backend.gifts.reservePass, { ...held, email: (await t.query(components.backend.gifts.get, { giftId: held.giftId }))!.recipientEmail, provider: 'polar' })
 /** The reverse trials recorded, every address's. */
 const trials = async () => (await t.query(components.backend.gifts.listByPurchaser, { purchaserUserId: '' })).filter(entry => entry.reverseTrial)
 

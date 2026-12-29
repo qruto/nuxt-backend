@@ -85,10 +85,11 @@ export function isDelivered(row: Pick<Doc<'billingGifts'>, 'deliveredAt' | 'deli
 }
 
 /**
- * How long a gift stays `pending` before it is dropped: a provider checkout
- * session expires well within it, so a pending gift this old was abandoned.
+ * How long a gift stays `pending` before it is dropped. Its checkout ends
+ * within a day, but a payment made in it (a bank debit) can take two weeks
+ * to go through, and the gift is what says who it is for.
  */
-const PENDING_TTL_MS = 24 * 60 * 60 * 1000
+const PENDING_TTL_MS = 30 * 24 * 60 * 60 * 1000
 /** The most gifts one read returns: plenty for a person, and bounded. */
 const READ_CAP = 100
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -158,9 +159,9 @@ export const markPaid = mutation({
     const gift = await ctx.db.get('billingGifts', giftId)
     if (!gift || gift.status !== 'pending') return null
     const now = Date.now()
-    // An order refunded or disputed since the outbox read it as paid: the gift ends here, in this transaction.
+    // An order refunded since the outbox read it as paid: the gift ends here, in this transaction. A disputed one's waits for the dispute.
     const order = paid.billingOrderId === undefined || provider === undefined ? null : await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', paid.billingOrderId!)).first()
-    if (order && order.status !== 'paid') {
+    if (order && order.status !== 'paid' && order.status !== 'disputed') {
       await ctx.db.patch('billingGifts', giftId, { status: 'refunded', refundedAt: now })
       return null
     }
@@ -202,18 +203,30 @@ async function unclaimedGift(ctx: QueryCtx, giftId: Id<'billingGifts'>): Promise
 /** Whether a plan pass's claim holds the gift now, while it switches the workspace at the provider. */
 const passClaiming = (gift: Doc<'billingGifts'>, now: number): boolean => gift.claimingUntil !== undefined && gift.claimingUntil > now
 
+/** Who claims a gift: the claimant's verified address, lowercased, and the provider the app sells through. */
+const vClaimant = { email: v.string(), provider: vBillingProvider }
+
+/** Whether a paid gift is still the claimant's to receive: addressed to them (the purchaser may have changed it since), and its payment not disputed. */
+async function claimable(ctx: QueryCtx, gift: Doc<'billingGifts'>, { email, provider }: { email: string, provider: Doc<'billingOrders'>['provider'] }): Promise<boolean> {
+  if (gift.recipientEmail !== email) return false
+  const { billingOrderId } = gift
+  if (billingOrderId === undefined) return true
+  const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', billingOrderId)).first()
+  return order?.status !== 'disputed'
+}
+
 /**
  * Record the claim checkout the recipient opened: who, and for which
  * billing entity. A later claim of the same gift replaces it — the discount
  * is single-use, so only one claim order can ever be paid. Refused while
- * the purchaser's cancellation holds the gift.
+ * the purchaser's cancellation holds the gift, and as {@link claimable} says.
  */
 export const startClaim = mutation({
-  args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string() },
+  args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string(), ...vClaimant },
   returns: v.boolean(),
-  handler: async (ctx, { giftId, userId, entityId }) => {
+  handler: async (ctx, { giftId, userId, entityId, ...claimant }) => {
     const gift = await ctx.db.get('billingGifts', giftId)
-    if (!gift || gift.status !== 'paid' || canceling(gift)) return false
+    if (!gift || gift.status !== 'paid' || canceling(gift) || !await claimable(ctx, gift, claimant)) return false
     await ctx.db.patch('billingGifts', giftId, { claimingUserId: userId, claimingEntityId: entityId })
     return true
   },
@@ -572,19 +585,20 @@ export const adoptLegacyPass = mutation({
 
 /**
  * Hold a plan pass for one claim into a workspace until `until`, before it
- * starts: `reserved`; `busy` while another claim or
- * the purchaser's cancellation holds it; `taken` when the workspace holds a
+ * starts: `reserved`; `busy` while another claim, the purchaser's
+ * cancellation or a dispute of its payment holds it, or when it is
+ * addressed to someone else now; `taken` when the workspace holds a
  * pass or another one is being claimed into it; `closed` for a gift that
  * is no longer paid and unclaimed.
  */
 export const reservePass = mutation({
-  args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string(), until: v.number() },
+  args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string(), until: v.number(), ...vClaimant },
   returns: v.union(v.literal('reserved'), v.literal('busy'), v.literal('taken'), v.literal('closed')),
-  handler: async (ctx, { giftId, userId, entityId, until }) => {
+  handler: async (ctx, { giftId, userId, entityId, until, ...claimant }) => {
     const gift = await ctx.db.get('billingGifts', giftId)
     const now = Date.now()
     if (!gift || gift.status !== 'paid' || gift.plan === undefined) return 'closed'
-    if (passClaiming(gift, now) || canceling(gift)) return 'busy'
+    if (passClaiming(gift, now) || canceling(gift) || !await claimable(ctx, gift, claimant)) return 'busy'
     if (await passHeld(ctx, entityId, now, giftId)) return 'taken'
     await ctx.db.patch('billingGifts', giftId, { claimingUserId: userId, claimingEntityId: entityId, claimingUntil: until })
     return 'reserved'

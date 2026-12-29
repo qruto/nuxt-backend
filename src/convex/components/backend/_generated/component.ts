@@ -5044,7 +5044,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       reservePass: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; giftId: string; until: number; userId: string },
+        {
+          email: string;
+          entityId: string;
+          giftId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          until: number;
+          userId: string;
+        },
         "reserved" | "busy" | "taken" | "closed",
         Name
       >;
@@ -5065,7 +5072,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       startClaim: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; giftId: string; userId: string },
+        {
+          email: string;
+          entityId: string;
+          giftId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          userId: string;
+        },
         boolean,
         Name
       >;

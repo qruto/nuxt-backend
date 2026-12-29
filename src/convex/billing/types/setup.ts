@@ -143,8 +143,8 @@ export interface BillingComponents {
       }, string>
       markPaid: FunctionReference<'mutation', 'internal', { giftId: string, billingOrderId?: string, amount?: number, currency?: string, provider?: BillingProviderName }, null>
       markNotified: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
-      startClaim: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string }, boolean>
-      reservePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, 'reserved' | 'busy' | 'taken' | 'closed'>
+      startClaim: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, email: string, provider: BillingProviderName }, boolean>
+      reservePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number, email: string, provider: BillingProviderName }, 'reserved' | 'busy' | 'taken' | 'closed'>
       releasePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, null>
       beginCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, boolean>
       pauseCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, null>

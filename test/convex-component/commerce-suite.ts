@@ -1958,7 +1958,20 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           }
         })
 
-        test('voids the gift whose charge is disputed, or refunded before its order lands, and grants nothing for it', async () => {
+        test('holds back the claim of a gift whose charge is disputed: won, it is the recipient\'s again, and lost, void', async () => {
+          const { ada, giftId } = await bought()
+          const recipient = await signUp({ email: RECIPIENT })
+          const claim = () => recipient.action(fn<'action'>('backend:claimGift'), { giftId })
+          await deliver(events.dispute('pi_gift'))
+          expect(await sentGifts(ada)).toMatchObject([{ id: giftId, status: 'delivered' }])
+          expect(await refusal(claim())).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+          if (!events.disputeClosed) return
+          await deliver(events.disputeClosed('pi_gift', 'won'))
+          expect(await claim()).toEqual({ url: null })
+          expect(await credits(recipient)).toBe(100)
+        })
+
+        test('voids the gift whose dispute is lost, or refunded before its order lands, and grants nothing for it', async () => {
           const { ada, giftId } = await bought()
           await deliver(events.dispute('pi_gift'))
           expect(await sentGifts(ada)).toMatchObject([{ id: giftId, status: 'refunded' }])

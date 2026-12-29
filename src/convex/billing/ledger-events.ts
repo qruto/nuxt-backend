@@ -280,11 +280,11 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     })
   })
 
-  /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim. Late, nothing for an order that counts as paid again (the refund failed, the dispute was won). */
+  /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim, but for a dispute still open, which may be won: its gift waits (`startClaim`, `reservePass`). Late, nothing for an order that counts as paid again (the refund failed, the dispute was won). */
   const followReversal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     if (!effect.orderId || (isLate(effect) && (await recordsOf(ctx, effect)).order?.status === 'paid')) return
     if (effect.kind === 'order.refunded') await kit.referralOrders(ctx, 'order.refunded', { id: effect.orderId }, async () => effect.entityId)
-    await kit.gifts.ledgerOrderReversed(ctx, effect.orderId)
+    if (effect.kind !== 'order.disputed') await kit.gifts.ledgerOrderReversed(ctx, effect.orderId)
   }
 
   /**

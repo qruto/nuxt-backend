@@ -66,7 +66,7 @@ export const LOG_CODES = {
   'billing.return_unread': 'A buyer came back from a checkout, or one was asked about, but the checkout or its order could not be read as paid from the provider: the order applies when its webhook arrives.',
   'billing.revenue_metrics_missing': 'A Revenue view window held more records of one kind than one read sums: its sums leave the rest out, and the report says capped.',
   'billing.trusted_origin_invalid': 'An entry of billing.trustedOrigins in defineBackend is no http(s) origin, so it trusts nothing.',
-  'billing.gift_unverified': 'A paid order named a gift it did not buy or claim (another product, customer, price or discount), so the gift was left as it was.',
+  'billing.gift_unverified': 'A paid order named a gift it did not buy (another product, customer or price), or one that is gone, so the gift was left as it was: a pack went to whoever paid, and a plan to nobody.',
   'billing.gift_refunded_after_claim': 'A gift purchase was refunded after its recipient claimed it, or while the claim was under way; the credits stay with them.',
   'billing.gift_over_limit': 'A gift was paid past its purchaser\'s gift limit, so it was refunded instead of delivered.',
   'billing.gift_refund_failed': 'A gift\'s refund failed at the provider (Stripe, Dodo): the gift stays void, and its purchase needs refunding outside the provider.',

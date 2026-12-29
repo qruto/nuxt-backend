@@ -452,6 +452,6 @@ describe('a plan pass\'s credits and its end', () => {
     vi.setSystemTime(Date.now() + 31 * DAY)
     const gift = await t.mutation(gifts.create, { recipientEmail: 'delivered@resend.dev', purchaserUserId: 'u2', productIds: ['prod_pro'], plan: 'pro', months: 1 })
     await t.run(async ctx => ctx.db.patch('billingGifts', gift as never, { status: 'paid' }))
-    expect(await t.mutation(gifts.reservePass, { giftId: gift as never, userId: 'u1', entityId: 'w1', until: Date.now() + 60_000 })).toBe('reserved')
+    expect(await t.mutation(gifts.reservePass, { giftId: gift as never, userId: 'u1', entityId: 'w1', until: Date.now() + 60_000, email: 'delivered@resend.dev', provider: 'polar' })).toBe('reserved')
   })
 })
