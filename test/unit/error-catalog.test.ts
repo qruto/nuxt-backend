@@ -101,8 +101,12 @@ describe('the catalog', () => {
       .filter(([, convex]) => !(convex && path === 'src/convex/core/errors.ts'))
       .map(([, convex, api, status]) => convex ? `${path}: ConvexError` : `${path}: ${api}(${status})`))
     expect(bare).toEqual([
+      // Two checks made before a route runs refuse as the route itself would, with Better Auth's own codes, which `getBackendError` knows.
+      'src/convex/auth/code-binding.ts: APIError(BAD_REQUEST)',
+      'src/convex/auth/code-binding.ts: APIError(BAD_REQUEST)',
       // The 404s of routes that are off.
       'src/convex/auth/guards.ts: APIError(NOT_FOUND)',
+      'src/convex/auth/workspaces.ts: APIError(FORBIDDEN)',
     ])
   })
 

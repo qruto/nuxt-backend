@@ -88,8 +88,8 @@ type RoleCheck = (args: { role: string, permissions: Record<string, string[]> })
 
 /** The checks the client answers itself, synchronously, from the default roles: the package's own. */
 const ROLE_CHECKS: Record<string, RoleCheck> = {
-  'admin.checkRolePermission': args => adminClient().getActions({} as never, {} as never, undefined).admin.checkRolePermission(args as never),
-  'organization.checkRolePermission': args => organizationClient().getActions({} as never, {} as never, undefined).organization.checkRolePermission(args as never),
+  'admin.checkRolePermission': args => adminClient().getActions().admin.checkRolePermission(args as never),
+  'organization.checkRolePermission': args => organizationClient().getActions().organization.checkRolePermission(args as never),
 }
 
 /** Answer the role check `name`: a stub first, else the client's own. */

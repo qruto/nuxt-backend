@@ -21,7 +21,10 @@ const config = vi.hoisted(() => ({
 }))
 vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
 
-vi.mock('nuxt-convex-module/better-auth/client', () => ({ useBetterAuth: () => ({}) }))
+// Nobody is signed in.
+vi.mock('nuxt-convex-module/better-auth/client', () => ({
+  useBetterAuth: () => ({ client: {}, isLoading: ref(false), isAuthenticated: ref(false), session: ref({ data: null, isPending: false }), user: ref(null) }),
+}))
 
 const invitation = { id: 'inv1', workspaceName: 'Acme', workspaceSlug: 'acme', inviterEmail: 'ada@example.com', role: 'admin' }
 const getInvitation = vi.fn(async (): Promise<typeof invitation> => invitation)
