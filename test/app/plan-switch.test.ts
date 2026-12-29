@@ -172,14 +172,13 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
     expect(change.scheduledFor('pro', 'month')).toBeNull()
   })
 
-  it('offers no monthly price to a paid year where the provider schedules no change, which it would refuse', async () => {
+  it('offers a paid year the monthly prices where the backend keeps the change, as elsewhere', async () => {
     const backend = subscribedTo('prod_pro_year')
-    expect(prices(await planChange())).toEqual(['pro month', 'team month'])
-    clearNuxtData()
     backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', interval: 'year', currentPeriodEnd: Date.parse(PERIOD_END) }) }), capabilities: BILLING_CAPABILITIES.creem }
     const change = await planChange()
-    expect(prices(change)).toEqual([])
-    expect(change.targetFor('pro', 'month')).toBeUndefined()
+    expect(prices(change)).toEqual(['pro month', 'team month'])
+    change.open(change.targetFor('pro', 'month')!)
+    expect([change.applies.value, change.paysNow.value]).toEqual(['period_end', false])
   })
 
   it('has nothing to switch from on the free plan, without a plan, or while it is not enabled', async () => {
@@ -249,12 +248,12 @@ describe('usePlanSwitch: the confirmation', () => {
     expect([change.applies.value, change.paysNow.value]).toEqual(['now', true])
   })
 
-  it('makes a cheaper plan start now, with nothing to pay, where the provider keeps no change for later', async () => {
+  it('says a cheaper plan waits for the period to end where the backend keeps the change, as elsewhere', async () => {
     const backend = subscribedTo('prod_team', { amount: 2900, currency: 'usd' })
     backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('team', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), amount: 2900, currency: 'usd' }) }), capabilities: BILLING_CAPABILITIES.creem }
     const change = await planChange()
     change.open(change.targetFor('pro', 'month')!)
-    expect([change.applies.value, change.paysNow.value]).toEqual(['now', false])
+    expect([change.applies.value, change.paysNow.value]).toEqual(['period_end', false])
   })
 
   it('says what becomes of a trial: it carries over, or ends with a first payment', async () => {
