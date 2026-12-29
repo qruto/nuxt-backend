@@ -225,7 +225,7 @@ export interface BillingApi {
   // resolves the caller's own single live subscription without it, and needs
   // it once `multipleSubscriptions` lets one account hold several.
   changePlan?: FunctionReference<'action', 'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval }, null>
-  cancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, CancelOutcome | null>
+  cancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, CancelOutcome>
   getCancelFlow?: FunctionReference<'query', 'public', { subscriptionId?: string }, CancelFlow | null>
   acceptSaveOffer?: FunctionReference<'action', 'public', { offerId: string }, null>
   getWithdrawal?: Query<{ periods: Withdrawal[] } | null>
@@ -873,15 +873,13 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     }),
     cancel: opts => run(async () => {
       if (!runCancelSubscription) notConfigured('cancel')
-      const outcome = await runCancelSubscription({
+      return await runCancelSubscription({
         subscriptionId: opts?.subscriptionId,
         atPeriodEnd: opts?.atPeriodEnd ?? true,
         reason: opts?.reason,
         comment: opts?.comment,
         ...(opts?.offer === false ? { offer: false as const } : {}),
       })
-      // A backend from before save offers answers nothing: it cancelled.
-      return outcome ?? { canceled: true as const, endsAt: null }
     }),
     acceptOffer: offer => run(async () => {
       if (!runAcceptOffer) notConfigured('acceptOffer')

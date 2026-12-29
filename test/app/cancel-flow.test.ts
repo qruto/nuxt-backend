@@ -175,8 +175,8 @@ describe('<CancelFlow>', () => {
     expect(wrapper.emitted('kept')).toHaveLength(1)
   })
 
-  it('says the plan ends with its period when the server names no date, as an older backend that answers nothing does', async () => {
-    subscriber(null)
+  it('says the plan ends with its period when the server names no date', async () => {
+    subscriber({ canceled: true, endsAt: null })
     const wrapper = await flow()
     await part(wrapper, 'question').trigger('submit')
     await flushPromises()
