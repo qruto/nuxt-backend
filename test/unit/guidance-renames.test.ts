@@ -153,8 +153,10 @@ describe('the client field renames', () => {
         'export const email = setupEmail(components, { adminRoles: [\'support\'] })',
         'setupAdmin(components, {\n  createAuth,\n  adminUserIds: [\'user_1\'],\n})',
         'export const backend = defineBackend({ ...config, email: { adminRoles } })',
+        'export const backend = defineBackend({ ...config, auth: { admin: { adminRoles } } })',
       ],
-      skips: ['export const backend = defineBackend({ ...config, admin: { roles: [\'support\'] } })'],
+      // Where 0.7 has them: nothing is left to move.
+      skips: ['export const backend = defineBackend({\n  ...config,\n  admin: { adminRoles: [\'support\'], adminUserIds: [\'user_1\'] },\n})'],
     },
     'setupEmail({ events })': {
       finds: [
