@@ -1,10 +1,11 @@
 /**
  * The source files of an app's functions directory, and what their text
- * alone tells the CLI: whether the app streams, which decides a mount of
- * `convex.config.ts`.
+ * alone tells the CLI: which of them define an `ai.stream`, each of which
+ * `http.ts` has to load for `/ai/stream` to find its streams.
  */
 import { existsSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
+import { sourceAt } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
 import { readTextIfPresent } from './source-text'
 
@@ -43,10 +44,45 @@ const AI_FORMS = { stream: aiForms('stream'), chat: aiForms('chat'), knowledge: 
 /** Whether `code`, its comments blanked out, defines something with `ai.<call>`. */
 export const definesWithAi = (code: string, call: keyof typeof AI_FORMS): boolean => AI_FORMS[call].some(form => form.test(code))
 
-/** Whether a file of the app's functions directory defines an `ai.stream`, which needs the `persistentTextStreaming` component mounted. */
-export function definesStream(rootDir: string): boolean {
-  return sourceFiles(join(rootDir, resolveFunctionsDir(rootDir))).some((file) => {
-    // A file can go between the listing and its read: a checkout, a rebase.
-    return definesWithAi(withoutComments(readTextIfPresent(file) ?? ''), 'stream')
-  })
+/** The code of a source file, its comments blanked out; empty for one that went since it was listed (a checkout, a rebase). */
+const codeOf = (path: string) => withoutComments(readTextIfPresent(path) ?? '')
+
+/** A file that defines an `ai.stream`, and how `http.ts` imports it: `./ai/story`. */
+export interface StreamFile {
+  path: string
+  specifier: string
+}
+
+/**
+ * The files of the app's functions directory that define an `ai.stream`,
+ * by name. `backend.ts` and `http.ts` load themselves, and a file
+ * `http.ts` must not load is none: one with a second dot in its name
+ * (`story.test.ts`), which Convex leaves out, and a `"use node"` one, which
+ * can hold no stream.
+ */
+export function streamFiles(rootDir: string): StreamFile[] {
+  const dir = join(rootDir, resolveFunctionsDir(rootDir))
+  return sourceFiles(dir)
+    .filter(path => /^[^.]+\.[jt]s$/.test(basename(path)))
+    .map(path => ({ path, specifier: `./${relative(dir, path).split(sep).join('/').replace(/\.[jt]s$/, '')}` }))
+    .filter(({ path, specifier }) => {
+      if (specifier === './backend' || specifier === './http') return false
+      const code = codeOf(path)
+      return definesWithAi(code, 'stream') && !/^\s*['"]use node['"]/.test(code)
+    })
+    .sort((left, right) => left.specifier < right.specifier ? -1 : 1)
+}
+
+/** Every file `entry` loads: itself, and those its relative imports and re-exports lead to. */
+export function loadedFiles(entry: string): ReadonlySet<string> {
+  const loaded = new Set([entry])
+  // A set is walked in the order it is filled, the files added on the way included.
+  for (const path of loaded) {
+    const code = codeOf(path).replace(/\b(?:im|ex)port\s+type\b[^'"]*/g, '')
+    for (const [, specifier] of code.matchAll(/\b(?:from|import)\s*['"](\.[^'"]+)['"]/g)) {
+      const file = sourceAt(dirname(path), specifier!)
+      if (file) loaded.add(file)
+    }
+  }
+  return loaded
 }

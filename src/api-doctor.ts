@@ -4,6 +4,8 @@
  * - `backend-file`: `backend.ts` calls `defineBackend` and exports the
  *   packaged functions.
  * - `managed-files`: the three managed files (src/managed-files.ts).
+ * - `stream-imports`: an `http.ts` of the app's own loads each file that
+ *   defines an `ai.stream`.
  * - `api-lock`: the installed package deploys what `api.lock.json` lists.
  * - `api-overrides`: what `backend.ts` exports under a packaged function's
  *   name, and the names two whole re-exports share.
@@ -17,13 +19,14 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { type ApiLock, deployedFunctions, lockDifference, lockLocation, lockOf, type PackagedFunction, packagedFunctions, readLock, sameLock } from './api-lock'
 import { BACKEND_MODULE, type BackendFile, backendFileName, PACKAGED_API, readBackendFile, setsOption } from './backend-file'
+import { loadedFiles, streamFiles } from './backend-sources'
 import { runConvex } from './convex-cli'
 import { ACCESS_INVITATION_FUNCTION, CLOSE_REPORTS_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, SEND_SEQUENCE_EMAIL_FUNCTION, START_FREE_PLAN_FUNCTION, SWEEP_SEQUENCE_FUNCTION } from './convex/core/function-names'
 import { deploymentFlags } from './env-push'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import type { MeterIngested } from './cli/billing/doctor'
 import { resolveFunctionsDir } from './functions-dir'
-import { managedFilesFinding } from './managed-files'
+import { managedFiles, managedFilesFinding } from './managed-files'
 import { managedTemplates } from './templates'
 
 /** What a packaged function the package calls by name does, by its name: an export of the app's under that name runs in its place. */
@@ -184,6 +187,20 @@ export function overrideFindings(file: BackendFile, lockName: string, accepted: 
   return [...apiOverridesFinding(file, found, lockName), ...apiExportsFinding(file, found, lockName)]
 }
 
+/**
+ * `stream-imports`: whether an `http.ts` the app owns, or edited, loads
+ * each file that defines an `ai.stream`. The managed one imports them all.
+ */
+function streamImportsFinding(rootDir: string): PreflightFinding[] {
+  const http = managedFiles(rootDir, managedTemplates(rootDir)).find(({ file }) => file === 'http.ts')!
+  const streams = streamFiles(rootDir)
+  if (streams.length === 0 || (http.state !== 'own' && http.state !== 'edited')) return []
+  const loaded = loadedFiles(http.path)
+  const missing = streams.filter(({ path }) => !loaded.has(path)).map(({ specifier }) => `import '${specifier}'`)
+  if (missing.length === 0) return [finding('stream-imports', 'pass', `${http.name} loads each file that defines an ai.stream.`)]
+  return [finding('stream-imports', 'warn', `${http.name} ${missing.length === streams.length ? 'loads no' : 'does not load every'} file that defines an ai.stream, so /ai/stream answers "Unknown stream handler" for the streams it misses.`, `Add to ${http.name}: ${missing.join('; ')}`)]
+}
+
 /** Every check of the functions directory that reads local files only. */
 export async function backendLayoutFindings(rootDir: string): Promise<PreflightFinding[]> {
   const read = await readBackendFile(rootDir)
@@ -192,6 +209,7 @@ export async function backendLayoutFindings(rootDir: string): Promise<PreflightF
   return [
     ...backendFileFinding(rootDir, read),
     ...managedFilesFinding(rootDir, managedTemplates(rootDir)),
+    ...streamImportsFinding(rootDir),
     ...apiLockFinding(rootDir, file),
     ...file ? overrideFindings(file, lockLocation(rootDir).name, held && !('unreadable' in held) ? held.overrides : []) : [],
   ]

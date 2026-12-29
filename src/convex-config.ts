@@ -19,13 +19,13 @@
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { definesStream, sourceFiles } from './backend-sources'
+import { sourceFiles } from './backend-sources'
 import { FORWARDED_ENV } from './convex/core/forwarded-env'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import { definedOptions } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
 import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, readTextIfPresent, type SourceText, walk, writeSource } from './source-text'
-import { MANAGED_FILE_TEMPLATES, STREAMING_MOUNT } from './templates'
+import { MANAGED_FILE_TEMPLATES } from './templates'
 
 /** The file an app's own is measured against: the managed `convex.config.ts` of this version. */
 const reference: Readonly<Record<'convex.config.ts', string>> = MANAGED_FILE_TEMPLATES
@@ -48,9 +48,6 @@ interface ExpectedMount {
   requires?: string
 }
 
-/** What a file that defines an `ai.stream` counts as importing: the call is a method, so no import names it. */
-const AI_STREAM = 'nuxt-backend/server:ai.stream'
-
 /**
  * Components the scaffold leaves out but a backend file can ask for, by what
  * needs them: a file importing `Crons` from `@convex-dev/crons` needs that
@@ -64,7 +61,6 @@ const OPTIONAL_MOUNTS = [
   { from: '@convex-dev/aggregate/convex.config', local: 'aggregate', neededBy: '@convex-dev/aggregate:TableAggregate', requires: '@convex-dev/aggregate', after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/migrations/convex.config', local: 'migrations', neededBy: '@convex-dev/migrations:Migrations', requires: '@convex-dev/migrations', after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/crons/convex.config', local: 'crons', neededBy: '@convex-dev/crons:Crons', requires: '@convex-dev/crons', after: LAST_SCAFFOLD_MOUNT },
-  { ...STREAMING_MOUNT, neededBy: AI_STREAM, after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/presence/convex.config', local: 'presence', neededBy: 'defineBackend:presence', requires: '@convex-dev/presence', after: LAST_SCAFFOLD_MOUNT },
 ] as const
 
@@ -72,7 +68,7 @@ const OPTIONAL_MOUNTS = [
  * The scaffold mounts `defineBackend` reads as it is called, by the import
  * that calls it: a file importing it needs the `backend` mount as surely as
  * one reading `components.backend` does. A mount only some of its domains
- * read (the workpool, the text streams) is missed when they run, so it warns.
+ * read (the workpool) is missed when they run, so it warns.
  */
 const HELPER_MOUNTS: Record<string, readonly string[]> = {
   'nuxt-backend/server:defineBackend': ['backend', 'rateLimiter'],
@@ -264,7 +260,6 @@ function backendUsage(magicast: Magicast, rootDir: string, functionsDir: string)
     for (const key of definedOptions(program).options ?? []) usage.imports.add(`defineBackend:${key}`)
     for (const name of componentReads(program)) usage.components.add(name)
   }
-  if (definesStream(rootDir)) usage.imports.add(AI_STREAM)
   const mounted = Object.entries(HELPER_MOUNTS).filter(([helper]) => usage.imports.has(helper)).flatMap(([, mounts]) => mounts)
   for (const mount of mounted) usage.components.add(mount)
   return usage

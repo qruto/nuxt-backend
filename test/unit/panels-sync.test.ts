@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { addNotesQuota, addRoomLink, addSiteKeys, addStream, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_LIMIT, SITE_LINK, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SITE_STREAM, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { managedTemplates } from '../../src/templates'
+import { addNotesQuota, addRoomLink, addSiteKeys, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_LIMIT, SITE_LINK, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
 import siteCatalog from '../../website/backend/billing.catalog'
 import { routes as siteRoutes } from '../../website/backend/routes'
@@ -79,7 +80,7 @@ describe('the mount', () => {
     const template = read('templates/panels/backend/convex.config.ts')
     const site = read('website/backend/convex.config.ts')
     expect(site).toBe(mountSiteComponents(template))
-    expect(SITE_MOUNTS.map(({ local }) => local)).toEqual(['shardedCounter', 'agent', 'rag', 'persistentTextStreaming'])
+    expect(SITE_MOUNTS.map(({ local }) => local)).toEqual(['shardedCounter', 'agent', 'rag'])
     for (const { local, from } of SITE_MOUNTS) {
       expect(template).not.toContain(from)
       expect(site).toContain(`import ${local} from '${from}'\n`)
@@ -113,13 +114,12 @@ describe('the mount', () => {
     expect(() => addNotesQuota('export default 1\n')).toThrow(/meters/)
   })
 
-  it('loads the writers\' room\'s stream with the route that writes it, in a file the package no longer manages', () => {
-    const template = read('templates/panels/backend/http.ts')
-    expect(template).not.toContain(SITE_STREAM)
+  it('holds the http.ts the package manages for the streams it finds here: the writers\' room\'s, which the template has none of', () => {
     const site = read('website/backend/http.ts')
-    expect(site).toBe(addStream(template))
-    expect(site).toBe(`import './backend'\n${SITE_STREAM}\n\nexport { default } from 'nuxt-backend/http'\n`)
-    expect(() => addStream('import \'./backend\'\n')).toThrow(/managed/)
+    expect(site).toBe(managedTemplates(TARGET)['http.ts'])
+    expect(site).toContain('import \'./backend\'\nimport \'./script\'\n')
+    expect(read('templates/panels/backend/http.ts')).toBe(managedTemplates(SOURCE)['http.ts'])
+    expect(targetOf('backend/http.ts')).toBeNull()
   })
 
   it('loads the try kit\'s prepared models beside Panels\' jobs, which have none', () => {

@@ -2,7 +2,6 @@ import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { definesStream } from '../../src/backend-sources'
 import { convexConfigFinding, fixConvexConfig, readConvexConfigDrift } from '../../src/convex-config'
 import { FORWARDED_ENV } from '../../src/convex/core/forwarded-env'
 import { readBackendHealth } from '../../src/devtools/health'
@@ -133,39 +132,6 @@ describe('convex-config of an app\'s own', () => {
     expect(fixed).toContain('import workpool from \'@convex-dev/workpool/convex.config\'\nimport crons from \'@convex-dev/crons/convex.config\'\n')
     expect(fixed).toContain('app.use(workpool)\napp.use(crons)\n')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-  })
-
-  it('expects the streaming component only once a backend file defines an ai.stream', async () => {
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP)
-    // The setup alone streams nothing, and neither does a comment or an agent of the AI SDK.
-    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({ ai: {} })\n// const echo = backend.ai.stream({ name: \'echo\' })\nexport const other = agent.stream({ prompt: \'Hi\' })\n')
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    write('echo.ts', 'import { backend } from \'./backend\'\nexport const { start, body } = backend.ai.stream({ name: \'echo\', meter: false, args: {}, handler: async () => {} })\n')
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('persistentTextStreaming is needed by a backend file') })
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted persistentTextStreaming'])
-    expect(read('convex.config.ts')).toContain('app.use(workpool)\napp.use(persistentTextStreaming)\n')
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-  })
-
-  it.each([
-    ['taken off the capability', 'const { stream } = backend.ai\nexport const { start, body } = stream({ allow: \'guests\', name: \'echo\' })\n'],
-    ['taken off it under another name', 'const { stream: define } = backend.ai\nexport const { start, body } = define({ name: \'echo\' })\n'],
-    ['taken off the backend', 'const { ai: { stream: define } } = backend\nexport const { start, body } = define({ name: \'echo\' })\n'],
-    ['kept under another name', 'const define = backend.ai.stream\nexport const { start, body } = define({ name: \'echo\' })\n'],
-    ['of a capability under another name', 'const tools = backend.ai\nconst { stream } = tools\nexport const { start, body } = stream({ name: \'echo\' })\n'],
-  ])('expects the streaming component for an ai.stream %s', (_, code) => {
-    write('echo.ts', `import { backend } from './backend'\n${code}`)
-    expect(definesStream(root)).toBe(true)
-  })
-
-  it.each([
-    ['an agent of the AI SDK', 'export const answer = async () => { const { stream } = await agent.stream({ prompt: \'Hi\' }); return stream }\n'],
-    ['a stream read from a call', 'const { stream } = ai.read()\nexport const body = stream\n'],
-    ['a comment', '// const { stream } = backend.ai\n'],
-  ])('expects no streaming component for %s', (_, code) => {
-    write('echo.ts', code)
-    expect(definesStream(root)).toBe(false)
   })
 
   it('keeps a BOM and CRLF line ends', async () => {
